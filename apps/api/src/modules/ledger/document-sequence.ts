@@ -18,7 +18,7 @@ export async function nextDocumentNumberTx(
   tx: TallymaticTx,
   organizationId: string,
   branchId: string,
-  docType: VoucherType,
+  docType: VoucherType | 'TRF',
   fiscalYear = currentFiscalYear()
 ): Promise<string> {
   /* Include fiscal year tag so annual sequence resets never collide */

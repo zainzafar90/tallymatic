@@ -108,6 +108,7 @@ export async function recordStockAdjustment(db: TallymaticDb, input: StockAdjust
           const journal = await postJournalInTx(tx, {
             organizationId: input.organizationId,
             branchId: defaults.branchId,
+            actorId: input.actorId,
             voucherType: 'ADI',
             voucherNo,
             entryDate: input.date,
@@ -156,6 +157,7 @@ export async function recordStockAdjustment(db: TallymaticDb, input: StockAdjust
         const journal = await postJournalInTx(tx, {
           organizationId: input.organizationId,
           branchId: defaults.branchId,
+          actorId: input.actorId,
           voucherType: 'ADO',
           voucherNo,
           entryDate: input.date,

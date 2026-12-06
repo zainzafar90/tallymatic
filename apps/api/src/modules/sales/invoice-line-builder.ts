@@ -18,12 +18,19 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
 
+export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
+  uomId?: string;
+  qtyBase?: number;
+};
+
 export interface PreparedInvoiceLine {
   lineNo: number;
   productId: string;
   businessUnitId: string;
+  uomId: string | null;
   lotId: string | null;
-  qty: number;
+  qtyUom: number;
+  qtyBase: number;
   unitPriceMinor: MinorUnits;
   discountBps: number;
   discountMinor: MinorUnits;
@@ -46,7 +53,8 @@ export interface PreparedInvoiceTotals {
 }
 
 function resolveLineUnitPriceMinor(
-  line: CreateCombinedInvoiceInput['lines'][number]
+  line: InvoiceLineRequest,
+  fallbackPriceMinor: MinorUnits
 ): MinorUnits {
   if (line.unitPriceMinor !== undefined) {
     return minorStringToBigInt(line.unitPriceMinor);
@@ -54,6 +62,10 @@ function resolveLineUnitPriceMinor(
 
   if (line.unitPriceMajor !== undefined) {
     return toMinor(line.unitPriceMajor);
+  }
+
+  if (fallbackPriceMinor >= 0n) {
+    return fallbackPriceMinor;
   }
 
   throw new DomainError('Invoice line requires unitPriceMinor or unitPriceMajor', 400, 'MISSING_PRICE');
@@ -67,7 +79,7 @@ export async function prepareInvoiceLinesTx(
     customerId: string;
     customerDiscountBps: number;
     warehouseId: string;
-    lines: CreateCombinedInvoiceInput['lines'];
+    lines: InvoiceLineRequest[];
   }
 ): Promise<PreparedInvoiceTotals> {
   const validUnits = await tx.select({ id: businessUnits.id }).from(businessUnits);
@@ -100,7 +112,8 @@ export async function prepareInvoiceLinesTx(
       throw new NotFoundError(`Business unit not found for product ${product.name}`);
     }
 
-    const unitPriceMinor = resolveLineUnitPriceMinor(reqLine);
+    const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, product.salePriceMinor);
+    const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
     const pricing = calculateDocumentLine({
       qty: reqLine.qty,
       unitPriceMinor,
@@ -116,7 +129,7 @@ export async function prepareInvoiceLinesTx(
     const { consumed, chosenLotId, chosenLot } = await consumeInventoryTx(tx, {
       productId: product.id,
       warehouseId: params.warehouseId,
-      qty: reqLine.qty,
+      qty: consumeQtyBase,
       method,
       pinnedLotId: reqLine.lotId,
     });
@@ -164,8 +177,10 @@ export async function prepareInvoiceLinesTx(
       lineNo: index + 1,
       productId: product.id,
       businessUnitId: unitId,
+      uomId: reqLine.uomId ?? product.baseUomId ?? null,
       lotId: chosenLotId,
-      qty: reqLine.qty,
+      qtyUom: reqLine.qty,
+      qtyBase: consumeQtyBase,
       unitPriceMinor,
       discountBps: pricing.appliedDiscountBps,
       discountMinor: pricing.discountMinor,

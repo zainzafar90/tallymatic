@@ -1,0 +1,43 @@
+import { requestJson } from '../../app/http-client';
+
+export interface PosCheckoutPayload {
+  customerId?: string;
+  saleDate: string;
+  paymentMode: string;
+  bankAccountCode?: string;
+  tenderedMajor?: string;
+  clientOfflineId: string;
+  lines: Array<{
+    productId: string;
+    qty: number;
+    unitPriceMajor?: string;
+    taxRatePct: number;
+  }>;
+}
+
+export interface PosReceiptDto {
+  invoiceId: string;
+  invoiceNumber: string;
+  receiptVoucherNo: string;
+  saleDate: string;
+  customerName: string;
+  paymentMode: string;
+  clientOfflineId: string | null;
+  total: number;
+  tendered: number;
+  change: number;
+  items: Array<{
+    productName: string;
+    qty: number;
+    lineTotal: number;
+    claimExpiresAt: string | null;
+  }>;
+}
+
+export function postPosCheckout(payload: PosCheckoutPayload): Promise<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }> {
+  return requestJson<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }>('/api/pos/checkout', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': payload.clientOfflineId },
+    body: JSON.stringify(payload),
+  });
+}

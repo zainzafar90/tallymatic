@@ -115,6 +115,7 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
         const journal = await postJournalInTx(tx, {
           organizationId: input.organizationId,
           branchId: defaults.branchId,
+          actorId: input.actorId,
           voucherType: 'CLM',
           entryDate: input.settledDate,
           reference: claim.claimNumber,

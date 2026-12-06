@@ -1,0 +1,88 @@
+import { z } from 'zod';
+import { LOCK_DATE_MODES, PAYMENT_MODES, RBAC_ACTIONS } from './enums.js';
+import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
+
+export const createRoleSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(400).optional(),
+});
+
+export const setRolePermissionsSchema = z.object({
+  permissions: z
+    .array(
+      z.object({
+        permissionGroup: z.string().min(1).max(64),
+        resourceKey: z.string().min(1).max(80),
+        actions: z.array(z.enum(RBAC_ACTIONS)),
+      })
+    )
+    .min(1),
+});
+
+export const updateMemberPolicySchema = z.object({
+  roleId: z.string().uuid().optional(),
+  lockMode: z.enum(LOCK_DATE_MODES).optional(),
+  fixedLockDate: isoDateSchema.nullable().optional(),
+  rollingUnlockDays: z.number().int().min(0).max(3650).optional(),
+  fixedSaleRate: z.boolean().optional(),
+  fixedDiscount: z.boolean().optional(),
+  restrictAboveCreditLimit: z.boolean().optional(),
+  hideCostAndMargin: z.boolean().optional(),
+  status: z.enum(['active', 'inactive']).optional(),
+});
+
+export const createApprovalRequestSchema = z.object({
+  entityType: z.string().trim().min(2).max(48),
+  entityId: z.string().uuid(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const decideApprovalSchema = z.object({
+  decision: z.enum(['approved', 'rejected']),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const createTaskSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(1000).optional(),
+  assigneeId: z.string().uuid().optional(),
+  entityType: z.string().trim().max(48).optional(),
+  entityId: z.string().uuid().optional(),
+  dueDate: isoDateSchema.optional(),
+});
+
+export const updateTaskStatusSchema = z.object({
+  status: z.enum(['open', 'in_progress', 'done']),
+});
+
+export const posCheckoutSchema = z.object({
+  customerId: z.string().uuid().optional(),
+  warehouseId: z.string().uuid().optional(),
+  saleDate: isoDateSchema,
+  paymentMode: z.enum(PAYMENT_MODES).default('cash'),
+  bankAccountCode: z.string().min(1).optional(),
+  tenderedMajor: positiveMoneySchema.optional(),
+  tenderedMinor: minorStringSchema.optional(),
+  clientOfflineId: z.string().trim().min(4).max(96).optional(),
+  lines: z
+    .array(
+      z.object({
+        productId: z.string().uuid(),
+        uomId: z.string().uuid().optional(),
+        qty: minQtySchema,
+        unitPriceMajor: decimalMoneySchema.optional(),
+        unitPriceMinor: minorStringSchema.optional(),
+        taxRatePct: z.number().min(0).max(100).default(0),
+      })
+    )
+    .min(1),
+});
+
+export type CreateRoleInput = z.infer<typeof createRoleSchema>;
+export type SetRolePermissionsInput = z.infer<typeof setRolePermissionsSchema>;
+export type UpdateMemberPolicyInput = z.infer<typeof updateMemberPolicySchema>;
+export type CreateApprovalRequestInput = z.infer<typeof createApprovalRequestSchema>;
+export type DecideApprovalInput = z.infer<typeof decideApprovalSchema>;
+export type CreateTaskInput = z.infer<typeof createTaskSchema>;
+export type UpdateTaskStatusInput = z.infer<typeof updateTaskStatusSchema>;
+export type PosCheckoutInput = z.infer<typeof posCheckoutSchema>;

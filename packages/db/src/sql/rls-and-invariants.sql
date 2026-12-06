@@ -371,7 +371,89 @@ BEGIN
     ALTER TABLE stock_lots ADD CONSTRAINT fk_lots_org_prod
       FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_uoms_org_id') THEN
+    ALTER TABLE uoms ADD CONSTRAINT uq_uoms_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_tax_regions_org_id') THEN
+    ALTER TABLE tax_regions ADD CONSTRAINT uq_tax_regions_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_omp_org_user') THEN
+    ALTER TABLE org_member_policies ADD CONSTRAINT uq_omp_org_user UNIQUE (organization_id, user_id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_st_org_from_wh') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT fk_st_org_from_wh
+      FOREIGN KEY (organization_id, from_warehouse_id) REFERENCES warehouses (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_st_org_to_wh') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT fk_st_org_to_wh
+      FOREIGN KEY (organization_id, to_warehouse_id) REFERENCES warehouses (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_st_org_prod') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT fk_st_org_prod
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_st_org_unit') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT fk_st_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fxr_org_acct') THEN
+    ALTER TABLE fx_revaluations ADD CONSTRAINT fk_fxr_org_acct
+      FOREIGN KEY (organization_id, account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fxr_org_je') THEN
+    ALTER TABLE fx_revaluations ADD CONSTRAINT fk_fxr_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_foe_org_inv') THEN
+    ALTER TABLE fiscal_outbox_events ADD CONSTRAINT fk_foe_org_inv
+      FOREIGN KEY (organization_id, invoice_id) REFERENCES sales_invoices (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pu_org_prod') THEN
+    ALTER TABLE product_uoms ADD CONSTRAINT fk_pu_org_prod
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pu_org_uom') THEN
+    ALTER TABLE product_uoms ADD CONSTRAINT fk_pu_org_uom
+      FOREIGN KEY (organization_id, uom_id) REFERENCES uoms (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_rp_org_role') THEN
+    ALTER TABLE role_permissions ADD CONSTRAINT fk_rp_org_role
+      FOREIGN KEY (organization_id, role_id) REFERENCES roles (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tr_org_region') THEN
+    ALTER TABLE tax_rates ADD CONSTRAINT fk_tr_org_region
+      FOREIGN KEY (organization_id, region_id) REFERENCES tax_regions (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tasks_org_assignee') THEN
+    ALTER TABLE tasks ADD CONSTRAINT fk_tasks_org_assignee
+      FOREIGN KEY (organization_id, assignee_id) REFERENCES org_member_policies (organization_id, user_id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_st_diff_wh') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT chk_st_diff_wh CHECK (from_warehouse_id <> to_warehouse_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_st_pos_qty') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT chk_st_pos_qty CHECK (qty_base > 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_st_nonneg_cost') THEN
+    ALTER TABLE stock_transfers ADD CONSTRAINT chk_st_nonneg_cost CHECK (total_cost_minor >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_fx_pos_rate') THEN
+    ALTER TABLE exchange_rates ADD CONSTRAINT chk_fx_pos_rate CHECK (rate_to_base > 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_fxr_pos_rate') THEN
+    ALTER TABLE fx_revaluations ADD CONSTRAINT chk_fxr_pos_rate CHECK (closing_rate > 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_pu_pos_factor') THEN
+    ALTER TABLE product_uoms ADD CONSTRAINT chk_pu_pos_factor CHECK (conversion_factor > 0);
+  END IF;
 END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_entity
+  ON approval_requests (organization_id, entity_type, entity_id)
+  WHERE status = 'pending';
 
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
@@ -390,6 +472,7 @@ DECLARE
     'post_dated_cheques', 'cheque_books', 'bank_reconciliations',
     'claims', 'tax_regions', 'tax_rates', 'approval_requests', 'audit_logs',
     'attachments', 'tasks', 'recurring_templates', 'idempotency_keys',
+    'stock_transfers', 'exchange_rates', 'fx_revaluations', 'fiscal_outbox_events',
     'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs'
   ];
 BEGIN

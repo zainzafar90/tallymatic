@@ -1,0 +1,109 @@
+import { asc, desc, eq, inArray } from 'drizzle-orm';
+import {
+  accounts,
+  exchangeRates,
+  fxRevaluations,
+  journalEntries,
+  journalLines,
+  organizations,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { CURRENCIES_148, minorToNumber } from '@tallymatic/shared';
+import { todayIsoDate } from '../../infra/tenant-context.js';
+
+export async function getFxOverview(db: TallymaticDb, organizationId: string) {
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const [[org], rateRows, revalRows, acctRows, entryRows, lineRows] = await Promise.all([
+        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+        tx
+          .select()
+          .from(exchangeRates)
+          .orderBy(desc(exchangeRates.effectiveDate), asc(exchangeRates.currencyCode)),
+        tx
+          .select()
+          .from(fxRevaluations)
+          .orderBy(desc(fxRevaluations.revaluationDate), desc(fxRevaluations.createdAt))
+          .limit(50),
+        tx.select().from(accounts).orderBy(asc(accounts.code)),
+        tx
+          .select({ id: journalEntries.id })
+          .from(journalEntries)
+          .where(inArray(journalEntries.status, ['posted', 'reversed'])),
+        tx.select().from(journalLines),
+      ]);
+
+      const activeIds = new Set(entryRows.map((e) => e.id));
+      const baseBalByAcctId = new Map<string, bigint>();
+
+      for (const line of lineRows) {
+        if (!activeIds.has(line.journalEntryId)) {
+          continue;
+        }
+
+        baseBalByAcctId.set(
+          line.accountId,
+          (baseBalByAcctId.get(line.accountId) ?? 0n) + line.debitBaseMinor - line.creditBaseMinor
+        );
+      }
+
+      const acctById = new Map(acctRows.map((a) => [a.id, a]));
+      const latestRates = new Map<string, typeof exchangeRates.$inferSelect>();
+
+      for (const row of rateRows) {
+        if (!latestRates.has(row.currencyCode)) {
+          latestRates.set(row.currencyCode, row);
+        }
+      }
+
+      return {
+        today: todayIsoDate(),
+        baseCurrency: org?.baseCurrency ?? 'PKR',
+        supportedCurrencyCount: CURRENCIES_148.length,
+        currencies: CURRENCIES_148,
+        rates: [...latestRates.values()].map((r) => ({
+          id: r.id,
+          currencyCode: r.currencyCode,
+          effectiveDate: r.effectiveDate,
+          rateToBase: Number(r.rateToBase),
+          source: r.source,
+        })),
+        monetaryAccounts: acctRows
+          .filter((a) => a.isBankOrCash && a.status === 'active')
+          .map((a) => {
+            const baseMinor = baseBalByAcctId.get(a.id) ?? 0n;
+
+            return {
+              id: a.id,
+              code: a.code,
+              name: a.name,
+              currencyCode: a.currencyCode,
+              baseBalanceMinor: baseMinor.toString(),
+              baseBalance: minorToNumber(baseMinor),
+            };
+          }),
+        revaluations: revalRows.map((rev) => {
+          const acct = acctById.get(rev.accountId);
+
+          return {
+            id: rev.id,
+            voucherNo: rev.voucherNo,
+            revaluationDate: rev.revaluationDate,
+            accountCode: acct?.code ?? '',
+            accountName: acct?.name ?? 'Account',
+            currencyCode: rev.currencyCode,
+            foreignBalance: minorToNumber(rev.foreignBalanceMinor),
+            closingRate: Number(rev.closingRate),
+            gainLoss: minorToNumber(rev.gainLossMinor),
+            gainLossMinor: rev.gainLossMinor.toString(),
+            notes: rev.notes,
+          };
+        }),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
+}

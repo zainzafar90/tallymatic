@@ -1,18 +1,4 @@
-import {
-  BookOpen,
-  Command,
-  ExternalLink,
-  FileBarChart2,
-  Landmark,
-  Languages,
-  LogOut,
-  Moon,
-  ShieldCheck,
-  ShoppingBag,
-  Sun,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { Command, ExternalLink, Languages, LogOut, Moon, Sun } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import {
   Sidebar,
@@ -24,16 +10,10 @@ import {
   SidebarSection,
 } from '../components/ui/sidebar';
 import { useLocale } from './locale-context';
+import { SIDEBAR_NAV_GROUPS, type AppSection } from './nav-items';
 import { useTheme } from './theme-provider';
 
-export type AppSection =
-  | 'khata'
-  | 'purchases'
-  | 'banking'
-  | 'masters'
-  | 'warranty'
-  | 'accounting'
-  | 'reports';
+export type { AppSection } from './nav-items';
 
 export interface DesktopSidebarProps {
   orgName: string;
@@ -79,79 +59,34 @@ export function DesktopSidebar({
       </SidebarHeader>
 
       <SidebarBody>
-        <div>
-          <SidebarHeading>Daily Counter</SidebarHeading>
-          <SidebarSection>
-            <SidebarItem
-              isCurrent={activeSection === 'khata'}
-              onClick={() => onSelectSection('khata')}
-            >
-              <Wallet className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navKhata}</span>
-            </SidebarItem>
-            <SidebarItem
-              isCurrent={activeSection === 'purchases'}
-              onClick={() => onSelectSection('purchases')}
-            >
-              <ShoppingBag className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navPurchases}</span>
-            </SidebarItem>
-            <SidebarItem
-              isCurrent={activeSection === 'banking'}
-              onClick={() => onSelectSection('banking')}
-            >
-              <Landmark className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navBanking}</span>
-            </SidebarItem>
-            <SidebarItem
-              isCurrent={activeSection === 'masters'}
-              onClick={() => onSelectSection('masters')}
-            >
-              <Users className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navMasters}</span>
-            </SidebarItem>
-          </SidebarSection>
-        </div>
+        {SIDEBAR_NAV_GROUPS.map((group) => (
+          <div key={group.heading}>
+            <SidebarHeading>{group.heading}</SidebarHeading>
+            <SidebarSection>
+              {group.items.map((item) => {
+                const Icon = item.icon;
 
-        <div>
-          <SidebarHeading>Stock & Protection</SidebarHeading>
-          <SidebarSection>
-            <SidebarItem
-              isCurrent={activeSection === 'warranty'}
-              onClick={() => onSelectSection('warranty')}
-              badge={
-                atRiskLots > 0 ? (
-                  <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[11px]">
-                    {atRiskLots}
-                  </Badge>
-                ) : undefined
-              }
-            >
-              <ShieldCheck className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navWarranty}</span>
-            </SidebarItem>
-          </SidebarSection>
-        </div>
-
-        <div>
-          <SidebarHeading>Accounting & ERP</SidebarHeading>
-          <SidebarSection>
-            <SidebarItem
-              isCurrent={activeSection === 'accounting'}
-              onClick={() => onSelectSection('accounting')}
-            >
-              <BookOpen className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navAccounting}</span>
-            </SidebarItem>
-            <SidebarItem
-              isCurrent={activeSection === 'reports'}
-              onClick={() => onSelectSection('reports')}
-            >
-              <FileBarChart2 className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">{t.navReports}</span>
-            </SidebarItem>
-          </SidebarSection>
-        </div>
+                return (
+                  <SidebarItem
+                    key={item.id}
+                    isCurrent={activeSection === item.id}
+                    onClick={() => onSelectSection(item.id)}
+                    badge={
+                      item.showRiskBadge && atRiskLots > 0 ? (
+                        <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[11px]">
+                          {atRiskLots}
+                        </Badge>
+                      ) : undefined
+                    }
+                  >
+                    <Icon className="size-5 shrink-0 sm:size-4" />
+                    <span className="truncate">{item.label(t)}</span>
+                  </SidebarItem>
+                );
+              })}
+            </SidebarSection>
+          </div>
+        ))}
 
         <div className="mt-auto">
           <SidebarSection>

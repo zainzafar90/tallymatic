@@ -1,0 +1,203 @@
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import type { TallymaticDb } from '@tallymatic/db';
+import {
+  createApprovalRequestSchema,
+  createRoleSchema,
+  createTaskSchema,
+  decideApprovalSchema,
+  setRolePermissionsSchema,
+  updateMemberPolicySchema,
+  updateTaskStatusSchema,
+} from '@tallymatic/shared';
+import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import {
+  createApprovalRequest,
+  createTask,
+  decideApprovalRequest,
+  updateTaskStatus,
+} from './governance-ops.service.js';
+import { createRole, setRolePermissions, updateMemberPolicy } from './governance-rbac.service.js';
+import { getGovernanceOverview } from './governance.query.js';
+
+const idParam = z.object({ id: z.string().uuid() });
+const userIdParam = z.object({ userId: z.string().uuid() });
+
+export function createGovernanceRoutes(db: TallymaticDb) {
+  const router = new OpenAPIHono<ApiEnv>();
+
+  router.post('/api/governance/roles', requireOrgAdmin());
+  router.put('/api/governance/roles/*', requireOrgAdmin());
+  router.patch('/api/governance/members/*', requireOrgAdmin());
+  router.post('/api/governance/approvals', requireRoles('owner', 'manager', 'clerk'));
+  router.post('/api/governance/approvals/:id/decide', requireRoles('owner', 'manager'));
+  router.post('/api/governance/tasks', requireRoles('owner', 'manager', 'clerk'));
+  router.patch('/api/governance/tasks/*', requireRoles('owner', 'manager', 'clerk'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/governance/overview',
+      tags: ['Governance & RBAC'],
+      responses: { 200: { description: '124-scope RBAC matrix, member policies, approvals, tasks, and audit log' } },
+    }),
+    async (c) => c.json(await getGovernanceOverview(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/governance/roles',
+      tags: ['Governance & RBAC'],
+      request: { body: { content: { 'application/json': { schema: createRoleSchema } } } },
+      responses: { 201: { description: 'Created custom role' } },
+    }),
+    async (c) => {
+      const res = await createRole(db, {
+        ...c.req.valid('json'),
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        actorIsOrgAdmin: c.get('isOrgAdmin'),
+      });
+
+      return c.json({ ok: true, ...res }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'put',
+      path: '/api/governance/roles/{id}/permissions',
+      tags: ['Governance & RBAC'],
+      request: {
+        params: idParam,
+        body: { content: { 'application/json': { schema: setRolePermissionsSchema } } },
+      },
+      responses: { 200: { description: 'Updated granular role permissions' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const res = await setRolePermissions(db, {
+        ...c.req.valid('json'),
+        roleId: id,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        actorIsOrgAdmin: c.get('isOrgAdmin'),
+      });
+
+      return c.json({ ok: true, ...res });
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/api/governance/members/{userId}/policy',
+      tags: ['Governance & RBAC'],
+      request: {
+        params: userIdParam,
+        body: { content: { 'application/json': { schema: updateMemberPolicySchema } } },
+      },
+      responses: { 200: { description: 'Updated per-user lock date and commercial guardrails' } },
+    }),
+    async (c) => {
+      const { userId } = c.req.valid('param');
+      const res = await updateMemberPolicy(db, {
+        ...c.req.valid('json'),
+        targetUserId: userId,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        actorIsOrgAdmin: c.get('isOrgAdmin'),
+      });
+
+      return c.json({ ok: true, ...res });
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/governance/approvals',
+      tags: ['Governance & RBAC'],
+      request: { body: { content: { 'application/json': { schema: createApprovalRequestSchema } } } },
+      responses: { 201: { description: 'Created approval request' } },
+    }),
+    async (c) => {
+      const res = await createApprovalRequest(db, {
+        ...c.req.valid('json'),
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...res }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/governance/approvals/{id}/decide',
+      tags: ['Governance & RBAC'],
+      request: {
+        params: idParam,
+        body: { content: { 'application/json': { schema: decideApprovalSchema } } },
+      },
+      responses: { 200: { description: 'Approved or rejected pending request' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const res = await decideApprovalRequest(db, {
+        ...c.req.valid('json'),
+        approvalId: id,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...res });
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/governance/tasks',
+      tags: ['Governance & RBAC'],
+      request: { body: { content: { 'application/json': { schema: createTaskSchema } } } },
+      responses: { 201: { description: 'Created Task Center item' } },
+    }),
+    async (c) => {
+      const res = await createTask(db, {
+        ...c.req.valid('json'),
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...res }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/api/governance/tasks/{id}',
+      tags: ['Governance & RBAC'],
+      request: {
+        params: idParam,
+        body: { content: { 'application/json': { schema: updateTaskStatusSchema } } },
+      },
+      responses: { 200: { description: 'Updated task status' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const res = await updateTaskStatus(db, {
+        ...c.req.valid('json'),
+        taskId: id,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...res });
+    }
+  );
+
+  return router;
+}

@@ -10,6 +10,10 @@ export const queryKeys = {
   accountingJournals: ['accounting', 'journals'] as const,
   accounting: (basis: string, unitFilter: string) => ['accounting', basis, unitFilter] as const,
   shelfWarranty: ['shelf-warranty'] as const,
+  warehousesOverview: ['warehouses-overview'] as const,
+  taxOverview: ['tax-overview'] as const,
+  fxOverview: ['fx-overview'] as const,
+  governanceOverview: ['governance-overview'] as const,
   reportsCatalog: ['reports-catalog'] as const,
   publicKhata: (token: string) => ['public-khata', token] as const,
 };
@@ -18,4 +22,7 @@ export function invalidateLedgerQueries(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.khata });
   void queryClient.invalidateQueries({ queryKey: queryKeys.accountingRoot });
   void queryClient.invalidateQueries({ queryKey: queryKeys.shelfWarranty });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.warehousesOverview });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.taxOverview });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.fxOverview });
 }

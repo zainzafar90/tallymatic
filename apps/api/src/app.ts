@@ -13,13 +13,18 @@ import {
 } from './infra/tenant-context.js';
 import { createBankingRoutes } from './modules/banking/banking.routes.js';
 import { createClaimsRoutes } from './modules/claims/claims.routes.js';
+import { createFxRoutes } from './modules/fx/fx.routes.js';
+import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
+import { createInventoryWave2Routes } from './modules/inventory/inventory-wave2.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
 import { createMastersRoutes } from './modules/masters/masters.routes.js';
+import { createPosRoutes } from './modules/pos/pos.routes.js';
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
+import { createTaxRoutes } from './modules/tax/tax.routes.js';
 import { createSessionRoutes } from './modules/tenant/session.routes.js';
 import { createTranchesRoutes } from './modules/tranches/tranches.routes.js';
 
@@ -44,7 +49,7 @@ export function createApp(options: CreateAppOptions) {
     '*',
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : null),
-      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
       credentials: true,
     })
@@ -103,7 +108,12 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createTranchesRoutes(options.db));
   app.route('/', createClaimsRoutes(options.db));
   app.route('/', createInventoryRoutes(options.db));
+  app.route('/', createInventoryWave2Routes(options.db));
   app.route('/', createAccountingRoutes(options.db));
+  app.route('/', createTaxRoutes(options.db));
+  app.route('/', createFxRoutes(options.db));
+  app.route('/', createGovernanceRoutes(options.db));
+  app.route('/', createPosRoutes(options.db));
   app.route('/', createReportsRoutes());
 
   app.doc('/api/openapi.json', {

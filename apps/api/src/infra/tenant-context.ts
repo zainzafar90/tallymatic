@@ -18,6 +18,7 @@ export interface AuthenticatedContext {
   actorId: string;
   actorRole: ActorRole;
   canOverrideWarranty: boolean;
+  isOrgAdmin?: boolean;
 }
 
 export interface ApiEnv {
@@ -41,9 +42,8 @@ const PUBLIC_API_PREFIXES = [
   '/api/onboarding/',
   '/api/openapi.json',
 ];
-const OWNER_ROLE_NAMES = new Set(['owner', 'organization owner', 'admin']);
-const MANAGER_ROLE_NAMES = new Set(['manager', 'branch manager', 'accountant']);
-const VIEWER_ROLE_NAMES = new Set(['viewer', 'auditor', 'viewer / auditor']);
+const MANAGER_ROLE_NAMES = new Set(['manager', 'branch manager', 'accountant', 'admin', 'owner', 'organization owner']);
+const CLERK_ROLE_NAMES = new Set(['clerk', 'cashier', 'pos cashier', 'salesperson', 'data entry', 'staff']);
 
 function isPublicApiPath(path: string): boolean {
   return PUBLIC_API_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix));
@@ -55,19 +55,16 @@ export function mapRoleCapabilities(roleName: string | undefined): {
 } {
   const normalized = (roleName ?? '').trim().toLowerCase();
 
-  if (OWNER_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'owner', canOverrideWarranty: true };
-  }
-
+  /* Unknown roles fail closed to viewer */
   if (MANAGER_ROLE_NAMES.has(normalized)) {
     return { actorRole: 'manager', canOverrideWarranty: true };
   }
 
-  if (VIEWER_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'viewer', canOverrideWarranty: false };
+  if (CLERK_ROLE_NAMES.has(normalized)) {
+    return { actorRole: 'clerk', canOverrideWarranty: false };
   }
 
-  return { actorRole: 'clerk', canOverrideWarranty: false };
+  return { actorRole: 'viewer', canOverrideWarranty: false };
 }
 
 export function assertActorRole(role: ActorRole, ...allowed: ActorRole[]): void {
@@ -84,6 +81,16 @@ export function requireRoles(...allowed: ActorRole[]): MiddlewareHandler<ApiEnv>
 
     if (!allowedSet.has(role)) {
       throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
+    }
+
+    await next();
+  };
+}
+
+export function requireOrgAdmin(): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    if (!c.get('isOrgAdmin')) {
+      throw new ForbiddenError('Organization admin privileges are required for this operation');
     }
 
     await next();
@@ -142,6 +149,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
           actorId: userId,
           actorRole: caps.actorRole,
           canOverrideWarranty: caps.canOverrideWarranty,
+          isOrgAdmin: membership.isOrgAdmin,
         };
       }
     }
@@ -159,6 +167,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
     c.set('actorId', resolved.actorId);
     c.set('actorRole', resolved.actorRole);
     c.set('canOverrideWarranty', resolved.canOverrideWarranty);
+    c.set('isOrgAdmin', resolved.isOrgAdmin ?? resolved.actorRole === 'owner');
 
     await next();
   };

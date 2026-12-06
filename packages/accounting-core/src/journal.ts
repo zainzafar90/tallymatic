@@ -67,7 +67,11 @@ export function assertEntryDateUnlocked(
     return;
   }
 
-  if (policy.mode === 'fixed_date' && policy.fixedLockDate) {
+  if (policy.mode === 'fixed_date') {
+    if (!policy.fixedLockDate) {
+      throw new AccountingValidationError('Fixed lock mode requires fixedLockDate', 'INVALID_LOCK_POLICY');
+    }
+
     if (entryDate <= policy.fixedLockDate) {
       throw new AccountingValidationError(
         `Entry date ${entryDate} is locked on or before ${policy.fixedLockDate}`,
@@ -76,9 +80,9 @@ export function assertEntryDateUnlocked(
     }
   }
 
-  if (policy.mode === 'rolling_days' && (policy.rollingUnlockDays ?? 0) > 0) {
+  if (policy.mode === 'rolling_days' && policy.rollingUnlockDays !== undefined && policy.rollingUnlockDays >= 0) {
     const today = new Date(`${todayIso}T00:00:00Z`);
-    const cutoff = new Date(today.getTime() - (policy.rollingUnlockDays ?? 0) * 86_400_000);
+    const cutoff = new Date(today.getTime() - policy.rollingUnlockDays * 86_400_000);
     const cutoffIso = cutoff.toISOString().slice(0, 10);
 
     if (entryDate < cutoffIso) {

@@ -140,6 +140,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
         const journal = await postJournalInTx(tx, {
           organizationId: input.organizationId,
           branchId,
+          actorId: input.actorId,
           voucherType: 'CLM',
           voucherNo: claimNumber,
           entryDate: input.claimDate,

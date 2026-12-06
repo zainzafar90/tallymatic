@@ -7,52 +7,29 @@ import { AuthGatePage } from '../features/auth/auth-gate-page';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
 import { useKhataOverview } from '../features/khata/khata.queries';
 import { CommandPalette } from './command-palette';
-import { DesktopSidebar, type AppSection } from './desktop-sidebar';
+import { DesktopSidebar } from './desktop-sidebar';
 import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
+import { normalizeAppSection, type AppSection } from './nav-items';
 import { useTheme } from './theme-provider';
 import { useUrlParam } from './url-state';
 
-const KhataPage = lazy(() =>
-  import('../features/khata/khata-page').then((mod) => ({ default: mod.KhataPage }))
-);
-const PurchasesPage = lazy(() =>
-  import('../features/purchases/purchases-page').then((mod) => ({ default: mod.PurchasesPage }))
-);
-const BankingPage = lazy(() =>
-  import('../features/banking/banking-page').then((mod) => ({ default: mod.BankingPage }))
-);
-const MastersPage = lazy(() =>
-  import('../features/masters/masters-page').then((mod) => ({ default: mod.MastersPage }))
-);
-const AccountingPage = lazy(() =>
-  import('../features/accounting/accounting-page').then((mod) => ({ default: mod.AccountingPage }))
-);
-const ShelfWarrantyPage = lazy(() =>
-  import('../features/shelf-warranty/shelf-warranty-page').then((mod) => ({ default: mod.ShelfWarrantyPage }))
-);
-const ReportsPage = lazy(() =>
-  import('../features/reports/reports-page').then((mod) => ({ default: mod.ReportsPage }))
-);
-
-function normalizeSection(raw: string): AppSection {
-  if (
-    raw === 'purchases' ||
-    raw === 'banking' ||
-    raw === 'masters' ||
-    raw === 'warranty' ||
-    raw === 'accounting' ||
-    raw === 'reports'
-  ) {
-    return raw;
-  }
-
-  return 'khata';
-}
+const KhataPage = lazy(() => import('../features/khata/khata-page').then((m) => ({ default: m.KhataPage })));
+const PosPage = lazy(() => import('../features/pos/pos-page').then((m) => ({ default: m.PosPage })));
+const PurchasesPage = lazy(() => import('../features/purchases/purchases-page').then((m) => ({ default: m.PurchasesPage })));
+const BankingPage = lazy(() => import('../features/banking/banking-page').then((m) => ({ default: m.BankingPage })));
+const MastersPage = lazy(() => import('../features/masters/masters-page').then((m) => ({ default: m.MastersPage })));
+const AccountingPage = lazy(() => import('../features/accounting/accounting-page').then((m) => ({ default: m.AccountingPage })));
+const ShelfWarrantyPage = lazy(() => import('../features/shelf-warranty/shelf-warranty-page').then((m) => ({ default: m.ShelfWarrantyPage })));
+const WarehousesPage = lazy(() => import('../features/inventory/warehouses-page').then((m) => ({ default: m.WarehousesPage })));
+const TaxPage = lazy(() => import('../features/tax/tax-page').then((m) => ({ default: m.TaxPage })));
+const FxPage = lazy(() => import('../features/fx/fx-page').then((m) => ({ default: m.FxPage })));
+const GovernancePage = lazy(() => import('../features/governance/governance-page').then((m) => ({ default: m.GovernancePage })));
+const ReportsPage = lazy(() => import('../features/reports/reports-page').then((m) => ({ default: m.ReportsPage })));
 
 export function AppShell() {
   const [rawSection, setSectionParam] = useUrlParam('tab', 'khata', { push: true });
-  const activeSection = normalizeSection(rawSection);
+  const activeSection = normalizeAppSection(rawSection);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
@@ -168,23 +145,18 @@ export function AppShell() {
           </div>
         )}
 
-        <Suspense
-          fallback={
-            <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-              Loading view...
-            </div>
-          }
-        >
+        <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">Loading view...</div>}>
           {activeSection === 'khata' && khataQuery.data && <KhataPage data={khataQuery.data} />}
+          {activeSection === 'pos' && khataQuery.data && <PosPage data={khataQuery.data} />}
           {activeSection === 'purchases' && <PurchasesPage />}
           {activeSection === 'banking' && <BankingPage />}
           {activeSection === 'masters' && <MastersPage />}
-          {activeSection === 'warranty' && khataQuery.data && (
-            <ShelfWarrantyPage today={khataQuery.data.today} />
-          )}
-          {activeSection === 'accounting' && khataQuery.data && (
-            <AccountingPage businessUnits={khataQuery.data.businessUnits} />
-          )}
+          {activeSection === 'warranty' && khataQuery.data && <ShelfWarrantyPage today={khataQuery.data.today} />}
+          {activeSection === 'warehouses' && <WarehousesPage />}
+          {activeSection === 'accounting' && khataQuery.data && <AccountingPage businessUnits={khataQuery.data.businessUnits} />}
+          {activeSection === 'tax' && <TaxPage />}
+          {activeSection === 'fx' && <FxPage />}
+          {activeSection === 'governance' && <GovernancePage />}
           {activeSection === 'reports' && <ReportsPage />}
         </Suspense>
       </SidebarLayout>

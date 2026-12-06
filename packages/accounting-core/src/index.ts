@@ -7,4 +7,7 @@ export * from './claim-slice-adjuster.js';
 export * from './fifo.js';
 export * from './warranty-claims.js';
 export * from './pricing-tax.js';
+export * from './tax-engine.js';
+export * from './uom.js';
+export * from './fx.js';
 export * from './state-machines/index.js';

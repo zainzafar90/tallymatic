@@ -21,7 +21,7 @@ import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-contex
 import { nextDocumentNumberTx } from './document-sequence.js';
 import { postJournalInTx, resolveActorLockPolicyTx } from './journal-writer.js';
 
-const REVERSIBLE_STANDALONE_VOUCHERS = new Set<string>(['JN', 'EP', 'ER', 'TRI', 'TRO']);
+const REVERSIBLE_STANDALONE_VOUCHERS = new Set<string>(['JN', 'EP', 'ER', 'TRI', 'TRO', 'FXR']);
 
 export async function reverseJournalEntry(
   db: TallymaticDb,

@@ -1,0 +1,85 @@
+import { requestJson } from '../../app/http-client';
+
+export interface TaxOverviewDto {
+  today: string;
+  organization: { ntn: string | null; stn: string | null; fiscalMode: string };
+  summary: {
+    outputGst: number;
+    inputGst: number;
+    netGstPayable: number;
+    adtPayable: number;
+    fedPayable: number;
+    whtPayable: number;
+    whtPayableMinor: string;
+    customerWhtReceivable: number;
+  };
+  regions: Array<{ id: string; code: string; name: string }>;
+  rates: Array<{
+    id: string;
+    taxType: string;
+    code: string;
+    name: string;
+    ratePct: number;
+    additionalRatePct: number;
+    appliesToNonFiler: boolean;
+    printLabel: string | null;
+    status: string;
+  }>;
+  outboxEvents: Array<{
+    id: string;
+    invoiceId: string;
+    fiscalMode: string;
+    status: string;
+    fbrInvoiceNo: string | null;
+    createdAt: string;
+  }>;
+  bankAccounts: Array<{ id: string; code: string; name: string }>;
+}
+
+export interface IrisAnnexH1Row {
+  hsCode: string;
+  productCode: string;
+  productName: string;
+  purchasedQty: number;
+  soldQty: number;
+  closingQty: number;
+  soldTaxableValue: number;
+  outputSalesTax: number;
+}
+
+export interface IrisAnnexJRow {
+  supplierCode: string;
+  supplierName: string;
+  ntn: string;
+  filerStatus: string;
+  billCount: number;
+  taxablePurchases: number;
+  inputSalesTax: number;
+  whtWithheld: number;
+}
+
+export function fetchTaxOverview(): Promise<TaxOverviewDto> {
+  return requestJson<TaxOverviewDto>('/api/tax/overview');
+}
+
+export function fetchIrisAnnexH1(): Promise<{ annex: string; rows: IrisAnnexH1Row[] }> {
+  return requestJson<{ annex: string; rows: IrisAnnexH1Row[] }>('/api/tax/iris/annex-h1');
+}
+
+export function fetchIrisAnnexJ(): Promise<{ annex: string; rows: IrisAnnexJRow[] }> {
+  return requestJson<{ annex: string; rows: IrisAnnexJRow[] }>('/api/tax/iris/annex-j');
+}
+
+export function postTaxRate(payload: Record<string, unknown>) {
+  return requestJson<{ ok: boolean }>('/api/tax/rates', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function postWhtRemittance(payload: Record<string, unknown>) {
+  return requestJson<{ ok: boolean; payment: { voucherNo: string } }>('/api/tax/wht-payments', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

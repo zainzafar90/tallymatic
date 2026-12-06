@@ -1,0 +1,178 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { convertQtyToBaseUnits } from '@tallymatic/accounting-core';
+import {
+  accounts,
+  customers,
+  products,
+  productUoms,
+  warehouses,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { minorToNumber, mulQtyMinor, type PosCheckoutInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
+import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
+import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+
+export async function runPosCheckout(
+  db: TallymaticDb,
+  input: PosCheckoutInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND;
+    const effectiveKey = payload.clientOfflineId ?? idempotencyKey;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'POST:/api/pos/checkout',
+      idempotencyKey: effectiveKey,
+      requestPayload: { ...payload, bankAccountCode: bankCode },
+      statusCode: 201,
+      execute: async () => {
+        const [acctRows, custRows, prodRows, prodUomRows] = await Promise.all([
+          tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)),
+          tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.accountNumber)),
+          tx.select().from(products).where(eq(products.organizationId, organizationId)),
+          tx.select().from(productUoms).where(eq(productUoms.organizationId, organizationId)),
+        ]);
+
+        const bank = acctRows.find((a) => a.code === bankCode);
+
+        if (!bank || !bank.isBankOrCash || bank.status !== 'active' || !bank.allowPaymentReceipt) {
+          throw new DomainError(`Invalid POS bank/till nominal ${bankCode}`, 400, 'INVALID_BANK_NOMINAL');
+        }
+
+        if (payload.warehouseId) {
+          const [wh] = await tx
+            .select()
+            .from(warehouses)
+            .where(and(eq(warehouses.id, payload.warehouseId), eq(warehouses.organizationId, organizationId)))
+            .limit(1);
+
+          if (!wh || wh.status !== 'active') {
+            throw new NotFoundError('Active POS warehouse not found');
+          }
+
+          if (wh.warehouseType === 'quarantine_claim') {
+            throw new DomainError('Cannot sell stock from a quarantine claim warehouse', 400, 'QUARANTINE_SALE_FORBIDDEN');
+          }
+        }
+
+        const customer = payload.customerId
+          ? custRows.find((c) => c.id === payload.customerId)
+          : (custRows.find((c) => c.businessName.toLowerCase().includes('walk-in')) ?? custRows[0]);
+
+        if (!customer) {
+          throw new NotFoundError('No customer available for POS checkout');
+        }
+
+        const prodById = new Map(prodRows.map((p) => [p.id, p]));
+        const resolvedLines = payload.lines.map((line) => {
+          const prod = prodById.get(line.productId);
+
+          if (!prod) {
+            throw new NotFoundError(`Product ${line.productId} not found`);
+          }
+
+          let qtyBase = line.qty;
+          let unitPriceMinor = line.unitPriceMinor;
+          const unitPriceMajor = line.unitPriceMajor;
+
+          if (line.uomId && line.uomId !== prod.baseUomId) {
+            const conv = prodUomRows.find((pu) => pu.productId === prod.id && pu.uomId === line.uomId);
+
+            if (!conv) {
+              throw new DomainError(`UOM conversion missing for ${prod.name}`, 400, 'UOM_NOT_CONFIGURED');
+            }
+
+            const factor = Number(conv.conversionFactor);
+
+            qtyBase = convertQtyToBaseUnits(line.qty, factor);
+
+            if (unitPriceMinor === undefined && unitPriceMajor === undefined) {
+              const packMinor = conv.salePriceMinor ?? mulQtyMinor(factor, prod.salePriceMinor);
+
+              unitPriceMinor = packMinor.toString();
+            }
+          } else if (unitPriceMinor === undefined && unitPriceMajor === undefined) {
+            unitPriceMinor = prod.salePriceMinor.toString();
+          }
+
+          return {
+            productId: prod.id,
+            uomId: line.uomId ?? prod.baseUomId ?? undefined,
+            qty: line.qty,
+            qtyBase,
+            unitPriceMinor,
+            unitPriceMajor,
+            taxRatePct: line.taxRatePct,
+          };
+        });
+
+        const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
+          organizationId,
+          actorId,
+          warehouseId: payload.warehouseId,
+          customerId: customer.id,
+          invoiceDate: payload.saleDate,
+          reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
+          lines: resolvedLines,
+        });
+
+        const totalMinor = invoice.totalMinor;
+        const tenderedMinor =
+          payload.tenderedMinor !== undefined || payload.tenderedMajor !== undefined
+            ? resolveMoneyMinor(payload.tenderedMinor, payload.tenderedMajor, 'tendered')
+            : totalMinor;
+
+        if (tenderedMinor < totalMinor) {
+          throw new DomainError(
+            `Tendered amount (${minorToNumber(tenderedMinor)}) is less than POS total (${minorToNumber(totalMinor)})`,
+            400,
+            'INSUFFICIENT_TENDER'
+          );
+        }
+
+        const changeMinor = tenderedMinor - totalMinor;
+        const payRes = await recordTranchePaymentInTx(tx, {
+          organizationId,
+          actorId,
+          customerId: customer.id,
+          invoiceId: invoice.id,
+          paymentDate: payload.saleDate,
+          amountMinor: totalMinor.toString(),
+          paymentMode: payload.paymentMode,
+          bankAccountCode: bankCode,
+          allocationMode: 'pro_rata',
+          reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : invoice.invoiceNumber,
+        });
+
+        return {
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          receiptVoucherNo: payRes.voucherNo,
+          saleDate: payload.saleDate,
+          customerName: customer.businessName,
+          paymentMode: payload.paymentMode,
+          clientOfflineId: payload.clientOfflineId ?? null,
+          total: minorToNumber(totalMinor),
+          totalMinor: totalMinor.toString(),
+          tendered: minorToNumber(tenderedMinor),
+          change: minorToNumber(changeMinor),
+          items: insertedLines.map((l) => ({
+            productName: prodById.get(l.productId)?.name ?? 'Item',
+            qty: Number(l.qtyUom),
+            qtyBase: Number(l.qtyBase),
+            lineTotal: minorToNumber(l.lineTotalMinor),
+            claimExpiresAt: l.claimExpiresAt,
+          })),
+        };
+      },
+    });
+
+    return { replayed, receipt: result };
+  });
+}
