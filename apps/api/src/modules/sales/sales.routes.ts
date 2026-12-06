@@ -1,11 +1,26 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
-import { createCombinedInvoiceSchema, createSalesOrderSchema } from '@tallymatic/shared';
+import {
+  createCombinedInvoiceSchema,
+  createSalesCreditSchema,
+  createSalesOrderSchema,
+  createSalesPipelineDocSchema,
+  dispatchSalesOrderSchema,
+  isoDateSchema,
+} from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
+import { createSalesCreditNote } from './sales-credit.service.js';
 import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
+import {
+  convertQuoteToSalesOrder,
+  convertSalesOrderToInvoice,
+  dispatchSalesOrderGdn,
+} from './sales-pipeline-actions.service.js';
+import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeline.service.js';
 
-const orderIdParam = z.object({ id: z.string().uuid() });
+const docIdParam = z.object({ id: z.string().uuid() });
+const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional() });
 
 export function createSalesRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -13,44 +28,105 @@ export function createSalesRoutes(db: TallymaticDb) {
   router.post('/api/sales/*', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/pipeline', tags: ['Sales & Tranches'], responses: { 200: { description: 'SQ/SO/GDN/SI pipeline overview' } } }),
+    async (c) => c.json(await getSalesPipelineOverview(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/pipeline',
+      tags: ['Sales & Tranches'],
+      request: { body: { content: { 'application/json': { schema: createSalesPipelineDocSchema } } } },
+      responses: { 201: { description: 'Created SQ quotation or SO order with 3-way lines' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const data = await createSalesPipelineDoc(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'post', path: '/api/sales/quotes/{id}/convert', tags: ['Sales & Tranches'], request: { params: docIdParam }, responses: { 201: { description: 'Converted SQ quote to SO order' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const data = await convertQuoteToSalesOrder(db, { organizationId: c.get('organizationId'), quoteId: id, actorId: c.get('actorId') });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/orders/{id}/dispatch',
+      tags: ['Sales & Tranches'],
+      request: { params: docIdParam, body: { content: { 'application/json': { schema: dispatchSalesOrderSchema } } } },
+      responses: { 201: { description: 'Issued GDN dispatch note for sales order' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const data = await dispatchSalesOrderGdn(db, { ...body, organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId') });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/orders/{id}/invoice',
+      tags: ['Sales & Tranches'],
+      request: { params: docIdParam, body: { content: { 'application/json': { schema: invoiceOrderBody } } } },
+      responses: { 201: { description: 'Converted SO order to posted SI invoice' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const data = await convertSalesOrderToInvoice(db, { ...body, organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/credits',
+      tags: ['Sales & Tranches'],
+      request: { body: { content: { 'application/json': { schema: createSalesCreditSchema } } } },
+      responses: { 201: { description: 'Posted SC sales credit note with restock & division slice adjustment' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const data = await createSalesCreditNote(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
     createRoute({
       method: 'post',
       path: '/api/sales/invoices',
       tags: ['Sales & Tranches'],
-      request: {
-        body: { content: { 'application/json': { schema: createCombinedInvoiceSchema } } },
-      },
-      responses: {
-        201: { description: 'Posted combined multi-division invoice with FIFO COGS & warranty stamps' },
-        400: { description: 'Validation error' },
-        409: { description: 'Idempotency or state conflict' },
-      },
+      request: { body: { content: { 'application/json': { schema: createCombinedInvoiceSchema } } } },
+      responses: { 201: { description: 'Posted combined multi-division invoice' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { invoice, replayed } = await createCombinedInvoice(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { invoice, replayed } = await createCombinedInvoice(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, invoiceNumber: invoice.invoiceNumber, invoiceId: invoice.id, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/orders',
-      tags: ['Sales & Tranches'],
-      responses: { 200: { description: 'List sales orders' } },
-    }),
-    async (c) => {
-      const data = await listSalesOrders(db, c.get('organizationId'));
-
-      return c.json(data);
-    }
+    createRoute({ method: 'get', path: '/api/sales/orders', tags: ['Sales & Tranches'], responses: { 200: { description: 'List sales orders' } } }),
+    async (c) => c.json(await listSalesOrders(db, c.get('organizationId')))
   );
 
   router.openapi(
@@ -63,32 +139,17 @@ export function createSalesRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { order, replayed } = await createSalesOrder(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { order, replayed } = await createSalesOrder(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, order, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/orders/{id}/fulfill',
-      tags: ['Sales & Tranches'],
-      request: { params: orderIdParam },
-      responses: { 200: { description: 'Marked sales order fulfilled' } },
-    }),
+    createRoute({ method: 'post', path: '/api/sales/orders/{id}/fulfill', tags: ['Sales & Tranches'], request: { params: docIdParam }, responses: { 200: { description: 'Marked sales order fulfilled' } } }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const order = await markSalesOrderFulfilled(db, {
-        organizationId: c.get('organizationId'),
-        orderId: id,
-        actorId: c.get('actorId'),
-      });
+      const order = await markSalesOrderFulfilled(db, { organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId') });
 
       return c.json({ ok: true, order });
     }

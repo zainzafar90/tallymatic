@@ -13,6 +13,7 @@ import {
 } from './infra/tenant-context.js';
 import { createBankingRoutes } from './modules/banking/banking.routes.js';
 import { createClaimsRoutes } from './modules/claims/claims.routes.js';
+import { createDashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { createFixedAssetsRoutes } from './modules/fixed-assets/fixed-assets.routes.js';
 import { createFxRoutes } from './modules/fx/fx.routes.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
@@ -22,6 +23,7 @@ import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
 import { createManufacturingRoutes } from './modules/manufacturing/manufacturing.routes.js';
 import { createMastersRoutes } from './modules/masters/masters.routes.js';
+import { createPlatformRoutes } from './modules/platform/platform.routes.js';
 import { createPosRoutes } from './modules/pos/pos.routes.js';
 import { createProjectsBudgetsRoutes } from './modules/projects-budgets/projects-budgets.routes.js';
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
@@ -124,7 +126,9 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createProjectsBudgetsRoutes(options.db));
   app.route('/', createWorkforceRoutes(options.db));
   app.route('/', createRecurringRoutes(options.db));
-  app.route('/', createReportsRoutes());
+  app.route('/', createDashboardRoutes(options.db));
+  app.route('/', createReportsRoutes(options.db));
+  app.route('/', createPlatformRoutes(options.db, options.adminDb));
 
   app.doc('/api/openapi.json', {
     openapi: '3.1.0',

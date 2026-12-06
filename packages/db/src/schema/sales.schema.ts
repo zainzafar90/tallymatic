@@ -114,6 +114,7 @@ export const salesInvoiceLines = pgTable(
     qtyUom: numeric('qty_uom', { precision: 18, scale: 4 }).notNull(),
     conversionFactor: numeric('conversion_factor', { precision: 18, scale: 6 }).notNull().default('1'),
     qtyBase: numeric('qty_base', { precision: 18, scale: 4 }).notNull(),
+    creditedQtyBase: numeric('credited_qty_base', { precision: 18, scale: 4 }).notNull().default('0'),
     unitPriceMinor: bigint('unit_price_minor', { mode: 'bigint' }).notNull(),
     discountBps: integer('discount_bps').notNull().default(0),
     discountMinor: bigint('discount_minor', { mode: 'bigint' }).notNull().default(sql`0`),

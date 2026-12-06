@@ -16,4 +16,5 @@ export * from './fixed-assets.js';
 export * from './budget-variance.js';
 export * from './commissions.js';
 export * from './recurrence.js';
+export * from './aging-crosstab.js';
 export * from './state-machines/index.js';

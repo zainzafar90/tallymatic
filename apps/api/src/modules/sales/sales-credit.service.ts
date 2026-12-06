@@ -1,0 +1,211 @@
+import { and, eq } from 'drizzle-orm';
+import { transitionInvoiceSettlement } from '@tallymatic/accounting-core';
+import {
+  auditLogs,
+  inventoryCostLayers,
+  invoiceUnitSlices,
+  salesInvoiceLines,
+  salesInvoices,
+  stockLots,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { minorToNumber, type CreateSalesCreditInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { postJournalInTx } from '../ledger/journal-writer.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { prepareSalesCreditLinesTx } from './sales-credit-lines.helper.js';
+
+export async function createSalesCreditNote(
+  db: TallymaticDb,
+  input: CreateSalesCreditInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'POST:/api/sales/credits',
+      idempotencyKey,
+      requestPayload: payload,
+      statusCode: 201,
+      execute: async () => {
+        const [defaults, [invoice]] = await Promise.all([
+          resolveTenantDefaultsTx(tx, organizationId),
+          tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.organizationId, organizationId))).for('update'),
+        ]);
+
+        if (!invoice || invoice.docType !== 'SI') {
+          throw new NotFoundError('Sales invoice not found for credit note');
+        }
+
+        if (invoice.status === 'draft' || invoice.status === 'pending_approval' || invoice.status === 'voided') {
+          throw new DomainError(`Cannot issue credit note against ${invoice.status} invoice`, 400, 'INVALID_INVOICE_STATUS');
+        }
+
+        if (payload.creditDate < invoice.invoiceDate) {
+          throw new DomainError('Credit note date cannot precede invoice date', 400, 'INVALID_CREDIT_DATE');
+        }
+
+        const slices = await tx
+          .select()
+          .from(invoiceUnitSlices)
+          .where(
+            and(
+              eq(invoiceUnitSlices.documentType, 'SI'),
+              eq(invoiceUnitSlices.documentId, invoice.id),
+              eq(invoiceUnitSlices.organizationId, organizationId)
+            )
+          )
+          .for('update');
+        const sliceByUnit = new Map(slices.map((s) => [s.businessUnitId, s]));
+        const built = await prepareSalesCreditLinesTx(tx, {
+          organizationId,
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          restockType: payload.restockType,
+          reqLines: payload.lines,
+        });
+
+        if (built.totalCreditMinor > invoice.balanceDueMinor) {
+          throw new DomainError('Sales credit exceeds open invoice balance; use Warranty Claim for over-credit settlement', 400, 'CREDIT_EXCEEDS_BALANCE');
+        }
+
+        for (const [unitId, amount] of built.creditByUnit.entries()) {
+          const slice = sliceByUnit.get(unitId);
+
+          if (!slice || amount > slice.remainingAmountMinor) {
+            throw new DomainError('Return amount exceeds open division slice balance', 400, 'SLICE_EXCEEDED');
+          }
+
+          built.glLines.push({
+            accountCode: NOMINAL_CODES.DEBTORS,
+            description: `AR credit ${invoice.invoiceNumber}`,
+            debitBaseMinor: 0n,
+            creditBaseMinor: amount,
+            businessUnitId: unitId,
+            partyType: 'customer',
+            partyId: invoice.customerId,
+          });
+          await tx
+            .update(invoiceUnitSlices)
+            .set({ creditedAmountMinor: slice.creditedAmountMinor + amount, remainingAmountMinor: slice.remainingAmountMinor - amount })
+            .where(eq(invoiceUnitSlices.id, slice.id));
+        }
+
+        const scNumber = await nextDocumentNumberTx(tx, organizationId, invoice.branchId ?? defaults.branchId, 'SC');
+        const [scDoc] = await tx
+          .insert(salesInvoices)
+          .values({
+            organizationId,
+            branchId: invoice.branchId ?? defaults.branchId,
+            docType: 'SC',
+            invoiceNumber: scNumber,
+            customerId: invoice.customerId,
+            invoiceDate: payload.creditDate,
+            dueDate: payload.creditDate,
+            subtotalMinor: built.totalSubMinor,
+            taxMinor: built.totalTaxMinor,
+            totalMinor: built.totalCreditMinor,
+            paidMinor: built.totalCreditMinor,
+            balanceDueMinor: 0n,
+            status: 'paid',
+            reference: invoice.invoiceNumber,
+            notes: payload.notes ?? null,
+          })
+          .returning();
+
+        if (!scDoc) {
+          throw new DomainError('Failed to create sales credit document', 500, 'SC_INSERT_FAILED');
+        }
+
+        const journal = await postJournalInTx(tx, {
+          organizationId,
+          branchId: invoice.branchId ?? defaults.branchId,
+          actorId,
+          voucherType: 'SC',
+          voucherNo: scNumber,
+          entryDate: payload.creditDate,
+          reference: invoice.invoiceNumber,
+          memo: payload.notes ?? `Sales Credit against ${invoice.invoiceNumber}`,
+          sourceEntityType: 'sales_credit',
+          sourceEntityId: scDoc.id,
+          lines: built.glLines,
+        });
+
+        await tx.update(salesInvoices).set({ journalEntryId: journal.id }).where(eq(salesInvoices.id, scDoc.id));
+
+        for (const item of built.prepared) {
+          await tx
+            .update(salesInvoiceLines)
+            .set({ creditedQtyBase: item.nextCreditedQtyBase })
+            .where(eq(salesInvoiceLines.id, item.origLineId));
+
+          if (item.isStockItem && item.cogsRestoreMinor > 0n) {
+            const whId =
+              payload.restockType === 'quarantine_claim'
+                ? defaults.quarantineWarehouseId
+                : (item.warehouseId ?? defaults.mainWarehouseId);
+            const qtyStr = (Number(item.reqQtyScaled) / 10_000).toFixed(4);
+            const [lot] = await tx
+              .insert(stockLots)
+              .values({
+                organizationId,
+                productId: item.productId,
+                warehouseId: whId,
+                lotCode: `${scNumber}-${item.productCode}`,
+                receivedDate: payload.creditDate,
+                sourceDocType: 'SC',
+                sourceDocId: scDoc.id,
+                qtyReceivedBase: qtyStr,
+                qtyRemainingBase: qtyStr,
+              })
+              .returning();
+
+            await tx.insert(inventoryCostLayers).values({
+              organizationId,
+              warehouseId: whId,
+              productId: item.productId,
+              lotId: lot?.id ?? null,
+              sourceType: 'SC',
+              sourceId: scDoc.id,
+              layerDate: payload.creditDate,
+              qtyInBase: qtyStr,
+              qtyRemainingBase: qtyStr,
+              unitCostMinor: item.unitCostMinor,
+              remainingCostMinor: item.cogsRestoreMinor,
+            });
+          }
+        }
+
+        const nextBalance = invoice.balanceDueMinor - built.totalCreditMinor;
+        const nextCredited = invoice.creditedMinor + built.totalCreditMinor;
+        const nextStatus = transitionInvoiceSettlement(invoice.status, {
+          balanceDueMinor: nextBalance,
+          paidMinor: invoice.paidMinor,
+          creditedMinor: nextCredited,
+        });
+
+        await tx
+          .update(salesInvoices)
+          .set({ creditedMinor: nextCredited, balanceDueMinor: nextBalance, status: nextStatus })
+          .where(eq(salesInvoices.id, invoice.id));
+
+        await tx.insert(auditLogs).values({
+          organizationId,
+          actorId,
+          eventType: 'post',
+          entityType: 'sales_credit',
+          entityId: scDoc.id,
+          diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString() },
+        });
+
+        return { id: scDoc.id, creditNumber: scNumber, total: minorToNumber(built.totalCreditMinor), invoiceBalanceDue: minorToNumber(nextBalance) };
+      },
+    });
+
+    return { credit: result, replayed };
+  });
+}

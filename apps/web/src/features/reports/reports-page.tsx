@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, Search } from 'lucide-react';
 import { useLocale } from '../../app/locale-context';
 import { useUrlParam } from '../../app/url-state';
@@ -6,14 +6,18 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
+import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { ReportEngineRow } from './report-engine-row';
+import { ReportRunnerDrawer } from './report-runner-drawer';
 import { useReportsCatalog } from './reports.queries';
+import type { ReportEngineItem } from './reports.types';
 
 export function ReportsPage() {
   const { t } = useLocale();
   const reportsQuery = useReportsCatalog();
   const [searchQuery, setSearchQuery] = useUrlParam('rq', '');
   const [selectedCategory, setSelectedCategory] = useUrlParam('cat', 'all');
+  const [activeRunner, setActiveRunner] = useState<{ engine: ReportEngineItem; preset: string } | null>(null);
 
   const engines = reportsQuery.data?.engines ?? [];
   const categories = useMemo(
@@ -66,7 +70,7 @@ export function ReportsPage() {
     <div className="space-y-5">
       <SectionHeader
         title={`Reports Center — ${reportsQuery.data.totalPresets} Presets Across ${reportsQuery.data.totalEngines} Engines`}
-        subtitle="100% Octal 399-report parity + Business Unit Settlement & Shelf-Warranty RMA engines. Upfront plan entitlements displayed."
+        subtitle="Click any engine or preset to execute live SQL queries and download strict XLSX, CSV, or Print/PDF."
         actions={
           <Badge color="emerald">
             <CheckCircle2 className="size-3.5" /> Plan: {reportsQuery.data.planCode}
@@ -85,7 +89,7 @@ export function ReportsPage() {
             hasLeadingIcon
           />
         </div>
-        <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-1.5">
           {categories.map((category) => (
             <Button
               key={category}
@@ -102,9 +106,27 @@ export function ReportsPage() {
 
       <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
         {filteredEngines.map((engine) => (
-          <ReportEngineRow key={engine.id} engine={engine} />
+          <ReportEngineRow
+            key={engine.id}
+            engine={engine}
+            onRunEngine={(eng, preset) => setActiveRunner({ engine: eng, preset: preset ?? eng.samplePresets[0] ?? eng.name })}
+          />
         ))}
       </div>
+
+      <SheetDialog
+        isOpen={Boolean(activeRunner)}
+        onClose={() => setActiveRunner(null)}
+        title={activeRunner?.engine.name ?? 'Run Report'}
+      >
+        {activeRunner && (
+          <ReportRunnerDrawer
+            key={`${activeRunner.engine.id}:${activeRunner.preset}`}
+            engine={activeRunner.engine}
+            initialPreset={activeRunner.preset}
+          />
+        )}
+      </SheetDialog>
     </div>
   );
 }

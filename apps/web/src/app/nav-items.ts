@@ -2,11 +2,14 @@ import {
   BookOpen,
   Briefcase,
   Building2,
+  ClipboardList,
   Factory,
   FileBarChart2,
   FolderKanban,
   Globe,
   Landmark,
+  LayoutDashboard,
+  Plug,
   ReceiptText,
   Scale,
   ShieldCheck,
@@ -19,7 +22,9 @@ import {
 import type { LocaleDictionary } from './i18n';
 
 export type AppSection =
+  | 'dashboard'
   | 'khata'
+  | 'sales-pipeline'
   | 'pos'
   | 'purchases'
   | 'banking'
@@ -34,7 +39,8 @@ export type AppSection =
   | 'tax'
   | 'fx'
   | 'governance'
-  | 'reports';
+  | 'reports'
+  | 'platform';
 
 export interface NavGroupItem {
   id: AppSection;
@@ -48,7 +54,9 @@ export const SIDEBAR_NAV_GROUPS: Array<{ heading: string; items: NavGroupItem[] 
   {
     heading: 'Daily Counter',
     items: [
+      { id: 'dashboard', label: () => 'Dashboard', jumpLabel: 'Executive KPI Dashboard — Aged AR/AP, Bank & Profit', icon: LayoutDashboard },
       { id: 'khata', label: (t) => t.navKhata, jumpLabel: 'Khata / Counter — Party Ledger & Tranches', icon: Wallet },
+      { id: 'sales-pipeline', label: () => 'Quotes & Orders', jumpLabel: 'Sales Pipeline — SQ Quotations, SO Orders, GDN & Credits', icon: ClipboardList },
       { id: 'pos', label: () => 'POS Counter', jumpLabel: 'Offline-Capable Thermal POS Counter', icon: ReceiptText },
       { id: 'purchases', label: (t) => t.navPurchases, jumpLabel: 'Purchases & Supplier Khata — POs, Bills & WHT', icon: ShoppingBag },
       { id: 'banking', label: (t) => t.navBanking, jumpLabel: 'Banking & Treasury — Cashboxes, PDCs & Contra', icon: Landmark },
@@ -79,6 +87,7 @@ export const SIDEBAR_NAV_GROUPS: Array<{ heading: string; items: NavGroupItem[] 
       { id: 'fx', label: () => 'Multi-Currency FX', jumpLabel: '148-Currency FX Rates & Period-End FXR', icon: Globe },
       { id: 'governance', label: () => 'RBAC & Governance', jumpLabel: '124-Scope RBAC, Lock Policies, Approvals & Tasks', icon: ShieldCheck },
       { id: 'reports', label: (t) => t.navReports, jumpLabel: 'Reports Center — 413 Presets Across 23 SQL Engines', icon: FileBarChart2 },
+      { id: 'platform', label: () => 'SaaS & Imports', jumpLabel: 'SaaS Plans, Octal CSV Importer & Shopify/WhatsApp Hub', icon: Plug },
     ],
   },
 ];
@@ -86,5 +95,5 @@ export const SIDEBAR_NAV_GROUPS: Array<{ heading: string; items: NavGroupItem[] 
 const VALID_SECTIONS = new Set<string>(SIDEBAR_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id)));
 
 export function normalizeAppSection(raw: string): AppSection {
-  return VALID_SECTIONS.has(raw) ? (raw as AppSection) : 'khata';
+  return VALID_SECTIONS.has(raw) ? (raw as AppSection) : 'dashboard';
 }

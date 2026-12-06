@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Languages, Printer, ShieldCheck } from 'lucide-react';
+import { Download, Languages, Printer, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { ApiHttpError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button';
 import { Divider } from '../../components/ui/divider';
 import { PublicInvoiceCard } from './public-invoice-card';
 import { fetchPublicKhata } from './public-khata.api';
+import { PublicPaymentProofPanel } from './public-payment-proof-panel';
 
 export interface PublicKhataPageProps {
   token: string;
@@ -81,6 +82,12 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
               <Languages className="size-3.5 shrink-0" />
               <span>{t.shortLabel}</span>
             </Button>
+            <a
+              href={`/api/public/khata/${encodeURIComponent(token)}/export.csv`}
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-950/15 bg-white px-2.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              <Download className="size-3.5 shrink-0" /> CSV
+            </a>
             <Button variant="outline" size="xs" onClick={() => window.print()} className="w-20">
               <Printer className="size-3.5 shrink-0" />
               <span>Print</span>
@@ -173,6 +180,8 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
             ))
           )}
         </section>
+
+        <PublicPaymentProofPanel token={token} />
       </div>
     </div>
   );

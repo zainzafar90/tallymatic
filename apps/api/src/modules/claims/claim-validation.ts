@@ -119,11 +119,12 @@ export async function loadAndValidateClaimTargetTx(
     .from(claims)
     .where(and(eq(claims.sourceInvoiceLineId, line.id), ne(claims.claimStatus, 'rejected')));
   const claimedScaled = priorClaims.reduce((sum, item) => sum + toScaledQty(item.qtyBase), 0n);
+  const creditedQtyScaled = toScaledQty(line.creditedQtyBase);
   const creditedSoFar = priorClaims.reduce((sum, item) => sum + item.approvedAmountMinor, 0n);
   const qtyScaled = toScaledQty(input.qty);
   const lineQtyScaled = toScaledQty(line.qtyBase);
 
-  if (qtyScaled <= 0n || claimedScaled + qtyScaled > lineQtyScaled) {
+  if (qtyScaled <= 0n || claimedScaled + creditedQtyScaled + qtyScaled > lineQtyScaled) {
     throw new DomainError(
       'Claim quantity exceeds remaining claimable quantity on invoice line',
       400,

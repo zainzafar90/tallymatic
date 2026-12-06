@@ -1,8 +1,10 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { REPORT_ENGINES, TOTAL_REPORT_PRESETS } from '@tallymatic/shared';
+import type { TallymaticDb } from '@tallymatic/db';
+import { exportReportSchema, runReportSchema } from '@tallymatic/shared';
 import type { ApiEnv } from '../../infra/tenant-context.js';
+import { executeReportEngine, exportReportFile, getEntitledReportCatalog } from './report-runner.service.js';
 
-export function createReportsRoutes() {
+export function createReportsRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(
@@ -11,16 +13,67 @@ export function createReportsRoutes() {
       path: '/api/reports/catalog',
       tags: ['Reports'],
       responses: {
-        200: { description: 'Parameterized report catalog with upfront plan entitlement flags' },
+        200: { description: 'Parameterized report catalog with live plan entitlements' },
       },
     }),
-    (c) =>
-      c.json({
-        planCode: 'executive',
-        totalEngines: REPORT_ENGINES.length,
-        totalPresets: TOTAL_REPORT_PRESETS,
-        engines: REPORT_ENGINES.map((engine) => ({ ...engine, entitled: true })),
-      })
+    async (c) => {
+      const catalog = await getEntitledReportCatalog(db, c.get('organizationId'));
+
+      return c.json(catalog);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/reports/run',
+      tags: ['Reports'],
+      request: { body: { content: { 'application/json': { schema: runReportSchema } } } },
+      responses: {
+        200: { description: 'Executed parameterized SQL report engine' },
+        403: { description: 'Plan upgrade required' },
+      },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const report = await executeReportEngine(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorRole: c.get('actorRole'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, report });
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/reports/export',
+      tags: ['Reports'],
+      request: { body: { content: { 'application/json': { schema: exportReportSchema } } } },
+      responses: {
+        200: { description: 'Strict-verified XLSX or formula-safe CSV file download' },
+      },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const file = await exportReportFile(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorRole: c.get('actorRole'),
+        actorId: c.get('actorId'),
+      });
+
+      return new Response(new Uint8Array(file.body), {
+        status: 200,
+        headers: {
+          'Content-Type': file.contentType,
+          'Content-Disposition': `attachment; filename="${file.filename}"`,
+        },
+      });
+    }
   );
 
   return router;

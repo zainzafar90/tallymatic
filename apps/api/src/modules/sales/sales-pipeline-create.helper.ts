@@ -1,0 +1,121 @@
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { computeOctalLinePricing } from '@tallymatic/accounting-core';
+import {
+  auditLogs,
+  businessUnits,
+  customers,
+  employees,
+  products,
+  salesOrderLines,
+  salesOrders,
+  type TallymaticTx,
+} from '@tallymatic/db';
+import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+
+export async function createSalesPipelineDocTx(
+  tx: TallymaticTx,
+  input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string }
+) {
+  const { organizationId, actorId, ...payload } = input;
+  const [defaults, [customer], unitRows] = await Promise.all([
+    resolveTenantDefaultsTx(tx, organizationId),
+    tx.select().from(customers).where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId))).limit(1),
+    tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+  ]);
+
+  if (!customer) {
+    throw new NotFoundError('Customer not found');
+  }
+
+  if (payload.salespersonId) {
+    const [emp] = await tx
+      .select({ id: employees.id })
+      .from(employees)
+      .where(and(eq(employees.id, payload.salespersonId), eq(employees.organizationId, organizationId)))
+      .limit(1);
+
+    if (!emp) {
+      throw new NotFoundError('Salesperson not found in organization');
+    }
+  }
+
+  const prodIds = [...new Set(payload.lines.map((l) => l.productId))];
+  const prodRows = await tx
+    .select()
+    .from(products)
+    .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds)));
+  const prodById = new Map(prodRows.map((p) => [p.id, p]));
+  const fallbackUnitId = unitRows[0]?.id;
+
+  if (!fallbackUnitId) {
+    throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
+  }
+
+  let totalMinor = 0n;
+  const prepared = payload.lines.map((line, idx) => {
+    const prod = prodById.get(line.productId);
+
+    if (!prod) {
+      throw new NotFoundError(`Product ${line.productId} not found`);
+    }
+
+    const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : prod.salePriceMinor;
+    const priced = computeOctalLinePricing({
+      qty: line.qty,
+      unitPriceMinor,
+      itemDiscountBps: pctToBps(line.itemDiscountPct),
+      customerDiscountBps: customer.defaultDiscountBps,
+      taxBps: pctToBps(line.taxPct),
+    });
+
+    totalMinor += priced.lineTotalMinor;
+
+    return {
+      lineNo: idx + 1,
+      productId: prod.id,
+      businessUnitId: line.businessUnitId ?? prod.defaultBusinessUnitId ?? fallbackUnitId,
+      qtyOrdered: line.qty.toFixed(4),
+      unitPriceMinor,
+      discountBps: priced.appliedDiscountBps,
+      taxBps: pctToBps(line.taxPct),
+      lineTotalMinor: priced.lineTotalMinor,
+    };
+  });
+
+  const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType);
+  const [doc] = await tx
+    .insert(salesOrders)
+    .values({
+      organizationId,
+      branchId: defaults.branchId,
+      docType: payload.docType,
+      docNumber,
+      customerId: customer.id,
+      salespersonId: payload.salespersonId ?? null,
+      docDate: payload.docDate,
+      dueDate: payload.dueDate ?? payload.docDate,
+      totalMinor,
+      status: 'approved',
+      notes: payload.notes ?? null,
+    })
+    .returning();
+
+  if (!doc) {
+    throw new DomainError('Failed to create sales document', 500, 'SALES_DOC_FAILED');
+  }
+
+  await tx.insert(salesOrderLines).values(prepared.map((p) => ({ ...p, organizationId, orderId: doc.id })));
+  await tx.insert(auditLogs).values({
+    organizationId,
+    actorId,
+    eventType: 'create',
+    entityType: payload.docType === 'SQ' ? 'sales_quotation' : 'sales_order',
+    entityId: doc.id,
+    diffJson: { docNumber, totalMinor: totalMinor.toString(), lineCount: prepared.length },
+  });
+
+  return { id: doc.id, docType: doc.docType, docNumber, total: minorToNumber(totalMinor), status: doc.status };
+}

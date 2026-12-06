@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, gt } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { pdcMachine, transition } from '@tallymatic/accounting-core';
 import {
@@ -172,21 +172,21 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `idem-fsm-${suffix}`);
-    const [customer] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(customers));
     const [invoice] = await withTenantTx(appDb, orgId, (tx) =>
-      tx.select().from(salesInvoices).where(eq(salesInvoices.customerId, customer?.id ?? ''))
+      tx.select().from(salesInvoices).where(gt(salesInvoices.balanceDueMinor, 0n))
     );
+    const customerId = invoice?.customerId ?? '';
     const key = `mobile-4g-retry-${suffix}`;
 
     const first = await recordTranchePayment(appDb, {
-      organizationId: orgId, customerId: customer?.id ?? '', invoiceId: invoice?.id ?? '',
+      organizationId: orgId, customerId, invoiceId: invoice?.id ?? '',
       paymentDate: today, amountMajor: 2000, whtMajor: 0, allocationMode: 'pro_rata',
       paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, idempotencyKey: key,
     });
     expect(first.replayed).toBe(false);
 
     const retry = await recordTranchePayment(appDb, {
-      organizationId: orgId, customerId: customer?.id ?? '', invoiceId: invoice?.id ?? '',
+      organizationId: orgId, customerId, invoiceId: invoice?.id ?? '',
       paymentDate: today, amountMajor: 2000, whtMajor: 0, allocationMode: 'pro_rata',
       paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, idempotencyKey: key,
     });
@@ -196,7 +196,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
 
     await expect(
       recordTranchePayment(appDb, {
-        organizationId: orgId, customerId: customer?.id ?? '', invoiceId: invoice?.id ?? '',
+        organizationId: orgId, customerId, invoiceId: invoice?.id ?? '',
         paymentDate: today, amountMajor: 3500, whtMajor: 0, allocationMode: 'pro_rata',
         paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, idempotencyKey: key,
       })

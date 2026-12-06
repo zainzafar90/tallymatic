@@ -760,6 +760,116 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_entity
   ON approval_requests (organization_id, entity_type, entity_id)
   WHERE status = 'pending';
 
+-- 4b. Wave 4 composite tenant FKs & CHECK invariants
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_sales_orders_org_id') THEN
+    ALTER TABLE sales_orders
+      ADD CONSTRAINT uq_sales_orders_org_id UNIQUE (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_so_org_customer') THEN
+    ALTER TABLE sales_orders
+      ADD CONSTRAINT fk_so_org_customer
+      FOREIGN KEY (organization_id, customer_id) REFERENCES customers(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_so_org_branch') THEN
+    ALTER TABLE sales_orders
+      ADD CONSTRAINT fk_so_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_so_org_salesperson') THEN
+    ALTER TABLE sales_orders
+      ADD CONSTRAINT fk_so_org_salesperson
+      FOREIGN KEY (organization_id, salesperson_id) REFERENCES employees(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fulfillment_org_branch') THEN
+    ALTER TABLE fulfillment_notes
+      ADD CONSTRAINT fk_fulfillment_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_org_source_order') THEN
+    ALTER TABLE sales_invoices
+      ADD CONSTRAINT fk_si_org_source_order
+      FOREIGN KEY (organization_id, source_order_id) REFERENCES sales_orders(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sil_credited_qty') THEN
+    ALTER TABLE sales_invoice_lines
+      ADD CONSTRAINT chk_sil_credited_qty
+      CHECK (credited_qty_base >= 0 AND credited_qty_base <= qty_base);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sol_org_order') THEN
+    ALTER TABLE sales_order_lines
+      ADD CONSTRAINT fk_sol_org_order
+      FOREIGN KEY (organization_id, order_id) REFERENCES sales_orders(organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sol_org_product') THEN
+    ALTER TABLE sales_order_lines
+      ADD CONSTRAINT fk_sol_org_product
+      FOREIGN KEY (organization_id, product_id) REFERENCES products(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sol_org_unit') THEN
+    ALTER TABLE sales_order_lines
+      ADD CONSTRAINT fk_sol_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fulfillment_org_wh') THEN
+    ALTER TABLE fulfillment_notes
+      ADD CONSTRAINT fk_fulfillment_org_wh
+      FOREIGN KEY (organization_id, warehouse_id) REFERENCES warehouses(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fulfillment_org_inv') THEN
+    ALTER TABLE fulfillment_notes
+      ADD CONSTRAINT fk_fulfillment_org_inv
+      FOREIGN KEY (organization_id, linked_invoice_id) REFERENCES sales_invoices(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_portal_pay_org_cust') THEN
+    ALTER TABLE portal_payment_notifications
+      ADD CONSTRAINT fk_portal_pay_org_cust
+      FOREIGN KEY (organization_id, customer_id) REFERENCES customers(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_portal_pay_org_inv') THEN
+    ALTER TABLE portal_payment_notifications
+      ADD CONSTRAINT fk_portal_pay_org_inv
+      FOREIGN KEY (organization_id, invoice_id) REFERENCES sales_invoices(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sol_valid') THEN
+    ALTER TABLE sales_order_lines
+      ADD CONSTRAINT chk_sol_valid
+      CHECK (
+        qty_ordered > 0
+        AND qty_dispatched >= 0
+        AND qty_invoiced >= 0
+        AND unit_price_minor > 0
+        AND discount_bps >= 0 AND discount_bps <= 10000
+        AND tax_bps >= 0 AND tax_bps <= 10000
+      );
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_portal_pay_positive') THEN
+    ALTER TABLE portal_payment_notifications
+      ADD CONSTRAINT chk_portal_pay_positive
+      CHECK (amount_minor > 0);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token
+  ON customers (live_khata_token)
+  WHERE live_khata_token IS NOT NULL;
+
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
 DECLARE
@@ -772,14 +882,16 @@ DECLARE
     'employees', 'sales_targets', 'customers', 'suppliers',
     'warehouses', 'categories', 'uoms', 'products', 'product_uoms',
     'stock_lots', 'inventory_cost_layers', 'cost_layer_consumptions',
-    'sales_orders', 'sales_invoices', 'sales_invoice_lines', 'sales_receipts',
+    'sales_orders', 'sales_order_lines', 'sales_invoices', 'sales_invoice_lines', 'sales_receipts',
     'purchase_orders', 'purchase_order_lines', 'supplier_bills', 'supplier_payments',
     'post_dated_cheques', 'cheque_books', 'bank_reconciliations',
     'claims', 'tax_regions', 'tax_rates', 'approval_requests', 'audit_logs',
     'attachments', 'tasks', 'recurring_templates', 'idempotency_keys',
     'stock_transfers', 'exchange_rates', 'fx_revaluations', 'fiscal_outbox_events',
     'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs',
-    'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions'
+    'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions',
+    'fulfillment_notes', 'integration_configs', 'outbound_messages', 'import_batches',
+    'portal_payment_notifications'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP

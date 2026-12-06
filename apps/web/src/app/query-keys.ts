@@ -20,11 +20,17 @@ export const queryKeys = {
   workforceOverview: ['workforce-overview'] as const,
   recurringOverview: ['recurring-overview'] as const,
   reportsCatalog: ['reports-catalog'] as const,
+  dashboard: (role: string) => ['dashboard', role] as const,
+  dashboardRoot: ['dashboard'] as const,
+  salesPipeline: ['sales-pipeline'] as const,
+  platformOverview: ['platform-overview'] as const,
   publicKhata: (token: string) => ['public-khata', token] as const,
 };
 
 export function invalidateLedgerQueries(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.khata });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardRoot });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.salesPipeline });
   void queryClient.invalidateQueries({ queryKey: queryKeys.accountingRoot });
   void queryClient.invalidateQueries({ queryKey: queryKeys.shelfWarranty });
   void queryClient.invalidateQueries({ queryKey: queryKeys.warehousesOverview });

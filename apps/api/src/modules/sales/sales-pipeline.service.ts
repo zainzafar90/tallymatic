@@ -1,0 +1,123 @@
+import { asc, desc, eq } from 'drizzle-orm';
+import {
+  businessUnits,
+  customers,
+  employees,
+  fulfillmentNotes,
+  products,
+  salesInvoices,
+  salesOrderLines,
+  salesOrders,
+  warehouses,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { minorToNumber, type CreateSalesPipelineDocInput } from '@tallymatic/shared';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { createSalesPipelineDocTx } from './sales-pipeline-create.helper.js';
+
+export async function getSalesPipelineOverview(db: TallymaticDb, organizationId: string) {
+  return withTenantTx(db, organizationId, async (tx) => {
+    const [orderRows, lineRows, noteRows, invRows, custRows, prodRows, unitRows, empRows, whRows] = await Promise.all([
+      tx.select().from(salesOrders).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
+      tx.select().from(salesOrderLines).orderBy(asc(salesOrderLines.lineNo)),
+      tx.select().from(fulfillmentNotes).where(eq(fulfillmentNotes.docType, 'GDN')).orderBy(desc(fulfillmentNotes.docDate)),
+      tx.select().from(salesInvoices).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)),
+      tx.select().from(customers).orderBy(asc(customers.businessName)),
+      tx.select().from(products).orderBy(asc(products.code)),
+      tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+      tx.select().from(employees).orderBy(asc(employees.code)),
+      tx.select().from(warehouses).orderBy(asc(warehouses.code)),
+    ]);
+    const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
+    const prodById = new Map(prodRows.map((p) => [p.id, p]));
+    const linesByOrder = new Map<string, typeof lineRows>();
+
+    for (const line of lineRows) {
+      const list = linesByOrder.get(line.orderId) ?? [];
+
+      list.push(line);
+      linesByOrder.set(line.orderId, list);
+    }
+
+    const mappedOrders = orderRows.map((o) => {
+      const oLines = linesByOrder.get(o.id) ?? [];
+
+      return {
+        id: o.id,
+        docType: o.docType,
+        docNumber: o.docNumber,
+        sourceQuoteId: o.sourceQuoteId,
+        customerId: o.customerId,
+        customerName: custById.get(o.customerId) ?? 'Customer',
+        docDate: o.docDate,
+        dueDate: o.dueDate,
+        total: minorToNumber(o.totalMinor),
+        status: o.status,
+        notes: o.notes,
+        lines: oLines.map((l) => ({
+          id: l.id,
+          productId: l.productId,
+          productName: prodById.get(l.productId)?.name ?? 'Item',
+          qtyOrdered: Number(l.qtyOrdered),
+          qtyDispatched: Number(l.qtyDispatched),
+          qtyInvoiced: Number(l.qtyInvoiced),
+          unitPrice: minorToNumber(l.unitPriceMinor),
+          discountPct: l.discountBps / 100,
+          taxPct: l.taxBps / 100,
+          lineTotal: minorToNumber(l.lineTotalMinor),
+        })),
+      };
+    });
+
+    return {
+      quotes: mappedOrders.filter((o) => o.docType === 'SQ'),
+      orders: mappedOrders.filter((o) => o.docType === 'SO'),
+      dispatches: noteRows.map((n) => ({
+        id: n.id,
+        docNumber: n.docNumber,
+        docDate: n.docDate,
+        customerName: custById.get(n.partyId) ?? 'Customer',
+        status: n.status,
+        linkedInvoiceId: n.linkedInvoiceId,
+        notes: n.notes,
+      })),
+      invoices: invRows.slice(0, 40).map((i) => ({
+        id: i.id,
+        docType: i.docType,
+        invoiceNumber: i.invoiceNumber,
+        customerId: i.customerId,
+        customerName: custById.get(i.customerId) ?? 'Customer',
+        invoiceDate: i.invoiceDate,
+        dueDate: i.dueDate,
+        total: minorToNumber(i.totalMinor),
+        balanceDue: minorToNumber(i.balanceDueMinor),
+        status: i.status,
+      })),
+      customers: custRows.map((c) => ({ id: c.id, name: c.businessName, discountPct: c.defaultDiscountBps / 100 })),
+      products: prodRows.map((p) => ({ id: p.id, code: p.code, name: p.name, salePrice: minorToNumber(p.salePriceMinor), businessUnitId: p.defaultBusinessUnitId })),
+      businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+      employees: empRows.map((e) => ({ id: e.id, code: e.code, name: e.name, commissionEligible: e.commissionEligible })),
+      warehouses: whRows.map((w) => ({ id: w.id, code: w.code, name: w.name })),
+    };
+  });
+}
+
+export async function createSalesPipelineDoc(
+  db: TallymaticDb,
+  input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: `POST:/api/sales/pipeline:${payload.docType}`,
+      idempotencyKey,
+      requestPayload: payload,
+      statusCode: 201,
+      execute: () => createSalesPipelineDocTx(tx, { ...payload, organizationId, actorId }),
+    });
+
+    return { document: result, replayed };
+  });
+}

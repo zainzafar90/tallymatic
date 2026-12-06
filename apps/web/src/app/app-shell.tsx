@@ -14,7 +14,9 @@ import { normalizeAppSection, type AppSection } from './nav-items';
 import { useTheme } from './theme-provider';
 import { useUrlParam } from './url-state';
 
+const DashboardPage = lazy(() => import('../features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })));
 const KhataPage = lazy(() => import('../features/khata/khata-page').then((m) => ({ default: m.KhataPage })));
+const SalesPipelinePage = lazy(() => import('../features/sales/sales-pipeline-page').then((m) => ({ default: m.SalesPipelinePage })));
 const PosPage = lazy(() => import('../features/pos/pos-page').then((m) => ({ default: m.PosPage })));
 const PurchasesPage = lazy(() => import('../features/purchases/purchases-page').then((m) => ({ default: m.PurchasesPage })));
 const BankingPage = lazy(() => import('../features/banking/banking-page').then((m) => ({ default: m.BankingPage })));
@@ -30,9 +32,10 @@ const TaxPage = lazy(() => import('../features/tax/tax-page').then((m) => ({ def
 const FxPage = lazy(() => import('../features/fx/fx-page').then((m) => ({ default: m.FxPage })));
 const GovernancePage = lazy(() => import('../features/governance/governance-page').then((m) => ({ default: m.GovernancePage })));
 const ReportsPage = lazy(() => import('../features/reports/reports-page').then((m) => ({ default: m.ReportsPage })));
+const PlatformPage = lazy(() => import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })));
 
 export function AppShell() {
-  const [rawSection, setSectionParam] = useUrlParam('tab', 'khata', { push: true });
+  const [rawSection, setSectionParam] = useUrlParam('tab', 'dashboard', { push: true });
   const activeSection = normalizeAppSection(rawSection);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -150,7 +153,9 @@ export function AppShell() {
         )}
 
         <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">Loading view...</div>}>
+          {activeSection === 'dashboard' && <DashboardPage onNavigate={handleSelectSection} />}
           {activeSection === 'khata' && khataQuery.data && <KhataPage data={khataQuery.data} />}
+          {activeSection === 'sales-pipeline' && <SalesPipelinePage />}
           {activeSection === 'pos' && khataQuery.data && <PosPage data={khataQuery.data} />}
           {activeSection === 'purchases' && <PurchasesPage />}
           {activeSection === 'banking' && <BankingPage />}
@@ -166,6 +171,7 @@ export function AppShell() {
           {activeSection === 'fx' && <FxPage />}
           {activeSection === 'governance' && <GovernancePage />}
           {activeSection === 'reports' && <ReportsPage />}
+          {activeSection === 'platform' && <PlatformPage />}
         </Suspense>
       </SidebarLayout>
 
