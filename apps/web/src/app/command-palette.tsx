@@ -1,4 +1,5 @@
-import { SIDEBAR_NAV_GROUPS, type AppSection } from './nav-items';
+import { useState } from 'react';
+import { COMMAND_JUMP_ITEMS, type AppSection } from './nav-items';
 
 export interface CommandPaletteProps {
   isOpen: boolean;
@@ -6,17 +7,21 @@ export interface CommandPaletteProps {
   onNavigate: (section: AppSection) => void;
 }
 
-const JUMP_ITEMS = SIDEBAR_NAV_GROUPS.flatMap((group) =>
-  group.items.map((item) => ({ label: item.jumpLabel, section: item.id }))
-);
-
 /* Zero animation on keyboard-invoked palette per emil-design-eng */
 export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPaletteProps) {
+  const [query, setQuery] = useState('');
+
   if (!isOpen) {
     return null;
   }
 
+  const term = query.trim().toLowerCase();
+  const filtered = term
+    ? COMMAND_JUMP_ITEMS.filter((item) => item.label.toLowerCase().includes(term))
+    : COMMAND_JUMP_ITEMS;
+
   function handleJump(section: AppSection) {
+    setQuery('');
     onNavigate(section);
     onClose();
   }
@@ -30,14 +35,18 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
       onClick={onClose}
     >
       <div
-        className="max-h-[70vh] w-full max-w-md overflow-y-auto rounded-xl border border-zinc-950/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-zinc-900"
+        className="max-h-[70vh] w-full max-w-md overflow-hidden rounded-xl border border-zinc-950/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-zinc-900"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Quick Jump (Esc to close)
-        </p>
-        <div className="space-y-1 text-sm">
-          {JUMP_ITEMS.map((item) => (
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Jump to invoices, bills, reports, settings..."
+          className="mb-2 w-full rounded-lg border border-zinc-950/10 bg-zinc-50 px-3 py-2 text-sm text-zinc-950 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950 dark:text-white"
+        />
+        <div className="max-h-[52vh] space-y-0.5 overflow-y-auto text-sm">
+          {filtered.map((item) => (
             <button
               key={item.section}
               type="button"

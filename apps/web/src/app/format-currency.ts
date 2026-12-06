@@ -1,10 +1,11 @@
 export function formatCurrency(amount: number, prefix = 'PKR'): string {
-  const formatted = amount.toLocaleString('en-PK', {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const formatted = safeAmount.toLocaleString('en-PK', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 
-  return `${prefix} ${formatted}`;
+  return prefix ? `${prefix} ${formatted}` : formatted;
 }
 
 export function formatPkr(amount: number): string {

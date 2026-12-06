@@ -1,7 +1,6 @@
-import { BookOpen, FileBarChart2, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { FileBarChart2, LayoutDashboard, ReceiptText, Settings, Zap } from 'lucide-react';
 import { cn } from '../components/ui/cn';
-import type { AppSection } from './desktop-sidebar';
-import { useLocale } from './locale-context';
+import type { AppSection } from './nav-items';
 
 export interface MobileBottomNavProps {
   activeSection: AppSection;
@@ -9,24 +8,13 @@ export interface MobileBottomNavProps {
   onSelectSection: (section: AppSection) => void;
 }
 
-export function MobileBottomNav({
-  activeSection,
-  atRiskLots,
-  onSelectSection,
-}: MobileBottomNavProps) {
-  const { t } = useLocale();
-
-  const items: Array<{
-    id: AppSection;
-    label: string;
-    icon: typeof Wallet;
-    badgeCount?: number;
-  }> = [
-    { id: 'khata', label: t.navKhata.split(' ')[0] ?? 'Khata', icon: Wallet },
-    { id: 'masters', label: 'Masters', icon: Users },
-    { id: 'warranty', label: 'Warranty', icon: ShieldCheck, badgeCount: atRiskLots },
-    { id: 'accounting', label: 'Ledger', icon: BookOpen },
+export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: MobileBottomNavProps) {
+  const items: Array<{ id: AppSection; label: string; icon: typeof Zap; badgeCount?: number }> = [
+    { id: 'khata', label: 'Counter', icon: Zap },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'sales-invoices', label: 'Invoices', icon: ReceiptText },
     { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+    { id: 'settings', label: 'Settings', icon: Settings, badgeCount: atRiskLots > 0 ? atRiskLots : undefined },
   ];
 
   return (
@@ -46,14 +34,12 @@ export function MobileBottomNav({
               onClick={() => onSelectSection(item.id)}
               className={cn(
                 'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 text-xs font-semibold transition-colors',
-                isCurrent
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-zinc-500 dark:text-zinc-400'
+                isCurrent ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
               )}
             >
               <span className="relative">
                 <Icon className="size-5" />
-                {item.badgeCount && item.badgeCount > 0 ? (
+                {item.badgeCount ? (
                   <span className="absolute -top-1.5 -end-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono-num text-[10px] font-bold text-white">
                     {item.badgeCount}
                   </span>

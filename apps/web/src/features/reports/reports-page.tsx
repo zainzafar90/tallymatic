@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Search } from 'lucide-react';
+import { CheckCircle2, Search, Star } from 'lucide-react';
+import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
@@ -7,27 +8,36 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { useSmartSettings, useToggleFavouriteReportMutation } from '../settings/smart-settings.queries';
 import { ReportEngineRow } from './report-engine-row';
 import { ReportRunnerDrawer } from './report-runner-drawer';
+import { ReportsFavouritesGrid } from './reports-favourites-grid';
 import { useReportsCatalog } from './reports.queries';
 import type { ReportEngineItem } from './reports.types';
 
 export function ReportsPage() {
   const { t } = useLocale();
   const reportsQuery = useReportsCatalog();
+  const smartQuery = useSmartSettings();
+  const toggleStarMut = useToggleFavouriteReportMutation();
+
+  const [activeTab, setActiveTab] = useUrlParam('rtab', 'favourites');
   const [searchQuery, setSearchQuery] = useUrlParam('rq', '');
   const [selectedCategory, setSelectedCategory] = useUrlParam('cat', 'all');
   const [activeRunner, setActiveRunner] = useState<{ engine: ReportEngineItem; preset: string } | null>(null);
 
   const engines = reportsQuery.data?.engines ?? [];
-  const categories = useMemo(
-    () => ['all', ...Array.from(new Set(engines.map((engine) => engine.category)))],
-    [engines]
-  );
+  const favKeys = smartQuery.data?.favouriteReports ?? [];
+  const favSet = useMemo(() => new Set(favKeys), [favKeys]);
+  const categories = useMemo(() => ['all', ...Array.from(new Set(engines.map((e) => e.category)))], [engines]);
 
   const filteredEngines = useMemo(
     () =>
       engines.filter((engine) => {
+        if (activeTab === 'analytical' && !['analytical', 'management', 'financial', 'governance'].includes(engine.category)) {
+          return false;
+        }
+
         if (selectedCategory !== 'all' && engine.category !== selectedCategory) {
           return false;
         }
@@ -44,8 +54,18 @@ export function ReportsPage() {
           engine.samplePresets.some((preset) => preset.toLowerCase().includes(term))
         );
       }),
-    [engines, selectedCategory, searchQuery]
+    [engines, activeTab, selectedCategory, searchQuery]
   );
+
+  async function handleToggleStar(reportKey: string) {
+    try {
+      const res = await toggleStarMut.mutateAsync(reportKey);
+
+      toast.success(res.starred ? 'Pinned to Favourites' : 'Removed from Favourites');
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
 
   if (reportsQuery.isError && !reportsQuery.data) {
     return (
@@ -59,18 +79,14 @@ export function ReportsPage() {
   }
 
   if (reportsQuery.isPending || !reportsQuery.data) {
-    return (
-      <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        Loading reports catalog...
-      </div>
-    );
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading reports center...</div>;
   }
 
   return (
     <div className="space-y-5">
       <SectionHeader
-        title={`Reports Center — ${reportsQuery.data.totalPresets} Presets Across ${reportsQuery.data.totalEngines} Engines`}
-        subtitle="Click any engine or preset to execute live SQL queries and download strict XLSX, CSV, or Print/PDF."
+        title="Reports Center"
+        subtitle={`${reportsQuery.data.totalPresets} live SQL reports across ${reportsQuery.data.totalEngines} engines. Star your daily reports to keep them on the Favourites tab.`}
         actions={
           <Badge color="emerald">
             <CheckCircle2 className="size-3.5" /> Plan: {reportsQuery.data.planCode}
@@ -78,41 +94,82 @@ export function ReportsPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-3 size-4 text-zinc-400 sm:top-2.5" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-100/80 p-0.5 dark:border-white/10 dark:bg-white/5">
+          {[
+            { id: 'favourites', label: `Favourites (${favKeys.length})` },
+            { id: 'general', label: 'General Reports' },
+            { id: 'analytical', label: 'Analytical Reports' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={
+                activeTab === tab.id
+                  ? 'inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-white'
+                  : 'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
+              }
+            >
+              {tab.id === 'favourites' && <Star className="size-3.5 fill-amber-400 text-amber-500" />}
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="relative min-w-[240px] flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
           <Input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search 413 reports (Annexure H1, Aged Debtors, Cash Accounting, Division)..."
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+
+              if (e.target.value.trim() && activeTab === 'favourites') {
+                setActiveTab('general');
+              }
+            }}
+            placeholder="Search reports (Customer Statement, Stock, Profit & Loss)..."
             hasLeadingIcon
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((category) => (
-            <Button
-              key={category}
-              size="xs"
-              variant={selectedCategory === category ? 'dark' : 'outline'}
-              onClick={() => setSelectedCategory(category)}
-              className="shrink-0 capitalize"
-            >
-              {category.replace('_', ' ')}
-            </Button>
-          ))}
-        </div>
       </div>
 
-      <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
-        {filteredEngines.map((engine) => (
-          <ReportEngineRow
-            key={engine.id}
-            engine={engine}
-            onRunEngine={(eng, preset) => setActiveRunner({ engine: eng, preset: preset ?? eng.samplePresets[0] ?? eng.name })}
-          />
-        ))}
-      </div>
+      {activeTab === 'favourites' ? (
+        <ReportsFavouritesGrid
+          favouriteKeys={favKeys}
+          engines={engines}
+          onRun={(engine, preset) => setActiveRunner({ engine, preset })}
+          onToggleStar={(k) => void handleToggleStar(k)}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((category) => (
+              <Button
+                key={category}
+                size="xs"
+                variant={selectedCategory === category ? 'dark' : 'outline'}
+                onClick={() => setSelectedCategory(category)}
+                className="shrink-0 capitalize"
+              >
+                {category.replace('_', ' ')}
+              </Button>
+            ))}
+          </div>
+          <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+            {filteredEngines.map((engine) => (
+              <ReportEngineRow
+                key={engine.id}
+                engine={engine}
+                favouriteSet={favSet}
+                onRunEngine={(eng, preset) => setActiveRunner({ engine: eng, preset: preset ?? eng.samplePresets[0] ?? eng.name })}
+                onToggleStar={(k) => void handleToggleStar(k)}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
       <SheetDialog
         isOpen={Boolean(activeRunner)}

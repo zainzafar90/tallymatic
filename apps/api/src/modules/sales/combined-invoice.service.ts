@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import { addDaysIso } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   branches,
@@ -46,7 +47,10 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
   }
 
   const warehouseId = input.warehouseId ?? defaults.mainWarehouseId;
-  const [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId));
+  const [customer] = await tx
+    .select()
+    .from(customers)
+    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)));
 
   if (!customer) {
     throw new NotFoundError(`Customer not found: ${input.customerId}`);
@@ -54,6 +58,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
 
   const invoiceNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SI');
   const prepared = await prepareInvoiceLinesTx(tx, {
+    organizationId: input.organizationId,
     invoiceNumber,
     invoiceDate: input.invoiceDate,
     customerId: customer.id,
@@ -81,11 +86,12 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     discountMinor: prepared.discountMinor,
     taxMinor: prepared.taxMinor,
   });
+  const computedDueDate = input.dueDate ?? addDaysIso(input.invoiceDate, customer.termDays);
   const [invoice] = await tx
     .insert(salesInvoices)
     .values({
       organizationId: input.organizationId, branchId, docType: 'SI', invoiceNumber, customerId: customer.id,
-      salespersonId: commission.salespersonId, invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? input.invoiceDate,
+      salespersonId: commission.salespersonId, invoiceDate: input.invoiceDate, dueDate: computedDueDate,
       subtotalMinor: prepared.subtotalMinor, discountMinor: prepared.discountMinor, taxMinor: prepared.taxMinor,
       totalMinor: prepared.totalMinor, paidMinor: 0n, creditedMinor: 0n, balanceDueMinor: prepared.totalMinor,
       commissionMinor: commission.commissionMinor, status: 'approved', journalEntryId: journal.id,

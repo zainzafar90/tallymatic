@@ -1,0 +1,73 @@
+import { requestJson } from '../../app/http-client';
+
+export interface SmartModulesDto {
+  divisions: boolean;
+  warranty: boolean;
+  priceLists: boolean;
+  workforce: boolean;
+  pos: boolean;
+  projects: boolean;
+  manufacturing: boolean;
+  fixedAssets: boolean;
+  fx: boolean;
+}
+
+export interface SmartPreferencesDto {
+  defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
+  warnOnOversale: boolean;
+  roundOffSales: boolean;
+  dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd';
+}
+
+export interface SmartSettingsResponse {
+  modules: SmartModulesDto;
+  preferences: SmartPreferencesDto;
+  favouriteReports: string[];
+}
+
+export const FALLBACK_SMART_SETTINGS: SmartSettingsResponse = {
+  modules: {
+    divisions: true,
+    warranty: true,
+    priceLists: true,
+    workforce: true,
+    pos: false,
+    projects: false,
+    manufacturing: false,
+    fixedAssets: false,
+    fx: false,
+  },
+  preferences: {
+    defaultInvoiceTemplate: 'mini',
+    warnOnOversale: true,
+    roundOffSales: false,
+    dateFormat: 'dd/mm/yyyy',
+  },
+  favouriteReports: [],
+};
+
+export function fetchSmartSettings(): Promise<SmartSettingsResponse> {
+  return requestJson<SmartSettingsResponse>('/api/settings/smart');
+}
+
+export function updateSmartSettings(payload: {
+  modules?: Partial<SmartModulesDto>;
+  preferences?: Partial<SmartPreferencesDto>;
+  favouriteReports?: string[];
+}): Promise<{ ok: boolean; settings: SmartSettingsResponse }> {
+  return requestJson('/api/settings/smart', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleFavouriteReportApi(reportKey: string): Promise<{
+  ok: boolean;
+  favouriteReports: string[];
+  starred: boolean;
+}> {
+  return requestJson('/api/settings/smart/favourites/toggle', {
+    method: 'POST',
+    body: JSON.stringify({ reportKey }),
+  });
+}

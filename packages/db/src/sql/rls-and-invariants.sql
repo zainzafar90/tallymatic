@@ -864,6 +864,71 @@ BEGIN
       ADD CONSTRAINT chk_portal_pay_positive
       CHECK (amount_minor > 0);
   END IF;
+
+  /* Wave 5 composite FKs & checks */
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_price_lists_org_id') THEN
+    ALTER TABLE price_lists ADD CONSTRAINT uq_price_lists_org_id UNIQUE (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_price_lists_status') THEN
+    ALTER TABLE price_lists ADD CONSTRAINT chk_price_lists_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pli_org_list') THEN
+    ALTER TABLE price_list_items
+      ADD CONSTRAINT fk_pli_org_list
+      FOREIGN KEY (organization_id, price_list_id) REFERENCES price_lists(organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pli_org_prod') THEN
+    ALTER TABLE price_list_items
+      ADD CONSTRAINT fk_pli_org_prod
+      FOREIGN KEY (organization_id, product_id) REFERENCES products(organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_plc_org_list') THEN
+    ALTER TABLE price_list_customers
+      ADD CONSTRAINT fk_plc_org_list
+      FOREIGN KEY (organization_id, price_list_id) REFERENCES price_lists(organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_plc_org_cust') THEN
+    ALTER TABLE price_list_customers
+      ADD CONSTRAINT fk_plc_org_cust
+      FOREIGN KEY (organization_id, customer_id) REFERENCES customers(organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sbel_org_bill') THEN
+    ALTER TABLE supplier_bill_expense_lines
+      ADD CONSTRAINT fk_sbel_org_bill
+      FOREIGN KEY (organization_id, bill_id) REFERENCES supplier_bills(organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sbel_org_acct') THEN
+    ALTER TABLE supplier_bill_expense_lines
+      ADD CONSTRAINT fk_sbel_org_acct
+      FOREIGN KEY (organization_id, account_id) REFERENCES accounts(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sbel_org_unit') THEN
+    ALTER TABLE supplier_bill_expense_lines
+      ADD CONSTRAINT fk_sbel_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units(organization_id, id);
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_pli_non_neg_price') THEN
+    ALTER TABLE price_list_items DROP CONSTRAINT chk_pli_non_neg_price;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_pli_positive_price') THEN
+    ALTER TABLE price_list_items
+      ADD CONSTRAINT chk_pli_positive_price CHECK (custom_price_minor > 0);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sbel_positive_amount') THEN
+    ALTER TABLE supplier_bill_expense_lines
+      ADD CONSTRAINT chk_sbel_positive_amount CHECK (amount_minor > 0 AND tax_minor >= 0);
+  END IF;
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token
@@ -891,7 +956,9 @@ DECLARE
     'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs',
     'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions',
     'fulfillment_notes', 'integration_configs', 'outbound_messages', 'import_batches',
-    'portal_payment_notifications'
+    'portal_payment_notifications',
+    'price_lists', 'price_list_items', 'price_list_customers',
+    'org_smart_settings', 'supplier_bill_expense_lines'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP

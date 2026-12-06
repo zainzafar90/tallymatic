@@ -1,0 +1,151 @@
+import { requestJson } from '../../app/http-client';
+
+export interface SalesRegisterInvoiceRow {
+  id: string;
+  docType: string;
+  invoiceNumber: string;
+  reference: string;
+  customerId: string;
+  customerName: string;
+  customerAccountNo: string;
+  invoiceDate: string;
+  dueDate: string;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  total: number;
+  paid: number;
+  credited: number;
+  balanceDue: number;
+  status: string;
+  divisions: string[];
+  lineCount: number;
+  journalEntryId: string | null;
+}
+
+export interface SalesRegisterCustomer {
+  id: string;
+  accountNumber: string;
+  name: string;
+  phone: string;
+  termDays: number;
+  creditLimit: number;
+  openBalance: number;
+  defaultDiscountPct: number;
+}
+
+export interface SalesRegisterProduct {
+  id: string;
+  code: string;
+  name: string;
+  salePrice: number;
+  defaultBusinessUnitId: string | null;
+  lots: Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>;
+}
+
+export interface SalesRegisterResponse {
+  invoices: SalesRegisterInvoiceRow[];
+  customers: SalesRegisterCustomer[];
+  products: SalesRegisterProduct[];
+  businessUnits: Array<{ id: string; code: string; name: string }>;
+  salespeople: Array<{ id: string; name: string; commissionRatePct: number }>;
+}
+
+export interface SalesInvoiceDetailResponse {
+  org: { name: string; currency: string; fiscalMode: string };
+  invoice: {
+    id: string;
+    docType: string;
+    invoiceNumber: string;
+    invoiceDate: string;
+    dueDate: string;
+    status: string;
+    reference: string;
+    notes: string;
+    subtotal: number;
+    discount: number;
+    tax: number;
+    total: number;
+    paid: number;
+    credited: number;
+    balanceDue: number;
+  };
+  customer: {
+    id: string;
+    name: string;
+    accountNumber: string;
+    phone: string;
+    address: string;
+    liveKhataToken: string;
+  };
+  lines: Array<{
+    id: string;
+    productId: string;
+    productCode: string;
+    productName: string;
+    unitName: string;
+    lotCode: string;
+    qty: number;
+    creditedQty: number;
+    unitPrice: number;
+    discount: number;
+    tax: number;
+    lineTotal: number;
+    claimExpiresAt: string | null;
+  }>;
+  slices: Array<{ unitName: string; original: number; paid: number; credited: number; remaining: number }>;
+  journalLines: Array<{ code: string; account: string; description: string; debit: number; credit: number }>;
+  fifoConsumptions: Array<{ qtyConsumed: number; unitCost: number; totalCost: number }>;
+}
+
+export interface NewInvoiceLineInput {
+  productId: string;
+  businessUnitId?: string;
+  lotId?: string;
+  qty: number;
+  unitPriceMajor?: string | number;
+  discountPct?: number;
+  taxRatePct?: number;
+}
+
+export interface CreateFullSalesInvoicePayload {
+  customerId: string;
+  invoiceDate: string;
+  dueDate?: string;
+  reference?: string;
+  notes?: string;
+  salespersonId?: string;
+  lines: NewInvoiceLineInput[];
+  idempotencyKey?: string;
+}
+
+export function fetchSalesRegister(): Promise<SalesRegisterResponse> {
+  return requestJson<SalesRegisterResponse>('/api/sales/invoices');
+}
+
+export function fetchSalesInvoiceDetail(id: string): Promise<SalesInvoiceDetailResponse> {
+  return requestJson<SalesInvoiceDetailResponse>(`/api/sales/invoices/${encodeURIComponent(id)}/detail`);
+}
+
+export function createFullSalesInvoice(
+  payload: CreateFullSalesInvoicePayload
+): Promise<{ ok: boolean; invoiceNumber: string; invoiceId: string }> {
+  const { idempotencyKey, ...body } = payload;
+
+  return requestJson('/api/sales/invoices', {
+    method: 'POST',
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+    body: JSON.stringify(body),
+  });
+}
+
+export function createBatchSalesInvoices(payload: {
+  invoices: Array<Omit<CreateFullSalesInvoicePayload, 'idempotencyKey'>>;
+  idempotencyKey?: string;
+}): Promise<{ ok: boolean; count: number; invoices: Array<{ id: string; invoiceNumber: string; total: number }> }> {
+  return requestJson('/api/sales/invoices/batch', {
+    method: 'POST',
+    headers: payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : {},
+    body: JSON.stringify({ invoices: payload.invoices }),
+  });
+}

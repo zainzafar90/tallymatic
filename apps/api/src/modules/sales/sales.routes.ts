@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import {
+  batchCreateInvoicesSchema,
   createCombinedInvoiceSchema,
   createSalesCreditSchema,
   createSalesOrderSchema,
@@ -18,6 +19,11 @@ import {
   dispatchSalesOrderGdn,
 } from './sales-pipeline-actions.service.js';
 import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeline.service.js';
+import {
+  batchCreateInvoices,
+  getSalesInvoiceDetail,
+  listSalesInvoicesRegister,
+} from './sales-register.service.js';
 
 const docIdParam = z.object({ id: z.string().uuid() });
 const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional() });
@@ -103,6 +109,36 @@ export function createSalesRoutes(db: TallymaticDb) {
     async (c) => {
       const body = c.req.valid('json');
       const data = await createSalesCreditNote(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/invoices', tags: ['Sales & Tranches'], responses: { 200: { description: 'Sales invoices and credit notes register' } } }),
+    async (c) => c.json(await listSalesInvoicesRegister(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/invoices/{id}/detail', tags: ['Sales & Tranches'], request: { params: docIdParam }, responses: { 200: { description: 'Printable invoice/credit detail with GL & FIFO trace' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+
+      return c.json(await getSalesInvoiceDetail(db, c.get('organizationId'), id));
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/invoices/batch',
+      tags: ['Sales & Tranches'],
+      request: { body: { content: { 'application/json': { schema: batchCreateInvoicesSchema } } } },
+      responses: { 201: { description: 'Atomically posted batch of sales invoices' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const data = await batchCreateInvoices(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
     }

@@ -6,11 +6,13 @@ export function fetchPurchasesOverview(): Promise<PurchasesOverviewDto> {
   return requestJson<PurchasesOverviewDto>('/api/purchases/overview');
 }
 
-export function postSupplierBill(payload: CreateSupplierBillInput) {
+export function postSupplierBill(payload: CreateSupplierBillInput & { idempotencyKey?: string }) {
+  const { idempotencyKey, ...body } = payload;
+
   return requestJson<{ ok: boolean; bill: { billNumber: string } }>('/api/purchases/bills', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify(payload),
+    headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+    body: JSON.stringify(body),
   });
 }
 

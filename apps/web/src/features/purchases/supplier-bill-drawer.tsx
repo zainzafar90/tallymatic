@@ -57,6 +57,7 @@ export function SupplierBillDrawer({ isOpen, data, onClose }: SupplierBillDrawer
         supplierId,
         billDate: data.today,
         allowOverbilling: false,
+        expenseLines: [],
         lines: [
           {
             productId,

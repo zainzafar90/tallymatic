@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   calculateDocumentLine,
   computeEffectiveSaleWarranty,
@@ -16,6 +16,7 @@ import {
 } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
+import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
 
 export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
@@ -74,6 +75,7 @@ function resolveLineUnitPriceMinor(
 export async function prepareInvoiceLinesTx(
   tx: TallymaticTx,
   params: {
+    organizationId: string;
     invoiceNumber: string;
     invoiceDate: string;
     customerId: string;
@@ -82,7 +84,10 @@ export async function prepareInvoiceLinesTx(
     lines: InvoiceLineRequest[];
   }
 ): Promise<PreparedInvoiceTotals> {
-  const validUnits = await tx.select({ id: businessUnits.id }).from(businessUnits);
+  const [validUnits, priceOverrides] = await Promise.all([
+    tx.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.organizationId, params.organizationId)),
+    lookupCustomerPriceOverridesTx(tx, params.organizationId, params.customerId),
+  ]);
   const validUnitIds = new Set(validUnits.map((unit) => unit.id));
 
   let subtotalMinor = 0n;
@@ -100,7 +105,10 @@ export async function prepareInvoiceLinesTx(
       continue;
     }
 
-    const [product] = await tx.select().from(products).where(eq(products.id, reqLine.productId));
+    const [product] = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.id, reqLine.productId), eq(products.organizationId, params.organizationId)));
 
     if (!product) {
       throw new NotFoundError(`Product not found: ${reqLine.productId}`);
@@ -112,13 +120,16 @@ export async function prepareInvoiceLinesTx(
       throw new NotFoundError(`Business unit not found for product ${product.name}`);
     }
 
-    const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, product.salePriceMinor);
+    const tierRate = priceOverrides.get(product.id);
+    const fallbackPrice = tierRate ? tierRate.customPriceMinor : product.salePriceMinor;
+    const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, fallbackPrice);
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
+    const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined);
     const pricing = calculateDocumentLine({
       qty: reqLine.qty,
       unitPriceMinor,
-      itemDiscountBps: product.itemDiscountBps,
-      customerDiscountBps: params.customerDiscountBps,
+      itemDiscountBps: suppressDiscounts ? 0 : product.itemDiscountBps,
+      customerDiscountBps: suppressDiscounts ? 0 : params.customerDiscountBps,
       explicitLineDiscountBps:
         reqLine.discountPct !== undefined ? pctToBps(reqLine.discountPct) : undefined,
       taxRateBps: pctToBps(reqLine.taxRatePct ?? 0),

@@ -89,4 +89,5 @@ export interface PurchasesOverviewDto {
   }>;
   businessUnits: Array<{ id: string; code: string; name: string; colorHex: string }>;
   bankAccounts: Array<{ id: string; code: string; name: string }>;
+  expenseAccounts?: Array<{ id: string; code: string; name: string }>;
 }

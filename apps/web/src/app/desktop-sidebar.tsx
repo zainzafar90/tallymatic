@@ -1,16 +1,11 @@
-import { Command, ExternalLink, Languages, LogOut, Moon, Sun } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight, Languages, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
-import {
-  Sidebar,
-  SidebarBody,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarHeading,
-  SidebarItem,
-  SidebarSection,
-} from '../components/ui/sidebar';
+import { cn } from '../components/ui/cn';
+import { Sidebar, SidebarBody, SidebarFooter, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
+import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useLocale } from './locale-context';
-import { SIDEBAR_NAV_GROUPS, type AppSection } from './nav-items';
+import { ERP_NAV_MENUS, findMenuKeyForSection, type AppSection } from './nav-items';
 import { useTheme } from './theme-provider';
 
 export type { AppSection } from './nav-items';
@@ -21,8 +16,8 @@ export interface DesktopSidebarProps {
   canSignOut?: boolean;
   activeSection: AppSection;
   atRiskLots: number;
+  modules: SmartModulesDto;
   onSelectSection: (section: AppSection) => void;
-  onOpenCommandPalette: () => void;
   onSignOut?: () => void;
 }
 
@@ -32,12 +27,23 @@ export function DesktopSidebar({
   canSignOut = false,
   activeSection,
   atRiskLots,
+  modules,
   onSelectSection,
-  onOpenCommandPalette,
   onSignOut,
 }: DesktopSidebarProps) {
   const { t, cycleLocale } = useLocale();
   const { isDark, toggleTheme } = useTheme();
+  const [openMenu, setOpenMenu] = useState<string | null>(() => findMenuKeyForSection(activeSection) ?? 'sales');
+
+  useEffect(() => {
+    const owner = findMenuKeyForSection(activeSection);
+
+    if (owner) {
+      setOpenMenu(owner);
+    }
+  }, [activeSection]);
+
+  const visibleMenus = ERP_NAV_MENUS.filter((m) => !m.moduleKey || modules[m.moduleKey]);
 
   return (
     <Sidebar>
@@ -49,63 +55,98 @@ export function DesktopSidebar({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white">{orgName}</p>
             <div className="mt-0.5 flex items-center gap-1.5">
-              <Badge color="emerald" className="px-1.5 py-0 text-[11px]">
+              <Badge color="emerald" className="px-1.5 py-0 text-[10px]">
                 FBR: OFF
               </Badge>
-              <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">v2 Ledger</span>
+              <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">ERP Ledger</span>
             </div>
           </div>
         </div>
       </SidebarHeader>
 
       <SidebarBody>
-        {SIDEBAR_NAV_GROUPS.map((group) => (
-          <div key={group.heading}>
-            <SidebarHeading>{group.heading}</SidebarHeading>
-            <SidebarSection>
-              {group.items.map((item) => {
-                const Icon = item.icon;
+        <SidebarSection>
+          {visibleMenus.map((menu) => {
+            const Icon = menu.icon;
 
-                return (
-                  <SidebarItem
-                    key={item.id}
-                    isCurrent={activeSection === item.id}
-                    onClick={() => onSelectSection(item.id)}
-                    badge={
-                      item.showRiskBadge && atRiskLots > 0 ? (
-                        <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[11px]">
-                          {atRiskLots}
-                        </Badge>
-                      ) : undefined
-                    }
-                  >
-                    <Icon className="size-5 shrink-0 sm:size-4" />
-                    <span className="truncate">{item.label(t)}</span>
-                  </SidebarItem>
-                );
-              })}
-            </SidebarSection>
-          </div>
-        ))}
+            if (menu.directSection) {
+              const target = menu.directSection;
 
-        <div className="mt-auto">
+              return (
+                <SidebarItem key={menu.key} isCurrent={activeSection === target} onClick={() => onSelectSection(target)}>
+                  <Icon className="size-4 shrink-0" />
+                  <span className="truncate">{menu.label}</span>
+                </SidebarItem>
+              );
+            }
+
+            const visibleChildren = (menu.children ?? []).filter((c) => !c.moduleKey || modules[c.moduleKey]);
+            const isExpanded = openMenu === menu.key;
+            const hasActiveChild = visibleChildren.some((c) => c.id === activeSection);
+            const showGroupBadge = !isExpanded && visibleChildren.some((c) => c.showRiskBadge) && atRiskLots > 0;
+
+            return (
+              <div key={menu.key} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => setOpenMenu((prev) => (prev === menu.key ? null : menu.key))}
+                  aria-expanded={isExpanded}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm/5 font-medium transition-colors',
+                    hasActiveChild
+                      ? 'bg-zinc-950/5 text-zinc-950 dark:bg-white/10 dark:text-white'
+                      : 'text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white'
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="flex-1 truncate">{menu.label}</span>
+                  {showGroupBadge && (
+                    <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[10px]">
+                      {atRiskLots}
+                    </Badge>
+                  )}
+                  {isExpanded ? <ChevronDown className="size-3.5 text-zinc-400" /> : <ChevronRight className="size-3.5 text-zinc-400" />}
+                </button>
+
+                {isExpanded && (
+                  <div className="ms-4 space-y-0.5 border-s border-zinc-950/10 ps-2.5 py-1 dark:border-white/10">
+                    {visibleChildren.map((child) => {
+                      const isCurrent = activeSection === child.id;
+
+                      return (
+                        <button
+                          key={`${menu.key}-${child.label}`}
+                          type="button"
+                          onClick={() => onSelectSection(child.id)}
+                          className={cn(
+                            'flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[13px]/5 transition-colors',
+                            isCurrent
+                              ? 'bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'font-medium text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'
+                          )}
+                        >
+                          <span className="truncate">{child.label}</span>
+                          {child.showRiskBadge && atRiskLots > 0 && (
+                            <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[10px]">
+                              {atRiskLots}
+                            </Badge>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </SidebarSection>
+
+        <div className="mt-auto pt-4">
           <SidebarSection>
-            <SidebarItem onClick={onOpenCommandPalette}>
-              <Command className="size-5 shrink-0 sm:size-4" />
-              <span className="truncate">Quick Jump</span>
-              <kbd className="ms-auto rounded bg-zinc-950/5 px-1.5 py-0.5 font-mono-num text-[11px] text-zinc-500 dark:bg-white/10 dark:text-zinc-400">
-                ⌘K
-              </kbd>
+            <SidebarItem isCurrent={activeSection === 'settings'} onClick={() => onSelectSection('settings')}>
+              <Settings className="size-4 shrink-0" />
+              <span className="truncate">Settings</span>
             </SidebarItem>
-            <a
-              href="/docs"
-              target="_blank"
-              rel="noreferrer"
-              className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-sm/5 font-medium text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              <ExternalLink className="size-4 shrink-0" />
-              <span className="truncate">OpenAPI Docs</span>
-            </a>
           </SidebarSection>
         </div>
       </SidebarBody>
@@ -128,7 +169,7 @@ export function DesktopSidebar({
           <button
             type="button"
             onClick={cycleLocale}
-            className="flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+            className="flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
           >
             <Languages className="size-3.5 shrink-0" />
             <span>{t.shortLabel}</span>
@@ -137,7 +178,7 @@ export function DesktopSidebar({
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle dark mode"
-            className="flex h-9 w-20 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+            className="flex h-8 w-20 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
           >
             {isDark ? <Sun className="size-3.5 shrink-0" /> : <Moon className="size-3.5 shrink-0" />}
             <span>{isDark ? 'Light' : 'Dark'}</span>

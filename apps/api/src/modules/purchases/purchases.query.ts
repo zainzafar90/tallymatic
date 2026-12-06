@@ -182,6 +182,9 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
       bankAccounts: acctRows
         .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
         .map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      expenseAccounts: acctRows
+        .filter((a) => a.category === 'expense' && a.status === 'active' && !a.isControlAccount)
+        .map((a) => ({ id: a.id, code: a.code, name: a.name })),
     };
   });
 }

@@ -19,11 +19,13 @@ import { createFxRoutes } from './modules/fx/fx.routes.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { createInventoryWave2Routes } from './modules/inventory/inventory-wave2.routes.js';
+import { createPriceListsRoutes } from './modules/inventory/price-lists.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
 import { createManufacturingRoutes } from './modules/manufacturing/manufacturing.routes.js';
 import { createMastersRoutes } from './modules/masters/masters.routes.js';
 import { createPlatformRoutes } from './modules/platform/platform.routes.js';
+import { createSmartSettingsRoutes } from './modules/platform/smart-settings.routes.js';
 import { createPosRoutes } from './modules/pos/pos.routes.js';
 import { createProjectsBudgetsRoutes } from './modules/projects-budgets/projects-budgets.routes.js';
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
@@ -116,6 +118,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createClaimsRoutes(options.db));
   app.route('/', createInventoryRoutes(options.db));
   app.route('/', createInventoryWave2Routes(options.db));
+  app.route('/', createPriceListsRoutes(options.db));
   app.route('/', createAccountingRoutes(options.db));
   app.route('/', createTaxRoutes(options.db));
   app.route('/', createFxRoutes(options.db));
@@ -129,6 +132,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createDashboardRoutes(options.db));
   app.route('/', createReportsRoutes(options.db));
   app.route('/', createPlatformRoutes(options.db, options.adminDb));
+  app.route('/', createSmartSettingsRoutes(options.db));
 
   app.doc('/api/openapi.json', {
     openapi: '3.1.0',

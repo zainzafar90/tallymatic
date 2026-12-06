@@ -111,19 +111,26 @@ export function prepareSupplierBillLines(params: {
     };
   });
 
-  for (const [unitId, amountMinor] of unitTotals) {
-    journalLines.push({
+  return { prepared, unitTotals, journalLines, subtotalMinor, taxMinor };
+}
+
+export function appendCreditorJournalLines(params: {
+  billNumber: string;
+  supplierId: string;
+  unitTotals: Map<string, bigint>;
+  journalLines: JournalLineInput[];
+}): void {
+  for (const [unitId, amountMinor] of params.unitTotals) {
+    params.journalLines.push({
       accountCode: NOMINAL_CODES.TRADE_CREDITORS,
       description: `${params.billNumber} payable`,
       debitBaseMinor: 0n,
       creditBaseMinor: amountMinor,
       businessUnitId: unitId,
       partyType: 'supplier',
-      partyId: params.supplier.id,
+      partyId: params.supplierId,
     });
   }
-
-  return { prepared, unitTotals, journalLines, subtotalMinor, taxMinor };
 }
 
 export async function createDualClockLotsAndLayersTx(

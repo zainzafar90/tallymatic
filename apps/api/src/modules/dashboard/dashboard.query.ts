@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   classifyShelfDeadline,
   computeAgingBuckets,
@@ -31,8 +31,22 @@ import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import {
+  aggregateTopParties,
+  buildAgingChartBreakdown,
+  buildMonthlyCashFlowSeries,
+  computeDashboardPeriodRange,
+  computeStockHealthSummary,
+  type DashboardPeriod,
+} from './dashboard-series.helper.js';
 
-export async function getExecutiveDashboard(db: TallymaticDb, organizationId: string, roleView = 'executive') {
+export async function getExecutiveDashboard(
+  db: TallymaticDb,
+  organizationId: string,
+  roleView = 'executive',
+  period: DashboardPeriod = 'fy',
+  monthsCount = 12
+) {
   return withTenantTx(db, organizationId, async (tx) => {
     const today = todayIsoDate();
     const [
@@ -40,22 +54,22 @@ export async function getExecutiveDashboard(db: TallymaticDb, organizationId: st
       pdcRows, layerRows, lotRows, unitRows, sliceRows, prodRows, orderRows, claimRows, whRows,
     ] = await Promise.all([
       tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
-      tx.select().from(accounts).orderBy(asc(accounts.code)),
-      tx.select().from(journalEntries),
-      tx.select().from(journalLines),
-      tx.select().from(salesInvoices),
-      tx.select().from(supplierBills),
-      tx.select().from(customers),
-      tx.select().from(suppliers),
-      tx.select().from(postDatedCheques),
-      tx.select().from(inventoryCostLayers),
-      tx.select().from(stockLots),
-      tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
-      tx.select().from(invoiceUnitSlices).where(eq(invoiceUnitSlices.documentType, 'SI')),
-      tx.select().from(products),
-      tx.select().from(salesOrders),
-      tx.select().from(claims),
-      tx.select().from(warehouses),
+      tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
+      tx.select().from(journalEntries).where(eq(journalEntries.organizationId, organizationId)),
+      tx.select().from(journalLines).where(eq(journalLines.organizationId, organizationId)),
+      tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)),
+      tx.select().from(supplierBills).where(eq(supplierBills.organizationId, organizationId)),
+      tx.select().from(customers).where(eq(customers.organizationId, organizationId)),
+      tx.select().from(suppliers).where(eq(suppliers.organizationId, organizationId)),
+      tx.select().from(postDatedCheques).where(eq(postDatedCheques.organizationId, organizationId)),
+      tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.organizationId, organizationId)),
+      tx.select().from(stockLots).where(eq(stockLots.organizationId, organizationId)),
+      tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+      tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
+      tx.select().from(products).where(eq(products.organizationId, organizationId)),
+      tx.select().from(salesOrders).where(eq(salesOrders.organizationId, organizationId)),
+      tx.select().from(claims).where(eq(claims.organizationId, organizationId)),
+      tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId)),
     ]);
 
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
@@ -63,29 +77,22 @@ export async function getExecutiveDashboard(db: TallymaticDb, organizationId: st
       acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
     );
     const entries = assembleJournalEntries(entryRows, lineRows, codeById);
+    const reversalIds = new Set(entryRows.filter((e) => Boolean(e.reversalOfEntryId)).map((e) => e.id));
     const tb = computeTrialBalance(entries, catalog);
-    const pnl = computeProfitAndLoss(entries, catalog);
-
-    const arBuckets = computeAgingBuckets(
-      invRows.filter((i) => i.docType === 'SI' && i.balanceDueMinor > 0n).map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })),
-      today
-    );
-    const apBuckets = computeAgingBuckets(
-      billRows.filter((b) => b.docType === 'VI' && b.balanceDueMinor > 0n).map((b) => ({ dueDate: b.dueDate, balanceMinor: b.balanceDueMinor })),
-      today
-    );
+    const periodRange = computeDashboardPeriodRange(today, period);
+    const pnlRange = period === 'all' ? undefined : periodRange;
+    const periodPnl = computeProfitAndLoss(entries, catalog, pnlRange);
+    const isPostedOpen = (st: string) => st === 'approved' || st === 'partially_paid';
+    const activeSiIds = new Set(invRows.filter((i) => i.docType === 'SI' && (isPostedOpen(i.status) || i.status === 'paid')).map((i) => i.id));
+    const openSales = invRows.filter((i) => i.docType === 'SI' && isPostedOpen(i.status) && i.balanceDueMinor > 0n);
+    const openBills = billRows.filter((b) => b.docType === 'VI' && isPostedOpen(b.status) && b.balanceDueMinor > 0n);
+    const arBuckets = computeAgingBuckets(openSales.map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })), today);
+    const apBuckets = computeAgingBuckets(openBills.map((b) => ({ dueDate: b.dueDate, balanceMinor: b.balanceDueMinor })), today);
 
     const tbByCode = new Map(tb.rows.map((r) => [r.accountCode, r.netDebitMinor - r.netCreditMinor]));
-    const bankBalances = acctRows
-      .filter((a) => a.isBankOrCash && a.status === 'active')
-      .map((a) => ({
-        code: a.code,
-        name: a.name,
-        balance: minorToNumber(tbByCode.get(a.code) ?? 0n),
-      }));
-    const totalCashAndBankMinor = acctRows
-      .filter((a) => a.isBankOrCash && a.status === 'active')
-      .reduce((acc, a) => acc + (tbByCode.get(a.code) ?? 0n), 0n);
+    const activeBanks = acctRows.filter((a) => a.isBankOrCash && a.status === 'active');
+    const bankBalances = activeBanks.map((a) => ({ code: a.code, name: a.name, balance: minorToNumber(tbByCode.get(a.code) ?? 0n) }));
+    const totalCashAndBankMinor = activeBanks.reduce((acc, a) => acc + (tbByCode.get(a.code) ?? 0n), 0n);
 
     const quarantineWhIds = new Set(whRows.filter((w) => w.warehouseType === 'quarantine_claim').map((w) => w.id));
     const sellableLayers = layerRows.filter((l) => !quarantineWhIds.has(l.warehouseId) && Number(l.qtyRemainingBase) > 0);
@@ -104,10 +111,10 @@ export async function getExecutiveDashboard(db: TallymaticDb, organizationId: st
         continue;
       }
 
-      const supRisk = classifyShelfDeadline(today, lot.supplierWarrantyUntil ?? null);
-      const expRisk = classifyShelfDeadline(today, lot.shelfExpiryDate ?? null);
-
-      if (supRisk.severity !== 'healthy' || expRisk.severity !== 'healthy') {
+      if (
+        classifyShelfDeadline(today, lot.supplierWarrantyUntil ?? null).severity !== 'healthy' ||
+        classifyShelfDeadline(today, lot.shelfExpiryDate ?? null).severity !== 'healthy'
+      ) {
         atRiskLots += 1;
       }
     }
@@ -118,53 +125,19 @@ export async function getExecutiveDashboard(db: TallymaticDb, organizationId: st
       qtyByProd.set(layer.productId, (qtyByProd.get(layer.productId) ?? 0) + Number(layer.qtyRemainingBase));
     }
 
-    const lowStockCount = prodRows.filter((p) => p.productType === 'stock' && (qtyByProd.get(p.id) ?? 0) <= Number(p.lowStockThreshold)).length;
+    const stockHealth = computeStockHealthSummary(prodRows, qtyByProd);
     const pendingPdcs = pdcRows.filter((p) => p.status === 'received' || p.status === 'presented');
     const pdcrMinor = pendingPdcs.filter((p) => p.direction === 'PDCR').reduce((acc, p) => acc + p.amountMinor, 0n);
     const pdcpMinor = pendingPdcs.filter((p) => p.direction === 'PDCP').reduce((acc, p) => acc + p.amountMinor, 0n);
-
     const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
     const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
     const cmpDesc = (a: bigint, b: bigint): number => (b > a ? 1 : Number(b < a) * -1);
-    const topOverdueDebtors = invRows
-      .filter((i) => i.docType === 'SI' && i.balanceDueMinor > 0n)
-      .sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor))
-      .slice(0, 5)
-      .map((i) => ({
-        invoiceNumber: i.invoiceNumber,
-        customerName: custById.get(i.customerId) ?? 'Customer',
-        dueDate: i.dueDate,
-        balanceDue: minorToNumber(i.balanceDueMinor),
-      }));
-
-    const topOpenBills = billRows
-      .filter((b) => b.docType === 'VI' && b.balanceDueMinor > 0n)
-      .sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor))
-      .slice(0, 5)
-      .map((b) => ({
-        billNumber: b.billNumber,
-        supplierName: suppById.get(b.supplierId) ?? 'Supplier',
-        dueDate: b.dueDate,
-        balanceDue: minorToNumber(b.balanceDueMinor),
-      }));
-
-    const unitSummary = unitRows.map((u) => {
-      const slices = sliceRows.filter((s) => s.businessUnitId === u.id);
-
-      return {
-        id: u.id,
-        code: u.code,
-        name: u.name,
-        collected: minorToNumber(slices.reduce((a, s) => a + s.paidAmountMinor, 0n)),
-        receivable: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
-      };
-    });
-
-    const netCreditorsGl = minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n));
 
     return {
       today,
       roleView,
+      period,
+      periodRange,
       orgName: org?.name ?? 'Tallymatic ERP',
       baseCurrency: org?.baseCurrency ?? 'PKR',
       fiscalMode: org?.fiscalMode ?? 'off',
@@ -172,42 +145,64 @@ export async function getExecutiveDashboard(db: TallymaticDb, organizationId: st
         cashAndBank: minorToNumber(totalCashAndBankMinor),
         receivablesOpen: minorToNumber(arBuckets.totalMinor),
         payablesOpenBills: minorToNumber(apBuckets.totalMinor),
-        netCreditorsGl,
+        netCreditorsGl: minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
         stockValuation: minorToNumber(stockValuationMinor),
-        revenue: minorToNumber(pnl.revenueMinor),
-        expenses: minorToNumber(pnl.costOfSalesMinor + pnl.operatingExpensesMinor),
-        netProfit: minorToNumber(pnl.netProfitMinor),
+        revenue: minorToNumber(periodPnl.revenueMinor),
+        expenses: minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
+        netProfit: minorToNumber(periodPnl.netProfitMinor),
         trialBalanceBalanced: tb.isBalanced,
         trialBalanceTotal: minorToNumber(tb.totalClosingDebitMinor),
         atRiskLots,
-        lowStockCount,
+        lowStockCount: stockHealth.lowStock,
         pendingPdcr: minorToNumber(pdcrMinor),
         pendingPdcp: minorToNumber(pdcpMinor),
         openOrdersCount: orderRows.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length,
         openClaimsCount: claimRows.filter((c) => c.claimStatus !== 'settled' && c.claimStatus !== 'rejected').length,
       },
+      stockHealth,
+      cashFlowSeries: buildMonthlyCashFlowSeries({
+        todayIso: today,
+        monthsCount,
+        entries,
+        bankAccountCodes: new Set(activeBanks.map((b) => b.code)),
+        excludedEntryIds: reversalIds,
+      }),
+      agingChart: {
+        receivables: buildAgingChartBreakdown(openSales.map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })), today),
+        payables: buildAgingChartBreakdown(openBills.map((b) => ({ dueDate: b.dueDate, balanceMinor: b.balanceDueMinor })), today),
+      },
       aging: {
         receivables: {
-          current: minorToNumber(arBuckets.currentMinor),
-          d1To30: minorToNumber(arBuckets.d1To30Minor),
-          d31To60: minorToNumber(arBuckets.d31To60Minor),
-          d61To90: minorToNumber(arBuckets.d61To90Minor),
-          d90Plus: minorToNumber(arBuckets.d90PlusMinor),
-          total: minorToNumber(arBuckets.totalMinor),
+          current: minorToNumber(arBuckets.currentMinor), d1To30: minorToNumber(arBuckets.d1To30Minor),
+          d31To60: minorToNumber(arBuckets.d31To60Minor), d61To90: minorToNumber(arBuckets.d61To90Minor),
+          d90Plus: minorToNumber(arBuckets.d90PlusMinor), total: minorToNumber(arBuckets.totalMinor),
         },
         payables: {
-          current: minorToNumber(apBuckets.currentMinor),
-          d1To30: minorToNumber(apBuckets.d1To30Minor),
-          d31To60: minorToNumber(apBuckets.d31To60Minor),
-          d61To90: minorToNumber(apBuckets.d61To90Minor),
-          d90Plus: minorToNumber(apBuckets.d90PlusMinor),
-          total: minorToNumber(apBuckets.totalMinor),
+          current: minorToNumber(apBuckets.currentMinor), d1To30: minorToNumber(apBuckets.d1To30Minor),
+          d31To60: minorToNumber(apBuckets.d31To60Minor), d61To90: minorToNumber(apBuckets.d61To90Minor),
+          d90Plus: minorToNumber(apBuckets.d90PlusMinor), total: minorToNumber(apBuckets.totalMinor),
         },
       },
       bankBalances,
-      unitSummary,
-      topOverdueDebtors,
-      topOpenBills,
+      unitSummary: unitRows.map((u) => {
+        const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeSiIds.has(s.documentId));
+
+        return {
+          id: u.id, code: u.code, name: u.name,
+          collected: minorToNumber(slices.reduce((a, s) => a + s.paidAmountMinor, 0n)),
+          receivable: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
+        };
+      }),
+      topCustomers: aggregateTopParties(openSales.map((i) => ({ partyId: i.customerId, balanceMinor: i.balanceDueMinor })), custById, 20),
+      topSuppliers: aggregateTopParties(openBills.map((b) => ({ partyId: b.supplierId, balanceMinor: b.balanceDueMinor })), suppById, 10),
+      topOverdueDebtors: openSales
+        .sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor))
+        .slice(0, 5)
+        .map((i) => ({ invoiceNumber: i.invoiceNumber, customerName: custById.get(i.customerId) ?? 'Customer', dueDate: i.dueDate, balanceDue: minorToNumber(i.balanceDueMinor) })),
+      topOpenBills: openBills
+        .sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor))
+        .slice(0, 5)
+        .map((b) => ({ billNumber: b.billNumber, supplierName: suppById.get(b.supplierId) ?? 'Supplier', dueDate: b.dueDate, balanceDue: minorToNumber(b.balanceDueMinor) })),
     };
   });
 }

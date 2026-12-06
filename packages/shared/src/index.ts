@@ -17,3 +17,4 @@ export * from './fixed-assets-schemas.js';
 export * from './projects-budgets-schemas.js';
 export * from './workforce-recurring-schemas.js';
 export * from './wave4-schemas.js';
+export * from './wave5-schemas.js';

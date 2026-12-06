@@ -16,3 +16,4 @@ export * from './wave2.schema';
 export * from './erp-wave3.schema';
 export * from './erp-wave3-ops.schema';
 export * from './erp-wave4.schema';
+export * from './erp-wave5.schema';

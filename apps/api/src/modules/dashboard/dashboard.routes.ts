@@ -1,10 +1,13 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
+import { dashboardPeriodSchema } from '@tallymatic/shared';
 import type { ApiEnv } from '../../infra/tenant-context.js';
 import { getExecutiveDashboard } from './dashboard.query.js';
 
 const dashboardQuery = z.object({
   role: z.enum(['executive', 'sales', 'treasury', 'inventory']).default('executive'),
+  period: dashboardPeriodSchema,
+  months: z.coerce.number().int().min(3).max(24).default(12),
 });
 
 export function createDashboardRoutes(db: TallymaticDb) {
@@ -16,11 +19,11 @@ export function createDashboardRoutes(db: TallymaticDb) {
       path: '/api/dashboard/overview',
       tags: ['Dashboard'],
       request: { query: dashboardQuery },
-      responses: { 200: { description: 'Live Executive & Role KPI Dashboard' } },
+      responses: { 200: { description: 'Live Executive & Role KPI Dashboard with aging rings and cashflow' } },
     }),
     async (c) => {
-      const { role } = c.req.valid('query');
-      const data = await getExecutiveDashboard(db, c.get('organizationId'), role);
+      const { role, period, months } = c.req.valid('query');
+      const data = await getExecutiveDashboard(db, c.get('organizationId'), role, period, months);
 
       return c.json(data);
     }

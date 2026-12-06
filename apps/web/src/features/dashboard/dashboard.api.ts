@@ -1,5 +1,7 @@
 import { requestJson } from '../../app/http-client';
 
+export type DashboardPeriod = 'week' | 'month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
+
 export interface AgingSummary {
   current: number;
   d1To30: number;
@@ -9,8 +11,39 @@ export interface AgingSummary {
   total: number;
 }
 
+export interface AgingChartBucket {
+  key: string;
+  label: string;
+  count: number;
+  amount: number;
+}
+
+export interface CashFlowPoint {
+  month: string;
+  label: string;
+  cashIn: number;
+  cashOut: number;
+  net: number;
+}
+
+export interface StockHealthSummary {
+  inStock: number;
+  lowStock: number;
+  outOfStock: number;
+  oversold: number;
+  totalSkus: number;
+}
+
+export interface TopPartyRow {
+  partyId: string;
+  name: string;
+  openCount: number;
+  balanceDue: number;
+}
+
 export interface DashboardOverviewResponse {
   today: string;
+  period: string;
   roleView: string;
   orgName: string;
   baseCurrency: string;
@@ -33,13 +66,24 @@ export interface DashboardOverviewResponse {
     openOrdersCount: number;
     openClaimsCount: number;
   };
+  stockHealth: StockHealthSummary;
+  cashFlowSeries: CashFlowPoint[];
   aging: { receivables: AgingSummary; payables: AgingSummary };
+  agingChart: { receivables: AgingChartBucket[]; payables: AgingChartBucket[] };
   bankBalances: Array<{ code: string; name: string; balance: number }>;
   unitSummary: Array<{ id: string; code: string; name: string; collected: number; receivable: number }>;
+  topCustomers: TopPartyRow[];
+  topSuppliers: TopPartyRow[];
   topOverdueDebtors: Array<{ invoiceNumber: string; customerName: string; dueDate: string; balanceDue: number }>;
   topOpenBills: Array<{ billNumber: string; supplierName: string; dueDate: string; balanceDue: number }>;
 }
 
-export function fetchDashboardOverview(role: string): Promise<DashboardOverviewResponse> {
-  return requestJson<DashboardOverviewResponse>(`/api/dashboard/overview?role=${encodeURIComponent(role)}`);
+export function fetchDashboardOverview(
+  role: string,
+  period: DashboardPeriod = 'month',
+  months = 6
+): Promise<DashboardOverviewResponse> {
+  const qs = new URLSearchParams({ role, period, months: String(months) }).toString();
+
+  return requestJson<DashboardOverviewResponse>(`/api/dashboard/overview?${qs}`);
 }

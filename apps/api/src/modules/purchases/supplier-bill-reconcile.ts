@@ -22,6 +22,10 @@ export async function reconcileLinkedPurchaseOrderTx(
   tx: TallymaticTx,
   params: { sourcePoId: string; supplierId: string; allowOverbilling: boolean; lines: PreparedBillLotLine[] }
 ): Promise<void> {
+  if (params.lines.length === 0) {
+    throw new DomainError('Purchase Order linkage requires at least one product line', 400, 'PO_REQUIRES_PRODUCT_LINES');
+  }
+
   const [po] = await tx
     .select()
     .from(purchaseOrders)
@@ -30,6 +34,10 @@ export async function reconcileLinkedPurchaseOrderTx(
 
   if (!po) {
     throw new NotFoundError('Linked purchase order not found for supplier');
+  }
+
+  if (po.status !== 'approved' && po.status !== 'partially_fulfilled') {
+    throw new DomainError(`Cannot link supplier bill to PO ${po.poNumber} in status ${po.status}`, 409, 'PO_NOT_BILLABLE');
   }
 
   const poLines = await tx
@@ -165,28 +173,18 @@ export async function planCreditAgainstSupplierBillTx(
 export async function persistSupplierBillCreditTx(
   tx: TallymaticTx,
   plan: PlannedBillCredit,
-  meta: {
-    organizationId: string;
-    creditDate: string;
-    creditId: string;
-    voucherNo: string;
-    journalId: string;
-    unitId: string;
-  }
+  meta: { organizationId: string; creditDate: string; creditId: string; voucherNo: string; journalId: string; unitId: string }
 ): Promise<void> {
   for (const sl of plan.adjusted.updatedSlices) {
     const target = plan.slices.find((row) => row.businessUnitId === sl.businessUnitId);
 
     if (target) {
-      await tx
-        .update(invoiceUnitSlices)
-        .set({
-          creditedAmountMinor: sl.creditedAmountMinor,
-          paidAmountMinor: sl.paidAmountMinor,
-          remainingAmountMinor: sl.remainingAmountMinor,
-          updatedAt: new Date(),
-        })
-        .where(eq(invoiceUnitSlices.id, target.id));
+      await tx.update(invoiceUnitSlices).set({
+        creditedAmountMinor: sl.creditedAmountMinor,
+        paidAmountMinor: sl.paidAmountMinor,
+        remainingAmountMinor: sl.remainingAmountMinor,
+        updatedAt: new Date(),
+      }).where(eq(invoiceUnitSlices.id, target.id));
     }
   }
 
@@ -198,10 +196,7 @@ export async function persistSupplierBillCreditTx(
     creditedMinor: appliedEffective,
   });
 
-  await tx
-    .update(supplierBills)
-    .set({ balanceDueMinor: nextBal, status: nextStatus })
-    .where(eq(supplierBills.id, plan.bill.id));
+  await tx.update(supplierBills).set({ balanceDueMinor: nextBal, status: nextStatus }).where(eq(supplierBills.id, plan.bill.id));
 
   for (const co of plan.adjusted.crossOffsets) {
     await tx.insert(interUnitClearingEntries).values({
