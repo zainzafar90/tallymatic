@@ -1,0 +1,104 @@
+import { requestJson } from '../../app/http-client';
+
+export interface ManufacturingOverviewDto {
+  today: string;
+  summary: {
+    bomCount: number;
+    assemblyJobCount: number;
+    totalLandedCharges: number;
+    openLcExposureBase: number;
+  };
+  boms: Array<{
+    id: string;
+    code: string;
+    name: string;
+    finishedProductId: string;
+    finishedProductName: string;
+    yieldQtyBase: number;
+    laborCost: number;
+    overheadCost: number;
+    expectedWastagePct: number;
+    componentCount: number;
+  }>;
+  assemblyJobs: Array<{
+    id: string;
+    jobNumber: string;
+    jobDate: string;
+    bomCode: string;
+    finishedProductName: string;
+    warehouseName: string;
+    qtyProduced: number;
+    materialCost: number;
+    wastageLoss: number;
+    totalCost: number;
+    unitCost: number;
+  }>;
+  landedCosts: Array<{
+    id: string;
+    voucherNo: string;
+    reference: string;
+    date: string;
+    allocationMethod: string;
+    totalCharges: number;
+    capitalized: number;
+    cogsCatchup: number;
+    layerCount: number;
+  }>;
+  lettersOfCredit: Array<{
+    id: string;
+    lcNumber: string;
+    supplierName: string;
+    currencyCode: string;
+    foreignAmount: number;
+    exchangeRate: number;
+    baseAmount: number;
+    marginDeposit: number;
+    openDate: string;
+    maturityDate: string;
+    status: string;
+  }>;
+  eligibleCostLayers: Array<{
+    id: string;
+    productName: string;
+    lotCode: string;
+    layerDate: string;
+    qtyIn: number;
+    qtyRemaining: number;
+    unitCost: number;
+    landedPerUnit: number;
+  }>;
+  products: Array<{ id: string; code: string; name: string }>;
+  warehouses: Array<{ id: string; code: string; name: string }>;
+  suppliers: Array<{ id: string; name: string }>;
+  bankAccounts: Array<{ code: string; name: string }>;
+  projects: Array<{ id: string; code: string; name: string }>;
+}
+
+export const manufacturingApi = {
+  getOverview: () => requestJson<ManufacturingOverviewDto>('/api/manufacturing/overview'),
+  createBom: (body: Record<string, unknown>) =>
+    requestJson<{ ok: boolean; bom: { id: string; code: string } }>('/api/manufacturing/boms', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  runAssembly: (body: Record<string, unknown>) =>
+    requestJson<{ ok: boolean; assemblyJob: { jobNumber: string } }>('/api/manufacturing/assembly-jobs', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  postLandedCost: (body: Record<string, unknown>) =>
+    requestJson<{ ok: boolean; landedCost: { voucherNo: string } }>('/api/manufacturing/landed-costs', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  openLc: (body: Record<string, unknown>) =>
+    requestJson<{ ok: boolean; lc: { lcNumber: string } }>('/api/manufacturing/lcs', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  settleLc: (id: string, body: Record<string, unknown>) =>
+    requestJson<{ ok: boolean; lc: { lcNumber: string; status: string } }>(`/api/manufacturing/lcs/${id}/settle`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+};

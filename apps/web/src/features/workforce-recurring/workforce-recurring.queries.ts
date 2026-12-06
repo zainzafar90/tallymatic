@@ -1,0 +1,34 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../app/query-keys';
+import { workforceRecurringApi } from './workforce-recurring.api';
+
+export function useWorkforceOverview() {
+  return useQuery({ queryKey: queryKeys.workforceOverview, queryFn: workforceRecurringApi.getWorkforce });
+}
+
+export function useRecurringOverview() {
+  return useQuery({ queryKey: queryKeys.recurringOverview, queryFn: workforceRecurringApi.getRecurring });
+}
+
+export function useWorkforceRecurringMutations() {
+  const qc = useQueryClient();
+  const invalidate = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.workforceOverview }),
+      qc.invalidateQueries({ queryKey: queryKeys.recurringOverview }),
+      qc.invalidateQueries({ queryKey: queryKeys.accountingRoot }),
+    ]);
+  };
+
+  return {
+    createEmployee: useMutation({ mutationFn: workforceRecurringApi.createEmployee, onSuccess: invalidate }),
+    createTarget: useMutation({ mutationFn: workforceRecurringApi.createTarget, onSuccess: invalidate }),
+    accrueCommission: useMutation({ mutationFn: workforceRecurringApi.accrueCommission, onSuccess: invalidate }),
+    payCommission: useMutation({
+      mutationFn: (p: { id: string; body: Record<string, unknown> }) => workforceRecurringApi.payCommission(p.id, p.body),
+      onSuccess: invalidate,
+    }),
+    createTemplate: useMutation({ mutationFn: workforceRecurringApi.createTemplate, onSuccess: invalidate }),
+    runDue: useMutation({ mutationFn: workforceRecurringApi.runDue, onSuccess: invalidate }),
+  };
+}

@@ -13,20 +13,25 @@ import {
 } from './infra/tenant-context.js';
 import { createBankingRoutes } from './modules/banking/banking.routes.js';
 import { createClaimsRoutes } from './modules/claims/claims.routes.js';
+import { createFixedAssetsRoutes } from './modules/fixed-assets/fixed-assets.routes.js';
 import { createFxRoutes } from './modules/fx/fx.routes.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { createInventoryWave2Routes } from './modules/inventory/inventory-wave2.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
+import { createManufacturingRoutes } from './modules/manufacturing/manufacturing.routes.js';
 import { createMastersRoutes } from './modules/masters/masters.routes.js';
 import { createPosRoutes } from './modules/pos/pos.routes.js';
+import { createProjectsBudgetsRoutes } from './modules/projects-budgets/projects-budgets.routes.js';
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
+import { createRecurringRoutes } from './modules/recurring/recurring.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
 import { createTaxRoutes } from './modules/tax/tax.routes.js';
 import { createSessionRoutes } from './modules/tenant/session.routes.js';
 import { createTranchesRoutes } from './modules/tranches/tranches.routes.js';
+import { createWorkforceRoutes } from './modules/workforce/workforce.routes.js';
 
 export interface CreateAppOptions {
   db: TallymaticDb;
@@ -114,6 +119,11 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createFxRoutes(options.db));
   app.route('/', createGovernanceRoutes(options.db));
   app.route('/', createPosRoutes(options.db));
+  app.route('/', createManufacturingRoutes(options.db));
+  app.route('/', createFixedAssetsRoutes(options.db));
+  app.route('/', createProjectsBudgetsRoutes(options.db));
+  app.route('/', createWorkforceRoutes(options.db));
+  app.route('/', createRecurringRoutes(options.db));
   app.route('/', createReportsRoutes());
 
   app.doc('/api/openapi.json', {

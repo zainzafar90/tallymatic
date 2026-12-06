@@ -5,3 +5,5 @@ export * from './settlement.machine.js';
 export * from './order.machine.js';
 export * from './pdc.machine.js';
 export * from './claim.machine.js';
+export * from './lc.machine.js';
+export * from './fixed-asset.machine.js';

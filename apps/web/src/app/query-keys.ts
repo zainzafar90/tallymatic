@@ -14,6 +14,11 @@ export const queryKeys = {
   taxOverview: ['tax-overview'] as const,
   fxOverview: ['fx-overview'] as const,
   governanceOverview: ['governance-overview'] as const,
+  manufacturingOverview: ['manufacturing-overview'] as const,
+  fixedAssetsOverview: ['fixed-assets-overview'] as const,
+  projectsBudgetsOverview: ['projects-budgets-overview'] as const,
+  workforceOverview: ['workforce-overview'] as const,
+  recurringOverview: ['recurring-overview'] as const,
   reportsCatalog: ['reports-catalog'] as const,
   publicKhata: (token: string) => ['public-khata', token] as const,
 };

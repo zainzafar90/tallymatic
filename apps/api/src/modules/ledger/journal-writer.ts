@@ -11,12 +11,14 @@ import {
   journalEntries,
   journalLines,
   orgMemberPolicies,
+  projects,
   type TallymaticTx,
 } from '@tallymatic/db';
 import type { LockDateMode, VoucherType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
+import { ensureDefaultCoaAccountsTx } from './ensure-wave3-coa.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,6 +109,7 @@ export async function postJournalInTx(
   );
 
   const unitIds = [...new Set(validated.lines.map((line) => line.businessUnitId).filter(Boolean))] as string[];
+  const projectIds = [...new Set(validated.lines.map((line) => line.projectId).filter(Boolean))] as string[];
 
   if (unitIds.length > 0) {
     const validUnits = await tx
@@ -119,7 +122,23 @@ export async function postJournalInTx(
     }
   }
 
-  const accountIds = input.accountIdMap ?? (await getAccountIdMapTx(tx, input.organizationId));
+  if (projectIds.length > 0) {
+    const validProjects = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.organizationId, input.organizationId), inArray(projects.id, projectIds)));
+
+    if (validProjects.length !== projectIds.length) {
+      throw new DomainError('Journal line references an unknown project', 400, 'INVALID_PROJECT');
+    }
+  }
+
+  const neededCodes = [...new Set(validated.lines.map((line) => line.accountCode))];
+  let accountIds = input.accountIdMap ?? (await getAccountIdMapTx(tx, input.organizationId));
+
+  if (neededCodes.some((code) => !accountIds.has(code))) {
+    accountIds = await ensureDefaultCoaAccountsTx(tx, input.organizationId, neededCodes);
+  }
 
   /* Insert draft, add lines, then finalize atomically */
   const [entry] = await tx
@@ -165,6 +184,7 @@ export async function postJournalInTx(
         creditBaseMinor: line.creditBaseMinor,
         branchId: input.branchId,
         businessUnitId: line.businessUnitId,
+        projectId: line.projectId,
         partyType: line.partyType,
         partyId: line.partyId,
         productId: line.productId,

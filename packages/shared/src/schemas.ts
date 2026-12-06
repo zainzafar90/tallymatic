@@ -33,7 +33,10 @@ export const decimalMoneySchema = z.union([
 ]);
 
 export const positiveMoneySchema = z.union([
-  z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected positive decimal string'),
+  z
+    .string()
+    .regex(/^\d+(\.\d{1,4})?$/, 'Expected positive decimal string')
+    .refine((v) => Number(v) > 0, 'Amount must be strictly positive'),
   z.number().finite().positive().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
 ]);
 

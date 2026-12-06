@@ -17,6 +17,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 
 export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines'> {
@@ -73,28 +74,22 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     lines: prepared.journalLines,
   });
 
+  const commission = await resolveInvoiceCommissionTx(tx, {
+    organizationId: input.organizationId,
+    salespersonId: input.salespersonId,
+    subtotalMinor: prepared.subtotalMinor,
+    discountMinor: prepared.discountMinor,
+    taxMinor: prepared.taxMinor,
+  });
   const [invoice] = await tx
     .insert(salesInvoices)
     .values({
-      organizationId: input.organizationId,
-      branchId,
-      docType: 'SI',
-      invoiceNumber,
-      customerId: customer.id,
-      invoiceDate: input.invoiceDate,
-      dueDate: input.dueDate ?? input.invoiceDate,
-      subtotalMinor: prepared.subtotalMinor,
-      discountMinor: prepared.discountMinor,
-      taxMinor: prepared.taxMinor,
-      totalMinor: prepared.totalMinor,
-      paidMinor: 0n,
-      creditedMinor: 0n,
-      balanceDueMinor: prepared.totalMinor,
-      status: 'approved',
-      journalEntryId: journal.id,
-      fiscalStatus: 'disabled',
-      reference: input.reference,
-      notes: input.notes,
+      organizationId: input.organizationId, branchId, docType: 'SI', invoiceNumber, customerId: customer.id,
+      salespersonId: commission.salespersonId, invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? input.invoiceDate,
+      subtotalMinor: prepared.subtotalMinor, discountMinor: prepared.discountMinor, taxMinor: prepared.taxMinor,
+      totalMinor: prepared.totalMinor, paidMinor: 0n, creditedMinor: 0n, balanceDueMinor: prepared.totalMinor,
+      commissionMinor: commission.commissionMinor, status: 'approved', journalEntryId: journal.id,
+      fiscalStatus: 'disabled', reference: input.reference, notes: input.notes,
     })
     .returning();
 

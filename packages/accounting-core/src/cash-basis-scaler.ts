@@ -109,9 +109,20 @@ export function applySettledCashLines(
   lines: JournalLineInput[],
   settlement: CashBasisSettlementLink,
   totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>,
-  businessUnitId?: string
+  businessUnitId?: string,
+  projectId?: string
 ): void {
-  const scoped = businessUnitId ? lines.filter((line) => line.businessUnitId === businessUnitId) : lines;
+  const scoped = lines.filter((line) => {
+    if (businessUnitId && line.businessUnitId !== businessUnitId) {
+      return false;
+    }
+
+    if (projectId && line.projectId !== projectId) {
+      return false;
+    }
+
+    return true;
+  });
 
   if (scoped.length === 0) {
     return;

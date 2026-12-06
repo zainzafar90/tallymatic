@@ -2,6 +2,8 @@ import { serve } from '@hono/node-server';
 import { createDb } from '@tallymatic/db';
 import { createApp } from './app.js';
 import { loadApiConfig } from './config/env.js';
+import { createJobQueue } from './infra/jobs.js';
+import { registerRecurringWorker } from './modules/recurring/recurring.worker.js';
 import { ensureDemoShopSeeded } from './modules/tenant/seed-demo-shop.js';
 
 async function startServer() {
@@ -15,6 +17,7 @@ async function startServer() {
         actorId: string;
         actorRole: 'owner';
         canOverrideWarranty: true;
+        isOrgAdmin: true;
       }
     | undefined;
 
@@ -27,6 +30,7 @@ async function startServer() {
         actorId: ownerUserId,
         actorRole: 'owner',
         canOverrideWarranty: true,
+        isOrgAdmin: true,
       };
     }
   }
@@ -42,6 +46,12 @@ async function startServer() {
     },
     devFallbackSession,
   });
+
+  createJobQueue(config.databaseAdminUrl)
+    .then((boss) => registerRecurringWorker(boss, adminDb, appDb))
+    .catch((err) => {
+      process.stderr.write(`pg-boss recurring worker warning: ${String(err)}\n`);
+    });
 
   serve({ fetch: app.fetch, port: config.port }, () => {
     process.stdout.write(`Tallymatic API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)\n`);

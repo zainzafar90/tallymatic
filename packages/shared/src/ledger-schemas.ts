@@ -15,6 +15,7 @@ export const createManualJournalSchema = z.object({
         creditMajor: decimalMoneySchema.optional(),
         creditMinor: minorStringSchema.optional(),
         businessUnitId: z.string().uuid().optional(),
+        projectId: z.string().uuid().optional(),
       })
     )
     .min(2),

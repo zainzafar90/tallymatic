@@ -12,3 +12,7 @@ export * from './currencies.js';
 export * from './fx-schemas.js';
 export * from './rbac-matrix.js';
 export * from './governance-pos-schemas.js';
+export * from './manufacturing-imports-schemas.js';
+export * from './fixed-assets-schemas.js';
+export * from './projects-budgets-schemas.js';
+export * from './workforce-recurring-schemas.js';

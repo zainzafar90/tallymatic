@@ -1,6 +1,10 @@
 import {
   BookOpen,
+  Briefcase,
+  Building2,
+  Factory,
   FileBarChart2,
+  FolderKanban,
   Globe,
   Landmark,
   ReceiptText,
@@ -22,6 +26,10 @@ export type AppSection =
   | 'masters'
   | 'warranty'
   | 'warehouses'
+  | 'manufacturing'
+  | 'fixed-assets'
+  | 'projects-budgets'
+  | 'workforce-recurring'
   | 'accounting'
   | 'tax'
   | 'fx'
@@ -48,10 +56,19 @@ export const SIDEBAR_NAV_GROUPS: Array<{ heading: string; items: NavGroupItem[] 
     ],
   },
   {
-    heading: 'Stock & Protection',
+    heading: 'Stock & Operations',
     items: [
       { id: 'warranty', label: (t) => t.navWarranty, jumpLabel: 'Shelf-Warranty Lots & Supplier RMA Board', icon: ShieldCheck, showRiskBadge: true },
       { id: 'warehouses', label: () => 'Warehouses & UOM', jumpLabel: 'Multi-Warehouse Transfers, Multi-UOM & Labels', icon: Warehouse },
+      { id: 'manufacturing', label: () => 'BOM, Landed & LC', jumpLabel: 'Manufacturing BOM/ASM, Landed Costs & Letters of Credit', icon: Factory },
+      { id: 'fixed-assets', label: () => 'Fixed Assets', jumpLabel: 'Fixed Assets Register, SLM/WDV Depreciation & Disposals', icon: Building2 },
+    ],
+  },
+  {
+    heading: 'Planning & Automation',
+    items: [
+      { id: 'projects-budgets', label: () => 'Projects & Budgets', jumpLabel: 'Projects P&L & Fiscal Budget Variance', icon: FolderKanban },
+      { id: 'workforce-recurring', label: () => 'Workforce & Auto', jumpLabel: 'Sales Targets, Commissions & Recurring Templates', icon: Briefcase },
     ],
   },
   {

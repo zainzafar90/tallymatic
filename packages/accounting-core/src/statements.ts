@@ -44,6 +44,7 @@ export interface StatementFilterOptions {
   fromDate?: string;
   toDate?: string;
   businessUnitId?: string;
+  projectId?: string;
   cashSettlements?: CashBasisSettlementLink[];
 }
 
@@ -67,7 +68,7 @@ export function computeTrialBalance(
 
     if (settlement && settlement.totalMinor > 0n && settlement.settledMinor > 0n) {
       /* Cash-basis settlements are already scoped to receipt dates in range */
-      applySettledCashLines(entry.lines, settlement, totals, options?.businessUnitId);
+      applySettledCashLines(entry.lines, settlement, totals, options?.businessUnitId, options?.projectId);
       continue;
     }
 
@@ -81,6 +82,10 @@ export function computeTrialBalance(
 
     for (const line of entry.lines) {
       if (options?.businessUnitId && line.businessUnitId !== options.businessUnitId) {
+        continue;
+      }
+
+      if (options?.projectId && line.projectId !== options.projectId) {
         continue;
       }
 

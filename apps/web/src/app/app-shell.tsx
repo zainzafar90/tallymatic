@@ -22,6 +22,10 @@ const MastersPage = lazy(() => import('../features/masters/masters-page').then((
 const AccountingPage = lazy(() => import('../features/accounting/accounting-page').then((m) => ({ default: m.AccountingPage })));
 const ShelfWarrantyPage = lazy(() => import('../features/shelf-warranty/shelf-warranty-page').then((m) => ({ default: m.ShelfWarrantyPage })));
 const WarehousesPage = lazy(() => import('../features/inventory/warehouses-page').then((m) => ({ default: m.WarehousesPage })));
+const ManufacturingPage = lazy(() => import('../features/manufacturing/manufacturing-page').then((m) => ({ default: m.ManufacturingPage })));
+const FixedAssetsPage = lazy(() => import('../features/fixed-assets/fixed-assets-page').then((m) => ({ default: m.FixedAssetsPage })));
+const ProjectsBudgetsPage = lazy(() => import('../features/projects-budgets/projects-budgets-page').then((m) => ({ default: m.ProjectsBudgetsPage })));
+const WorkforceRecurringPage = lazy(() => import('../features/workforce-recurring/workforce-recurring-page').then((m) => ({ default: m.WorkforceRecurringPage })));
 const TaxPage = lazy(() => import('../features/tax/tax-page').then((m) => ({ default: m.TaxPage })));
 const FxPage = lazy(() => import('../features/fx/fx-page').then((m) => ({ default: m.FxPage })));
 const GovernancePage = lazy(() => import('../features/governance/governance-page').then((m) => ({ default: m.GovernancePage })));
@@ -153,6 +157,10 @@ export function AppShell() {
           {activeSection === 'masters' && <MastersPage />}
           {activeSection === 'warranty' && khataQuery.data && <ShelfWarrantyPage today={khataQuery.data.today} />}
           {activeSection === 'warehouses' && <WarehousesPage />}
+          {activeSection === 'manufacturing' && <ManufacturingPage />}
+          {activeSection === 'fixed-assets' && <FixedAssetsPage />}
+          {activeSection === 'projects-budgets' && <ProjectsBudgetsPage />}
+          {activeSection === 'workforce-recurring' && <WorkforceRecurringPage />}
           {activeSection === 'accounting' && khataQuery.data && <AccountingPage businessUnits={khataQuery.data.businessUnits} />}
           {activeSection === 'tax' && <TaxPage />}
           {activeSection === 'fx' && <FxPage />}

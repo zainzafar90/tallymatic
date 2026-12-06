@@ -60,6 +60,7 @@ export async function postManualJournal(
             debitBaseMinor: resolveSideMinor(line.debitMinor, line.debitMajor),
             creditBaseMinor: resolveSideMinor(line.creditMinor, line.creditMajor),
             businessUnitId: line.businessUnitId,
+            projectId: line.projectId,
           };
         });
 

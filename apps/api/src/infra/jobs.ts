@@ -2,6 +2,7 @@ import PgBoss from 'pg-boss';
 
 export const JOB_QUEUES = {
   TENANT_BACKUP_EXPORT: 'backup.tenant-export',
+  RECURRENCE_SCAN: 'recurrence.scan',
   RECURRENCE_EXECUTE: 'recurrence.execute',
   REPORT_SCHEDULED_EMAIL: 'reports.scheduled-email',
   FBR_FISCAL_SUBMIT: 'fiscal.fbr-submit',

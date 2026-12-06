@@ -51,7 +51,7 @@ export async function reverseJournalEntry(
           throw new NotFoundError('Journal entry not found');
         }
 
-        if (!REVERSIBLE_STANDALONE_VOUCHERS.has(target.voucherType)) {
+        if (!REVERSIBLE_STANDALONE_VOUCHERS.has(target.voucherType) || target.sourceEntityType) {
           throw new StateConflictError(
             `Sub-ledger voucher ${target.voucherType} cannot be reversed directly; reverse via source workflow`,
             'SUBLEDGER_REVERSAL_BLOCKED'
@@ -102,6 +102,7 @@ export async function reverseJournalEntry(
             debitTxnMinor: line.creditTxnMinor,
             creditTxnMinor: line.debitTxnMinor,
             businessUnitId: line.businessUnitId ?? undefined,
+            projectId: line.projectId ?? undefined,
             partyType: (line.partyType as 'customer' | 'supplier' | 'employee' | null) ?? undefined,
             partyId: line.partyId ?? undefined,
             productId: line.productId ?? undefined,

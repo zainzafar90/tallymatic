@@ -98,8 +98,8 @@ export function pctToBps(pct: number): number {
   return Math.round(pct * 100);
 }
 
-export function minorToNumber(minor: MinorUnits): number {
-  return Number(minor) / 100;
+export function minorToNumber(minor: MinorUnits, scale = 2): number {
+  return Number(minor) / 10 ** scale;
 }
 
 export function mulQtyMinor(qty: number, unitMinor: MinorUnits): MinorUnits {

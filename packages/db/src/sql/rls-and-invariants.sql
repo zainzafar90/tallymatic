@@ -449,7 +449,312 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_pu_pos_factor') THEN
     ALTER TABLE product_uoms ADD CONSTRAINT chk_pu_pos_factor CHECK (conversion_factor > 0);
   END IF;
+
+  -- Wave 3 composite unique anchors
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_suppliers_org_id') THEN
+    ALTER TABLE suppliers ADD CONSTRAINT uq_suppliers_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_projects_org_id') THEN
+    ALTER TABLE projects ADD CONSTRAINT uq_projects_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_boms_org_id') THEN
+    ALTER TABLE boms ADD CONSTRAINT uq_boms_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_fixed_assets_org_id') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT uq_fixed_assets_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_employees_org_id') THEN
+    ALTER TABLE employees ADD CONSTRAINT uq_employees_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_lc_org_id') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT uq_lc_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_recur_org_id') THEN
+    ALTER TABLE recurring_templates ADD CONSTRAINT uq_recur_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_icl_org_id') THEN
+    ALTER TABLE inventory_cost_layers ADD CONSTRAINT uq_icl_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_sb_org_id') THEN
+    ALTER TABLE supplier_bills ADD CONSTRAINT uq_sb_org_id UNIQUE (organization_id, id);
+  END IF;
+
+  -- Wave 3 composite tenant FKs
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_jl_org_project') THEN
+    ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_project
+      FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_org_salesperson') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT fk_si_org_salesperson
+      FOREIGN KEY (organization_id, salesperson_id) REFERENCES employees (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_budgets_org_proj') THEN
+    ALTER TABLE budgets ADD CONSTRAINT fk_budgets_org_proj
+      FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_projects_org_cust') THEN
+    ALTER TABLE projects ADD CONSTRAINT fk_projects_org_cust
+      FOREIGN KEY (organization_id, customer_id) REFERENCES customers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lc_org_unit') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT fk_lc_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_branch') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_acq_je') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_acq_je
+      FOREIGN KEY (organization_id, acquisition_journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_disp_je') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_disp_je
+      FOREIGN KEY (organization_id, disposal_journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_comm_org_accr_je') THEN
+    ALTER TABLE commission_payouts ADD CONSTRAINT fk_comm_org_accr_je
+      FOREIGN KEY (organization_id, accrual_journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_comm_org_pay_je') THEN
+    ALTER TABLE commission_payouts ADD CONSTRAINT fk_comm_org_pay_je
+      FOREIGN KEY (organization_id, payout_journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_budgets_org_unit') THEN
+    ALTER TABLE budgets ADD CONSTRAINT fk_budgets_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_asset_acct') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_asset_acct
+      FOREIGN KEY (organization_id, asset_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_dep_exp') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_dep_exp
+      FOREIGN KEY (organization_id, depreciation_expense_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_accum_dep') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_accum_dep
+      FOREIGN KEY (organization_id, accumulated_dep_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_unit') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_proj') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_proj
+      FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_deprun_org_asset') THEN
+    ALTER TABLE depreciation_runs ADD CONSTRAINT fk_deprun_org_asset
+      FOREIGN KEY (organization_id, fixed_asset_id) REFERENCES fixed_assets (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_deprun_org_je') THEN
+    ALTER TABLE depreciation_runs ADD CONSTRAINT fk_deprun_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_boms_org_fg') THEN
+    ALTER TABLE boms ADD CONSTRAINT fk_boms_org_fg
+      FOREIGN KEY (organization_id, finished_product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_bom') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_bom
+      FOREIGN KEY (organization_id, bom_id) REFERENCES boms (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_fg') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_fg
+      FOREIGN KEY (organization_id, finished_product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_wh') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_wh
+      FOREIGN KEY (organization_id, warehouse_id) REFERENCES warehouses (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_unit') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_proj') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_proj
+      FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_lot') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_lot
+      FOREIGN KEY (organization_id, output_lot_id) REFERENCES stock_lots (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_layer') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_layer
+      FOREIGN KEY (organization_id, output_cost_layer_id) REFERENCES inventory_cost_layers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_asm_org_je') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT fk_asm_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lc_org_sup') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT fk_lc_org_sup
+      FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lc_org_bank') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT fk_lc_org_bank
+      FOREIGN KEY (organization_id, bank_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lc_org_je') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT fk_lc_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lc_org_settle_je') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT fk_lc_org_settle_je
+      FOREIGN KEY (organization_id, settlement_journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lc_org_bill') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT fk_lc_org_bill
+      FOREIGN KEY (organization_id, linked_bill_id) REFERENCES supplier_bills (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lnd_org_cr_acct') THEN
+    ALTER TABLE landed_costs ADD CONSTRAINT fk_lnd_org_cr_acct
+      FOREIGN KEY (organization_id, credit_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lnd_org_sup') THEN
+    ALTER TABLE landed_costs ADD CONSTRAINT fk_lnd_org_sup
+      FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lnd_org_lc') THEN
+    ALTER TABLE landed_costs ADD CONSTRAINT fk_lnd_org_lc
+      FOREIGN KEY (organization_id, lc_id) REFERENCES letters_of_credit (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lnd_org_je') THEN
+    ALTER TABLE landed_costs ADD CONSTRAINT fk_lnd_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stgt_org_emp') THEN
+    ALTER TABLE sales_targets ADD CONSTRAINT fk_stgt_org_emp
+      FOREIGN KEY (organization_id, employee_id) REFERENCES employees (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_comm_org_emp') THEN
+    ALTER TABLE commission_payouts ADD CONSTRAINT fk_comm_org_emp
+      FOREIGN KEY (organization_id, employee_id) REFERENCES employees (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_comm_org_bank') THEN
+    ALTER TABLE commission_payouts ADD CONSTRAINT fk_comm_org_bank
+      FOREIGN KEY (organization_id, bank_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_recrexec_org_tpl') THEN
+    ALTER TABLE recurring_executions ADD CONSTRAINT fk_recrexec_org_tpl
+      FOREIGN KEY (organization_id, template_id) REFERENCES recurring_templates (organization_id, id) ON DELETE CASCADE;
+  END IF;
+
+  -- Wave 3 CHECK constraints
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_projects_valid') THEN
+    ALTER TABLE projects ADD CONSTRAINT chk_projects_valid
+      CHECK (budget_minor >= 0 AND status IN ('active', 'on_hold', 'completed', 'cancelled'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_fa_valid') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT chk_fa_valid
+      CHECK (
+        cost_minor > 0 AND salvage_minor >= 0 AND salvage_minor <= cost_minor
+        AND useful_life_months > 0 AND accumulated_dep_minor >= 0
+        AND accumulated_dep_minor <= (cost_minor - salvage_minor)
+        AND wdv_rate_bps BETWEEN 0 AND 10000
+        AND depreciation_method IN ('slm', 'wdv')
+        AND (depreciation_method <> 'wdv' OR wdv_rate_bps > 0)
+        AND status IN ('active', 'fully_depreciated', 'disposed')
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_deprun_valid') THEN
+    ALTER TABLE depreciation_runs ADD CONSTRAINT chk_deprun_valid
+      CHECK (depreciation_minor > 0 AND nbv_after_minor >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_boms_valid') THEN
+    ALTER TABLE boms ADD CONSTRAINT chk_boms_valid
+      CHECK (labor_cost_minor >= 0 AND overhead_cost_minor >= 0 AND expected_wastage_bps >= 0 AND expected_wastage_bps < 10000 AND yield_qty_base > 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_asm_valid') THEN
+    ALTER TABLE assembly_jobs ADD CONSTRAINT chk_asm_valid
+      CHECK (
+        qty_produced_base > 0 AND actual_wastage_qty_base >= 0
+        AND material_cost_minor >= 0 AND wastage_loss_minor >= 0
+        AND labor_cost_minor >= 0 AND overhead_cost_minor >= 0 AND total_cost_minor > 0
+        AND total_cost_minor + wastage_loss_minor = material_cost_minor + labor_cost_minor + overhead_cost_minor
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lc_valid') THEN
+    ALTER TABLE letters_of_credit ADD CONSTRAINT chk_lc_valid
+      CHECK (
+        amount_minor > 0 AND base_amount_minor >= 0 AND margin_deposit_minor >= 0 AND bank_charges_minor >= 0
+        AND status IN ('open', 'margin_funded', 'utilized', 'settled', 'cancelled')
+        AND (status <> 'settled' OR settlement_journal_entry_id IS NOT NULL)
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lnd_valid') THEN
+    ALTER TABLE landed_costs ADD CONSTRAINT chk_lnd_valid
+      CHECK (
+        total_charges_minor > 0 AND capitalized_minor >= 0 AND cogs_catchup_minor >= 0
+        AND capitalized_minor + cogs_catchup_minor = total_charges_minor
+        AND allocation_method IN ('by_value', 'by_qty')
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_emp_comm_bps') THEN
+    ALTER TABLE employees ADD CONSTRAINT chk_emp_comm_bps CHECK (commission_rate_bps BETWEEN 0 AND 10000);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_stgt_valid') THEN
+    ALTER TABLE sales_targets ADD CONSTRAINT chk_stgt_valid
+      CHECK (end_date >= start_date AND revenue_target_minor >= 0 AND count_target >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_comm_valid') THEN
+    ALTER TABLE commission_payouts ADD CONSTRAINT chk_comm_valid
+      CHECK (
+        period_end >= period_start AND commission_minor > 0 AND sales_basis_minor >= 0
+        AND status IN ('accrued', 'paid') AND (status <> 'paid' OR payout_journal_entry_id IS NOT NULL)
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_recur_valid') THEN
+    ALTER TABLE recurring_templates ADD CONSTRAINT chk_recur_valid
+      CHECK (
+        interval_count > 0 AND lead_days >= 0
+        AND (remaining_occurrences IS NULL OR remaining_occurrences >= 0)
+        AND pattern IN ('daily', 'weekly', 'monthly', 'ordinal', 'yearly')
+        AND status IN ('active', 'paused', 'completed', 'cancelled')
+      );
+  END IF;
 END $$;
+
+-- Wave 3 terminal state and immutability triggers
+CREATE OR REPLACE FUNCTION guard_terminal_lc() RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.status IN ('settled', 'cancelled') THEN
+    RAISE EXCEPTION 'Terminal Letter of Credit % (%) is immutable', OLD.lc_number, OLD.status;
+  END IF;
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_terminal_lc ON letters_of_credit;
+CREATE TRIGGER trg_terminal_lc
+  BEFORE UPDATE OR DELETE ON letters_of_credit
+  FOR EACH ROW EXECUTE FUNCTION guard_terminal_lc();
+
+CREATE OR REPLACE FUNCTION guard_terminal_disposed_asset() RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.status = 'disposed' THEN
+    RAISE EXCEPTION 'Disposed fixed asset % is immutable', OLD.asset_code;
+  END IF;
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_terminal_disposed_asset ON fixed_assets;
+CREATE TRIGGER trg_terminal_disposed_asset
+  BEFORE UPDATE OR DELETE ON fixed_assets
+  FOR EACH ROW EXECUTE FUNCTION guard_terminal_disposed_asset();
+
+CREATE OR REPLACE FUNCTION guard_immutable_depreciation_run() RETURNS TRIGGER AS $$
+BEGIN
+  RAISE EXCEPTION 'Depreciation run records are immutable once posted';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_immutable_depreciation_runs ON depreciation_runs;
+CREATE TRIGGER trg_immutable_depreciation_runs
+  BEFORE UPDATE OR DELETE ON depreciation_runs
+  FOR EACH ROW EXECUTE FUNCTION guard_immutable_depreciation_run();
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_entity
   ON approval_requests (organization_id, entity_type, entity_id)
@@ -473,7 +778,8 @@ DECLARE
     'claims', 'tax_regions', 'tax_rates', 'approval_requests', 'audit_logs',
     'attachments', 'tasks', 'recurring_templates', 'idempotency_keys',
     'stock_transfers', 'exchange_rates', 'fx_revaluations', 'fiscal_outbox_events',
-    'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs'
+    'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs',
+    'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP

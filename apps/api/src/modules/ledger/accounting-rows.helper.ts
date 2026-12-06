@@ -31,6 +31,7 @@ export function assembleJournalEntries(
       debitBaseMinor: line.debitBaseMinor,
       creditBaseMinor: line.creditBaseMinor,
       businessUnitId: line.businessUnitId ?? undefined,
+      projectId: line.projectId ?? undefined,
       cashSettledAt: line.cashSettledAt?.toISOString(),
     })),
   }));

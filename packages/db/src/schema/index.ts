@@ -14,3 +14,4 @@ export * from './claim.schema';
 export * from './tax-governance.schema';
 export * from './wave2.schema';
 export * from './erp-wave3.schema';
+export * from './erp-wave3-ops.schema';
