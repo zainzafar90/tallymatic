@@ -1,4 +1,5 @@
-import { CheckCircle2 } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, FilePlus2 } from 'lucide-react';
 import { useLocale } from '../../app/locale-context';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
@@ -6,10 +7,12 @@ import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import type { BusinessUnitSummary } from '../khata/khata.types';
-import { useAccountingStatements } from './accounting.queries';
+import { useAccountingStatements, useJournalRegister } from './accounting.queries';
 import type { AccountingBasis } from './accounting.types';
 import { ClearingLogPanel } from './clearing-log-panel';
 import { DivisionSettlementStrip } from './division-settlement-strip';
+import { JournalRegisterPanel } from './journal-register-panel';
+import { ManualJournalDrawer } from './manual-journal-drawer';
 import { NominalActivityTable } from './nominal-activity-table';
 import { ProfitLossPanel } from './profit-loss-panel';
 import { TrialBalanceTable } from './trial-balance-table';
@@ -23,7 +26,9 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
   const [rawBasis, setBasisParam] = useUrlParam('basis', 'accrual');
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
   const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
+  const [isJvOpen, setIsJvOpen] = useState(false);
   const statementsQuery = useAccountingStatements(basis, unitFilter);
+  const registerQuery = useJournalRegister();
 
   if (statementsQuery.isError && !statementsQuery.data) {
     return (
@@ -95,6 +100,12 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
               onChange={setUnitFilter}
               className="min-w-44"
             />
+            {registerQuery.data && (
+              <Button size="sm" onClick={() => setIsJvOpen(true)}>
+                <FilePlus2 className="size-4" />
+                <span>Manual JV</span>
+              </Button>
+            )}
           </>
         }
       />
@@ -109,7 +120,13 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
         </div>
       </div>
 
+      {registerQuery.data && <JournalRegisterPanel register={registerQuery.data} />}
+
       <NominalActivityTable rows={data.nominalRows} />
+
+      {registerQuery.data && (
+        <ManualJournalDrawer isOpen={isJvOpen} register={registerQuery.data} onClose={() => setIsJvOpen(false)} />
+      )}
     </div>
   );
 }

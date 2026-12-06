@@ -1,0 +1,192 @@
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import {
+  auditLogs,
+  businessUnits,
+  customers,
+  invoiceUnitSlices,
+  salesInvoices,
+  supplierBills,
+  suppliers,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import type { PostContraPaymentInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { postJournalInTx } from '../ledger/journal-writer.js';
+import { buildSupplierPaymentPlan } from '../purchases/supplier-payment-plan.js';
+import { buildTranchePlan, resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import {
+  applyContraDocumentUpdatesTx,
+  buildContraJournalLines,
+  computeContraClearingPairs,
+} from './contra-helpers.js';
+import { groupSlicesByDocument } from './pdc-settlement-ap.js';
+
+export async function postContraPayment(
+  db: TallymaticDb,
+  input: PostContraPaymentInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'POST:/api/banking/contra',
+      idempotencyKey,
+      requestPayload: payload,
+      statusCode: 201,
+      execute: async () => {
+        const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'contra');
+
+        if (amountMinor <= 0n) {
+          throw new DomainError('Contra amount must be positive', 400, 'INVALID_AMOUNT');
+        }
+
+        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+        const [[customer], [supplier], unitRows] = await Promise.all([
+          tx
+            .select()
+            .from(customers)
+            .where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId)))
+            .limit(1),
+          tx
+            .select()
+            .from(suppliers)
+            .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
+            .limit(1),
+          tx.select().from(businessUnits),
+        ]);
+
+        if (!customer || !supplier) {
+          throw new NotFoundError('Customer or supplier not found for contra settlement');
+        }
+
+        const unitById = new Map(unitRows.map((u) => [u.id, u]));
+        const openInvoices = payload.invoiceId
+          ? await tx
+              .select()
+              .from(salesInvoices)
+              .where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.customerId, customer.id)))
+              .for('update')
+          : await tx
+              .select()
+              .from(salesInvoices)
+              .where(and(eq(salesInvoices.customerId, customer.id), gt(salesInvoices.balanceDueMinor, 0n)))
+              .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
+              .for('update');
+        const openBills = payload.billId
+          ? await tx
+              .select()
+              .from(supplierBills)
+              .where(and(eq(supplierBills.id, payload.billId), eq(supplierBills.supplierId, supplier.id)))
+              .for('update')
+          : await tx
+              .select()
+              .from(supplierBills)
+              .where(
+                and(
+                  eq(supplierBills.supplierId, supplier.id),
+                  eq(supplierBills.docType, 'VI'),
+                  gt(supplierBills.balanceDueMinor, 0n)
+                )
+              )
+              .orderBy(asc(supplierBills.billDate), asc(supplierBills.id))
+              .for('update');
+
+        const openAr = openInvoices.reduce((sum, i) => sum + i.balanceDueMinor, 0n);
+        const openAp = openBills.reduce((sum, b) => sum + b.balanceDueMinor, 0n);
+
+        if (amountMinor > openAr || amountMinor > openAp) {
+          throw new DomainError(
+            'Contra amount cannot exceed open receivable or open payable balance',
+            400,
+            'CONTRA_EXCEEDS_OPEN_BALANCE'
+          );
+        }
+
+        const [siSlices, viSlices] = await Promise.all([
+          tx
+            .select()
+            .from(invoiceUnitSlices)
+            .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, openInvoices.map((i) => i.id))))
+            .orderBy(asc(invoiceUnitSlices.id))
+            .for('update'),
+          tx
+            .select()
+            .from(invoiceUnitSlices)
+            .where(and(eq(invoiceUnitSlices.documentType, 'VI'), inArray(invoiceUnitSlices.documentId, openBills.map((b) => b.id))))
+            .orderBy(asc(invoiceUnitSlices.id))
+            .for('update'),
+        ]);
+        const siSliceMap = groupSlicesByDocument(siSlices);
+        const viSliceMap = groupSlicesByDocument(viSlices);
+
+        const arPlan = buildTranchePlan({
+          targetInvoices: openInvoices,
+          invoiceSlicesMap: siSliceMap,
+          unitById,
+          totalSettledMinor: amountMinor,
+          allocationMode: 'pro_rata',
+          explicitInvoiceId: payload.invoiceId,
+        });
+        const apPlan = buildSupplierPaymentPlan({
+          targetBills: openBills,
+          slicesByBill: viSliceMap,
+          unitById,
+          totalSettledMinor: amountMinor,
+          allocationMode: 'pro_rata',
+          explicitBillId: payload.billId,
+        });
+
+        const clearingPairs = computeContraClearingPairs(arPlan.plans, apPlan.planned);
+        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'CN');
+        const journal = await postJournalInTx(tx, {
+          organizationId,
+          branchId: defaults.branchId,
+          actorId,
+          voucherType: 'CN',
+          voucherNo,
+          entryDate: payload.contraDate,
+          reference: payload.reference ?? voucherNo,
+          memo: payload.memo ?? `Contra ${customer.businessName} <-> ${supplier.businessName}`,
+          lines: buildContraJournalLines({
+            voucherNo,
+            contraDate: payload.contraDate,
+            customerId: customer.id,
+            supplierId: supplier.id,
+            arPlans: arPlan.plans,
+            apPlans: apPlan.planned,
+            clearingPairs,
+          }),
+        });
+
+        await applyContraDocumentUpdatesTx(tx, {
+          organizationId,
+          contraDate: payload.contraDate,
+          journalId: journal.id,
+          voucherNo,
+          arPlans: arPlan.plans,
+          apPlans: apPlan.planned,
+          clearingPairs,
+          siSliceMap,
+          viSliceMap,
+        });
+
+        await tx.insert(auditLogs).values({
+          organizationId,
+          actorId,
+          eventType: 'post',
+          entityType: 'contra_payment',
+          entityId: journal.id,
+          diffJson: { voucherNo, amountMinor: amountMinor.toString(), customerId: customer.id, supplierId: supplier.id },
+        });
+
+        return { id: journal.id, voucherNo, amountMinor: amountMinor.toString() };
+      },
+    });
+
+    return { contra: result, replayed };
+  });
+}

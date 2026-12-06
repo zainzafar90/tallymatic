@@ -25,23 +25,25 @@ export function TrialBalanceTable({ basis, trialBalance }: TrialBalanceTableProp
       <table className="w-full text-start text-xs">
         <thead className="border-b border-zinc-950/10 text-zinc-500 dark:border-white/10 dark:text-zinc-400">
           <tr>
-            <th className="whitespace-nowrap px-4 py-2.5">Code</th>
-            <th className="whitespace-nowrap px-4 py-2.5">Nominal Account</th>
-            <th className="whitespace-nowrap px-4 py-2.5 text-end">Debit</th>
-            <th className="whitespace-nowrap px-4 py-2.5 text-end">Credit</th>
+            <th className="whitespace-nowrap px-3 py-2.5">Code</th>
+            <th className="px-3 py-2.5">Nominal Account</th>
+            <th className="whitespace-nowrap px-3 py-2.5 text-end">Debit</th>
+            <th className="whitespace-nowrap px-3 py-2.5 text-end">Credit</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
           {trialBalance.rows.map((row) => (
             <tr key={row.accountCode} className="hover:bg-zinc-950/[2.5%] dark:hover:bg-white/[3%]">
-              <td className="px-4 py-2.5 font-mono-num text-zinc-500 dark:text-zinc-400">
+              <td className="px-3 py-2.5 font-mono-num text-zinc-500 dark:text-zinc-400">
                 {row.accountCode}
               </td>
-              <td className="px-4 py-2.5 font-medium text-zinc-950 dark:text-white">{row.accountName}</td>
-              <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
+              <td className="whitespace-normal px-3 py-2.5 font-medium text-zinc-950 dark:text-white">
+                {row.accountName}
+              </td>
+              <td className="px-3 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
                 {row.netDebit > 0 ? formatCurrency(row.netDebit, t.currencyPrefix) : '—'}
               </td>
-              <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
+              <td className="px-3 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
                 {row.netCredit > 0 ? formatCurrency(row.netCredit, t.currencyPrefix) : '—'}
               </td>
             </tr>
@@ -49,13 +51,13 @@ export function TrialBalanceTable({ basis, trialBalance }: TrialBalanceTableProp
         </tbody>
         <tfoot className="border-t-2 border-zinc-950/10 bg-zinc-50 font-mono-num font-semibold text-zinc-950 dark:border-white/15 dark:bg-white/[4%] dark:text-white">
           <tr>
-            <td colSpan={2} className="px-4 py-2.5">
+            <td colSpan={2} className="px-3 py-2.5">
               Total
             </td>
-            <td className="px-4 py-2.5 text-end">
+            <td className="px-3 py-2.5 text-end">
               {formatCurrency(trialBalance.totalClosingDebit, t.currencyPrefix)}
             </td>
-            <td className="px-4 py-2.5 text-end">
+            <td className="px-3 py-2.5 text-end">
               {formatCurrency(trialBalance.totalClosingCredit, t.currencyPrefix)}
             </td>
           </tr>

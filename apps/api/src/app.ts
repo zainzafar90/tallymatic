@@ -11,12 +11,16 @@ import {
   type AuthenticatedContext,
   type SessionResolver,
 } from './infra/tenant-context.js';
+import { createBankingRoutes } from './modules/banking/banking.routes.js';
 import { createClaimsRoutes } from './modules/claims/claims.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
+import { createMastersRoutes } from './modules/masters/masters.routes.js';
+import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
+import { createSessionRoutes } from './modules/tenant/session.routes.js';
 import { createTranchesRoutes } from './modules/tranches/tranches.routes.js';
 
 export interface CreateAppOptions {
@@ -83,6 +87,17 @@ export function createApp(options: CreateAppOptions) {
     }
   );
 
+  app.route(
+    '/',
+    createSessionRoutes({
+      auth,
+      adminDb: options.adminDb,
+      devFallbackSession: options.devFallbackSession,
+    })
+  );
+  app.route('/', createMastersRoutes(options.db));
+  app.route('/', createPurchasesRoutes(options.db));
+  app.route('/', createBankingRoutes(options.db));
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createSalesRoutes(options.db));
   app.route('/', createTranchesRoutes(options.db));

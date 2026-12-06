@@ -10,17 +10,34 @@ import {
 
 const MAX_SAFE_JSON_MONEY = 90_000_000_000_000;
 
-const decimalMoneySchema = z.union([
+function isValidCalendarDate(val: string): boolean {
+  const [yStr, mStr, dStr] = val.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+export const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date')
+  .refine(isValidCalendarDate, 'Invalid calendar date');
+
+export const minQtySchema = z.number().finite().min(0.0001, 'Quantity must be at least 0.0001');
+
+export const decimalMoneySchema = z.union([
   z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected non-negative decimal string'),
   z.number().finite().nonnegative().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
 ]);
 
-const positiveMoneySchema = z.union([
+export const positiveMoneySchema = z.union([
   z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected positive decimal string'),
   z.number().finite().positive().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
 ]);
 
-const minorStringSchema = z.string().regex(/^\d+$/, 'Expected non-negative integer minor units');
+export const minorStringSchema = z.string().regex(/^\d+$/, 'Expected non-negative integer minor units');
 
 export const createCombinedInvoiceSchema = z.object({
   customerId: z.string().min(1),

@@ -1,4 +1,4 @@
-import { BookOpen, FileBarChart2, ShieldCheck, Wallet } from 'lucide-react';
+import { BookOpen, FileBarChart2, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { cn } from '../components/ui/cn';
 import type { AppSection } from './desktop-sidebar';
 import { useLocale } from './locale-context';
@@ -23,6 +23,7 @@ export function MobileBottomNav({
     badgeCount?: number;
   }> = [
     { id: 'khata', label: t.navKhata.split(' ')[0] ?? 'Khata', icon: Wallet },
+    { id: 'masters', label: 'Masters', icon: Users },
     { id: 'warranty', label: 'Warranty', icon: ShieldCheck, badgeCount: atRiskLots },
     { id: 'accounting', label: 'Ledger', icon: BookOpen },
     { id: 'reports', label: 'Reports', icon: FileBarChart2 },
@@ -33,7 +34,7 @@ export function MobileBottomNav({
       aria-label="Mobile Navigation"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-950/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95"
     >
-      <div className="grid grid-cols-4">
+      <div className="grid grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
           const isCurrent = activeSection === item.id;

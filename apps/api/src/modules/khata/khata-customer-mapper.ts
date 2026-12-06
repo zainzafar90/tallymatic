@@ -158,7 +158,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
         supplierRmaStatus: resolveSupplierRmaStatus(claim),
         interUnitClearings: claimClearings.map((entry) => ({
           fromUnitName: entry.fromUnitId ? (unitById.get(entry.fromUnitId)?.name ?? 'Division') : 'Shared Shop Till',
-          toUnitName: unitById.get(entry.toUnitId)?.name ?? 'Division',
+          toUnitName: entry.toUnitId ? (unitById.get(entry.toUnitId)?.name ?? 'Division') : 'Shared Shop Till',
           amount: minorToNumber(entry.amountMinor),
         })),
         reason: claim.reason,

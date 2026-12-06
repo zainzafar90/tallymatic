@@ -1,19 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   validateAndBuildJournalEntry,
   type JournalLineInput,
   type LockDatePolicy,
 } from '@tallymatic/accounting-core';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import type { VoucherType } from '@tallymatic/shared';
+import {
+  accounts,
+  businessUnits,
+  journalEntries,
+  journalLines,
+  orgMemberPolicies,
+  type TallymaticTx,
+} from '@tallymatic/db';
+import type { LockDateMode, VoucherType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface PostJournalInput {
   organizationId: string;
   branchId: string;
+  actorId?: string;
   voucherType: VoucherType;
   voucherNo?: string;
   entryDate: string;
@@ -25,6 +35,36 @@ export interface PostJournalInput {
   lockPolicy?: LockDatePolicy;
   accountIdMap?: Map<string, string>;
   lines: JournalLineInput[];
+}
+
+export async function resolveActorLockPolicyTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  actorId?: string
+): Promise<LockDatePolicy | undefined> {
+  if (!actorId || !UUID_RE.test(actorId)) {
+    return undefined;
+  }
+
+  const [policy] = await tx
+    .select({
+      lockMode: orgMemberPolicies.lockMode,
+      fixedLockDate: orgMemberPolicies.fixedLockDate,
+      rollingUnlockDays: orgMemberPolicies.rollingUnlockDays,
+    })
+    .from(orgMemberPolicies)
+    .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actorId)))
+    .limit(1);
+
+  if (!policy || policy.lockMode === 'none') {
+    return undefined;
+  }
+
+  return {
+    mode: policy.lockMode as LockDateMode,
+    fixedLockDate: policy.fixedLockDate ?? undefined,
+    rollingUnlockDays: policy.rollingUnlockDays,
+  };
 }
 
 export async function getAccountIdMapTx(
@@ -46,6 +86,8 @@ export async function postJournalInTx(
   const voucherNo =
     input.voucherNo ??
     (await nextDocumentNumberTx(tx, input.organizationId, input.branchId, input.voucherType));
+  const lockPolicy =
+    input.lockPolicy ?? (await resolveActorLockPolicyTx(tx, input.organizationId, input.actorId));
 
   const validated = validateAndBuildJournalEntry(
     {
@@ -60,9 +102,22 @@ export async function postJournalInTx(
       sourceEntityId: input.sourceEntityId,
       lines: input.lines,
     },
-    input.lockPolicy,
+    lockPolicy,
     todayIsoDate()
   );
+
+  const unitIds = [...new Set(validated.lines.map((line) => line.businessUnitId).filter(Boolean))] as string[];
+
+  if (unitIds.length > 0) {
+    const validUnits = await tx
+      .select({ id: businessUnits.id })
+      .from(businessUnits)
+      .where(and(eq(businessUnits.organizationId, input.organizationId), inArray(businessUnits.id, unitIds)));
+
+    if (validUnits.length !== unitIds.length) {
+      throw new DomainError('Journal line references an unknown business unit', 400, 'INVALID_BUSINESS_UNIT');
+    }
+  }
 
   const accountIds = input.accountIdMap ?? (await getAccountIdMapTx(tx, input.organizationId));
 

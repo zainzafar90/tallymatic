@@ -8,10 +8,11 @@ import {
   postWarrantyClaim,
 } from './khata.api';
 
-export function useKhataOverview() {
+export function useKhataOverview(enabled = true) {
   return useQuery({
     queryKey: queryKeys.khata,
     queryFn: fetchKhataOverview,
+    enabled,
   });
 }
 

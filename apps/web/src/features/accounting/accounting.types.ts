@@ -29,7 +29,7 @@ export interface ClearingLogItem {
   date: string;
   reason: string;
   fromLabel: string;
-  toUnitId: string;
+  toUnitId: string | null;
   toUnitName: string;
   amount: number;
   reference: string;

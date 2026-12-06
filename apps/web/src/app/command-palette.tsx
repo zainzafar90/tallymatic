@@ -8,6 +8,9 @@ export interface CommandPaletteProps {
 
 const JUMP_ITEMS: Array<{ label: string; section: AppSection }> = [
   { label: 'Khata / Counter — Party Ledger & Tranches', section: 'khata' },
+  { label: 'Purchases & Supplier Khata — POs, Bills (VI) & WHT Payouts', section: 'purchases' },
+  { label: 'Banking & Treasury — Cashboxes, Off-Ledger PDCs & Contra', section: 'banking' },
+  { label: 'Master Directory — Customers, Suppliers, Products & Divisions', section: 'masters' },
   { label: 'Shelf-Warranty Lots & Supplier RMA Board', section: 'warranty' },
   { label: 'General Ledger — Trial Balance, P&L & Division Cashbox', section: 'accounting' },
   { label: 'Reports Center — 413 Presets Across 23 SQL Engines', section: 'reports' },

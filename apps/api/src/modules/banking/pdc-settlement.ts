@@ -1,0 +1,162 @@
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import {
+  accounts,
+  businessUnits,
+  invoiceUnitSlices,
+  salesInvoices,
+  salesReceipts,
+  type postDatedCheques,
+  type TallymaticTx,
+} from '@tallymatic/db';
+import type { TrancheAllocationMode } from '@tallymatic/shared';
+import { DomainError } from '../../infra/errors.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { postJournalInTx } from '../ledger/journal-writer.js';
+import { buildTrancheJournalLines } from '../tranches/tranche-journal.js';
+import { buildTranchePlan, type PlannedInvoiceAllocation } from '../tranches/tranche-plan.js';
+import { applyPlannedSlicesTx } from '../tranches/tranche-slice-writer.js';
+import { groupSlicesByDocument, settleClearedPdcpInTx } from './pdc-settlement-ap.js';
+
+export async function settleClearedPdcInTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    actorId?: string;
+    pdc: typeof postDatedCheques.$inferSelect;
+    clearDate: string;
+    allocationMode: TrancheAllocationMode;
+  }
+): Promise<{ settlementId: string; voucherNo: string }> {
+  const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
+  const [acctRows, unitRows] = await Promise.all([
+    tx.select().from(accounts),
+    tx.select().from(businessUnits),
+  ]);
+  const bankAccount = acctRows.find((a) => a.id === params.pdc.bankAccountId);
+
+  if (!bankAccount || !bankAccount.isBankOrCash || bankAccount.status !== 'active' || !bankAccount.allowPaymentReceipt) {
+    throw new DomainError('PDC bank account is inactive or not payment-enabled', 400, 'INVALID_BANK_NOMINAL');
+  }
+
+  const unitById = new Map(unitRows.map((u) => [u.id, u]));
+
+  if (params.pdc.direction === 'PDCP') {
+    return settleClearedPdcpInTx(tx, {
+      organizationId: params.organizationId,
+      branchId: defaults.branchId,
+      actorId: params.actorId,
+      pdc: params.pdc,
+      bankAccount,
+      unitById,
+      clearDate: params.clearDate,
+      allocationMode: params.allocationMode,
+    });
+  }
+
+  const openInvoices = await tx
+    .select()
+    .from(salesInvoices)
+    .where(and(eq(salesInvoices.customerId, params.pdc.partyId), gt(salesInvoices.balanceDueMinor, 0n)))
+    .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
+    .for('update');
+  const mode = params.allocationMode === 'manual' ? 'pro_rata' : params.allocationMode;
+  let invoiceSlicesMap = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
+  let plans: PlannedInvoiceAllocation[] = [];
+  let unallocatedMinor = params.pdc.amountMinor;
+
+  if (openInvoices.length > 0) {
+    const slices = await tx
+      .select()
+      .from(invoiceUnitSlices)
+      .where(
+        and(
+          eq(invoiceUnitSlices.documentType, 'SI'),
+          inArray(invoiceUnitSlices.documentId, openInvoices.map((i) => i.id))
+        )
+      )
+      .orderBy(asc(invoiceUnitSlices.id))
+      .for('update');
+
+    invoiceSlicesMap = groupSlicesByDocument(slices);
+    const plannedRes = buildTranchePlan({
+      targetInvoices: openInvoices,
+      invoiceSlicesMap,
+      unitById,
+      totalSettledMinor: params.pdc.amountMinor,
+      allocationMode: mode,
+    });
+
+    plans = plannedRes.plans;
+    unallocatedMinor = plannedRes.unallocatedMinor;
+  }
+
+  const voucherNo = await nextDocumentNumberTx(tx, params.organizationId, defaults.branchId, 'SR');
+  const journal = await postJournalInTx(tx, {
+    organizationId: params.organizationId,
+    branchId: defaults.branchId,
+    actorId: params.actorId,
+    voucherType: 'SR',
+    voucherNo,
+    entryDate: params.clearDate,
+    reference: params.pdc.chequeNumber,
+    memo: `PDC Cleared ${params.pdc.chequeNumber}`,
+    accountIdMap: new Map(acctRows.map((a) => [a.code, a.id])),
+    lines: buildTrancheJournalLines({
+      voucherNo,
+      paymentDate: params.clearDate,
+      customerId: params.pdc.partyId,
+      bankCode: bankAccount.code,
+      paymentMode: 'cheque',
+      cashMinor: params.pdc.amountMinor,
+      whtMinor: 0n,
+      unallocatedMinor,
+      plans,
+      unitById,
+      accountCodeById: new Map(acctRows.map((a) => [a.id, a.code])),
+    }),
+  });
+  const [receipt] = await tx
+    .insert(salesReceipts)
+    .values({
+      organizationId: params.organizationId,
+      branchId: defaults.branchId,
+      docType: 'SR',
+      voucherNo,
+      customerId: params.pdc.partyId,
+      receiptDate: params.clearDate,
+      bankAccountId: bankAccount.id,
+      paymentMode: 'cheque',
+      allocationMode: mode,
+      cashAmountMinor: params.pdc.amountMinor,
+      whtAmountMinor: 0n,
+      totalSettledMinor: params.pdc.amountMinor,
+      unallocatedMinor,
+      journalEntryId: journal.id,
+      reference: params.pdc.chequeNumber,
+    })
+    .returning();
+
+  if (!receipt) {
+    throw new DomainError('Failed to persist PDC sales receipt', 500, 'RECEIPT_INSERT_FAILED');
+  }
+
+  if (plans.length > 0) {
+    await applyPlannedSlicesTx(tx, {
+      organizationId: params.organizationId,
+      paymentDate: params.clearDate,
+      paymentMode: 'cheque',
+      allocationMode: mode,
+      bankAccountId: bankAccount.id,
+      whtMinor: 0n,
+      receiptId: receipt.id,
+      voucherNo,
+      journalId: journal.id,
+      plans,
+      invoiceSlicesMap,
+      unitById,
+    });
+  }
+
+  return { settlementId: receipt.id, voucherNo };
+}

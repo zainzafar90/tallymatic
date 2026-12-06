@@ -1,0 +1,166 @@
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { orderMachine, transition, type OrderDocStatus } from '@tallymatic/accounting-core';
+import {
+  auditLogs,
+  customers,
+  products,
+  salesOrders,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import {
+  minorStringToBigInt,
+  minorToNumber,
+  mulQtyMinor,
+  toMinor,
+  type CreateSalesOrderInput,
+} from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+
+export async function listSalesOrders(db: TallymaticDb, organizationId: string) {
+  return withTenantTx(db, organizationId, async (tx) => {
+    const [orders, custRows] = await Promise.all([
+      tx.select().from(salesOrders).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
+      tx.select().from(customers),
+    ]);
+    const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
+
+    return {
+      orders: orders.map((order) => ({
+        id: order.id,
+        docNumber: order.docNumber,
+        customerId: order.customerId,
+        customerName: custById.get(order.customerId) ?? 'Customer',
+        docDate: order.docDate,
+        dueDate: order.dueDate,
+        total: minorToNumber(order.totalMinor),
+        totalMinor: order.totalMinor.toString(),
+        status: order.status,
+        notes: order.notes,
+      })),
+    };
+  });
+}
+
+export async function createSalesOrder(
+  db: TallymaticDb,
+  input: CreateSalesOrderInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'POST:/api/sales/orders',
+      idempotencyKey,
+      requestPayload: payload,
+      statusCode: 201,
+      execute: async () => {
+        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+        const [customer] = await tx
+          .select()
+          .from(customers)
+          .where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId)))
+          .limit(1);
+
+        if (!customer) {
+          throw new NotFoundError('Customer not found');
+        }
+
+        const prodIds = [...new Set(payload.lines.map((l) => l.productId))];
+        const prodRows = await tx
+          .select()
+          .from(products)
+          .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds)));
+        const prodById = new Map(prodRows.map((p) => [p.id, p]));
+
+        let totalMinor = 0n;
+        const resolved = payload.lines.map((line, idx) => {
+          const product = prodById.get(line.productId);
+
+          if (!product) {
+            throw new NotFoundError(`Product ${line.productId} not found`);
+          }
+
+          let unitPriceMinor = product.salePriceMinor;
+
+          if (line.unitPriceMinor !== undefined) {
+            unitPriceMinor = minorStringToBigInt(line.unitPriceMinor);
+          } else if (line.unitPriceMajor !== undefined) {
+            unitPriceMinor = toMinor(line.unitPriceMajor);
+          }
+
+          if (unitPriceMinor <= 0n) {
+            throw new DomainError(`Unit price must be positive for ${product.name}`, 400, 'INVALID_UNIT_PRICE');
+          }
+
+          totalMinor += mulQtyMinor(line.qty, unitPriceMinor);
+
+          return { lineNo: idx + 1, qtyOrdered: line.qty, qtyReceived: 0, qtyBilled: 0 };
+        });
+
+        const approvedStatus = transition(orderMachine, 'draft', 'APPROVE', { lines: resolved }).to;
+        const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO');
+        const [order] = await tx
+          .insert(salesOrders)
+          .values({
+            organizationId,
+            branchId: defaults.branchId,
+            docType: 'SO',
+            docNumber,
+            customerId: customer.id,
+            docDate: payload.docDate,
+            dueDate: payload.dueDate ?? null,
+            totalMinor,
+            status: approvedStatus,
+            notes: payload.notes ?? null,
+          })
+          .returning();
+
+        if (!order) {
+          throw new DomainError('Failed to create sales order', 500, 'SO_INSERT_FAILED');
+        }
+
+        await tx.insert(auditLogs).values({
+          organizationId,
+          actorId,
+          eventType: 'post',
+          entityType: 'sales_order',
+          entityId: order.id,
+          diffJson: { docNumber, totalMinor: totalMinor.toString(), status: approvedStatus },
+        });
+
+        return { id: order.id, docNumber, status: approvedStatus, totalMinor: totalMinor.toString() };
+      },
+    });
+
+    return { order: result, replayed };
+  });
+}
+
+export async function markSalesOrderFulfilled(
+  db: TallymaticDb,
+  params: { organizationId: string; orderId: string; actorId?: string }
+) {
+  return withTenantTx(db, params.organizationId, async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(salesOrders)
+      .where(and(eq(salesOrders.id, params.orderId), eq(salesOrders.organizationId, params.organizationId)))
+      .for('update');
+
+    if (!order) {
+      throw new NotFoundError('Sales order not found');
+    }
+
+    const nextStatus = transition(orderMachine, order.status as OrderDocStatus, 'COMPLETE', {
+      lines: [{ lineNo: 1, qtyOrdered: 1, qtyReceived: 1, qtyBilled: 1 }],
+    }).to;
+
+    await tx.update(salesOrders).set({ status: nextStatus }).where(eq(salesOrders.id, order.id));
+
+    return { id: order.id, docNumber: order.docNumber, status: nextStatus };
+  });
+}

@@ -1,0 +1,166 @@
+import { useState } from 'react';
+import { ArrowLeftRight, FileCheck2, Receipt, Scale } from 'lucide-react';
+import { toast } from 'sonner';
+import { formatCurrency } from '../../app/format-currency';
+import { useLocale } from '../../app/locale-context';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { SectionHeader } from '../../components/ui/section-header';
+import { TableContainer } from '../../components/ui/table-container';
+import { BankingActionDrawer, type BankingDrawerMode } from './banking-action-drawer';
+import { useBankingMutations, useBankingOverview } from './banking.queries';
+
+const PDC_BADGE_COLORS: Record<string, 'zinc' | 'amber' | 'emerald' | 'rose'> = {
+  received: 'zinc',
+  presented: 'amber',
+  cleared: 'emerald',
+  returned: 'rose',
+  stopped: 'rose',
+  void: 'zinc',
+};
+
+export function BankingPage() {
+  const [drawerMode, setDrawerMode] = useState<BankingDrawerMode | null>(null);
+
+  const { t } = useLocale();
+  const bankingQuery = useBankingOverview();
+  const mutations = useBankingMutations();
+
+  if (bankingQuery.isPending && !bankingQuery.data) {
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading banking & PDC board...</div>;
+  }
+
+  if (bankingQuery.isError || !bankingQuery.data) {
+    return (
+      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        Failed to load banking balances.
+      </div>
+    );
+  }
+
+  const data = bankingQuery.data;
+
+  async function handlePdcAction(pdcId: string, event: 'PRESENT' | 'CLEAR' | 'BOUNCE' | 'STOP') {
+    try {
+      const res = await mutations.transitionPdc.mutateAsync({
+        pdcId,
+        payload: { event, actionDate: data.today, allocationMode: 'pro_rata' },
+      });
+
+      toast.success(
+        res.pdc.settlementVoucherNo
+          ? `PDC cleared and posted ${res.pdc.settlementVoucherNo}`
+          : `PDC moved to ${res.pdc.status}`
+      );
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title="Banking, PDCs & Treasury"
+        subtitle="Live cashboxes, off-ledger Post-Dated Cheques (ledger posts only on Clear), transfers & contra"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setDrawerMode('expense')}>
+              <Receipt className="size-4" />
+              <span>Expense</span>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setDrawerMode('transfer')}>
+              <ArrowLeftRight className="size-4" />
+              <span>Transfer</span>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setDrawerMode('contra')}>
+              <Scale className="size-4" />
+              <span>Contra</span>
+            </Button>
+            <Button size="sm" onClick={() => setDrawerMode('pdc')}>
+              <FileCheck2 className="size-4" />
+              <span>Log PDC</span>
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {data.bankAccounts.map((acct) => (
+          <div
+            key={acct.id}
+            className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900"
+          >
+            <p className="font-mono-num text-xs text-zinc-500">{acct.code}</p>
+            <p className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{acct.name}</p>
+            <p className="mt-2 font-mono-num text-lg font-bold text-emerald-600 dark:text-emerald-400">
+              {formatCurrency(acct.balance, t.currencyPrefix)}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <TableContainer>
+        <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
+          <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+            <tr>
+              <th className="px-4 py-3 text-start">Cheque #</th>
+              <th className="px-4 py-3 text-start">Party</th>
+              <th className="px-4 py-3 text-start">Deposit</th>
+              <th className="px-4 py-3 text-end">Amount</th>
+              <th className="px-4 py-3 text-start">State</th>
+              <th className="px-4 py-3 text-end">Lifecycle Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            {data.pdcs.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-500">
+                  No post-dated cheques logged yet. Click &quot;Log PDC&quot; to track off-ledger cheques.
+                </td>
+              </tr>
+            ) : (
+              data.pdcs.map((pdc) => (
+                <tr key={pdc.id}>
+                  <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
+                    {pdc.direction} · {pdc.chequeNumber}
+                  </td>
+                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{pdc.partyName}</td>
+                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500">{pdc.depositDate}</td>
+                  <td className="px-4 py-3 text-end font-mono-num font-semibold">
+                    {formatCurrency(pdc.amount, t.currencyPrefix)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge color={PDC_BADGE_COLORS[pdc.status] ?? 'zinc'}>{pdc.status}</Badge>
+                  </td>
+                  <td className="px-4 py-3 text-end">
+                    <div className="inline-flex items-center gap-1.5">
+                      {(pdc.status === 'received' || pdc.status === 'returned') && (
+                        <Button size="xs" variant="outline" onClick={() => void handlePdcAction(pdc.id, 'PRESENT')}>
+                          Present
+                        </Button>
+                      )}
+                      {pdc.status === 'presented' && (
+                        <>
+                          <Button size="xs" onClick={() => void handlePdcAction(pdc.id, 'CLEAR')}>
+                            Clear &amp; Post
+                          </Button>
+                          <Button size="xs" variant="outline" onClick={() => void handlePdcAction(pdc.id, 'BOUNCE')}>
+                            Bounce
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </TableContainer>
+
+      {drawerMode && (
+        <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />
+      )}
+    </div>
+  );
+}

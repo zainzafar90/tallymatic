@@ -8,7 +8,16 @@ import type { JournalEntryRecord, LedgerAccount } from './journal.js';
 
 export type { CashBasisSettlementLink, UnitCashSettlementRatio } from './cash-basis-scaler.js';
 
-const CASH_BASIS_VOUCHER_TYPES = new Set<VoucherType>(['EP', 'ER', 'SR', 'VP', 'RSR', 'TRI', 'TRO']);
+export const CASH_BASIS_VOUCHER_TYPES = new Set<VoucherType>([
+  'EP',
+  'ER',
+  'SR',
+  'VP',
+  'VPW',
+  'RSR',
+  'TRI',
+  'TRO',
+]);
 
 export interface TrialBalanceRow {
   accountCode: string;

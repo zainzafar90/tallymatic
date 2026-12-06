@@ -97,9 +97,7 @@ export const interUnitClearingEntries = pgTable(
     reason: varchar('reason', { length: 48 }).notNull(),
     /* Null represents shared shop cashbox till */
     fromUnitId: uuid('from_unit_id').references(() => businessUnits.id),
-    toUnitId: uuid('to_unit_id')
-      .notNull()
-      .references(() => businessUnits.id),
+    toUnitId: uuid('to_unit_id').references(() => businessUnits.id),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     sourceEntityType: varchar('source_entity_type', { length: 32 }),
     sourceEntityId: uuid('source_entity_id'),

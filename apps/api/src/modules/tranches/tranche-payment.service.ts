@@ -17,7 +17,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildTrancheJournalLines } from './tranche-journal.js';
-import { buildTranchePlan, resolveMoneyMinor } from './tranche-plan.js';
+import { assertActiveUnitCashboxes, buildTranchePlan, resolveMoneyMinor } from './tranche-plan.js';
 import { applyPlannedSlicesTx } from './tranche-slice-writer.js';
 
 export interface RecordTrancheCommand extends RecordTranchePaymentInput {
@@ -128,10 +128,17 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
           manualSplits: input.manualSplits,
         });
 
+        if (input.paymentMode === 'cash') {
+          const unitIds = new Set(plans.flatMap((p) => p.allocation.allocations.filter((a) => a.allocatedMinor > 0n).map((a) => a.businessUnitId)));
+
+          assertActiveUnitCashboxes(unitRows, acctRows, unitIds);
+        }
+
         const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SR');
         const journal = await postJournalInTx(tx, {
           organizationId: input.organizationId,
           branchId,
+          actorId: input.actorId,
           voucherType: 'SR',
           voucherNo,
           entryDate: input.paymentDate,
@@ -143,6 +150,7 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
             paymentDate: input.paymentDate,
             customerId: input.customerId,
             bankCode,
+            paymentMode: input.paymentMode,
             cashMinor,
             whtMinor,
             unallocatedMinor,
@@ -181,8 +189,10 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
         await applyPlannedSlicesTx(tx, {
           organizationId: input.organizationId,
           paymentDate: input.paymentDate,
+          paymentMode: input.paymentMode,
           allocationMode: input.allocationMode,
           bankAccountId: bankAccount.id,
+          whtMinor,
           receiptId: receipt.id,
           voucherNo,
           journalId: journal.id,

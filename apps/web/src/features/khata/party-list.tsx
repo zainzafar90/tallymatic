@@ -31,7 +31,7 @@ export function PartyList({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={t.searchParties}
-          className="ps-9"
+          hasLeadingIcon
         />
       </div>
 

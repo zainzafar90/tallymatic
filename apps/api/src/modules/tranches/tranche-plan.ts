@@ -3,7 +3,7 @@ import {
   allocateTranche,
   type DivisionSlice,
 } from '@tallymatic/accounting-core';
-import type { businessUnits, invoiceUnitSlices, salesInvoices } from '@tallymatic/db';
+import type { accounts, businessUnits, invoiceUnitSlices, salesInvoices } from '@tallymatic/db';
 import {
   minorStringToBigInt,
   toMinor,
@@ -11,6 +11,34 @@ import {
   type TrancheAllocationMode,
 } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+
+export function assertActiveUnitCashboxes(
+  unitRows: Array<typeof businessUnits.$inferSelect>,
+  acctRows: Array<typeof accounts.$inferSelect>,
+  targetUnitIds?: Set<string>
+): void {
+  const accountById = new Map(acctRows.map((row) => [row.id, row]));
+
+  for (const unit of unitRows) {
+    if (targetUnitIds && !targetUnitIds.has(unit.id)) {
+      continue;
+    }
+
+    if (!unit.defaultCashAccountId) {
+      continue;
+    }
+
+    const acct = accountById.get(unit.defaultCashAccountId);
+
+    if (!acct || !acct.isBankOrCash || acct.status !== 'active' || !acct.allowPaymentReceipt) {
+      throw new DomainError(
+        `Business unit ${unit.code} default cashbox is inactive or not payment-enabled`,
+        400,
+        'INVALID_UNIT_CASHBOX'
+      );
+    }
+  }
+}
 
 type InvoiceRow = typeof salesInvoices.$inferSelect;
 type SliceRow = typeof invoiceUnitSlices.$inferSelect;

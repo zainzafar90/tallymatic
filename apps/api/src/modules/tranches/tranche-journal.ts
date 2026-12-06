@@ -11,6 +11,7 @@ export interface BuildTrancheJournalParams {
   paymentDate: string;
   customerId: string;
   bankCode: string;
+  paymentMode?: string;
   cashMinor: MinorUnits;
   whtMinor: MinorUnits;
   unallocatedMinor: MinorUnits;
@@ -19,7 +20,7 @@ export interface BuildTrancheJournalParams {
   accountCodeById: Map<string, string>;
 }
 
-function allocateWhtShares(amounts: MinorUnits[], totalWht: MinorUnits): MinorUnits[] {
+export function allocateWhtShares(amounts: MinorUnits[], totalWht: MinorUnits): MinorUnits[] {
   const totalAmt = amounts.reduce((sum, item) => sum + item, 0n);
 
   if (totalWht <= 0n || totalAmt <= 0n) {
@@ -92,9 +93,11 @@ export function buildTrancheJournalLines(params: BuildTrancheJournalParams): Jou
     const unitWht = whtShares[index] ?? 0n;
     const unitCash = alloc.allocatedMinor - unitWht;
     const unit = params.unitById.get(alloc.businessUnitId);
-    const directCashCode = unit?.defaultCashAccountId
-      ? params.accountCodeById.get(unit.defaultCashAccountId)
-      : undefined;
+    const allowDirectUnitCash = (params.paymentMode ?? 'cash') === 'cash';
+    const directCashCode =
+      allowDirectUnitCash && unit?.defaultCashAccountId
+        ? params.accountCodeById.get(unit.defaultCashAccountId)
+        : undefined;
 
     if (unitCash > 0n) {
       if (directCashCode) {

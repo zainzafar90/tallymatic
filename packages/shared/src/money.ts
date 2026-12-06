@@ -101,3 +101,13 @@ export function pctToBps(pct: number): number {
 export function minorToNumber(minor: MinorUnits): number {
   return Number(minor) / 100;
 }
+
+export function mulQtyMinor(qty: number, unitMinor: MinorUnits): MinorUnits {
+  if (!Number.isFinite(qty) || qty < 0) {
+    throw new Error(`Invalid quantity: ${qty}`);
+  }
+
+  const scaledQty = BigInt(Math.round(qty * 10000));
+
+  return (scaledQty * unitMinor + 5000n) / 10000n;
+}

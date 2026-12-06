@@ -18,15 +18,24 @@ export function createDb(connectionString: string): TallymaticDb {
   return drizzle(createPgPool(connectionString), { schema });
 }
 
+export interface TenantTxOptions {
+  isolationLevel?: 'read committed' | 'repeatable read' | 'serializable';
+  accessMode?: 'read only' | 'read write';
+}
+
 /* Sets PostgreSQL transaction-local RLS tenant variable */
 export async function withTenantTx<T>(
   db: TallymaticDb,
   organizationId: string,
-  fn: (tx: TallymaticTx) => Promise<T>
+  fn: (tx: TallymaticTx) => Promise<T>,
+  options?: TenantTxOptions
 ): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT set_config('app.current_org_id', ${organizationId}, true)`);
+  return db.transaction(
+    async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.current_org_id', ${organizationId}, true)`);
 
-    return fn(tx);
-  });
+      return fn(tx);
+    },
+    options
+  );
 }

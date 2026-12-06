@@ -1,0 +1,150 @@
+import { asc, eq } from 'drizzle-orm';
+import {
+  accounts,
+  businessUnits,
+  customers,
+  products,
+  suppliers,
+  uoms,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { minorToNumber } from '@tallymatic/shared';
+
+export function serializeCustomer(row: typeof customers.$inferSelect) {
+  return {
+    id: row.id,
+    accountNumber: row.accountNumber,
+    businessName: row.businessName,
+    contactName: row.contactName,
+    email: row.email,
+    phone: row.phone,
+    mobile: row.mobile,
+    billingAddress: row.billingAddress,
+    termDays: row.termDays,
+    creditLimitMinor: row.creditLimitMinor.toString(),
+    creditLimit: minorToNumber(row.creditLimitMinor),
+    defaultDiscountPct: row.defaultDiscountBps / 100,
+    ntn: row.ntn,
+    stn: row.stn,
+    cnic: row.cnic,
+    isTaxFiler: row.isTaxFiler,
+    liveKhataToken: row.liveKhataToken,
+    linkedSupplierId: row.linkedSupplierId,
+    status: row.status,
+  };
+}
+
+export function serializeSupplier(row: typeof suppliers.$inferSelect) {
+  return {
+    id: row.id,
+    accountNumber: row.accountNumber,
+    businessName: row.businessName,
+    contactName: row.contactName,
+    email: row.email,
+    phone: row.phone,
+    mobile: row.mobile,
+    billingAddress: row.billingAddress,
+    termDays: row.termDays,
+    defaultWhtRateCode: row.defaultWhtRateCode,
+    defaultSupplierWarrantyDays: row.defaultSupplierWarrantyDays,
+    ntn: row.ntn,
+    stn: row.stn,
+    isTaxFiler: row.isTaxFiler,
+    linkedCustomerId: row.linkedCustomerId,
+    status: row.status,
+  };
+}
+
+export function serializeProduct(row: typeof products.$inferSelect) {
+  return {
+    id: row.id,
+    code: row.code,
+    sku: row.sku,
+    barcode: row.barcode,
+    hsCode: row.hsCode,
+    name: row.name,
+    productType: row.productType,
+    defaultBusinessUnitId: row.defaultBusinessUnitId,
+    baseUomId: row.baseUomId,
+    salePriceMinor: row.salePriceMinor.toString(),
+    salePrice: minorToNumber(row.salePriceMinor),
+    purchaseCostMinor: row.purchaseCostMinor.toString(),
+    purchaseCost: minorToNumber(row.purchaseCostMinor),
+    lowStockThreshold: row.lowStockThreshold,
+    preferredSupplierId: row.preferredSupplierId,
+    trackLots: row.trackLots,
+    trackSerials: row.trackSerials,
+    trackShelfExpiry: row.trackShelfExpiry,
+    defaultShelfLifeDays: row.defaultShelfLifeDays,
+    defaultSupplierWarrantyDays: row.defaultSupplierWarrantyDays,
+    defaultCustomerWarrantyDays: row.defaultCustomerWarrantyDays,
+    warrantyCapPolicy: row.warrantyCapPolicy,
+    supplierWarrantyBufferDays: row.supplierWarrantyBufferDays,
+    status: row.status,
+  };
+}
+
+export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    colorHex: row.colorHex,
+    priorityRank: row.priorityRank,
+    defaultCashAccountId: row.defaultCashAccountId,
+    isDefault: row.isDefault,
+    status: row.status,
+  };
+}
+
+export async function getMastersOverview(db: TallymaticDb, organizationId: string) {
+  return withTenantTx(db, organizationId, async (tx) => {
+    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows] = await Promise.all([
+      tx
+        .select()
+        .from(customers)
+        .where(eq(customers.organizationId, organizationId))
+        .orderBy(asc(customers.businessName)),
+      tx
+        .select()
+        .from(suppliers)
+        .where(eq(suppliers.organizationId, organizationId))
+        .orderBy(asc(suppliers.businessName)),
+      tx
+        .select()
+        .from(products)
+        .where(eq(products.organizationId, organizationId))
+        .orderBy(asc(products.name)),
+      tx
+        .select()
+        .from(businessUnits)
+        .where(eq(businessUnits.organizationId, organizationId))
+        .orderBy(asc(businessUnits.priorityRank), asc(businessUnits.name)),
+      tx
+        .select()
+        .from(accounts)
+        .where(eq(accounts.organizationId, organizationId))
+        .orderBy(asc(accounts.code)),
+      tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
+    ]);
+
+    const bankAccounts = accountRows
+      .filter((acct) => acct.isBankOrCash && acct.status === 'active')
+      .map((acct) => ({
+        id: acct.id,
+        code: acct.code,
+        name: acct.name,
+        allowPaymentReceipt: acct.allowPaymentReceipt,
+      }));
+
+    return {
+      customers: customerRows.map(serializeCustomer),
+      suppliers: supplierRows.map(serializeSupplier),
+      products: productRows.map(serializeProduct),
+      businessUnits: unitRows.map(serializeBusinessUnit),
+      bankAccounts,
+      uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
+    };
+  });
+}

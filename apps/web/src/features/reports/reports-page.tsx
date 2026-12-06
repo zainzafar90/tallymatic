@@ -82,7 +82,7 @@ export function ReportsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search 413 reports (Annexure H1, Aged Debtors, Cash Accounting, Division)..."
-            className="ps-9"
+            hasLeadingIcon
           />
         </div>
         <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1">

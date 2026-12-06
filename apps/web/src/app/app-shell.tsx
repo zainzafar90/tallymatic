@@ -3,6 +3,8 @@ import { Languages, Moon, Sun } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { Button } from '../components/ui/button';
 import { SidebarLayout } from '../components/ui/sidebar-layout';
+import { AuthGatePage } from '../features/auth/auth-gate-page';
+import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
 import { useKhataOverview } from '../features/khata/khata.queries';
 import { CommandPalette } from './command-palette';
 import { DesktopSidebar, type AppSection } from './desktop-sidebar';
@@ -13,6 +15,15 @@ import { useUrlParam } from './url-state';
 
 const KhataPage = lazy(() =>
   import('../features/khata/khata-page').then((mod) => ({ default: mod.KhataPage }))
+);
+const PurchasesPage = lazy(() =>
+  import('../features/purchases/purchases-page').then((mod) => ({ default: mod.PurchasesPage }))
+);
+const BankingPage = lazy(() =>
+  import('../features/banking/banking-page').then((mod) => ({ default: mod.BankingPage }))
+);
+const MastersPage = lazy(() =>
+  import('../features/masters/masters-page').then((mod) => ({ default: mod.MastersPage }))
 );
 const AccountingPage = lazy(() =>
   import('../features/accounting/accounting-page').then((mod) => ({ default: mod.AccountingPage }))
@@ -25,7 +36,14 @@ const ReportsPage = lazy(() =>
 );
 
 function normalizeSection(raw: string): AppSection {
-  if (raw === 'warranty' || raw === 'accounting' || raw === 'reports') {
+  if (
+    raw === 'purchases' ||
+    raw === 'banking' ||
+    raw === 'masters' ||
+    raw === 'warranty' ||
+    raw === 'accounting' ||
+    raw === 'reports'
+  ) {
     return raw;
   }
 
@@ -40,7 +58,10 @@ export function AppShell() {
 
   const { t, cycleLocale } = useLocale();
   const { isDark, toggleTheme } = useTheme();
-  const khataQuery = useKhataOverview();
+  const sessionQuery = useSessionQuery();
+  const signOutMutation = useSignOutMutation();
+  const hasWorkspace = Boolean(sessionQuery.data?.authenticated && sessionQuery.data.hasOrganization);
+  const khataQuery = useKhataOverview(hasWorkspace);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -63,6 +84,23 @@ export function AppShell() {
   function handleSelectSection(next: AppSection) {
     setSectionParam(next);
     setIsMobileSidebarOpen(false);
+  }
+
+  if (sessionQuery.isPending) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
+        Verifying session...
+      </div>
+    );
+  }
+
+  if (!sessionQuery.isError && !hasWorkspace) {
+    return (
+      <>
+        <AuthGatePage session={sessionQuery.data ?? null} />
+        <Toaster richColors position="top-right" theme={isDark ? 'dark' : 'light'} />
+      </>
+    );
   }
 
   return (
@@ -99,10 +137,13 @@ export function AppShell() {
         sidebar={
           <DesktopSidebar
             orgName={orgName}
+            userEmail={sessionQuery.data?.user.email}
+            canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
             activeSection={activeSection}
             atRiskLots={atRiskLots}
             onSelectSection={handleSelectSection}
             onOpenCommandPalette={() => setIsPaletteOpen(true)}
+            onSignOut={() => void signOutMutation.mutateAsync()}
           />
         }
         mobileBottomNav={
@@ -135,6 +176,9 @@ export function AppShell() {
           }
         >
           {activeSection === 'khata' && khataQuery.data && <KhataPage data={khataQuery.data} />}
+          {activeSection === 'purchases' && <PurchasesPage />}
+          {activeSection === 'banking' && <BankingPage />}
+          {activeSection === 'masters' && <MastersPage />}
           {activeSection === 'warranty' && khataQuery.data && (
             <ShelfWarrantyPage today={khataQuery.data.today} />
           )}

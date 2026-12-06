@@ -54,6 +54,7 @@ export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
 ];
 
 export const DEFAULT_ROLE_TEMPLATES = [
+  { name: 'Organization Owner', description: 'Full organization administrator across all divisions, ledger, governance, and billing.' },
   { name: 'Counter Cashier', description: 'Khata/POS billing, tranche receipts, customer claims logging; no cost/margin or delete rights.' },
   { name: 'Store / Inventory Manager', description: 'Purchases, GRN, lots, shelf-warranty monitoring, stock adjustments, supplier RMAs.' },
   { name: 'Accountant', description: 'Full COA, journals, bank reconciliation, tax/WHT reports, Accrual/Cash statements.' },

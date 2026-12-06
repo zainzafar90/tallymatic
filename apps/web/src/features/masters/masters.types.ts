@@ -1,0 +1,83 @@
+import type { WarrantyCapPolicy } from '@tallymatic/shared';
+
+export interface CustomerMasterDto {
+  id: string;
+  accountNumber: string;
+  businessName: string;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  mobile: string | null;
+  billingAddress: string | null;
+  termDays: number;
+  creditLimitMinor: string;
+  creditLimit: number;
+  defaultDiscountPct: number;
+  isTaxFiler: boolean;
+  liveKhataToken: string | null;
+  linkedSupplierId: string | null;
+  status: string;
+}
+
+export interface SupplierMasterDto {
+  id: string;
+  accountNumber: string;
+  businessName: string;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  mobile: string | null;
+  termDays: number;
+  defaultWhtRateCode: string | null;
+  defaultSupplierWarrantyDays: number | null;
+  isTaxFiler: boolean;
+  linkedCustomerId: string | null;
+  status: string;
+}
+
+export interface ProductMasterDto {
+  id: string;
+  code: string;
+  sku: string | null;
+  name: string;
+  productType: string;
+  defaultBusinessUnitId: string | null;
+  baseUomId: string | null;
+  salePriceMinor: string;
+  salePrice: number;
+  purchaseCostMinor: string;
+  purchaseCost: number;
+  defaultShelfLifeDays: number | null;
+  defaultSupplierWarrantyDays: number | null;
+  defaultCustomerWarrantyDays: number | null;
+  warrantyCapPolicy: WarrantyCapPolicy;
+  supplierWarrantyBufferDays: number;
+  status: string;
+}
+
+export interface BusinessUnitMasterDto {
+  id: string;
+  code: string;
+  name: string;
+  colorHex: string;
+  priorityRank: number;
+  defaultCashAccountId: string | null;
+  isDefault: boolean;
+  status: string;
+}
+
+export interface BankAccountOptionDto {
+  id: string;
+  code: string;
+  name: string;
+  allowPaymentReceipt: boolean;
+}
+
+export interface MastersOverviewDto {
+  customers: CustomerMasterDto[];
+  suppliers: SupplierMasterDto[];
+  products: ProductMasterDto[];
+  businessUnits: BusinessUnitMasterDto[];
+  bankAccounts: BankAccountOptionDto[];
+  uoms: Array<{ id: string; code: string; name: string }>;
+}

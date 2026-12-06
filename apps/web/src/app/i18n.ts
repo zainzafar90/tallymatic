@@ -6,6 +6,9 @@ export interface LocaleDictionary {
   isRtl: boolean;
   currencyPrefix: string;
   navKhata: string;
+  navPurchases: string;
+  navBanking: string;
+  navMasters: string;
   navWarranty: string;
   navAccounting: string;
   navReports: string;
@@ -40,6 +43,9 @@ const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
     isRtl: false,
     currencyPrefix: 'PKR',
     navKhata: 'Khata & Counter',
+    navPurchases: 'Purchases & AP',
+    navBanking: 'Banking & PDCs',
+    navMasters: 'Directory & Catalog',
     navWarranty: 'Shelf-Warranty & RMA',
     navAccounting: 'General Ledger',
     navReports: 'Reports (413)',
@@ -72,6 +78,9 @@ const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
     isRtl: false,
     currencyPrefix: 'Rs.',
     navKhata: 'Khata · Counter',
+    navPurchases: 'Kharidari · AP',
+    navBanking: 'Bank · Cheques',
+    navMasters: 'Parties & Maal',
     navWarranty: 'Warranty & RMA',
     navAccounting: 'Accounts · GL',
     navReports: 'Reports (413)',
@@ -104,6 +113,9 @@ const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
     isRtl: true,
     currencyPrefix: 'روپے',
     navKhata: 'کھاتہ / کاؤنٹر',
+    navPurchases: 'خریداری / سپلائرز',
+    navBanking: 'بینک اور چیک',
+    navMasters: 'پارٹیز اور آئٹمز',
     navWarranty: 'وارنٹی اور کلیم',
     navAccounting: 'اکاؤنٹس / لیجر',
     navReports: 'رپورٹس (413)',

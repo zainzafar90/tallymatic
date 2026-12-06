@@ -34,9 +34,15 @@ export async function getKhataOverview(
     const customerRows = await tx.select().from(customers).orderBy(asc(customers.accountNumber));
     const invoiceRows = await tx.select().from(salesInvoices).orderBy(desc(salesInvoices.createdAt));
     const invoiceLineRows = await tx.select().from(salesInvoiceLines);
-    const sliceRows = await tx.select().from(invoiceUnitSlices);
+    const sliceRows = await tx
+      .select()
+      .from(invoiceUnitSlices)
+      .where(eq(invoiceUnitSlices.documentType, 'SI'));
     const receiptRows = await tx.select().from(salesReceipts).orderBy(desc(salesReceipts.createdAt));
-    const allocRows = await tx.select().from(receiptUnitAllocations);
+    const allocRows = await tx
+      .select()
+      .from(receiptUnitAllocations)
+      .where(eq(receiptUnitAllocations.settlementType, 'SR'));
     const claimRows = await tx.select().from(claims).orderBy(desc(claims.createdAt));
     const clearingRows = await tx.select().from(interUnitClearingEntries);
     const productRows = await tx.select().from(products).orderBy(asc(products.code));

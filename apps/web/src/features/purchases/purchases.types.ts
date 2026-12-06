@@ -1,0 +1,92 @@
+export interface PurchasesSupplierDto {
+  id: string;
+  accountNumber: string;
+  businessName: string;
+  phone: string | null;
+  termDays: number;
+  defaultSupplierWarrantyDays: number | null;
+  balanceDueMinor: string;
+  balanceDue: number;
+  status: string;
+}
+
+export interface PurchaseOrderDto {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  supplierName: string;
+  orderDate: string;
+  expectedDate: string | null;
+  total: number;
+  status: string;
+  lines: Array<{
+    id: string;
+    productId: string;
+    productName: string;
+    qtyOrdered: number;
+    qtyReceived: number;
+    qtyBilled: number;
+    unitCost: number;
+  }>;
+}
+
+export interface SupplierBillDto {
+  id: string;
+  docType: string;
+  billNumber: string;
+  supplierId: string;
+  supplierName: string;
+  billDate: string;
+  dueDate: string;
+  total: number;
+  paid: number;
+  balanceDue: number;
+  balanceDueMinor: string;
+  status: string;
+  slices: Array<{
+    businessUnitId: string;
+    unitCode: string;
+    unitName: string;
+    colorHex: string;
+    remaining: number;
+  }>;
+}
+
+export interface SupplierPaymentDto {
+  id: string;
+  docType: string;
+  voucherNo: string;
+  supplierId: string;
+  supplierName: string;
+  paymentDate: string;
+  cashAmount: number;
+  whtAmount: number;
+  totalSettled: number;
+  unallocated: number;
+}
+
+export interface PurchasesOverviewDto {
+  today: string;
+  summary: {
+    totalPayables: number;
+    totalPayablesMinor: string;
+    totalPaid: number;
+    openBills: number;
+    openOrders: number;
+  };
+  suppliers: PurchasesSupplierDto[];
+  purchaseOrders: PurchaseOrderDto[];
+  bills: SupplierBillDto[];
+  payments: SupplierPaymentDto[];
+  products: Array<{
+    id: string;
+    code: string;
+    name: string;
+    defaultBusinessUnitId: string | null;
+    purchaseCost: number;
+    defaultShelfLifeDays: number | null;
+    defaultSupplierWarrantyDays: number | null;
+  }>;
+  businessUnits: Array<{ id: string; code: string; name: string; colorHex: string }>;
+  bankAccounts: Array<{ id: string; code: string; name: string }>;
+}

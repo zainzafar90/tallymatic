@@ -10,12 +10,15 @@ import {
 } from '@tallymatic/db';
 import { StateConflictError } from '../../infra/errors.js';
 import type { PlannedInvoiceAllocation } from './tranche-plan.js';
+import { allocateWhtShares } from './tranche-journal.js';
 
 export interface ApplyTrancheSlicesParams {
   organizationId: string;
   paymentDate: string;
+  paymentMode?: string;
   allocationMode: string;
   bankAccountId: string;
+  whtMinor: bigint;
   receiptId: string;
   voucherNo: string;
   journalId: string;
@@ -28,6 +31,17 @@ export async function applyPlannedSlicesTx(
   tx: TallymaticTx,
   params: ApplyTrancheSlicesParams
 ): Promise<void> {
+  const flatAllocs = params.plans.flatMap((plan) =>
+    plan.allocation.allocations
+      .filter((alloc) => alloc.allocatedMinor > 0n)
+      .map((alloc) => ({ invoiceId: plan.invoice.id, invoiceNumber: plan.invoice.invoiceNumber, alloc }))
+  );
+  const whtShares = allocateWhtShares(
+    flatAllocs.map((item) => item.alloc.allocatedMinor),
+    params.whtMinor
+  );
+  let allocCursor = 0;
+
   for (const plan of params.plans) {
     const rawSlices = params.invoiceSlicesMap.get(plan.invoice.id) ?? [];
 
@@ -70,6 +84,16 @@ export async function applyPlannedSlicesTx(
         continue;
       }
 
+      const unitWht = whtShares[allocCursor] ?? 0n;
+      const unitCash = alloc.allocatedMinor - unitWht;
+      const unit = params.unitById.get(alloc.businessUnitId);
+      const useDirectCashbox = (params.paymentMode ?? 'cash') === 'cash' && Boolean(unit?.defaultCashAccountId);
+      const effectiveCashAccountId = useDirectCashbox && unit?.defaultCashAccountId
+        ? unit.defaultCashAccountId
+        : params.bankAccountId;
+
+      allocCursor += 1;
+
       await tx.insert(receiptUnitAllocations).values({
         organizationId: params.organizationId,
         settlementType: 'SR',
@@ -78,19 +102,17 @@ export async function applyPlannedSlicesTx(
         businessUnitId: alloc.businessUnitId,
         allocationMode: params.allocationMode,
         allocatedAmountMinor: alloc.allocatedMinor,
-        cashAccountId: params.bankAccountId,
+        cashAccountId: effectiveCashAccountId,
       });
 
-      const unit = params.unitById.get(alloc.businessUnitId);
-
-      if (!unit?.defaultCashAccountId) {
+      if (!useDirectCashbox && unitCash > 0n) {
         await tx.insert(interUnitClearingEntries).values({
           organizationId: params.organizationId,
           entryDate: params.paymentDate,
           reason: 'shared_till_collection',
           fromUnitId: null,
           toUnitId: alloc.businessUnitId,
-          amountMinor: alloc.allocatedMinor,
+          amountMinor: unitCash,
           sourceEntityType: 'sales_receipt',
           sourceEntityId: params.receiptId,
           journalEntryId: params.journalId,

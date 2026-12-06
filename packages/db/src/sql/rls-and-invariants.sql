@@ -307,6 +307,10 @@ BEGIN
     ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_account
       FOREIGN KEY (organization_id, account_id) REFERENCES accounts (organization_id, id);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_jl_org_unit') THEN
+    ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_org_branch') THEN
     ALTER TABLE sales_invoices ADD CONSTRAINT fk_si_org_branch
       FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);

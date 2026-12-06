@@ -1,0 +1,40 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TransitionPdcInput } from '@tallymatic/shared';
+import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import {
+  fetchBankingOverview,
+  postBankTransfer,
+  postCashVoucher,
+  postContraPayment,
+  postCreatePdc,
+  postTransitionPdc,
+} from './banking.api';
+
+export function useBankingOverview() {
+  return useQuery({
+    queryKey: queryKeys.banking,
+    queryFn: fetchBankingOverview,
+  });
+}
+
+export function useBankingMutations() {
+  const queryClient = useQueryClient();
+
+  function refreshAll() {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
+    invalidateLedgerQueries(queryClient);
+  }
+
+  return {
+    createPdc: useMutation({ mutationFn: postCreatePdc, onSuccess: refreshAll }),
+    transitionPdc: useMutation({
+      mutationFn: (args: { pdcId: string; payload: TransitionPdcInput }) =>
+        postTransitionPdc(args.pdcId, args.payload),
+      onSuccess: refreshAll,
+    }),
+    transfer: useMutation({ mutationFn: postBankTransfer, onSuccess: refreshAll }),
+    voucher: useMutation({ mutationFn: postCashVoucher, onSuccess: refreshAll }),
+    contra: useMutation({ mutationFn: postContraPayment, onSuccess: refreshAll }),
+  };
+}

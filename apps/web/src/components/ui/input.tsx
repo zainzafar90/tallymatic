@@ -4,14 +4,23 @@ import { cn } from './cn';
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   isMono?: boolean;
+  hasLeadingIcon?: boolean;
 }
 
-export function Input({ label, isMono = false, id, className, ...props }: InputProps) {
+export function Input({
+  label,
+  isMono = false,
+  hasLeadingIcon = false,
+  id,
+  className,
+  ...props
+}: InputProps) {
   const inputNode = (
     <input
       id={id}
       className={cn(
-        'block w-full appearance-none rounded-lg border border-zinc-950/10 bg-white px-3.5 py-2.5 text-base/6 text-zinc-950 shadow-2xs placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-zinc-950 focus:outline-none sm:px-3 sm:py-1.5 sm:text-sm/6 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-zinc-500 dark:hover:border-white/20 dark:focus:border-white/40',
+        'block w-full appearance-none rounded-lg border border-zinc-950/10 bg-white py-2.5 text-base/6 text-zinc-950 shadow-2xs placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-zinc-950 focus:outline-none sm:py-1.5 sm:text-sm/6 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-zinc-500 dark:hover:border-white/20 dark:focus:border-white/40',
+        hasLeadingIcon ? 'ps-9 pe-3.5 sm:ps-9 sm:pe-3' : 'px-3.5 sm:px-3',
         isMono && 'font-mono-num',
         className
       )}

@@ -83,7 +83,7 @@ export function handleApiError(err: Error, c: Context): Response {
 
   const pgCode = extractPgCode(err);
 
-  if (pgCode === '23505' || pgCode === '40001') {
+  if (pgCode === '23505' || pgCode === '40001' || pgCode === '40P01') {
     return c.json({ ok: false, code: 'UNIQUE_CONFLICT', error: 'Duplicate record or concurrent conflict' }, 409);
   }
 

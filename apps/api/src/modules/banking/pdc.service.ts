@@ -1,0 +1,185 @@
+import { and, eq } from 'drizzle-orm';
+import { pdcMachine, transition } from '@tallymatic/accounting-core';
+import {
+  accounts,
+  auditLogs,
+  customers,
+  postDatedCheques,
+  suppliers,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
+import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { settleClearedPdcInTx } from './pdc-settlement.js';
+
+export async function createPdc(
+  db: TallymaticDb,
+  input: CreatePdcInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'POST:/api/banking/pdcs',
+      idempotencyKey,
+      requestPayload: payload,
+      statusCode: 201,
+      execute: async () => {
+        const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'cheque');
+
+        if (amountMinor <= 0n) {
+          throw new DomainError('Cheque amount must be positive', 400, 'INVALID_AMOUNT');
+        }
+
+        const [bankAcct] = await tx
+          .select()
+          .from(accounts)
+          .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.bankAccountCode)))
+          .limit(1);
+
+        if (!bankAcct || !bankAcct.isBankOrCash || bankAcct.status !== 'active' || !bankAcct.allowPaymentReceipt) {
+          throw new DomainError(`Invalid bank account ${payload.bankAccountCode}`, 400, 'INVALID_BANK_NOMINAL');
+        }
+
+        const partyType = payload.direction === 'PDCR' ? 'customer' : 'supplier';
+
+        if (partyType === 'customer') {
+          const [cust] = await tx
+            .select({ id: customers.id })
+            .from(customers)
+            .where(and(eq(customers.id, payload.partyId), eq(customers.organizationId, organizationId)))
+            .limit(1);
+
+          if (!cust) {
+            throw new NotFoundError('Customer not found');
+          }
+        } else {
+          const [sup] = await tx
+            .select({ id: suppliers.id })
+            .from(suppliers)
+            .where(and(eq(suppliers.id, payload.partyId), eq(suppliers.organizationId, organizationId)))
+            .limit(1);
+
+          if (!sup) {
+            throw new NotFoundError('Supplier not found');
+          }
+        }
+
+        /* Off-ledger until cleared */
+        const [pdc] = await tx
+          .insert(postDatedCheques)
+          .values({
+            organizationId,
+            direction: payload.direction,
+            partyType,
+            partyId: payload.partyId,
+            bankAccountId: bankAcct.id,
+            issuingBankName: payload.issuingBankName,
+            chequeNumber: payload.chequeNumber,
+            chequeDate: payload.chequeDate,
+            depositDate: payload.depositDate,
+            amountMinor,
+            status: 'received',
+          })
+          .returning();
+
+        if (!pdc) {
+          throw new DomainError('Failed to record PDC', 500, 'PDC_INSERT_FAILED');
+        }
+
+        await tx.insert(auditLogs).values({
+          organizationId,
+          actorId,
+          eventType: 'create',
+          entityType: 'post_dated_cheque',
+          entityId: pdc.id,
+          diffJson: { direction: payload.direction, chequeNumber: payload.chequeNumber, status: 'received' },
+        });
+
+        return { id: pdc.id, chequeNumber: pdc.chequeNumber, status: pdc.status };
+      },
+    });
+
+    return { pdc: result, replayed };
+  });
+}
+
+export async function transitionPdc(
+  db: TallymaticDb,
+  input: TransitionPdcInput & {
+    organizationId: string;
+    pdcId: string;
+    actorId?: string;
+    idempotencyKey?: string;
+  }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, pdcId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'pdc_transition',
+      idempotencyKey,
+      requestPayload: { pdcId, ...payload },
+      statusCode: 200,
+      execute: async () => {
+        const [pdc] = await tx
+          .select()
+          .from(postDatedCheques)
+          .where(and(eq(postDatedCheques.id, pdcId), eq(postDatedCheques.organizationId, organizationId)))
+          .for('update');
+
+        if (!pdc) {
+          throw new NotFoundError('Post-dated cheque not found');
+        }
+
+        let clearedSettlementId: string | null = pdc.clearedSettlementId;
+        let settlementVoucherNo: string | null = null;
+
+        if (payload.event === 'CLEAR') {
+          transition(pdcMachine, pdc.status as PdcStatus, 'CLEAR', { clearedSettlementId: 'pending' });
+          const settled = await settleClearedPdcInTx(tx, {
+            organizationId,
+            actorId,
+            pdc,
+            clearDate: payload.actionDate ?? todayIsoDate(),
+            allocationMode: payload.allocationMode,
+          });
+
+          clearedSettlementId = settled.settlementId;
+          settlementVoucherNo = settled.voucherNo;
+        }
+
+        const nextStatus = transition(pdcMachine, pdc.status as PdcStatus, payload.event, {
+          clearedSettlementId: clearedSettlementId ?? undefined,
+        }).to;
+
+        const updated = await tx
+          .update(postDatedCheques)
+          .set({ status: nextStatus, clearedSettlementId })
+          .where(and(eq(postDatedCheques.id, pdc.id), eq(postDatedCheques.status, pdc.status)))
+          .returning({ id: postDatedCheques.id });
+
+        if (updated.length === 0) {
+          throw new StateConflictError('Concurrent state update on post-dated cheque');
+        }
+
+        await tx.insert(auditLogs).values({
+          organizationId,
+          actorId,
+          eventType: payload.event.toLowerCase(),
+          entityType: 'post_dated_cheque',
+          entityId: pdc.id,
+          diffJson: { from: pdc.status, to: nextStatus, clearedSettlementId, settlementVoucherNo },
+        });
+
+        return { id: pdc.id, status: nextStatus, clearedSettlementId, settlementVoucherNo };
+      },
+    });
+
+    return { pdc: result, replayed };
+  });
+}

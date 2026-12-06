@@ -1,0 +1,151 @@
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import {
+  invoiceUnitSlices,
+  supplierBills,
+  supplierPayments,
+  type accounts,
+  type businessUnits,
+  type postDatedCheques,
+  type TallymaticTx,
+} from '@tallymatic/db';
+import type { TrancheAllocationMode } from '@tallymatic/shared';
+import { DomainError } from '../../infra/errors.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { postJournalInTx } from '../ledger/journal-writer.js';
+import {
+  applySupplierPaymentPlansTx,
+  buildSupplierPaymentJournalLines,
+  buildSupplierPaymentPlan,
+  type PlannedBillAllocation,
+} from '../purchases/supplier-payment-plan.js';
+
+export function groupSlicesByDocument(
+  rows: Array<typeof invoiceUnitSlices.$inferSelect>
+): Map<string, Array<typeof invoiceUnitSlices.$inferSelect>> {
+  const map = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
+
+  for (const row of rows) {
+    const list = map.get(row.documentId) ?? [];
+
+    list.push(row);
+    map.set(row.documentId, list);
+  }
+
+  return map;
+}
+
+export async function settleClearedPdcpInTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    branchId: string;
+    actorId?: string;
+    pdc: typeof postDatedCheques.$inferSelect;
+    bankAccount: typeof accounts.$inferSelect;
+    unitById: Map<string, typeof businessUnits.$inferSelect>;
+    clearDate: string;
+    allocationMode: TrancheAllocationMode;
+  }
+): Promise<{ settlementId: string; voucherNo: string }> {
+  const openBills = await tx
+    .select()
+    .from(supplierBills)
+    .where(
+      and(
+        eq(supplierBills.supplierId, params.pdc.partyId),
+        eq(supplierBills.docType, 'VI'),
+        gt(supplierBills.balanceDueMinor, 0n)
+      )
+    )
+    .orderBy(asc(supplierBills.billDate), asc(supplierBills.id))
+    .for('update');
+  const mode = params.allocationMode === 'manual' ? 'pro_rata' : params.allocationMode;
+  let slicesByBill = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
+  let planned: PlannedBillAllocation[] = [];
+  let unallocatedMinor = params.pdc.amountMinor;
+
+  if (openBills.length > 0) {
+    const billSlices = await tx
+      .select()
+      .from(invoiceUnitSlices)
+      .where(
+        and(
+          eq(invoiceUnitSlices.documentType, 'VI'),
+          inArray(invoiceUnitSlices.documentId, openBills.map((b) => b.id))
+        )
+      )
+      .orderBy(asc(invoiceUnitSlices.id))
+      .for('update');
+
+    slicesByBill = groupSlicesByDocument(billSlices);
+    const planRes = buildSupplierPaymentPlan({
+      targetBills: openBills,
+      slicesByBill,
+      unitById: params.unitById,
+      totalSettledMinor: params.pdc.amountMinor,
+      allocationMode: mode,
+    });
+
+    planned = planRes.planned;
+    unallocatedMinor = planRes.unallocatedMinor;
+  }
+
+  const voucherNo = await nextDocumentNumberTx(tx, params.organizationId, params.branchId, 'VP');
+  const journal = await postJournalInTx(tx, {
+    organizationId: params.organizationId,
+    branchId: params.branchId,
+    actorId: params.actorId,
+    voucherType: 'VP',
+    voucherNo,
+    entryDate: params.clearDate,
+    reference: params.pdc.chequeNumber,
+    memo: `Supplier PDC Cleared ${params.pdc.chequeNumber}`,
+    lines: buildSupplierPaymentJournalLines({
+      voucherNo,
+      paymentDate: params.clearDate,
+      supplierId: params.pdc.partyId,
+      bankCode: params.bankAccount.code,
+      cashMinor: params.pdc.amountMinor,
+      whtMinor: 0n,
+      unallocatedMinor,
+      planned,
+    }),
+  });
+  const [payment] = await tx
+    .insert(supplierPayments)
+    .values({
+      organizationId: params.organizationId,
+      docType: 'VP',
+      voucherNo,
+      supplierId: params.pdc.partyId,
+      paymentDate: params.clearDate,
+      bankAccountId: params.bankAccount.id,
+      cashAmountMinor: params.pdc.amountMinor,
+      whtAmountMinor: 0n,
+      totalSettledMinor: params.pdc.amountMinor,
+      unallocatedMinor,
+      journalEntryId: journal.id,
+    })
+    .returning();
+
+  if (!payment) {
+    throw new DomainError('Failed to persist PDC supplier payment', 500, 'SUPPLIER_PAYMENT_FAILED');
+  }
+
+  if (planned.length > 0) {
+    await applySupplierPaymentPlansTx(tx, {
+      organizationId: params.organizationId,
+      paymentDate: params.clearDate,
+      voucherNo,
+      journalId: journal.id,
+      paymentId: payment.id,
+      bankAccountId: params.bankAccount.id,
+      whtMinor: 0n,
+      allocationMode: mode,
+      planned,
+      slicesByBill,
+    });
+  }
+
+  return { settlementId: payment.id, voucherNo };
+}

@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import { TRANCHE_ALLOCATION_MODES } from './enums.js';
+import { isoDateSchema, minorStringSchema, positiveMoneySchema } from './schemas.js';
+
+export const createPdcSchema = z.object({
+  direction: z.enum(['PDCR', 'PDCP']),
+  partyId: z.string().uuid(),
+  bankAccountCode: z.string().min(1),
+  issuingBankName: z.string().trim().min(2).max(120),
+  chequeNumber: z.string().trim().min(2).max(64),
+  chequeDate: isoDateSchema,
+  depositDate: isoDateSchema,
+  amountMajor: positiveMoneySchema.optional(),
+  amountMinor: minorStringSchema.optional(),
+});
+
+export const transitionPdcSchema = z.object({
+  event: z.enum(['PRESENT', 'CLEAR', 'BOUNCE', 'STOP', 'VOID']),
+  actionDate: isoDateSchema.optional(),
+  allocationMode: z.enum(TRANCHE_ALLOCATION_MODES).default('pro_rata'),
+});
+
+export const postBankTransferSchema = z.object({
+  transferDate: isoDateSchema,
+  fromAccountCode: z.string().min(1),
+  toAccountCode: z.string().min(1),
+  amountMajor: positiveMoneySchema.optional(),
+  amountMinor: minorStringSchema.optional(),
+  businessUnitId: z.string().uuid().optional(),
+  reference: z.string().trim().max(120).optional(),
+  memo: z.string().trim().max(500).optional(),
+});
+
+export const postCashVoucherSchema = z.object({
+  docType: z.enum(['EP', 'ER']),
+  voucherDate: isoDateSchema,
+  bankAccountCode: z.string().min(1),
+  offsetAccountCode: z.string().min(1),
+  amountMajor: positiveMoneySchema.optional(),
+  amountMinor: minorStringSchema.optional(),
+  businessUnitId: z.string().uuid().optional(),
+  reference: z.string().trim().max(120).optional(),
+  memo: z.string().trim().min(2).max(500),
+});
+
+export const postContraPaymentSchema = z.object({
+  contraDate: isoDateSchema,
+  customerId: z.string().uuid(),
+  supplierId: z.string().uuid(),
+  invoiceId: z.string().uuid().optional(),
+  billId: z.string().uuid().optional(),
+  amountMajor: positiveMoneySchema.optional(),
+  amountMinor: minorStringSchema.optional(),
+  reference: z.string().trim().max(120).optional(),
+  memo: z.string().trim().max(500).optional(),
+});
+
+export type CreatePdcInput = z.infer<typeof createPdcSchema>;
+export type TransitionPdcInput = z.infer<typeof transitionPdcSchema>;
+export type PostBankTransferInput = z.infer<typeof postBankTransferSchema>;
+export type PostCashVoucherInput = z.infer<typeof postCashVoucherSchema>;
+export type PostContraPaymentInput = z.infer<typeof postContraPaymentSchema>;

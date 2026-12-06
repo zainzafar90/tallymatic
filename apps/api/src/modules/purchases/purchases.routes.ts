@@ -1,0 +1,125 @@
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import type { TallymaticDb } from '@tallymatic/db';
+import {
+  createPurchaseOrderSchema,
+  createSupplierBillSchema,
+  createSupplierCreditSchema,
+  recordSupplierPaymentSchema,
+} from '@tallymatic/shared';
+import { assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { createPurchaseOrder } from './purchase-order.service.js';
+import { getPurchasesOverview } from './purchases.query.js';
+import { createSupplierBill } from './supplier-bill.service.js';
+import { createSupplierCredit } from './supplier-credit.service.js';
+import { recordSupplierPayment } from './supplier-payment.service.js';
+
+export function createPurchasesRoutes(db: TallymaticDb) {
+  const router = new OpenAPIHono<ApiEnv>();
+
+  router.post('/api/purchases/*', requireRoles('owner', 'manager', 'clerk'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/purchases/overview',
+      tags: ['Purchases & Payables'],
+      responses: { 200: { description: 'Suppliers, POs, Supplier Bills, and Supplier Payments' } },
+    }),
+    async (c) => {
+      const data = await getPurchasesOverview(db, c.get('organizationId'));
+
+      return c.json(data);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/purchases/orders',
+      tags: ['Purchases & Payables'],
+      request: { body: { content: { 'application/json': { schema: createPurchaseOrderSchema } } } },
+      responses: { 201: { description: 'Created Purchase Order' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const { purchaseOrder, replayed } = await createPurchaseOrder(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, purchaseOrder, replayed }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/purchases/bills',
+      tags: ['Purchases & Payables'],
+      request: { body: { content: { 'application/json': { schema: createSupplierBillSchema } } } },
+      responses: { 201: { description: 'Posted Supplier Bill with dual-clock stock lots and FIFO layers' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+
+      if (body.allowOverbilling) {
+        assertActorRole(c.get('actorRole'), 'owner', 'manager');
+      }
+
+      const { bill, replayed } = await createSupplierBill(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, bill, replayed }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/purchases/payments',
+      tags: ['Purchases & Payables'],
+      request: { body: { content: { 'application/json': { schema: recordSupplierPaymentSchema } } } },
+      responses: { 201: { description: 'Posted Supplier Payment (VP/VPW)' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const { payment, replayed } = await recordSupplierPayment(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, payment, replayed }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/purchases/credits',
+      tags: ['Purchases & Payables'],
+      request: { body: { content: { 'application/json': { schema: createSupplierCreditSchema } } } },
+      responses: { 201: { description: 'Posted Supplier Credit / Purchase Return (VC)' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const { credit, replayed } = await createSupplierCredit(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, credit, replayed }, 201);
+    }
+  );
+
+  return router;
+}

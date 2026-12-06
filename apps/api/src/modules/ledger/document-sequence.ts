@@ -62,3 +62,51 @@ export async function nextDocumentNumberTx(
 
   return `${row.prefix || prefix}${String(seq).padStart(4, '0')}`;
 }
+
+export async function nextMasterCodeTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  branchId: string,
+  entityCode: 'CUST' | 'SUP' | 'SKU'
+): Promise<string> {
+  const prefix = `${entityCode}-`;
+  const scope = 'MASTER';
+
+  await tx
+    .insert(documentSequences)
+    .values({
+      organizationId,
+      branchId,
+      docType: entityCode,
+      fiscalYear: scope,
+      prefix,
+      nextNumber: 1,
+    })
+    .onConflictDoNothing();
+
+  const [row] = await tx
+    .select()
+    .from(documentSequences)
+    .where(
+      and(
+        eq(documentSequences.organizationId, organizationId),
+        eq(documentSequences.branchId, branchId),
+        eq(documentSequences.docType, entityCode),
+        eq(documentSequences.fiscalYear, scope)
+      )
+    )
+    .for('update');
+
+  if (!row) {
+    throw new DomainError(`Unable to lock master sequence for ${entityCode}`, 500, 'SEQUENCE_LOCK_FAILED');
+  }
+
+  const seq = row.nextNumber;
+
+  await tx
+    .update(documentSequences)
+    .set({ nextNumber: seq + 1 })
+    .where(eq(documentSequences.id, row.id));
+
+  return `${row.prefix || prefix}${String(seq).padStart(4, '0')}`;
+}

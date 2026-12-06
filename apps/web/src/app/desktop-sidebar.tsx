@@ -3,10 +3,14 @@ import {
   Command,
   ExternalLink,
   FileBarChart2,
+  Landmark,
   Languages,
+  LogOut,
   Moon,
   ShieldCheck,
+  ShoppingBag,
   Sun,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
@@ -22,22 +26,35 @@ import {
 import { useLocale } from './locale-context';
 import { useTheme } from './theme-provider';
 
-export type AppSection = 'khata' | 'warranty' | 'accounting' | 'reports';
+export type AppSection =
+  | 'khata'
+  | 'purchases'
+  | 'banking'
+  | 'masters'
+  | 'warranty'
+  | 'accounting'
+  | 'reports';
 
 export interface DesktopSidebarProps {
   orgName: string;
+  userEmail?: string;
+  canSignOut?: boolean;
   activeSection: AppSection;
   atRiskLots: number;
   onSelectSection: (section: AppSection) => void;
   onOpenCommandPalette: () => void;
+  onSignOut?: () => void;
 }
 
 export function DesktopSidebar({
   orgName,
+  userEmail,
+  canSignOut = false,
   activeSection,
   atRiskLots,
   onSelectSection,
   onOpenCommandPalette,
+  onSignOut,
 }: DesktopSidebarProps) {
   const { t, cycleLocale } = useLocale();
   const { isDark, toggleTheme } = useTheme();
@@ -71,6 +88,27 @@ export function DesktopSidebar({
             >
               <Wallet className="size-5 shrink-0 sm:size-4" />
               <span className="truncate">{t.navKhata}</span>
+            </SidebarItem>
+            <SidebarItem
+              isCurrent={activeSection === 'purchases'}
+              onClick={() => onSelectSection('purchases')}
+            >
+              <ShoppingBag className="size-5 shrink-0 sm:size-4" />
+              <span className="truncate">{t.navPurchases}</span>
+            </SidebarItem>
+            <SidebarItem
+              isCurrent={activeSection === 'banking'}
+              onClick={() => onSelectSection('banking')}
+            >
+              <Landmark className="size-5 shrink-0 sm:size-4" />
+              <span className="truncate">{t.navBanking}</span>
+            </SidebarItem>
+            <SidebarItem
+              isCurrent={activeSection === 'masters'}
+              onClick={() => onSelectSection('masters')}
+            >
+              <Users className="size-5 shrink-0 sm:size-4" />
+              <span className="truncate">{t.navMasters}</span>
             </SidebarItem>
           </SidebarSection>
         </div>
@@ -138,6 +176,19 @@ export function DesktopSidebar({
       </SidebarBody>
 
       <SidebarFooter>
+        {canSignOut && onSignOut && (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-zinc-950/10 px-2.5 py-1.5 text-xs dark:border-white/10">
+            <span className="truncate text-zinc-600 dark:text-zinc-300">{userEmail}</span>
+            <button
+              type="button"
+              onClick={onSignOut}
+              aria-label="Sign out"
+              className="cursor-pointer rounded p-1 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <LogOut className="size-3.5" />
+            </button>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <button
             type="button"

@@ -11,7 +11,7 @@ import {
 import type { TallymaticAuth } from './auth.js';
 import { DomainError, ForbiddenError, UnauthorizedError } from './errors.js';
 
-export type ActorRole = 'owner' | 'manager' | 'clerk';
+export type ActorRole = 'owner' | 'manager' | 'clerk' | 'viewer';
 
 export interface AuthenticatedContext {
   organizationId: string;
@@ -33,15 +33,23 @@ export interface TenantMiddlewareOptions {
   devFallbackSession?: AuthenticatedContext;
 }
 
-const PUBLIC_API_PREFIXES = ['/api/health', '/api/public/', '/api/auth/', '/api/openapi.json'];
+const PUBLIC_API_PREFIXES = [
+  '/api/health',
+  '/api/public/',
+  '/api/auth/',
+  '/api/session',
+  '/api/onboarding/',
+  '/api/openapi.json',
+];
 const OWNER_ROLE_NAMES = new Set(['owner', 'organization owner', 'admin']);
 const MANAGER_ROLE_NAMES = new Set(['manager', 'branch manager', 'accountant']);
+const VIEWER_ROLE_NAMES = new Set(['viewer', 'auditor', 'viewer / auditor']);
 
 function isPublicApiPath(path: string): boolean {
   return PUBLIC_API_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix));
 }
 
-function mapRoleCapabilities(roleName: string | undefined): {
+export function mapRoleCapabilities(roleName: string | undefined): {
   actorRole: ActorRole;
   canOverrideWarranty: boolean;
 } {
@@ -55,7 +63,31 @@ function mapRoleCapabilities(roleName: string | undefined): {
     return { actorRole: 'manager', canOverrideWarranty: true };
   }
 
+  if (VIEWER_ROLE_NAMES.has(normalized)) {
+    return { actorRole: 'viewer', canOverrideWarranty: false };
+  }
+
   return { actorRole: 'clerk', canOverrideWarranty: false };
+}
+
+export function assertActorRole(role: ActorRole, ...allowed: ActorRole[]): void {
+  if (!allowed.includes(role)) {
+    throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
+  }
+}
+
+export function requireRoles(...allowed: ActorRole[]): MiddlewareHandler<ApiEnv> {
+  const allowedSet = new Set(allowed);
+
+  return async (c, next) => {
+    const role = c.get('actorRole');
+
+    if (!allowedSet.has(role)) {
+      throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
+    }
+
+    await next();
+  };
 }
 
 export function tenantContextMiddleware(options: TenantMiddlewareOptions): MiddlewareHandler<ApiEnv> {

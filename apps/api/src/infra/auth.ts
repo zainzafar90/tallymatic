@@ -13,7 +13,7 @@ import {
 
 export interface AuthSessionResult {
   user?: { id: string; email?: string };
-  session?: { activeOrganizationId?: string | null };
+  session?: { id?: string; activeOrganizationId?: string | null };
 }
 
 export interface TallymaticAuth {
