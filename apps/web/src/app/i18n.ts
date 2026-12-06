@@ -26,6 +26,11 @@ export interface LocaleDictionary {
   combinedBillsTitle: string;
   trancheReceiptsTitle: string;
   claimsClearingTitle: string;
+  retryLabel: string;
+  toastTranchePosted: string;
+  toastInvoicePosted: string;
+  toastClaimLogged: string;
+  toastRmaSettled: string;
 }
 
 const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
@@ -55,6 +60,11 @@ const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
     combinedBillsTitle: 'Combined Bills & Division Settlement',
     trancheReceiptsTitle: 'Tranche Receipts',
     claimsClearingTitle: 'Warranty Claims & Clearing',
+    retryLabel: 'Retry',
+    toastTranchePosted: 'Posted tranche receipt',
+    toastInvoicePosted: 'Posted combined invoice',
+    toastClaimLogged: 'Logged warranty claim',
+    toastRmaSettled: 'Settled supplier RMA',
   },
   roman: {
     localeCode: 'roman',
@@ -82,6 +92,11 @@ const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
     combinedBillsTitle: 'Combined Bills & Division Hisaab',
     trancheReceiptsTitle: 'Wasooli · Tranche Receipts',
     claimsClearingTitle: 'Claims & Division Clearing',
+    retryLabel: 'Dobara Koshish',
+    toastTranchePosted: 'Wasooli raseed post ho gayi',
+    toastInvoicePosted: 'Naya bill post ho gaya',
+    toastClaimLogged: 'Warranty claim darj ho gaya',
+    toastRmaSettled: 'Supplier RMA settle ho gaya',
   },
   ur: {
     localeCode: 'ur',
@@ -109,6 +124,11 @@ const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
     combinedBillsTitle: 'مشترکہ بل اور ڈویژن حساب',
     trancheReceiptsTitle: 'وصولی رسیدیں',
     claimsClearingTitle: 'وارنٹی کلیم اور کلیئرنگ',
+    retryLabel: 'دوبارہ کوشش کریں',
+    toastTranchePosted: 'وصولی رسید پوسٹ ہو گئی',
+    toastInvoicePosted: 'نیا بل پوسٹ ہو گیا',
+    toastClaimLogged: 'وارنٹی کلیم درج ہو گیا',
+    toastRmaSettled: 'سپلائر کلیم طے ہو گیا',
   },
 };
 
@@ -120,5 +140,6 @@ export function getDictionary(locale: AppLocale): LocaleDictionary {
 
 export function nextLocaleInCycle(current: AppLocale): AppLocale {
   const index = LOCALE_ORDER.indexOf(current);
+
   return LOCALE_ORDER[(index + 1) % LOCALE_ORDER.length] ?? 'en';
 }

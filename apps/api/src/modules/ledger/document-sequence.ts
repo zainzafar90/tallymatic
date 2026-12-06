@@ -1,16 +1,42 @@
 import { and, eq } from 'drizzle-orm';
 import { documentSequences, type TallymaticTx } from '@tallymatic/db';
 import type { VoucherType } from '@tallymatic/shared';
+import { DomainError } from '../../infra/errors.js';
+import { currentFiscalYear } from '../../infra/tenant-context.js';
 
-/* Row-locked FOR UPDATE sequence guarantees gapless concurrent numbers */
+function formatFiscalYearTag(fiscalYear: string): string {
+  const match = fiscalYear.match(/(\d{4})-(\d{2})/);
+
+  if (match && match[1] && match[2]) {
+    return `${match[1].slice(-2)}${match[2]}`;
+  }
+
+  return fiscalYear.replace(/[^A-Za-z0-9]/g, '').slice(-4) || '0000';
+}
+
 export async function nextDocumentNumberTx(
   tx: TallymaticTx,
   organizationId: string,
   branchId: string,
   docType: VoucherType,
-  fiscalYear = 'FY2026-27'
+  fiscalYear = currentFiscalYear()
 ): Promise<string> {
-  const existing = await tx
+  /* Include fiscal year tag so annual sequence resets never collide */
+  const prefix = `${docType}-${formatFiscalYearTag(fiscalYear)}-`;
+
+  await tx
+    .insert(documentSequences)
+    .values({
+      organizationId,
+      branchId,
+      docType,
+      fiscalYear,
+      prefix,
+      nextNumber: 1,
+    })
+    .onConflictDoNothing();
+
+  const [row] = await tx
     .select()
     .from(documentSequences)
     .where(
@@ -23,24 +49,16 @@ export async function nextDocumentNumberTx(
     )
     .for('update');
 
-  const row = existing[0];
-  if (row) {
-    const seq = row.nextNumber;
-    await tx
-      .update(documentSequences)
-      .set({ nextNumber: seq + 1 })
-      .where(eq(documentSequences.id, row.id));
-    return `${row.prefix || `${docType}-`}${String(seq).padStart(4, '0')}`;
+  if (!row) {
+    throw new DomainError(`Unable to lock document sequence for ${docType}`, 500, 'SEQUENCE_LOCK_FAILED');
   }
 
-  const prefix = `${docType}-`;
-  await tx.insert(documentSequences).values({
-    organizationId,
-    branchId,
-    docType,
-    fiscalYear,
-    prefix,
-    nextNumber: 2,
-  });
-  return `${prefix}0001`;
+  const seq = row.nextNumber;
+
+  await tx
+    .update(documentSequences)
+    .set({ nextNumber: seq + 1 })
+    .where(eq(documentSequences.id, row.id));
+
+  return `${row.prefix || prefix}${String(seq).padStart(4, '0')}`;
 }

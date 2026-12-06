@@ -1,44 +1,44 @@
 export const ACCOUNT_CATEGORIES = ['asset', 'liability', 'equity', 'income', 'expense'] as const;
 export type AccountCategory = (typeof ACCOUNT_CATEGORIES)[number];
 
-/** Complete Octal-verified + Tallymatic extended voucher types */
+/* Octal-verified plus Tallymatic extended voucher types */
 export const VOUCHER_TYPES = [
-  'OS',   // Opening Stock
-  'SQ',   // Sales Quotation (non-posting)
-  'SO',   // Sales Order (non-posting)
-  'GDN',  // Goods Delivery Note
-  'SI',   // Sales Invoice (incl. POS)
-  'SC',   // Sales Credit Note / Return
-  'SR',   // Sales Receipt (Allocated or Advance)
-  'RSR',  // Return of Unallocated Sales Receipt
-  'SCP',  // Sales Credit Note Payment / Refund
-  'RSCP', // Return of Sales Credit Note Payment
-  'PO',   // Purchase Order (non-posting)
-  'GRN',  // Goods Receipt Note
-  'VI',   // Supplier Bill / Purchase Invoice
-  'VC',   // Supplier Credit Note / Purchase Return
-  'VP',   // Supplier Payment
-  'VPW',  // Supplier Settlement Withholding Tax leg
-  'VCR',  // Supplier Credit Note Receipt
-  'RVP',  // Return of Supplier Payment
-  'RVCR', // Return of Supplier Credit Receipt
-  'EP',   // Other / Operating Expense Payment
-  'ER',   // Other Receipt
-  'TRI',  // Transfer In
-  'TRO',  // Transfer Out
-  'CN',   // Contra Payment (AR <-> AP clearing)
-  'PDCR', // Customer Post-Dated Cheque (off-ledger until Cleared)
-  'PDCP', // Supplier Post-Dated Cheque (off-ledger until Cleared)
-  'ADI',  // Stock Adjustment In
-  'ADO',  // Stock Adjustment Out
-  'JN',   // Manual Journal Voucher
-  'CLM',  // Customer / Supplier Warranty Claim & RMA
-  'IUC',  // Inter-Unit Clearing Entry (Multi-Business-Unit)
-  'LND',  // Landed Cost Allocation
-  'LC',   // Letter of Credit
-  'ASM',  // Manufacturing / Assembly Job
-  'DEP',  // Fixed Asset Depreciation
-  'FXR',  // Foreign Exchange Revaluation
+  'OS',
+  'SQ',
+  'SO',
+  'GDN',
+  'SI',
+  'SC',
+  'SR',
+  'RSR',
+  'SCP',
+  'RSCP',
+  'PO',
+  'GRN',
+  'VI',
+  'VC',
+  'VP',
+  'VPW',
+  'VCR',
+  'RVP',
+  'RVCR',
+  'EP',
+  'ER',
+  'TRI',
+  'TRO',
+  'CN',
+  'PDCR',
+  'PDCP',
+  'ADI',
+  'ADO',
+  'JN',
+  'CLM',
+  'IUC',
+  'LND',
+  'LC',
+  'ASM',
+  'DEP',
+  'FXR',
 ] as const;
 export type VoucherType = (typeof VOUCHER_TYPES)[number];
 
@@ -84,10 +84,15 @@ export const REPLACEMENT_WARRANTY_POLICIES = [
 ] as const;
 export type ReplacementWarrantyPolicy = (typeof REPLACEMENT_WARRANTY_POLICIES)[number];
 
-export const CLAIM_RESOLUTIONS = [
+export const CUSTOMER_CLAIM_RESOLUTIONS = [
   'direct_swap',
   'invoice_credit',
   'partial_allowance',
+] as const;
+export type CustomerClaimResolution = (typeof CUSTOMER_CLAIM_RESOLUTIONS)[number];
+
+export const CLAIM_RESOLUTIONS = [
+  ...CUSTOMER_CLAIM_RESOLUTIONS,
   'cash_refund',
   'supplier_replacement',
   'supplier_credit',
@@ -127,7 +132,7 @@ export const PAYMENT_MODES = [
 ] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
-/** 16 RBAC form groups matching live Octal Accounts 01-role-permissions.md */
+/* 18 RBAC form groups matching Octal plus differentiators */
 export const RBAC_PERMISSION_GROUPS = [
   'settings',
   'bank',

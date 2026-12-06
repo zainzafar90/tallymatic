@@ -38,7 +38,11 @@ export const claimMachine: StateMachineDef<ClaimStatus, ClaimEvent, ClaimGuardCo
         to: 'settled',
         guard: (ctx) => {
           const auth = requireWarrantyAuthority(ctx);
-          if (auth !== true) return auth;
+
+          if (auth !== true) {
+return auth;
+}
+
           return ctx.hasRmaOutcome ? true : 'settlement outcome required';
         },
         effects: ['POST_RMA_JOURNAL', 'RECORD_AUDIT'],

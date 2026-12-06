@@ -6,14 +6,15 @@ import * as schema from './schema/index.js';
 export type TallymaticDb = NodePgDatabase<typeof schema>;
 export type TallymaticTx = Parameters<Parameters<TallymaticDb['transaction']>[0]>[0];
 
-export function createPgPool(connectionString = process.env.DATABASE_URL): Pool {
+export function createPgPool(connectionString: string): Pool {
   if (!connectionString) {
     throw new Error('DATABASE_URL is not configured');
   }
+
   return new Pool({ connectionString });
 }
 
-export function createDb(connectionString = process.env.DATABASE_URL): TallymaticDb {
+export function createDb(connectionString: string): TallymaticDb {
   return drizzle(createPgPool(connectionString), { schema });
 }
 
@@ -25,6 +26,7 @@ export async function withTenantTx<T>(
 ): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.current_org_id', ${organizationId}, true)`);
+
     return fn(tx);
   });
 }

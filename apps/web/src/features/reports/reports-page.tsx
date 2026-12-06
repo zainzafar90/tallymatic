@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { CheckCircle2, Search } from 'lucide-react';
+import { useLocale } from '../../app/locale-context';
+import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -7,10 +9,11 @@ import { SectionHeader } from '../../components/ui/section-header';
 import { ReportEngineRow } from './report-engine-row';
 import { useReportsCatalog } from './reports.queries';
 
-export default function ReportsPage() {
+export function ReportsPage() {
+  const { t } = useLocale();
   const reportsQuery = useReportsCatalog();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useUrlParam('rq', '');
+  const [selectedCategory, setSelectedCategory] = useUrlParam('cat', 'all');
 
   const engines = reportsQuery.data?.engines ?? [];
   const categories = useMemo(
@@ -24,10 +27,13 @@ export default function ReportsPage() {
         if (selectedCategory !== 'all' && engine.category !== selectedCategory) {
           return false;
         }
+
         if (!searchQuery.trim()) {
           return true;
         }
+
         const term = searchQuery.toLowerCase();
+
         return (
           engine.name.toLowerCase().includes(term) ||
           engine.description.toLowerCase().includes(term) ||
@@ -37,7 +43,18 @@ export default function ReportsPage() {
     [engines, selectedCategory, searchQuery]
   );
 
-  if (reportsQuery.isLoading || !reportsQuery.data) {
+  if (reportsQuery.isError && !reportsQuery.data) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        <span>Failed to load reports catalog: {(reportsQuery.error as Error).message}</span>
+        <Button size="xs" variant="outline" onClick={() => void reportsQuery.refetch()}>
+          {t.retryLabel}
+        </Button>
+      </div>
+    );
+  }
+
+  if (reportsQuery.isPending || !reportsQuery.data) {
     return (
       <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
         Loading reports catalog...

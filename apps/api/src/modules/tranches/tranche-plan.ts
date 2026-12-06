@@ -4,7 +4,13 @@ import {
   type DivisionSlice,
 } from '@tallymatic/accounting-core';
 import type { businessUnits, invoiceUnitSlices, salesInvoices } from '@tallymatic/db';
-import { toMinor, type MinorUnits, type TrancheAllocationMode } from '@tallymatic/shared';
+import {
+  minorStringToBigInt,
+  toMinor,
+  type MinorUnits,
+  type TrancheAllocationMode,
+} from '@tallymatic/shared';
+import { DomainError } from '../../infra/errors.js';
 
 type InvoiceRow = typeof salesInvoices.$inferSelect;
 type SliceRow = typeof invoiceUnitSlices.$inferSelect;
@@ -22,7 +28,11 @@ export interface TranchePlanInput {
   totalSettledMinor: MinorUnits;
   allocationMode: TrancheAllocationMode;
   explicitInvoiceId?: string;
-  manualSplits?: Array<{ businessUnitId: string; amountMajor: number }>;
+  manualSplits?: Array<{
+    businessUnitId: string;
+    amountMajor?: string | number;
+    amountMinor?: string;
+  }>;
 }
 
 function toDomainSlices(rows: SliceRow[], unitById: Map<string, UnitRow>): DivisionSlice[] {
@@ -36,12 +46,45 @@ function toDomainSlices(rows: SliceRow[], unitById: Map<string, UnitRow>): Divis
   }));
 }
 
+export function resolveMoneyMinor(
+  minorStr: string | undefined,
+  majorVal: string | number | undefined,
+  field: string
+): MinorUnits {
+  if (minorStr !== undefined) {
+    return minorStringToBigInt(minorStr);
+  }
+
+  if (majorVal !== undefined) {
+    return toMinor(majorVal);
+  }
+
+  throw new DomainError(`Missing ${field} amount`, 400, 'MISSING_AMOUNT');
+}
+
+function resolveSplitMinor(split: { amountMajor?: string | number; amountMinor?: string }): MinorUnits {
+  if (split.amountMinor !== undefined) {
+    return minorStringToBigInt(split.amountMinor);
+  }
+
+  if (split.amountMajor !== undefined) {
+    return toMinor(split.amountMajor);
+  }
+
+  throw new DomainError('Manual split requires amountMinor or amountMajor', 400, 'INVALID_MANUAL_SPLIT');
+}
+
 export function buildTranchePlan(input: TranchePlanInput): {
   plans: PlannedInvoiceAllocation[];
   unallocatedMinor: MinorUnits;
 } {
   if (input.explicitInvoiceId) {
-    const invoice = input.targetInvoices[0]!;
+    const invoice = input.targetInvoices[0];
+
+    if (!invoice) {
+      throw new DomainError(`Target invoice not found: ${input.explicitInvoiceId}`, 404, 'INVOICE_NOT_FOUND');
+    }
+
     const domainSlices = toDomainSlices(input.invoiceSlicesMap.get(invoice.id) ?? [], input.unitById);
     const allocation = allocateTranche(
       domainSlices,
@@ -49,16 +92,24 @@ export function buildTranchePlan(input: TranchePlanInput): {
       input.allocationMode,
       input.manualSplits?.map((split) => ({
         businessUnitId: split.businessUnitId,
-        amountMinor: toMinor(split.amountMajor),
+        amountMinor: resolveSplitMinor(split),
       }))
     );
+
     return {
       plans: [{ invoice, allocation }],
       unallocatedMinor: allocation.unallocatedSurplusMinor,
     };
   }
 
-  const fifoMode = input.allocationMode === 'manual' ? 'pro_rata' : input.allocationMode;
+  if (input.allocationMode === 'manual') {
+    throw new DomainError(
+      'Manual allocation requires selecting a specific invoice',
+      400,
+      'MANUAL_REQUIRES_INVOICE'
+    );
+  }
+
   const multi = allocateLumpSumAcrossInvoices(
     input.targetInvoices.map((invoice) => ({
       invoiceId: invoice.id,
@@ -66,15 +117,19 @@ export function buildTranchePlan(input: TranchePlanInput): {
       slices: toDomainSlices(input.invoiceSlicesMap.get(invoice.id) ?? [], input.unitById),
     })),
     input.totalSettledMinor,
-    fifoMode
+    input.allocationMode
   );
 
   const invById = new Map(input.targetInvoices.map((inv) => [inv.id, inv]));
-  return {
-    plans: multi.perInvoice.map((item) => ({
-      invoice: invById.get(item.invoiceId)!,
-      allocation: item.allocation,
-    })),
-    unallocatedMinor: multi.unallocatedCustomerAdvanceMinor,
-  };
+  const plans: PlannedInvoiceAllocation[] = [];
+
+  for (const item of multi.perInvoice) {
+    const invoice = invById.get(item.invoiceId);
+
+    if (invoice) {
+      plans.push({ invoice, allocation: item.allocation });
+    }
+  }
+
+  return { plans, unallocatedMinor: multi.unallocatedCustomerAdvanceMinor };
 }

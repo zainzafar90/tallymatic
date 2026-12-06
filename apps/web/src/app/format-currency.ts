@@ -3,6 +3,7 @@ export function formatCurrency(amount: number, prefix = 'PKR'): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+
   return `${prefix} ${formatted}`;
 }
 

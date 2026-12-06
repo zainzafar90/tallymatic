@@ -1,4 +1,5 @@
 export * from './machine.js';
+export * from './model-checker.js';
 export * from './journal.machine.js';
 export * from './settlement.machine.js';
 export * from './order.machine.js';

@@ -1,16 +1,30 @@
 import { z } from 'zod';
 import {
   ACCOUNTING_BASES,
-  CLAIM_RESOLUTIONS,
+  CUSTOMER_CLAIM_RESOLUTIONS,
   LATE_CLAIM_SURPLUS_MODES,
   PAYMENT_MODES,
   TRANCHE_ALLOCATION_MODES,
   WARRANTY_CAP_POLICIES,
 } from './enums.js';
 
+const MAX_SAFE_JSON_MONEY = 90_000_000_000_000;
+
+const decimalMoneySchema = z.union([
+  z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected non-negative decimal string'),
+  z.number().finite().nonnegative().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
+]);
+
+const positiveMoneySchema = z.union([
+  z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected positive decimal string'),
+  z.number().finite().positive().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
+]);
+
+const minorStringSchema = z.string().regex(/^\d+$/, 'Expected non-negative integer minor units');
+
 export const createCombinedInvoiceSchema = z.object({
   customerId: z.string().min(1),
-  branchId: z.string().default('branch-main'),
+  branchId: z.string().uuid().optional(),
   invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reference: z.string().max(120).optional(),
@@ -24,7 +38,8 @@ export const createCombinedInvoiceSchema = z.object({
         lotId: z.string().optional(),
         serialNumber: z.string().optional(),
         qty: z.number().positive(),
-        unitPriceMajor: z.number().nonnegative(),
+        unitPriceMajor: decimalMoneySchema.optional(),
+        unitPriceMinor: minorStringSchema.optional(),
         discountPct: z.number().min(0).max(100).optional(),
         taxRatePct: z.number().min(0).max(100).default(0),
         customerWarrantyDaysOverride: z.number().int().min(0).optional(),
@@ -37,16 +52,19 @@ export const recordTranchePaymentSchema = z.object({
   customerId: z.string().min(1),
   invoiceId: z.string().optional(),
   paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  amountMajor: z.number().positive(),
-  whtMajor: z.number().nonnegative().default(0),
+  amountMajor: positiveMoneySchema.optional(),
+  amountMinor: minorStringSchema.optional(),
+  whtMajor: decimalMoneySchema.optional(),
+  whtMinor: minorStringSchema.optional(),
   paymentMode: z.enum(PAYMENT_MODES).default('cash'),
-  bankAccountCode: z.string().default('230901'),
+  bankAccountCode: z.string().min(1).optional(),
   allocationMode: z.enum(TRANCHE_ALLOCATION_MODES).default('pro_rata'),
   manualSplits: z
     .array(
       z.object({
         businessUnitId: z.string().min(1),
-        amountMajor: z.number().nonnegative(),
+        amountMajor: decimalMoneySchema.optional(),
+        amountMinor: minorStringSchema.optional(),
       })
     )
     .optional(),
@@ -60,8 +78,9 @@ export const logWarrantyClaimSchema = z.object({
   invoiceLineId: z.string().min(1),
   claimDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   qty: z.number().positive().default(1),
-  resolution: z.enum(CLAIM_RESOLUTIONS),
-  approvedAmountMajor: z.number().nonnegative().optional(),
+  resolution: z.enum(CUSTOMER_CLAIM_RESOLUTIONS),
+  approvedAmountMajor: decimalMoneySchema.optional(),
+  approvedAmountMinor: minorStringSchema.optional(),
   surplusMode: z.enum(LATE_CLAIM_SURPLUS_MODES).default('cross_offset_with_clearing'),
   replacementLotId: z.string().optional(),
   managerOverrideExpired: z.boolean().default(false),
@@ -80,11 +99,12 @@ export const stockAdjustmentSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   productId: z.string().min(1),
   qty: z.number().positive(),
-  unitCostMajor: z.number().nonnegative().optional(),
+  unitCostMajor: decimalMoneySchema.optional(),
+  unitCostMinor: minorStringSchema.optional(),
   lotCode: z.string().optional(),
   shelfExpiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   supplierWarrantyDays: z.number().int().min(0).optional(),
-  offsetAccountCode: z.string().default('510201'),
+  offsetAccountCode: z.string().min(1).optional(),
   reference: z.string().max(120).optional(),
 });
 

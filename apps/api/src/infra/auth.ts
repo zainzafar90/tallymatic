@@ -1,25 +1,78 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
-import { organization, twoFactor } from 'better-auth/plugins';
-import { createPgPool } from '@tallymatic/db';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { twoFactor } from 'better-auth/plugins';
+import {
+  authAccounts,
+  authSessions,
+  authTwoFactors,
+  authVerifications,
+  createDb,
+  users,
+} from '@tallymatic/db';
 
-export function createAuth(databaseUrl: string): { handler: (request: Request) => Promise<Response> } {
-  const pool = createPgPool(databaseUrl);
+export interface AuthSessionResult {
+  user?: { id: string; email?: string };
+  session?: { activeOrganizationId?: string | null };
+}
 
-  return betterAuth({
-    database: pool,
-    secret: process.env.BETTER_AUTH_SECRET ?? 'tallymatic-local-dev-secret-change-in-production-32chars',
-    baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:4001',
+export interface TallymaticAuth {
+  handler: (request: Request) => Promise<Response>;
+  getSession: (headers: Headers) => Promise<AuthSessionResult | null>;
+}
+
+export function createAuth(options: {
+  databaseUrl: string;
+  secret: string;
+  baseUrl: string;
+}): TallymaticAuth {
+  const authDb = createDb(options.databaseUrl);
+  const instance = betterAuth({
+    database: drizzleAdapter(authDb, {
+      provider: 'pg',
+      schema: {
+        user: users,
+        session: authSessions,
+        account: authAccounts,
+        verification: authVerifications,
+        twoFactor: authTwoFactors,
+      },
+    }),
+    secret: options.secret,
+    baseURL: options.baseUrl,
     basePath: '/api/auth',
+    advanced: {
+      database: {
+        generateId: () => randomUUID(),
+      },
+    },
+    session: {
+      additionalFields: {
+        activeOrganizationId: {
+          type: 'string',
+          required: false,
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false,
     },
-    plugins: [
-      organization(),
-      twoFactor({ issuer: 'Tallymatic ERP' }),
-    ],
+    plugins: [twoFactor({ issuer: 'Tallymatic ERP' })],
   });
+
+  return {
+    handler: (request: Request) => instance.handler(request),
+    getSession: async (headers: Headers) => {
+      const result = await instance.api.getSession({ headers });
+
+      if (!result) {
+        return null;
+      }
+
+      return result as AuthSessionResult;
+    },
+  };
 }
 
 export function hashApiKey(rawKey: string): string {

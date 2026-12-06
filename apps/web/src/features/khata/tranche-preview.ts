@@ -1,3 +1,9 @@
+import {
+  allocateLumpSumAcrossInvoices,
+  allocateTranche,
+  type DivisionSlice,
+} from '@tallymatic/accounting-core';
+import { minorStringToBigInt, minorToNumber, toMinor, type MinorUnits } from '@tallymatic/shared';
 import { formatPkr } from '../../app/format-currency';
 import type { CustomerKhataView, InvoiceView, TrancheMode } from './khata.types';
 
@@ -8,76 +14,134 @@ export interface TranchePreviewRow {
   remainingAfter: number;
 }
 
+function toCoreSlices(invoice: InvoiceView): DivisionSlice[] {
+  return invoice.unitSlices
+    .filter((slice) => (slice.remainingMinor ? minorStringToBigInt(slice.remainingMinor) > 0n : slice.remaining > 0))
+    .map((slice) => ({
+      businessUnitId: slice.businessUnitId,
+      businessUnitName: slice.businessUnitName,
+      priorityRank: slice.priorityRank,
+      originalAmountMinor: slice.originalMinor
+        ? minorStringToBigInt(slice.originalMinor)
+        : toMinor(slice.original.toFixed(2)),
+      creditedAmountMinor: slice.creditedMinor
+        ? minorStringToBigInt(slice.creditedMinor)
+        : toMinor(slice.credited.toFixed(2)),
+      paidAmountMinor: slice.paidMinor
+        ? minorStringToBigInt(slice.paidMinor)
+        : toMinor(slice.paid.toFixed(2)),
+      remainingAmountMinor: slice.remainingMinor
+        ? minorStringToBigInt(slice.remainingMinor)
+        : toMinor(slice.remaining.toFixed(2)),
+    }));
+}
+
 export function previewTrancheSplit(
   invoice: InvoiceView,
-  amount: number,
+  amountInput: string | number,
   mode: TrancheMode,
-  manual: Record<string, number>
+  manual: Record<string, string | number>
 ): TranchePreviewRow[] {
-  const open = invoice.unitSlices.filter((slice) => slice.remaining > 0);
-  const totalRem = open.reduce((sum, slice) => sum + slice.remaining, 0);
-  const apply = Math.min(Math.max(0, amount), totalRem);
-  if (apply <= 0 || totalRem <= 0) {
+  const open = toCoreSlices(invoice);
+
+  if (open.length === 0) {
+    return [];
+  }
+
+  let amountMinor: MinorUnits;
+
+  try {
+    amountMinor = toMinor(amountInput);
+  } catch {
+    return [];
+  }
+
+  if (amountMinor <= 0n) {
     return [];
   }
 
   if (mode === 'manual') {
     return open.map((slice) => {
-      const requested = manual[slice.businessUnitId] ?? 0;
+      let requestedMinor: MinorUnits;
+
+      try {
+        requestedMinor = toMinor(manual[slice.businessUnitId] ?? 0);
+      } catch {
+        requestedMinor = 0n;
+      }
+
+      const capped = requestedMinor <= slice.remainingAmountMinor ? requestedMinor : slice.remainingAmountMinor;
+      const after = slice.remainingAmountMinor > capped ? slice.remainingAmountMinor - capped : 0n;
+
       return {
         unitId: slice.businessUnitId,
         unitName: slice.businessUnitName ?? slice.businessUnitId,
-        allocated: Math.min(requested, slice.remaining),
-        remainingAfter: Math.max(0, slice.remaining - requested),
+        allocated: minorToNumber(capped),
+        remainingAfter: minorToNumber(after),
       };
     });
   }
 
-  if (mode === 'priority_waterfall') {
-    const sorted = [...open].sort((a, b) => a.priorityRank - b.priorityRank);
-    let left = apply;
-    return sorted.map((slice) => {
-      const take = Math.min(left, slice.remaining);
-      left = Math.max(0, left - take);
-      return {
-        unitId: slice.businessUnitId,
-        unitName: slice.businessUnitName ?? slice.businessUnitId,
-        allocated: Number(take.toFixed(2)),
-        remainingAfter: Number((slice.remaining - take).toFixed(2)),
-      };
-    });
+  const nameById = new Map(open.map((slice) => [slice.businessUnitId, slice.businessUnitName ?? slice.businessUnitId]));
+  const result = allocateTranche(open, amountMinor, mode);
+
+  return result.allocations.map((alloc) => ({
+    unitId: alloc.businessUnitId,
+    unitName: nameById.get(alloc.businessUnitId) ?? alloc.businessUnitId,
+    allocated: minorToNumber(alloc.allocatedMinor),
+    remainingAfter: minorToNumber(alloc.remainingAfterMinor),
+  }));
+}
+
+export function previewMultiInvoiceTranche(
+  openInvoices: InvoiceView[],
+  amountInput: string | number,
+  mode: Exclude<TrancheMode, 'manual'>
+): TranchePreviewRow[] {
+  let amountMinor: MinorUnits;
+
+  try {
+    amountMinor = toMinor(amountInput);
+  } catch {
+    return [];
   }
 
-  const applyMinor = Math.round(apply * 100);
-  const totalMinor = Math.round(totalRem * 100);
-  const raw = open.map((slice) => {
-    const remMinor = Math.round(slice.remaining * 100);
-    const numerator = applyMinor * remMinor;
-    return {
-      slice,
-      share: Math.floor(numerator / totalMinor),
-      remainder: numerator % totalMinor,
-    };
+  if (amountMinor <= 0n || openInvoices.length === 0) {
+    return [];
+  }
+
+  const nameById = new Map<string, string>();
+  const coreInvoices = openInvoices.map((inv) => {
+    const slices = toCoreSlices(inv);
+
+    for (const slice of slices) {
+      nameById.set(slice.businessUnitId, slice.businessUnitName ?? slice.businessUnitId);
+    }
+
+    return { invoiceId: inv.id, invoiceDate: inv.invoiceDate, slices };
   });
 
-  let leftPennies = applyMinor - raw.reduce((sum, item) => sum + item.share, 0);
-  const ordered = [...raw].sort(
-    (a, b) =>
-      b.remainder - a.remainder ||
-      b.slice.remaining - a.slice.remaining ||
-      a.slice.priorityRank - b.slice.priorityRank
-  );
-  for (const item of ordered) {
-    if (leftPennies <= 0) break;
-    item.share += 1;
-    leftPennies -= 1;
+  const multi = allocateLumpSumAcrossInvoices(coreInvoices, amountMinor, mode);
+  const agg = new Map<string, { allocated: MinorUnits; remaining: MinorUnits }>();
+
+  for (const inv of coreInvoices) {
+    const matched = multi.perInvoice.find((entry) => entry.invoiceId === inv.invoiceId);
+
+    for (const slice of inv.slices) {
+      const alloc = matched?.allocation.allocations.find((item) => item.businessUnitId === slice.businessUnitId);
+      const current = agg.get(slice.businessUnitId) ?? { allocated: 0n, remaining: 0n };
+
+      current.allocated += alloc?.allocatedMinor ?? 0n;
+      current.remaining += alloc ? alloc.remainingAfterMinor : slice.remainingAmountMinor;
+      agg.set(slice.businessUnitId, current);
+    }
   }
 
-  return raw.map((item) => ({
-    unitId: item.slice.businessUnitId,
-    unitName: item.slice.businessUnitName ?? item.slice.businessUnitId,
-    allocated: item.share / 100,
-    remainingAfter: Number((item.slice.remaining - item.share / 100).toFixed(2)),
+  return [...agg.entries()].map(([unitId, totals]) => ({
+    unitId,
+    unitName: nameById.get(unitId) ?? unitId,
+    allocated: minorToNumber(totals.allocated),
+    remainingAfter: minorToNumber(totals.remaining),
   }));
 }
 
@@ -88,5 +152,6 @@ export function buildWhatsAppReminderUrl(customer: CustomerKhataView, orgName: s
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://khata.tallymatic.app';
   const message = `Assalam-o-Alaikum ${customer.businessName},\nYour current Khata balance with ${orgName} is ${formatPkr(customer.openReceivable)}.\n${breakdown}\nLive Khata Statement: ${origin}/khata/${customer.liveKhataToken}`;
   const phoneDigits = customer.phone.replace(/[^\d]/g, '');
+
   return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
 }

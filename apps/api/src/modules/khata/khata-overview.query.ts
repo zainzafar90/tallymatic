@@ -19,6 +19,8 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { NotFoundError } from '../../infra/errors.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 export async function getKhataOverview(
@@ -43,9 +45,24 @@ export async function getKhataOverview(
     const jLineRows = await tx.select().from(journalLines);
 
     const org = orgRows[0];
-    if (!org) throw new Error(`Organization not found: ${organizationId}`);
+
+    if (!org) {
+      throw new NotFoundError(`Organization not found: ${organizationId}`);
+    }
 
     const codeByAccountId = new Map(acctRows.map((a) => [a.id, a.code]));
+    const customerAdvanceByPartyId = new Map<string, bigint>();
+
+    for (const line of jLineRows) {
+      const code = codeByAccountId.get(line.accountId);
+
+      if (code === NOMINAL_CODES.CUSTOMER_ADVANCE && line.partyType === 'customer' && line.partyId) {
+        customerAdvanceByPartyId.set(
+          line.partyId,
+          (customerAdvanceByPartyId.get(line.partyId) ?? 0n) + line.creditBaseMinor - line.debitBaseMinor
+        );
+      }
+    }
 
     const unitSummaries = unitRows.map((unit) => {
       const unitSlices = sliceRows.filter((s) => s.businessUnitId === unit.id);
@@ -64,11 +81,21 @@ export async function getKhataOverview(
 
       let revenueMinor = 0n;
       let cogsMinor = 0n;
+
       for (const line of jLineRows) {
-        if (line.businessUnitId !== unit.id) continue;
+        if (line.businessUnitId !== unit.id) {
+          continue;
+        }
+
         const code = codeByAccountId.get(line.accountId) ?? '';
-        if (code.startsWith('41')) revenueMinor += line.creditBaseMinor - line.debitBaseMinor;
-        if (code.startsWith('51')) cogsMinor += line.debitBaseMinor - line.creditBaseMinor;
+
+        if (code.startsWith('41')) {
+          revenueMinor += line.creditBaseMinor - line.debitBaseMinor;
+        }
+
+        if (code.startsWith('51')) {
+          cogsMinor += line.debitBaseMinor - line.creditBaseMinor;
+        }
       }
 
       return {
@@ -99,6 +126,7 @@ export async function getKhataOverview(
       clearings: clearingRows,
       products: productRows,
       lots: lotRows,
+      customerAdvanceByPartyId,
     });
 
     let atRiskLots = 0;
@@ -107,9 +135,11 @@ export async function getKhataOverview(
         .filter((lot) => lot.productId === product.id && Number(lot.qtyRemainingBase) > 0)
         .map((lot) => {
           const clock = classifyShelfDeadline(todayIso, lot.supplierWarrantyUntil ?? lot.shelfExpiryDate);
+
           if (clock.severity === 'expired' || clock.severity === 'critical_7d' || clock.severity === 'warning_15d') {
             atRiskLots += 1;
           }
+
           return {
             id: lot.id,
             lotCode: lot.lotCode,

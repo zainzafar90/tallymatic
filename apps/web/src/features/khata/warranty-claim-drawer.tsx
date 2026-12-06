@@ -32,27 +32,32 @@ export function WarrantyClaimDrawer({
   const [lineId, setLineId] = useState<string>(firstLine?.id ?? '');
   const [resolution, setResolution] = useState<ClaimResolutionKind>('invoice_credit');
   const [surplusMode, setSurplusMode] = useState<ClaimSurplusMode>('cross_offset_with_clearing');
-  const [amountInput, setAmountInput] = useState<string>(String(firstLine?.unitPrice ?? 4000));
+  const [amountInput, setAmountInput] = useState<string>(firstLine ? firstLine.unitPrice.toFixed(2) : '');
   const [reason, setReason] = useState<string>('Touch dead / defective display panel under warranty');
   const [isOverrideExpired, setIsOverrideExpired] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
 
   const targetInvoice = invoices.find((inv) => inv.id === invoiceId) ?? firstInvoice;
   const targetLine = targetInvoice?.lines.find((line) => line.id === lineId) ?? targetInvoice?.lines[0];
 
   function handleTargetChange(compoundKey: string) {
     const [nextInvId, nextLineId] = compoundKey.split('::');
-    setInvoiceId(nextInvId ?? '');
-    setLineId(nextLineId ?? '');
     const inv = invoices.find((item) => item.id === nextInvId);
     const line = inv?.lines.find((item) => item.id === nextLineId);
+
+    setInvoiceId(nextInvId ?? '');
+    setLineId(nextLineId ?? '');
+    setIdempotencyKey(crypto.randomUUID());
+
     if (line) {
-      setAmountInput(String(line.unitPrice));
+      setAmountInput(line.unitPrice.toFixed(2));
     }
   }
 
   function handleResolutionChange(value: string) {
     if (value === 'direct_swap' || value === 'invoice_credit' || value === 'partial_allowance') {
       setResolution(value);
+      setIdempotencyKey(crypto.randomUUID());
     }
   }
 
@@ -63,6 +68,7 @@ export function WarrantyClaimDrawer({
       value === 'cash_refund'
     ) {
       setSurplusMode(value);
+      setIdempotencyKey(crypto.randomUUID());
     }
   }
 
@@ -70,6 +76,7 @@ export function WarrantyClaimDrawer({
     if (!targetInvoice || !targetLine) {
       return;
     }
+
     onSubmit({
       customerId,
       invoiceId: targetInvoice.id,
@@ -77,10 +84,11 @@ export function WarrantyClaimDrawer({
       claimDate: today,
       qty: 1,
       resolution,
-      approvedAmountMajor: resolution === 'direct_swap' ? undefined : parseFloat(amountInput) || 0,
+      approvedAmountMajor: resolution === 'direct_swap' ? undefined : amountInput.trim(),
       surplusMode,
       managerOverrideExpired: isOverrideExpired,
       reason,
+      idempotencyKey,
     });
   }
 
@@ -132,7 +140,10 @@ export function WarrantyClaimDrawer({
               type="number"
               isMono
               value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
+              onChange={(e) => {
+                setAmountInput(e.target.value);
+                setIdempotencyKey(crypto.randomUUID());
+              }}
             />
             <Select
               label="Late Over-Credit Rule"

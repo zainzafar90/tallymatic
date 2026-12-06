@@ -18,19 +18,19 @@ export function createSalesRoutes(db: TallymaticDb) {
       responses: {
         201: { description: 'Posted combined multi-division invoice with FIFO COGS & warranty stamps' },
         400: { description: 'Validation error' },
+        409: { description: 'Idempotency or state conflict' },
       },
     }),
     async (c) => {
-      try {
-        const body = c.req.valid('json');
-        const { invoice } = await createCombinedInvoice(db, {
-          ...body,
-          organizationId: c.get('organizationId'),
-        });
-        return c.json({ ok: true, invoiceNumber: invoice.invoiceNumber, invoiceId: invoice.id }, 201);
-      } catch (err) {
-        return c.json({ ok: false, error: err instanceof Error ? err.message : 'Failed to create invoice' }, 400);
-      }
+      const body = c.req.valid('json');
+      const { invoice, replayed } = await createCombinedInvoice(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, invoiceNumber: invoice.invoiceNumber, invoiceId: invoice.id, replayed }, 201);
     }
   );
 

@@ -30,26 +30,40 @@ export interface OrderGuardContext {
 }
 
 function validateThreeWayLines(ctx: OrderGuardContext): string | null {
-  if (ctx.lines.length === 0) return 'order must have at least one line';
+  if (ctx.lines.length === 0) {
+return 'order must have at least one line';
+}
+
   for (const line of ctx.lines) {
     if (line.qtyOrdered <= 0 || line.qtyReceived < 0 || line.qtyBilled < 0) {
       return `line ${line.lineNo} has invalid negative or zero quantities`;
     }
+
     if (!ctx.allowOverbilling && line.qtyBilled > line.qtyOrdered) {
       return `line ${line.lineNo} overbilled (${line.qtyBilled} > ${line.qtyOrdered}) without explicit approval`;
     }
   }
+
   return null;
 }
 
 export function deriveThreeWayOrderStatus(ctx: OrderGuardContext): 'approved' | 'partially_fulfilled' | 'fulfilled' {
   const err = validateThreeWayLines(ctx);
-  if (err) throw new Error(err);
+
+  if (err) {
+throw new Error(err);
+}
+
   const allFulfilled = ctx.lines.every(
     (line) => line.qtyReceived >= line.qtyOrdered && line.qtyBilled >= line.qtyOrdered
   );
-  if (allFulfilled) return 'fulfilled';
+
+  if (allFulfilled) {
+return 'fulfilled';
+}
+
   const anyProgress = ctx.lines.some((line) => line.qtyReceived > 0 || line.qtyBilled > 0);
+
   return anyProgress ? 'partially_fulfilled' : 'approved';
 }
 
@@ -74,7 +88,11 @@ export const orderMachine: StateMachineDef<OrderDocStatus, OrderDocEvent, OrderG
         to: 'partially_fulfilled',
         guard: (ctx) => {
           const err = validateThreeWayLines(ctx);
-          if (err) return err;
+
+          if (err) {
+return err;
+}
+
           return deriveThreeWayOrderStatus(ctx) === 'partially_fulfilled'
             ? true
             : 'order lines do not show partial 3-way progress';
@@ -84,7 +102,11 @@ export const orderMachine: StateMachineDef<OrderDocStatus, OrderDocEvent, OrderG
         to: 'fulfilled',
         guard: (ctx) => {
           const err = validateThreeWayLines(ctx);
-          if (err) return err;
+
+          if (err) {
+return err;
+}
+
           return deriveThreeWayOrderStatus(ctx) === 'fulfilled'
             ? true
             : 'all lines must be fully received and billed before closing order';
@@ -103,7 +125,11 @@ export const orderMachine: StateMachineDef<OrderDocStatus, OrderDocEvent, OrderG
         to: 'partially_fulfilled',
         guard: (ctx) => {
           const err = validateThreeWayLines(ctx);
-          if (err) return err;
+
+          if (err) {
+return err;
+}
+
           return deriveThreeWayOrderStatus(ctx) === 'partially_fulfilled'
             ? true
             : 'order is already fully fulfilled; emit COMPLETE instead';
@@ -113,7 +139,11 @@ export const orderMachine: StateMachineDef<OrderDocStatus, OrderDocEvent, OrderG
         to: 'fulfilled',
         guard: (ctx) => {
           const err = validateThreeWayLines(ctx);
-          if (err) return err;
+
+          if (err) {
+return err;
+}
+
           return deriveThreeWayOrderStatus(ctx) === 'fulfilled'
             ? true
             : 'remaining ordered quantity still open';

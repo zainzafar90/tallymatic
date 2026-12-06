@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc } from 'drizzle-orm';
 import {
   computeProfitAndLoss,
   computeTrialBalance,
@@ -22,20 +22,7 @@ import {
   type JournalStatus,
   type VoucherType,
 } from '@tallymatic/shared';
-
-export async function getTrialBalanceFromPg(db: TallymaticDb, organizationId: string) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const acctRows = await tx.select().from(accounts);
-    const entryRows = await tx.select().from(journalEntries);
-    const lineRows = await tx.select().from(journalLines);
-    return computeTrialBalance(
-      assembleEntries(entryRows, lineRows, new Map(acctRows.map((a) => [a.id, a.code]))),
-      new Map<string, LedgerAccount>(
-        acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
-      )
-    );
-  });
-}
+import { buildCashSettlementLinksTx } from './cash-basis-links.js';
 
 function assembleEntries(
   entryRows: Array<typeof journalEntries.$inferSelect>,
@@ -43,8 +30,10 @@ function assembleEntries(
   codeByAccountId: Map<string, string>
 ): JournalEntryRecord[] {
   const linesByEntry = new Map<string, Array<typeof journalLines.$inferSelect>>();
+
   for (const line of lineRows) {
     const list = linesByEntry.get(line.journalEntryId) ?? [];
+
     list.push(line);
     linesByEntry.set(line.journalEntryId, list);
   }
@@ -69,19 +58,55 @@ function assembleEntries(
   }));
 }
 
+export async function getTrialBalanceFromPg(
+  db: TallymaticDb,
+  organizationId: string,
+  options?: { basis?: AccountingBasis; businessUnitId?: string; fromDate?: string; toDate?: string }
+) {
+  return withTenantTx(db, organizationId, async (tx) => {
+    const acctRows = await tx.select().from(accounts);
+    const entryRows = await tx.select().from(journalEntries);
+    const lineRows = await tx.select().from(journalLines);
+    const cashSettlements =
+      options?.basis === 'cash'
+        ? await buildCashSettlementLinksTx(tx, { fromDate: options.fromDate, toDate: options.toDate })
+        : undefined;
+
+    return computeTrialBalance(
+      assembleEntries(entryRows, lineRows, new Map(acctRows.map((a) => [a.id, a.code]))),
+      new Map<string, LedgerAccount>(
+        acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
+      ),
+      {
+        basis: options?.basis,
+        businessUnitId: options?.businessUnitId,
+        fromDate: options?.fromDate,
+        toDate: options?.toDate,
+        cashSettlements,
+      }
+    );
+  });
+}
+
 export async function getAccountingStatements(
   db: TallymaticDb,
   organizationId: string,
   basis: AccountingBasis = 'accrual',
-  businessUnitId?: string
+  businessUnitId?: string,
+  dateRange?: { fromDate?: string; toDate?: string }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const acctRows = await tx.select().from(accounts);
     const entryRows = await tx.select().from(journalEntries).orderBy(desc(journalEntries.createdAt));
     const lineRows = await tx.select().from(journalLines);
     const unitRows = await tx.select().from(businessUnits);
-    const clearingRows = await tx.select().from(interUnitClearingEntries).orderBy(desc(interUnitClearingEntries.createdAt));
+    const clearingRows = await tx
+      .select()
+      .from(interUnitClearingEntries)
+      .orderBy(desc(interUnitClearingEntries.createdAt));
     const auditRows = await tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(40);
+    const cashSettlements =
+      basis === 'cash' ? await buildCashSettlementLinksTx(tx, dateRange) : undefined;
 
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
     const nameByCode = new Map(acctRows.map((a) => [a.code, a.name]));
@@ -91,26 +116,45 @@ export async function getAccountingStatements(
     );
 
     const entries = assembleEntries(entryRows, lineRows, codeById);
-    const tb = computeTrialBalance(entries, accountMap, { basis, businessUnitId });
-    const pnl = computeProfitAndLoss(entries, accountMap, { basis, businessUnitId });
+    const filterOpts = {
+      basis,
+      businessUnitId,
+      fromDate: dateRange?.fromDate,
+      toDate: dateRange?.toDate,
+      cashSettlements,
+    };
+    const tb = computeTrialBalance(entries, accountMap, filterOpts);
+    const pnl = computeProfitAndLoss(entries, accountMap, filterOpts);
 
-    const nominalRows = entries.flatMap((entry) =>
-      entry.lines
-        .filter((line) => !businessUnitId || line.businessUnitId === businessUnitId)
-        .map((line) => ({
-          entryId: entry.id,
-          voucherType: entry.voucherType,
-          voucherNo: entry.voucherNo,
-          date: entry.entryDate,
-          reference: entry.reference ?? '',
-          accountCode: line.accountCode,
-          accountName: nameByCode.get(line.accountCode) ?? line.accountCode,
-          businessUnitName: line.businessUnitId ? (unitNameById.get(line.businessUnitId) ?? 'Shared') : 'Shared',
-          description: line.description ?? entry.memo ?? '',
-          debit: minorToNumber(line.debitBaseMinor),
-          credit: minorToNumber(line.creditBaseMinor),
-        }))
-    );
+    const nominalRows = entries
+      .filter((entry) => {
+        if (dateRange?.fromDate && entry.entryDate < dateRange.fromDate) {
+          return false;
+        }
+
+        if (dateRange?.toDate && entry.entryDate > dateRange.toDate) {
+          return false;
+        }
+
+        return true;
+      })
+      .flatMap((entry) =>
+        entry.lines
+          .filter((line) => !businessUnitId || line.businessUnitId === businessUnitId)
+          .map((line) => ({
+            entryId: entry.id,
+            voucherType: entry.voucherType,
+            voucherNo: entry.voucherNo,
+            date: entry.entryDate,
+            reference: entry.reference ?? '',
+            accountCode: line.accountCode,
+            accountName: nameByCode.get(line.accountCode) ?? line.accountCode,
+            businessUnitName: line.businessUnitId ? (unitNameById.get(line.businessUnitId) ?? 'Shared') : 'Shared',
+            description: line.description ?? entry.memo ?? '',
+            debit: minorToNumber(line.debitBaseMinor),
+            credit: minorToNumber(line.creditBaseMinor),
+          }))
+      );
 
     return {
       basis,
@@ -160,7 +204,7 @@ export async function getAccountingStatements(
       auditEvents: auditRows.map((row) => ({
         id: row.id,
         timestamp: row.createdAt.toISOString(),
-        actor: 'System / Counter',
+        actor: row.actorId ?? 'System',
         eventType: row.eventType,
         entity: row.entityType,
         summary: JSON.stringify(row.diffJson ?? {}),

@@ -1,17 +1,29 @@
 import type { MinorUnits } from '@tallymatic/shared';
+import { AccountingValidationError } from './errors.js';
+
+const QTY_SCALE = 10000n;
+
+function toScaledQty(qty: number): bigint {
+  return BigInt(Math.round(qty * Number(QTY_SCALE)));
+}
+
+function exactLayerCost(qty: number, unitTotalMinor: MinorUnits): MinorUnits {
+  return (toScaledQty(qty) * unitTotalMinor + QTY_SCALE / 2n) / QTY_SCALE;
+}
 
 export interface CostLayer {
   id: string;
   productId: string;
   warehouseId: string;
   lotId?: string;
-  layerDate: string; // YYYY-MM-DD
+  layerDate: string;
   shelfExpiryDate?: string | null;
   supplierWarrantyUntil?: string | null;
   qtyIn: number;
   qtyRemaining: number;
   unitCostMinor: MinorUnits;
   landedCostPerUnitMinor: MinorUnits;
+  remainingCostMinor?: MinorUnits;
 }
 
 export interface LayerConsumptionSplit {
@@ -35,41 +47,69 @@ export function consumeCostLayers(
   pinnedLotId?: string
 ): ConsumeCostLayersResult {
   if (qtyToConsume <= 0) {
-    throw new Error('Quantity to consume must be positive');
+    throw new AccountingValidationError('Quantity to consume must be positive', 'INVALID_QTY');
   }
 
-  const cloned = layers.map((l) => ({ ...l }));
+  const cloned = layers.map((layer) => ({ ...layer }));
   const eligible = cloned.filter(
-    (l) => l.qtyRemaining > 0 && (!pinnedLotId || l.lotId === pinnedLotId)
+    (layer) => layer.qtyRemaining > 0 && (!pinnedLotId || layer.lotId === pinnedLotId)
   );
 
   eligible.sort((a, b) => {
     if (method === 'fefo') {
       const expA = a.shelfExpiryDate ?? a.supplierWarrantyUntil ?? '9999-12-31';
       const expB = b.shelfExpiryDate ?? b.supplierWarrantyUntil ?? '9999-12-31';
-      if (expA !== expB) return expA.localeCompare(expB);
+
+      if (expA !== expB) {
+        return expA.localeCompare(expB);
+      }
     }
-    if (a.layerDate !== b.layerDate) return a.layerDate.localeCompare(b.layerDate);
+
+    if (a.layerDate !== b.layerDate) {
+      return a.layerDate.localeCompare(b.layerDate);
+    }
+
     return a.id.localeCompare(b.id);
   });
 
-  const available = eligible.reduce((sum, l) => sum + l.qtyRemaining, 0);
-  if (available < qtyToConsume) {
-    throw new Error(`Insufficient stock in cost layers: requested ${qtyToConsume}, available ${available}`);
+  const requestedScaled = toScaledQty(qtyToConsume);
+  const availableScaled = eligible.reduce((sum, layer) => sum + toScaledQty(layer.qtyRemaining), 0n);
+
+  if (availableScaled < requestedScaled) {
+    const available = Number(availableScaled) / Number(QTY_SCALE);
+
+    throw new AccountingValidationError(
+      `Insufficient stock in cost layers: requested ${qtyToConsume}, available ${available}`,
+      'INSUFFICIENT_STOCK'
+    );
   }
 
-  let left = qtyToConsume;
+  let leftScaled = requestedScaled;
   const splits: LayerConsumptionSplit[] = [];
   let totalCostMinor = 0n;
 
   for (const layer of eligible) {
-    if (left <= 0) break;
-    const take = Math.min(left, layer.qtyRemaining);
-    const unitTotal = layer.unitCostMinor + layer.landedCostPerUnitMinor;
-    const cost = BigInt(Math.round(take * Number(unitTotal)));
+    if (leftScaled <= 0n) {
+      break;
+    }
 
-    layer.qtyRemaining -= take;
-    left -= take;
+    const remScaled = toScaledQty(layer.qtyRemaining);
+    const takeScaled = leftScaled < remScaled ? leftScaled : remScaled;
+    const unitTotal = layer.unitCostMinor + layer.landedCostPerUnitMinor;
+    const carryingBefore = layer.remainingCostMinor ?? exactLayerCost(layer.qtyRemaining, unitTotal);
+
+    /* Final take drains exact carrying value */
+    const cost =
+      takeScaled === remScaled
+        ? carryingBefore
+        : (carryingBefore * takeScaled) / remScaled;
+
+    const nextRemScaled = remScaled - takeScaled;
+    const take = Number(takeScaled) / Number(QTY_SCALE);
+
+    layer.qtyRemaining = Number(nextRemScaled) / Number(QTY_SCALE);
+    layer.remainingCostMinor = carryingBefore - cost;
+    leftScaled -= takeScaled;
     totalCostMinor += cost;
 
     splits.push({
@@ -81,11 +121,7 @@ export function consumeCostLayers(
     });
   }
 
-  return {
-    splits,
-    totalCostMinor,
-    updatedLayers: cloned,
-  };
+  return { splits, totalCostMinor, updatedLayers: cloned };
 }
 
 export interface LandedCostResult {
@@ -105,33 +141,49 @@ export function applyLandedCostAllocation(
   totalChargesMinor: MinorUnits,
   method: 'by_value' | 'by_qty' = 'by_value'
 ): LandedCostResult {
-  if (totalChargesMinor <= 0n) throw new Error('Landed cost charges must be positive');
-  if (targetLayers.length === 0) throw new Error('At least one target cost layer is required');
+  if (totalChargesMinor <= 0n) {
+    throw new AccountingValidationError('Landed cost charges must be positive', 'INVALID_LANDED_COST');
+  }
 
-  const weights = targetLayers.map((l) =>
+  if (targetLayers.length === 0) {
+    throw new AccountingValidationError('At least one target cost layer is required', 'MISSING_LAYERS');
+  }
+
+  const weights = targetLayers.map((layer) =>
     method === 'by_value'
-      ? BigInt(Math.round(l.qtyIn * Number(l.unitCostMinor)))
-      : BigInt(Math.round(l.qtyIn * 1000))
+      ? exactLayerCost(layer.qtyIn, layer.unitCostMinor)
+      : toScaledQty(layer.qtyIn)
   );
-  const totalWeight = weights.reduce((s, w) => s + w, 0n);
-  if (totalWeight <= 0n) throw new Error('Total weight for landed cost allocation must be positive');
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0n);
 
-  const raw = targetLayers.map((layer, i) => {
-    const w = weights[i]!;
-    const num = totalChargesMinor * w;
-    return {
-      layer,
-      share: num / totalWeight,
-      rem: num % totalWeight,
-    };
+  if (totalWeight <= 0n) {
+    throw new AccountingValidationError('Total weight for landed cost allocation must be positive', 'INVALID_WEIGHT');
+  }
+
+  const raw = targetLayers.map((layer, index) => {
+    const weight = weights[index] ?? 0n;
+    const numerator = totalChargesMinor * weight;
+
+    return { layer, share: numerator / totalWeight, rem: numerator % totalWeight };
   });
 
-  let distributed = raw.reduce((s, r) => s + r.share, 0n);
+  let distributed = raw.reduce((sum, row) => sum + row.share, 0n);
   let pennies = totalChargesMinor - distributed;
-  raw.sort((a, b) => (b.rem !== a.rem ? (b.rem > a.rem ? 1 : -1) : a.layer.id.localeCompare(b.layer.id)));
-  for (const r of raw) {
-    if (pennies <= 0n) break;
-    r.share += 1n;
+
+  raw.sort((a, b) => {
+    if (b.rem !== a.rem) {
+      return b.rem > a.rem ? 1 : -1;
+    }
+
+    return a.layer.id.localeCompare(b.layer.id);
+  });
+
+  for (const row of raw) {
+    if (pennies <= 0n) {
+      break;
+    }
+
+    row.share += 1n;
     pennies -= 1n;
     distributed += 1n;
   }
@@ -140,10 +192,11 @@ export function applyLandedCostAllocation(
   let totalCogsCatchupMinor = 0n;
 
   const allocations = raw.map(({ layer, share }) => {
-    const qtyInBig = BigInt(Math.max(1, Math.round(layer.qtyIn)));
-    const qtyRemBig = BigInt(Math.max(0, Math.round(layer.qtyRemaining)));
-    const addedPerUnitMinor = share / qtyInBig;
-    const inventoryCapitalizedMinor = (share * qtyRemBig) / qtyInBig;
+    const qtyInScaled = toScaledQty(layer.qtyIn);
+    const qtyRemScaled = toScaledQty(layer.qtyRemaining);
+    const safeIn = qtyInScaled > 0n ? qtyInScaled : QTY_SCALE;
+    const addedPerUnitMinor = (share * QTY_SCALE) / safeIn;
+    const inventoryCapitalizedMinor = (share * qtyRemScaled) / safeIn;
     const cogsCatchupMinor = share - inventoryCapitalizedMinor;
 
     totalCapitalizedMinor += inventoryCapitalizedMinor;
@@ -158,9 +211,5 @@ export function applyLandedCostAllocation(
     };
   });
 
-  return {
-    allocations,
-    totalCapitalizedMinor,
-    totalCogsCatchupMinor,
-  };
+  return { allocations, totalCapitalizedMinor, totalCogsCatchupMinor };
 }

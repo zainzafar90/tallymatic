@@ -41,6 +41,10 @@ export interface UnitSliceView {
   credited: number;
   paid: number;
   remaining: number;
+  originalMinor?: string;
+  creditedMinor?: string;
+  paidMinor?: string;
+  remainingMinor?: string;
 }
 
 export interface InvoiceView {

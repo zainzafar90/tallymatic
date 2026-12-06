@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: tallymatic-pg-prod
     restart: unless-stopped
     environment:
@@ -49,8 +49,12 @@ services:
       PORT: 4001
       # App connects as non-superuser `tallymatic_app` so PostgreSQL RLS is strictly enforced
       DATABASE_URL: postgresql://tallymatic_app:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tallymatic_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
+      ALLOW_DEV_SESSION_FALLBACK: "false"
+      SEED_DEMO_SHOP: "false"
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_BUCKET: ${R2_BUCKET:-tallymatic-backups}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
@@ -62,7 +66,7 @@ services:
 
   # Automated encrypted PostgreSQL -> Cloudflare R2 backup sidecar (runs every 6 hours + daily retention)
   r2-backup:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: tallymatic-r2-backup
     restart: unless-stopped
     depends_on:

@@ -86,7 +86,7 @@ export const salesInvoices = pgTable(
   },
   (t) => [
     index('idx_si_org_cust_date').on(t.organizationId, t.customerId, t.invoiceDate),
-    uniqueIndex('uq_si_org_num').on(t.organizationId, t.docType, t.invoiceNumber),
+    uniqueIndex('uq_si_org_num').on(t.organizationId, t.branchId, t.docType, t.invoiceNumber),
   ]
 );
 
@@ -157,5 +157,5 @@ export const salesReceipts = pgTable(
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('uq_sr_org_voucher').on(t.organizationId, t.docType, t.voucherNo)]
+  (t) => [uniqueIndex('uq_sr_org_voucher').on(t.organizationId, t.branchId, t.docType, t.voucherNo)]
 );

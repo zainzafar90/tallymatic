@@ -78,11 +78,11 @@ describe('Ledger Core — Codex Live Octal 17-Event Reconciliation & Invariants'
     expect(minorToDecimalString(tb.totalClosingCreditMinor)).toBe('365.40');
 
     const byCode = new Map(tb.rows.map((r) => [r.accountCode, r]));
-    expect(minorToDecimalString(byCode.get('230101')!.netDebitMinor)).toBe('160.00'); // Stock
-    expect(minorToDecimalString(byCode.get('120101')!.netCreditMinor)).toBe('10.58'); // Trade Creditors
-    expect(minorToDecimalString(byCode.get('230902')!.netCreditMinor)).toBe('12.00'); // Current account 1
-    expect(minorToDecimalString(byCode.get('230201')!.netCreditMinor)).toBe('10.00'); // Debtors advance residual
-    expect(minorToDecimalString(byCode.get('120401')!.netCreditMinor)).toBe('1.32');  // WHT Deductions
+    expect(minorToDecimalString(byCode.get('230101')?.netDebitMinor ?? 0n)).toBe('160.00');
+    expect(minorToDecimalString(byCode.get('120101')?.netCreditMinor ?? 0n)).toBe('10.58');
+    expect(minorToDecimalString(byCode.get('230902')?.netCreditMinor ?? 0n)).toBe('12.00');
+    expect(minorToDecimalString(byCode.get('230201')?.netCreditMinor ?? 0n)).toBe('10.00');
+    expect(minorToDecimalString(byCode.get('120401')?.netCreditMinor ?? 0n)).toBe('1.32');
 
     const accrualPnl = computeProfitAndLoss(entries, ACCOUNTS, { basis: 'accrual' });
     const cashPnl = computeProfitAndLoss(entries, ACCOUNTS, { basis: 'cash' });
@@ -151,7 +151,7 @@ describe('Ledger Core — Codex Live Octal 17-Event Reconciliation & Invariants'
     const q3 = calculateDocumentLine({ qty: 1, unitPriceMinor: toMinor('100.00'), itemDiscountBps: 700, customerDiscountBps: 300, taxRateBps: 1800 });
     expect(minorToDecimalString(q3.netTotalMinor)).toBe('114.46');
 
-    // AUDIT-SI-01: 2 x 100 - 10% (20) + 18% GST (32.40) = 212.40
+    /* AUDIT-SI-01: 2x100 - 10% + 18% GST */
     const si = calculateDocumentLine({
       qty: 2,
       unitPriceMinor: toMinor('100.00'),
@@ -163,9 +163,9 @@ describe('Ledger Core — Codex Live Octal 17-Event Reconciliation & Invariants'
       commissionTaxBasis: 'ex_tax',
     });
     expect(minorToDecimalString(si.netTotalMinor)).toBe('212.40');
-    expect(minorToDecimalString(si.commissionMinor)).toBe('5.40'); // 3% of 180 ex-tax!
+    expect(minorToDecimalString(si.commissionMinor)).toBe('5.40');
 
-    // Negative quantity MUST throw (fixes Octal's `--2` inverted-sign bug)
+    /* Negative quantity must throw */
     expect(() =>
       calculateDocumentLine({
         qty: -2,

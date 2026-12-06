@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocale } from '../../app/locale-context';
+import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchKhataOverview,
   postCombinedInvoice,
@@ -6,13 +8,9 @@ import {
   postWarrantyClaim,
 } from './khata.api';
 
-export const khataQueryKeys = {
-  overview: ['khata'] as const,
-};
-
 export function useKhataOverview() {
   return useQuery({
-    queryKey: khataQueryKeys.overview,
+    queryKey: queryKeys.khata,
     queryFn: fetchKhataOverview,
   });
 }
@@ -24,18 +22,13 @@ interface MutationCallbacks {
 
 export function useKhataMutations({ onSuccessMessage, onErrorMessage }: MutationCallbacks) {
   const queryClient = useQueryClient();
-
-  function invalidateLedgerQueries() {
-    queryClient.invalidateQueries({ queryKey: ['khata'] });
-    queryClient.invalidateQueries({ queryKey: ['accounting'] });
-    queryClient.invalidateQueries({ queryKey: ['shelf-warranty'] });
-  }
+  const { t } = useLocale();
 
   const trancheMutation = useMutation({
     mutationFn: postTranchePayment,
     onSuccess: (res) => {
-      onSuccessMessage(`Posted tranche receipt ${res.voucherNo} and updated division balances & GL.`);
-      invalidateLedgerQueries();
+      onSuccessMessage(`${t.toastTranchePosted}: ${res.voucherNo}`);
+      invalidateLedgerQueries(queryClient);
     },
     onError: (err: Error) => onErrorMessage(err.message),
   });
@@ -43,8 +36,8 @@ export function useKhataMutations({ onSuccessMessage, onErrorMessage }: Mutation
   const saleMutation = useMutation({
     mutationFn: postCombinedInvoice,
     onSuccess: (res) => {
-      onSuccessMessage(`Posted combined invoice ${res.invoiceNumber} across business units & FIFO stock.`);
-      invalidateLedgerQueries();
+      onSuccessMessage(`${t.toastInvoicePosted}: ${res.invoiceNumber}`);
+      invalidateLedgerQueries(queryClient);
     },
     onError: (err: Error) => onErrorMessage(err.message),
   });
@@ -52,8 +45,8 @@ export function useKhataMutations({ onSuccessMessage, onErrorMessage }: Mutation
   const claimMutation = useMutation({
     mutationFn: postWarrantyClaim,
     onSuccess: (res) => {
-      onSuccessMessage(`Logged claim ${res.claimNumber} (${res.eligibilityStatus}). Quarantine stock & ledger updated.`);
-      invalidateLedgerQueries();
+      onSuccessMessage(`${t.toastClaimLogged}: ${res.claimNumber}`);
+      invalidateLedgerQueries(queryClient);
     },
     onError: (err: Error) => onErrorMessage(err.message),
   });

@@ -1,5 +1,12 @@
 import type { AccountCategory, AccountingBasis, MinorUnits, VoucherType } from '@tallymatic/shared';
+import {
+  addAccountTotals,
+  applySettledCashLines,
+  type CashBasisSettlementLink,
+} from './cash-basis-scaler.js';
 import type { JournalEntryRecord, LedgerAccount } from './journal.js';
+
+export type { CashBasisSettlementLink, UnitCashSettlementRatio } from './cash-basis-scaler.js';
 
 const CASH_BASIS_VOUCHER_TYPES = new Set<VoucherType>(['EP', 'ER', 'SR', 'VP', 'RSR', 'TRI', 'TRO']);
 
@@ -28,6 +35,7 @@ export interface StatementFilterOptions {
   fromDate?: string;
   toDate?: string;
   businessUnitId?: string;
+  cashSettlements?: CashBasisSettlementLink[];
 }
 
 export function computeTrialBalance(
@@ -37,14 +45,27 @@ export function computeTrialBalance(
 ): TrialBalanceReport {
   const basis = options?.basis ?? 'accrual';
   const totals = new Map<string, { dr: MinorUnits; cr: MinorUnits }>();
+  const settlementMap = new Map(
+    (options?.cashSettlements ?? []).map((item) => [item.journalEntryId, item])
+  );
 
   for (const entry of entries) {
     if (entry.status !== 'posted' && entry.status !== 'reversed') {
       continue;
     }
+
+    const settlement = basis === 'cash' ? settlementMap.get(entry.id) : undefined;
+
+    if (settlement && settlement.totalMinor > 0n && settlement.settledMinor > 0n) {
+      /* Cash-basis settlements are already scoped to receipt dates in range */
+      applySettledCashLines(entry.lines, settlement, totals, options?.businessUnitId);
+      continue;
+    }
+
     if (options?.fromDate && entry.entryDate < options.fromDate) {
       continue;
     }
+
     if (options?.toDate && entry.entryDate > options.toDate) {
       continue;
     }
@@ -53,13 +74,10 @@ export function computeTrialBalance(
       if (options?.businessUnitId && line.businessUnitId !== options.businessUnitId) {
         continue;
       }
-      if (basis === 'cash' && !line.cashSettledAt && !CASH_BASIS_VOUCHER_TYPES.has(entry.voucherType)) {
-        continue;
+
+      if (basis === 'accrual' || line.cashSettledAt || CASH_BASIS_VOUCHER_TYPES.has(entry.voucherType)) {
+        addAccountTotals(totals, line.accountCode, line.debitBaseMinor, line.creditBaseMinor);
       }
-      const current = totals.get(line.accountCode) ?? { dr: 0n, cr: 0n };
-      current.dr += line.debitBaseMinor;
-      current.cr += line.creditBaseMinor;
-      totals.set(line.accountCode, current);
     }
   }
 
@@ -67,14 +85,10 @@ export function computeTrialBalance(
   let totalGrossCreditMinor = 0n;
   let totalClosingDebitMinor = 0n;
   let totalClosingCreditMinor = 0n;
-
   const rows: TrialBalanceRow[] = [];
+
   for (const [code, { dr, cr }] of [...totals.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const account = accountMap.get(code) ?? {
-      code,
-      name: `Account ${code}`,
-      category: 'asset' as AccountCategory,
-    };
+    const account = accountMap.get(code) ?? { code, name: `Account ${code}`, category: 'asset' as AccountCategory };
     const net = dr - cr;
     const netDebitMinor = net > 0n ? net : 0n;
     const netCreditMinor = net < 0n ? -net : 0n;
@@ -116,12 +130,7 @@ export interface ProfitAndLossReport {
   grossProfitMinor: MinorUnits;
   operatingExpensesMinor: MinorUnits;
   netProfitMinor: MinorUnits;
-  lines: Array<{
-    accountCode: string;
-    accountName: string;
-    category: 'income' | 'expense';
-    amountMinor: MinorUnits;
-  }>;
+  lines: Array<{ accountCode: string; accountName: string; category: 'income' | 'expense'; amountMinor: MinorUnits }>;
 }
 
 export function computeProfitAndLoss(
@@ -138,40 +147,30 @@ export function computeProfitAndLoss(
   for (const row of tb.rows) {
     if (row.category === 'income') {
       const amount = row.netCreditMinor - row.netDebitMinor;
+
       revenueMinor += amount;
-      lines.push({
-        accountCode: row.accountCode,
-        accountName: row.accountName,
-        category: 'income',
-        amountMinor: amount,
-      });
+      lines.push({ accountCode: row.accountCode, accountName: row.accountName, category: 'income', amountMinor: amount });
     } else if (row.category === 'expense') {
       const amount = row.netDebitMinor - row.netCreditMinor;
+
       if (row.accountCode.startsWith('51')) {
         costOfSalesMinor += amount;
       } else {
         operatingExpensesMinor += amount;
       }
-      lines.push({
-        accountCode: row.accountCode,
-        accountName: row.accountName,
-        category: 'expense',
-        amountMinor: amount,
-      });
+
+      lines.push({ accountCode: row.accountCode, accountName: row.accountName, category: 'expense', amountMinor: amount });
     }
   }
-
-  const grossProfitMinor = revenueMinor - costOfSalesMinor;
-  const netProfitMinor = grossProfitMinor - operatingExpensesMinor;
 
   return {
     basis: options?.basis ?? 'accrual',
     businessUnitId: options?.businessUnitId,
     revenueMinor,
     costOfSalesMinor,
-    grossProfitMinor,
+    grossProfitMinor: revenueMinor - costOfSalesMinor,
     operatingExpensesMinor,
-    netProfitMinor,
+    netProfitMinor: revenueMinor - costOfSalesMinor - operatingExpensesMinor,
     lines,
   };
 }

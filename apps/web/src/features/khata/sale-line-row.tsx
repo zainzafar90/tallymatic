@@ -23,9 +23,11 @@ function formatLotHint(lot: ProductLotOption): string {
   if (!lot.supplierWarrantyUntil) {
     return `${lot.qtyRemaining}u · No warranty`;
   }
+
   if (lot.severity === 'expired') {
     return `${lot.qtyRemaining}u · EXPIRED`;
   }
+
   return `${lot.qtyRemaining}u · ${lot.daysRemaining}d left`;
 }
 
@@ -33,12 +35,15 @@ function buildLotWarning(lot: ProductLotOption | undefined): string | null {
   if (!lot) {
     return null;
   }
+
   if (lot.severity === 'expired') {
     return `Lot ${lot.lotCode} sat past its supplier shelf-warranty (${lot.supplierWarrantyUntil}). Line will stamp as NO-CLAIM clearance.`;
   }
+
   if (lot.severity === 'critical_7d') {
     return `Lot ${lot.lotCode} has only ${lot.daysRemaining}d supplier shelf-warranty left (${lot.supplierWarrantyUntil}). Customer claim window will auto-cap.`;
   }
+
   return null;
 }
 

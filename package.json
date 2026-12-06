@@ -13,14 +13,21 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "lint": "eslint packages apps",
+    "lint:fix": "eslint --fix packages apps",
     "lint:structure": "node scripts/check-standards.mjs",
+    "check": "pnpm lint:structure && pnpm lint && pnpm typecheck && pnpm --filter @tallymatic/accounting-core test && pnpm --filter @tallymatic/web test && pnpm --filter @tallymatic/web build",
     "db:generate": "pnpm --filter @tallymatic/db generate",
     "db:push": "pnpm --filter @tallymatic/db push",
     "db:studio": "pnpm --filter @tallymatic/db studio"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^10.16.0",
     "turbo": "^2.4.4",
     "typescript": "^5.8.2",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.0.9"
   }
 }

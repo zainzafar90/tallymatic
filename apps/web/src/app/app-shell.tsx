@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Languages, Moon, Sun } from 'lucide-react';
 import { Toaster } from 'sonner';
+import { Button } from '../components/ui/button';
 import { SidebarLayout } from '../components/ui/sidebar-layout';
 import { useKhataOverview } from '../features/khata/khata.queries';
 import { CommandPalette } from './command-palette';
@@ -8,14 +9,32 @@ import { DesktopSidebar, type AppSection } from './desktop-sidebar';
 import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { useTheme } from './theme-provider';
+import { useUrlParam } from './url-state';
 
-const KhataPage = lazy(() => import('../features/khata/khata-page'));
-const AccountingPage = lazy(() => import('../features/accounting/accounting-page'));
-const ShelfWarrantyPage = lazy(() => import('../features/shelf-warranty/shelf-warranty-page'));
-const ReportsPage = lazy(() => import('../features/reports/reports-page'));
+const KhataPage = lazy(() =>
+  import('../features/khata/khata-page').then((mod) => ({ default: mod.KhataPage }))
+);
+const AccountingPage = lazy(() =>
+  import('../features/accounting/accounting-page').then((mod) => ({ default: mod.AccountingPage }))
+);
+const ShelfWarrantyPage = lazy(() =>
+  import('../features/shelf-warranty/shelf-warranty-page').then((mod) => ({ default: mod.ShelfWarrantyPage }))
+);
+const ReportsPage = lazy(() =>
+  import('../features/reports/reports-page').then((mod) => ({ default: mod.ReportsPage }))
+);
+
+function normalizeSection(raw: string): AppSection {
+  if (raw === 'warranty' || raw === 'accounting' || raw === 'reports') {
+    return raw;
+  }
+
+  return 'khata';
+}
 
 export function AppShell() {
-  const [activeSection, setActiveSection] = useState<AppSection>('khata');
+  const [rawSection, setSectionParam] = useUrlParam('tab', 'khata', { push: true });
+  const activeSection = normalizeSection(rawSection);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
@@ -32,7 +51,9 @@ export function AppShell() {
         setIsPaletteOpen(false);
       }
     }
+
     window.addEventListener('keydown', handleKeyDown);
+
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
@@ -40,7 +61,7 @@ export function AppShell() {
   const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
 
   function handleSelectSection(next: AppSection) {
-    setActiveSection(next);
+    setSectionParam(next);
     setIsMobileSidebarOpen(false);
   }
 
@@ -92,14 +113,17 @@ export function AppShell() {
           />
         }
       >
-        {khataQuery.isLoading && (
+        {khataQuery.isPending && !khataQuery.data && (
           <div className="py-12 text-center text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
             Loading live double-entry ledger...
           </div>
         )}
         {khataQuery.isError && (
-          <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-            API unreachable: {(khataQuery.error as Error).message}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+            <span>API unreachable: {(khataQuery.error as Error).message}</span>
+            <Button size="xs" variant="outline" onClick={() => void khataQuery.refetch()}>
+              {t.retryLabel}
+            </Button>
           </div>
         )}
 

@@ -28,6 +28,7 @@ export function CombinedSaleDrawer({
 }: CombinedSaleDrawerProps) {
   const { t } = useLocale();
   const firstProduct = products[0];
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [lines, setLines] = useState<SaleDraftLine[]>([
     {
       key: 'line-0',
@@ -42,6 +43,8 @@ export function CombinedSaleDrawer({
 
   function handleProductChange(lineKey: string, productId: string) {
     const nextProduct = products.find((item) => item.id === productId);
+
+    setIdempotencyKey(crypto.randomUUID());
     setLines((prev) =>
       prev.map((row) =>
         row.key === lineKey
@@ -58,14 +61,18 @@ export function CombinedSaleDrawer({
   }
 
   function handleUpdateLine(lineKey: string, patch: Partial<SaleDraftLine>) {
+    setIdempotencyKey(crypto.randomUUID());
     setLines((prev) => prev.map((row) => (row.key === lineKey ? { ...row, ...patch } : row)));
   }
 
   function handleAddLine() {
     const nextProduct = products[lines.length % products.length];
+
     if (!nextProduct) {
       return;
     }
+
+    setIdempotencyKey(crypto.randomUUID());
     setLines((prev) => [
       ...prev,
       {
@@ -81,13 +88,13 @@ export function CombinedSaleDrawer({
   function handleConfirm() {
     onSubmit({
       customerId,
-      branchId: 'branch-main',
       invoiceDate: today,
+      idempotencyKey,
       lines: lines.map((line) => ({
         productId: line.productId,
         lotId: line.lotId || undefined,
         qty: line.qty,
-        unitPriceMajor: line.unitPriceMajor,
+        unitPriceMajor: line.unitPriceMajor.toFixed(2),
         taxRatePct: 0,
       })),
     });

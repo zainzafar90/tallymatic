@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
 import { pdcMachine, transition } from '@tallymatic/accounting-core';
 import {
   accounts,
@@ -12,7 +12,9 @@ import {
   salesReceipts,
   withTenantTx,
 } from '@tallymatic/db';
+import { todayIsoDate } from '../infra/tenant-context.js';
 import { postJournalInTx } from '../modules/ledger/journal-writer.js';
+import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 import { recordTranchePayment } from '../modules/tranches/tranche-payment.service.js';
 
@@ -25,24 +27,36 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
 
   it('enforces PDC cleared CHECK constraint and blocks exiting terminal states via DB trigger', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `pdc-fsm-${suffix}`);
 
     const { pdcId } = await withTenantTx(appDb, orgId, async (tx) => {
-      const [bank] = await tx.select().from(accounts).where(eq(accounts.code, '230902'));
+      const [bank] = await tx.select().from(accounts).where(eq(accounts.code, NOMINAL_CODES.CURRENT_BANK));
       const [customer] = await tx.select().from(customers);
       const [pdc] = await tx
         .insert(postDatedCheques)
         .values({
-          organizationId: orgId, direction: 'PDCR', partyType: 'customer',
-          partyId: customer!.id, bankAccountId: bank!.id, issuingBankName: 'Meezan Bank',
-          chequeNumber: `CHQ-${suffix}`, chequeDate: '2026-12-06', depositDate: '2026-12-10',
-          amountMinor: 500000n, status: 'received',
+          organizationId: orgId,
+          direction: 'PDCR',
+          partyType: 'customer',
+          partyId: customer?.id ?? crypto.randomUUID(),
+          bankAccountId: bank?.id ?? crypto.randomUUID(),
+          issuingBankName: 'Meezan Bank',
+          chequeNumber: `CHQ-${suffix}`,
+          chequeDate: today,
+          depositDate: today,
+          amountMinor: 500000n,
+          status: 'received',
         })
         .returning();
 
       const presented = transition(pdcMachine, 'received', 'PRESENT', {});
-      await tx.update(postDatedCheques).set({ status: presented.to }).where(eq(postDatedCheques.id, pdc!.id));
-      return { pdcId: pdc!.id };
+
+      if (pdc) {
+        await tx.update(postDatedCheques).set({ status: presented.to }).where(eq(postDatedCheques.id, pdc.id));
+      }
+
+      return { pdcId: pdc?.id ?? '' };
     });
 
     await expect(
@@ -54,7 +68,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
     const settlementUuid = crypto.randomUUID();
     const cleared = transition(pdcMachine, 'presented', 'CLEAR', { clearedSettlementId: settlementUuid });
     await withTenantTx(appDb, orgId, (tx) =>
-      tx.update(postDatedCheques)
+      tx
+        .update(postDatedCheques)
         .set({ status: cleared.to, clearedSettlementId: settlementUuid })
         .where(eq(postDatedCheques.id, pdcId))
     );
@@ -70,31 +85,72 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
     ).rejects.toThrow(/terminal status/i);
   });
 
-  it('enforces paid-invoice zero-balance CHECK and terminal reversed-journal trigger', async () => {
+  it('requires linked reversal entry before posted->reversed and freezes terminal reversed state', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `chk-fsm-${suffix}`);
 
     const [invoice] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(salesInvoices));
     await expect(
       withTenantTx(appDb, orgId, (tx) =>
-        tx.update(salesInvoices).set({ status: 'paid' }).where(eq(salesInvoices.id, invoice!.id))
+        tx.update(salesInvoices).set({ status: 'paid' }).where(eq(salesInvoices.id, invoice?.id ?? ''))
       )
     ).rejects.toThrow(/chk_si_paid_zero_balance/);
 
     const [branch] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(branches));
+    const branchId = branch?.id ?? '';
     const je = await withTenantTx(appDb, orgId, (tx) =>
       postJournalInTx(tx, {
-        organizationId: orgId, branchId: branch!.id, voucherType: 'JN',
-        entryDate: '2026-12-06', memo: 'Will be reversed',
+        organizationId: orgId,
+        branchId,
+        voucherType: 'JN',
+        entryDate: today,
+        memo: 'Will be reversed',
         lines: [
-          { accountCode: '711901', debitBaseMinor: 1000n, creditBaseMinor: 0n },
-          { accountCode: '230901', debitBaseMinor: 0n, creditBaseMinor: 1000n },
+          { accountCode: NOMINAL_CODES.OFFICE_MAINTENANCE, debitBaseMinor: 1000n, creditBaseMinor: 0n },
+          { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: 0n, creditBaseMinor: 1000n },
+        ],
+      })
+    );
+
+    /* Unlinked posted->reversed must fail */
+    await expect(
+      withTenantTx(appDb, orgId, (tx) =>
+        tx.update(journalEntries).set({ status: 'reversed' }).where(eq(journalEntries.id, je.id))
+      )
+    ).rejects.toThrow(/reversed_by_entry_id/i);
+
+    const unrelatedJe = await withTenantTx(appDb, orgId, (tx) =>
+      postJournalInTx(tx, {
+        organizationId: orgId, branchId, voucherType: 'JN', entryDate: today, memo: 'Unrelated entry',
+        lines: [
+          { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: 1000n, creditBaseMinor: 0n },
+          { accountCode: NOMINAL_CODES.OFFICE_MAINTENANCE, debitBaseMinor: 0n, creditBaseMinor: 1000n },
+        ],
+      })
+    );
+
+    await expect(
+      withTenantTx(appDb, orgId, (tx) =>
+        tx.update(journalEntries).set({ status: 'reversed', reversedByEntryId: unrelatedJe.id }).where(eq(journalEntries.id, je.id))
+      )
+    ).rejects.toThrow(/reversal_of_entry_id/i);
+
+    const revJe = await withTenantTx(appDb, orgId, (tx) =>
+      postJournalInTx(tx, {
+        organizationId: orgId, branchId, voucherType: 'JN', entryDate: today, reversalOfEntryId: je.id, memo: 'Reversal of original',
+        lines: [
+          { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: 1000n, creditBaseMinor: 0n },
+          { accountCode: NOMINAL_CODES.OFFICE_MAINTENANCE, debitBaseMinor: 0n, creditBaseMinor: 1000n },
         ],
       })
     );
 
     await withTenantTx(appDb, orgId, (tx) =>
-      tx.update(journalEntries).set({ status: 'reversed' }).where(eq(journalEntries.id, je.id))
+      tx
+        .update(journalEntries)
+        .set({ status: 'reversed', reversedByEntryId: revJe.id })
+        .where(eq(journalEntries.id, je.id))
     );
 
     await expect(
@@ -104,42 +160,39 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
     ).rejects.toThrow(/strictly terminal/i);
   });
 
-  it('replays identical tranche payment response on duplicate Idempotency-Key without double-posting', async () => {
+  it('replays identical tranche payment and rejects Idempotency-Key payload mismatch with 409', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `idem-fsm-${suffix}`);
     const [customer] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(customers));
-    const [invoice] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(salesInvoices));
+    const [invoice] = await withTenantTx(appDb, orgId, (tx) =>
+      tx.select().from(salesInvoices).where(eq(salesInvoices.customerId, customer?.id ?? ''))
+    );
     const key = `mobile-4g-retry-${suffix}`;
 
     const first = await recordTranchePayment(appDb, {
-      organizationId: orgId,
-      customerId: customer!.id,
-      invoiceId: invoice!.id,
-      paymentDate: '2026-12-06',
-      amountMajor: 2000,
-      whtMajor: 0,
-      allocationMode: 'pro_rata',
-      paymentMode: 'cash',
-      bankAccountCode: '230901',
-      idempotencyKey: key,
+      organizationId: orgId, customerId: customer?.id ?? '', invoiceId: invoice?.id ?? '',
+      paymentDate: today, amountMajor: 2000, whtMajor: 0, allocationMode: 'pro_rata',
+      paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, idempotencyKey: key,
     });
     expect(first.replayed).toBe(false);
 
     const retry = await recordTranchePayment(appDb, {
-      organizationId: orgId,
-      customerId: customer!.id,
-      invoiceId: invoice!.id,
-      paymentDate: '2026-12-06',
-      amountMajor: 2000,
-      whtMajor: 0,
-      allocationMode: 'pro_rata',
-      paymentMode: 'cash',
-      bankAccountCode: '230901',
-      idempotencyKey: key,
+      organizationId: orgId, customerId: customer?.id ?? '', invoiceId: invoice?.id ?? '',
+      paymentDate: today, amountMajor: 2000, whtMajor: 0, allocationMode: 'pro_rata',
+      paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, idempotencyKey: key,
     });
     expect(retry.replayed).toBe(true);
     expect(retry.voucherNo).toBe(first.voucherNo);
     expect(retry.receipt.id).toBe(first.receipt.id);
+
+    await expect(
+      recordTranchePayment(appDb, {
+        organizationId: orgId, customerId: customer?.id ?? '', invoiceId: invoice?.id ?? '',
+        paymentDate: today, amountMajor: 3500, whtMajor: 0, allocationMode: 'pro_rata',
+        paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, idempotencyKey: key,
+      })
+    ).rejects.toThrow(/different request payload/i);
 
     const receipts = await withTenantTx(appDb, orgId, (tx) => tx.select().from(salesReceipts));
     expect(receipts).toHaveLength(2);

@@ -21,6 +21,7 @@ function formatDeadlineLabel(lot: ShelfWarrantyLotItem): string {
   if (lot.severity === 'expired') {
     return `EXPIRED (${Math.abs(lot.supplierDaysRemaining ?? 0)}d ago)`;
   }
+
   return `${lot.supplierDaysRemaining}d left (${lot.supplierWarrantyUntil})`;
 }
 

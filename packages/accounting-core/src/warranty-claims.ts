@@ -2,13 +2,16 @@ import type { WarrantyCapPolicy } from '@tallymatic/shared';
 
 export function addDaysIso(isoDate: string, days: number): string {
   const dt = new Date(`${isoDate}T00:00:00Z`);
+
   dt.setUTCDate(dt.getUTCDate() + days);
+
   return dt.toISOString().slice(0, 10);
 }
 
 export function diffDaysIso(fromIso: string, toIso: string): number {
   const a = new Date(`${fromIso}T00:00:00Z`).getTime();
   const b = new Date(`${toIso}T00:00:00Z`).getTime();
+
   return Math.round((b - a) / 86_400_000);
 }
 
@@ -57,6 +60,7 @@ export function computeEffectiveSaleWarranty(
   if (productPolicy.warrantyCapPolicy === 'lot_fixed') {
     const fixed = lot?.supplierWarrantyUntil ?? lot?.shelfExpiryDate ?? null;
     const isCovered = fixed !== null && fixed >= saleDate;
+
     return {
       claimExpiresAt: isCovered ? fixed : null,
       isCovered,
@@ -98,6 +102,7 @@ export function computeEffectiveSaleWarranty(
 
   if (!nominalExpiry || bufferedSupplierLimit < nominalExpiry) {
     const daysLeft = diffDaysIso(saleDate, bufferedSupplierLimit);
+
     return {
       claimExpiresAt: bufferedSupplierLimit,
       isCovered: true,
@@ -177,11 +182,27 @@ export function classifyShelfDeadline(todayIso: string, deadlineIso: string | nu
   severity: ShelfAlertSeverity;
   daysRemaining: number | null;
 } {
-  if (!deadlineIso) return { severity: 'healthy', daysRemaining: null };
+  if (!deadlineIso) {
+return { severity: 'healthy', daysRemaining: null };
+}
+
   const days = diffDaysIso(todayIso, deadlineIso);
-  if (days < 0) return { severity: 'expired', daysRemaining: days };
-  if (days <= 7) return { severity: 'critical_7d', daysRemaining: days };
-  if (days <= 15) return { severity: 'warning_15d', daysRemaining: days };
-  if (days <= 30) return { severity: 'watch_30d', daysRemaining: days };
+
+  if (days < 0) {
+return { severity: 'expired', daysRemaining: days };
+}
+
+  if (days <= 7) {
+return { severity: 'critical_7d', daysRemaining: days };
+}
+
+  if (days <= 15) {
+return { severity: 'warning_15d', daysRemaining: days };
+}
+
+  if (days <= 30) {
+return { severity: 'watch_30d', daysRemaining: days };
+}
+
   return { severity: 'healthy', daysRemaining: days };
 }

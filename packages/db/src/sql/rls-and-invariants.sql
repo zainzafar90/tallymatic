@@ -1,11 +1,24 @@
--- Multi-Tenant Row-Level Security (RLS), Double-Entry Immutability & Terminal State Guards
--- Run as DB admin after `drizzle-kit push` (auto-chained via `pnpm db:push`).
+-- Multi-Tenant Row-Level Security (RLS), Composite Tenant FKs, Atomic Journal Finalization & Terminal Guards
+-- Always executed via `pnpm db:push` with `-v ON_ERROR_STOP=1 -v app_password=...` as DB admin.
 
--- 0. Least-privilege non-superuser role so FORCE RLS is ALWAYS enforced
+-- 0. Least-privilege non-superuser role so FORCE RLS is ALWAYS enforced (applies POSTGRES_APP_PASSWORD)
+SELECT set_config('app.bootstrap_password', :'app_password', false);
+
 DO $$
+DECLARE
+  app_pw TEXT := current_setting('app.bootstrap_password', true);
 BEGIN
+  IF app_pw IS NULL OR length(app_pw) = 0 THEN
+    RAISE EXCEPTION 'app_password psql variable must be set (via POSTGRES_APP_PASSWORD).';
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_app') THEN
-    CREATE ROLE tallymatic_app LOGIN PASSWORD 'tallymatic_app_dev' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+    EXECUTE format(
+      'CREATE ROLE tallymatic_app LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      app_pw
+    );
+  ELSE
+    EXECUTE format('ALTER ROLE tallymatic_app WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', app_pw);
   END IF;
 END $$;
 
@@ -15,10 +28,24 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tallymatic_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO tallymatic_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO tallymatic_app;
 
--- 1. Block UPDATE / DELETE on posted & reversed journal_entries and their lines
+-- 1. Atomic Journal Entry finalization, reversal-link verification & strict immutability
 CREATE OR REPLACE FUNCTION enforce_immutable_posted_journals()
 RETURNS TRIGGER AS $$
+DECLARE
+  line_count INT;
+  sum_dr_base BIGINT;
+  sum_cr_base BIGINT;
+  sum_dr_txn BIGINT;
+  sum_cr_txn BIGINT;
+  rev_exists INT;
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'draft' THEN
+      RAISE EXCEPTION 'Journal entries must be inserted as draft and finalized after lines (attempted %).', NEW.status;
+    END IF;
+    RETURN NEW;
+  END IF;
+
   IF TG_OP = 'DELETE' THEN
     IF OLD.status IN ('posted', 'reversed') THEN
       RAISE EXCEPTION 'Posted journal entry % cannot be deleted; create a reversal entry instead.', OLD.id;
@@ -30,41 +57,113 @@ BEGIN
     RAISE EXCEPTION 'Reversed journal entry % is strictly terminal and immutable.', OLD.id;
   END IF;
 
-  IF OLD.status = 'posted' AND (
-    NEW.entry_date IS DISTINCT FROM OLD.entry_date OR
-    NEW.voucher_no IS DISTINCT FROM OLD.voucher_no OR
-    NEW.voucher_type IS DISTINCT FROM OLD.voucher_type OR
-    NEW.currency_code IS DISTINCT FROM OLD.currency_code OR
-    NEW.status NOT IN ('posted', 'reversed')
-  ) THEN
-    RAISE EXCEPTION 'Posted journal entry % is immutable; only reversal linkage may update.', OLD.id;
+  -- Non-posted rows may only transition to posted after passing balanced multi-line verification
+  IF OLD.status IN ('draft', 'pending_approval') THEN
+    IF NEW.status IN ('draft', 'pending_approval') THEN
+      RETURN NEW;
+    END IF;
+
+    IF NEW.status <> 'posted' THEN
+      RAISE EXCEPTION 'Draft journal entry % cannot transition directly to %.', OLD.id, NEW.status;
+    END IF;
+
+    SELECT
+      COUNT(*),
+      COALESCE(SUM(debit_base_minor), 0),
+      COALESCE(SUM(credit_base_minor), 0),
+      COALESCE(SUM(debit_txn_minor), 0),
+      COALESCE(SUM(credit_txn_minor), 0)
+    INTO line_count, sum_dr_base, sum_cr_base, sum_dr_txn, sum_cr_txn
+    FROM journal_lines
+    WHERE journal_entry_id = OLD.id;
+
+    IF line_count < 2 THEN
+      RAISE EXCEPTION 'Journal entry % requires at least 2 lines before posting.', OLD.id;
+    END IF;
+    IF sum_dr_base <= 0 OR sum_dr_base <> sum_cr_base OR sum_dr_txn <> sum_cr_txn THEN
+      RAISE EXCEPTION 'Journal entry % is unbalanced (base dr=% cr=%, txn dr=% cr=%).',
+        OLD.id, sum_dr_base, sum_cr_base, sum_dr_txn, sum_cr_txn;
+    END IF;
+    RETURN NEW;
   END IF;
 
-  RETURN NEW;
+  -- Posted headers are frozen; only posted -> reversed with a valid same-org linked reversal is permitted
+  IF OLD.status = 'posted' THEN
+    IF NEW.status <> 'reversed' THEN
+      RAISE EXCEPTION 'Posted journal entry % is immutable; only transition to reversed is allowed.', OLD.id;
+    END IF;
+
+    IF (
+      NEW.organization_id IS DISTINCT FROM OLD.organization_id OR
+      NEW.branch_id IS DISTINCT FROM OLD.branch_id OR
+      NEW.voucher_type IS DISTINCT FROM OLD.voucher_type OR
+      NEW.voucher_no IS DISTINCT FROM OLD.voucher_no OR
+      NEW.entry_date IS DISTINCT FROM OLD.entry_date OR
+      NEW.reference IS DISTINCT FROM OLD.reference OR
+      NEW.memo IS DISTINCT FROM OLD.memo OR
+      NEW.currency_code IS DISTINCT FROM OLD.currency_code OR
+      NEW.exchange_rate IS DISTINCT FROM OLD.exchange_rate OR
+      NEW.reversal_of_entry_id IS DISTINCT FROM OLD.reversal_of_entry_id
+    ) THEN
+      RAISE EXCEPTION 'Posted journal entry % header fields are immutable.', OLD.id;
+    END IF;
+
+    IF NEW.reversed_by_entry_id IS NULL OR NEW.reversed_by_entry_id = OLD.id THEN
+      RAISE EXCEPTION 'Reversing journal entry % requires a distinct reversed_by_entry_id.', OLD.id;
+    END IF;
+
+    SELECT COUNT(*) INTO rev_exists
+    FROM journal_entries
+    WHERE id = NEW.reversed_by_entry_id
+      AND organization_id = OLD.organization_id
+      AND status = 'posted'
+      AND reversal_of_entry_id = OLD.id;
+
+    IF rev_exists = 0 THEN
+      RAISE EXCEPTION 'Reversal entry % must be a posted same-org entry with reversal_of_entry_id = %.', NEW.reversed_by_entry_id, OLD.id;
+    END IF;
+
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Unhandled journal status transition % -> %.', OLD.status, NEW.status;
 END;
 $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_immutable_journal_entries ON journal_entries;
 CREATE TRIGGER trg_immutable_journal_entries
-BEFORE UPDATE OR DELETE ON journal_entries
+BEFORE INSERT OR UPDATE OR DELETE ON journal_entries
 FOR EACH ROW EXECUTE FUNCTION enforce_immutable_posted_journals();
 
+-- Block INSERT, UPDATE (source & destination), and DELETE of journal_lines while locking parent header
 CREATE OR REPLACE FUNCTION enforce_immutable_journal_lines()
 RETURNS TRIGGER AS $$
 DECLARE
   parent_status TEXT;
 BEGIN
-  SELECT status INTO parent_status FROM journal_entries WHERE id = OLD.journal_entry_id;
-  IF parent_status IN ('posted', 'reversed') THEN
-    RAISE EXCEPTION 'Journal lines for posted entry % are immutable.', OLD.journal_entry_id;
+  IF TG_OP IN ('UPDATE', 'DELETE') THEN
+    SELECT status INTO parent_status FROM journal_entries WHERE id = OLD.journal_entry_id FOR SHARE;
+    IF parent_status IN ('posted', 'reversed') THEN
+      RAISE EXCEPTION 'Journal lines for posted entry % are immutable.', OLD.journal_entry_id;
+    END IF;
   END IF;
-  RETURN OLD;
+
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+    IF TG_OP = 'INSERT' OR NEW.journal_entry_id IS DISTINCT FROM OLD.journal_entry_id THEN
+      SELECT status INTO parent_status FROM journal_entries WHERE id = NEW.journal_entry_id FOR SHARE;
+      IF parent_status IN ('posted', 'reversed') THEN
+        RAISE EXCEPTION 'Journal lines for posted entry % are immutable.', NEW.journal_entry_id;
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN COALESCE(NEW, OLD);
 END;
 $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_immutable_journal_lines ON journal_lines;
 CREATE TRIGGER trg_immutable_journal_lines
-BEFORE UPDATE OR DELETE ON journal_lines
+BEFORE INSERT OR UPDATE OR DELETE ON journal_lines
 FOR EACH ROW EXECUTE FUNCTION enforce_immutable_journal_lines();
 
 -- 2. Terminal state machine guards for PDCs, Warranty Claims, and Voided Invoices
@@ -146,11 +245,136 @@ ALTER TABLE invoice_unit_slices
     remaining_amount_minor >= 0 AND paid_amount_minor >= 0 AND credited_amount_minor >= 0
   );
 
--- 4. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
+-- Branchless voucher uniqueness (closes PostgreSQL NULL distinctness hole on nullable branch_id)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_je_org_voucher_branchless
+  ON journal_entries (organization_id, voucher_type, voucher_no)
+  WHERE branch_id IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_si_org_num_branchless
+  ON sales_invoices (organization_id, doc_type, invoice_number)
+  WHERE branch_id IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sr_org_voucher_branchless
+  ON sales_receipts (organization_id, doc_type, voucher_no)
+  WHERE branch_id IS NULL;
+
+-- 4. Composite (organization_id, id) unique anchors + complete tenant-scoped FKs (FK checks bypass RLS)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_branches_org_id') THEN
+    ALTER TABLE branches ADD CONSTRAINT uq_branches_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_roles_org_id') THEN
+    ALTER TABLE roles ADD CONSTRAINT uq_roles_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_business_units_org_id') THEN
+    ALTER TABLE business_units ADD CONSTRAINT uq_business_units_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_customers_org_id') THEN
+    ALTER TABLE customers ADD CONSTRAINT uq_customers_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_accounts_org_id') THEN
+    ALTER TABLE accounts ADD CONSTRAINT uq_accounts_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_journal_entries_org_id') THEN
+    ALTER TABLE journal_entries ADD CONSTRAINT uq_journal_entries_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_warehouses_org_id') THEN
+    ALTER TABLE warehouses ADD CONSTRAINT uq_warehouses_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_products_org_id') THEN
+    ALTER TABLE products ADD CONSTRAINT uq_products_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_stock_lots_org_id') THEN
+    ALTER TABLE stock_lots ADD CONSTRAINT uq_stock_lots_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_sales_invoices_org_id') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT uq_sales_invoices_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_sales_invoice_lines_org_id') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT uq_sales_invoice_lines_org_id UNIQUE (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_omp_org_role') THEN
+    ALTER TABLE org_member_policies ADD CONSTRAINT fk_omp_org_role
+      FOREIGN KEY (organization_id, role_id) REFERENCES roles (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_jl_org_entry') THEN
+    ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_entry
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_jl_org_account') THEN
+    ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_account
+      FOREIGN KEY (organization_id, account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_org_branch') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT fk_si_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_org_customer') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT fk_si_org_customer
+      FOREIGN KEY (organization_id, customer_id) REFERENCES customers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_invoice') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_invoice
+      FOREIGN KEY (organization_id, invoice_id) REFERENCES sales_invoices (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_product') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_product
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_unit') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_lot') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_lot
+      FOREIGN KEY (organization_id, lot_id) REFERENCES stock_lots (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ius_org_unit') THEN
+    ALTER TABLE invoice_unit_slices ADD CONSTRAINT fk_ius_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_claims_org_unit') THEN
+    ALTER TABLE claims ADD CONSTRAINT fk_claims_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_claims_org_invoice') THEN
+    ALTER TABLE claims ADD CONSTRAINT fk_claims_org_invoice
+      FOREIGN KEY (organization_id, source_invoice_id) REFERENCES sales_invoices (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_claims_org_line') THEN
+    ALTER TABLE claims ADD CONSTRAINT fk_claims_org_line
+      FOREIGN KEY (organization_id, source_invoice_line_id) REFERENCES sales_invoice_lines (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_claims_org_product') THEN
+    ALTER TABLE claims ADD CONSTRAINT fk_claims_org_product
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_claims_org_qlot') THEN
+    ALTER TABLE claims ADD CONSTRAINT fk_claims_org_qlot
+      FOREIGN KEY (organization_id, quarantine_lot_id) REFERENCES stock_lots (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pdc_org_bank') THEN
+    ALTER TABLE post_dated_cheques ADD CONSTRAINT fk_pdc_org_bank
+      FOREIGN KEY (organization_id, bank_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lots_org_wh') THEN
+    ALTER TABLE stock_lots ADD CONSTRAINT fk_lots_org_wh
+      FOREIGN KEY (organization_id, warehouse_id) REFERENCES warehouses (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lots_org_prod') THEN
+    ALTER TABLE stock_lots ADD CONSTRAINT fk_lots_org_prod
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
+  END IF;
+END $$;
+
+-- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
 DECLARE
   tbl TEXT;
   tenant_tables TEXT[] := ARRAY[
+    'org_subscriptions', 'org_addons',
     'branches', 'roles', 'role_permissions', 'org_member_policies', 'api_keys',
     'account_sections', 'accounts', 'document_sequences', 'journal_entries', 'journal_lines',
     'business_units', 'invoice_unit_slices', 'receipt_unit_allocations', 'inter_unit_clearing_entries',

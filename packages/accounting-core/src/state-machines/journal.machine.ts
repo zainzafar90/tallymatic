@@ -17,8 +17,14 @@ export interface JournalGuardContext {
 }
 
 const requirePostable = (ctx: JournalGuardContext): boolean | string => {
-  if (!ctx.isBalanced) return 'journal debits and credits must balance exactly';
-  if (!ctx.lockDatePassed) return 'entry date violates lock date';
+  if (!ctx.isBalanced) {
+return 'journal debits and credits must balance exactly';
+}
+
+  if (!ctx.lockDatePassed) {
+return 'entry date violates lock date';
+}
+
   return true;
 };
 
@@ -61,8 +67,14 @@ export const journalMachine: StateMachineDef<
       REVERSE: {
         to: 'reversed',
         guard: (ctx) => {
-          if (!ctx.lockDatePassed) return 'reversal date violates lock date';
-          if (!ctx.hasReversalEntryId) return 'reversal entry id is required';
+          if (!ctx.lockDatePassed) {
+return 'reversal date violates lock date';
+}
+
+          if (!ctx.hasReversalEntryId) {
+return 'reversal entry id is required';
+}
+
           return true;
         },
         effects: ['CREATE_REVERSAL_ENTRY', 'RECORD_AUDIT'],

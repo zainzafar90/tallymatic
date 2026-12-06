@@ -1,6 +1,8 @@
 import { AlertTriangle, Clock, PackageX } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { LotWarrantyTable } from './lot-warranty-table';
 import { useSettleSupplierRma, useShelfWarranty } from './shelf-warranty.queries';
@@ -10,22 +12,26 @@ export interface ShelfWarrantyPageProps {
   today: string;
 }
 
-export default function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
+export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
+  const { t } = useLocale();
   const shelfQuery = useShelfWarranty();
   const settleMutation = useSettleSupplierRma();
 
-  if (shelfQuery.isLoading) {
+  if (shelfQuery.isError && !shelfQuery.data) {
     return (
-      <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        Loading stock lots...
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        <span>Failed to load shelf-warranty board: {(shelfQuery.error as Error).message}</span>
+        <Button size="xs" variant="outline" onClick={() => void shelfQuery.refetch()}>
+          {t.retryLabel}
+        </Button>
       </div>
     );
   }
 
-  if (shelfQuery.isError || !shelfQuery.data) {
+  if (shelfQuery.isPending || !shelfQuery.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load shelf-warranty board.
+      <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+        Loading stock lots...
       </div>
     );
   }
@@ -67,7 +73,7 @@ export default function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
         isSettling={settleMutation.isPending}
         onSettleRma={(payload) =>
           settleMutation.mutate(payload, {
-            onSuccess: (res) => toast.success(`Settled RMA ${res.claimNumber} (${res.supplierRmaStatus})`),
+            onSuccess: (res) => toast.success(`${t.toastRmaSettled}: ${res.claimNumber}`),
             onError: (err: Error) => toast.error(err.message),
           })
         }

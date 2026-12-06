@@ -19,6 +19,7 @@ export function createInventoryRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const board = await getShelfWarrantyBoard(db, c.get('organizationId'), todayIsoDate());
+
       return c.json(board);
     }
   );
@@ -34,19 +35,19 @@ export function createInventoryRoutes(db: TallymaticDb) {
       responses: {
         201: { description: 'Posted stock adjustment with FIFO cost layers' },
         400: { description: 'Validation error' },
+        409: { description: 'Idempotency conflict' },
       },
     }),
     async (c) => {
-      try {
-        const body = c.req.valid('json');
-        const res = await recordStockAdjustment(db, {
-          ...body,
-          organizationId: c.get('organizationId'),
-        });
-        return c.json({ ok: true, ...res }, 201);
-      } catch (err) {
-        return c.json({ ok: false, error: err instanceof Error ? err.message : 'Adjustment failed' }, 400);
-      }
+      const body = c.req.valid('json');
+      const res = await recordStockAdjustment(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, voucherNo: res.voucherNo, totalCost: res.totalCost, splitCount: res.splitCount, replayed: res.replayed }, 201);
     }
   );
 

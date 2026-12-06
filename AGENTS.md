@@ -1,32 +1,42 @@
-# Engineering Standards (All Coding Agents)
+# Tallymatic v2 Engineering Standards
 
-Every agent working in this repository (Opus 5.5, Sonnet 5.5, Gemini 4 Neon, Codex GPT-6 Sol) must follow these non-negotiable standards.
+Read `CONTEXT.md` first and use canonical domain terms everywhere. Never invent synonyms.
 
-## Domain Language
-- Read `CONTEXT.md` first and use canonical domain terms everywhere. Do not invent synonyms.
+## Commands (Run Before Claiming Done)
+- Full check: `pnpm check` (`lint:structure` + `lint` + `typecheck` + accounting-core tests + web tests + web build)
+- Real PostgreSQL 17 suite: `RUN_PG_TESTS=1 pnpm --filter @tallymatic/api test`
+- Schema push + RLS + triggers: `pnpm db:push` (never run raw `drizzle-kit push` alone; Drizzle drops unmanaged RLS policies and `CHECK` constraints)
+- Isolated parallel worktree DB (~80ms): `./ops/create-agent-db.sh <lane_name>` (pass `--reset` to recreate an existing DB)
 
-## Module & File Structure
-- **200-line target (220-line hard ceiling, +10% tolerance) per source file** (page orchestrators ~100 lines). Split before crossing 220 lines. *(Pure static catalogs like `currencies.ts` and `report-registry.ts` are the only exceptions.)*
-- **kebab-case file and folder names everywhere.** Zero PascalCase filenames.
-- **Deep modules (`codebase-design`):** Hide complexity behind small interfaces at clean seams; accept dependencies (`db`, `tx`) instead of creating globals; delete pass-through wrappers.
-- **Backend vertical slices (`apps/api/src/modules/<domain>/`):** One domain per folder (`*.routes.ts`, `*.service.ts`, `*.query.ts`, `*.test.ts`). Keep `apps/api/src/app.ts` under 70 lines (composition only).
-- **Database schemas (`packages/db/src/schema/`):** One aggregate per `*.schema.ts` file, under 180 lines each. Use `.default(sql\`0\`)` for `bigint` columns so `drizzle-kit` serializes cleanly.
-- **Frontend feature-colocated (`apps/web/src/features/<feature>/`):** Group by feature, never by type. No root `utils/`, `helpers/`, `hooks/`, or `types/` dump folders. Generic primitives only in `src/components/ui/`.
-- **No broad root barrels:** Import directly from source modules (feature `index.ts` exposes public surface only). Lazy-load feature pages in `app-shell.tsx`.
+## Automated Gates (`pnpm lint:structure` & `pnpm lint`)
+- `scripts/check-standards.mjs` enforces `<= 220` lines per TS/TSX file (200 target, +10% tolerance; static catalogs allowlisted), `kebab-case` paths, zero `any`, zero `console.log`, zero `//` comments, zero `try/catch` in `*.routes.ts`, zero raw 6-digit nominal strings outside `nominal-codes.ts`, zero `X-Org-Id` runtime reads, zero hardcoded date/FY literals in non-test code, and no frontend root `utils`/`helpers`/`hooks`/`lib`/`types` folders.
+- `eslint.config.mjs` enforces multiline braces (`curly`, `brace-style`), `code-spacing` blank lines, zero `no-nested-ternary`, zero non-null `!`, named exports only in `src/`, and centralized `process.env` reads via `apps/api/src/config/env.ts`.
 
-## React & TypeScript Discipline
-- Component anatomy order: types → scoped constants → hooks → derived values → handlers → multiline guard returns → render.
-- Hooks run before the first guard return. Guards are multiline blocks. No nested ternaries.
-- Naming: boolean `is/has/should/can`, event props `on…`, internal handlers `handle…`, hooks `use…`.
-- Zero `any`, zero `console.log` in app code, explicit DTO serialization (never spread `bigint` domain rows into JSON).
+## Repo Skills (`.agents/skills/`)
+- Before building a new subsystem or boundary: `architect`
+- Stateful lifecycles (journals, invoices/bills, PO/SO, PDCs, claims, transfers, jobs): `statechart-machines`
+- Unfamiliar code, build scripts, or safeguards: `trace-first`
+- Before merging schema/enum/API/shared-type changes: `blast-radius`
+- Adversarial spec/diff review: `interrogate`
+- Post-diff simplification and flattening: `lean`
+- Turning repeat bugs into mechanical checks: `encode-rule`
 
-## Comments & Lean Code
-- Keep comments only when removing them hides a constraint: `/* 8 words or fewer */`. Delete narrating comments, section banners, and signature-repeating docblocks.
+## Operational Contracts (API & Web)
+- **Auth & Tenant Scoping:** `organizationId`, `actorId`, and RBAC flags (`actorRole`, `canOverrideWarranty`) come ONLY from the verified session (`Better Auth` + `org_member_policies`) or non-production dev fallback. Never read `X-Org-Id` or any client-supplied org header.
+- **Error Handling:** Services throw `DomainError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `StateConflictError`, `AccountingValidationError`, or `InvalidTransitionError`. Route handlers never wrap calls in `try/catch`; `app.onError(handleApiError)` maps domain, transition, and Postgres `23505`/`23503` errors to clean HTTP status codes without leaking internal traces.
+- **Idempotency:** Every money- or stock-mutating service runs inside `runIdempotentTx` with a SHA-256 request payload hash. Identical retries replay cleanly; same key with different payload returns `409`.
+- **Exact Money Wire Format:** Accept exact decimal strings (`"1250.50"`) or integer minor-unit strings (`"125050"`) parsed via `@tallymatic/shared` (`toMinor` / `minorStringToBigInt`). Frontend split previews import `@tallymatic/accounting-core` directly (never re-implement float math).
+
+## Code Quality & Style
+- **Boring, concrete code first:** prefer ordinary functions and vertical slices (`apps/api/src/modules/<domain>/`, `apps/web/src/features/<feature>/`, `packages/db/src/schema/<aggregate>.schema.ts`). No `BaseService`, speculative DI, or catch-all `utils`/`common` files. Rule of three before abstracting.
+- **Multiline control flow and vertical spacing:** always use braces and multiline blocks (never `if (x) return;`). Separate imports, declarations, `const`/`let` groups, control blocks, and `return` with blank lines (`code-spacing`). No nested ternaries.
+- **Comments:** keep only when removing one hides a constraint, using `/* */` in 8 words or fewer. No `//` narration or section banners.
+- **Boundaries:** thin routes, centralized env config (`apps/api/src/config/env.ts`), explicit DTO serialization (never spread `bigint` rows into JSON), named exports only unless the framework requires default.
+- **React:** anatomy order `types -> constants -> hooks -> derived -> handlers -> multiline guards -> render`; TanStack Query owns server data (`apps/web/src/app/query-keys.ts`), URL owns filters/nav (`useUrlParam`), local/form owns UI state, derive instead of syncing.
 
 ## Financial & Multi-Tenant Invariants
-- Never use floating-point math for money; use `bigint` minor units from `@tallymatic/shared`.
-- Every tenant DB operation runs inside `withTenantTx(db, organizationId, ...)` as non-superuser `tallymatic_app`.
-- **Never run raw `drizzle-kit push` alone** — Drizzle drops unmanaged SQL RLS policies & CHECK constraints; always run `pnpm db:push` (which automatically re-applies `packages/db/src/sql/rls-and-invariants.sql`).
-- Never mutate or delete posted journals; always post a balancing reversal.
-- **Deterministic State Machines:** Every stateful lifecycle (journals, invoices/bills, PO/SO orders, PDCs, claims, transfers, jobs) MUST follow `.agents/skills/statechart-machines/SKILL.md` — pure event-driven machines in `packages/accounting-core/src/state-machines/` verified by `checkStatechart` BFS + exhaustive matrix tests, plus `SELECT ... FOR UPDATE`, compare-and-swap, `runIdempotentTx`, and Postgres terminal triggers.
-- Never commit `.env` or secrets. Follow one-line imperative commits with zero AI attribution.
+- Exact `bigint` minor units from `@tallymatic/shared` for all money math (zero JS floats).
+- Every tenant DB call runs inside `withTenantTx(db, organizationId, ...)` as non-superuser `tallymatic_app`.
+- Every posted journal writes as `draft`, inserts lines, and finalizes atomically to `posted`; never mutate or delete posted journals; reversals must link a valid same-org posted `reversed_by_entry_id`.
+- Never mock Postgres to claim a DB, RLS, trigger, or concurrency guarantee; prove it under `RUN_PG_TESTS=1`.
+- Never commit `.env` or secrets. One-line imperative commits, empty body, zero AI attribution.

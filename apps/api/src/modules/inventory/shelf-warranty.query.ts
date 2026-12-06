@@ -26,6 +26,18 @@ const SEVERITY_RANK: Record<ShelfAlertSeverity, number> = {
   healthy: 4,
 };
 
+function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
+  if (claim.claimStatus === 'settled') {
+    return claim.resolution;
+  }
+
+  if (claim.warrantyStatusAtClaim === 'valid') {
+    return 'open_with_supplier';
+  }
+
+  return 'unrecoverable';
+}
+
 export async function getShelfWarrantyBoard(
   db: TallymaticDb,
   organizationId: string,
@@ -45,7 +57,14 @@ export async function getShelfWarrantyBoard(
     const unitById = new Map(unitRows.map((row) => [row.id, row]));
     const supById = new Map(supRows.map((row) => [row.id, row]));
     const whById = new Map(whRows.map((row) => [row.id, row]));
-    const costByLotId = new Map(layerRows.filter((l) => l.lotId).map((l) => [l.lotId!, l.unitCostMinor]));
+    const costByLotId = new Map<string, bigint>();
+
+    for (const layer of layerRows) {
+      if (layer.lotId) {
+        costByLotId.set(layer.lotId, layer.unitCostMinor);
+      }
+    }
+
     const lotById = new Map(lotRows.map((row) => [row.id, row]));
 
     const lots = lotRows
@@ -111,12 +130,7 @@ export async function getShelfWarrantyBoard(
       const claimClearings = clearingRows.filter(
         (entry) => entry.sourceEntityType === 'claim' && entry.sourceEntityId === claim.id
       );
-      const supplierRmaStatus =
-        claim.claimStatus === 'settled'
-          ? claim.resolution
-          : claim.warrantyStatusAtClaim === 'valid'
-            ? 'open_with_supplier'
-            : 'unrecoverable';
+      const supplierRmaStatus = resolveClaimRmaStatus(claim);
 
       return {
         id: claim.id,

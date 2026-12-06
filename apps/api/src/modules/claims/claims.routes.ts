@@ -19,22 +19,24 @@ export function createClaimsRoutes(db: TallymaticDb) {
       responses: {
         201: { description: 'Logged warranty claim with quarantine stock & Pro-Rata/Clearing adjustment' },
         400: { description: 'Validation or expired warranty error' },
+        403: { description: 'Manager or owner role required for expired warranty override' },
+        409: { description: 'Idempotency or state conflict' },
       },
     }),
     async (c) => {
-      try {
-        const body = c.req.valid('json');
-        const { claim, eligibility } = await logWarrantyClaim(db, {
-          ...body,
-          organizationId: c.get('organizationId'),
-        });
-        return c.json(
-          { ok: true, claimNumber: claim.claimNumber, eligibilityStatus: eligibility.status },
-          201
-        );
-      } catch (err) {
-        return c.json({ ok: false, error: err instanceof Error ? err.message : 'Failed to log claim' }, 400);
-      }
+      const body = c.req.valid('json');
+      const { claim, eligibility, replayed } = await logWarrantyClaim(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        actorCanOverrideWarranty: c.get('canOverrideWarranty'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json(
+        { ok: true, claimId: claim.id, claimNumber: claim.claimNumber, eligibilityStatus: eligibility.status, replayed },
+        201
+      );
     }
   );
 
@@ -49,19 +51,19 @@ export function createClaimsRoutes(db: TallymaticDb) {
       responses: {
         200: { description: 'Settled Supplier RMA against Quarantine Claim Stock' },
         400: { description: 'Validation error' },
+        409: { description: 'Illegal state transition or quarantine stock depleted' },
       },
     }),
     async (c) => {
-      try {
-        const body = c.req.valid('json');
-        const result = await settleSupplierRma(db, {
-          ...body,
-          organizationId: c.get('organizationId'),
-        });
-        return c.json({ ok: true, ...result });
-      } catch (err) {
-        return c.json({ ok: false, error: err instanceof Error ? err.message : 'Failed to settle RMA' }, 400);
-      }
+      const body = c.req.valid('json');
+      const result = await settleSupplierRma(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, ...result });
     }
   );
 

@@ -1,18 +1,133 @@
-import { eq } from 'drizzle-orm';
-import type { MiddlewareHandler } from 'hono';
-import { branches, warehouses, type TallymaticTx } from '@tallymatic/db';
+import { and, asc, eq } from 'drizzle-orm';
+import type { Context, MiddlewareHandler } from 'hono';
+import {
+  branches,
+  orgMemberPolicies,
+  roles,
+  warehouses,
+  type TallymaticDb,
+  type TallymaticTx,
+} from '@tallymatic/db';
+import type { TallymaticAuth } from './auth.js';
+import { DomainError, ForbiddenError, UnauthorizedError } from './errors.js';
 
-export interface ApiEnv {
-  Variables: {
-    organizationId: string;
-    actorId?: string;
-  };
+export type ActorRole = 'owner' | 'manager' | 'clerk';
+
+export interface AuthenticatedContext {
+  organizationId: string;
+  actorId: string;
+  actorRole: ActorRole;
+  canOverrideWarranty: boolean;
 }
 
-export function tenantContextMiddleware(defaultOrgId: string): MiddlewareHandler<ApiEnv> {
+export interface ApiEnv {
+  Variables: AuthenticatedContext;
+}
+
+export type SessionResolver = (c: Context<ApiEnv>) => Promise<AuthenticatedContext | null>;
+
+export interface TenantMiddlewareOptions {
+  auth?: TallymaticAuth | null;
+  adminDb: TallymaticDb;
+  resolveSession?: SessionResolver;
+  devFallbackSession?: AuthenticatedContext;
+}
+
+const PUBLIC_API_PREFIXES = ['/api/health', '/api/public/', '/api/auth/', '/api/openapi.json'];
+const OWNER_ROLE_NAMES = new Set(['owner', 'organization owner', 'admin']);
+const MANAGER_ROLE_NAMES = new Set(['manager', 'branch manager', 'accountant']);
+
+function isPublicApiPath(path: string): boolean {
+  return PUBLIC_API_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix));
+}
+
+function mapRoleCapabilities(roleName: string | undefined): {
+  actorRole: ActorRole;
+  canOverrideWarranty: boolean;
+} {
+  const normalized = (roleName ?? '').trim().toLowerCase();
+
+  if (OWNER_ROLE_NAMES.has(normalized)) {
+    return { actorRole: 'owner', canOverrideWarranty: true };
+  }
+
+  if (MANAGER_ROLE_NAMES.has(normalized)) {
+    return { actorRole: 'manager', canOverrideWarranty: true };
+  }
+
+  return { actorRole: 'clerk', canOverrideWarranty: false };
+}
+
+export function tenantContextMiddleware(options: TenantMiddlewareOptions): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
-    const headerOrg = c.req.header('x-org-id');
-    c.set('organizationId', headerOrg || defaultOrgId);
+    if (isPublicApiPath(c.req.path)) {
+      await next();
+
+      return;
+    }
+
+    let resolved: AuthenticatedContext | null = null;
+    let hasAuthenticatedSession = false;
+
+    if (options.resolveSession) {
+      resolved = await options.resolveSession(c);
+    } else if (options.auth) {
+      const session = await options.auth.getSession(c.req.raw.headers);
+      const userId = session?.user?.id;
+      const activeOrgId = session?.session?.activeOrganizationId ?? undefined;
+
+      if (userId) {
+        hasAuthenticatedSession = true;
+        const whereClause = activeOrgId
+          ? and(
+              eq(orgMemberPolicies.userId, userId),
+              eq(orgMemberPolicies.organizationId, activeOrgId),
+              eq(orgMemberPolicies.status, 'active')
+            )
+          : and(eq(orgMemberPolicies.userId, userId), eq(orgMemberPolicies.status, 'active'));
+        const [membership] = await options.adminDb
+          .select()
+          .from(orgMemberPolicies)
+          .where(whereClause)
+          .orderBy(asc(orgMemberPolicies.createdAt), asc(orgMemberPolicies.id))
+          .limit(1);
+
+        if (!membership) {
+          throw new ForbiddenError('Authenticated user has no active membership in this organization');
+        }
+
+        const [roleRow] = await options.adminDb
+          .select()
+          .from(roles)
+          .where(and(eq(roles.id, membership.roleId), eq(roles.organizationId, membership.organizationId)))
+          .limit(1);
+        const caps = membership.isOrgAdmin
+          ? { actorRole: 'owner' as const, canOverrideWarranty: true }
+          : mapRoleCapabilities(roleRow?.name);
+
+        resolved = {
+          organizationId: membership.organizationId,
+          actorId: userId,
+          actorRole: caps.actorRole,
+          canOverrideWarranty: caps.canOverrideWarranty,
+        };
+      }
+    }
+
+    /* Never fall back when a real session exists without org membership */
+    if (!resolved && !hasAuthenticatedSession && options.devFallbackSession) {
+      resolved = options.devFallbackSession;
+    }
+
+    if (!resolved) {
+      throw new UnauthorizedError('Valid authenticated session with active organization membership is required');
+    }
+
+    c.set('organizationId', resolved.organizationId);
+    c.set('actorId', resolved.actorId);
+    c.set('actorRole', resolved.actorRole);
+    c.set('canOverrideWarranty', resolved.canOverrideWarranty);
+
     await next();
   };
 }
@@ -35,7 +150,7 @@ export async function resolveTenantDefaultsTx(
   const quarantineWh = whRows.find((row) => row.warehouseType === 'quarantine_claim') ?? mainWh;
 
   if (!branch || !mainWh || !quarantineWh) {
-    throw new Error(`Tenant ${organizationId} is missing default branch or warehouses`);
+    throw new DomainError(`Tenant ${organizationId} is missing default branch or warehouses`, 400, 'TENANT_INCOMPLETE');
   }
 
   return {
@@ -46,5 +161,16 @@ export async function resolveTenantDefaultsTx(
 }
 
 export function todayIsoDate(): string {
-  return '2026-12-06';
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function currentFiscalYear(dateIso = todayIsoDate()): string {
+  const year = Number(dateIso.slice(0, 4));
+  const month = Number(dateIso.slice(5, 7));
+
+  /* Pakistan fiscal year runs July 1 to June 30 */
+  const startYear = month >= 7 ? year : year - 1;
+  const endShort = String((startYear + 1) % 100).padStart(2, '0');
+
+  return `FY${startYear}-${endShort}`;
 }

@@ -23,8 +23,10 @@ export function createAccountingRoutes(db: TallymaticDb) {
         db,
         c.get('organizationId'),
         q.basis,
-        q.businessUnitId || undefined
+        q.businessUnitId || undefined,
+        { fromDate: q.fromDate || undefined, toDate: q.toDate || undefined }
       );
+
       return c.json(statements);
     }
   );

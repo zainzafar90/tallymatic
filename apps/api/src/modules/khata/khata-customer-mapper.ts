@@ -25,6 +25,19 @@ export interface CustomerMapperTables {
   clearings: Array<typeof interUnitClearingEntries.$inferSelect>;
   products: Array<typeof products.$inferSelect>;
   lots: Array<typeof stockLots.$inferSelect>;
+  customerAdvanceByPartyId?: Map<string, bigint>;
+}
+
+function resolveSupplierRmaStatus(claim: typeof claims.$inferSelect): string {
+  if (claim.claimStatus === 'settled') {
+    return claim.resolution;
+  }
+
+  if (claim.warrantyStatusAtClaim === 'valid') {
+    return 'open_with_supplier';
+  }
+
+  return 'unrecoverable';
 }
 
 export function mapCustomersForKhata(tables: CustomerMapperTables) {
@@ -40,6 +53,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
     const openByUnitMap = new Map<string, bigint>();
     const invoices = custInvoices.map((inv) => {
       const invSlices = tables.slices.filter((s) => s.documentType === 'SI' && s.documentId === inv.id);
+
       for (const slice of invSlices) {
         openByUnitMap.set(
           slice.businessUnitId,
@@ -53,6 +67,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
           const product = prodById.get(line.productId);
           const unit = unitById.get(line.businessUnitId);
           const lot = line.lotId ? lotById.get(line.lotId) : null;
+
           return {
             id: line.id,
             productId: line.productId,
@@ -84,6 +99,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
         lines,
         unitSlices: invSlices.map((slice) => {
           const unit = unitById.get(slice.businessUnitId);
+
           return {
             businessUnitId: slice.businessUnitId,
             businessUnitName: unit?.name,
@@ -92,6 +108,10 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
             credited: minorToNumber(slice.creditedAmountMinor),
             paid: minorToNumber(slice.paidAmountMinor),
             remaining: minorToNumber(slice.remainingAmountMinor),
+            originalMinor: slice.originalAmountMinor.toString(),
+            creditedMinor: slice.creditedAmountMinor.toString(),
+            paidMinor: slice.paidAmountMinor.toString(),
+            remainingMinor: slice.remainingAmountMinor.toString(),
           };
         }),
       };
@@ -99,6 +119,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
 
     const receipts = custReceipts.map((rec) => {
       const recAllocs = tables.allocations.filter((a) => a.settlementId === rec.id);
+
       return {
         id: rec.id,
         voucherNo: rec.voucherNo,
@@ -124,6 +145,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
       const claimClearings = tables.clearings.filter(
         (entry) => entry.sourceEntityType === 'claim' && entry.sourceEntityId === claim.id
       );
+
       return {
         id: claim.id,
         claimNumber: claim.claimNumber,
@@ -133,12 +155,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
         resolution: claim.resolution,
         approvedAmount: minorToNumber(claim.approvedAmountMinor),
         eligibilityStatus: claim.warrantyStatusAtClaim,
-        supplierRmaStatus:
-          claim.claimStatus === 'settled'
-            ? claim.resolution
-            : claim.warrantyStatusAtClaim === 'valid'
-              ? 'open_with_supplier'
-              : 'unrecoverable',
+        supplierRmaStatus: resolveSupplierRmaStatus(claim),
         interUnitClearings: claimClearings.map((entry) => ({
           fromUnitName: entry.fromUnitId ? (unitById.get(entry.fromUnitId)?.name ?? 'Division') : 'Shared Shop Till',
           toUnitName: unitById.get(entry.toUnitId)?.name ?? 'Division',
@@ -151,7 +168,9 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
     const openReceivable = custInvoices.reduce((sum, inv) => sum + inv.balanceDueMinor, 0n);
     const totalBilled = custInvoices.reduce((sum, inv) => sum + inv.totalMinor, 0n);
     const totalCollected = custReceipts.reduce((sum, rec) => sum + rec.totalSettledMinor, 0n);
-    const unallocatedCredit = custReceipts.reduce((sum, rec) => sum + rec.unallocatedMinor, 0n);
+    const receiptAdvance = custReceipts.reduce((sum, rec) => sum + rec.unallocatedMinor, 0n);
+    const ledgerAdvance = tables.customerAdvanceByPartyId?.get(customer.id);
+    const unallocatedCredit = ledgerAdvance !== undefined && ledgerAdvance > receiptAdvance ? ledgerAdvance : receiptAdvance;
 
     return {
       id: customer.id,

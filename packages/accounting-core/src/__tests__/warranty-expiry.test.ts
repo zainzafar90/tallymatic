@@ -14,7 +14,7 @@ describe('Differentiator #2 — Generic Dual-Clock Supplier Shelf-Warranty & Cla
     supplierWarrantyBufferDays: 2,
   };
 
-  // Generic lot received Jan 1 with a 90-day supplier shelf-warranty (expires Apr 1)
+  /* Generic lot with 90-day supplier shelf warranty */
   const sittingLot: LotWarrantyClocks = {
     lotId: 'lot-09',
     lotCode: 'SUP-LOT-09',
@@ -32,7 +32,7 @@ describe('Differentiator #2 — Generic Dual-Clock Supplier Shelf-Warranty & Cla
   });
 
   it('automatically caps customer warranty when stock sat 2.5 months on shelf', () => {
-    // Sold Mar 20 -> nominal +30d would be Apr 19, but supplier expires Apr 1 (minus 2d buffer = Mar 30)
+    /* Supplier expires Apr 1 minus 2d buffer */
     const res = computeEffectiveSaleWarranty('2026-03-20', cappedPolicy, sittingLot);
     expect(res.isCovered).toBe(true);
     expect(res.claimExpiresAt).toBe('2026-03-30');

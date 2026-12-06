@@ -4,7 +4,7 @@ import { applyLandedCostAllocation, consumeCostLayers, type CostLayer } from '..
 
 describe('FIFO / FEFO Cost-Layer Valuation & Landed Cost Allocation', () => {
   it('reproduces Codex live Octal ADO 5 exact 5-layer FIFO split (140 + 100 + 40 + 20 + 40 = 340)', () => {
-    // Reconstruct the 5 remaining receipt layers right before ADO 5 (total 19 units: 15 @ 20 + 4 @ 40)
+    /* Reconstruct 5 receipt layers right before ADO 5 */
     const layers: CostLayer[] = [
       { id: 'L1-OS', productId: 'P1', warehouseId: 'W1', layerDate: '2026-12-01', qtyIn: 10, qtyRemaining: 7, unitCostMinor: toMinor('20.00'), landedCostPerUnitMinor: 0n },
       { id: 'L2-VI1', productId: 'P1', warehouseId: 'W1', layerDate: '2026-12-02', qtyIn: 5, qtyRemaining: 5, unitCostMinor: toMinor('20.00'), landedCostPerUnitMinor: 0n },
@@ -27,7 +27,7 @@ describe('FIFO / FEFO Cost-Layer Valuation & Landed Cost Allocation', () => {
       (sum, l) => sum + BigInt(l.qtyRemaining) * l.unitCostMinor,
       0n
     );
-    expect(minorToDecimalString(closingValue)).toBe('120.00'); // 3 units left @ 40.00
+    expect(minorToDecimalString(closingValue)).toBe('120.00');
   });
 
   it('picks earliest-expiring lot first in FEFO mode', () => {
@@ -37,13 +37,13 @@ describe('FIFO / FEFO Cost-Layer Valuation & Landed Cost Allocation', () => {
     ];
 
     const res = consumeCostLayers(layers, 2, 'fefo');
-    expect(res.splits[0]!.lotId).toBe('LOT-SOON');
+    expect(res.splits[0]?.lotId).toBe('LOT-SOON');
     expect(minorToDecimalString(res.totalCostMinor)).toBe('2200.00');
   });
 
   it('splits Landed Cost proportionally between remaining Stock and already-sold COGS catch-up', () => {
     const layers: CostLayer[] = [
-      // Received 10 units @ 1000, 4 already sold (6 remaining)
+      /* 10 received at 1000, 4 already sold */
       { id: 'L1', productId: 'P1', warehouseId: 'W1', layerDate: '2026-12-01', qtyIn: 10, qtyRemaining: 6, unitCostMinor: toMinor('1000.00'), landedCostPerUnitMinor: 0n },
     ];
 

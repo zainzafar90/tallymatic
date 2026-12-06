@@ -68,6 +68,7 @@ export const inventoryCostLayers = pgTable(
     qtyRemainingBase: numeric('qty_remaining_base', { precision: 18, scale: 4 }).notNull(),
     unitCostMinor: bigint('unit_cost_minor', { mode: 'bigint' }).notNull(),
     landedCostPerUnitMinor: bigint('landed_cost_per_unit_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    remainingCostMinor: bigint('remaining_cost_minor', { mode: 'bigint' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_cost_layers_fifo').on(t.organizationId, t.productId, t.warehouseId, t.layerDate)]
@@ -85,6 +86,7 @@ export const costLayerConsumptions = pgTable(
       .references(() => inventoryCostLayers.id),
     consumerType: varchar('consumer_type', { length: 16 }).notNull(),
     consumerId: uuid('consumer_id').notNull(),
+    invoiceLineId: uuid('invoice_line_id'),
     qtyConsumedBase: numeric('qty_consumed_base', { precision: 18, scale: 4 }).notNull(),
     unitTotalCostMinor: bigint('unit_total_cost_minor', { mode: 'bigint' }).notNull(),
     totalCostMinor: bigint('total_cost_minor', { mode: 'bigint' }).notNull(),

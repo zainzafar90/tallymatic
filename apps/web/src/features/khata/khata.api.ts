@@ -8,13 +8,14 @@ import type {
 
 export interface CreateCombinedInvoicePayload {
   customerId: string;
-  branchId: string;
+  branchId?: string;
   invoiceDate: string;
+  idempotencyKey?: string;
   lines: Array<{
     productId: string;
     lotId?: string;
     qty: number;
-    unitPriceMajor: number;
+    unitPriceMajor: string | number;
     taxRatePct: number;
   }>;
 }
@@ -23,13 +24,14 @@ export interface RecordTranchePayload {
   customerId: string;
   invoiceId?: string;
   paymentDate: string;
-  amountMajor: number;
-  whtMajor: number;
+  amountMajor: string | number;
+  whtMajor?: string | number;
   paymentMode: string;
-  bankAccountCode: string;
+  bankAccountCode?: string;
   allocationMode: TrancheMode;
-  manualSplits?: Array<{ businessUnitId: string; amountMajor: number }>;
+  manualSplits?: Array<{ businessUnitId: string; amountMajor: string | number }>;
   notes?: string;
+  idempotencyKey?: string;
 }
 
 export interface LogClaimPayload {
@@ -39,10 +41,19 @@ export interface LogClaimPayload {
   claimDate: string;
   qty: number;
   resolution: ClaimResolutionKind;
-  approvedAmountMajor?: number;
+  approvedAmountMajor?: string | number;
   surplusMode: ClaimSurplusMode;
   managerOverrideExpired: boolean;
   reason: string;
+  idempotencyKey?: string;
+}
+
+function buildIdempotencyHeaders(key: string | undefined): Record<string, string> {
+  if (!key) {
+    return {};
+  }
+
+  return { 'Idempotency-Key': key };
 }
 
 export function fetchKhataOverview(): Promise<KhataOverviewResponse> {
@@ -52,26 +63,35 @@ export function fetchKhataOverview(): Promise<KhataOverviewResponse> {
 export function postCombinedInvoice(
   payload: CreateCombinedInvoicePayload
 ): Promise<{ ok: boolean; invoiceNumber: string; invoiceId: string }> {
+  const { idempotencyKey, ...body } = payload;
+
   return requestJson('/api/sales/invoices', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    headers: buildIdempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(body),
   });
 }
 
 export function postTranchePayment(
   payload: RecordTranchePayload
 ): Promise<{ ok: boolean; voucherNo: string; receiptId: string }> {
+  const { idempotencyKey, ...body } = payload;
+
   return requestJson('/api/sales/tranches', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    headers: buildIdempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(body),
   });
 }
 
 export function postWarrantyClaim(
   payload: LogClaimPayload
 ): Promise<{ ok: boolean; claimNumber: string; eligibilityStatus: string }> {
+  const { idempotencyKey, ...body } = payload;
+
   return requestJson('/api/claims', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    headers: buildIdempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(body),
   });
 }

@@ -14,6 +14,7 @@ export type SettlementDocEvent =
   | 'REJECT_TO_DRAFT'
   | 'APPLY_PARTIAL'
   | 'SETTLE_FULL'
+  | 'POST_PAYMENT_CLAIM'
   | 'REOPEN_VIA_REVERSAL'
   | 'VOID';
 
@@ -34,7 +35,16 @@ export const settlementMachine: StateMachineDef<
   name: 'SettlementDocument',
   initial: 'draft',
   states: ['draft', 'pending_approval', 'approved', 'partially_paid', 'paid', 'voided'],
-  events: ['SUBMIT', 'APPROVE', 'REJECT_TO_DRAFT', 'APPLY_PARTIAL', 'SETTLE_FULL', 'REOPEN_VIA_REVERSAL', 'VOID'],
+  events: [
+    'SUBMIT',
+    'APPROVE',
+    'REJECT_TO_DRAFT',
+    'APPLY_PARTIAL',
+    'SETTLE_FULL',
+    'POST_PAYMENT_CLAIM',
+    'REOPEN_VIA_REVERSAL',
+    'VOID',
+  ],
   terminalStates: ['voided'],
   transitions: {
     draft: {
@@ -50,47 +60,94 @@ export const settlementMachine: StateMachineDef<
     approved: {
       APPLY_PARTIAL: {
         to: 'partially_paid',
-        guard: (ctx) => ctx.balanceDueMinor > 0n && (ctx.paidMinor > 0n || ctx.creditedMinor > 0n)
-          ? true
-          : 'partial settlement requires positive remaining balance and non-zero paid/credit',
+        guard: (ctx) => {
+          if (ctx.balanceDueMinor > 0n && (ctx.paidMinor > 0n || ctx.creditedMinor > 0n)) {
+            return true;
+          }
+
+          return 'partial settlement requires positive remaining balance and non-zero paid/credit';
+        },
         effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
       },
       SETTLE_FULL: {
         to: 'paid',
-        guard: (ctx) => ctx.balanceDueMinor === 0n ? true : 'full settlement requires zero balance due',
+        guard: (ctx) => {
+          if (ctx.balanceDueMinor === 0n) {
+            return true;
+          }
+
+          return 'full settlement requires zero balance due';
+        },
         effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
       },
       VOID: {
         to: 'voided',
-        guard: (ctx) => ctx.paidMinor === 0n && ctx.creditedMinor === 0n
-          ? true
-          : 'cannot void document with existing payments or credits',
+        guard: (ctx) => {
+          if (ctx.paidMinor === 0n && ctx.creditedMinor === 0n) {
+            return true;
+          }
+
+          return 'cannot void document with existing payments or credits';
+        },
         effects: ['RECORD_AUDIT'],
       },
     },
     partially_paid: {
       APPLY_PARTIAL: {
         to: 'partially_paid',
-        guard: (ctx) => ctx.balanceDueMinor > 0n ? true : 'balance due must remain positive',
+        guard: (ctx) => {
+          if (ctx.balanceDueMinor > 0n) {
+            return true;
+          }
+
+          return 'balance due must remain positive';
+        },
         effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
       },
       SETTLE_FULL: {
         to: 'paid',
-        guard: (ctx) => ctx.balanceDueMinor === 0n ? true : 'full settlement requires zero balance due',
+        guard: (ctx) => {
+          if (ctx.balanceDueMinor === 0n) {
+            return true;
+          }
+
+          return 'full settlement requires zero balance due';
+        },
         effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
       },
       REOPEN_VIA_REVERSAL: {
         to: 'approved',
-        guard: (ctx) => ctx.paidMinor === 0n && ctx.creditedMinor === 0n
-          ? true
-          : 'reopening to approved requires zero paid and credited amounts',
+        guard: (ctx) => {
+          if (ctx.paidMinor === 0n && ctx.creditedMinor === 0n) {
+            return true;
+          }
+
+          return 'reopening to approved requires zero paid and credited amounts';
+        },
         effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
       },
     },
     paid: {
+      POST_PAYMENT_CLAIM: {
+        to: 'paid',
+        guard: (ctx) => {
+          if (ctx.balanceDueMinor === 0n && ctx.creditedMinor > 0n) {
+            return true;
+          }
+
+          return 'post-payment claim requires zero balance due and positive credit';
+        },
+        effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
+      },
       REOPEN_VIA_REVERSAL: {
         to: 'partially_paid',
-        guard: (ctx) => ctx.balanceDueMinor > 0n ? true : 'reopening paid document requires positive balance',
+        guard: (ctx) => {
+          if (ctx.balanceDueMinor > 0n) {
+            return true;
+          }
+
+          return 'reopening paid document requires positive balance';
+        },
         effects: ['UPDATE_SLICES', 'RECORD_AUDIT'],
       },
     },
@@ -99,7 +156,8 @@ export const settlementMachine: StateMachineDef<
 
 export function transitionInvoiceSettlement(
   currentStatus: string,
-  nextTotals: SettlementGuardContext
+  nextTotals: SettlementGuardContext,
+  options?: { isClaimCredit?: boolean }
 ): SettlementDocStatus {
   if (nextTotals.balanceDueMinor < 0n || nextTotals.paidMinor < 0n || nextTotals.creditedMinor < 0n) {
     throw new InvalidTransitionError(
@@ -109,6 +167,12 @@ export function transitionInvoiceSettlement(
       'negative settlement totals are forbidden'
     );
   }
+
+  if (currentStatus === 'paid' && options?.isClaimCredit && nextTotals.balanceDueMinor === 0n) {
+    return transition(settlementMachine, 'paid', 'POST_PAYMENT_CLAIM', nextTotals).to;
+  }
+
   const event: SettlementDocEvent = nextTotals.balanceDueMinor === 0n ? 'SETTLE_FULL' : 'APPLY_PARTIAL';
+
   return transition(settlementMachine, currentStatus as SettlementDocStatus, event, nextTotals).to;
 }

@@ -1,13 +1,27 @@
-import { eq } from 'drizzle-orm';
-import { customers, type TallymaticDb } from '@tallymatic/db';
-import { getKhataOverview } from './khata-overview.query.js';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import {
+  businessUnits,
+  claims,
+  customers,
+  interUnitClearingEntries,
+  invoiceUnitSlices,
+  organizations,
+  products,
+  receiptUnitAllocations,
+  salesInvoiceLines,
+  salesInvoices,
+  salesReceipts,
+  stockLots,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
-/* Lookup by unguessable live token across tenants via adminDb */
+/* Scoped single-party public statement lookup by unguessable token */
 export async function getPublicKhataByToken(
   adminDb: TallymaticDb,
   appDb: TallymaticDb,
-  token: string,
-  todayIso: string
+  token: string
 ) {
   const [match] = await adminDb
     .select({ organizationId: customers.organizationId, customerId: customers.id })
@@ -19,15 +33,89 @@ export async function getPublicKhataByToken(
     return null;
   }
 
-  const overview = await getKhataOverview(appDb, match.organizationId, todayIso);
-  const party = overview.customers.find((item) => item.id === match.customerId);
-  if (!party) {
-    return null;
-  }
+  return withTenantTx(appDb, match.organizationId, async (tx) => {
+    const [org] = await tx.select().from(organizations).where(eq(organizations.id, match.organizationId));
+    const [customer] = await tx.select().from(customers).where(eq(customers.id, match.customerId));
 
-  return {
-    shopName: overview.org.name,
-    currency: overview.org.baseCurrency,
-    party,
-  };
+    if (!org || !customer) {
+      return null;
+    }
+
+    const units = await tx.select().from(businessUnits);
+    const prods = await tx.select().from(products);
+    const invs = await tx
+      .select()
+      .from(salesInvoices)
+      .where(eq(salesInvoices.customerId, customer.id))
+      .orderBy(desc(salesInvoices.createdAt));
+    const invIds = invs.map((inv) => inv.id);
+    const invLines =
+      invIds.length > 0
+        ? await tx.select().from(salesInvoiceLines).where(inArray(salesInvoiceLines.invoiceId, invIds))
+        : [];
+    const lotIds = [...new Set(invLines.map((line) => line.lotId).filter((id): id is string => Boolean(id)))];
+    const lots = lotIds.length > 0 ? await tx.select().from(stockLots).where(inArray(stockLots.id, lotIds)) : [];
+    const slices =
+      invIds.length > 0
+        ? await tx
+            .select()
+            .from(invoiceUnitSlices)
+            .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds)))
+        : [];
+    const recs = await tx
+      .select()
+      .from(salesReceipts)
+      .where(eq(salesReceipts.customerId, customer.id))
+      .orderBy(desc(salesReceipts.createdAt));
+    const recIds = recs.map((rec) => rec.id);
+    const recAllocs =
+      recIds.length > 0
+        ? await tx
+            .select()
+            .from(receiptUnitAllocations)
+            .where(inArray(receiptUnitAllocations.settlementId, recIds))
+        : [];
+    const custClaims = await tx
+      .select()
+      .from(claims)
+      .where(eq(claims.customerId, customer.id))
+      .orderBy(desc(claims.createdAt));
+    const claimIds = custClaims.map((item) => item.id);
+    const clearings =
+      claimIds.length > 0
+        ? await tx
+            .select()
+            .from(interUnitClearingEntries)
+            .where(
+              and(
+                eq(interUnitClearingEntries.sourceEntityType, 'claim'),
+                inArray(interUnitClearingEntries.sourceEntityId, claimIds)
+              )
+            )
+        : [];
+
+    const [party] = mapCustomersForKhata({
+      customers: [customer],
+      units,
+      invoices: invs,
+      invoiceLines: invLines,
+      slices,
+      receipts: recs,
+      allocations: recAllocs,
+      claims: custClaims,
+      clearings,
+      products: prods,
+      lots,
+    });
+
+    if (!party) {
+      return null;
+    }
+
+    return {
+      shopName: org.name,
+      currency: org.baseCurrency,
+      party,
+    };
+  });
 }

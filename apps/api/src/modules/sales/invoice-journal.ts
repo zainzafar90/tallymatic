@@ -1,5 +1,6 @@
 import type { JournalLineInput } from '@tallymatic/accounting-core';
 import type { MinorUnits } from '@tallymatic/shared';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export interface InvoiceLineJournalParams {
   invoiceNumber: string;
@@ -16,7 +17,7 @@ export interface InvoiceLineJournalParams {
 export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): JournalLineInput[] {
   const lines: JournalLineInput[] = [
     {
-      accountCode: '230201',
+      accountCode: NOMINAL_CODES.DEBTORS,
       description: `${params.invoiceNumber} ${params.productName}`,
       debitBaseMinor: params.netTotalMinor,
       creditBaseMinor: 0n,
@@ -26,7 +27,7 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
       productId: params.productId,
     },
     {
-      accountCode: '410101',
+      accountCode: NOMINAL_CODES.SALES_INCOME,
       description: `${params.invoiceNumber} ${params.productName}`,
       debitBaseMinor: 0n,
       creditBaseMinor: params.taxableMinor,
@@ -39,7 +40,7 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
 
   if (params.taxMinor > 0n) {
     lines.push({
-      accountCode: '120301',
+      accountCode: NOMINAL_CODES.GST_CONTROL,
       description: `${params.invoiceNumber} GST`,
       debitBaseMinor: 0n,
       creditBaseMinor: params.taxMinor,
@@ -50,7 +51,7 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
   if (params.cogsMinor > 0n) {
     lines.push(
       {
-        accountCode: '510205',
+        accountCode: NOMINAL_CODES.COGS,
         description: `${params.invoiceNumber} COGS ${params.productName}`,
         debitBaseMinor: params.cogsMinor,
         creditBaseMinor: 0n,
@@ -58,7 +59,7 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
         productId: params.productId,
       },
       {
-        accountCode: '230101',
+        accountCode: NOMINAL_CODES.STOCK,
         description: `${params.invoiceNumber} Stock ${params.productName}`,
         debitBaseMinor: 0n,
         creditBaseMinor: params.cogsMinor,

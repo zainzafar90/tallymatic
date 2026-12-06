@@ -62,7 +62,7 @@ describe('Deterministic Statechart Machines — BFS Model Checker & Exhaustive M
     ]);
     expect(report.ok).toBe(false);
     expect(report.invariantViolations).toHaveLength(1);
-    expect(report.invariantViolations[0]!.shortestTrace).toEqual([
+    expect(report.invariantViolations[0]?.shortestTrace).toEqual([
       'received',
       '--PRESENT--> presented',
       '--CLEAR--> cleared',
@@ -149,8 +149,11 @@ describe('Deterministic Statechart Machines — BFS Model Checker & Exhaustive M
       while (paid + credited < total) {
         const remaining = total - paid - credited;
         const step = remaining > 1300n ? BigInt(((trial * 37) % 1200) + 100) : remaining;
-        if (step % 2n === 0n) paid += step;
-        else credited += step;
+        if (step % 2n === 0n) {
+paid += step;
+} else {
+credited += step;
+}
         const balance = total - paid - credited;
         status = transitionInvoiceSettlement(status, {
           balanceDueMinor: balance,
@@ -158,8 +161,11 @@ describe('Deterministic Statechart Machines — BFS Model Checker & Exhaustive M
           creditedMinor: credited,
         }) as 'approved' | 'partially_paid' | 'paid';
 
-        if (balance === 0n) expect(status).toBe('paid');
-        else expect(status).toBe('partially_paid');
+        if (balance === 0n) {
+expect(status).toBe('paid');
+} else {
+expect(status).toBe('partially_paid');
+}
       }
 
       expect(() =>

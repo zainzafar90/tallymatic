@@ -100,7 +100,7 @@ export const journalEntries = pgTable(
     memo: text('memo'),
     sourceEntityType: varchar('source_entity_type', { length: 48 }),
     sourceEntityId: uuid('source_entity_id'),
-    status: varchar('status', { length: 24 }).notNull().default('posted'),
+    status: varchar('status', { length: 24 }).notNull().default('draft'),
     reversalOfEntryId: uuid('reversal_of_entry_id'),
     reversedByEntryId: uuid('reversed_by_entry_id'),
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('PKR'),
@@ -114,7 +114,7 @@ export const journalEntries = pgTable(
   (t) => [
     index('idx_je_org_date').on(t.organizationId, t.entryDate),
     index('idx_je_org_source').on(t.organizationId, t.sourceEntityType, t.sourceEntityId),
-    uniqueIndex('uq_je_org_voucher').on(t.organizationId, t.voucherType, t.voucherNo),
+    uniqueIndex('uq_je_org_voucher').on(t.organizationId, t.branchId, t.voucherType, t.voucherNo),
   ]
 );
 

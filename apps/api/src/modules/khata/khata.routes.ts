@@ -1,5 +1,6 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
+import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getKhataOverview } from './khata-overview.query.js';
 import { getPublicKhataByToken } from './public-khata.query.js';
@@ -18,16 +19,19 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
     }),
     async (c) => {
       const overview = await getKhataOverview(db, c.get('organizationId'), todayIsoDate());
+
       return c.json(overview);
     }
   );
 
   router.get('/api/public/khata/:token', async (c) => {
     const token = c.req.param('token');
-    const result = await getPublicKhataByToken(adminDb, db, token, todayIsoDate());
+    const result = await getPublicKhataByToken(adminDb, db, token);
+
     if (!result) {
-      return c.json({ error: 'Khata link not found' }, 404);
+      throw new NotFoundError('Khata link not found');
     }
+
     return c.json(result);
   });
 

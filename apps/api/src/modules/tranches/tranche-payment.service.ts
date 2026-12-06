@@ -1,197 +1,209 @@
-import { and, asc, eq, gt } from 'drizzle-orm';
-import { transitionInvoiceSettlement, type JournalLineInput } from '@tallymatic/accounting-core';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import {
+  accounts,
   auditLogs,
   businessUnits,
-  interUnitClearingEntries,
   invoiceUnitSlices,
-  receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { toMinor, type RecordTranchePaymentInput } from '@tallymatic/shared';
-import { runIdempotentTx, StateConflictError } from '../../infra/idempotency.js';
+import type { RecordTranchePaymentInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
-import { getAccountIdMapTx, postJournalInTx } from '../ledger/journal-writer.js';
-import { buildTranchePlan } from './tranche-plan.js';
+import { postJournalInTx } from '../ledger/journal-writer.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { buildTrancheJournalLines } from './tranche-journal.js';
+import { buildTranchePlan, resolveMoneyMinor } from './tranche-plan.js';
+import { applyPlannedSlicesTx } from './tranche-slice-writer.js';
 
 export interface RecordTrancheCommand extends RecordTranchePaymentInput {
   organizationId: string;
   branchId?: string;
+  actorId?: string;
   idempotencyKey?: string;
 }
 
 export async function recordTranchePayment(db: TallymaticDb, input: RecordTrancheCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { result, replayed } = await runIdempotentTx(tx, {
+    const { result, statusCode, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,
       scope: 'tranche_payment',
       idempotencyKey: input.idempotencyKey,
+      requestPayload: {
+        branchId: input.branchId ?? null,
+        customerId: input.customerId,
+        invoiceId: input.invoiceId ?? null,
+        paymentDate: input.paymentDate,
+        amountMajor: input.amountMajor ?? null,
+        amountMinor: input.amountMinor ?? null,
+        whtMajor: input.whtMajor ?? null,
+        whtMinor: input.whtMinor ?? null,
+        paymentMode: input.paymentMode,
+        allocationMode: input.allocationMode,
+        bankAccountCode: input.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND,
+        manualSplits: input.manualSplits ?? null,
+        reference: input.reference ?? null,
+        notes: input.notes ?? null,
+      },
+      statusCode: 201,
       execute: async () => {
-    const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
-    const branchId = input.branchId ?? defaults.branchId;
-    const cashMinor = toMinor(input.amountMajor);
-    const whtMinor = toMinor(input.whtMajor ?? 0);
-    const totalSettledMinor = cashMinor + whtMinor;
+        const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
+        const branchId = input.branchId ?? defaults.branchId;
+        const cashMinor = resolveMoneyMinor(input.amountMinor, input.amountMajor, 'payment');
+        const whtMinor =
+          input.whtMinor !== undefined || input.whtMajor !== undefined
+            ? resolveMoneyMinor(input.whtMinor, input.whtMajor, 'wht')
+            : 0n;
+        const totalSettledMinor = cashMinor + whtMinor;
 
-    const unitRows = await tx.select().from(businessUnits);
-    const unitById = new Map(unitRows.map((unit) => [unit.id, unit]));
-    const accountIds = await getAccountIdMapTx(tx);
-    const bankCode = input.bankAccountCode || '230901';
-    const bankAccountId = accountIds.get(bankCode);
-    if (!bankAccountId) throw new Error(`Unknown bank/cash account: ${bankCode}`);
-
-    const targetInvoices = input.invoiceId
-      ? await tx
-          .select()
-          .from(salesInvoices)
-          .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.customerId, input.customerId)))
-          .for('update')
-      : await tx
-          .select()
-          .from(salesInvoices)
-          .where(and(eq(salesInvoices.customerId, input.customerId), gt(salesInvoices.balanceDueMinor, 0n)))
-          .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
-          .for('update');
-
-    if (targetInvoices.length === 0) {
-      throw new Error('No open invoices found to allocate tranche payment');
-    }
-
-    const invoiceSlicesMap = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
-    for (const invoice of targetInvoices) {
-      const locked = await tx
-        .select()
-        .from(invoiceUnitSlices)
-        .where(and(eq(invoiceUnitSlices.documentType, 'SI'), eq(invoiceUnitSlices.documentId, invoice.id)))
-        .for('update');
-      invoiceSlicesMap.set(invoice.id, locked);
-    }
-
-    const { plans, unallocatedMinor } = buildTranchePlan({
-      targetInvoices,
-      invoiceSlicesMap,
-      unitById,
-      totalSettledMinor,
-      allocationMode: input.allocationMode,
-      explicitInvoiceId: input.invoiceId,
-      manualSplits: input.manualSplits,
-    });
-
-    const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SR');
-    const settledIso = `${input.paymentDate}T00:00:00.000Z`;
-    const journalLinesToPost: JournalLineInput[] = [
-      {
-        accountCode: bankCode, description: `Tranche ${voucherNo}`,
-        debitBaseMinor: cashMinor, creditBaseMinor: 0n,
-        partyType: 'customer', partyId: input.customerId, cashSettledAt: settledIso,
-      },
-    ];
-    if (whtMinor > 0n) {
-      journalLinesToPost.push({
-        accountCode: '230401', description: `Customer WHT ${voucherNo}`,
-        debitBaseMinor: whtMinor, creditBaseMinor: 0n, partyType: 'customer', partyId: input.customerId,
-      });
-    }
-
-    for (const plan of plans) {
-      for (const alloc of plan.allocation.allocations) {
-        if (alloc.allocatedMinor <= 0n) continue;
-        journalLinesToPost.push({
-          accountCode: '230201', description: `${voucherNo} ${plan.invoice.invoiceNumber}`,
-          debitBaseMinor: 0n, creditBaseMinor: alloc.allocatedMinor,
-          businessUnitId: alloc.businessUnitId, partyType: 'customer',
-          partyId: input.customerId, cashSettledAt: settledIso,
-        });
-      }
-    }
-    if (unallocatedMinor > 0n) {
-      journalLinesToPost.push({
-        accountCode: '120501', description: `Unallocated customer advance ${voucherNo}`,
-        debitBaseMinor: 0n, creditBaseMinor: unallocatedMinor, partyType: 'customer', partyId: input.customerId,
-      });
-    }
-
-    const journal = await postJournalInTx(tx, {
-      organizationId: input.organizationId, branchId, voucherType: 'SR', voucherNo,
-      entryDate: input.paymentDate, reference: input.reference ?? voucherNo,
-      memo: `Tranche ${voucherNo} (${input.allocationMode})`, lines: journalLinesToPost,
-    });
-
-    const [receipt] = await tx
-      .insert(salesReceipts)
-      .values({
-        organizationId: input.organizationId, branchId, docType: 'SR', voucherNo,
-        customerId: input.customerId, receiptDate: input.paymentDate, bankAccountId,
-        paymentMode: input.paymentMode, allocationMode: input.allocationMode,
-        cashAmountMinor: cashMinor, whtAmountMinor: whtMinor, totalSettledMinor,
-        unallocatedMinor, journalEntryId: journal.id, reference: input.reference, notes: input.notes,
-      })
-      .returning();
-
-    for (const plan of plans) {
-      const rawSlices = invoiceSlicesMap.get(plan.invoice.id) ?? [];
-      for (const updated of plan.allocation.updatedSlices) {
-        const dbSlice = rawSlices.find((row) => row.businessUnitId === updated.businessUnitId);
-        if (!dbSlice) continue;
-        await tx
-          .update(invoiceUnitSlices)
-          .set({
-            paidAmountMinor: updated.paidAmountMinor,
-            remainingAmountMinor: updated.remainingAmountMinor,
-            updatedAt: new Date(),
-          })
-          .where(eq(invoiceUnitSlices.id, dbSlice.id));
-      }
-
-      const nextPaid = plan.invoice.paidMinor + plan.allocation.appliedMinor;
-      const nextBal = plan.invoice.balanceDueMinor - plan.allocation.appliedMinor;
-      const nextStatus = transitionInvoiceSettlement(plan.invoice.status, {
-        balanceDueMinor: nextBal,
-        paidMinor: nextPaid,
-        creditedMinor: plan.invoice.creditedMinor,
-      });
-      const updatedInvoice = await tx
-        .update(salesInvoices)
-        .set({ paidMinor: nextPaid, balanceDueMinor: nextBal, status: nextStatus })
-        .where(and(eq(salesInvoices.id, plan.invoice.id), eq(salesInvoices.status, plan.invoice.status)))
-        .returning({ id: salesInvoices.id });
-      if (updatedInvoice.length === 0) {
-        throw new StateConflictError(`Concurrent state update on invoice ${plan.invoice.invoiceNumber}`);
-      }
-
-      for (const alloc of plan.allocation.allocations) {
-        if (alloc.allocatedMinor <= 0n) continue;
-        await tx.insert(receiptUnitAllocations).values({
-          organizationId: input.organizationId, settlementType: 'SR', settlementId: receipt!.id,
-          documentId: plan.invoice.id, businessUnitId: alloc.businessUnitId,
-          allocationMode: input.allocationMode, allocatedAmountMinor: alloc.allocatedMinor, cashAccountId: bankAccountId,
-        });
-
-        const unit = unitById.get(alloc.businessUnitId);
-        if (!unit?.defaultCashAccountId) {
-          await tx.insert(interUnitClearingEntries).values({
-            organizationId: input.organizationId, entryDate: input.paymentDate,
-            reason: 'shared_till_collection', fromUnitId: null, toUnitId: alloc.businessUnitId,
-            amountMinor: alloc.allocatedMinor, sourceEntityType: 'sales_receipt',
-            sourceEntityId: receipt!.id, journalEntryId: journal.id,
-            notes: `${voucherNo} (${plan.invoice.invoiceNumber})`,
-          });
+        if (cashMinor <= 0n || whtMinor < 0n) {
+          throw new DomainError('Payment amount must be positive and WHT non-negative', 400, 'INVALID_AMOUNT');
         }
-      }
-    }
 
-    await tx.insert(auditLogs).values({
-      organizationId: input.organizationId, eventType: 'post', entityType: 'sales_receipt',
-      entityId: receipt!.id, diffJson: { voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode },
-    });
+        const acctRows = await tx.select().from(accounts);
+        const accountIdMap = new Map(acctRows.map((row) => [row.code, row.id]));
+        const accountCodeById = new Map(acctRows.map((row) => [row.id, row.code]));
+        const bankCode = input.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND;
+        const bankAccount = acctRows.find((row) => row.code === bankCode);
 
-    return { receiptId: receipt!.id, voucherNo };
+        if (
+          !bankAccount ||
+          !bankAccount.isBankOrCash ||
+          bankAccount.status !== 'active' ||
+          !bankAccount.allowPaymentReceipt
+        ) {
+          throw new DomainError(
+            `Account ${bankCode} is not an active payment-enabled bank or cash nominal`,
+            400,
+            'INVALID_BANK_NOMINAL'
+          );
+        }
+
+        const unitRows = await tx.select().from(businessUnits);
+        const unitById = new Map(unitRows.map((unit) => [unit.id, unit]));
+        const targetInvoices = input.invoiceId
+          ? await tx
+              .select()
+              .from(salesInvoices)
+              .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.customerId, input.customerId)))
+              .for('update')
+          : await tx
+              .select()
+              .from(salesInvoices)
+              .where(and(eq(salesInvoices.customerId, input.customerId), gt(salesInvoices.balanceDueMinor, 0n)))
+              .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
+              .for('update');
+
+        if (targetInvoices.length === 0) {
+          throw new NotFoundError('No open invoices found to allocate tranche payment');
+        }
+
+        const invoiceIds = targetInvoices.map((inv) => inv.id);
+        const allSlices = await tx
+          .select()
+          .from(invoiceUnitSlices)
+          .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invoiceIds)))
+          .orderBy(asc(invoiceUnitSlices.id))
+          .for('update');
+        const invoiceSlicesMap = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
+
+        for (const slice of allSlices) {
+          const list = invoiceSlicesMap.get(slice.documentId) ?? [];
+
+          list.push(slice);
+          invoiceSlicesMap.set(slice.documentId, list);
+        }
+
+        const { plans, unallocatedMinor } = buildTranchePlan({
+          targetInvoices,
+          invoiceSlicesMap,
+          unitById,
+          totalSettledMinor,
+          allocationMode: input.allocationMode,
+          explicitInvoiceId: input.invoiceId,
+          manualSplits: input.manualSplits,
+        });
+
+        const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SR');
+        const journal = await postJournalInTx(tx, {
+          organizationId: input.organizationId,
+          branchId,
+          voucherType: 'SR',
+          voucherNo,
+          entryDate: input.paymentDate,
+          reference: input.reference ?? voucherNo,
+          memo: `Tranche ${voucherNo} (${input.allocationMode})`,
+          accountIdMap,
+          lines: buildTrancheJournalLines({
+            voucherNo,
+            paymentDate: input.paymentDate,
+            customerId: input.customerId,
+            bankCode,
+            cashMinor,
+            whtMinor,
+            unallocatedMinor,
+            plans,
+            unitById,
+            accountCodeById,
+          }),
+        });
+
+        const [receipt] = await tx
+          .insert(salesReceipts)
+          .values({
+            organizationId: input.organizationId,
+            branchId,
+            docType: 'SR',
+            voucherNo,
+            customerId: input.customerId,
+            receiptDate: input.paymentDate,
+            bankAccountId: bankAccount.id,
+            paymentMode: input.paymentMode,
+            allocationMode: input.allocationMode,
+            cashAmountMinor: cashMinor,
+            whtAmountMinor: whtMinor,
+            totalSettledMinor,
+            unallocatedMinor,
+            journalEntryId: journal.id,
+            reference: input.reference,
+            notes: input.notes,
+          })
+          .returning();
+
+        if (!receipt) {
+          throw new DomainError('Failed to persist sales receipt', 500, 'RECEIPT_INSERT_FAILED');
+        }
+
+        await applyPlannedSlicesTx(tx, {
+          organizationId: input.organizationId,
+          paymentDate: input.paymentDate,
+          allocationMode: input.allocationMode,
+          bankAccountId: bankAccount.id,
+          receiptId: receipt.id,
+          voucherNo,
+          journalId: journal.id,
+          plans,
+          invoiceSlicesMap,
+          unitById,
+        });
+
+        await tx.insert(auditLogs).values({
+          organizationId: input.organizationId,
+          actorId: input.actorId,
+          eventType: 'post',
+          entityType: 'sales_receipt',
+          entityId: receipt.id,
+          diffJson: { voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode },
+        });
+
+        return { receiptId: receipt.id, voucherNo };
       },
     });
-    return { receipt: { id: result.receiptId }, voucherNo: result.voucherNo, replayed };
+
+    return { receipt: { id: result.receiptId }, voucherNo: result.voucherNo, statusCode, replayed };
   });
 }

@@ -40,6 +40,8 @@ export const claims = pgTable(
       .notNull()
       .references(() => products.id),
     lotId: uuid('lot_id').references(() => stockLots.id),
+    quarantineLotId: uuid('quarantine_lot_id').references(() => stockLots.id),
+    carryingCostMinor: bigint('carrying_cost_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     serialNumber: varchar('serial_number', { length: 120 }),
     claimDate: varchar('claim_date', { length: 10 }).notNull(),
     qtyBase: numeric('qty_base', { precision: 18, scale: 4 }).notNull(),

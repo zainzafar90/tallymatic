@@ -5,6 +5,7 @@ import type {
   MinorUnits,
   VoucherType,
 } from '@tallymatic/shared';
+import { AccountingValidationError } from './errors.js';
 
 export interface LedgerAccount {
   code: string;
@@ -65,18 +66,25 @@ export function assertEntryDateUnlocked(
   if (policy.mode === 'none') {
     return;
   }
+
   if (policy.mode === 'fixed_date' && policy.fixedLockDate) {
     if (entryDate <= policy.fixedLockDate) {
-      throw new Error(`Entry date ${entryDate} is locked on or before ${policy.fixedLockDate}`);
+      throw new AccountingValidationError(
+        `Entry date ${entryDate} is locked on or before ${policy.fixedLockDate}`,
+        'PERIOD_LOCKED'
+      );
     }
   }
+
   if (policy.mode === 'rolling_days' && (policy.rollingUnlockDays ?? 0) > 0) {
     const today = new Date(`${todayIso}T00:00:00Z`);
     const cutoff = new Date(today.getTime() - (policy.rollingUnlockDays ?? 0) * 86_400_000);
     const cutoffIso = cutoff.toISOString().slice(0, 10);
+
     if (entryDate < cutoffIso) {
-      throw new Error(
-        `Entry date ${entryDate} falls outside the ${policy.rollingUnlockDays}-day rolling unlock window (cutoff ${cutoffIso})`
+      throw new AccountingValidationError(
+        `Entry date ${entryDate} falls outside the ${policy.rollingUnlockDays}-day rolling unlock window (cutoff ${cutoffIso})`,
+        'PERIOD_LOCKED'
       );
     }
   }
@@ -88,8 +96,12 @@ export function validateAndBuildJournalEntry(
   todayIso?: string
 ): JournalEntryRecord {
   if (input.lines.length < 2) {
-    throw new Error(`Journal ${input.voucherType}-${input.voucherNo} must have at least 2 lines`);
+    throw new AccountingValidationError(
+      `Journal ${input.voucherType}-${input.voucherNo} must have at least 2 lines`,
+      'JOURNAL_TOO_FEW_LINES'
+    );
   }
+
   if (lockPolicy && todayIso) {
     assertEntryDateUnlocked(input.entryDate, lockPolicy, todayIso);
   }
@@ -104,13 +116,15 @@ export function validateAndBuildJournalEntry(
     const creditTxn = line.creditTxnMinor ?? line.creditBaseMinor;
 
     if (line.debitBaseMinor < 0n || line.creditBaseMinor < 0n || debitTxn < 0n || creditTxn < 0n) {
-      throw new Error(`Negative debit/credit is forbidden on line ${idx + 1}`);
+      throw new AccountingValidationError(`Negative debit/credit is forbidden on line ${idx + 1}`, 'JOURNAL_NEGATIVE_LINE');
     }
+
     if (line.debitBaseMinor > 0n && line.creditBaseMinor > 0n) {
-      throw new Error(`Line ${idx + 1} cannot carry both debit and credit`);
+      throw new AccountingValidationError(`Line ${idx + 1} cannot carry both debit and credit`, 'JOURNAL_BOTH_SIDES');
     }
+
     if (line.debitBaseMinor === 0n && line.creditBaseMinor === 0n) {
-      throw new Error(`Line ${idx + 1} cannot be zero on both sides`);
+      throw new AccountingValidationError(`Line ${idx + 1} cannot be zero on both sides`, 'JOURNAL_ZERO_LINE');
     }
 
     totalDebitBase += line.debitBaseMinor;
@@ -128,13 +142,16 @@ export function validateAndBuildJournalEntry(
   });
 
   if (totalDebitBase !== totalCreditBase) {
-    throw new Error(
-      `Unbalanced journal ${input.voucherType}-${input.voucherNo}: base debits (${totalDebitBase}) !== base credits (${totalCreditBase})`
+    throw new AccountingValidationError(
+      `Unbalanced journal ${input.voucherType}-${input.voucherNo}: base debits (${totalDebitBase}) !== base credits (${totalCreditBase})`,
+      'JOURNAL_UNBALANCED'
     );
   }
+
   if (totalDebitTxn !== totalCreditTxn) {
-    throw new Error(
-      `Unbalanced journal ${input.voucherType}-${input.voucherNo}: txn debits (${totalDebitTxn}) !== txn credits (${totalCreditTxn})`
+    throw new AccountingValidationError(
+      `Unbalanced journal ${input.voucherType}-${input.voucherNo}: txn debits (${totalDebitTxn}) !== txn credits (${totalCreditTxn})`,
+      'JOURNAL_UNBALANCED'
     );
   }
 
@@ -154,8 +171,12 @@ export function buildReversalEntry(
   reason?: string
 ): JournalEntryRecord {
   if (original.status !== 'posted') {
-    throw new Error(`Only posted entries can be reversed (current status: ${original.status})`);
+    throw new AccountingValidationError(
+      `Only posted entries can be reversed (current status: ${original.status})`,
+      'JOURNAL_NOT_POSTED'
+    );
   }
+
   return validateAndBuildJournalEntry({
     id: reversalId,
     organizationId: original.organizationId,

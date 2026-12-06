@@ -16,13 +16,16 @@ export const users = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     email: varchar('email', { length: 255 }).notNull(),
+    emailVerified: boolean('email_verified').notNull().default(false),
     name: varchar('name', { length: 200 }).notNull(),
+    image: text('image'),
     phone: varchar('phone', { length: 40 }),
     passwordHash: text('password_hash'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     preferredLens: varchar('preferred_lens', { length: 20 }).notNull().default('khata'),
     preferredLocale: varchar('preferred_locale', { length: 8 }).notNull().default('en'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_users_email').on(t.email)]
 );

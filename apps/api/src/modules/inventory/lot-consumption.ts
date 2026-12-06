@@ -36,6 +36,7 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
   const consumed = consumeCostLayers(
     layerRows.map((layer) => {
       const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
+
       return {
         id: layer.id,
         productId: layer.productId,
@@ -48,6 +49,7 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
         qtyRemaining: Number(layer.qtyRemainingBase),
         unitCostMinor: layer.unitCostMinor,
         landedCostPerUnitMinor: layer.landedCostPerUnitMinor,
+        remainingCostMinor: layer.remainingCostMinor ?? undefined,
       };
     }),
     params.qty,
@@ -55,11 +57,22 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
     params.pinnedLotId
   );
 
+  const updatedById = new Map(consumed.updatedLayers.map((layer) => [layer.id, layer]));
+
   for (const split of consumed.splits) {
+    const nextLayer = updatedById.get(split.layerId);
+
     await tx
       .update(inventoryCostLayers)
-      .set({ qtyRemainingBase: sql`${inventoryCostLayers.qtyRemainingBase} - ${split.qtyConsumed}::numeric` })
+      .set({
+        qtyRemainingBase:
+          nextLayer !== undefined
+            ? nextLayer.qtyRemaining.toFixed(4)
+            : sql`${inventoryCostLayers.qtyRemainingBase} - ${split.qtyConsumed}::numeric`,
+        remainingCostMinor: nextLayer?.remainingCostMinor ?? null,
+      })
       .where(eq(inventoryCostLayers.id, split.layerId));
+
     if (split.lotId) {
       await tx
         .update(stockLots)

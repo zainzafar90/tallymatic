@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { minorToDecimalString, toMinor } from '@tallymatic/shared';
-import {
-  allocateLumpSumAcrossInvoices,
-  allocateTranche,
-  type DivisionSlice,
-} from '../tranche-allocator.js';
+import { allocateTranche, type DivisionSlice } from '../tranche-allocator.js';
+import { allocateLumpSumAcrossInvoices } from '../tranche-lump-sum.js';
 import { applyClaimCreditToSlices } from '../claim-slice-adjuster.js';
 
 function makeInitialSlices(): DivisionSlice[] {
@@ -46,33 +43,33 @@ describe('Differentiator #1 — Multi-Business-Unit Tranche Engine & Claims', ()
     expect(t1.unallocatedSurplusMinor).toBe(0n);
 
     const t1Map = new Map(t1.allocations.map((a) => [a.businessUnitId, a.allocatedMinor]));
-    expect(minorToDecimalString(t1Map.get('unit-panels')!)).toBe('2666.67');
-    expect(minorToDecimalString(t1Map.get('unit-batteries')!)).toBe('1666.67');
-    expect(minorToDecimalString(t1Map.get('unit-accessories')!)).toBe('666.66');
+    expect(minorToDecimalString(t1Map.get('unit-panels') ?? 0n)).toBe('2666.66');
+    expect(minorToDecimalString(t1Map.get('unit-batteries') ?? 0n)).toBe('1666.67');
+    expect(minorToDecimalString(t1Map.get('unit-accessories') ?? 0n)).toBe('666.67');
 
     const t2 = allocateTranche(t1.updatedSlices, toMinor('7000.00'), 'pro_rata');
     const t3 = allocateTranche(t2.updatedSlices, toMinor('3000.00'), 'pro_rata');
 
     const finalByUnit = new Map(t3.updatedSlices.map((s) => [s.businessUnitId, s]));
-    expect(minorToDecimalString(finalByUnit.get('unit-panels')!.paidAmountMinor)).toBe('8000.00');
-    expect(minorToDecimalString(finalByUnit.get('unit-batteries')!.paidAmountMinor)).toBe('5000.00');
-    expect(minorToDecimalString(finalByUnit.get('unit-accessories')!.paidAmountMinor)).toBe('2000.00');
-    expect(finalByUnit.get('unit-panels')!.remainingAmountMinor).toBe(0n);
-    expect(finalByUnit.get('unit-batteries')!.remainingAmountMinor).toBe(0n);
-    expect(finalByUnit.get('unit-accessories')!.remainingAmountMinor).toBe(0n);
+    expect(minorToDecimalString(finalByUnit.get('unit-panels')?.paidAmountMinor ?? 0n)).toBe('8000.00');
+    expect(minorToDecimalString(finalByUnit.get('unit-batteries')?.paidAmountMinor ?? 0n)).toBe('5000.00');
+    expect(minorToDecimalString(finalByUnit.get('unit-accessories')?.paidAmountMinor ?? 0n)).toBe('2000.00');
+    expect(finalByUnit.get('unit-panels')?.remainingAmountMinor).toBe(0n);
+    expect(finalByUnit.get('unit-batteries')?.remainingAmountMinor).toBe(0n);
+    expect(finalByUnit.get('unit-accessories')?.remainingAmountMinor).toBe(0n);
   });
 
   it('supports Priority Waterfall (Accessories -> Batteries -> Panels)', () => {
     const t1 = allocateTranche(makeInitialSlices(), toMinor('5000.00'), 'priority_waterfall');
     const m1 = new Map(t1.allocations.map((a) => [a.businessUnitId, a.allocatedMinor]));
-    expect(minorToDecimalString(m1.get('unit-accessories')!)).toBe('2000.00'); // Paid in full!
-    expect(minorToDecimalString(m1.get('unit-batteries')!)).toBe('3000.00');
-    expect(minorToDecimalString(m1.get('unit-panels')!)).toBe('0.00');
+    expect(minorToDecimalString(m1.get('unit-accessories') ?? 0n)).toBe('2000.00');
+    expect(minorToDecimalString(m1.get('unit-batteries') ?? 0n)).toBe('3000.00');
+    expect(minorToDecimalString(m1.get('unit-panels') ?? 0n)).toBe('0.00');
 
     const t2 = allocateTranche(t1.updatedSlices, toMinor('7000.00'), 'priority_waterfall');
     const m2 = new Map(t2.allocations.map((a) => [a.businessUnitId, a.allocatedMinor]));
-    expect(minorToDecimalString(m2.get('unit-batteries')!)).toBe('2000.00'); // Paid in full!
-    expect(minorToDecimalString(m2.get('unit-panels')!)).toBe('5000.00');
+    expect(minorToDecimalString(m2.get('unit-batteries') ?? 0n)).toBe('2000.00');
+    expect(minorToDecimalString(m2.get('unit-panels') ?? 0n)).toBe('5000.00');
   });
 
   it('re-weights Pro-Rata accurately after a mid-installment Panel Claim (PKR 4,000)', () => {
@@ -83,11 +80,10 @@ describe('Differentiator #1 — Multi-Business-Unit Tranche Engine & Claims', ()
     expect(claimed.crossOffsets).toHaveLength(0);
 
     const byUnit = new Map(claimed.updatedSlices.map((s) => [s.businessUnitId, s]));
-    expect(minorToDecimalString(byUnit.get('unit-panels')!.remainingAmountMinor)).toBe('1333.33');
-    expect(minorToDecimalString(byUnit.get('unit-batteries')!.remainingAmountMinor)).toBe('3333.33');
-    expect(minorToDecimalString(byUnit.get('unit-accessories')!.remainingAmountMinor)).toBe('1333.34');
+    expect(minorToDecimalString(byUnit.get('unit-panels')?.remainingAmountMinor ?? 0n)).toBe('1333.34');
+    expect(minorToDecimalString(byUnit.get('unit-batteries')?.remainingAmountMinor ?? 0n)).toBe('3333.33');
+    expect(minorToDecimalString(byUnit.get('unit-accessories')?.remainingAmountMinor ?? 0n)).toBe('1333.33');
 
-    // Final PKR 6,000 clears all 3 remaining slices cleanly
     const finalPay = allocateTranche(claimed.updatedSlices, toMinor('6000.00'), 'pro_rata');
     for (const s of finalPay.updatedSlices) {
       expect(s.remainingAmountMinor).toBe(0n);
@@ -97,7 +93,7 @@ describe('Differentiator #1 — Multi-Business-Unit Tranche Engine & Claims', ()
   it('handles late over-credit Panel Claim with automatic Inter-Division Clearing', () => {
     const t1 = allocateTranche(makeInitialSlices(), toMinor('5000.00'), 'pro_rata');
     const t2 = allocateTranche(t1.updatedSlices, toMinor('7000.00'), 'pro_rata');
-    // Remaining before late claim: Panels 1600, Batteries 1000, Accessories 400 (Total 3000)
+    /* Remaining: Panels 1600, Batteries 1000, Accessories 400 */
 
     const lateClaim = applyClaimCreditToSlices(
       t2.updatedSlices,
@@ -110,10 +106,10 @@ describe('Differentiator #1 — Multi-Business-Unit Tranche Engine & Claims', ()
     expect(minorToDecimalString(lateClaim.surplusMinor)).toBe('2400.00');
     expect(minorToDecimalString(lateClaim.customerCreditLeftoverMinor)).toBe('1000.00');
 
-    // Panels owes Batteries 1000 and Accessories 400 — healthy divisions NEVER lose money!
+    /* Panels owes Batteries 1000 and Accessories 400 */
     const clearingMap = new Map(lateClaim.crossOffsets.map((c) => [c.toBusinessUnitId, c.amountMinor]));
-    expect(minorToDecimalString(clearingMap.get('unit-batteries')!)).toBe('1000.00');
-    expect(minorToDecimalString(clearingMap.get('unit-accessories')!)).toBe('400.00');
+    expect(minorToDecimalString(clearingMap.get('unit-batteries') ?? 0n)).toBe('1000.00');
+    expect(minorToDecimalString(clearingMap.get('unit-accessories') ?? 0n)).toBe('400.00');
 
     for (const s of lateClaim.updatedSlices) {
       expect(s.remainingAmountMinor).toBe(0n);
@@ -129,10 +125,10 @@ describe('Differentiator #1 — Multi-Business-Unit Tranche Engine & Claims', ()
       toMinor('20000.00'),
       'pro_rata'
     );
-    expect(res.perInvoice[0]!.invoiceId).toBe('INV-1');
-    expect(res.perInvoice[0]!.allocation.appliedMinor).toBe(toMinor('15000.00'));
-    expect(res.perInvoice[1]!.invoiceId).toBe('INV-2');
-    expect(res.perInvoice[1]!.allocation.appliedMinor).toBe(toMinor('5000.00'));
+    expect(res.perInvoice[0]?.invoiceId).toBe('INV-1');
+    expect(res.perInvoice[0]?.allocation.appliedMinor).toBe(toMinor('15000.00'));
+    expect(res.perInvoice[1]?.invoiceId).toBe('INV-2');
+    expect(res.perInvoice[1]?.allocation.appliedMinor).toBe(toMinor('5000.00'));
     expect(res.unallocatedCustomerAdvanceMinor).toBe(0n);
   });
 

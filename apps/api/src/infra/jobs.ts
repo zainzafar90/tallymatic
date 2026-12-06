@@ -15,9 +15,12 @@ export async function createJobQueue(connectionString: string): Promise<PgBoss> 
     connectionString,
     schema: 'pgboss',
   });
+
   await boss.start();
+
   for (const queue of Object.values(JOB_QUEUES)) {
     await boss.createQueue(queue);
   }
+
   return boss;
 }

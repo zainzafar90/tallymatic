@@ -1,5 +1,6 @@
-import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { useLocale } from '../../app/locale-context';
+import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -17,12 +18,25 @@ export interface AccountingPageProps {
   businessUnits: BusinessUnitSummary[];
 }
 
-export default function AccountingPage({ businessUnits }: AccountingPageProps) {
-  const [basis, setBasis] = useState<AccountingBasis>('accrual');
-  const [unitFilter, setUnitFilter] = useState('');
+export function AccountingPage({ businessUnits }: AccountingPageProps) {
+  const { t } = useLocale();
+  const [rawBasis, setBasisParam] = useUrlParam('basis', 'accrual');
+  const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
+  const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
   const statementsQuery = useAccountingStatements(basis, unitFilter);
 
-  if (statementsQuery.isLoading || !statementsQuery.data) {
+  if (statementsQuery.isError && !statementsQuery.data) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        <span>Failed to load general ledger: {(statementsQuery.error as Error).message}</span>
+        <Button size="xs" variant="outline" onClick={() => void statementsQuery.refetch()}>
+          {t.retryLabel}
+        </Button>
+      </div>
+    );
+  }
+
+  if (statementsQuery.isPending || !statementsQuery.data) {
     return (
       <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
         Loading general ledger...
@@ -34,6 +48,15 @@ export default function AccountingPage({ businessUnits }: AccountingPageProps) {
 
   return (
     <div className="space-y-6">
+      {statementsQuery.isError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-300">
+          <span>Refresh failed: {(statementsQuery.error as Error).message}</span>
+          <Button size="xs" variant="outline" onClick={() => void statementsQuery.refetch()}>
+            {t.retryLabel}
+          </Button>
+        </div>
+      )}
+
       <SectionHeader
         title="General Ledger, Trial Balance & Division Cashbox"
         subtitle={`Immutable double-entry ledger (${data.coaCount} seeded Octal-compatible 6-digit accounts · ${data.nominalActivityCount} posted lines)`}
@@ -50,14 +73,14 @@ export default function AccountingPage({ businessUnits }: AccountingPageProps) {
               <Button
                 size="xs"
                 variant={basis === 'accrual' ? 'dark' : 'ghost'}
-                onClick={() => setBasis('accrual')}
+                onClick={() => setBasisParam('accrual')}
               >
                 Accrual Basis
               </Button>
               <Button
                 size="xs"
                 variant={basis === 'cash' ? 'dark' : 'ghost'}
-                onClick={() => setBasis('cash')}
+                onClick={() => setBasisParam('cash')}
               >
                 Cash Accounting
               </Button>

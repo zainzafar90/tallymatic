@@ -1,24 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
-import { Languages, Printer, Receipt, ShieldCheck } from 'lucide-react';
+import { Languages, Printer, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
+import { ApiHttpError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
+import { queryKeys } from '../../app/query-keys';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Divider } from '../../components/ui/divider';
+import { PublicInvoiceCard } from './public-invoice-card';
 import { fetchPublicKhata } from './public-khata.api';
 
 export interface PublicKhataPageProps {
   token: string;
 }
 
-export default function PublicKhataPage({ token }: PublicKhataPageProps) {
+export function PublicKhataPage({ token }: PublicKhataPageProps) {
   const { t, cycleLocale } = useLocale();
   const khataQuery = useQuery({
-    queryKey: ['public-khata', token],
+    queryKey: queryKeys.publicKhata(token),
     queryFn: () => fetchPublicKhata(token),
   });
 
-  if (khataQuery.isLoading) {
+  if (khataQuery.isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
         Loading live Khata statement...
@@ -27,15 +30,26 @@ export default function PublicKhataPage({ token }: PublicKhataPageProps) {
   }
 
   if (khataQuery.isError || !khataQuery.data) {
+    const isNotFound = khataQuery.error instanceof ApiHttpError && khataQuery.error.status === 404;
+
     return (
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
         <div className="max-w-sm rounded-2xl border border-zinc-950/10 bg-white p-6 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
           <p className="text-base font-semibold text-zinc-950 dark:text-white">
-            Khata link not found
+            {isNotFound ? 'Khata link not found' : 'Unable to load statement'}
           </p>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            This live statement link may have expired or been rotated by the shop.
+            {isNotFound
+              ? 'This live statement link may have expired or been rotated by the shop.'
+              : ((khataQuery.error as Error | null)?.message ?? 'Network error while fetching statement.')}
           </p>
+          {!isNotFound && (
+            <div className="mt-4">
+              <Button size="xs" variant="outline" onClick={() => void khataQuery.refetch()}>
+                {t.retryLabel}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -52,9 +66,7 @@ export default function PublicKhataPage({ token }: PublicKhataPageProps) {
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-zinc-950 text-xs font-bold text-white dark:bg-white dark:text-zinc-950">
                 T
               </div>
-              <p className="truncate text-base font-semibold text-zinc-950 dark:text-white">
-                {shopName}
-              </p>
+              <p className="truncate text-base font-semibold text-zinc-950 dark:text-white">{shopName}</p>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <Badge color="emerald">
@@ -83,9 +95,7 @@ export default function PublicKhataPage({ token }: PublicKhataPageProps) {
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Customer Account
             </p>
-            <h1 className="mt-0.5 text-xl font-semibold text-zinc-950 dark:text-white">
-              {party.businessName}
-            </h1>
+            <h1 className="mt-0.5 text-xl font-semibold text-zinc-950 dark:text-white">{party.businessName}</h1>
             <p dir="ltr" className="inline-block text-sm text-zinc-500 dark:text-zinc-400">
               {party.phone}
             </p>
@@ -125,47 +135,7 @@ export default function PublicKhataPage({ token }: PublicKhataPageProps) {
             {t.combinedBillsTitle}
           </h2>
           {party.invoices.map((inv) => (
-            <div
-              key={inv.id}
-              className="rounded-xl border border-zinc-950/10 p-4 dark:border-white/10"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Receipt className="size-4 text-zinc-400" />
-                  <span dir="ltr" className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
-                    {inv.invoiceNumber}
-                  </span>
-                  <span dir="ltr" className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
-                    {inv.invoiceDate}
-                  </span>
-                  <Badge color={inv.status === 'paid' ? 'emerald' : 'amber'}>
-                    {inv.status.replace('_', ' ')}
-                  </Badge>
-                </div>
-                <span className="font-mono-num text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                  Open {formatCurrency(inv.balanceDue, t.currencyPrefix)}
-                </span>
-              </div>
-
-              <div className="mt-3 divide-y divide-zinc-950/5 border-t border-zinc-950/5 pt-2 text-xs dark:divide-white/5 dark:border-white/5">
-                {inv.lines.map((line) => (
-                  <div key={line.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                    <span className="text-zinc-800 dark:text-zinc-200">
-                      {line.productName} × {line.qty}{' '}
-                      <span className="text-zinc-500 dark:text-zinc-400">({line.businessUnitName})</span>
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {line.claimExpiresAt && (
-                        <Badge color="emerald">Claim until {line.claimExpiresAt}</Badge>
-                      )}
-                      <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
-                        {formatCurrency(line.lineTotal, t.currencyPrefix)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <PublicInvoiceCard key={inv.id} invoice={inv} currencyPrefix={t.currencyPrefix} />
           ))}
         </section>
 

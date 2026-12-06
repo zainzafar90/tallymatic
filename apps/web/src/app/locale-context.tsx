@@ -20,10 +20,13 @@ function readInitialLocale(): AppLocale {
   if (typeof window === 'undefined') {
     return 'roman';
   }
+
   const saved = window.localStorage.getItem(STORAGE_KEY);
+
   if (saved === 'en' || saved === 'roman' || saved === 'ur') {
     return saved;
   }
+
   return 'en';
 }
 
@@ -50,8 +53,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
 export function useLocale(): LocaleContextValue {
   const ctx = useContext(LocaleContext);
+
   if (!ctx) {
     throw new Error('useLocale must be used inside LocaleProvider');
   }
+
   return ctx;
 }

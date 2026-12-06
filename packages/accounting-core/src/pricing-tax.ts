@@ -1,4 +1,5 @@
 import { mulBps, type CommissionTaxBasis, type MinorUnits } from '@tallymatic/shared';
+import { AccountingValidationError } from './errors.js';
 
 export interface LinePricingInput {
   qty: number;
@@ -25,10 +26,11 @@ export interface LinePricingResult {
 
 export function calculateDocumentLine(input: LinePricingInput): LinePricingResult {
   if (!Number.isFinite(input.qty) || input.qty <= 0) {
-    throw new Error(`Line quantity must be strictly positive (received ${input.qty})`);
+    throw new AccountingValidationError(`Line quantity must be strictly positive (received ${input.qty})`, 'INVALID_QTY');
   }
+
   if (input.unitPriceMinor < 0n) {
-    throw new Error('Unit price cannot be negative');
+    throw new AccountingValidationError('Unit price cannot be negative', 'NEGATIVE_PRICE');
   }
 
   /* Scale qty 4dp for exact integer gross */
@@ -58,6 +60,7 @@ export function calculateDocumentLine(input: LinePricingInput): LinePricingResul
 
   if (input.taxInclusive && input.taxRateBps > 0) {
     const denom = BigInt(10_000 + input.taxRateBps);
+
     taxableMinor = (afterDiscount * 10_000n + denom / 2n) / denom;
     taxMinor = afterDiscount - taxableMinor;
     netTotalMinor = afterDiscount;

@@ -37,6 +37,7 @@ export function MobileBottomNav({
         {items.map((item) => {
           const Icon = item.icon;
           const isCurrent = activeSection === item.id;
+
           return (
             <button
               key={item.id}

@@ -6,8 +6,10 @@ export function fetchAccountingStatements(
   businessUnitId?: string
 ): Promise<AccountingStatementsResponse> {
   const qs = new URLSearchParams({ basis });
+
   if (businessUnitId) {
     qs.set('businessUnitId', businessUnitId);
   }
+
   return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs.toString()}`);
 }
