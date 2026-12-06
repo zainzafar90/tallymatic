@@ -17,6 +17,7 @@ import { postJournalInTx } from '../modules/ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 import { recordTranchePayment } from '../modules/tranches/tranche-payment.service.js';
+import { expectPgReject } from './pg-test-helpers.js';
 
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
 const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
@@ -59,11 +60,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
       return { pdcId: pdc?.id ?? '' };
     });
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, orgId, (tx) =>
         tx.update(postDatedCheques).set({ status: 'cleared' }).where(eq(postDatedCheques.id, pdcId))
-      )
-    ).rejects.toThrow(/chk_pdc_cleared_has_settlement/);
+      ),
+      /chk_pdc_cleared_has_settlement/
+    );
 
     const settlementUuid = crypto.randomUUID();
     const cleared = transition(pdcMachine, 'presented', 'CLEAR', { clearedSettlementId: settlementUuid });
@@ -74,15 +76,17 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
         .where(eq(postDatedCheques.id, pdcId))
     );
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, orgId, (tx) =>
         tx.update(postDatedCheques).set({ status: 'returned' }).where(eq(postDatedCheques.id, pdcId))
-      )
-    ).rejects.toThrow(/terminal status/i);
+      ),
+      /terminal status/i
+    );
 
-    await expect(
-      withTenantTx(appDb, orgId, (tx) => tx.delete(postDatedCheques).where(eq(postDatedCheques.id, pdcId)))
-    ).rejects.toThrow(/terminal status/i);
+    await expectPgReject(
+      withTenantTx(appDb, orgId, (tx) => tx.delete(postDatedCheques).where(eq(postDatedCheques.id, pdcId))),
+      /terminal status/i
+    );
   });
 
   it('requires linked reversal entry before posted->reversed and freezes terminal reversed state', async () => {
@@ -91,11 +95,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `chk-fsm-${suffix}`);
 
     const [invoice] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(salesInvoices));
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, orgId, (tx) =>
         tx.update(salesInvoices).set({ status: 'paid' }).where(eq(salesInvoices.id, invoice?.id ?? ''))
-      )
-    ).rejects.toThrow(/chk_si_paid_zero_balance/);
+      ),
+      /chk_si_paid_zero_balance/
+    );
 
     const [branch] = await withTenantTx(appDb, orgId, (tx) => tx.select().from(branches));
     const branchId = branch?.id ?? '';
@@ -114,11 +119,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
     );
 
     /* Unlinked posted->reversed must fail */
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, orgId, (tx) =>
         tx.update(journalEntries).set({ status: 'reversed' }).where(eq(journalEntries.id, je.id))
-      )
-    ).rejects.toThrow(/reversed_by_entry_id/i);
+      ),
+      /reversed_by_entry_id/i
+    );
 
     const unrelatedJe = await withTenantTx(appDb, orgId, (tx) =>
       postJournalInTx(tx, {
@@ -130,11 +136,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
       })
     );
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, orgId, (tx) =>
         tx.update(journalEntries).set({ status: 'reversed', reversedByEntryId: unrelatedJe.id }).where(eq(journalEntries.id, je.id))
-      )
-    ).rejects.toThrow(/reversal_of_entry_id/i);
+      ),
+      /reversal_of_entry_id/i
+    );
 
     const revJe = await withTenantTx(appDb, orgId, (tx) =>
       postJournalInTx(tx, {
@@ -153,11 +160,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — Terminal State Gua
         .where(eq(journalEntries.id, je.id))
     );
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, orgId, (tx) =>
         tx.update(journalEntries).set({ memo: 'Tamper after reverse' }).where(eq(journalEntries.id, je.id))
-      )
-    ).rejects.toThrow(/strictly terminal/i);
+      ),
+      /strictly terminal/i
+    );
   });
 
   it('replays identical tranche payment and rejects Idempotency-Key payload mismatch with 409', async () => {

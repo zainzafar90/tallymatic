@@ -11,18 +11,18 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^1.13.8",
-    "@hono/zod-openapi": "^0.19.2",
-    "@scalar/hono-api-reference": "^0.7.5",
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-openapi": "^1.6.4",
+    "@scalar/hono-api-reference": "^0.12.30",
     "@tallymatic/accounting-core": "workspace:*",
     "@tallymatic/db": "workspace:*",
     "@tallymatic/shared": "workspace:*",
-    "better-auth": "^1.2.4",
-    "drizzle-orm": "^0.41.0",
-    "hono": "^4.7.4",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
     "pg": "^8.14.1",
     "pg-boss": "^10.1.5",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",

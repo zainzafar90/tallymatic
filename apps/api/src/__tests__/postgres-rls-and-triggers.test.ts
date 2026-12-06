@@ -17,6 +17,7 @@ import { nextDocumentNumberTx } from '../modules/ledger/document-sequence.js';
 import { postJournalInTx } from '../modules/ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
+import { expectPgReject } from './pg-test-helpers.js';
 
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
 const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
@@ -46,11 +47,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
     expect(visibleToA).toHaveLength(1);
     expect(visibleToA[0]?.memo).toBe('Secret Tenant A');
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, tenantA.org.id, (tx) =>
         tx.insert(businessUnits).values({ organizationId: tenantB.org.id, code: 'HACK', name: 'Cross-Tenant' })
-      )
-    ).rejects.toThrow(/row-level security policy/);
+      ),
+      /row-level security policy/
+    );
 
     /* Cross-tenant customer FK fails even as admin */
     const [custB] = await adminDb
@@ -58,13 +60,14 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
       .values({ organizationId: tenantB.org.id, accountNumber: 'CUS-B1', businessName: 'Tenant B Buyer' })
       .returning();
 
-    await expect(
+    await expectPgReject(
       adminDb.insert(salesInvoices).values({
         organizationId: tenantA.org.id, branchId: tenantA.branch.id, docType: 'SI',
         invoiceNumber: `CROSS-${suffix}`, customerId: custB?.id ?? crypto.randomUUID(),
         invoiceDate: today, dueDate: today, subtotalMinor: 1000n, totalMinor: 1000n, balanceDueMinor: 1000n,
-      })
-    ).rejects.toThrow(/fk_si_org_customer|foreign key/i);
+      }),
+      /fk_si_org_customer|foreign key/i
+    );
   });
 
   it('blocks direct posted inserts, draft->reversed skips, unbalanced posting, and duplicate branchless vouchers', async () => {
@@ -73,14 +76,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
     const tenant = await bootstrapTenantOrg(adminDb, { name: `Immut ${suffix}`, slug: `immut-${suffix}` });
 
     /* Direct insert with status='posted' must fail */
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, tenant.org.id, (tx) =>
         tx.insert(journalEntries).values({
           organizationId: tenant.org.id, branchId: tenant.branch.id, voucherType: 'JN',
           voucherNo: `DIRECT-${suffix}`, entryDate: today, status: 'posted',
         })
-      )
-    ).rejects.toThrow(/inserted as draft/i);
+      ),
+      /inserted as draft/i
+    );
 
     const je = await withTenantTx(appDb, tenant.org.id, (tx) =>
       postJournalInTx(tx, {
@@ -97,14 +101,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
       tx.select().from(accounts).where(eq(accounts.code, NOMINAL_CODES.CASH_ON_HAND))
     );
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, tenant.org.id, (tx) =>
         tx.insert(journalLines).values({
           organizationId: tenant.org.id, journalEntryId: je.id, lineNo: 3,
           accountId: cashAcct?.id ?? crypto.randomUUID(), debitBaseMinor: 100n, creditBaseMinor: 0n,
         })
-      )
-    ).rejects.toThrow(/immutable/i);
+      ),
+      /immutable/i
+    );
 
     /* Unbalanced draft cannot become posted OR jump straight to reversed */
     const [unbalancedDraft] = await withTenantTx(appDb, tenant.org.id, async (tx) => {
@@ -126,27 +131,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
       return [draft];
     });
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, tenant.org.id, (tx) =>
         tx.update(journalEntries).set({ status: 'posted' }).where(eq(journalEntries.id, unbalancedDraft?.id ?? crypto.randomUUID()))
-      )
-    ).rejects.toThrow(/unbalanced|2 lines/i);
+      ),
+      /unbalanced|2 lines/i
+    );
 
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, tenant.org.id, (tx) =>
         tx.update(journalEntries).set({ status: 'reversed' }).where(eq(journalEntries.id, unbalancedDraft?.id ?? crypto.randomUUID()))
-      )
-    ).rejects.toThrow(/cannot transition directly/i);
+      ),
+      /cannot transition directly/i
+    );
 
     /* Duplicate branchless voucher number must be blocked */
-    await expect(
+    await expectPgReject(
       withTenantTx(appDb, tenant.org.id, (tx) =>
         tx.insert(journalEntries).values({
           organizationId: tenant.org.id, branchId: null, voucherType: 'JN',
           voucherNo: `BAD-${suffix}`, entryDate: today, status: 'draft',
         })
-      )
-    ).rejects.toThrow(/uq_je_org_voucher_branchless|duplicate key/i);
+      ),
+      /uq_je_org_voucher_branchless|duplicate key/i
+    );
   });
 
   it('generates gapless FY-tagged & branch-isolated numbers under 10 concurrent transactions', async () => {
