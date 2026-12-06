@@ -1,0 +1,32 @@
+{
+  "name": "@tallymatic/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.8",
+    "@hono/zod-openapi": "^0.19.2",
+    "@scalar/hono-api-reference": "^0.7.5",
+    "@tallymatic/accounting-core": "workspace:*",
+    "@tallymatic/db": "workspace:*",
+    "@tallymatic/shared": "workspace:*",
+    "better-auth": "^1.2.4",
+    "drizzle-orm": "^0.41.0",
+    "hono": "^4.7.4",
+    "pg": "^8.14.1",
+    "pg-boss": "^10.1.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

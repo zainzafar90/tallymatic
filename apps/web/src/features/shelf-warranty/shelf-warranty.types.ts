@@ -1,0 +1,46 @@
+import type { LotSeverity } from '../khata/khata.types';
+
+export interface ShelfWarrantyLotItem {
+  id: string;
+  lotCode: string;
+  warehouseId: string;
+  warehouseType: string;
+  productId: string;
+  productName: string;
+  businessUnitName: string;
+  supplierName: string;
+  receivedDate: string;
+  qtyRemaining: number;
+  unitCost: number;
+  stockValue: number;
+  supplierWarrantyUntil: string | null;
+  shelfExpiryDate: string | null;
+  severity: LotSeverity;
+  supplierDaysRemaining: number | null;
+  physicalDaysRemaining: number | null;
+  ifSoldTodayClaimExpiresAt: string | null;
+  ifSoldTodayWarning: string | null;
+}
+
+export interface ShelfWarrantyClaimItem {
+  id: string;
+  claimNumber: string;
+  claimDate: string;
+  productName: string;
+  businessUnitName: string;
+  lotCode: string | null;
+  qty: number;
+  resolution: string;
+  approvedAmount: number;
+  unitCost: number;
+  eligibilityStatus: string;
+  eligibilitySummary: string;
+  supplierRmaStatus: string;
+  interUnitClearings: Array<{ fromUnitName: string; toUnitName: string; amount: number }>;
+  reason: string;
+}
+
+export interface ShelfWarrantyResponse {
+  lots: ShelfWarrantyLotItem[];
+  claims: ShelfWarrantyClaimItem[];
+}

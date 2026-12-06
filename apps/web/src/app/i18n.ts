@@ -1,0 +1,124 @@
+export type AppLocale = 'en' | 'roman' | 'ur';
+
+export interface LocaleDictionary {
+  localeCode: AppLocale;
+  shortLabel: string;
+  isRtl: boolean;
+  currencyPrefix: string;
+  navKhata: string;
+  navWarranty: string;
+  navAccounting: string;
+  navReports: string;
+  youWillGet: string;
+  cashCollected: string;
+  atRiskLots: string;
+  openRmas: string;
+  searchParties: string;
+  gotPayment: string;
+  newBill: string;
+  logClaim: string;
+  whatsAppReminder: string;
+  liveKhataLink: string;
+  openKhataBalance: string;
+  settled: string;
+  youWillGetShort: string;
+  backToParties: string;
+  combinedBillsTitle: string;
+  trancheReceiptsTitle: string;
+  claimsClearingTitle: string;
+}
+
+const DICTIONARIES: Record<AppLocale, LocaleDictionary> = {
+  en: {
+    localeCode: 'en',
+    shortLabel: 'EN',
+    isRtl: false,
+    currencyPrefix: 'PKR',
+    navKhata: 'Khata & Counter',
+    navWarranty: 'Shelf-Warranty & RMA',
+    navAccounting: 'General Ledger',
+    navReports: 'Reports (413)',
+    youWillGet: "You'll Get (Open AR)",
+    cashCollected: 'Tranche Cash Collected',
+    atRiskLots: 'At-Risk Warranty Lots',
+    openRmas: 'Open Supplier RMAs',
+    searchParties: 'Search customer khata...',
+    gotPayment: 'Got Payment',
+    newBill: 'New Combined Bill',
+    logClaim: 'Log Claim',
+    whatsAppReminder: 'WhatsApp',
+    liveKhataLink: 'Live Link',
+    openKhataBalance: 'Open Khata Balance',
+    settled: 'Settled',
+    youWillGetShort: "You'll get",
+    backToParties: 'All Parties',
+    combinedBillsTitle: 'Combined Bills & Division Settlement',
+    trancheReceiptsTitle: 'Tranche Receipts',
+    claimsClearingTitle: 'Warranty Claims & Clearing',
+  },
+  roman: {
+    localeCode: 'roman',
+    shortLabel: 'Roman',
+    isRtl: false,
+    currencyPrefix: 'Rs.',
+    navKhata: 'Khata · Counter',
+    navWarranty: 'Warranty & RMA',
+    navAccounting: 'Accounts · GL',
+    navReports: 'Reports (413)',
+    youWillGet: "You'll Get · Lena Hai",
+    cashCollected: 'Wasooli · Cash In',
+    atRiskLots: 'Shelf-Warranty Alerts',
+    openRmas: 'Supplier Claims (RMA)',
+    searchParties: 'Party / shop talaash karein...',
+    gotPayment: 'Got Payment · Wasooli',
+    newBill: 'New Bill · Udhaar',
+    logClaim: 'Claim · Wapsi',
+    whatsAppReminder: 'WhatsApp',
+    liveKhataLink: 'Khata Link',
+    openKhataBalance: 'Baki Lena Hai',
+    settled: 'Clear · Settled',
+    youWillGetShort: 'Lena hai',
+    backToParties: 'Parties',
+    combinedBillsTitle: 'Combined Bills & Division Hisaab',
+    trancheReceiptsTitle: 'Wasooli · Tranche Receipts',
+    claimsClearingTitle: 'Claims & Division Clearing',
+  },
+  ur: {
+    localeCode: 'ur',
+    shortLabel: 'اردو',
+    isRtl: true,
+    currencyPrefix: 'روپے',
+    navKhata: 'کھاتہ / کاؤنٹر',
+    navWarranty: 'وارنٹی اور کلیم',
+    navAccounting: 'اکاؤنٹس / لیجر',
+    navReports: 'رپورٹس (413)',
+    youWillGet: 'لینا ہے (بقایا)',
+    cashCollected: 'وصول شدہ کیش',
+    atRiskLots: 'شیلف وارنٹی الرٹس',
+    openRmas: 'سپلائر کلیمز',
+    searchParties: 'کسٹمر کھاتہ تلاش کریں...',
+    gotPayment: 'وصولی (قسط)',
+    newBill: 'نیا مشترکہ بل',
+    logClaim: 'کلیم / واپسی',
+    whatsAppReminder: 'واٹس ایپ',
+    liveKhataLink: 'لائیو کھاتہ',
+    openKhataBalance: 'کل بقایا رقم',
+    settled: 'حساب کلیئر',
+    youWillGetShort: 'لینا ہے',
+    backToParties: 'تمام پارٹیز',
+    combinedBillsTitle: 'مشترکہ بل اور ڈویژن حساب',
+    trancheReceiptsTitle: 'وصولی رسیدیں',
+    claimsClearingTitle: 'وارنٹی کلیم اور کلیئرنگ',
+  },
+};
+
+export const LOCALE_ORDER: AppLocale[] = ['en', 'roman', 'ur'];
+
+export function getDictionary(locale: AppLocale): LocaleDictionary {
+  return DICTIONARIES[locale];
+}
+
+export function nextLocaleInCycle(current: AppLocale): AppLocale {
+  const index = LOCALE_ORDER.indexOf(current);
+  return LOCALE_ORDER[(index + 1) % LOCALE_ORDER.length] ?? 'en';
+}

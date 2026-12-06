@@ -1,0 +1,45 @@
+import React, { lazy, Suspense } from 'react';
+import ReactDOM from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AppShell } from './app/app-shell';
+import { LocaleProvider } from './app/locale-context';
+import { ThemeProvider } from './app/theme-provider';
+import './index.css';
+
+const PublicKhataPage = lazy(() => import('./features/public-khata/public-khata-page'));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+const publicMatch = window.location.pathname.match(/^\/khata\/([^/]+)\/?$/);
+const publicToken = publicMatch?.[1] ? decodeURIComponent(publicMatch[1]) : null;
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <ThemeProvider>
+      <LocaleProvider>
+        <QueryClientProvider client={queryClient}>
+          {publicToken ? (
+            <Suspense
+              fallback={
+                <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500">
+                  Loading live Khata...
+                </div>
+              }
+            >
+              <PublicKhataPage token={publicToken} />
+            </Suspense>
+          ) : (
+            <AppShell />
+          )}
+        </QueryClientProvider>
+      </LocaleProvider>
+    </ThemeProvider>
+  </React.StrictMode>
+);

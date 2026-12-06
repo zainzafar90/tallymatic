@@ -1,0 +1,71 @@
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
+import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { cn } from './cn';
+
+export interface SheetDialogProps {
+  isOpen: boolean;
+  title: string;
+  subtitle?: string;
+  size?: 'md' | 'lg' | 'xl';
+  onClose: () => void;
+  children: ReactNode;
+}
+
+const SIZE_CLASSES = {
+  md: 'sm:max-w-lg',
+  lg: 'sm:max-w-2xl',
+  xl: 'sm:max-w-3xl',
+};
+
+export function SheetDialog({
+  isOpen,
+  title,
+  subtitle,
+  size = 'lg',
+  onClose,
+  children,
+}: SheetDialogProps) {
+  return (
+    <Dialog open={isOpen} onClose={onClose} className="relative z-50">
+      <DialogBackdrop
+        transition
+        className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px] transition-opacity duration-200 ease-out data-closed:opacity-0 dark:bg-black/65"
+      />
+
+      <div className="fixed inset-0 z-10 overflow-y-auto">
+        <div className="flex min-h-full items-end justify-center p-0 sm:items-center sm:p-4">
+          <DialogPanel
+            transition
+            className={cn(
+              'w-full rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:rounded-2xl sm:p-6 sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:bg-zinc-900 dark:ring-white/10',
+              SIZE_CLASSES[size]
+            )}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
+            <div className="flex items-start justify-between gap-4 border-b border-zinc-950/10 pb-3.5 dark:border-white/10">
+              <div className="min-w-0">
+                <DialogTitle className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
+                  {title}
+                </DialogTitle>
+                {subtitle && (
+                  <p className="mt-0.5 text-sm/5 text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close dialog"
+                className="relative -me-1 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 pointer-fine:hidden" />
+                <X className="size-5 sm:size-4" />
+              </button>
+            </div>
+            <div className="mt-4 max-h-[75dvh] overflow-y-auto">{children}</div>
+          </DialogPanel>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

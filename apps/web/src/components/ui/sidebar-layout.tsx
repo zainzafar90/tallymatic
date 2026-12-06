@@ -1,0 +1,80 @@
+import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
+import { Menu, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+export interface SidebarLayoutProps {
+  isMobileSidebarOpen: boolean;
+  onMobileSidebarChange: (open: boolean) => void;
+  mobileHeader: ReactNode;
+  sidebar: ReactNode;
+  mobileBottomNav?: ReactNode;
+  children: ReactNode;
+}
+
+export function SidebarLayout({
+  isMobileSidebarOpen,
+  onMobileSidebarChange,
+  mobileHeader,
+  sidebar,
+  mobileBottomNav,
+  children,
+}: SidebarLayoutProps) {
+  return (
+    <div className="relative isolate flex min-h-dvh w-full bg-white max-lg:flex-col lg:bg-zinc-100 dark:bg-zinc-900 dark:lg:bg-zinc-950">
+      <div className="fixed inset-y-0 start-0 w-64 max-lg:hidden">{sidebar}</div>
+
+      <Dialog
+        open={isMobileSidebarOpen}
+        onClose={() => onMobileSidebarChange(false)}
+        className="relative z-50 lg:hidden"
+      >
+        <DialogBackdrop
+          transition
+          className="fixed inset-0 bg-zinc-950/40 transition-opacity duration-200 ease-out data-closed:opacity-0"
+        />
+        <div className="fixed inset-0 flex">
+          <DialogPanel
+            transition
+            className="w-full max-w-80 p-2 transition-transform duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:-translate-x-full rtl:data-closed:translate-x-full"
+          >
+            <div className="flex h-full flex-col rounded-xl bg-white shadow-xl ring-1 ring-zinc-950/10 dark:bg-zinc-900 dark:ring-white/10">
+              <div className="flex justify-end px-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => onMobileSidebarChange(false)}
+                  aria-label="Close navigation"
+                  className="relative rounded-lg p-2 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2" />
+                  <X className="size-5" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
+            </div>
+          </DialogPanel>
+        </div>
+      </Dialog>
+
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-zinc-950/10 bg-white/95 px-3 py-2.5 backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95">
+        <button
+          type="button"
+          onClick={() => onMobileSidebarChange(true)}
+          aria-label="Open navigation"
+          className="relative shrink-0 rounded-lg p-2 text-zinc-700 hover:bg-zinc-950/5 dark:text-zinc-300 dark:hover:bg-white/10"
+        >
+          <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2" />
+          <Menu className="size-5" />
+        </button>
+        <div className="min-w-0 flex-1">{mobileHeader}</div>
+      </header>
+
+      <main className="flex flex-1 flex-col pb-20 lg:min-w-0 lg:ps-64 lg:pe-2 lg:pt-2 lg:pb-2">
+        <div className="grow px-4 py-5 sm:px-6 lg:rounded-lg lg:bg-white lg:p-8 lg:shadow-xs lg:ring-1 lg:ring-zinc-950/5 dark:lg:bg-zinc-900 dark:lg:ring-white/10">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </div>
+      </main>
+
+      {mobileBottomNav}
+    </div>
+  );
+}

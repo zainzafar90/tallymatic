@@ -1,0 +1,26 @@
+{
+  "name": "tallymatic-erp",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "dev:api": "pnpm --filter @tallymatic/api dev",
+    "dev:web": "pnpm --filter @tallymatic/web dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint:structure": "node scripts/check-standards.mjs",
+    "db:generate": "pnpm --filter @tallymatic/db generate",
+    "db:push": "pnpm --filter @tallymatic/db push",
+    "db:studio": "pnpm --filter @tallymatic/db studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

@@ -1,0 +1,75 @@
+import { and, eq, gt, sql } from 'drizzle-orm';
+import { consumeCostLayers } from '@tallymatic/accounting-core';
+import {
+  inventoryCostLayers,
+  stockLots,
+  type TallymaticTx,
+} from '@tallymatic/db';
+
+export interface ConsumeInventoryParams {
+  productId: string;
+  warehouseId: string;
+  qty: number;
+  method: 'fifo' | 'fefo';
+  pinnedLotId?: string;
+}
+
+export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInventoryParams) {
+  const layerRows = await tx
+    .select()
+    .from(inventoryCostLayers)
+    .where(
+      and(
+        eq(inventoryCostLayers.productId, params.productId),
+        eq(inventoryCostLayers.warehouseId, params.warehouseId),
+        gt(inventoryCostLayers.qtyRemainingBase, '0')
+      )
+    )
+    .for('update');
+
+  const lotRows = await tx
+    .select()
+    .from(stockLots)
+    .where(and(eq(stockLots.productId, params.productId), eq(stockLots.warehouseId, params.warehouseId)));
+  const lotById = new Map(lotRows.map((lot) => [lot.id, lot]));
+
+  const consumed = consumeCostLayers(
+    layerRows.map((layer) => {
+      const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
+      return {
+        id: layer.id,
+        productId: layer.productId,
+        warehouseId: layer.warehouseId,
+        lotId: layer.lotId ?? undefined,
+        layerDate: layer.layerDate,
+        shelfExpiryDate: lot?.shelfExpiryDate ?? null,
+        supplierWarrantyUntil: lot?.supplierWarrantyUntil ?? null,
+        qtyIn: Number(layer.qtyInBase),
+        qtyRemaining: Number(layer.qtyRemainingBase),
+        unitCostMinor: layer.unitCostMinor,
+        landedCostPerUnitMinor: layer.landedCostPerUnitMinor,
+      };
+    }),
+    params.qty,
+    params.method,
+    params.pinnedLotId
+  );
+
+  for (const split of consumed.splits) {
+    await tx
+      .update(inventoryCostLayers)
+      .set({ qtyRemainingBase: sql`${inventoryCostLayers.qtyRemainingBase} - ${split.qtyConsumed}::numeric` })
+      .where(eq(inventoryCostLayers.id, split.layerId));
+    if (split.lotId) {
+      await tx
+        .update(stockLots)
+        .set({ qtyRemainingBase: sql`${stockLots.qtyRemainingBase} - ${split.qtyConsumed}::numeric` })
+        .where(eq(stockLots.id, split.lotId));
+    }
+  }
+
+  const chosenLotId = params.pinnedLotId ?? consumed.splits[0]?.lotId ?? null;
+  const chosenLot = chosenLotId ? lotById.get(chosenLotId) ?? null : null;
+
+  return { consumed, chosenLotId, chosenLot };
+}
