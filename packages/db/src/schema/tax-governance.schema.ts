@@ -145,3 +145,22 @@ export const recurringTemplates = pgTable(
   },
   (t) => [index('idx_recur_org_next').on(t.organizationId, t.status, t.nextRunDate)]
 );
+
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    scope: varchar('scope', { length: 64 }).notNull(),
+    idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull(),
+    requestHash: varchar('request_hash', { length: 64 }),
+    statusCode: integer('status_code').notNull().default(200),
+    responseJson: jsonb('response_json').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_idempotency_org_scope_key').on(t.organizationId, t.scope, t.idempotencyKey),
+  ]
+);

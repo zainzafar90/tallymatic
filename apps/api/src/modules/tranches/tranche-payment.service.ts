@@ -1,5 +1,5 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
+import { transitionInvoiceSettlement, type JournalLineInput } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -12,6 +12,7 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { toMinor, type RecordTranchePaymentInput } from '@tallymatic/shared';
+import { runIdempotentTx, StateConflictError } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { getAccountIdMapTx, postJournalInTx } from '../ledger/journal-writer.js';
@@ -20,10 +21,16 @@ import { buildTranchePlan } from './tranche-plan.js';
 export interface RecordTrancheCommand extends RecordTranchePaymentInput {
   organizationId: string;
   branchId?: string;
+  idempotencyKey?: string;
 }
 
 export async function recordTranchePayment(db: TallymaticDb, input: RecordTrancheCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId: input.organizationId,
+      scope: 'tranche_payment',
+      idempotencyKey: input.idempotencyKey,
+      execute: async () => {
     const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
     const branchId = input.branchId ?? defaults.branchId;
     const cashMinor = toMinor(input.amountMajor);
@@ -140,15 +147,21 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
           .where(eq(invoiceUnitSlices.id, dbSlice.id));
       }
 
+      const nextPaid = plan.invoice.paidMinor + plan.allocation.appliedMinor;
       const nextBal = plan.invoice.balanceDueMinor - plan.allocation.appliedMinor;
-      await tx
+      const nextStatus = transitionInvoiceSettlement(plan.invoice.status, {
+        balanceDueMinor: nextBal,
+        paidMinor: nextPaid,
+        creditedMinor: plan.invoice.creditedMinor,
+      });
+      const updatedInvoice = await tx
         .update(salesInvoices)
-        .set({
-          paidMinor: plan.invoice.paidMinor + plan.allocation.appliedMinor,
-          balanceDueMinor: nextBal,
-          status: nextBal === 0n ? 'paid' : 'partially_paid',
-        })
-        .where(eq(salesInvoices.id, plan.invoice.id));
+        .set({ paidMinor: nextPaid, balanceDueMinor: nextBal, status: nextStatus })
+        .where(and(eq(salesInvoices.id, plan.invoice.id), eq(salesInvoices.status, plan.invoice.status)))
+        .returning({ id: salesInvoices.id });
+      if (updatedInvoice.length === 0) {
+        throw new StateConflictError(`Concurrent state update on invoice ${plan.invoice.invoiceNumber}`);
+      }
 
       for (const alloc of plan.allocation.allocations) {
         if (alloc.allocatedMinor <= 0n) continue;
@@ -176,6 +189,9 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
       entityId: receipt!.id, diffJson: { voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode },
     });
 
-    return { receipt: receipt!, voucherNo };
+    return { receiptId: receipt!.id, voucherNo };
+      },
+    });
+    return { receipt: { id: result.receiptId }, voucherNo: result.voucherNo, replayed };
   });
 }

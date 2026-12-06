@@ -1,9 +1,13 @@
 import { and, eq } from 'drizzle-orm';
 import {
   applyClaimCreditToSlices,
+  claimMachine,
   evaluateClaimEligibility,
+  transition,
+  transitionInvoiceSettlement,
   type JournalLineInput,
 } from '@tallymatic/accounting-core';
+import { StateConflictError } from '../../infra/idempotency.js';
 import {
   auditLogs,
   businessUnits,
@@ -124,12 +128,19 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
         }).where(eq(invoiceUnitSlices.id, dbSlice.id));
       }
 
+      const nextCredited = invoice.creditedMinor + approvedAmountMinor;
       const nextBalance = sliceAdjustment.updatedSlices.reduce((sum, slice) => sum + slice.remainingAmountMinor, 0n);
-      await tx.update(salesInvoices).set({
-        creditedMinor: invoice.creditedMinor + approvedAmountMinor,
+      const nextInvStatus = transitionInvoiceSettlement(invoice.status, {
         balanceDueMinor: nextBalance,
-        status: nextBalance === 0n ? 'paid' : invoice.status,
-      }).where(eq(salesInvoices.id, invoice.id));
+        paidMinor: invoice.paidMinor,
+        creditedMinor: nextCredited,
+      });
+      const updatedInv = await tx.update(salesInvoices).set({
+        creditedMinor: nextCredited,
+        balanceDueMinor: nextBalance,
+        status: nextInvStatus,
+      }).where(and(eq(salesInvoices.id, invoice.id), eq(salesInvoices.status, invoice.status))).returning({ id: salesInvoices.id });
+      if (updatedInv.length === 0) throw new StateConflictError(`Concurrent state change on ${invoice.invoiceNumber}`);
 
       journalLinesToPost = buildCreditClaimJournalLines({
         claimNumber, claimDate: input.claimDate, resolution: input.resolution,
@@ -155,6 +166,14 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
       });
     }
 
+    const needsSupplierRma = eligibility.supplierRmaRecoverable && input.resolution !== 'partial_allowance';
+    const nextClaimStatus = transition(
+      claimMachine,
+      'logged',
+      needsSupplierRma ? 'APPROVE' : 'SETTLE_RMA',
+      { warrantyEligible: eligibility.customerWarrantyValid, managerOverride: input.managerOverrideExpired, hasRmaOutcome: true }
+    ).to;
+
     const [claim] = await tx
       .insert(claims)
       .values({
@@ -163,7 +182,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
         sourceInvoiceId: invoice.id, sourceInvoiceLineId: line.id, businessUnitId: line.businessUnitId,
         productId: product.id, lotId: line.lotId, claimDate: input.claimDate, qtyBase: String(input.qty),
         resolution: input.resolution, surplusMode: input.surplusMode, approvedAmountMinor,
-        claimStatus: eligibility.supplierRmaRecoverable && input.resolution !== 'partial_allowance' ? 'approved' : 'settled',
+        claimStatus: nextClaimStatus,
         warrantyStatusAtClaim, journalEntryId: journal.id, reason: input.reason,
       })
       .returning();

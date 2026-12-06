@@ -28,4 +28,5 @@ Every agent working in this repository (Opus 5.5, Sonnet 5.5, Gemini 4 Neon, Cod
 - Every tenant DB operation runs inside `withTenantTx(db, organizationId, ...)` as non-superuser `tallymatic_app`.
 - **Never run raw `drizzle-kit push` alone** — Drizzle drops unmanaged SQL RLS policies & CHECK constraints; always run `pnpm db:push` (which automatically re-applies `packages/db/src/sql/rls-and-invariants.sql`).
 - Never mutate or delete posted journals; always post a balancing reversal.
+- **Deterministic State Machines:** Every stateful lifecycle (journals, invoices/bills, PO/SO orders, PDCs, claims, transfers, jobs) MUST follow `.agents/skills/statechart-machines/SKILL.md` — pure event-driven machines in `packages/accounting-core/src/state-machines/` verified by `checkStatechart` BFS + exhaustive matrix tests, plus `SELECT ... FOR UPDATE`, compare-and-swap, `runIdempotentTx`, and Postgres terminal triggers.
 - Never commit `.env` or secrets. Follow one-line imperative commits with zero AI attribution.

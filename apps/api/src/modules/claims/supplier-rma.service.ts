@@ -1,5 +1,5 @@
-import { eq } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { and, eq } from 'drizzle-orm';
+import { addDaysIso, claimMachine, transition } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   claims,
@@ -9,7 +9,8 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import type { SettleSupplierRmaInput } from '@tallymatic/shared';
+import type { ClaimStatus, SettleSupplierRmaInput } from '@tallymatic/shared';
+import { StateConflictError } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 
@@ -22,7 +23,10 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
     const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
     const [claim] = await tx.select().from(claims).where(eq(claims.id, input.claimId)).for('update');
     if (!claim) throw new Error(`Claim not found: ${input.claimId}`);
-    if (claim.claimStatus === 'settled') throw new Error(`Claim ${claim.claimNumber} is already settled`);
+    const nextTransition = transition(claimMachine, claim.claimStatus as ClaimStatus, 'SETTLE_RMA', {
+      warrantyEligible: true,
+      hasRmaOutcome: true,
+    });
 
     const [product] = await tx.select().from(products).where(eq(products.id, claim.productId));
     if (!product) throw new Error(`Product not found: ${claim.productId}`);
@@ -99,10 +103,14 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
       });
     }
 
-    await tx
+    const updated = await tx
       .update(claims)
-      .set({ claimStatus: 'settled', resolution: input.outcome })
-      .where(eq(claims.id, claim.id));
+      .set({ claimStatus: nextTransition.to, resolution: input.outcome })
+      .where(and(eq(claims.id, claim.id), eq(claims.claimStatus, nextTransition.from)))
+      .returning({ id: claims.id });
+    if (updated.length === 0) {
+      throw new StateConflictError(`Concurrent state update on claim ${claim.claimNumber}`);
+    }
 
     await tx.insert(auditLogs).values({
       organizationId: input.organizationId,
