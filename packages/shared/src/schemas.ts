@@ -66,6 +66,14 @@ export const createCombinedInvoiceSchema = z.object({
       })
     )
     .min(1),
+  inlineReceipt: z
+    .object({
+      amountMajor: positiveMoneySchema,
+      paymentMode: z.enum(PAYMENT_MODES).default('cash'),
+      bankAccountCode: z.string().min(1).optional(),
+      reference: z.string().max(120).optional(),
+    })
+    .optional(),
 });
 
 export const recordTranchePaymentSchema = z.object({

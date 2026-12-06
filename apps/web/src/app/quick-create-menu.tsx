@@ -24,14 +24,14 @@ const COLUMNS: Array<{ heading: string; items: Array<{ label: string; section: A
     items: [
       { label: 'New Supplier Bill', section: 'new-supplier-bill' },
       { label: 'Bills & Purchase Orders', section: 'purchases' },
-      { label: 'Suppliers Directory', section: 'masters' },
+      { label: 'Suppliers Directory', section: 'purchase-suppliers' },
     ],
   },
   {
     heading: 'Inventory',
     items: [
+      { label: 'Products & Stock', section: 'inventory-products' },
       { label: 'Wholesale Price Lists', section: 'price-lists' },
-      { label: 'Products & Stock', section: 'masters' },
       { label: 'Warehouses & Transfers', section: 'warehouses' },
       { label: 'Warranty & Claims', section: 'warranty' },
     ],

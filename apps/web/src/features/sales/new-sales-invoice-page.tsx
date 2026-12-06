@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -33,6 +33,10 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
   const [lines, setLines] = useState<InvoiceDraftLine[]>([
     { key: 'l-1', productId: '', lotId: '', businessUnitId: '', qty: '1', unitPrice: '', discountPct: '', taxRatePct: '0' },
   ]);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptAmount, setReceiptAmount] = useState('');
+  const [receiptBank, setReceiptBank] = useState('230901');
+  const [receiptMode, setReceiptMode] = useState('cash');
   const [postedInvoiceId, setPostedInvoiceId] = useState<string | null>(null);
   const idemKeyRef = useRef(crypto.randomUUID());
 
@@ -65,6 +69,8 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
       return;
     }
 
+    const paidNow = receiptOpen && Number(receiptAmount) > 0 ? receiptAmount.trim() : '';
+
     try {
       const res = await createMut.mutateAsync({
         customerId: activeCustomerId,
@@ -73,6 +79,9 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
         notes: notes.trim() || undefined,
         salespersonId: salespersonId || undefined,
         idempotencyKey: idemKeyRef.current,
+        inlineReceipt: paidNow
+          ? { amountMajor: paidNow, paymentMode: receiptMode, bankAccountCode: receiptBank }
+          : undefined,
         lines: validLines.map((l) => ({
           productId: l.productId,
           lotId: l.lotId || undefined,
@@ -85,7 +94,7 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
       });
 
       idemKeyRef.current = crypto.randomUUID();
-      toast.success(`Posted Sales Invoice ${res.invoiceNumber}`);
+      toast.success(paidNow ? `Posted ${res.invoiceNumber} + Immediate Receipt` : `Posted Sales Invoice ${res.invoiceNumber}`);
       setPostedInvoiceId(res.invoiceId);
     } catch (err) {
       toast.error((err as Error).message);
@@ -96,14 +105,14 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
       <SectionHeader
         title="New Sales Invoice"
-        subtitle="Leave Unit Price blank to auto-apply the customer's Wholesale Price List or standard sale rate."
+        subtitle="Spreadsheet-fast entry with automatic Wholesale Price List rates and optional immediate receipt."
         actions={
           <div className="flex items-center gap-2">
             <Button type="button" size="xs" variant="outline" onClick={() => onNavigate('sales-invoices')}>
-              <ArrowLeft className="size-3.5" /> All Invoices
+              <ArrowLeft className="size-3.5" /> Invoices
             </Button>
             <Button type="submit" size="xs" variant="dark" disabled={createMut.isPending}>
-              {createMut.isPending ? 'Posting...' : 'Approve & Post Invoice'}
+              {createMut.isPending ? 'Posting...' : 'Approve & Post'}
             </Button>
           </div>
         }
@@ -115,27 +124,30 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
             label="Customer"
             value={activeCustomerId}
             options={data.customers.map((c) => ({ value: c.id, label: c.name, description: `${c.accountNumber} · Term ${c.termDays}d` }))}
-            onChange={setCustomerId}
+            onChange={(id) => {
+              setCustomerId(id);
+              idemKeyRef.current = crypto.randomUUID();
+            }}
           />
           {customer && (
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              <Badge color="zinc">Open Balance: {formatCurrency(customer.openBalance, t.currencyPrefix)}</Badge>
-              {customer.creditLimit > 0 && <Badge color="sky">Credit Limit: {formatCurrency(customer.creditLimit, t.currencyPrefix)}</Badge>}
+              <Badge color="zinc">Balance: {formatCurrency(customer.openBalance, t.currencyPrefix)}</Badge>
+              {customer.creditLimit > 0 && <Badge color="sky">Limit: {formatCurrency(customer.creditLimit, t.currencyPrefix)}</Badge>}
             </div>
           )}
         </div>
         <Input type="date" label="Invoice Date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} required />
-        <Input label="Reference / PO #" placeholder="Optional" value={reference} onChange={(e) => setReference(e.target.value)} />
+        <Input label="Ref / PO #" placeholder="Optional" value={reference} onChange={(e) => setReference(e.target.value)} />
         {data.salespeople.length > 0 && (
           <Select
-            label="Salesperson (Optional)"
+            label="Salesperson"
             value={salespersonId}
             options={[{ value: '', label: 'None' }, ...data.salespeople.map((s) => ({ value: s.id, label: s.name }))]}
             onChange={setSalespersonId}
           />
         )}
         <div className="md:col-span-3">
-          <Input label="Notes / Print Memo" placeholder="Optional counter note..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Input label="Invoice Notes" placeholder="Shown on printed slip..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
       </div>
 
@@ -150,12 +162,56 @@ export function NewSalesInvoicePage({ onNavigate }: NewSalesInvoicePageProps) {
         onRemoveLine={(idx) => setLines((p) => p.filter((_, i) => i !== idx))}
       />
 
+      <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
+        <button
+          type="button"
+          onClick={() => setReceiptOpen((v) => !v)}
+          className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-start text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+        >
+          <span className="inline-flex items-center gap-2">
+            {receiptOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+            Add Immediate Receipt (Optional Cash / Bank Payment)
+          </span>
+          {receiptOpen && Number(receiptAmount) > 0 && (
+            <Badge color="emerald">Receiving {formatCurrency(Number(receiptAmount), t.currencyPrefix)}</Badge>
+          )}
+        </button>
+        {receiptOpen && (
+          <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
+            <Select
+              label="Deposit Account"
+              value={receiptBank}
+              options={(data.bankAccounts ?? [{ code: '230901', name: 'Cash on hand' }]).map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
+              onChange={setReceiptBank}
+            />
+            <Select
+              label="Mode"
+              value={receiptMode}
+              options={[
+                { value: 'cash', label: 'Cash' },
+                { value: 'bank_transfer', label: 'Bank Transfer / IBFT' },
+                { value: 'cheque', label: 'Cheque' },
+              ]}
+              onChange={setReceiptMode}
+            />
+            <Input
+              label="Amount Received Now"
+              placeholder={String(estimatedTotal || '')}
+              value={receiptAmount}
+              onChange={(e) => setReceiptAmount(e.target.value)}
+              isMono
+            />
+          </div>
+        )}
+      </div>
+
       <InvoicePrintModal
         invoiceId={postedInvoiceId}
         initialTemplate={defaultTpl}
         onClose={() => {
- setPostedInvoiceId(null); onNavigate('sales-invoices'); 
-}}
+          setPostedInvoiceId(null);
+          onNavigate('sales-invoices');
+        }}
       />
     </form>
   );

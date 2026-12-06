@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Languages, LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { ChevronDown, ChevronRight, Languages, LogOut, Moon, Sun } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { cn } from '../components/ui/cn';
 import { Sidebar, SidebarBody, SidebarFooter, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
@@ -33,7 +33,7 @@ export function DesktopSidebar({
 }: DesktopSidebarProps) {
   const { t, cycleLocale } = useLocale();
   const { isDark, toggleTheme } = useTheme();
-  const [openMenu, setOpenMenu] = useState<string | null>(() => findMenuKeyForSection(activeSection) ?? 'sales');
+  const [openMenu, setOpenMenu] = useState<string | null>(() => findMenuKeyForSection(activeSection));
 
   useEffect(() => {
     const owner = findMenuKeyForSection(activeSection);
@@ -49,17 +49,12 @@ export function DesktopSidebar({
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-zinc-950 text-sm font-bold text-white shadow-xs dark:bg-white dark:text-zinc-950">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-zinc-950 text-xs font-bold text-white shadow-xs dark:bg-white dark:text-zinc-950">
             T
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white">{orgName}</p>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <Badge color="emerald" className="px-1.5 py-0 text-[10px]">
-                FBR: OFF
-              </Badge>
-              <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">ERP Ledger</span>
-            </div>
+            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">FBR: Off · Double-Entry</p>
           </div>
         </div>
       </SidebarHeader>
@@ -140,15 +135,6 @@ export function DesktopSidebar({
             );
           })}
         </SidebarSection>
-
-        <div className="mt-auto pt-4">
-          <SidebarSection>
-            <SidebarItem isCurrent={activeSection === 'settings'} onClick={() => onSelectSection('settings')}>
-              <Settings className="size-4 shrink-0" />
-              <span className="truncate">Settings</span>
-            </SidebarItem>
-          </SidebarSection>
-        </div>
       </SidebarBody>
 
       <SidebarFooter>

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { postTranchePayment, type RecordTranchePayload } from '../khata/khata.api';
+import { fetchCustomerStatement, fetchSalesReceipts } from './sales-activity.api';
 import {
   createBatchSalesInvoices,
   createFullSalesInvoice,
@@ -9,12 +10,29 @@ import {
   type CreateFullSalesInvoicePayload,
 } from './sales-register.api';
 
+export function useSalesReceipts() {
+  return useQuery({
+    queryKey: ['sales-receipts'] as const,
+    queryFn: fetchSalesReceipts,
+  });
+}
+
+export function useCustomerStatement(customerId: string | null, fromDate?: string, toDate?: string) {
+  return useQuery({
+    queryKey: ['customer-statement', customerId ?? '', fromDate ?? '', toDate ?? ''] as const,
+    queryFn: () => fetchCustomerStatement(customerId ?? '', fromDate, toDate),
+    enabled: Boolean(customerId),
+  });
+}
+
 export function useRecordReceiptMutation() {
   const qc = useQueryClient();
 
   return useMutation({
     mutationFn: (payload: RecordTranchePayload) => postTranchePayment(payload),
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
+      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
       invalidateLedgerQueries(qc);
     },
   });
@@ -41,6 +59,8 @@ export function useCreateFullInvoiceMutation() {
   return useMutation({
     mutationFn: (payload: CreateFullSalesInvoicePayload) => createFullSalesInvoice(payload),
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
+      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
       invalidateLedgerQueries(qc);
     },
   });
@@ -52,6 +72,8 @@ export function useBatchInvoicesMutation() {
   return useMutation({
     mutationFn: (payload: Parameters<typeof createBatchSalesInvoices>[0]) => createBatchSalesInvoices(payload),
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
+      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
       invalidateLedgerQueries(qc);
     },
   });

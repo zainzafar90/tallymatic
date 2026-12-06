@@ -40,6 +40,7 @@ export interface SalesRegisterProduct {
   name: string;
   salePrice: number;
   defaultBusinessUnitId: string | null;
+  stockOnHand: number;
   lots: Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>;
 }
 
@@ -48,6 +49,7 @@ export interface SalesRegisterResponse {
   customers: SalesRegisterCustomer[];
   products: SalesRegisterProduct[];
   businessUnits: Array<{ id: string; code: string; name: string }>;
+  bankAccounts: Array<{ code: string; name: string }>;
   salespeople: Array<{ id: string; name: string; commissionRatePct: number }>;
 }
 
@@ -116,6 +118,12 @@ export interface CreateFullSalesInvoicePayload {
   notes?: string;
   salespersonId?: string;
   lines: NewInvoiceLineInput[];
+  inlineReceipt?: {
+    amountMajor: string | number;
+    paymentMode?: string;
+    bankAccountCode?: string;
+    reference?: string;
+  };
   idempotencyKey?: string;
 }
 

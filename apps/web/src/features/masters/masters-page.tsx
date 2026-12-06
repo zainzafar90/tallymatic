@@ -38,9 +38,13 @@ function normalizeTab(raw: string): MasterEntityTab {
   return 'customers';
 }
 
-export function MastersPage() {
-  const [rawTab, setTabParam] = useUrlParam('master', 'customers');
-  const activeTab = normalizeTab(rawTab);
+export interface MastersPageProps {
+  lockedTab?: MasterEntityTab;
+}
+
+export function MastersPage({ lockedTab }: MastersPageProps) {
+  const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
+  const activeTab = lockedTab ?? normalizeTab(rawTab);
   const [search, setSearch] = useState('');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
@@ -118,8 +122,12 @@ export function MastersPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Master Directory"
-        subtitle="Customers, suppliers, catalog items, and profit-and-cash business units"
+        title={lockedTab ? (TABS.find((tab) => tab.id === lockedTab)?.label ?? 'Directory') : 'Master Directory'}
+        subtitle={
+          lockedTab
+            ? `Manage active ${lockedTab} with live ledger and stock linkage`
+            : 'Customers, suppliers, catalog items, and profit-and-cash business units'
+        }
         actions={
           <Button size="sm" onClick={() => setIsDrawerOpen(true)}>
             <Plus className="size-4" />
@@ -129,22 +137,24 @@ export function MastersPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1 rounded-xl border border-zinc-950/10 bg-zinc-50 p-1 dark:border-white/10 dark:bg-white/5">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setTabParam(tab.id)}
-              className={
-                activeTab === tab.id
-                  ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
-                  : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
-              }
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {!lockedTab && (
+          <div className="flex flex-wrap gap-1 rounded-xl border border-zinc-950/10 bg-zinc-50 p-1 dark:border-white/10 dark:bg-white/5">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setTabParam(tab.id)}
+                className={
+                  activeTab === tab.id
+                    ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
+                    : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
+                }
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />

@@ -15,14 +15,18 @@ export type AppSection =
   | 'dashboard'
   | 'khata'
   | 'sales-invoices'
+  | 'sales-receipts'
+  | 'sales-customers'
   | 'new-invoice'
   | 'record-receipt'
   | 'sales-pipeline'
   | 'pos'
   | 'purchases'
+  | 'purchase-suppliers'
   | 'new-supplier-bill'
   | 'banking'
   | 'masters'
+  | 'inventory-products'
   | 'price-lists'
   | 'warranty'
   | 'warehouses'
@@ -61,12 +65,11 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     label: 'Sales',
     icon: ReceiptText,
     children: [
-      { id: 'sales-invoices', label: 'Invoices & Credits' },
-      { id: 'new-invoice', label: 'New Sales Invoice' },
-      { id: 'record-receipt', label: 'Record Receipt' },
       { id: 'sales-pipeline', label: 'Quotations & Orders' },
+      { id: 'sales-invoices', label: 'Invoices & Credits' },
+      { id: 'sales-receipts', label: 'Receipts' },
+      { id: 'sales-customers', label: 'Customers' },
       { id: 'pos', label: 'POS Counter', moduleKey: 'pos' },
-      { id: 'masters', label: 'Customers' },
     ],
   },
   {
@@ -74,9 +77,9 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     label: 'Purchases',
     icon: ShoppingBag,
     children: [
-      { id: 'purchases', label: 'Supplier Bills & Orders' },
+      { id: 'purchases', label: 'Bills & Orders' },
       { id: 'new-supplier-bill', label: 'New Supplier Bill' },
-      { id: 'masters', label: 'Suppliers' },
+      { id: 'purchase-suppliers', label: 'Suppliers' },
     ],
   },
   {
@@ -84,9 +87,9 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     label: 'Inventory',
     icon: Package,
     children: [
-      { id: 'masters', label: 'Products & Stock' },
+      { id: 'inventory-products', label: 'Products' },
       { id: 'price-lists', label: 'Price Lists', moduleKey: 'priceLists' },
-      { id: 'warehouses', label: 'Warehouses & Transfers' },
+      { id: 'warehouses', label: 'Warehouses' },
       { id: 'warranty', label: 'Warranty & Claims', moduleKey: 'warranty', showRiskBadge: true },
       { id: 'manufacturing', label: 'Manufacturing & LC', moduleKey: 'manufacturing' },
     ],
@@ -96,7 +99,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     label: 'Accounts',
     icon: Landmark,
     children: [
-      { id: 'banking', label: 'Balances & Banking' },
+      { id: 'banking', label: 'Account Balances' },
       { id: 'accounting', label: 'General Ledger' },
       { id: 'tax', label: 'Tax & FBR IRIS' },
       { id: 'fixed-assets', label: 'Fixed Assets', moduleKey: 'fixedAssets' },
@@ -110,17 +113,21 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
 ];
 
 export const SECTION_LABELS: Record<AppSection, { group: string; title: string }> = {
-  dashboard: { group: 'Overview', title: 'Dashboard' },
+  dashboard: { group: 'Overview', title: 'Business Overview' },
   khata: { group: 'Counter Mode', title: 'Fast Counter & Party Ledger' },
   'sales-invoices': { group: 'Sales', title: 'Invoices & Credits' },
+  'sales-receipts': { group: 'Sales', title: 'Receipts' },
+  'sales-customers': { group: 'Sales', title: 'Customers' },
   'new-invoice': { group: 'Sales', title: 'New Sales Invoice' },
   'record-receipt': { group: 'Sales', title: 'Record Customer Receipt' },
   'sales-pipeline': { group: 'Sales', title: 'Quotations & Orders' },
   pos: { group: 'Sales', title: 'POS Counter' },
   purchases: { group: 'Purchases', title: 'Supplier Bills & Orders' },
+  'purchase-suppliers': { group: 'Purchases', title: 'Suppliers' },
   'new-supplier-bill': { group: 'Purchases', title: 'New Supplier Bill' },
-  banking: { group: 'Accounts', title: 'Balances & Banking' },
+  banking: { group: 'Accounts', title: 'Account Balances & Banking' },
   masters: { group: 'Directory', title: 'Customers, Suppliers & Products' },
+  'inventory-products': { group: 'Inventory', title: 'Products & Stock' },
   'price-lists': { group: 'Inventory', title: 'Wholesale Price Lists' },
   warranty: { group: 'Inventory', title: 'Shelf-Warranty & Claims' },
   warehouses: { group: 'Inventory', title: 'Warehouses & Transfers' },
@@ -148,6 +155,10 @@ export function normalizeAppSection(raw: string): AppSection {
 }
 
 export function findMenuKeyForSection(section: AppSection): string | null {
+  if (section === 'new-invoice' || section === 'record-receipt') {
+    return 'sales';
+  }
+
   const match = ERP_NAV_MENUS.find((m) => m.children?.some((c) => c.id === section));
 
   return match?.key ?? null;

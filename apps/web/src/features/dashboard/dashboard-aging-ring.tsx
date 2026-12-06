@@ -69,7 +69,7 @@ export function DashboardAgingRing({
         </button>
       </div>
 
-      <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
+      <div className="mt-4 flex flex-col items-center gap-4">
         <div className="relative flex size-40 shrink-0 items-center justify-center">
           <svg viewBox="0 0 140 140" className="size-40 -rotate-90" role="img" aria-label={title}>
             <circle

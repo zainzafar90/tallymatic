@@ -18,6 +18,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 
@@ -168,12 +169,17 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     eventType: 'post',
     entityType: 'sales_invoice',
     entityId: invoice.id,
-    diffJson: {
-      invoiceNumber,
-      totalMinor: prepared.totalMinor.toString(),
-      units: prepared.sliceTotals.size,
-    },
+    diffJson: { invoiceNumber, totalMinor: prepared.totalMinor.toString(), units: prepared.sliceTotals.size },
   });
+
+  if (input.inlineReceipt) {
+    await recordTranchePaymentInTx(tx, {
+      organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id,
+      invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: input.inlineReceipt.amountMajor,
+      paymentMode: input.inlineReceipt.paymentMode, bankAccountCode: input.inlineReceipt.bankAccountCode,
+      allocationMode: 'pro_rata', reference: input.inlineReceipt.reference ?? `Inline ${invoiceNumber}`,
+    });
+  }
 
   return { invoice, insertedLines };
 }
@@ -185,15 +191,10 @@ export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoi
       scope: 'sales_invoice',
       idempotencyKey: input.idempotencyKey,
       requestPayload: {
-        branchId: input.branchId ?? null,
-        warehouseId: input.warehouseId ?? null,
-        customerId: input.customerId,
-        invoiceDate: input.invoiceDate,
-        dueDate: input.dueDate ?? null,
-        reference: input.reference ?? null,
-        notes: input.notes ?? null,
-        salespersonId: input.salespersonId ?? null,
-        lines: input.lines,
+        branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
+        invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
+        notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
+        inlineReceipt: input.inlineReceipt ?? null, lines: input.lines,
       },
       statusCode: 201,
       execute: async () => {
@@ -203,11 +204,6 @@ export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoi
       },
     });
 
-    return {
-      invoice: { id: result.invoiceId, invoiceNumber: result.invoiceNumber },
-      lineCount: result.lineCount,
-      statusCode,
-      replayed,
-    };
+    return { invoice: { id: result.invoiceId, invoiceNumber: result.invoiceNumber }, lineCount: result.lineCount, statusCode, replayed };
   });
 }

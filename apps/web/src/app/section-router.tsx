@@ -5,6 +5,8 @@ import type { AppSection } from './nav-items';
 const DashboardPage = lazy(() => import('../features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })));
 const KhataPage = lazy(() => import('../features/khata/khata-page').then((m) => ({ default: m.KhataPage })));
 const SalesInvoicesPage = lazy(() => import('../features/sales/sales-invoices-page').then((m) => ({ default: m.SalesInvoicesPage })));
+const SalesReceiptsPage = lazy(() => import('../features/sales/sales-receipts-page').then((m) => ({ default: m.SalesReceiptsPage })));
+const SalesCustomersPage = lazy(() => import('../features/sales/sales-customers-page').then((m) => ({ default: m.SalesCustomersPage })));
 const NewSalesInvoicePage = lazy(() => import('../features/sales/new-sales-invoice-page').then((m) => ({ default: m.NewSalesInvoicePage })));
 const RecordReceiptPage = lazy(() => import('../features/sales/record-receipt-page').then((m) => ({ default: m.RecordReceiptPage })));
 const SalesPipelinePage = lazy(() => import('../features/sales/sales-pipeline-page').then((m) => ({ default: m.SalesPipelinePage })));
@@ -40,14 +42,18 @@ export function SectionRouter({ activeSection, khataData, onNavigate }: SectionR
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
       {activeSection === 'khata' && khataData && <KhataPage data={khataData} />}
       {activeSection === 'sales-invoices' && <SalesInvoicesPage onNavigate={onNavigate} />}
+      {activeSection === 'sales-receipts' && <SalesReceiptsPage onNavigate={onNavigate} />}
+      {activeSection === 'sales-customers' && <SalesCustomersPage onNavigate={onNavigate} />}
       {activeSection === 'new-invoice' && <NewSalesInvoicePage onNavigate={onNavigate} />}
       {activeSection === 'record-receipt' && <RecordReceiptPage onNavigate={onNavigate} />}
       {activeSection === 'sales-pipeline' && <SalesPipelinePage />}
       {activeSection === 'pos' && khataData && <PosPage data={khataData} />}
       {activeSection === 'purchases' && <PurchasesPage />}
+      {activeSection === 'purchase-suppliers' && <MastersPage lockedTab="suppliers" />}
       {activeSection === 'new-supplier-bill' && <NewSupplierBillPage onNavigate={onNavigate} />}
       {activeSection === 'banking' && <BankingPage />}
       {activeSection === 'masters' && <MastersPage />}
+      {activeSection === 'inventory-products' && <MastersPage lockedTab="products" />}
       {activeSection === 'price-lists' && <PriceListsPage />}
       {activeSection === 'warranty' && khataData && <ShelfWarrantyPage today={khataData.today} />}
       {activeSection === 'warehouses' && <WarehousesPage />}

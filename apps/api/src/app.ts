@@ -31,6 +31,7 @@ import { createProjectsBudgetsRoutes } from './modules/projects-budgets/projects
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
 import { createRecurringRoutes } from './modules/recurring/recurring.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
+import { createSalesActivityRoutes } from './modules/sales/sales-activity.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
 import { createTaxRoutes } from './modules/tax/tax.routes.js';
 import { createSessionRoutes } from './modules/tenant/session.routes.js';
@@ -114,6 +115,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createBankingRoutes(options.db));
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createSalesRoutes(options.db));
+  app.route('/', createSalesActivityRoutes(options.db));
   app.route('/', createTranchesRoutes(options.db));
   app.route('/', createClaimsRoutes(options.db));
   app.route('/', createInventoryRoutes(options.db));

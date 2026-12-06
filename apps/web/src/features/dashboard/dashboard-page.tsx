@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, FilePlus2, ShieldAlert, Zap } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { AppSection } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { SectionHeader } from '../../components/ui/section-header';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { DashboardAgingRing } from './dashboard-aging-ring';
+import { DashboardBankStockCol } from './dashboard-bank-stock-col';
 import { DashboardCashflowChart } from './dashboard-cashflow-chart';
 import { DashboardPartyCard } from './dashboard-party-card';
-import { DashboardStockHealth } from './dashboard-stock-health';
 import type { DashboardPeriod } from './dashboard.api';
 import { useDashboardOverview } from './dashboard.queries';
 
@@ -20,22 +19,22 @@ export interface DashboardPageProps {
 }
 
 const PERIOD_OPTIONS: Array<{ id: DashboardPeriod; label: string }> = [
-  { id: 'week', label: 'This Week' }, { id: 'month', label: 'This Month' },
-  { id: 'q1', label: 'Q1' }, { id: 'q2', label: 'Q2' }, { id: 'q3', label: 'Q3' }, { id: 'q4', label: 'Q4' },
-  { id: 'fy', label: 'This FY' }, { id: 'all', label: 'All Time' },
+  { id: 'fy', label: 'This Financial Year' }, { id: 'month', label: 'This Month' }, { id: 'week', label: 'This Week' },
+  { id: 'q1', label: 'Quarter 1' }, { id: 'q2', label: 'Quarter 2' }, { id: 'q3', label: 'Quarter 3' }, { id: 'q4', label: 'Quarter 4' },
+  { id: 'all', label: 'All Time' },
 ];
 
 export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const { t } = useLocale();
-  const [periodParam, setPeriodParam] = useUrlParam('period', 'month');
-  const period = (PERIOD_OPTIONS.some((p) => p.id === periodParam) ? periodParam : 'month') as DashboardPeriod;
+  const [periodParam, setPeriodParam] = useUrlParam('period', 'fy');
+  const period = (PERIOD_OPTIONS.some((p) => p.id === periodParam) ? periodParam : 'fy') as DashboardPeriod;
   const [months, setMonths] = useState(6);
   const dashQuery = useDashboardOverview('executive', period, months);
   const smartQuery = useSmartSettings();
   const showDivisions = smartQuery.data?.modules.divisions ?? true;
 
   if (dashQuery.isPending && !dashQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading live business overview...</div>;
+    return <div className="py-12 text-center text-sm text-zinc-500">Loading business overview...</div>;
   }
 
   if (dashQuery.isError || !dashQuery.data) {
@@ -47,92 +46,75 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   }
 
   const d = dashQuery.data;
-  const kpiCards = [
-    { label: 'Cash & Bank Balances', value: formatCurrency(d.kpis.cashAndBank, t.currencyPrefix), meta: `${d.bankBalances.length} active cash/bank accounts` },
-    { label: 'Receivables (Customers)', value: formatCurrency(d.kpis.receivablesOpen, t.currencyPrefix), meta: `Pending Cheques: ${formatCurrency(d.kpis.pendingPdcr, t.currencyPrefix)}` },
-    { label: 'Payables (Suppliers)', value: formatCurrency(d.kpis.payablesOpenBills, t.currencyPrefix), meta: `Net GL Creditors: ${formatCurrency(d.kpis.netCreditorsGl, t.currencyPrefix)}` },
-    { label: 'Net Profit', value: formatCurrency(d.kpis.netProfit, t.currencyPrefix), meta: `Sales ${formatCurrency(d.kpis.revenue, '')} · Exp ${formatCurrency(d.kpis.expenses, '')}` },
-  ];
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title={d.orgName}
-        subtitle={`Live double-entry business overview as of ${d.today} (${d.baseCurrency}).`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'}>
-              <CheckCircle2 className="size-3.5" /> Ledger {d.kpis.trialBalanceBalanced ? 'Balanced' : 'Check'}
-            </Badge>
-            <Button size="xs" variant="outline" onClick={() => onNavigate('khata')}>
-              <Zap className="size-3.5" /> Counter Mode
-            </Button>
-            <Button size="xs" variant="dark" onClick={() => onNavigate('new-invoice')}>
-              <FilePlus2 className="size-3.5" /> New Invoice
-            </Button>
-          </div>
-        }
-      />
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{d.orgName}</h1>
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            Business Overview · As of {d.today} ({d.baseCurrency})
+          </p>
+        </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {PERIOD_OPTIONS.map((opt) => (
-          <Button
-            key={opt.id}
-            size="xs"
-            variant={period === opt.id ? 'dark' : 'outline'}
-            onClick={() => setPeriodParam(opt.id)}
+        <div className="flex flex-wrap items-center gap-2">
+          {d.kpis.atRiskLots > 0 && (
+            <button
+              type="button"
+              onClick={() => onNavigate('warranty')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+            >
+              <ShieldAlert className="size-3.5" /> {d.kpis.atRiskLots} warranty expiring
+            </button>
+          )}
+          <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'}>
+            <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? 'Ledger Balanced' : 'Check TB'}
+          </Badge>
+          <select
+            aria-label="Dashboard reporting period"
+            value={period}
+            onChange={(e) => setPeriodParam(e.target.value)}
+            className="h-8 cursor-pointer rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-medium text-zinc-800 outline-none hover:border-zinc-950/20 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200"
           >
-            {opt.label}
-          </Button>
-        ))}
-        {d.kpis.atRiskLots > 0 && (
-          <button
-            type="button"
-            onClick={() => onNavigate('warranty')}
-            className="ms-auto inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300"
-          >
-            <ShieldAlert className="size-3.5" /> {d.kpis.atRiskLots} warranty lots expiring
-          </button>
-        )}
+            {PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {kpiCards.map((card) => (
-          <div key={card.label} className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{card.label}</p>
-            <p className="font-mono-num mt-1.5 text-lg font-semibold text-zinc-950 dark:text-white">{card.value}</p>
-            <p className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">{card.meta}</p>
-          </div>
-        ))}
-      </div>
-
-      <DashboardStockHealth
-        stockHealth={d.stockHealth}
-        stockValuation={d.kpis.stockValuation}
-        currencyPrefix={t.currencyPrefix}
-        onOpenStock={() => onNavigate('price-lists')}
-      />
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      {/* Above-the-fold calm 3-column grid: AR Ring | AP Ring | Bank Balances + Stock */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <DashboardAgingRing
-          title="Receivables Aging"
-          subtitle="Open customer invoices by days past due"
+          title="Account Receivable Summary"
+          subtitle="Unpaid customer invoices by due age"
           currencyPrefix={t.currencyPrefix}
           buckets={d.agingChart.receivables}
           total={d.aging.receivables.total}
-          onViewReport={() => onNavigate('reports')}
+          onViewReport={() => onNavigate('sales-invoices')}
         />
         <DashboardAgingRing
-          title="Payables Aging"
-          subtitle="Open supplier bills by days past due"
+          title="Account Payable Summary"
+          subtitle={`Net GL Creditors: ${formatCurrency(d.kpis.netCreditorsGl, t.currencyPrefix)}`}
           currencyPrefix={t.currencyPrefix}
           buckets={d.agingChart.payables}
           total={d.aging.payables.total}
-          onViewReport={() => onNavigate('reports')}
+          onViewReport={() => onNavigate('purchases')}
+        />
+
+        <DashboardBankStockCol
+          bankBalances={d.bankBalances}
+          stockHealth={d.stockHealth}
+          stockValuation={d.kpis.stockValuation}
+          currencyPrefix={t.currencyPrefix}
+          onNavigate={onNavigate}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      {/* Below the fold: Cash Flow + P&L Card */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <DashboardCashflowChart
             series={d.cashFlowSeries}
@@ -141,65 +123,74 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             onChangeMonths={setMonths}
           />
         </div>
-        <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Bank & Cash Balances</h3>
-            <Button size="xs" variant="outline" onClick={() => onNavigate('banking')}>
-              Banking <ArrowRight className="size-3" />
-            </Button>
-          </div>
-          <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
-            {d.bankBalances.map((b) => (
-              <div key={b.code} className="flex items-center justify-between py-2.5 text-xs">
-                <span className="truncate font-medium text-zinc-700 dark:text-zinc-200">{b.name}</span>
-                <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{formatCurrency(b.balance, t.currencyPrefix)}</span>
+        <div className="flex flex-col justify-between rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+          <div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Profit & Loss</h3>
+              <Button size="xs" variant="outline" onClick={() => onNavigate('reports')}>
+                Reports <ArrowRight className="size-3" />
+              </Button>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-500">Sales Revenue</span>
+                <span className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatCurrency(d.kpis.revenue, t.currencyPrefix)}
+                </span>
               </div>
-            ))}
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-500">COGS & Operating Expenses</span>
+                <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-400">
+                  {formatCurrency(d.kpis.expenses, t.currencyPrefix)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-zinc-950/10 pt-3 text-sm dark:border-white/10">
+                <span className="font-semibold text-zinc-900 dark:text-white">Net Profit</span>
+                <span className="font-mono-num font-bold text-zinc-950 dark:text-white">
+                  {formatCurrency(d.kpis.netProfit, t.currencyPrefix)}
+                </span>
+              </div>
+            </div>
           </div>
+
+          {showDivisions && d.unitSummary.length > 0 && (
+            <div className="mt-5 border-t border-zinc-950/10 pt-4 dark:border-white/10">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Division Cashbox</p>
+              <div className="mt-2 space-y-1.5 text-xs">
+                {d.unitSummary.map((u) => (
+                  <div key={u.id} className="flex items-center justify-between">
+                    <span className="text-zinc-600 dark:text-zinc-300">{u.name}</span>
+                    <span className="font-mono-num text-emerald-600 dark:text-emerald-400">
+                      +{formatCurrency(u.collected, '')} <span className="text-zinc-400">/ {formatCurrency(u.receivable, '')}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      {/* Bottom: Top Open Customers & Suppliers */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <DashboardPartyCard
           title="Top Open Customers"
-          actionLabel="Invoices"
+          actionLabel="All Customers"
           emptyText="No open customer balances."
           docNoun="invoice"
           currencyPrefix={t.currencyPrefix}
           rows={d.topCustomers}
-          onAction={() => onNavigate('sales-invoices')}
+          onAction={() => onNavigate('sales-customers')}
         />
         <DashboardPartyCard
           title="Top Open Suppliers"
-          actionLabel="Bills"
+          actionLabel="All Suppliers"
           emptyText="No open supplier bills."
           docNoun="bill"
           currencyPrefix={t.currencyPrefix}
           rows={d.topSuppliers}
-          onAction={() => onNavigate('purchases')}
+          onAction={() => onNavigate('purchase-suppliers')}
         />
-
-        {showDivisions && (
-          <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Division Cashbox</h3>
-              <Button size="xs" variant="outline" onClick={() => onNavigate('khata')}>
-                Counter <ArrowRight className="size-3" />
-              </Button>
-            </div>
-            <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
-              {d.unitSummary.map((u) => (
-                <div key={u.id} className="flex items-center justify-between py-2 text-xs">
-                  <span className="font-medium text-zinc-700 dark:text-zinc-200">{u.name}</span>
-                  <div className="font-mono-num text-end">
-                    <p className="font-semibold text-emerald-600 dark:text-emerald-400">+{formatCurrency(u.collected, '')}</p>
-                    <p className="text-[11px] text-zinc-500">Open {formatCurrency(u.receivable, '')}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

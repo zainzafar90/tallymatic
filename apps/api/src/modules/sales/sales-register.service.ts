@@ -1,5 +1,6 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import {
+  accounts,
   businessUnits,
   customers,
   employees,
@@ -20,7 +21,7 @@ export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
 export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-    const [invRows, lineRows, sliceRows, custRows, unitRows, prodRows, empRows, lotRows] = await Promise.all([
+    const [invRows, lineRows, sliceRows, custRows, unitRows, prodRows, empRows, lotRows, acctRows] = await Promise.all([
       tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)),
       tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.organizationId, organizationId)),
       tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
@@ -29,6 +30,7 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
       tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
       tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
       tx.select().from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId))),
+      tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
     ]);
     const custById = new Map(custRows.map((c) => [c.id, c]));
     const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
@@ -98,22 +100,30 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
         openBalance: minorToNumber(balByCust.get(c.id) ?? 0n),
         defaultDiscountPct: c.defaultDiscountBps / 100,
       })),
-      products: prodRows.map((p) => ({
-        id: p.id,
-        code: p.code,
-        name: p.name,
-        salePrice: minorToNumber(p.salePriceMinor),
-        defaultBusinessUnitId: p.defaultBusinessUnitId,
-        lots: lotRows
+      products: prodRows.map((p) => {
+        const prodLots = lotRows
           .filter((l) => l.productId === p.id && Number(l.qtyRemainingBase) > 0)
           .map((l) => ({
             id: l.id,
             lotCode: l.lotCode,
             qtyRemaining: Number(l.qtyRemainingBase),
             supplierWarrantyUntil: l.supplierWarrantyUntil,
-          })),
-      })),
+          }));
+
+        return {
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          salePrice: minorToNumber(p.salePriceMinor),
+          defaultBusinessUnitId: p.defaultBusinessUnitId,
+          stockOnHand: prodLots.reduce((a, b) => a + b.qtyRemaining, 0),
+          lots: prodLots,
+        };
+      }),
       businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+      bankAccounts: acctRows
+        .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
+        .map((a) => ({ code: a.code, name: a.name })),
       salespeople: empRows
         .filter((e) => e.commissionEligible)
         .map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
