@@ -32,20 +32,21 @@ export async function runFinancialStatementsEngine(
     acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
   );
   const entries = assembleJournalEntries(entryRows, lineRows, codeById);
+  const preset = req.presetName ?? 'Trial Balance';
+  const variant = resolveReportVariant(req.engineId, preset);
+  const effectiveFromDate = variant === 'balance_sheet' ? undefined : req.fromDate;
   const cashSettlements =
     req.basis === 'cash'
-      ? await buildCashSettlementLinksTx(tx, { fromDate: req.fromDate, toDate: req.toDate })
+      ? await buildCashSettlementLinksTx(tx, { fromDate: effectiveFromDate, toDate: req.toDate })
       : undefined;
   const filter = {
     basis: req.basis,
-    fromDate: req.fromDate,
+    fromDate: effectiveFromDate,
     toDate: req.toDate,
     businessUnitId: req.businessUnitId,
     projectId: req.projectId,
     cashSettlements,
   };
-  const preset = req.presetName ?? 'Trial Balance';
-  const variant = resolveReportVariant(req.engineId, preset);
 
   if (variant === 'profit_and_loss') {
     const pnl = computeProfitAndLoss(entries, catalog, filter);
@@ -78,12 +79,9 @@ export async function runFinancialStatementsEngine(
     };
   }
 
-  const tb = computeTrialBalance(entries, catalog, filter);
-
   if (variant === 'balance_sheet') {
-    const bsFilter = { ...filter, fromDate: undefined };
-    const bsTb = computeTrialBalance(entries, catalog, bsFilter);
-    const pnl = computeProfitAndLoss(entries, catalog, bsFilter);
+    const bsTb = computeTrialBalance(entries, catalog, filter);
+    const pnl = computeProfitAndLoss(entries, catalog, filter);
     const bsRows = bsTb.rows
       .filter((r) => r.category === 'asset' || r.category === 'liability' || r.category === 'equity')
       .map((r) => {
@@ -117,6 +115,7 @@ export async function runFinancialStatementsEngine(
     };
   }
 
+  const tb = computeTrialBalance(entries, catalog, filter);
   const rows = tb.rows.map((r) => ({
     code: r.accountCode,
     account: r.accountName,

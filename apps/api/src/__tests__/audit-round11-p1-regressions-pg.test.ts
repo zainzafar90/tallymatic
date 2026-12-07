@@ -174,5 +174,22 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit Round 11 — Nominal Bank Leak
     await assertCashStmt(`?basis=cash&businessUnitId=${buC}&fromDate=${year}-02-01&toDate=${year}-02-28`, -600);
     await assertCashStmt(`?basis=cash&businessUnitId=${buC}`, 0);
     await assertCashStmt(`?basis=accrual&businessUnitId=${buC}`, 0);
+
+    /* 5. Cash-basis Balance Sheet uses cumulative scope */
+    const bsRes = await send(app, 'POST', '/api/reports/run', {
+      engineId: 'financial_statements', presetName: 'Balance Sheet', basis: 'cash',
+      businessUnitId: buC, fromDate: `${year}-02-01`, toDate: `${year}-02-28`,
+    });
+
+    expect(bsRes.status).toBe(200);
+    const bsBody = (await bsRes.json()) as {
+      report: { rows: Array<{ code: string; balance: number }>; totals: { assets: number; liabilitiesAndEquity: number; balanced: string } };
+    };
+    const bsAr = bsBody.report.rows.find((r) => r.code === NOMINAL_CODES.DEBTORS);
+    const bsPnl = bsBody.report.rows.find((r) => r.code === 'CY-PNL');
+
+    expect(bsBody.report.totals.balanced).toBe('Yes');
+    expect(bsAr?.balance ?? 0).toBe(0);
+    expect(bsPnl?.balance ?? 0).toBe(0);
   });
 });

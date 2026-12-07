@@ -41,12 +41,6 @@ export async function createAccount(db: TallymaticDb, input: CreateAccountComman
           throw new NotFoundError('Account section not found');
         }
 
-        const [dup] = await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.organizationId, input.organizationId), eq(accounts.code, input.code))).limit(1);
-
-        if (dup) {
-          throw new StateConflictError(`Account code ${input.code} already exists`, 'DUPLICATE_ACCOUNT_CODE');
-        }
-
         const isBank = input.isBankOrCash || section.code === '2309';
 
         assertActorPermission(
@@ -55,6 +49,12 @@ export async function createAccount(db: TallymaticDb, input: CreateAccountComman
           isBank ? 'bank_accounts' : 'coa_nominals',
           'add'
         );
+
+        const [dup] = await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.organizationId, input.organizationId), eq(accounts.code, input.code))).limit(1);
+
+        if (dup) {
+          throw new StateConflictError(`Account code ${input.code} already exists`, 'DUPLICATE_ACCOUNT_CODE');
+        }
 
         if (isBank && section.category !== 'asset') {
           throw new DomainError('Bank and cash accounts must belong to an Asset section', 400, 'INVALID_BANK_SECTION');
