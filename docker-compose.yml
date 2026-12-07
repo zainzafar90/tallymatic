@@ -10,7 +10,8 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      # Dedicated PG 17 volume so any older PG 16 pg_data volume stays intact for pg_dump migration
+      - pg17_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tallymatic -d tallymatic"]
       interval: 5s
@@ -18,4 +19,4 @@ services:
       retries: 5
 
 volumes:
-  pg_data:
+  pg17_data:
