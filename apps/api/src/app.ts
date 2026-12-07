@@ -19,6 +19,7 @@ import { createClaimsRoutes } from './modules/claims/claims.routes.js';
 import { createDashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { createFixedAssetsRoutes } from './modules/fixed-assets/fixed-assets.routes.js';
 import { createFxRoutes } from './modules/fx/fx.routes.js';
+import { createGovernanceExtRoutes } from './modules/governance/governance-ext.routes.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { createInventoryWave2Routes } from './modules/inventory/inventory-wave2.routes.js';
@@ -179,6 +180,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createTaxRoutes(options.db));
   app.route('/', createFxRoutes(options.db));
   app.route('/', createGovernanceRoutes(options.db));
+  app.route('/', createGovernanceExtRoutes(options.db, options.adminDb));
   app.route('/', createPosRoutes(options.db));
   app.route('/', createManufacturingRoutes(options.db));
   app.route('/', createFixedAssetsRoutes(options.db));

@@ -132,10 +132,16 @@ export function SectionRouter({
       )}
       {activeSection === 'tax' && <TaxPage />}
       {activeSection === 'fx' && <FxPage />}
-      {activeSection === 'governance' && <GovernancePage />}
+      {activeSection === 'governance' && <GovernancePage onNavigate={onNavigate} />}
       {activeSection === 'reports' && <ReportsPage initialReportId={navParams.reportId} />}
       {activeSection === 'platform' && <PlatformPage />}
-      {activeSection === 'settings' && <SettingsHubPage onNavigate={onNavigate} />}
+      {activeSection === 'settings' && (
+        <SettingsHubPage
+          key={`${navParams.settingsTab ?? 'default'}-${navSeq}`}
+          initialTab={navParams.settingsTab}
+          onNavigate={onNavigate}
+        />
+      )}
     </Suspense>
   );
 }

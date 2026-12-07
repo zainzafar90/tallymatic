@@ -7,6 +7,25 @@ export const createRoleSchema = z.object({
   description: z.string().trim().max(400).optional(),
 });
 
+export const updateRoleSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(400).nullable().optional(),
+});
+
+export const createMemberSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(180),
+  roleId: z.string().uuid(),
+  isOrgAdmin: z.boolean().default(false),
+  lockMode: z.enum(LOCK_DATE_MODES).default('none'),
+  fixedLockDate: isoDateSchema.nullable().optional(),
+  rollingUnlockDays: z.number().int().min(0).max(3650).default(0),
+  fixedSaleRate: z.boolean().default(false),
+  fixedDiscount: z.boolean().default(false),
+  restrictAboveCreditLimit: z.boolean().default(false),
+  hideCostAndMargin: z.boolean().default(false),
+});
+
 export const setRolePermissionsSchema = z.object({
   permissions: z
     .array(
@@ -52,7 +71,11 @@ export const createTaskSchema = z.object({
 });
 
 export const updateTaskStatusSchema = z.object({
-  status: z.enum(['open', 'in_progress', 'done']),
+  status: z.enum(['open', 'in_progress', 'done']).optional(),
+  title: z.string().trim().min(2).max(200).optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  assigneeId: z.string().uuid().nullable().optional(),
+  dueDate: isoDateSchema.nullable().optional(),
 });
 
 export const posCheckoutSchema = z.object({
@@ -79,6 +102,8 @@ export const posCheckoutSchema = z.object({
 });
 
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
+export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
+export type CreateMemberInput = z.infer<typeof createMemberSchema>;
 export type SetRolePermissionsInput = z.infer<typeof setRolePermissionsSchema>;
 export type UpdateMemberPolicyInput = z.infer<typeof updateMemberPolicySchema>;
 export type CreateApprovalRequestInput = z.infer<typeof createApprovalRequestSchema>;

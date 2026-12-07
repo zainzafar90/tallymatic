@@ -11,7 +11,6 @@ import type {
   CreateApprovalRequestInput,
   CreateTaskInput,
   DecideApprovalInput,
-  UpdateTaskStatusInput,
 } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 
@@ -174,33 +173,5 @@ export async function createTask(
     });
 
     return { task: { id: task.id, title: task.title, status: task.status, dueDate: task.dueDate } };
-  });
-}
-
-export async function updateTaskStatus(
-  db: TallymaticDb,
-  input: UpdateTaskStatusInput & { organizationId: string; taskId: string; actorId?: string }
-) {
-  return withTenantTx(db, input.organizationId, async (tx) => {
-    const [updated] = await tx
-      .update(tasks)
-      .set({ status: input.status })
-      .where(and(eq(tasks.id, input.taskId), eq(tasks.organizationId, input.organizationId)))
-      .returning();
-
-    if (!updated) {
-      throw new NotFoundError('Task not found');
-    }
-
-    await tx.insert(auditLogs).values({
-      organizationId: input.organizationId,
-      actorId: input.actorId,
-      eventType: 'update',
-      entityType: 'task',
-      entityId: updated.id,
-      diffJson: { status: updated.status },
-    });
-
-    return { task: { id: updated.id, title: updated.title, status: updated.status } };
   });
 }

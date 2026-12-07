@@ -10,13 +10,9 @@ import {
   updateTaskStatusSchema,
 } from '@tallymatic/shared';
 import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import {
-  createApprovalRequest,
-  createTask,
-  decideApprovalRequest,
-  updateTaskStatus,
-} from './governance-ops.service.js';
+import { createApprovalRequest, createTask, decideApprovalRequest } from './governance-ops.service.js';
 import { createRole, setRolePermissions, updateMemberPolicy } from './governance-rbac.service.js';
+import { updateTask } from './governance-tasks.service.js';
 import { getGovernanceOverview } from './governance.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
@@ -189,7 +185,7 @@ export function createGovernanceRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const res = await updateTaskStatus(db, {
+      const res = await updateTask(db, {
         ...c.req.valid('json'),
         taskId: id,
         organizationId: c.get('organizationId'),

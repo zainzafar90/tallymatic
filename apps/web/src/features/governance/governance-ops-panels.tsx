@@ -1,183 +1,157 @@
 import { useState, type FormEvent } from 'react';
-import { Check, CheckSquare, X } from 'lucide-react';
+import { CheckSquare, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { Select } from '../../components/ui/select';
 import { TableContainer } from '../../components/ui/table-container';
-import type { GovernanceOverviewDto } from './governance.api';
+import { ApprovalsPanel } from './approvals-panel';
+import type { GovernanceTaskDto, TasksWorkspaceDto } from './governance.api';
 import { useGovernanceMutations } from './governance.queries';
 
 export interface GovernanceOpsPanelsProps {
-  subTab: 'approvals' | 'tasks' | 'audit';
-  data: GovernanceOverviewDto;
+  subTab: 'tasks' | 'approvals';
+  data: TasksWorkspaceDto;
 }
 
+const STATUS_BADGE: Record<GovernanceTaskDto['status'], { label: string; color: 'amber' | 'sky' | 'emerald' }> = {
+  open: { label: 'Open', color: 'amber' },
+  in_progress: { label: 'In Progress', color: 'sky' },
+  done: { label: 'Done', color: 'emerald' },
+};
+
 export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) {
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const { decideApproval, createTask, updateTask } = useGovernanceMutations();
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [assigneeId, setAssigneeId] = useState('');
+  const [dueDate, setDueDate] = useState(data.today);
+  const { createTask, updateTask, deleteTask } = useGovernanceMutations();
 
   async function handleAddTask(e: FormEvent) {
     e.preventDefault();
 
     try {
-      await createTask.mutateAsync({ title: newTaskTitle, dueDate: data.today });
-      toast.success('Added task to Task Center');
-      setNewTaskTitle('');
+      await createTask.mutateAsync({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        assigneeId: assigneeId || undefined,
+        dueDate: dueDate || undefined,
+      });
+      toast.success('Task added');
+      setTitle('');
+      setDescription('');
+      setAssigneeId('');
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
+
+  async function handleStatusChange(taskId: string, status: GovernanceTaskDto['status']) {
+    try {
+      await updateTask.mutateAsync({ taskId, payload: { status } });
+      toast.success(`Task marked as ${STATUS_BADGE[status].label}`);
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
+
+  async function handleDelete(taskId: string) {
+    try {
+      await deleteTask.mutateAsync(taskId);
+      toast.success('Task removed');
     } catch (error) {
       toast.error((error as Error).message);
     }
   }
 
   if (subTab === 'approvals') {
-    return (
+    return <ApprovalsPanel approvals={data.approvals} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <form
+        onSubmit={(e) => void handleAddTask(e)}
+        className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-950/10 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5 dark:border-white/10 dark:bg-zinc-900/60"
+      >
+        <div className="lg:col-span-2">
+          <Input id="task-title" label="Task Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Follow up on cheque clearance" required />
+        </div>
+        <Input id="task-desc" label="Notes (Optional)" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Extra details..." />
+        <Select
+          label="Assign To"
+          value={assigneeId}
+          options={[{ value: '', label: 'Unassigned' }, ...data.members.map((m) => ({ value: m.userId, label: m.name, description: m.roleName }))]}
+          onChange={setAssigneeId}
+        />
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Input id="task-due" type="date" label="Due Date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+          <Button type="submit" size="sm" disabled={createTask.isPending}>
+            <Plus className="size-4" />
+            <span>Add</span>
+          </Button>
+        </div>
+      </form>
+
       <TableContainer>
         <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
           <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
             <tr>
-              <th className="px-4 py-2.5 text-start">Entity</th>
-              <th className="px-4 py-2.5 text-start">Requested By</th>
-              <th className="px-4 py-2.5 text-start">Notes</th>
+              <th className="px-4 py-2.5 text-start">Task</th>
+              <th className="px-4 py-2.5 text-start">Assigned To</th>
+              <th className="px-4 py-2.5 text-start">Due Date</th>
               <th className="px-4 py-2.5 text-start">Status</th>
-              <th className="px-4 py-2.5 text-end">Decision</th>
+              <th className="px-4 py-2.5 text-end">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {data.approvals.length === 0 ? (
+            {data.tasks.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-5 text-center text-zinc-500">
-                  No pending approval requests.
+                <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
+                  <CheckSquare className="mx-auto mb-1 size-5 opacity-40" />
+                  No tasks yet. Add your first shop follow-up or filing reminder above.
                 </td>
               </tr>
             ) : (
-              data.approvals.map((a) => (
-                <tr key={a.id}>
-                  <td className="px-4 py-2.5 font-mono-num font-semibold">{a.entityType}</td>
-                  <td className="px-4 py-2.5">{a.requestedByName}</td>
-                  <td className="px-4 py-2.5 text-zinc-500">{a.notes ?? '—'}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge color={a.status === 'approved' ? 'emerald' : 'amber'}>{a.status}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-end">
-                    {a.status === 'pending' && (
-                      <div className="inline-flex gap-1.5">
-                        <Button
-                          size="xs"
-                          onClick={() =>
-                            void decideApproval
-                              .mutateAsync({ approvalId: a.id, decision: 'approved' })
-                              .then(() => toast.success('Approved'))
-                          }
-                        >
-                          <Check className="size-3.5" /> Approve
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() =>
-                            void decideApproval
-                              .mutateAsync({ approvalId: a.id, decision: 'rejected' })
-                              .then(() => toast.success('Rejected'))
-                          }
-                        >
-                          <X className="size-3.5" /> Reject
+              data.tasks.map((tk) => {
+                const badge = STATUS_BADGE[tk.status] ?? STATUS_BADGE.open;
+
+                return (
+                  <tr key={tk.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
+                    <td className="px-4 py-2.5">
+                      <p className="font-semibold text-zinc-950 dark:text-white">{tk.title}</p>
+                      {tk.description && <p className="text-[11px] text-zinc-500">{tk.description}</p>}
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">{tk.assigneeName}</td>
+                    <td className="px-4 py-2.5 font-mono-num text-zinc-500">{tk.dueDate ?? '—'}</td>
+                    <td className="px-4 py-2.5"><Badge color={badge.color}>{badge.label}</Badge></td>
+                    <td className="px-4 py-2.5 text-end">
+                      <div className="inline-flex items-center gap-1.5">
+                        {tk.status === 'open' && (
+                          <Button size="xs" variant="outline" onClick={() => void handleStatusChange(tk.id, 'in_progress')}>
+                            Start
+                          </Button>
+                        )}
+                        {tk.status !== 'done' && (
+                          <Button size="xs" variant="outline" onClick={() => void handleStatusChange(tk.id, 'done')}>
+                            Mark Done
+                          </Button>
+                        )}
+                        <Button size="xs" variant="ghost" aria-label={`Delete ${tk.title}`} onClick={() => void handleDelete(tk.id)}>
+                          <Trash2 className="size-3.5 text-rose-500" />
                         </Button>
                       </div>
-                    )}
-                  </td>
-                </tr>
-              ))
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </TableContainer>
-    );
-  }
-
-  if (subTab === 'tasks') {
-    return (
-      <div className="space-y-4">
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => void handleAddTask(e)}>
-          <div className="w-72">
-            <Input
-              label="New Compliance / Ops Task"
-              value={newTaskTitle}
-              onChange={(e) => setNewTaskTitle(e.target.value)}
-              placeholder="File FBR IRIS Annex H1"
-              required
-            />
-          </div>
-          <Button type="submit" size="sm" disabled={createTask.isPending}>
-            <CheckSquare className="size-4" />
-            <span>Add Task</span>
-          </Button>
-        </form>
-        <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-              <tr>
-                <th className="px-4 py-2.5 text-start">Task</th>
-                <th className="px-4 py-2.5 text-start">Due</th>
-                <th className="px-4 py-2.5 text-start">Status</th>
-                <th className="px-4 py-2.5 text-end">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-              {data.tasks.map((tk) => (
-                <tr key={tk.id}>
-                  <td className="px-4 py-2.5 font-medium">{tk.title}</td>
-                  <td className="px-4 py-2.5 font-mono-num text-zinc-500">{tk.dueDate ?? '—'}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge color={tk.status === 'done' ? 'emerald' : 'amber'}>{tk.status}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-end">
-                    {tk.status !== 'done' && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() =>
-                          void updateTask
-                            .mutateAsync({ taskId: tk.id, status: 'done' })
-                            .then(() => toast.success('Marked done'))
-                        }
-                      >
-                        Mark Done
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableContainer>
-      </div>
-    );
-  }
-
-  return (
-    <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-        <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-          <tr>
-            <th className="px-4 py-2.5 text-start">Timestamp</th>
-            <th className="px-4 py-2.5 text-start">Actor</th>
-            <th className="px-4 py-2.5 text-start">Event</th>
-            <th className="px-4 py-2.5 text-start">Entity</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-          {data.auditLogs.map((log) => (
-            <tr key={log.id}>
-              <td className="px-4 py-2.5 font-mono-num text-zinc-500">{log.createdAt.slice(0, 19).replace('T', ' ')}</td>
-              <td className="px-4 py-2.5 font-medium">{log.actorName}</td>
-              <td className="px-4 py-2.5">
-                <Badge color="zinc">{log.eventType}</Badge>
-              </td>
-              <td className="px-4 py-2.5 font-mono-num">{log.entityType}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableContainer>
+    </div>
   );
 }

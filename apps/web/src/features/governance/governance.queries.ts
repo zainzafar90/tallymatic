@@ -1,16 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import {
+  deleteRoleApi,
+  deleteTaskApi,
+  fetchAuditLogs,
   fetchGovernanceOverview,
+  fetchTasksWorkspace,
   patchMemberPolicy,
-  patchTaskStatus,
+  patchRole,
+  patchTask,
   postApprovalDecision,
+  postMember,
   postRole,
   postTask,
+  putRolePermissions,
 } from './governance.api';
 
 export function useGovernanceOverview() {
   return useQuery({ queryKey: queryKeys.governanceOverview, queryFn: fetchGovernanceOverview });
+}
+
+export function useTasksWorkspace() {
+  return useQuery({ queryKey: [...queryKeys.governanceOverview, 'tasks'], queryFn: fetchTasksWorkspace });
+}
+
+export function useAuditLogs(filters: { entityType?: string; eventType?: string; fromDate?: string; toDate?: string }) {
+  return useQuery({
+    queryKey: [...queryKeys.governanceOverview, 'audit', filters],
+    queryFn: () => fetchAuditLogs(filters),
+  });
 }
 
 export function useGovernanceMutations() {
@@ -21,21 +39,36 @@ export function useGovernanceMutations() {
 
   return {
     createRole: useMutation({ mutationFn: postRole, onSuccess: invalidate }),
+    updateRole: useMutation({
+      mutationFn: (vars: { roleId: string; name: string; description?: string | null }) =>
+        patchRole(vars.roleId, { name: vars.name, description: vars.description }),
+      onSuccess: invalidate,
+    }),
+    deleteRole: useMutation({ mutationFn: deleteRoleApi, onSuccess: invalidate }),
+    saveRolePermissions: useMutation({
+      mutationFn: (vars: {
+        roleId: string;
+        permissions: Array<{ permissionGroup: string; resourceKey: string; actions: string[] }>;
+      }) => putRolePermissions(vars.roleId, vars.permissions),
+      onSuccess: invalidate,
+    }),
+    addMember: useMutation({ mutationFn: postMember, onSuccess: invalidate }),
     updatePolicy: useMutation({
       mutationFn: (vars: { userId: string; payload: Record<string, unknown> }) =>
         patchMemberPolicy(vars.userId, vars.payload),
       onSuccess: invalidate,
     }),
     decideApproval: useMutation({
-      mutationFn: (vars: { approvalId: string; decision: 'approved' | 'rejected' }) =>
-        postApprovalDecision(vars.approvalId, vars.decision),
+      mutationFn: (vars: { approvalId: string; decision: 'approved' | 'rejected'; notes?: string }) =>
+        postApprovalDecision(vars.approvalId, vars.decision, vars.notes),
       onSuccess: invalidate,
     }),
     createTask: useMutation({ mutationFn: postTask, onSuccess: invalidate }),
     updateTask: useMutation({
-      mutationFn: (vars: { taskId: string; status: 'open' | 'in_progress' | 'done' }) =>
-        patchTaskStatus(vars.taskId, vars.status),
+      mutationFn: (vars: { taskId: string; payload: Record<string, unknown> }) =>
+        patchTask(vars.taskId, vars.payload),
       onSuccess: invalidate,
     }),
+    deleteTask: useMutation({ mutationFn: deleteTaskApi, onSuccess: invalidate }),
   };
 }

@@ -1,8 +1,72 @@
 import { and, eq } from 'drizzle-orm';
-import { branches, type TallymaticTx } from '@tallymatic/db';
+import { branches, orgMemberPolicies, type TallymaticTx } from '@tallymatic/db';
 import { toMinor } from '@tallymatic/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function loadActorInvoicePolicyTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  actorId?: string
+) {
+  if (!actorId || !UUID_RE.test(actorId)) {
+    return null;
+  }
+
+  const [policy] = await tx
+    .select({
+      isOrgAdmin: orgMemberPolicies.isOrgAdmin,
+      fixedSaleRate: orgMemberPolicies.fixedSaleRate,
+      fixedDiscount: orgMemberPolicies.fixedDiscount,
+      restrictAboveCreditLimit: orgMemberPolicies.restrictAboveCreditLimit,
+    })
+    .from(orgMemberPolicies)
+    .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actorId)))
+    .limit(1);
+
+  return policy ?? null;
+}
+
+export async function assertActorInvoiceGuardrailsTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    actorId?: string;
+    lines: Array<{ unitPriceMinor?: string; unitPriceMajor?: string | number; discountPct?: number }>;
+    overrideCreditLimit?: boolean;
+    skipPriceDiscountGuard?: boolean;
+  }
+): Promise<{ allowCreditOverride: boolean }> {
+  const policy = await loadActorInvoicePolicyTx(tx, params.organizationId, params.actorId);
+
+  if (!policy || policy.isOrgAdmin) {
+    return { allowCreditOverride: Boolean(params.overrideCreditLimit) };
+  }
+
+  if (
+    !params.skipPriceDiscountGuard &&
+    policy.fixedSaleRate &&
+    params.lines.some((l) => l.unitPriceMinor !== undefined || l.unitPriceMajor !== undefined)
+  ) {
+    throw new ForbiddenError('Your account policy does not allow changing item sale prices');
+  }
+
+  if (
+    !params.skipPriceDiscountGuard &&
+    policy.fixedDiscount &&
+    params.lines.some((l) => l.discountPct !== undefined && l.discountPct > 0)
+  ) {
+    throw new ForbiddenError('Your account policy does not allow entering manual invoice discounts');
+  }
+
+  if (policy.restrictAboveCreditLimit && params.overrideCreditLimit) {
+    throw new ForbiddenError('Your account policy does not allow overriding customer credit limits');
+  }
+
+  return { allowCreditOverride: Boolean(params.overrideCreditLimit) && !policy.restrictAboveCreditLimit };
+}
 
 export async function resolveInvoiceBranchIdTx(
   tx: TallymaticTx,

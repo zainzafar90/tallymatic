@@ -132,6 +132,7 @@ export async function convertSalesOrderToInvoice(
           dueDate: params.dueDate ?? order.dueDate ?? params.invoiceDate,
           notes: order.notes ?? `Invoiced from ${order.docNumber}`,
           actorId: params.actorId,
+          skipPriceDiscountGuard: true,
           lines: lines.map((l) => ({
             productId: l.productId,
             businessUnitId: l.businessUnitId,

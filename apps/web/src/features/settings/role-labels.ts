@@ -1,0 +1,33 @@
+export const GROUP_TITLES: Record<string, string> = {
+  sales: 'Sales & Billing',
+  purchases: 'Purchases & Suppliers',
+  bank: 'Banks, Cash & Cheques',
+  inventory: 'Inventory & Warehouses',
+  business_units: 'Business Divisions',
+  claims_rma: 'Warranty & Claims',
+  settings: 'Company & Settings',
+  workforce: 'Sales Team',
+  tasks: 'Tasks & Recurring',
+  projects: 'Projects',
+  budget: 'Budgets',
+  fixed_assets: 'Fixed Assets',
+  assembly: 'Manufacturing',
+  landed_cost: 'Import Costs',
+  letter_of_credit: 'Letters of Credit',
+  shopify: 'Reports, Accounting & Extras',
+  sms: 'Messaging',
+  vehicles: 'Fleet',
+};
+
+export const ACTION_LABELS: Record<string, string> = {
+  view: 'View',
+  add: 'Add',
+  modify: 'Edit',
+  delete: 'Delete',
+  print: 'Print',
+  export: 'Export',
+  import: 'Import',
+  approve: 'Approve',
+  finish: 'Finish',
+  void: 'Void',
+};

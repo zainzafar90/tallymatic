@@ -14,6 +14,7 @@ export interface NavParams {
   toDate?: string;
   stockFilter?: StockFilterValue;
   action?: NavActionValue;
+  settingsTab?: string;
 }
 
 export type NavigateFn = (section: AppSection, params?: NavParams) => void;
@@ -28,6 +29,7 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'toDate',
   'stockFilter',
   'action',
+  'settingsTab',
 ];
 
 const VALID_STOCK_FILTERS = new Set<string>(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']);

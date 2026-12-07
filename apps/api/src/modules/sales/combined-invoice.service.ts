@@ -19,12 +19,17 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
-import { assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx } from './invoice-guard.helper.js';
+import {
+  assertActorInvoiceGuardrailsTx,
+  assertCustomerCreditLimitTx,
+  resolveInvoiceBranchIdTx,
+} from './invoice-guard.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 
 export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'> {
   overrideCreditLimit?: boolean;
   skipCreditLimitCheck?: boolean;
+  skipPriceDiscountGuard?: boolean;
   lines: InvoiceLineRequest[];
   organizationId: string;
   warehouseId?: string;
@@ -57,34 +62,27 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     lines: input.lines,
   });
 
+  const guard = await assertActorInvoiceGuardrailsTx(tx, {
+    organizationId: input.organizationId, actorId: input.actorId, lines: input.lines,
+    overrideCreditLimit: input.overrideCreditLimit, skipPriceDiscountGuard: input.skipPriceDiscountGuard,
+  });
+
   await assertCustomerCreditLimitTx(tx, {
-    organizationId: input.organizationId,
-    customerId: customer.id,
-    customerName: customer.businessName,
-    creditLimitMinor: customer.creditLimitMinor,
-    invoiceTotalMinor: prepared.totalMinor,
+    organizationId: input.organizationId, customerId: customer.id, customerName: customer.businessName,
+    creditLimitMinor: customer.creditLimitMinor, invoiceTotalMinor: prepared.totalMinor,
     inlineReceiptMajor: input.inlineReceipt?.amountMajor,
-    overrideCreditLimit: Boolean(input.overrideCreditLimit || input.skipCreditLimitCheck),
+    overrideCreditLimit: Boolean(guard.allowCreditOverride || input.skipCreditLimitCheck),
   });
 
   const journal = await postJournalInTx(tx, {
-    organizationId: input.organizationId,
-    branchId,
-    actorId: input.actorId,
-    voucherType: 'SI',
-    voucherNo: invoiceNumber,
-    entryDate: input.invoiceDate,
-    reference: input.reference ?? invoiceNumber,
-    memo: `Combined invoice ${invoiceNumber} for ${customer.businessName}`,
-    lines: prepared.journalLines,
+    organizationId: input.organizationId, branchId, actorId: input.actorId, voucherType: 'SI',
+    voucherNo: invoiceNumber, entryDate: input.invoiceDate, reference: input.reference ?? invoiceNumber,
+    memo: `Combined invoice ${invoiceNumber} for ${customer.businessName}`, lines: prepared.journalLines,
   });
 
   const commission = await resolveInvoiceCommissionTx(tx, {
-    organizationId: input.organizationId,
-    salespersonId: input.salespersonId,
-    subtotalMinor: prepared.subtotalMinor,
-    discountMinor: prepared.discountMinor,
-    taxMinor: prepared.taxMinor,
+    organizationId: input.organizationId, salespersonId: input.salespersonId,
+    subtotalMinor: prepared.subtotalMinor, discountMinor: prepared.discountMinor, taxMinor: prepared.taxMinor,
   });
   const computedDueDate = input.dueDate ?? addDaysIso(input.invoiceDate, customer.termDays);
   const [invoice] = await tx
@@ -204,9 +202,9 @@ export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoi
       },
       statusCode: 201,
       execute: async () => {
-        const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, input);
+    const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, input);
 
-        return { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, lineCount: insertedLines.length };
+    return { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, lineCount: insertedLines.length };
       },
     });
 
