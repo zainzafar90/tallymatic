@@ -3,9 +3,22 @@ import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { createBankReconciliationSchema, isoDateSchema } from '@tallymatic/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { getBankAccountLedger, getRecentBankActivity } from './bank-activity.query.js';
 import { getBankReconciliationWorkspace, saveBankReconciliation } from './bank-reconciliation.service.js';
+
+async function assertReconciliationCostAccess(db: TallymaticDb, orgId: string, actor: CostActorContext) {
+  const hideCost = await withTenantTx(
+    db,
+    orgId,
+    (tx) => isCostHiddenForActorTx(tx, orgId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin),
+    { accessMode: 'read only' }
+  );
+
+  if (hideCost) {
+    throw new ForbiddenError('Bank reconciliation is restricted by role or member cost policy');
+  }
+}
 
 const accountParamSchema = z.object({ id: z.string().uuid() });
 const ledgerQuerySchema = z.object({
@@ -75,16 +88,11 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
     async (c) => {
       assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_reconciliation', 'view', 'owner', 'manager');
       const orgId = c.get('organizationId');
-      const hideCost = await withTenantTx(
-        db, orgId,
-        (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
-        { accessMode: 'read only' }
-      );
 
-      if (hideCost) {
-        throw new ForbiddenError('Bank reconciliation is restricted by role or member cost policy');
-      }
-
+      await assertReconciliationCostAccess(db, orgId, {
+        actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+      });
       const { id } = c.req.valid('param');
       const { asOfDate } = c.req.valid('query');
 
@@ -105,10 +113,16 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
       responses: { 201: { description: 'Saved bank statement reconciliation' } },
     }),
     async (c) => {
+      const orgId = c.get('organizationId');
+
+      await assertReconciliationCostAccess(db, orgId, {
+        actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+      });
       const body = c.req.valid('json');
       const { reconciliation, replayed } = await saveBankReconciliation(db, {
         ...body,
-        organizationId: c.get('organizationId'),
+        organizationId: orgId,
         actorId: c.get('actorId'),
         idempotencyKey: c.req.header('Idempotency-Key'),
       });

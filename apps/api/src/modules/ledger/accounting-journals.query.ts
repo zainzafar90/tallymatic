@@ -11,7 +11,11 @@ import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
-import { COST_SENSITIVE_NOMINAL_CODES, isCostOnlyJournalEntry } from './cost-mask.helper.js';
+import {
+  COST_SENSITIVE_NOMINAL_CODES,
+  isCostOnlyJournalEntry,
+  resolveEffectiveVoucherType,
+} from './cost-mask.helper.js';
 
 export interface LedgerActorContext {
   actorId?: string;
@@ -47,12 +51,23 @@ export async function listJournalEntriesAndAccounts(
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
       const entryIds = entryRows.map((e) => e.id);
-      const lineRows = entryIds.length > 0
-        ? await tx
-            .select()
-            .from(journalLines)
-            .where(and(eq(journalLines.organizationId, organizationId), inArray(journalLines.journalEntryId, entryIds)))
-        : [];
+      const parentIds = [...new Set(entryRows.map((e) => e.reversalOfEntryId).filter((id): id is string => Boolean(id)))];
+      const [lineRows, parentRows] = await Promise.all([
+        entryIds.length > 0
+          ? tx.select().from(journalLines)
+              .where(and(eq(journalLines.organizationId, organizationId), inArray(journalLines.journalEntryId, entryIds)))
+          : Promise.resolve([]),
+        hideCost && parentIds.length > 0
+          ? tx.select({ id: journalEntries.id, voucherType: journalEntries.voucherType, reversalOfEntryId: journalEntries.reversalOfEntryId })
+              .from(journalEntries).where(and(eq(journalEntries.organizationId, organizationId), inArray(journalEntries.id, parentIds)))
+          : Promise.resolve([]),
+      ]);
+      const entryMetaById = new Map<string, { voucherType: string; reversalOfEntryId: string | null }>();
+
+      for (const p of [...parentRows, ...entryRows]) {
+        entryMetaById.set(p.id, { voucherType: p.voucherType, reversalOfEntryId: p.reversalOfEntryId });
+      }
+
       const codeByAcctId = new Map(acctRows.map((a) => [a.id, a.code]));
       const linesByEntry = new Map<string, typeof lineRows>();
 
@@ -67,8 +82,9 @@ export async function listJournalEntriesAndAccounts(
 
       for (const entry of entryRows) {
         const lines = linesByEntry.get(entry.id) ?? [];
+        const effectiveType = resolveEffectiveVoucherType(entry, entryMetaById);
 
-        if (hideCost && isCostOnlyJournalEntry(entry.voucherType, lines.map((l) => codeByAcctId.get(l.accountId) ?? ''))) {
+        if (hideCost && isCostOnlyJournalEntry(effectiveType, lines.map((l) => codeByAcctId.get(l.accountId) ?? ''))) {
           debitByEntry.set(entry.id, 0n);
           continue;
         }
@@ -138,19 +154,23 @@ export async function getJournalEntryDetail(
         throw new NotFoundError('Journal entry not found');
       }
 
-      const [lines, acctRows, unitRows] = await Promise.all([
-        tx
-          .select()
-          .from(journalLines)
+      const [lines, acctRows, unitRows, origEntry] = await Promise.all([
+        tx.select().from(journalLines)
           .where(and(eq(journalLines.journalEntryId, entry.id), eq(journalLines.organizationId, organizationId)))
           .orderBy(asc(journalLines.lineNo)),
         tx.select({ id: accounts.id, code: accounts.code, name: accounts.name }).from(accounts).where(eq(accounts.organizationId, organizationId)),
         tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
+        hideCost && entry.reversalOfEntryId
+          ? tx.select({ voucherType: journalEntries.voucherType }).from(journalEntries)
+              .where(and(eq(journalEntries.id, entry.reversalOfEntryId), eq(journalEntries.organizationId, organizationId)))
+              .limit(1).then((r) => r[0])
+          : Promise.resolve(undefined),
       ]);
       const acctById = new Map(acctRows.map((a) => [a.id, a]));
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
       const entryCodes = lines.map((l) => acctById.get(l.accountId)?.code ?? '');
-      const maskWholeEntry = hideCost && isCostOnlyJournalEntry(entry.voucherType, entryCodes);
+      const effectiveType = origEntry?.voucherType ?? entry.voucherType;
+      const maskWholeEntry = hideCost && isCostOnlyJournalEntry(effectiveType, entryCodes);
 
       return {
         hideCostAndMargin: hideCost,

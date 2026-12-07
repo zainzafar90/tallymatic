@@ -11,7 +11,11 @@ import {
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
-import { COST_SENSITIVE_NOMINAL_CODES, isCostOnlyJournalEntry } from './cost-mask.helper.js';
+import {
+  COST_SENSITIVE_NOMINAL_CODES,
+  isCostOnlyJournalEntry,
+  resolveEffectiveVoucherType,
+} from './cost-mask.helper.js';
 
 export async function queryAccountBalancesMapTx(
   tx: TallymaticTx,
@@ -52,6 +56,7 @@ export async function queryMaskedAccountBalancesMapTx(
     .select({
       entryId: journalEntries.id,
       voucherType: journalEntries.voucherType,
+      reversalOfEntryId: journalEntries.reversalOfEntryId,
       accountId: journalLines.accountId,
       debit: journalLines.debitBaseMinor,
       credit: journalLines.creditBaseMinor,
@@ -59,10 +64,10 @@ export async function queryMaskedAccountBalancesMapTx(
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
     .where(and(eq(journalLines.organizationId, organizationId), inArray(journalEntries.status, ['posted', 'reversed'])));
-  const byEntry = new Map<string, { voucherType: string; lines: typeof rows }>();
+  const byEntry = new Map<string, { voucherType: string; reversalOfEntryId: string | null; lines: typeof rows }>();
 
   for (const r of rows) {
-    const existing = byEntry.get(r.entryId) ?? { voucherType: r.voucherType, lines: [] };
+    const existing = byEntry.get(r.entryId) ?? { voucherType: r.voucherType, reversalOfEntryId: r.reversalOfEntryId, lines: [] };
 
     existing.lines.push(r);
     byEntry.set(r.entryId, existing);
@@ -70,12 +75,14 @@ export async function queryMaskedAccountBalancesMapTx(
 
   const out = new Map<string, { balanceMinor: bigint; lineCount: number }>();
 
-  for (const { voucherType, lines } of byEntry.values()) {
-    if (isCostOnlyJournalEntry(voucherType, lines.map((l) => codeByAcctId.get(l.accountId) ?? ''))) {
+  for (const entry of byEntry.values()) {
+    const effectiveType = resolveEffectiveVoucherType(entry, byEntry);
+
+    if (isCostOnlyJournalEntry(effectiveType, entry.lines.map((l) => codeByAcctId.get(l.accountId) ?? ''))) {
       continue;
     }
 
-    for (const l of lines) {
+    for (const l of entry.lines) {
       const code = codeByAcctId.get(l.accountId) ?? '';
 
       if (COST_SENSITIVE_NOMINAL_CODES.has(code)) {
@@ -149,7 +156,8 @@ export async function listChartOfAccounts(
 export async function listActiveBankAccounts(
   db: TallymaticDb,
   organizationId: string,
-  actor?: CostActorContext
+  actor?: CostActorContext,
+  includeFinancialDetails = true
 ) {
   return withTenantTx(
     db,
@@ -158,7 +166,7 @@ export async function listActiveBankAccounts(
       const [allAccts, sectionRows, hideCost] = await Promise.all([
         tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
         tx.select().from(accountSections).where(and(eq(accountSections.organizationId, organizationId), eq(accountSections.code, '2309'))).limit(1),
-        actor
+        includeFinancialDetails && actor
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
           : Promise.resolve(false),
       ]);
@@ -166,7 +174,7 @@ export async function listActiveBankAccounts(
       const ids = bankRows.map((b) => b.id);
       let balanceMap = new Map<string, { balanceMinor: bigint; lineCount: number }>();
 
-      if (ids.length > 0) {
+      if (includeFinancialDetails && ids.length > 0) {
         balanceMap = hideCost
           ? await queryMaskedAccountBalancesMapTx(tx, organizationId, new Map(allAccts.map((a) => [a.id, a.code])))
           : await queryAccountBalancesMapTx(tx, organizationId, ids);
@@ -176,12 +184,14 @@ export async function listActiveBankAccounts(
         today: todayIsoDate(),
         bankSectionId: sectionRows[0]?.id ?? null,
         accounts: bankRows.map((a) => {
-          const bal = balanceMap.get(a.id)?.balanceMinor ?? 0n;
+          const bal = includeFinancialDetails ? (balanceMap.get(a.id)?.balanceMinor ?? 0n) : 0n;
 
           return {
             id: a.id, code: a.code, name: a.name, sectionId: a.sectionId,
             allowPaymentReceipt: a.allowPaymentReceipt, allowOverdraft: a.allowOverdraft,
-            bankName: a.bankName ?? null, bankAccountNo: a.bankAccountNo ?? null, iban: a.iban ?? null,
+            bankName: includeFinancialDetails ? (a.bankName ?? null) : null,
+            bankAccountNo: includeFinancialDetails ? (a.bankAccountNo ?? null) : null,
+            iban: includeFinancialDetails ? (a.iban ?? null) : null,
             isSystemAccount: a.isSystemAccount, balanceMinor: bal.toString(), balance: minorToNumber(bal),
           };
         }),

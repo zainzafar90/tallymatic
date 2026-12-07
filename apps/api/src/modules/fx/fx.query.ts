@@ -11,13 +11,15 @@ import {
 } from '@tallymatic/db';
 import { CURRENCIES_148, minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getFxOverview(db: TallymaticDb, organizationId: string) {
+export async function getFxOverview(db: TallymaticDb, organizationId: string, actor?: CostActorContext) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [[org], rateRows, revalRows, acctRows, entryRows, lineRows] = await Promise.all([
+      const [[org], rateRows, revalRows, acctRows, entryRows, lineRows, hideCost] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx
           .select()
@@ -34,20 +36,31 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string) {
           .from(journalEntries)
           .where(inArray(journalEntries.status, ['posted', 'reversed'])),
         tx.select().from(journalLines),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
 
       const activeIds = new Set(entryRows.map((e) => e.id));
       const baseBalByAcctId = new Map<string, bigint>();
 
-      for (const line of lineRows) {
-        if (!activeIds.has(line.journalEntryId)) {
-          continue;
-        }
+      if (hideCost) {
+        const masked = await queryMaskedAccountBalancesMapTx(tx, organizationId, new Map(acctRows.map((a) => [a.id, a.code])));
 
-        baseBalByAcctId.set(
-          line.accountId,
-          (baseBalByAcctId.get(line.accountId) ?? 0n) + line.debitBaseMinor - line.creditBaseMinor
-        );
+        for (const [id, stat] of masked.entries()) {
+          baseBalByAcctId.set(id, stat.balanceMinor);
+        }
+      } else {
+        for (const line of lineRows) {
+          if (!activeIds.has(line.journalEntryId)) {
+            continue;
+          }
+
+          baseBalByAcctId.set(
+            line.accountId,
+            (baseBalByAcctId.get(line.accountId) ?? 0n) + line.debitBaseMinor - line.creditBaseMinor
+          );
+        }
       }
 
       const acctById = new Map(acctRows.map((a) => [a.id, a]));
@@ -85,23 +98,25 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string) {
               baseBalance: minorToNumber(baseMinor),
             };
           }),
-        revaluations: revalRows.map((rev) => {
-          const acct = acctById.get(rev.accountId);
+        revaluations: hideCost
+          ? []
+          : revalRows.map((rev) => {
+              const acct = acctById.get(rev.accountId);
 
-          return {
-            id: rev.id,
-            voucherNo: rev.voucherNo,
-            revaluationDate: rev.revaluationDate,
-            accountCode: acct?.code ?? '',
-            accountName: acct?.name ?? 'Account',
-            currencyCode: rev.currencyCode,
-            foreignBalance: minorToNumber(rev.foreignBalanceMinor),
-            closingRate: Number(rev.closingRate),
-            gainLoss: minorToNumber(rev.gainLossMinor),
-            gainLossMinor: rev.gainLossMinor.toString(),
-            notes: rev.notes,
-          };
-        }),
+              return {
+                id: rev.id,
+                voucherNo: rev.voucherNo,
+                revaluationDate: rev.revaluationDate,
+                accountCode: acct?.code ?? '',
+                accountName: acct?.name ?? 'Account',
+                currencyCode: rev.currencyCode,
+                foreignBalance: minorToNumber(rev.foreignBalanceMinor),
+                closingRate: Number(rev.closingRate),
+                gainLoss: minorToNumber(rev.gainLossMinor),
+                gainLossMinor: rev.gainLossMinor.toString(),
+                notes: rev.notes,
+              };
+            }),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

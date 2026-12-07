@@ -31,15 +31,27 @@ export function createBankingRoutes(db: TallymaticDb) {
       tags: ['Banking & PDC'],
       responses: { 200: { description: 'Active bank & cash accounts with live balances' } },
     }),
-    async (c) =>
-      c.json(
-        await listActiveBankAccounts(db, c.get('organizationId'), {
-          actorId: c.get('actorId'),
-          actorRole: c.get('actorRole'),
-          hideCostAndMargin: c.get('hideCostAndMargin'),
-          permissions: c.get('permissions'),
-        })
-      )
+    async (c) => {
+      const perms = c.get('permissions');
+      const role = c.get('actorRole');
+      const canViewDetails =
+        c.get('isOrgAdmin') === true ||
+        (perms !== undefined ? Boolean(perms.bank_accounts?.includes('view')) : role === 'owner' || role === 'manager');
+
+      return c.json(
+        await listActiveBankAccounts(
+          db,
+          c.get('organizationId'),
+          {
+            actorId: c.get('actorId'),
+            actorRole: role,
+            hideCostAndMargin: c.get('hideCostAndMargin'),
+            permissions: perms,
+          },
+          canViewDetails
+        )
+      );
+    }
   );
 
   router.openapi(

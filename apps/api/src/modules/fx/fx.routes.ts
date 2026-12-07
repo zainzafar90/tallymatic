@@ -1,7 +1,9 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { postFxRevaluationSchema, upsertExchangeRateSchema } from '@tallymatic/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { ForbiddenError } from '../../infra/errors.js';
+import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { getFxOverview } from './fx.query.js';
 import { postFxRevaluation, upsertExchangeRate } from './fx.service.js';
 
@@ -17,7 +19,18 @@ export function createFxRoutes(db: TallymaticDb) {
       tags: ['Multi-Currency & FX'],
       responses: { 200: { description: '148 currencies, spot exchange rates, and FX revaluations' } },
     }),
-    async (c) => c.json(await getFxOverview(db, c.get('organizationId')))
+    async (c) => {
+      assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'currencies_fx', 'view', 'owner', 'manager');
+
+      return c.json(
+        await getFxOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      );
+    }
   );
 
   router.openapi(
@@ -49,10 +62,21 @@ export function createFxRoutes(db: TallymaticDb) {
       responses: { 201: { description: 'Posted period-end FX revaluation journal (FXR)' } },
     }),
     async (c) => {
+      const orgId = c.get('organizationId');
+      const hideCost = await withTenantTx(
+        db, orgId,
+        (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
+        { accessMode: 'read only' }
+      );
+
+      if (hideCost) {
+        throw new ForbiddenError('FX revaluation is restricted by role or member cost policy');
+      }
+
       const body = c.req.valid('json');
       const { revaluation, replayed } = await postFxRevaluation(db, {
         ...body,
-        organizationId: c.get('organizationId'),
+        organizationId: orgId,
         actorId: c.get('actorId'),
         idempotencyKey: c.req.header('Idempotency-Key'),
       });

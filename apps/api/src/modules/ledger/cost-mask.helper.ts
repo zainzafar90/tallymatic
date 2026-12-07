@@ -67,13 +67,36 @@ export function isCostOnlyJournalEntry(voucherType: string, lineAccountCodes: It
   return false;
 }
 
+export function resolveEffectiveVoucherType(
+  entry: { voucherType: string; reversalOfEntryId?: string | null },
+  byId: Map<string, { voucherType: string; reversalOfEntryId?: string | null }>
+): string {
+  let cur: { voucherType: string; reversalOfEntryId?: string | null } = entry;
+  const seen = new Set<string>();
+
+  while (cur.reversalOfEntryId && !seen.has(cur.reversalOfEntryId)) {
+    seen.add(cur.reversalOfEntryId);
+    const orig = byId.get(cur.reversalOfEntryId);
+
+    if (!orig) {
+      break;
+    }
+
+    cur = orig;
+  }
+
+  return cur.voucherType;
+}
+
 export function maskJournalEntriesForCost(entries: JournalEntryRecord[]): JournalEntryRecord[] {
+  const byId = new Map(entries.map((e) => [e.id, e]));
   const out: JournalEntryRecord[] = [];
 
   for (const entry of entries) {
     const codes = entry.lines.map((l) => l.accountCode);
+    const effectiveType = resolveEffectiveVoucherType(entry, byId);
 
-    if (isCostOnlyJournalEntry(entry.voucherType, codes)) {
+    if (isCostOnlyJournalEntry(effectiveType, codes)) {
       continue;
     }
 

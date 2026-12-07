@@ -4,7 +4,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { isCostOnlyJournalEntry } from '../ledger/cost-mask.helper.js';
+import { isCostOnlyJournalEntry, resolveEffectiveVoucherType } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export const BANK_VOUCHER_LABELS: Record<string, string> = {
@@ -24,7 +24,7 @@ export const BANK_VOUCHER_LABELS: Record<string, string> = {
 async function loadHiddenEntryIdsTx(
   tx: TallymaticTx,
   organizationId: string,
-  rows: Array<{ entryId: string; voucherType: string }>
+  rows: Array<{ entryId: string; voucherType: string; reversalOfEntryId: string | null }>
 ): Promise<Set<string>> {
   const entryIds = [...new Set(rows.map((r) => r.entryId))];
 
@@ -32,12 +32,27 @@ async function loadHiddenEntryIdsTx(
     return new Set();
   }
 
-  const [allAccts, entryLines] = await Promise.all([
+  const parentIds = [...new Set(rows.map((r) => r.reversalOfEntryId).filter((id): id is string => Boolean(id)))];
+  const [allAccts, entryLines, parentRows] = await Promise.all([
     tx.select({ id: accounts.id, code: accounts.code }).from(accounts).where(eq(accounts.organizationId, organizationId)),
     tx.select({ entryId: journalLines.journalEntryId, accountId: journalLines.accountId }).from(journalLines)
       .where(and(eq(journalLines.organizationId, organizationId), inArray(journalLines.journalEntryId, entryIds))),
+    parentIds.length > 0
+      ? tx.select({ id: journalEntries.id, voucherType: journalEntries.voucherType, reversalOfEntryId: journalEntries.reversalOfEntryId })
+          .from(journalEntries).where(and(eq(journalEntries.organizationId, organizationId), inArray(journalEntries.id, parentIds)))
+      : Promise.resolve([]),
   ]);
   const codeById = new Map(allAccts.map((a) => [a.id, a.code]));
+  const metaById = new Map<string, { voucherType: string; reversalOfEntryId: string | null }>();
+
+  for (const p of parentRows) {
+    metaById.set(p.id, { voucherType: p.voucherType, reversalOfEntryId: p.reversalOfEntryId });
+  }
+
+  for (const r of rows) {
+    metaById.set(r.entryId, { voucherType: r.voucherType, reversalOfEntryId: r.reversalOfEntryId });
+  }
+
   const codesByEntry = new Map<string, string[]>();
 
   for (const el of entryLines) {
@@ -50,7 +65,9 @@ async function loadHiddenEntryIdsTx(
   const hidden = new Set<string>();
 
   for (const r of rows) {
-    if (isCostOnlyJournalEntry(r.voucherType, codesByEntry.get(r.entryId) ?? [])) {
+    const effectiveType = resolveEffectiveVoucherType(r, metaById);
+
+    if (isCostOnlyJournalEntry(effectiveType, codesByEntry.get(r.entryId) ?? [])) {
       hidden.add(r.entryId);
     }
   }
@@ -84,6 +101,7 @@ export async function getRecentBankActivity(
       const rawLines = await tx
         .select({
           lineId: journalLines.id, entryId: journalEntries.id, accountId: journalLines.accountId,
+          reversalOfEntryId: journalEntries.reversalOfEntryId,
           description: journalLines.description, debitBaseMinor: journalLines.debitBaseMinor,
           creditBaseMinor: journalLines.creditBaseMinor, entryDate: journalEntries.entryDate,
           voucherType: journalEntries.voucherType, voucherNo: journalEntries.voucherNo,
@@ -133,6 +151,7 @@ export async function getBankAccountLedger(
       const rawLines = await tx
         .select({
           id: journalLines.id, entryId: journalEntries.id, entryDate: journalEntries.entryDate,
+          reversalOfEntryId: journalEntries.reversalOfEntryId,
           voucherType: journalEntries.voucherType, voucherNo: journalEntries.voucherNo,
           reference: journalEntries.reference, description: journalLines.description, memo: journalEntries.memo,
           debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor,

@@ -25,6 +25,7 @@ export function assembleJournalEntries(
     reference: entry.reference ?? undefined,
     memo: entry.memo ?? undefined,
     status: entry.status as JournalStatus,
+    reversalOfEntryId: entry.reversalOfEntryId ?? undefined,
     lines: (linesByEntry.get(entry.id) ?? []).map((line) => ({
       accountCode: codeByAccountId.get(line.accountId) ?? '000000',
       description: line.description ?? undefined,

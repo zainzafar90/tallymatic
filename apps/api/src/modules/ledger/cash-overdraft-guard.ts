@@ -93,7 +93,7 @@ export async function assertAccountsAndCashGuardTx(
 
     if (available + delta < 0n) {
       throw new DomainError(
-        `Insufficient balance in ${acct.code} · ${acct.name}: available ${formatMinor(available)}, outflow ${formatMinor(-delta)}`,
+        `Insufficient balance in ${acct.code} · ${acct.name} for requested outflow of ${formatMinor(-delta)}`,
         400,
         'INSUFFICIENT_CASH_BALANCE'
       );
