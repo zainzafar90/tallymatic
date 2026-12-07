@@ -28,30 +28,31 @@ function charUnits(ch: string): number {
   return 1.02;
 }
 
-function approxWidth(text: string, size: number): number {
+function approxWidth(text: string, size: number, bold = false): number {
   let u = 0;
 
   for (let i = 0; i < text.length; i += 1) {
     u += charUnits(text[i] ?? '');
   }
 
-  return u * size;
+  return u * size * (bold ? 1.08 : 1);
 }
 
-function fitText(raw: string, maxPts: number, size: number): string {
+function fitText(raw: string, maxPts: number, size: number, bold = false): string {
   const clean = safeText(raw, '-');
 
-  if (approxWidth(clean, size) <= maxPts) {
+  if (approxWidth(clean, size, bold) <= maxPts) {
     return clean;
   }
 
-  const suffixPts = approxWidth('..', size);
+  const scale = bold ? 1.08 : 1;
+  const suffixPts = approxWidth('..', size, bold);
   const budget = Math.max(0, maxPts - suffixPts);
   let used = 0;
   let end = 0;
 
   while (end < clean.length) {
-    const step = charUnits(clean[end] ?? '') * size;
+    const step = charUnits(clean[end] ?? '') * size * scale;
 
     if (used + step > budget) {
       break;
@@ -118,7 +119,7 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
   let y = pageH - 28;
 
   const pushHeader = (topY: number): number => {
-    parts.push(`0.957 0.957 0.961 rg ${margin} ${(topY - 20).toFixed(1)} ${contentW.toFixed(1)} 20 re f\n0.153 0.153 0.165 rg BT /F2 7.5 Tf\n`);
+    parts.push(`0.957 0.957 0.961 rg ${margin} ${(topY - 20).toFixed(1)} ${contentW.toFixed(1)} 20 re f\n0.153 0.153 0.165 rg\n`);
 
     for (let i = 0; i < cols.length; i += 1) {
       const col = cols[i];
@@ -127,13 +128,12 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
         continue;
       }
 
-      const label = fitText(col.label || col.key, colW - 8, fs);
-      const x = col.type === 'number' ? margin + (i + 1) * colW - 4 - approxWidth(label, fs) : margin + i * colW + 4;
+      const label = fitText(col.label || col.key, colW - 8, fs, true);
+      const cellX = margin + i * colW + 2;
+      const x = col.type === 'number' ? Math.max(cellX + 2, margin + (i + 1) * colW - 4 - approxWidth(label, fs, true)) : cellX + 2;
 
-      parts.push(`1 0 0 1 ${x.toFixed(1)} ${(topY - 13).toFixed(1)} Tm (${escapePdf(label)}) Tj\n`);
+      parts.push(`q ${cellX.toFixed(1)} ${(topY - 20).toFixed(1)} ${(colW - 4).toFixed(1)} 20 re W n BT /F2 7.5 Tf 1 0 0 1 ${x.toFixed(1)} ${(topY - 13).toFixed(1)} Tm (${escapePdf(label)}) Tj ET Q\n`);
     }
-
-    parts.push('ET\n');
 
     return topY - 22;
   };
@@ -156,7 +156,7 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
   const totalPairs = Object.entries(report.totals);
 
   if (totalPairs.length > 0) {
-    const summary = fitText(totalPairs.map(([k, v]) => `${k}: ${String(v)}`).join('   |   '), contentW - 12, 8);
+    const summary = fitText(totalPairs.map(([k, v]) => `${k}: ${String(v)}`).join('   |   '), contentW - 12, 8, true);
 
     parts.push(`0.925 0.992 0.961 rg ${margin} ${(y - 18).toFixed(1)} ${contentW.toFixed(1)} 18 re f\n`);
     parts.push(`0.024 0.373 0.275 rg BT /F2 8 Tf 1 0 0 1 ${margin + 6} ${(y - 12).toFixed(1)} Tm (${escapePdf(summary)}) Tj ET\n`);

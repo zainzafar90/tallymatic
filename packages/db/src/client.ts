@@ -18,7 +18,6 @@ export function createPgPool(connectionString: string): Pool {
     connectionTimeoutMillis: 10_000,
     statement_timeout: 60_000,
     idle_in_transaction_session_timeout: 60_000,
-    options: '-c transaction_timeout=300000',
   });
 }
 

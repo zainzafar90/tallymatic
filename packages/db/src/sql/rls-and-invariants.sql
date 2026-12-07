@@ -33,6 +33,12 @@ BEGIN
   ELSE
     EXECUTE format('ALTER ROLE tallymatic_auth WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', auth_pw);
   END IF;
+
+  -- Bound total transaction wall-clock lifetime well below the 24h GL snapshot grace on PG 17+
+  IF current_setting('server_version_num')::int >= 170000 THEN
+    EXECUTE 'ALTER ROLE tallymatic_app SET transaction_timeout = ''300s''';
+    EXECUTE 'ALTER ROLE tallymatic_auth SET transaction_timeout = ''300s''';
+  END IF;
 END $$;
 
 GRANT USAGE ON SCHEMA public TO tallymatic_app;
