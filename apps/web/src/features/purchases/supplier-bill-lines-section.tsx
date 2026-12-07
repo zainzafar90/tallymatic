@@ -13,6 +13,7 @@ export interface BillProdRow {
   taxRatePct: string;
   lotCode: string;
   warrantyDays: string;
+  shelfExpiryDate?: string;
 }
 
 export interface BillExpRow {
@@ -58,7 +59,7 @@ export function SupplierBillLinesSection({
     <>
       <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Products Details (Stock &amp; FIFO Lots)</h3>
+          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Products &amp; Stock Batches</h3>
           <Button type="button" size="xs" variant="outline" onClick={onAddProd}>
             <Plus className="size-3.5" /> Add Product
           </Button>
@@ -66,7 +67,7 @@ export function SupplierBillLinesSection({
         <div className="space-y-2.5">
           {prodRows.map((row, idx) => (
             <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg bg-zinc-50/70 p-3 md:grid-cols-12 dark:bg-white/[2%]">
-              <div className="md:col-span-4">
+              <div className="md:col-span-3">
                 <Select
                   label="Product"
                   value={row.productId}
@@ -80,7 +81,8 @@ export function SupplierBillLinesSection({
               </div>
               <div className="md:col-span-1"><Input label="Qty" type="number" min={0.01} step="any" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
               <div className="md:col-span-2"><Input label="Unit Cost" value={row.unitCost} onChange={(e) => onUpdateProd(idx, { unitCost: e.target.value })} isMono /></div>
-              <div className="md:col-span-2"><Input label="Batch / Lot" placeholder="Auto" value={row.lotCode} onChange={(e) => onUpdateProd(idx, { lotCode: e.target.value })} isMono /></div>
+              <div className="md:col-span-1"><Input label="Batch #" placeholder="Auto" value={row.lotCode} onChange={(e) => onUpdateProd(idx, { lotCode: e.target.value })} isMono /></div>
+              <div className="md:col-span-2"><Input label="Expiry (Opt)" type="date" value={row.shelfExpiryDate ?? ''} onChange={(e) => onUpdateProd(idx, { shelfExpiryDate: e.target.value })} /></div>
               <div className="md:col-span-1"><Input label="Warr(d)" type="number" min={0} value={row.warrantyDays} onChange={(e) => onUpdateProd(idx, { warrantyDays: e.target.value })} isMono /></div>
               <div className="md:col-span-1"><Input label="Tax%" type="number" min={0} max={100} value={row.taxRatePct} onChange={(e) => onUpdateProd(idx, { taxRatePct: e.target.value })} isMono /></div>
               <div className="flex items-end justify-end md:col-span-1">

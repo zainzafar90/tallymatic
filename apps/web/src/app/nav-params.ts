@@ -9,6 +9,7 @@ export interface NavParams {
   supplierId?: string;
   invoiceId?: string;
   billId?: string;
+  poId?: string;
   reportId?: string;
   fromDate?: string;
   toDate?: string;
@@ -24,6 +25,7 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'supplierId',
   'invoiceId',
   'billId',
+  'poId',
   'reportId',
   'fromDate',
   'toDate',

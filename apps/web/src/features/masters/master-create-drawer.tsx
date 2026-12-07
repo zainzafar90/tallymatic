@@ -75,19 +75,28 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
         const common = {
           businessName: form.name,
           phone: form.phone || undefined,
+          email: form.email.trim() || undefined,
+          billingAddress: form.billingAddress.trim() || undefined,
+          ntn: form.ntn.trim() || undefined,
+          stn: form.stn.trim() || undefined,
           termDays: Number(form.termDays) || 0,
           creditLimitMajor: form.creditOrSale || '0',
+          defaultDiscountPct: Number(form.defaultDiscountPct) || 0,
         };
 
         if (editRecord) {
           await updateCustomer.mutateAsync({ id: editRecord.id, payload: common });
         } else {
-          await createCustomer.mutateAsync({ ...common, defaultDiscountPct: 0, isTaxFiler: true });
+          await createCustomer.mutateAsync({ ...common, isTaxFiler: true });
         }
       } else if (entity === 'suppliers') {
         const common = {
           businessName: form.name,
           phone: form.phone || undefined,
+          email: form.email.trim() || undefined,
+          billingAddress: form.billingAddress.trim() || undefined,
+          ntn: form.ntn.trim() || undefined,
+          stn: form.stn.trim() || undefined,
           termDays: Number(form.termDays) || 0,
           defaultSupplierWarrantyDays: Number(form.supplierWarrantyDays) || null,
         };
@@ -101,11 +110,16 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
         const common = {
           name: form.name,
           code: form.code || undefined,
+          productType: form.productType,
+          barcode: form.barcode.trim() || undefined,
+          hsCode: form.hsCode.trim() || undefined,
           categoryId: form.categoryId || null,
+          preferredSupplierId: form.preferredSupplierId || null,
           defaultBusinessUnitId: form.unitId || undefined,
           salePriceMajor: form.creditOrSale || '0',
           purchaseCostMajor: form.purchaseCost || '0',
           lowStockThreshold: Number(form.lowStockThreshold) || 0,
+          trackShelfExpiry: form.trackShelfExpiry,
           defaultSupplierWarrantyDays: Number(form.supplierWarrantyDays) || null,
           defaultCustomerWarrantyDays: Number(form.customerWarrantyDays) || null,
           warrantyCapPolicy: form.capPolicy,
@@ -116,10 +130,8 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
         } else {
           await createProduct.mutateAsync({
             ...common,
-            productType: 'stock',
-            trackLots: true,
+            trackLots: form.productType !== 'service',
             trackSerials: false,
-            trackShelfExpiry: false,
             supplierWarrantyBufferDays: 0,
           });
         }

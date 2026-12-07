@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Ban, Banknote, ClipboardList, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
-import type { NavActionValue } from '../../app/nav-items';
+import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { QueryErrorState } from '../../components/ui/query-error-state';
@@ -15,20 +15,19 @@ import { PurchaseOrderDrawer } from './purchase-order-drawer';
 import { PurchaseOrdersTable } from './purchase-orders-table';
 import { PurchasePaymentsTable, type PurchasePdfTarget } from './purchase-payments-table';
 import { usePurchasesOverview } from './purchases.queries';
-import { SupplierBillDrawer } from './supplier-bill-drawer';
 import { SupplierCreditDrawer } from './supplier-credit-drawer';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 
 export interface PurchasesPageProps {
+  onNavigate?: NavigateFn;
   initialAction?: NavActionValue;
   initialSupplierId?: string;
   actionSeq?: number;
   onConsumeAction?: () => void;
 }
 
-export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onConsumeAction }: PurchasesPageProps) {
+export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, actionSeq, onConsumeAction }: PurchasesPageProps) {
   const [tab, setTab] = useState<'bills' | 'orders' | 'payments'>('bills');
-  const [isBillOpen, setIsBillOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
   const [isPoOpen, setIsPoOpen] = useState(false);
   const [isVcOpen, setIsVcOpen] = useState(false);
@@ -45,13 +44,13 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
       setIsPayOpen(true);
       onConsumeAction?.();
     } else if (initialAction === 'new') {
-      setIsBillOpen(true);
       onConsumeAction?.();
+      onNavigate?.('new-supplier-bill');
     } else if (initialAction === 'credit') {
       setIsVcOpen(true);
       onConsumeAction?.();
     }
-  }, [initialAction, initialSupplierId, actionSeq, onConsumeAction]);
+  }, [initialAction, initialSupplierId, actionSeq, onConsumeAction, onNavigate]);
 
   if (purchasesQuery.isPending && !purchasesQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">Loading purchases &amp; payables...</div>;
@@ -69,24 +68,28 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Purchases & Supplier Khata"
-        subtitle="Purchase Orders (PO), Supplier Bills (VI), Purchase Returns (VC), backend vector PDFs, and Cash + WHT payouts"
+        title="Purchases & Supplier Bills"
+        subtitle="Manage purchase orders, supplier bills, purchase returns, PDFs, and supplier payments."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => setIsPoOpen(true)}>
-              <ClipboardList className="size-3.5" /> New PO
+              <ClipboardList className="size-3.5" /> New Order
             </Button>
             <Button size="xs" variant="outline" onClick={() => setIsVcOpen(true)}>
-              <RotateCcw className="size-3.5" /> Credit Note (VC)
+              <RotateCcw className="size-3.5" /> Purchase Return
             </Button>
-            <Button size="xs" variant="outline" onClick={() => {
-              setPaySupplierId(undefined);
-              setIsPayOpen(true);
-            }}>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                setPaySupplierId(undefined);
+                setIsPayOpen(true);
+              }}
+            >
               <Banknote className="size-3.5" /> Pay Supplier
             </Button>
-            <Button size="xs" variant="primary" onClick={() => setIsBillOpen(true)}>
-              <FilePlus2 className="size-3.5" /> Record Bill (VI)
+            <Button size="xs" variant="primary" onClick={() => onNavigate?.('new-supplier-bill')}>
+              <FilePlus2 className="size-3.5" /> New Supplier Bill
             </Button>
           </div>
         }
@@ -94,15 +97,15 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4">
-          <p className="text-xs font-medium text-rose-700 dark:text-rose-300">You&apos;ll Give (Open AP)</p>
+          <p className="text-xs font-medium text-rose-700 dark:text-rose-300">Money to Pay (Suppliers)</p>
           <p className="mt-1 font-mono-num text-xl font-bold text-rose-600 dark:text-rose-400">{formatCurrency(data.summary.totalPayables, t.currencyPrefix)}</p>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Paid (VP/VPW)</p>
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Paid to Suppliers</p>
           <p className="mt-1 font-mono-num text-xl font-bold text-zinc-950 dark:text-white">{formatCurrency(data.summary.totalPaid, t.currencyPrefix)}</p>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Open Supplier Bills</p>
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Unpaid Supplier Bills</p>
           <p className="mt-1 font-mono-num text-xl font-bold text-zinc-950 dark:text-white">{data.summary.openBills}</p>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
@@ -169,10 +172,15 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
           </table>
         </TableContainer>
       )}
-      {tab === 'orders' && <PurchaseOrdersTable orders={data.purchaseOrders} currencyPrefix={t.currencyPrefix} />}
+      {tab === 'orders' && (
+        <PurchaseOrdersTable
+          orders={data.purchaseOrders}
+          currencyPrefix={t.currencyPrefix}
+          onConvertToBill={onNavigate ? (po) => onNavigate('new-supplier-bill', { poId: po.id }) : undefined}
+        />
+      )}
       {tab === 'payments' && <PurchasePaymentsTable payments={data.payments} supById={supById} currencyPrefix={t.currencyPrefix} today={data.today} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget} />}
 
-      {isBillOpen && <SupplierBillDrawer key="bill-drawer" isOpen data={data} onClose={() => setIsBillOpen(false)} />}
       {isPoOpen && <PurchaseOrderDrawer key="po-drawer" isOpen data={data} onClose={() => setIsPoOpen(false)} />}
       {isVcOpen && <SupplierCreditDrawer key="vc-drawer" isOpen data={data} onClose={() => setIsVcOpen(false)} />}
       {isPayOpen && <SupplierPaymentDrawer key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`} isOpen data={data} initialSupplierId={paySupplierId} onClose={() => setIsPayOpen(false)} />}

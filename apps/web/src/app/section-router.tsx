@@ -87,6 +87,7 @@ export function SectionRouter({
       {activeSection === 'pos' && khataData && <PosPage data={khataData} />}
       {activeSection === 'purchases' && (
         <PurchasesPage
+          onNavigate={onNavigate}
           initialAction={navParams.action}
           initialSupplierId={navParams.supplierId}
           actionSeq={navSeq}
@@ -96,7 +97,13 @@ export function SectionRouter({
       {activeSection === 'purchase-suppliers' && (
         <PurchaseSuppliersPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
-      {activeSection === 'new-supplier-bill' && <NewSupplierBillPage onNavigate={onNavigate} />}
+      {activeSection === 'new-supplier-bill' && (
+        <NewSupplierBillPage
+          key={`${navParams.poId ?? ''}-${navSeq}`}
+          onNavigate={onNavigate}
+          initialPoId={navParams.poId}
+        />
+      )}
       {activeSection === 'banking' && (
         <BankingPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}

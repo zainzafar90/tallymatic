@@ -13,6 +13,8 @@ export interface CustomerMasterDto {
   creditLimitMinor: string;
   creditLimit: number;
   defaultDiscountPct: number;
+  ntn?: string | null;
+  stn?: string | null;
   isTaxFiler: boolean;
   liveKhataToken: string | null;
   linkedSupplierId: string | null;
@@ -27,9 +29,12 @@ export interface SupplierMasterDto {
   email: string | null;
   phone: string | null;
   mobile: string | null;
+  billingAddress?: string | null;
   termDays: number;
   defaultWhtRateCode: string | null;
   defaultSupplierWarrantyDays: number | null;
+  ntn?: string | null;
+  stn?: string | null;
   isTaxFiler: boolean;
   linkedCustomerId: string | null;
   status: string;
@@ -39,6 +44,8 @@ export interface ProductMasterDto {
   id: string;
   code: string;
   sku: string | null;
+  barcode?: string | null;
+  hsCode?: string | null;
   name: string;
   productType: string;
   categoryId?: string | null;
@@ -50,6 +57,8 @@ export interface ProductMasterDto {
   purchaseCost: number;
   lowStockThreshold: number;
   stockOnHand: number;
+  preferredSupplierId?: string | null;
+  trackShelfExpiry?: boolean;
   defaultShelfLifeDays: number | null;
   defaultSupplierWarrantyDays: number | null;
   defaultCustomerWarrantyDays: number | null;
