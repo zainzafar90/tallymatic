@@ -26,7 +26,7 @@ export function TrialBalanceTable({ basis, trialBalance }: TrialBalanceTableProp
         <thead className="border-b border-zinc-950/10 text-zinc-500 dark:border-white/10 dark:text-zinc-400">
           <tr>
             <th className="whitespace-nowrap px-3 py-2.5">Code</th>
-            <th className="px-3 py-2.5">Nominal Account</th>
+            <th className="px-3 py-2.5">Account</th>
             <th className="whitespace-nowrap px-3 py-2.5 text-end">Debit</th>
             <th className="whitespace-nowrap px-3 py-2.5 text-end">Credit</th>
           </tr>

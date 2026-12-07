@@ -22,7 +22,7 @@ export function describeMoneyDisplay(amount: number, prefix: string, mode: Money
       return { formatted: formatCurrency(Math.abs(amount), prefix), tone: 'credit', suffix: 'Advance' };
     }
 
-    return { formatted: formatCurrency(amount, prefix), tone: 'positive', suffix: 'Dr' };
+    return { formatted: formatCurrency(amount, prefix), tone: 'positive', suffix: 'Due' };
   }
 
   if (mode === 'signed') {

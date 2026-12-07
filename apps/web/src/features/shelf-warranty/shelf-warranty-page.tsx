@@ -45,8 +45,8 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Dual-Clock Stock Lots & Supplier RMA"
-        subtitle="Industry-agnostic lot protection: warns before sitting stock loses supplier claimability and auto-caps customer warranty at checkout."
+        title="Stock Warranty & Supplier Claims"
+        subtitle="Warns before sitting stock loses supplier warranty coverage and automatically protects customer warranty dates at sale."
         actions={
           <>
             <Badge color="rose">

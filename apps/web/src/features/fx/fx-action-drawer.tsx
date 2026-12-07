@@ -74,7 +74,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
         {kind === 'revalue' && (
           <>
             <Select
-              label="Monetary / Bank Nominal"
+              label="Foreign Currency Account"
               value={accountCode}
               onChange={setAccountCode}
               options={data.monetaryAccounts.map((a) => ({

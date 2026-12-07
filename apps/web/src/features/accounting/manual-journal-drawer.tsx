@@ -101,7 +101,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
             <div key={idx} className="grid grid-cols-12 items-end gap-2">
               <div className="col-span-6">
                 <Select
-                  label={idx === 0 ? 'Nominal Account' : undefined}
+                  label={idx === 0 ? 'Account' : undefined}
                   value={line.accountCode}
                   options={accountOptions}
                   onChange={(v) => updateLine(idx, { accountCode: v })}

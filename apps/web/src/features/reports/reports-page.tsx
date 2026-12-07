@@ -125,7 +125,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
     <div className="space-y-5">
       <SectionHeader
         title="Reports Center"
-        subtitle={`${reportsQuery.data.totalPresets} live SQL reports across ${reportsQuery.data.totalEngines} engines. Star your daily reports to keep them on the Favourites tab.`}
+        subtitle={`${reportsQuery.data.totalPresets} live financial & business reports across ${reportsQuery.data.totalEngines} categories. Star your daily reports to keep them on the Favourites tab.`}
         actions={
           <Badge color="emerald">
             <CheckCircle2 className="size-3.5" /> Plan: {PLAN_LABELS[reportsQuery.data.planCode] ?? reportsQuery.data.planCode}

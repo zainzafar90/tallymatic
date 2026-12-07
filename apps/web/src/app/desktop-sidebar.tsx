@@ -28,7 +28,7 @@ function formatFiscalLabel(mode: string): string {
   }
 
   if (mode === 'sandbox') {
-    return 'FBR: Sandbox';
+    return 'FBR: Test Mode';
   }
 
   return 'FBR: Off';
@@ -73,7 +73,7 @@ export function DesktopSidebar({
               onClick={() => onSelectSection('settings')}
               className="cursor-pointer truncate rounded text-start text-[11px] text-zinc-500 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-zinc-400 dark:hover:text-emerald-400"
             >
-              {formatFiscalLabel(fiscalMode)} · Double-Entry
+              {formatFiscalLabel(fiscalMode)} · Settings
             </button>
           </div>
         </div>

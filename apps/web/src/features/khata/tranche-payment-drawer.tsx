@@ -122,11 +122,11 @@ export function TranchePaymentDrawer({
 
   const modeOptions = isMultiInvoice
     ? [
-        { value: 'pro_rata', label: 'Pro-Rata', description: 'Default' },
+        { value: 'pro_rata', label: 'Split Evenly', description: 'Default' },
         { value: 'priority_waterfall', label: 'Priority Waterfall', description: '1-by-1' },
       ]
     : [
-        { value: 'pro_rata', label: 'Pro-Rata', description: 'Default' },
+        { value: 'pro_rata', label: 'Split Evenly', description: 'Default' },
         { value: 'priority_waterfall', label: 'Priority Waterfall', description: '1-by-1' },
         { value: 'manual', label: 'Manual Split', description: 'Custom' },
       ];
@@ -206,7 +206,7 @@ export function TranchePaymentDrawer({
           Cancel
         </Button>
         <Button variant="primary" disabled={isSubmitting || !amountInput.trim()} onClick={handleConfirm}>
-          {isSubmitting ? 'Posting...' : 'Confirm & Post Tranche'}
+          {isSubmitting ? 'Posting...' : 'Confirm & Post Receipt'}
         </Button>
       </div>
     </div>

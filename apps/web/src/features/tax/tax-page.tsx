@@ -48,14 +48,14 @@ export function TaxPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Tax Compliance & FBR IRIS"
-        subtitle="GST, Non-Filer ADT Further Tax, FED, WHT Remittance & IRIS Annexures H1 / J"
-        badge={<Badge color="zinc">FBR Digital Invoicing: {data.organization.fiscalMode.toUpperCase()}</Badge>}
+        title="Tax Rates & FBR Filing"
+        subtitle="Manage Sales Tax, Further Tax, Withholding Tax remittances, and FBR Annex H1 / J return exports."
+        badge={<Badge color="zinc">FBR Digital Invoicing: {data.organization.fiscalMode === 'sandbox' ? 'Test Mode' : data.organization.fiscalMode.toUpperCase()}</Badge>}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setDrawerKind('wht_remit')}>
               <Landmark className="size-4" />
-              <span>Remit WHT to FBR</span>
+              <span>Pay Withholding Tax to FBR</span>
             </Button>
             <Button size="sm" onClick={() => setDrawerKind('rate')}>
               <Plus className="size-4" />
@@ -67,15 +67,15 @@ export function TaxPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'Output GST', value: formatCurrency(data.summary.outputGst, t.currencyPrefix), cls: 'text-zinc-950 dark:text-white' },
-          { label: 'Input GST Credit', value: formatCurrency(data.summary.inputGst, t.currencyPrefix), cls: 'text-zinc-950 dark:text-white' },
+          { label: 'Sales Tax Collected', value: formatCurrency(data.summary.outputGst, t.currencyPrefix), cls: 'text-zinc-950 dark:text-white' },
+          { label: 'Purchase Tax Credit', value: formatCurrency(data.summary.inputGst, t.currencyPrefix), cls: 'text-zinc-950 dark:text-white' },
           {
-            label: 'Net GST Payable',
+            label: 'Net Sales Tax Payable',
             value: formatCurrency(data.summary.netGstPayable, t.currencyPrefix),
             cls: data.summary.netGstPayable > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400',
           },
           {
-            label: 'WHT Payable (FBR)',
+            label: 'Withholding Tax Payable',
             value: formatCurrency(data.summary.whtPayable, t.currencyPrefix),
             cls: data.summary.whtPayable > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400',
           },

@@ -46,10 +46,10 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'Tallymatic ERP';
+  const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'Tallymatic';
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
-  const fiscalLabels: Record<string, string> = { live: 'FBR: LIVE', sandbox: 'FBR: SANDBOX', off: 'FBR: OFF' };
-  const fiscalText = fiscalLabels[fiscalMode] ?? 'FBR: OFF';
+  const fiscalLabels: Record<string, string> = { live: 'FBR: Live', sandbox: 'FBR: Test Mode', off: 'FBR: Off' };
+  const fiscalText = fiscalLabels[fiscalMode] ?? 'FBR: Off';
   const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
@@ -136,7 +136,7 @@ export function AppShell() {
 
         {khataQuery.isPending && !khataQuery.data && (
           <div className="py-12 text-center text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
-            Loading live double-entry ledger...
+            Loading your workspace...
           </div>
         )}
         {khataQuery.isError && (

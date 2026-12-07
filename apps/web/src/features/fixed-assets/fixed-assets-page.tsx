@@ -42,7 +42,7 @@ export function FixedAssetsPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Fixed Assets & Depreciation"
-        subtitle="Capitalized equipment register, SLM/WDV monthly depreciation runs (DEP), and asset disposals"
+        subtitle="Track business equipment, run monthly depreciation (Straight-Line or Reducing Balance), and record asset sales."
         badge={
           <Badge color="sky">
             <Building2 className="size-3.5" /> {data.summary.activeCount} Active Assets
@@ -70,7 +70,7 @@ export function FixedAssetsPage() {
           <div className="mt-1 font-mono-num text-xl font-bold text-amber-600">{formatCurrency(data.summary.totalAccumulatedDep)}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Net Book Value (NBV)</div>
+          <div className="text-xs text-zinc-500">Current Book Value</div>
           <div className="mt-1 font-mono-num text-xl font-bold text-emerald-600">{formatCurrency(data.summary.totalNetBookValue)}</div>
         </div>
       </div>

@@ -47,8 +47,8 @@ export function PlatformPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Plans, Migration Wizard & Integrations Hub"
-        subtitle="Manage subscription entitlements, bulk-import CSV datasets (COA, parties, price lists, opening balances & FIFO stock), and connect Shopify / WhatsApp / Payments."
+        title="Data Import, Integrations & Plan"
+        subtitle="Manage your subscription plan, bulk-import CSV spreadsheets (accounts, customers, suppliers, products, opening balances), and connect Shopify, WhatsApp, or online payments."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => setDrawer('integration')}>
@@ -64,8 +64,8 @@ export function PlatformPage() {
       <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Active Subscription Tier</h3>
-            <p className="text-xs text-zinc-500">Directly governs upfront Report Center entitlements &amp; API execution gates.</p>
+            <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Active Subscription Plan</h3>
+            <p className="text-xs text-zinc-500">Controls which advanced reports and business features are unlocked.</p>
           </div>
           <Badge color="emerald">{d.subscription.planName}</Badge>
         </div>

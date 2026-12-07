@@ -83,7 +83,7 @@ export function WarehouseActionDrawer({ kind, data, onClose }: WarehouseActionDr
                   { value: 'standard', label: 'Standard Godown' },
                   { value: 'pos_counter', label: 'POS Counter' },
                   { value: 'in_transit', label: 'In-Transit' },
-                  { value: 'quarantine_claim', label: 'Quarantine / RMA' },
+                  { value: 'quarantine_claim', label: 'Warranty Quarantine' },
                 ]}
               />
             </div>

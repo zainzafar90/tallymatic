@@ -6,7 +6,7 @@ import { resolveStatusBadge } from './status-badge';
 describe('Shared design system primitives', () => {
   it('formats party and signed money states with neutral zero and customer advance labels', () => {
     expect(describeMoneyDisplay(0, 'PKR', 'party').tone).toBe('neutral');
-    expect(describeMoneyDisplay(4500, 'PKR', 'party')).toMatchObject({ tone: 'positive', suffix: 'Dr' });
+    expect(describeMoneyDisplay(4500, 'PKR', 'party')).toMatchObject({ tone: 'positive', suffix: 'Due' });
     expect(describeMoneyDisplay(-4710.4, 'PKR', 'party')).toMatchObject({ tone: 'credit', suffix: 'Advance' });
     expect(describeMoneyDisplay(-250, 'PKR', 'signed').tone).toBe('negative');
   });

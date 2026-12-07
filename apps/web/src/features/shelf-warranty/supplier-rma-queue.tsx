@@ -20,7 +20,7 @@ export function SupplierRmaQueue({
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-        Customer Claims & Supplier RMA Recovery ({claims.length})
+        Customer Warranty Claims &amp; Supplier Recovery ({claims.length})
       </h3>
       {claims.length === 0 ? (
         <p className="mt-3 text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">

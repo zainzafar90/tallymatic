@@ -10,9 +10,9 @@ import type { OrganizationProfileDto } from './organization-profile.api';
 import { useOrganizationProfile, useUpdateOrganizationProfileMutation } from './organization-profile.queries';
 
 const FISCAL_BADGE: Record<FiscalMode, { label: string; color: 'zinc' | 'amber' | 'emerald' }> = {
-  off: { label: 'FBR Fiscal: Off', color: 'zinc' },
-  sandbox: { label: 'FBR Fiscal: Sandbox', color: 'amber' },
-  live: { label: 'FBR Fiscal: Live', color: 'emerald' },
+  off: { label: 'FBR: Off', color: 'zinc' },
+  sandbox: { label: 'FBR: Test Mode', color: 'amber' },
+  live: { label: 'FBR: Live', color: 'emerald' },
 };
 
 function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
@@ -85,8 +85,8 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
           value={fiscalMode}
           options={[
             { value: 'off', label: 'Off (Standard Accounting)' },
-            { value: 'sandbox', label: 'Sandbox (FBR PRAL Testing)' },
-            { value: 'live', label: 'Live (Production FBR POS/IRIS)' },
+            { value: 'sandbox', label: 'Test Mode (FBR Testing)' },
+            { value: 'live', label: 'Live (FBR Digital Invoicing)' },
           ]}
           onChange={(val) => setFiscalMode(val as FiscalMode)}
         />

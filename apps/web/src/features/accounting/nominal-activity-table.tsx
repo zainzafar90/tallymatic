@@ -14,7 +14,7 @@ export function NominalActivityTable({ rows }: NominalActivityTableProps) {
     <TableContainer>
       <div className="border-b border-zinc-950/10 bg-zinc-50 px-4 py-3 dark:border-white/10 dark:bg-white/[3%]">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Nominal Activities (General Ledger — Latest Entries)
+          Account Activity (Latest Ledger Entries)
         </h3>
       </div>
       <table className="w-full text-start text-xs">
@@ -22,7 +22,7 @@ export function NominalActivityTable({ rows }: NominalActivityTableProps) {
           <tr>
             <th className="whitespace-nowrap px-4 py-2.5">Date</th>
             <th className="whitespace-nowrap px-4 py-2.5">Voucher</th>
-            <th className="whitespace-nowrap px-4 py-2.5">Nominal</th>
+            <th className="whitespace-nowrap px-4 py-2.5">Account</th>
             <th className="whitespace-nowrap px-4 py-2.5">Business Unit</th>
             <th className="whitespace-nowrap px-4 py-2.5">Description</th>
             <th className="whitespace-nowrap px-4 py-2.5 text-end">Debit</th>

@@ -18,8 +18,8 @@ const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
   {
     heading: 'Sales',
     items: [
-      { label: 'New Sales Invoice (SI)', section: 'new-invoice' },
-      { label: 'Record Customer Receipt (SR)', section: 'record-receipt' },
+      { label: 'New Sales Invoice', section: 'new-invoice' },
+      { label: 'Record Customer Receipt', section: 'record-receipt' },
       { label: 'New Quotation / Order', section: 'sales-pipeline', params: { action: 'new' } },
       { label: 'New Customer', section: 'sales-customers', params: { action: 'new' } },
     ],
@@ -27,15 +27,15 @@ const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
   {
     heading: 'Purchases',
     items: [
-      { label: 'New Supplier Bill (VI)', section: 'new-supplier-bill' },
-      { label: 'Pay Supplier (VP / WHT)', section: 'purchases', params: { action: 'pay' } },
+      { label: 'New Supplier Bill', section: 'new-supplier-bill' },
+      { label: 'Pay Supplier', section: 'purchases', params: { action: 'pay' } },
       { label: 'New Supplier', section: 'purchase-suppliers', params: { action: 'new' } },
     ],
   },
   {
     heading: 'Inventory',
     items: [
-      { label: 'New Product / SKU', section: 'inventory-products', params: { action: 'new' } },
+      { label: 'New Product', section: 'inventory-products', params: { action: 'new' } },
       { label: 'New Price List', section: 'price-lists', params: { action: 'new' }, moduleKey: 'priceLists' },
       { label: 'Transfer Stock', section: 'warehouses', params: { action: 'new' } },
       { label: 'Log Warranty Claim', section: 'khata', params: { action: 'new' }, moduleKey: 'warranty' },
@@ -44,9 +44,9 @@ const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
   {
     heading: 'Accounts',
     items: [
-      { label: 'Manual Journal (JV)', section: 'accounting', params: { action: 'new' } },
+      { label: 'Manual Journal Entry', section: 'accounting', params: { action: 'new' } },
       { label: 'New Bank / Cash Account', section: 'banking', params: { action: 'new' } },
-      { label: 'Import CSV Data', section: 'platform' },
+      { label: 'Import Spreadsheet (CSV)', section: 'platform' },
     ],
   },
 ];

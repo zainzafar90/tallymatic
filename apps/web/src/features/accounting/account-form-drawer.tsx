@@ -74,7 +74,7 @@ export function AccountFormDrawer({
       setIsBankOrCash(false);
     }
   }
-  const createTitle = isBankOnly ? 'Add Bank / Cash Account' : 'New Chart of Accounts Nominal';
+  const createTitle = isBankOnly ? 'Add Bank / Cash Account' : 'Add Account to Chart of Accounts';
   const drawerTitle = isEdit ? `Edit Account · ${editing?.code}` : createTitle;
   const submitIdleLabel = isEdit ? 'Save Changes' : 'Create Account';
   const submitLabel = isBusy ? 'Saving...' : submitIdleLabel;
@@ -133,7 +133,7 @@ export function AccountFormDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={drawerTitle}
-      subtitle={isEdit ? 'Update account metadata, bank details, or cash overdraft policy.' : 'Creates a double-entry ledger nominal. Optional opening balance posts against General Reserves (310201).'}
+      subtitle={isEdit ? 'Update account details, bank info, or overdraft policy.' : 'Creates a new account in your books. Any opening balance is balanced automatically against Opening Reserves.'}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

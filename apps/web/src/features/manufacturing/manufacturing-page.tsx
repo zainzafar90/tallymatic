@@ -43,26 +43,26 @@ export function ManufacturingPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Manufacturing, Landed Costs & LCs"
-        subtitle="Multi-level BOM assembly (ASM), customs/freight allocation (LND), and import Letters of Credit"
+        title="Manufacturing, Import Costs & Letters of Credit"
+        subtitle="Build finished goods from recipes, allocate customs and freight costs, and manage import letters of credit."
         badge={
           <Badge color="emerald">
-            <Factory className="size-3.5" /> {data.summary.bomCount} BOMs · {data.summary.assemblyJobCount} Jobs
+            <Factory className="size-3.5" /> {data.summary.bomCount} Recipes · {data.summary.assemblyJobCount} Builds
           </Badge>
         }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setBomKind('bom')}>
-              <Plus className="size-4" /> New BOM
+              <Plus className="size-4" /> New Recipe
             </Button>
             <Button size="sm" variant="outline" onClick={() => setBomKind('assembly')}>
               <Factory className="size-4" /> Run Assembly
             </Button>
             <Button size="sm" variant="outline" onClick={() => setImportKind('landed')}>
-              <Ship className="size-4" /> Allocate Landed Cost
+              <Ship className="size-4" /> Add Import Cost
             </Button>
             <Button size="sm" onClick={() => setImportKind('lc')}>
-              <Plus className="size-4" /> Open LC
+              <Plus className="size-4" /> Open Letter of Credit
             </Button>
           </div>
         }
@@ -70,11 +70,11 @@ export function ManufacturingPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Active BOM Recipes</div>
+          <div className="text-xs text-zinc-500">Active Product Recipes</div>
           <div className="mt-1 font-mono-num text-xl font-bold">{data.summary.bomCount}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Assembly Runs (ASM)</div>
+          <div className="text-xs text-zinc-500">Completed Assembly Runs</div>
           <div className="mt-1 font-mono-num text-xl font-bold">{data.summary.assemblyJobCount}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">

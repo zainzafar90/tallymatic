@@ -62,7 +62,7 @@ export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: 
       mutationFn: createSalesCreditApi,
       onSuccess: () => {
         refresh();
-        onDone('Sales Credit Note (SC) posted');
+        onDone('Sales Credit Note posted');
       },
       onError: (e: Error) => onErr(e.message),
     }),

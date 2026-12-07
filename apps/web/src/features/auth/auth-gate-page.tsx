@@ -47,7 +47,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
 
     try {
       await onboardMutation.mutateAsync({ name: orgName, businessUnitLabel: unitLabel });
-      toast.success('Organization provisioned with full 221-account COA');
+      toast.success('Business workspace created and ready to use');
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -95,7 +95,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
                 Sign Out
               </Button>
               <Button type="submit" disabled={isBusy}>
-                {onboardMutation.isPending ? 'Provisioning COA...' : 'Launch Workspace'}
+                {onboardMutation.isPending ? 'Setting up workspace...' : 'Launch Workspace'}
               </Button>
             </div>
           </form>

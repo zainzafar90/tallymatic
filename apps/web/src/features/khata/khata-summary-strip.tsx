@@ -56,7 +56,7 @@ export function KhataSummaryStrip({ summary }: KhataSummaryStripProps) {
           <p className="font-mono-num text-2xl font-semibold text-zinc-950 dark:text-white">
             {summary.activeClaims}
           </p>
-          {summary.activeClaims > 0 && <Badge color="amber">In RMA</Badge>}
+          {summary.activeClaims > 0 && <Badge color="amber">Open Claims</Badge>}
         </div>
       </div>
     </div>
