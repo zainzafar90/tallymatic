@@ -20,6 +20,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import {
   buildCreditClaimJournalLines,
   buildSwapClaimJournalLines,
@@ -56,6 +57,8 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
       },
       statusCode: 201,
       execute: async () => {
+        await assertDateNotLockedTx(tx, input.organizationId, input.actorId, input.claimDate);
+
         const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
         const branchId = input.branchId ?? defaults.branchId;
         const quarantineWhId = input.quarantineWarehouseId ?? defaults.quarantineWarehouseId;

@@ -14,6 +14,7 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { toScaledQty } from './claim-validation.js';
 
@@ -58,6 +59,8 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
       },
       statusCode: 200,
       execute: async () => {
+        await assertDateNotLockedTx(tx, input.organizationId, input.actorId, input.settledDate);
+
         const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
         const [claim] = await tx.select().from(claims).where(eq(claims.id, input.claimId)).for('update');
 

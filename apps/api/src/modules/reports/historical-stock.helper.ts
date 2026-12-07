@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import {
+  claims,
   costLayerConsumptions,
   fulfillmentNotes,
   inventoryCostLayers,
@@ -33,7 +34,7 @@ export async function reconstructHistoricalLayersTx(
   orgId: string,
   asOfDate: string
 ): Promise<HistoricalLayer[]> {
-  const [layers, consumptions, jeRows, gdnRows, trfRows, billRows, lndRows] = await Promise.all([
+  const [layers, consumptions, jeRows, gdnRows, trfRows, claimRows, billRows, lndRows] = await Promise.all([
     tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.organizationId, orgId)),
     tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.organizationId, orgId)),
     tx.select({
@@ -42,6 +43,7 @@ export async function reconstructHistoricalLayersTx(
     }).from(journalEntries).where(eq(journalEntries.organizationId, orgId)),
     tx.select({ id: fulfillmentNotes.id, docDate: fulfillmentNotes.docDate, status: fulfillmentNotes.status }).from(fulfillmentNotes).where(eq(fulfillmentNotes.organizationId, orgId)),
     tx.select({ id: stockTransfers.id, transferDate: stockTransfers.transferDate }).from(stockTransfers).where(eq(stockTransfers.organizationId, orgId)),
+    tx.select({ id: claims.id, claimDate: claims.claimDate }).from(claims).where(eq(claims.organizationId, orgId)),
     tx.select({ id: supplierBills.id, status: supplierBills.status, voidedByJournalId: supplierBills.voidedByJournalId }).from(supplierBills).where(eq(supplierBills.organizationId, orgId)),
     tx.select({ date: landedCosts.date, allocationsJson: landedCosts.allocationsJson }).from(landedCosts).where(eq(landedCosts.organizationId, orgId)),
   ]);
@@ -49,6 +51,7 @@ export async function reconstructHistoricalLayersTx(
   const jeById = new Map(jeRows.map((j) => [j.id, j]));
   const gdnById = new Map(gdnRows.map((g) => [g.id, g]));
   const trfDateById = new Map(trfRows.map((t) => [t.id, t.transferDate]));
+  const claimDateById = new Map(claimRows.map((cl) => [cl.id, cl.claimDate]));
   const billById = new Map(billRows.map((b) => [b.id, b]));
 
   const deltaQtyByLayer = new Map<string, number>();
@@ -64,6 +67,7 @@ export async function reconstructHistoricalLayersTx(
     const gdn = c.consumerType === 'GDN' ? gdnById.get(c.consumerId) : undefined;
     const cDate =
       (c.consumerType === 'TRF' ? trfDateById.get(c.consumerId) : undefined) ??
+      (c.consumerType === 'CLM' ? claimDateById.get(c.consumerId) : undefined) ??
       gdn?.docDate ??
       je?.entryDate ??
       c.createdAt.toISOString().slice(0, 10);
