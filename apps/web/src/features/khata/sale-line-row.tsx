@@ -96,7 +96,9 @@ export function SaleLineRow({
 
         <div className="sm:col-span-4">
           <Select
+            searchable
             label="Lot / Shelf-Warranty"
+            placeholder="Search batch or lot..."
             value={line.lotId}
             options={lotOptions}
             onChange={(val) => onUpdateLine(line.key, { lotId: val })}

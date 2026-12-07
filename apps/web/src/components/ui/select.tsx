@@ -6,11 +6,13 @@ import {
 } from '@headlessui/react';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from './cn';
+import { Combobox } from './combobox';
 
 export interface SelectOption {
   value: string;
   label: string;
   description?: string;
+  keywords?: string;
 }
 
 export interface SelectProps {
@@ -22,10 +24,13 @@ export interface SelectProps {
   placeholder?: string;
   compact?: boolean;
   inline?: boolean;
+  searchable?: boolean;
   disabled?: boolean;
   className?: string;
   onChange: (value: string) => void;
 }
+
+const AUTO_SEARCH_THRESHOLD = 10;
 
 export function Select({
   id,
@@ -36,10 +41,30 @@ export function Select({
   placeholder = 'Select...',
   compact = false,
   inline = false,
+  searchable,
   disabled = false,
   className,
   onChange,
 }: SelectProps) {
+  const useSearch = searchable === true || (searchable !== false && !inline && options.length > AUTO_SEARCH_THRESHOLD);
+
+  if (useSearch) {
+    return (
+      <Combobox
+        id={id}
+        label={label}
+        ariaLabel={ariaLabel}
+        value={value}
+        options={options}
+        placeholder={placeholder === 'Select...' ? 'Type to search...' : placeholder}
+        compact={compact}
+        disabled={disabled}
+        className={className}
+        onChange={onChange}
+      />
+    );
+  }
+
   const selected = options.find((opt) => opt.value === value);
   const triggerSize = compact
     ? 'h-8 py-1 ps-2.5 pe-7 text-xs font-medium'

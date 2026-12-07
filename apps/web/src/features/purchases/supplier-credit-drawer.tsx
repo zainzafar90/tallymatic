@@ -81,7 +81,9 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
           }}
         />
         <Select
+          searchable
           label="Link to Supplier Bill (Optional)"
+          placeholder="Search supplier bill..."
           value={billId}
           onChange={setBillId}
           options={[

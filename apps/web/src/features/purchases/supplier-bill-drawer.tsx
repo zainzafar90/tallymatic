@@ -88,8 +88,8 @@ export function SupplierBillDrawer({ isOpen, data, onClose }: SupplierBillDrawer
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Select label="Supplier" value={supplierId} options={supplierOptions} onChange={setSupplierId} />
-        <Select label="Product" value={productId} options={productOptions} onChange={handleSelectProduct} />
+        <Select searchable label="Supplier" placeholder="Search supplier..." value={supplierId} options={supplierOptions} onChange={setSupplierId} />
+        <Select searchable label="Product" placeholder="Search SKU or product..." value={productId} options={productOptions} onChange={handleSelectProduct} />
 
         <div className="grid grid-cols-3 gap-3">
           <Input id="vi-qty" type="number" min={0.01} step="any" label="Qty" value={qty} onChange={(e) => setQty(e.target.value)} isMono required />

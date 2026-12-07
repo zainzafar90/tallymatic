@@ -122,7 +122,9 @@ export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: 
 
       <div>
         <Select
+          searchable
           label="Customer"
+          placeholder="Search customer..."
           value={customerId}
           onChange={setCustomerId}
           options={data.customers.map((c) => ({
@@ -150,7 +152,9 @@ export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: 
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1">
                 <Select
+                  searchable
                   label={idx === 0 ? 'Product' : undefined}
+                  placeholder="Search SKU or product..."
                   value={line.productId}
                   onChange={(pid) => {
                     const p = prodById.get(pid);

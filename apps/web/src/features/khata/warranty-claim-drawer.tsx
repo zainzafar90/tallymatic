@@ -125,7 +125,9 @@ export function WarrantyClaimDrawer({
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
+          searchable
           label="Invoice & Item"
+          placeholder="Search invoice or item..."
           value={`${targetInvoice.id}::${targetLine.id}`}
           options={itemOptions}
           onChange={handleTargetChange}

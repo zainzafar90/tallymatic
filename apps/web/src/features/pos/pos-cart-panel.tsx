@@ -64,7 +64,9 @@ export function PosCartPanel({
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Select
+          searchable
           label="Customer"
+          placeholder="Search customer..."
           value={customerId}
           onChange={onCustomerChange}
           options={[{ value: '', label: 'Walk-In Customer' }, ...customers.map((c) => ({ value: c.id, label: c.businessName }))]}

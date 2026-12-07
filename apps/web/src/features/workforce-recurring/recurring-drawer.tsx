@@ -83,10 +83,10 @@ export function RecurringDrawer({ isOpen, data, onClose }: { isOpen: boolean; da
 
         {templateType === 'SI' ? (
           <>
-            <Select label="Customer" value={activeCustomerId} onChange={setCustomerId} options={customers.map((c) => ({ value: c.id, label: c.businessName }))} />
+            <Select searchable label="Customer" placeholder="Search customer..." value={activeCustomerId} onChange={setCustomerId} options={customers.map((c) => ({ value: c.id, label: c.businessName }))} />
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <Select label="Product / Service" value={activeProductId} onChange={setProductId} options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
+                <Select searchable label="Product / Service" placeholder="Search SKU or product..." value={activeProductId} onChange={setProductId} options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
               </div>
               <Input label="Qty" type="number" min="0.01" step="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
             </div>
@@ -103,7 +103,9 @@ export function RecurringDrawer({ isOpen, data, onClose }: { isOpen: boolean; da
               />
             </div>
             <Select
+              searchable
               label={templateType === 'ER' ? 'Income / Offset Account' : 'Expense / Offset Account'}
+              placeholder="Search account..."
               value={offsetCode}
               onChange={setOffsetCode}
               options={data.expenseAccounts.map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` }))}

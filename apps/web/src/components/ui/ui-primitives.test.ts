@@ -36,6 +36,21 @@ describe('Shared design system primitives', () => {
 
     expect(narrowed.totalMatches).toBe(1);
     expect(narrowed.visible[0]?.value).toBe('p-2499');
+
+    const pinned = filterComboboxOptions(options, '', 80, 'p-2499');
+
+    expect(pinned.visible[0]?.value).toBe('p-2499');
+
+    const ranked = filterComboboxOptions(
+      [
+        { value: 'sub', label: 'Cable for PNL-IP13' },
+        { value: 'prefix', label: 'PNL-IP13-OLED · iPhone 13 Panel' },
+      ],
+      'pnl-ip13',
+      80
+    );
+
+    expect(ranked.visible[0]?.value).toBe('prefix');
   });
 
   it('parses and formats ISO dates without timezone drift and rejects invalid dates', () => {

@@ -145,9 +145,9 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
               onChange={(v) => setDirection(v as 'PDCR' | 'PDCP')}
             />
             {direction === 'PDCR' ? (
-              <Select label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} />
+              <Select searchable label="Customer" placeholder="Search customer..." value={customerId} options={customerOptions} onChange={setCustomerId} />
             ) : (
-              <Select label="Supplier" value={supplierId} options={supplierOptions} onChange={setSupplierId} />
+              <Select searchable label="Supplier" placeholder="Search supplier..." value={supplierId} options={supplierOptions} onChange={setSupplierId} />
             )}
             <div className="grid grid-cols-2 gap-3">
               <Input id="pdc-no" label="Cheque Number" value={chequeNumber} onChange={(e) => setChequeNumber(e.target.value)} isMono required />
@@ -176,7 +176,9 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
               onChange={setFromCode}
             />
             <Select
+              searchable
               label={mode === 'receipt' ? 'Income Category' : 'Expense Category'}
+              placeholder="Search account..."
               value={offsetCode}
               options={offsetOptions}
               onChange={setOffsetCode}
@@ -186,8 +188,8 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
 
         {mode === 'contra' && (
           <>
-            <Select label="Customer (Reduce Receivable)" value={customerId} options={customerOptions} onChange={setCustomerId} />
-            <Select label="Supplier (Reduce Payable)" value={supplierId} options={supplierOptions} onChange={setSupplierId} />
+            <Select searchable label="Customer (Reduce Receivable)" placeholder="Search customer..." value={customerId} options={customerOptions} onChange={setCustomerId} />
+            <Select searchable label="Supplier (Reduce Payable)" placeholder="Search supplier..." value={supplierId} options={supplierOptions} onChange={setSupplierId} />
           </>
         )}
 

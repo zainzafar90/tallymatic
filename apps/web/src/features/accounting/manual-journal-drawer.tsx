@@ -101,7 +101,9 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
             <div key={idx} className="grid grid-cols-12 items-end gap-2">
               <div className="col-span-6">
                 <Select
+                  searchable
                   label={idx === 0 ? 'Account' : undefined}
+                  placeholder="Search account code or name..."
                   value={line.accountCode}
                   options={accountOptions}
                   onChange={(v) => updateLine(idx, { accountCode: v })}

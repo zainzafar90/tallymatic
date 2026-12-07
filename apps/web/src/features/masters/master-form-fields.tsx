@@ -112,12 +112,12 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
             <Input id="prod-hs" label="HS / Tariff Code (Optional)" value={form.hsCode} onChange={(e) => onChange('hsCode', e.target.value)} isMono />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Select label="Category" value={form.categoryId} options={categoryOptions} onChange={(v) => onChange('categoryId', v)} />
+            <Select searchable label="Category" placeholder="Search category..." value={form.categoryId} options={categoryOptions} onChange={(v) => onChange('categoryId', v)} />
             <Input id="prod-low-stock" type="number" min={0} label="Low Stock Alert Qty" value={form.lowStockThreshold} onChange={(e) => onChange('lowStockThreshold', e.target.value)} isMono />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Select label="Business Division" value={form.unitId} options={unitOptions} onChange={(v) => onChange('unitId', v)} />
-            <Select label="Preferred Supplier" value={form.preferredSupplierId} options={supplierOptions} onChange={(v) => onChange('preferredSupplierId', v)} />
+            <Select searchable label="Preferred Supplier" placeholder="Search supplier..." value={form.preferredSupplierId} options={supplierOptions} onChange={(v) => onChange('preferredSupplierId', v)} />
           </div>
           <Select label="Warranty Rule" value={form.capPolicy} options={CAP_POLICY_OPTIONS} onChange={(v) => onChange('capPolicy', v as WarrantyCapPolicy)} />
           <div className="grid grid-cols-2 gap-3">

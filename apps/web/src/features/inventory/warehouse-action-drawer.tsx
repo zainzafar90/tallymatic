@@ -106,7 +106,9 @@ export function WarehouseActionDrawer({ kind, data, onClose }: WarehouseActionDr
               options={data.warehouses.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` }))}
             />
             <Select
+              searchable
               label="Product"
+              placeholder="Search SKU or product..."
               value={productId}
               onChange={setProductId}
               options={data.products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}

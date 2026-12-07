@@ -174,7 +174,9 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
           }}
         />
         <Select
+          searchable
           label="Linked Purchase Order"
+          placeholder="Search PO..."
           value={sourcePoId}
           options={[{ value: '', label: 'None (Direct Bill)' }, ...openPos.map((po) => ({ value: po.id, label: `${po.poNumber} · ${formatCurrency(po.total, t.currencyPrefix)}` }))]}
           onChange={handleSelectPo}

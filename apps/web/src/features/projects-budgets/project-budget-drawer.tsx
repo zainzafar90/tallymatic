@@ -77,7 +77,9 @@ export function ProjectBudgetDrawer({
               <Input label="End Date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
             </div>
             <Select
+              searchable
               label="Income or Expense Account"
+              placeholder="Search account..."
               value={accountCode}
               onChange={setAccountCode}
               options={data.pnlAccounts.map((a) => ({ value: a.code, label: `${a.code} — ${a.name} (${a.category})` }))}

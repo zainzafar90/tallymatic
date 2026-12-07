@@ -139,8 +139,10 @@ export function TranchePaymentDrawer({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Select
+          searchable
           id="tranche-invoice"
           label="Target Invoice"
+          placeholder="Search invoice..."
           value={invoiceId}
           options={invoiceOptions}
           onChange={handleInvoiceChange}

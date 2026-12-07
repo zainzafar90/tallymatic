@@ -63,7 +63,9 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         <Select
+          searchable
           label="Foreign Currency"
+          placeholder="Search currency (USD, AED, SAR...)"
           value={currencyCode}
           onChange={setCurrencyCode}
           options={data.currencies
@@ -74,7 +76,9 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
         {kind === 'revalue' && (
           <>
             <Select
+              searchable
               label="Foreign Currency Account"
+              placeholder="Search monetary account..."
               value={accountCode}
               onChange={setAccountCode}
               options={data.monetaryAccounts.map((a) => ({

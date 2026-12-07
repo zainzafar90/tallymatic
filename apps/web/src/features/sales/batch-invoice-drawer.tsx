@@ -103,7 +103,9 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
             <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-zinc-950/10 bg-zinc-50/70 p-2.5 sm:grid-cols-12 dark:border-white/10 dark:bg-white/[3%]">
               <div className="sm:col-span-4">
                 <Select
+                  searchable
                   label={idx === 0 ? 'Customer' : undefined}
+                  placeholder="Search customer..."
                   value={row.customerId}
                   onChange={(val) => updateRow(idx, { customerId: val })}
                   options={data.customers.map((c) => ({ value: c.id, label: c.name }))}
@@ -111,7 +113,9 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
               </div>
               <div className="sm:col-span-4">
                 <Select
+                  searchable
                   label={idx === 0 ? 'Product' : undefined}
+                  placeholder="Search SKU or product..."
                   value={row.productId}
                   onChange={(val) => updateRow(idx, { productId: val })}
                   options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}

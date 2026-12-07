@@ -79,8 +79,8 @@ export function BomAssemblyDrawer({
               <Input label="BOM Code" value={code} onChange={(e) => setCode(e.target.value)} required />
               <Input label="Recipe Name" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
-            <Select label="Finished Good" value={finishedProductId} onChange={setFinishedProductId} options={productOptions} />
-            <Select label="Component SKU" value={componentProductId} onChange={setComponentProductId} options={productOptions} />
+            <Select searchable label="Finished Good" placeholder="Search finished good..." value={finishedProductId} onChange={setFinishedProductId} options={productOptions} />
+            <Select searchable label="Component SKU" placeholder="Search component SKU..." value={componentProductId} onChange={setComponentProductId} options={productOptions} />
             <div className="grid grid-cols-3 gap-3">
               <Input label="Qty / Batch" type="number" step="0.01" value={qtyPerBatch} onChange={(e) => setQtyPerBatch(e.target.value)} required />
               <Input label="Labor (PKR)" isMono value={laborMajor} onChange={(e) => setLaborMajor(e.target.value)} required />
@@ -90,7 +90,9 @@ export function BomAssemblyDrawer({
         ) : (
           <>
             <Select
+              searchable
               label="BOM Recipe"
+              placeholder="Search recipe..."
               value={bomId || data.boms[0]?.id || ''}
               onChange={setBomId}
               options={data.boms.map((b) => ({ value: b.id, label: `${b.code} — ${b.finishedProductName}` }))}

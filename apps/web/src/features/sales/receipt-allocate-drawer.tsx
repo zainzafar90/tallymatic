@@ -155,7 +155,9 @@ export function CreditOffsetDrawer({
         ) : (
           <>
             <Select
+              searchable
               label="Target Open Invoice"
+              placeholder="Search invoice..."
               value={activeInvoiceId}
               onChange={setTargetInvoiceId}
               options={openInvoices.map((inv) => ({

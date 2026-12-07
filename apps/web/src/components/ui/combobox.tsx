@@ -6,7 +6,7 @@ import {
   ComboboxOption as HeadlessComboboxOption,
   ComboboxOptions,
 } from '@headlessui/react';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import { cn } from './cn';
 import { filterComboboxOptions, type ComboboxOption } from './combobox-filter';
 
@@ -20,6 +20,7 @@ export interface ComboboxProps {
   options: ComboboxOption[];
   placeholder?: string;
   compact?: boolean;
+  disabled?: boolean;
   className?: string;
   onChange: (value: string) => void;
 }
@@ -34,6 +35,7 @@ export function Combobox({
   options,
   placeholder = 'Type to search...',
   compact = false,
+  disabled = false,
   className,
   onChange,
 }: ComboboxProps) {
@@ -42,15 +44,18 @@ export function Combobox({
   const [query, setQuery] = useState('');
   const selected = useMemo(() => options.find((opt) => opt.value === value) ?? null, [options, value]);
   const { visible, totalMatches } = useMemo(
-    () => filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS),
-    [options, query]
+    () => filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS, value),
+    [options, query, value]
   );
 
-  const inputPad = compact ? 'h-8 py-1 ps-2.5 pe-8 text-xs' : 'py-2.5 ps-3.5 pe-9 text-base/6 sm:py-1.5 sm:ps-3 sm:text-sm/6';
+  const inputPad = compact
+    ? 'h-8 py-1 ps-7 pe-7 text-xs font-medium'
+    : 'py-2.5 ps-9 pe-9 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/6';
 
   const control = (
     <HeadlessCombobox
       immediate
+      disabled={disabled}
       value={value}
       onChange={(next) => {
         if (next !== null) {
@@ -61,13 +66,19 @@ export function Combobox({
     >
       {({ open }) => (
         <div className={cn('relative', className)}>
+          <Search
+            className={cn(
+              'pointer-events-none absolute top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500',
+              compact ? 'start-2 size-3.5' : 'start-2.5 size-4 sm:size-3.5'
+            )}
+          />
           <ComboboxInput
             id={inputId}
             aria-label={ariaLabel ?? label ?? placeholder}
             displayValue={() => (selected ? selected.label : '')}
             onFocus={(e) => e.currentTarget.select()}
             onKeyDown={(e) => {
-              /* Prevent accidental enclosing form submit when pressing Enter on a closed combobox */
+              /* Prevent accidental enclosing form submit on Enter */
               if (e.key === 'Enter' && !open) {
                 e.preventDefault();
               }
@@ -75,34 +86,46 @@ export function Combobox({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
             className={cn(
-              'w-full rounded-lg border border-zinc-950/10 bg-white text-zinc-950 shadow-2xs transition-colors placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-white dark:hover:border-white/20',
+              'w-full rounded-lg border border-zinc-950/10 bg-white text-zinc-950 shadow-2xs transition-colors placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20',
               inputPad
             )}
           />
           <ComboboxButton
             aria-label="Toggle options"
-            className="absolute inset-y-0 end-0 flex cursor-pointer items-center pe-2.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+            className={cn(
+              'group absolute inset-y-0 end-0 flex cursor-pointer items-center text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300',
+              compact ? 'pe-2' : 'pe-2.5'
+            )}
           >
-            <ChevronsUpDown className="size-4" />
+            <ChevronDown
+              className={cn(
+                'transition-transform duration-150',
+                open && 'rotate-180',
+                compact ? 'size-3.5' : 'size-4'
+              )}
+            />
           </ComboboxButton>
 
           <ComboboxOptions
+            transition
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-            className="z-[60] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-zinc-950/10 backdrop-blur-xl empty:invisible focus:outline-none dark:bg-zinc-800/95 dark:ring-white/10"
+            className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out empty:invisible focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
           >
             {visible.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">No matches found.</div>
+              <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">
+                No matches for &ldquo;{query.trim()}&rdquo;
+              </div>
             ) : (
               visible.map((opt) => (
                 <HeadlessComboboxOption
                   key={opt.value}
                   value={opt.value}
-                  className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-950 transition-colors data-focus:bg-zinc-950 data-focus:text-white sm:text-sm/6 dark:text-white dark:data-focus:bg-white dark:data-focus:text-zinc-950"
+                  className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-900 transition-colors data-focus:bg-zinc-100 data-focus:text-zinc-950 sm:text-sm/5 dark:text-zinc-100 dark:data-focus:bg-white/10 dark:data-focus:text-white"
                 >
-                  <Check className="size-3.5 shrink-0 opacity-0 group-data-selected/opt:opacity-100" />
+                  <Check className="size-3.5 shrink-0 text-emerald-600 opacity-0 group-data-selected/opt:opacity-100 dark:text-emerald-400" />
                   <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
                   {opt.description && (
-                    <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 group-data-focus/opt:text-zinc-300 dark:text-zinc-400 dark:group-data-focus/opt:text-zinc-600">
+                    <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">
                       {opt.description}
                     </span>
                   )}
@@ -111,7 +134,7 @@ export function Combobox({
             )}
             {totalMatches > MAX_VISIBLE_OPTIONS && (
               <div className="border-t border-zinc-950/10 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
-                Showing {MAX_VISIBLE_OPTIONS} of {totalMatches} — keep typing to narrow
+                Showing {MAX_VISIBLE_OPTIONS} of {totalMatches.toLocaleString()} — type to narrow
               </div>
             )}
           </ComboboxOptions>

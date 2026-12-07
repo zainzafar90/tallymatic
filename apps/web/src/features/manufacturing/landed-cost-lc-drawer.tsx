@@ -84,7 +84,9 @@ export function LandedCostLcDrawer({
               <Input label="Total Freight/Customs (PKR)" isMono value={chargesMajor} onChange={(e) => setChargesMajor(e.target.value)} required />
             </div>
             <Select
+              searchable
               label="Target Cost Layer"
+              placeholder="Search product or lot..."
               value={layerId || data.eligibleCostLayers[0]?.id || ''}
               onChange={setLayerId}
               options={data.eligibleCostLayers.map((l) => ({
@@ -107,7 +109,9 @@ export function LandedCostLcDrawer({
             <div className="grid grid-cols-2 gap-3">
               <Input label="LC Number" value={lcNumber} onChange={(e) => setLcNumber(e.target.value)} required />
               <Select
+                searchable
                 label="Foreign Supplier"
+                placeholder="Search supplier..."
                 value={supplierId || data.suppliers[0]?.id || ''}
                 onChange={setSupplierId}
                 options={data.suppliers.map((s) => ({ value: s.id, label: s.name }))}

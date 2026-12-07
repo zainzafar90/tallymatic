@@ -69,7 +69,9 @@ export function SupplierBillLinesSection({
             <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg bg-zinc-50/70 p-3 md:grid-cols-12 dark:bg-white/[2%]">
               <div className="md:col-span-3">
                 <Select
+                  searchable
                   label="Product"
+                  placeholder="Search SKU or product..."
                   value={row.productId}
                   options={[{ value: '', label: 'Select stock item...' }, ...products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))]}
                   onChange={(pid) => {
@@ -108,7 +110,9 @@ export function SupplierBillLinesSection({
               <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg bg-zinc-50/70 p-3 md:grid-cols-12 dark:bg-white/[2%]">
                 <div className="md:col-span-4">
                   <Select
+                    searchable
                     label="Expense Account"
+                    placeholder="Search expense account..."
                     value={row.accountCode}
                     options={expAccounts.map((a) => ({ value: a.code, label: `${a.code} · ${a.name}` }))}
                     onChange={(accountCode) => onUpdateExp(idx, { accountCode })}

@@ -100,7 +100,9 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           <Input type="number" label="Year (Optional)" value={year} onChange={(e) => setYear(e.target.value)} placeholder="e.g. 2026" isMono />
         ) : (
           <Select
+            searchable
             label="Customer / Supplier"
+            placeholder="Search customer or supplier..."
             value={partyId}
             onChange={setPartyId}
             options={[{ value: '', label: 'All Parties' }, ...parties]}
