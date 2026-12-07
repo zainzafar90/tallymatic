@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filterComboboxOptions } from './combobox-filter';
+import { buildYearOptions, parseIsoDate, toIsoDate } from './date-picker-utils';
 import { describeMoneyDisplay } from './money';
 import { resolveStatusBadge } from './status-badge';
 
@@ -35,5 +36,15 @@ describe('Shared design system primitives', () => {
 
     expect(narrowed.totalMatches).toBe(1);
     expect(narrowed.visible[0]?.value).toBe('p-2499');
+  });
+
+  it('parses and formats ISO dates without timezone drift and rejects invalid dates', () => {
+    const parsed = parseIsoDate('2026-12-07');
+
+    expect(parsed).toBeDefined();
+    expect(parsed ? toIsoDate(parsed) : '').toBe('2026-12-07');
+    expect(parseIsoDate('2026-02-31')).toBeUndefined();
+    expect(parseIsoDate('')).toBeUndefined();
+    expect(buildYearOptions(2026).some((opt) => opt.value === '2026')).toBe(true);
   });
 });

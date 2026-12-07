@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
+import { Select } from '../../components/ui/select';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
@@ -143,16 +144,14 @@ export function PosPage({ data }: PosPageProps) {
         subtitle="Fast counter checkout with automatic stock cost, warranty dates, and offline backup."
         badge={
           <div className="flex items-center gap-2">
-            <select
-              aria-label="Counter tax rate"
+            <Select
+              compact
+              ariaLabel="Counter tax rate"
               value={String(taxRatePct)}
-              onChange={(e) => setTaxRatePct(Number(e.target.value) || 0)}
-              className="h-7 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs font-medium dark:border-white/10 dark:bg-zinc-900"
-            >
-              <option value="0">Tax 0%</option>
-              <option value="18">Sales Tax 18%</option>
-              <option value="5">Tax 5%</option>
-            </select>
+              options={[{ value: '0', label: 'Tax 0%' }, { value: '18', label: 'Sales Tax 18%' }, { value: '5', label: 'Tax 5%' }]}
+              className="w-[138px]"
+              onChange={(next) => setTaxRatePct(Number(next) || 0)}
+            />
             <Badge color={simulateOffline ? 'amber' : 'emerald'}>
               {simulateOffline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
               {simulateOffline ? 'Offline Mode' : 'Online'}

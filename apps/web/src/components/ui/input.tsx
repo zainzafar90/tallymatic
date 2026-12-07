@@ -1,5 +1,6 @@
-import type { InputHTMLAttributes } from 'react';
+import type { ChangeEvent, InputHTMLAttributes } from 'react';
 import { cn } from './cn';
+import { DatePicker } from './date-picker';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -12,12 +13,51 @@ export function Input({
   isMono = false,
   hasLeadingIcon = false,
   id,
+  type,
+  value,
+  placeholder,
+  required,
+  disabled,
   className,
+  onChange,
   ...props
 }: InputProps) {
+  if (type === 'date') {
+    const strVal = typeof value === 'string' ? value : '';
+
+    return (
+      <DatePicker
+        id={id}
+        label={label}
+        ariaLabel={props['aria-label']}
+        value={strVal}
+        placeholder={placeholder ?? 'Pick a date'}
+        required={required}
+        disabled={disabled}
+        className={className}
+        onChange={(iso) => {
+          if (onChange) {
+            const synthetic = {
+              target: { value: iso },
+              currentTarget: { value: iso },
+            } as ChangeEvent<HTMLInputElement>;
+
+            onChange(synthetic);
+          }
+        }}
+      />
+    );
+  }
+
   const inputNode = (
     <input
       id={id}
+      type={type}
+      value={value}
+      placeholder={placeholder}
+      required={required}
+      disabled={disabled}
+      onChange={onChange}
       className={cn(
         'block w-full appearance-none rounded-lg border border-zinc-950/10 bg-white py-2.5 text-base/6 text-zinc-950 shadow-2xs placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-zinc-950 focus:outline-none sm:py-1.5 sm:text-sm/6 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-zinc-500 dark:hover:border-white/20 dark:focus:border-white/40',
         hasLeadingIcon ? 'ps-9 pe-3.5 sm:ps-9 sm:pe-3' : 'px-3.5 sm:px-3',

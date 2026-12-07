@@ -5,6 +5,7 @@ import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { DatePicker } from '../../components/ui/date-picker';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import type { BusinessUnitSummary } from '../khata/khata.types';
@@ -107,21 +108,25 @@ export function AccountingPage({ businessUnits, initialAction, actionSeq, onCons
                     Cash
                   </Button>
                 </div>
-                <input
-                  type="date"
-                  aria-label="Ledger from date"
+                <DatePicker
+                  compact
+                  ariaLabel="Ledger from date"
+                  placeholder="From date"
                   value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="h-8 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs dark:border-white/10 dark:bg-zinc-900"
+                  onChange={setFromDate}
+                  className="w-[144px]"
                 />
-                <input
-                  type="date"
-                  aria-label="Ledger to date"
+                <DatePicker
+                  compact
+                  ariaLabel="Ledger to date"
+                  placeholder="To date"
                   value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="h-8 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs dark:border-white/10 dark:bg-zinc-900"
+                  onChange={setToDate}
+                  className="w-[144px]"
                 />
                 <Select
+                  compact
+                  ariaLabel="Filter by division"
                   value={unitFilter}
                   options={[
                     { value: '', label: 'All Divisions' },

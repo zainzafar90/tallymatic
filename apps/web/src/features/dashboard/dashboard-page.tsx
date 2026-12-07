@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { QueryErrorState } from '../../components/ui/query-error-state';
+import { Select } from '../../components/ui/select';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { DashboardAgingRing } from './dashboard-aging-ring';
 import { DashboardBankStockCol } from './dashboard-bank-stock-col';
@@ -87,21 +88,17 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
               {pendingCheques} pending cheque(s)
             </button>
           )}
-          <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'}>
+          <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'} className="h-8 rounded-lg px-2.5">
             <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? 'Books Balanced' : 'Check Trial Balance'}
           </Badge>
-          <select
-            aria-label="Dashboard reporting period"
+          <Select
+            compact
+            ariaLabel="Dashboard reporting period"
             value={period}
-            onChange={(e) => setPeriodParam(e.target.value)}
-            className="h-8 cursor-pointer rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-medium text-zinc-800 outline-none hover:border-zinc-950/20 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200"
-          >
-            {PERIOD_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            options={PERIOD_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+            className="w-[176px]"
+            onChange={(next) => setPeriodParam(next)}
+          />
         </div>
       </div>
 

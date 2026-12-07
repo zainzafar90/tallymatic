@@ -3,6 +3,7 @@ import { AlertTriangle, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
+import { Select } from '../../components/ui/select';
 import type { InvoicePreviewResponse } from './sales-preview.api';
 import type { SalesRegisterProduct } from './sales-register.api';
 
@@ -142,34 +143,30 @@ export function NewInvoiceLinesCard({
                   </td>
                   {showAdvancedCols && (
                     <td className="px-2 py-2">
-                      <select
+                      <Select
+                        compact
+                        ariaLabel={`Batch or lot line ${idx + 1}`}
                         value={line.lotId}
-                        onChange={(e) => onUpdateLine(idx, { lotId: e.target.value })}
-                        className="h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-xs dark:border-white/10 dark:bg-zinc-950"
-                      >
-                        <option value="">Auto FIFO</option>
-                        {lots.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.lotCode} ({l.qtyRemaining})
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: 'Auto FIFO' },
+                          ...lots.map((l) => ({ value: l.id, label: l.lotCode, description: `Q: ${l.qtyRemaining}` })),
+                        ]}
+                        onChange={(lotId) => onUpdateLine(idx, { lotId })}
+                      />
                     </td>
                   )}
                   {showAdvancedCols && (
                     <td className="px-2 py-2">
-                      <select
+                      <Select
+                        compact
+                        ariaLabel={`Division line ${idx + 1}`}
                         value={line.businessUnitId}
-                        onChange={(e) => onUpdateLine(idx, { businessUnitId: e.target.value })}
-                        className="h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-xs dark:border-white/10 dark:bg-zinc-950"
-                      >
-                        <option value="">Default</option>
-                        {businessUnits.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: 'Default' },
+                          ...businessUnits.map((u) => ({ value: u.id, label: u.name })),
+                        ]}
+                        onChange={(businessUnitId) => onUpdateLine(idx, { businessUnitId })}
+                      />
                     </td>
                   )}
                   <td className="px-2 py-2">
