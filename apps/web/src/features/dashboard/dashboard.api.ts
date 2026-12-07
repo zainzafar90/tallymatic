@@ -1,6 +1,6 @@
 import { requestJson } from '../../app/http-client';
 
-export type DashboardPeriod = 'week' | 'month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
+export type DashboardPeriod = 'week' | 'last_week' | 'month' | 'last_month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
 
 export interface AgingSummary {
   current: number;

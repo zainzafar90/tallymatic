@@ -52,7 +52,9 @@ export const batchCreateInvoicesSchema = z.object({
   invoices: z.array(createCombinedInvoiceSchema).min(1).max(25),
 });
 
-export const dashboardPeriodSchema = z.enum(['week', 'month', 'q1', 'q2', 'q3', 'q4', 'fy', 'all']).default('fy');
+export const dashboardPeriodSchema = z
+  .enum(['week', 'last_week', 'month', 'last_month', 'q1', 'q2', 'q3', 'q4', 'fy', 'all'])
+  .default('fy');
 
 export type SmartModulesInput = z.infer<typeof smartModulesSchema>;
 export type SmartPreferencesInput = z.infer<typeof smartPreferencesSchema>;

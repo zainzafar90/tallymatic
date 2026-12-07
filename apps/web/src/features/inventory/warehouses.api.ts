@@ -54,8 +54,22 @@ export interface WarehousesOverviewDto {
   }>;
 }
 
+export interface StockAdjustmentRowDto {
+  id: string;
+  voucherNo: string;
+  direction: 'in' | 'out';
+  date: string;
+  productName: string;
+  reference: string;
+  value: number;
+}
+
 export function fetchWarehousesOverview(): Promise<WarehousesOverviewDto> {
   return requestJson<WarehousesOverviewDto>('/api/inventory/warehouses-overview');
+}
+
+export function fetchStockAdjustments(): Promise<{ adjustments: StockAdjustmentRowDto[] }> {
+  return requestJson<{ adjustments: StockAdjustmentRowDto[] }>('/api/inventory/adjustments');
 }
 
 export function postWarehouse(payload: Record<string, unknown>) {

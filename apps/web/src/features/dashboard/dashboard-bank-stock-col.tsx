@@ -40,12 +40,17 @@ export function DashboardBankStockCol({
         </div>
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
           {bankBalances.map((b) => (
-            <div key={b.code} className="flex items-center justify-between py-2 text-xs">
+            <button
+              key={b.code}
+              type="button"
+              onClick={() => onNavigate('banking')}
+              className="flex w-full cursor-pointer items-center justify-between rounded px-1 py-2 text-xs hover:bg-zinc-50 dark:hover:bg-white/5"
+            >
               <span className="truncate text-zinc-700 dark:text-zinc-300">{b.name}</span>
               <span className={`font-mono-num font-semibold ${b.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-950 dark:text-white'}`}>
                 {formatCurrency(b.balance, currencyPrefix)}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </div>

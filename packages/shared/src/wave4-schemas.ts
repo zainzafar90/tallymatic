@@ -15,7 +15,7 @@ export const runReportSchema = z.object({
 });
 
 export const exportReportSchema = runReportSchema.extend({
-  format: z.enum(['xlsx', 'csv']).default('xlsx'),
+  format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx'),
 });
 
 export const salesPipelineLineSchema = z.object({

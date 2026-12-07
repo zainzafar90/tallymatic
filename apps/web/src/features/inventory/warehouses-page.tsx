@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRightLeft, Boxes, Copy, PackagePlus, SlidersHorizontal, Warehouse } from 'lucide-react';
+import { ArrowRightLeft, Boxes, PackagePlus, Printer, SlidersHorizontal, Warehouse } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -11,9 +11,11 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
+import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { InventoryExtrasPanels } from './inventory-extras-panels';
 import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-adjustment-drawer';
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
-import { useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
+import { useStockAdjustments, useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
 
 export interface WarehousesPageProps {
   initialAction?: NavActionValue;
@@ -24,8 +26,10 @@ export interface WarehousesPageProps {
 export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: WarehousesPageProps) {
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
   const [extraKind, setExtraKind] = useState<InventoryExtraDrawerKind | null>(null);
+  const [labelsPdfOpen, setLabelsPdfOpen] = useState(false);
   const { t } = useLocale();
   const query = useWarehousesOverview();
+  const adjQuery = useStockAdjustments();
   const { updateWarehouse } = useWarehouseMutations();
 
   useEffect(() => {
@@ -36,17 +40,11 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading warehouses &amp; multi-UOM...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading warehouses and stock locations...</div>;
   }
 
   if (query.isError || !query.data) {
-    return (
-      <QueryErrorState
-        title="Failed to load multi-warehouse overview"
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      />
-    );
+    return <QueryErrorState title="Failed to load warehouses" error={query.error} onRetry={() => void query.refetch()} />;
   }
 
   const data = query.data;
@@ -71,32 +69,21 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
     }
   }
 
-  async function handleCopyLabels() {
-    const lines = data.labels.map((l) => `${l.productCode}\t${l.lotCode}\t${l.qrPayload}`).join('\n');
-
-    try {
-      await navigator.clipboard.writeText(lines);
-      toast.success(`Copied ${data.labels.length} shelf label payload(s)`);
-    } catch {
-      toast.error('Clipboard access unavailable');
-    }
-  }
-
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Multi-Warehouse, Adjustments & UOM"
-        subtitle="FIFO & Dual-Clock warranty-preserving transfers, stock adjustments (ADI/ADO), and pack conversions"
+        title="Warehouses, Stock Adjustments & Pack Sizes"
+        subtitle="Manage locations, stock transfers, stock count adjustments, pack conversions, and printable barcode labels."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setExtraKind('adjustment')}>
               <SlidersHorizontal className="size-4" /> Stock Adjustment
             </Button>
             <Button size="sm" variant="outline" onClick={() => setExtraKind('product_uom')}>
-              <Boxes className="size-4" /> Product Pack
+              <Boxes className="size-4" /> Pack Size
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerKind('uom')}>
-              <PackagePlus className="size-4" /> Add UOM
+              <PackagePlus className="size-4" /> Add Unit
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerKind('warehouse')}>
               <Warehouse className="size-4" /> New Warehouse
@@ -110,10 +97,7 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {data.warehouses.map((wh) => (
-          <div
-            key={wh.id}
-            className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60"
-          >
+          <div key={wh.id} className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-xs font-semibold text-zinc-500">{wh.code}</span>
               <div className="flex items-center gap-1">
@@ -151,13 +135,13 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
                 <th className="px-4 py-2.5 text-start">Date</th>
                 <th className="px-4 py-2.5 text-start">Product</th>
                 <th className="px-4 py-2.5 text-start">Route</th>
-                <th className="px-4 py-2.5 text-end">Base Qty</th>
-                <th className="px-4 py-2.5 text-end">FIFO Value</th>
+                <th className="px-4 py-2.5 text-end">Quantity</th>
+                <th className="px-4 py-2.5 text-end">Stock Value</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {data.transfers.length === 0 ? (
-                <tr><td colSpan={6} className="px-4 py-5 text-center text-zinc-500">No inter-warehouse transfers yet.</td></tr>
+                <tr><td colSpan={6} className="px-4 py-5 text-center text-zinc-500">No warehouse transfers recorded yet.</td></tr>
               ) : (
                 data.transfers.map((tr) => (
                   <tr key={tr.id}>
@@ -175,13 +159,15 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
         </TableContainer>
       </div>
 
+      <InventoryExtrasPanels adjustments={adjQuery.data?.adjustments ?? []} productUoms={data.productUoms} currencyPrefix={t.currencyPrefix} />
+
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
-            Shelf Barcode &amp; QR Warranty Labels ({data.labels.length})
+            Shelf Barcode &amp; Warranty Labels ({data.labels.length})
           </h3>
-          <Button size="xs" variant="outline" onClick={() => void handleCopyLabels()} disabled={data.labels.length === 0}>
-            <Copy className="size-3.5" /> Copy QR Payloads
+          <Button size="xs" variant="outline" onClick={() => setLabelsPdfOpen(true)} disabled={data.labels.length === 0}>
+            <Printer className="size-3.5" /> Print Labels (PDF)
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -192,8 +178,7 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(lbl.salePrice, t.currencyPrefix)}</span>
               </div>
               <p className="mt-1 truncate font-sans text-xs font-medium text-zinc-800 dark:text-zinc-200">{lbl.productName}</p>
-              <p className="mt-1 text-[11px] text-zinc-500">Lot: {lbl.lotCode} · {lbl.warehouseName} ({lbl.qtyRemaining})</p>
-              <p className="mt-1 rounded bg-zinc-950/5 px-2 py-1 text-[10px] tracking-wider text-zinc-700 dark:bg-white/10 dark:text-zinc-300">{lbl.qrPayload}</p>
+              <p className="mt-1 text-[11px] text-zinc-500">Batch: {lbl.lotCode} · {lbl.warehouseName} ({lbl.qtyRemaining} units)</p>
             </div>
           ))}
         </div>
@@ -201,6 +186,14 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
 
       <WarehouseActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
       {extraKind && <StockAdjustmentDrawer key={extraKind} kind={extraKind} data={data} onClose={() => setExtraKind(null)} />}
+      <VoucherPdfModal
+        isOpen={labelsPdfOpen}
+        title="Printable Shelf & Warranty Labels"
+        basePdfUrl="/api/inventory/labels/pdf"
+        filename="shelf-labels"
+        supportsThermal={false}
+        onClose={() => setLabelsPdfOpen(false)}
+      />
     </div>
   );
 }

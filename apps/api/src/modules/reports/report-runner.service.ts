@@ -13,6 +13,7 @@ import { runTaxAndWhtEngine } from './engines-tax-wht.js';
 import { runTreasuryAndBudgetEngine } from './engines-treasury.js';
 import { buildStrictXlsxBuffer, serializeSafeCsv } from './ooxml-xlsx.js';
 import { isReportEngineEntitled, resolveOrgEntitlementsTx } from './report-entitlements.js';
+import { renderReportPdfBuffer } from './report-pdf.renderer.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 const ENGINE_BY_ID = new Map(REPORT_ENGINES.map((e) => [e.id, e]));
@@ -158,6 +159,16 @@ export async function exportReportFile(
       filename: `${safeBase}.csv`,
       contentType: 'text/csv; charset=utf-8',
       body: Buffer.from(csv, 'utf8'),
+    };
+  }
+
+  if (input.format === 'pdf') {
+    const pdf = await renderReportPdfBuffer(result);
+
+    return {
+      filename: `${safeBase}.pdf`,
+      contentType: 'application/pdf',
+      body: pdf,
     };
   }
 

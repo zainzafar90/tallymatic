@@ -16,10 +16,19 @@ export interface StockAdjustmentDrawerProps {
   onClose: () => void;
 }
 
+const OFFSET_ACCOUNTS = [
+  { value: '', label: 'Default Stock Adjustment Account' },
+  { value: '310201', label: 'Opening Equity / Reserves (310201)' },
+  { value: '710101', label: 'Shop Expense / Shrinkage (710101)' },
+];
+
 export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDrawerProps) {
+  const defaultWh = data.warehouses.find((w) => w.isDefault) ?? data.warehouses[0];
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [date, setDate] = useState(data.today);
   const [productId, setProductId] = useState(data.products[0]?.id ?? '');
+  const [warehouseId, setWarehouseId] = useState(defaultWh?.id ?? '');
+  const [offsetAccountCode, setOffsetAccountCode] = useState('');
   const [qty, setQty] = useState('1');
   const [unitCost, setUnitCost] = useState('0');
   const [lotCode, setLotCode] = useState('');
@@ -30,11 +39,13 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
   const [packPrice, setPackPrice] = useState('');
 
   const { adjustStock, upsertProductUom } = useWarehouseMutations();
-
   const productOptions = useMemo(
     () => data.products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` })),
     [data.products]
   );
+  const warehouseOptions = data.warehouses
+    .filter((w) => w.status === 'active')
+    .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -45,6 +56,8 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
           direction,
           date,
           productId,
+          warehouseId: warehouseId || undefined,
+          offsetAccountCode: offsetAccountCode || undefined,
           qty: Number(qty),
           unitCostMajor: direction === 'in' ? unitCost : undefined,
           lotCode: lotCode.trim() || undefined,
@@ -56,13 +69,9 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
       } else if (kind === 'product_uom') {
         await upsertProductUom.mutateAsync({
           productId,
-          payload: {
-            uomId,
-            conversionFactor: Number(factor),
-            salePriceMajor: packPrice.trim() || undefined,
-          },
+          payload: { uomId, conversionFactor: Number(factor), salePriceMajor: packPrice.trim() || undefined },
         });
-        toast.success('Saved product pack / UOM conversion');
+        toast.success('Saved product pack size');
       }
 
       onClose();
@@ -75,25 +84,29 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
     <SheetDialog
       isOpen={kind !== null}
       onClose={onClose}
-      title={kind === 'adjustment' ? 'Stock Adjustment (In / Out)' : 'Link Product UOM Pack'}
-      subtitle={kind === 'adjustment' ? 'Posts FIFO inventory layer & GL adjustment journal' : 'Configure carton/box conversion factor for a product'}
+      title={kind === 'adjustment' ? 'Stock Adjustment (In / Out)' : 'Configure Product Pack Size'}
+      subtitle={kind === 'adjustment' ? 'Add opening stock or write off damaged items with automatic ledger balancing.' : 'Set box or carton pack conversion factor for a product.'}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-        <Combobox label="Product" value={productId} onChange={setProductId} options={productOptions} placeholder="Search SKU or name..." />
+        <Combobox label="Product" value={productId} onChange={setProductId} options={productOptions} placeholder="Search product code or name..." />
 
         {kind === 'adjustment' && (
           <>
             <div className="grid grid-cols-2 gap-3">
               <Select
-                label="Direction"
+                label="Adjustment Type"
                 value={direction}
                 onChange={(v) => setDirection(v as 'in' | 'out')}
                 options={[
-                  { value: 'in', label: 'Stock In (ADI / Opening)' },
-                  { value: 'out', label: 'Stock Out (ADO / Write-Off)' },
+                  { value: 'in', label: 'Stock In (Opening / Found)' },
+                  { value: 'out', label: 'Stock Out (Damaged / Shrinkage)' },
                 ]}
               />
               <Input label="Date" type="date" isMono value={date} onChange={(e) => setDate(e.target.value)} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Select label="Warehouse" value={warehouseId} onChange={setWarehouseId} options={warehouseOptions} />
+              <Select label="Offset Account" value={offsetAccountCode} onChange={setOffsetAccountCode} options={OFFSET_ACCOUNTS} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Quantity" type="number" step="0.01" min="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
@@ -103,7 +116,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
             </div>
             {direction === 'in' && (
               <div className="grid grid-cols-2 gap-3">
-                <Input label="Lot Code (optional)" value={lotCode} onChange={(e) => setLotCode(e.target.value)} placeholder="OS-LOT-01" />
+                <Input label="Batch / Lot Code (Optional)" value={lotCode} onChange={(e) => setLotCode(e.target.value)} placeholder="OS-LOT-01" />
                 <Input label="Supplier Warranty (days)" type="number" min={0} isMono value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value)} />
               </div>
             )}
@@ -113,15 +126,10 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
 
         {kind === 'product_uom' && (
           <>
-            <Select
-              label="Unit of Measure"
-              value={uomId}
-              onChange={setUomId}
-              options={data.uoms.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
-            />
+            <Select label="Unit of Measure" value={uomId} onChange={setUomId} options={data.uoms.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))} />
             <div className="grid grid-cols-2 gap-3">
               <Input label="Units per Pack" type="number" min="0.01" step="0.01" isMono value={factor} onChange={(e) => setFactor(e.target.value)} required />
-              <Input label="Pack Sale Price (optional)" isMono value={packPrice} onChange={(e) => setPackPrice(e.target.value)} placeholder="e.g. 12000" />
+              <Input label="Pack Sale Price (Optional)" isMono value={packPrice} onChange={(e) => setPackPrice(e.target.value)} placeholder="e.g. 12000" />
             </div>
           </>
         )}

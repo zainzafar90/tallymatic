@@ -10,7 +10,7 @@ export interface DashboardCashflowChartProps {
   onChangeMonths: (months: number) => void;
 }
 
-const MONTH_CHOICES = [3, 6, 12] as const;
+const MONTH_CHOICES = [3, 6, 12, 18, 24] as const;
 
 function formatCompactAxis(val: number): string {
   if (val <= 0) {

@@ -1,12 +1,14 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import {
   accounts,
+  businessUnits,
   journalEntries,
   journalLines,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 
 export async function listJournalEntriesAndAccounts(db: TallymaticDb, organizationId: string) {
@@ -51,6 +53,65 @@ export async function listJournalEntriesAndAccounts(db: TallymaticDb, organizati
           reversalOfEntryId: entry.reversalOfEntryId,
           totalDebit: minorToNumber(debitByEntry.get(entry.id) ?? 0n),
         })),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
+}
+
+export async function getJournalEntryDetail(db: TallymaticDb, organizationId: string, journalId: string) {
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const [entry] = await tx
+        .select()
+        .from(journalEntries)
+        .where(and(eq(journalEntries.id, journalId), eq(journalEntries.organizationId, organizationId)))
+        .limit(1);
+
+      if (!entry) {
+        throw new NotFoundError('Journal entry not found');
+      }
+
+      const [lines, acctRows, unitRows] = await Promise.all([
+        tx
+          .select()
+          .from(journalLines)
+          .where(and(eq(journalLines.journalEntryId, entry.id), eq(journalLines.organizationId, organizationId)))
+          .orderBy(asc(journalLines.lineNo)),
+        tx.select({ id: accounts.id, code: accounts.code, name: accounts.name }).from(accounts).where(eq(accounts.organizationId, organizationId)),
+        tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
+      ]);
+      const acctById = new Map(acctRows.map((a) => [a.id, a]));
+      const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
+
+      return {
+        entry: {
+          id: entry.id,
+          voucherType: entry.voucherType,
+          voucherNo: entry.voucherNo,
+          entryDate: entry.entryDate,
+          reference: entry.reference ?? '',
+          memo: entry.memo ?? '',
+          status: entry.status,
+          reversalOfEntryId: entry.reversalOfEntryId,
+          reversedByEntryId: entry.reversedByEntryId,
+        },
+        lines: lines.map((l) => {
+          const acct = acctById.get(l.accountId);
+
+          return {
+            id: l.id,
+            lineNo: l.lineNo,
+            accountCode: acct?.code ?? '',
+            accountName: acct?.name ?? 'Account',
+            divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
+            description: l.description ?? '',
+            debit: minorToNumber(l.debitBaseMinor),
+            credit: minorToNumber(l.creditBaseMinor),
+          };
+        }),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

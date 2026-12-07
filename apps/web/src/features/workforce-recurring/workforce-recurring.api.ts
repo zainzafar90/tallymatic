@@ -91,6 +91,13 @@ export const workforceRecurringApi = {
     requestJson<{ ok: boolean; payout: { voucherNo: string } }>(`/api/workforce/commissions/${id}/pay`, { method: 'POST', body: JSON.stringify(body) }),
   createTemplate: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; template: { name: string } }>('/api/recurring/templates', { method: 'POST', body: JSON.stringify(body) }),
+  updateTemplateStatus: (id: string, status: 'active' | 'paused' | 'cancelled') =>
+    requestJson<{ ok: boolean }>(`/api/recurring/templates/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  executeTemplate: (id: string, scheduledDate?: string) =>
+    requestJson<{ ok: boolean; execution: { voucherNo: string } }>(`/api/recurring/templates/${id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ scheduledDate }),
+    }),
   runDue: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; executedCount: number }>('/api/recurring/run-due', { method: 'POST', body: JSON.stringify(body) }),
 };

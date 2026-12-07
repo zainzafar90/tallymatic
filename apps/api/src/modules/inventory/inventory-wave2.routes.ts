@@ -7,6 +7,8 @@ import {
   upsertProductUomSchema,
 } from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
+import { listStockAdjustments, renderShelfLabelsPdf } from './inventory-labels-pdf.service.js';
 import { createUom, getWarehousesAndUomsOverview, upsertProductUom } from './uom-labels.service.js';
 import { createWarehouse, transferStockBetweenWarehouses } from './warehouse-transfer.service.js';
 
@@ -28,6 +30,31 @@ export function createInventoryWave2Routes(db: TallymaticDb) {
       responses: { 200: { description: 'Warehouses, transfers, multi-UOM packs, and barcode/QR labels' } },
     }),
     async (c) => c.json(await getWarehousesAndUomsOverview(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/inventory/adjustments',
+      tags: ['Inventory & Warehouses'],
+      responses: { 200: { description: 'Recent stock adjustments register' } },
+    }),
+    async (c) => c.json(await listStockAdjustments(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/inventory/labels/pdf',
+      tags: ['Inventory & Warehouses'],
+      responses: { 200: { description: 'Printable A4 shelf barcode and warranty labels PDF' } },
+    }),
+    async (c) => {
+      const pdf = await renderShelfLabelsPdf(db, c.get('organizationId'));
+      const download = c.req.query('download') === '1';
+
+      return new Response(new Uint8Array(pdf), { status: 200, headers: buildPdfHeaders('shelf-labels', download) });
+    }
   );
 
   router.openapi(

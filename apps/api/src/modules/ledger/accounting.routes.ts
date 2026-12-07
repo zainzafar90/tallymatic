@@ -8,7 +8,7 @@ import {
   updateAccountSchema,
 } from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import { listJournalEntriesAndAccounts } from './accounting-journals.query.js';
+import { getJournalEntryDetail, listJournalEntriesAndAccounts } from './accounting-journals.query.js';
 import { getAccountingStatements } from './accounting.query.js';
 import { listChartOfAccounts } from './accounts.query.js';
 import { createAccount, updateAccount } from './accounts.service.js';
@@ -110,6 +110,17 @@ export function createAccountingRoutes(db: TallymaticDb) {
 
       return c.json(data);
     }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/accounting/journals/{id}',
+      tags: ['Accounting & Ledger'],
+      request: { params: journalIdParam },
+      responses: { 200: { description: 'Full journal entry detail with debit and credit lines' } },
+    }),
+    async (c) => c.json(await getJournalEntryDetail(db, c.get('organizationId'), c.req.valid('param').id))
   );
 
   router.openapi(

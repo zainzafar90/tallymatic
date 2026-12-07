@@ -3,16 +3,17 @@ import type { ReverseJournalInput } from '@tallymatic/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchAccountingStatements,
+  fetchJournalDetail,
   fetchJournalRegister,
   postJournalReversal,
   postManualJournalVoucher,
 } from './accounting.api';
 import type { AccountingBasis } from './accounting.types';
 
-export function useAccountingStatements(basis: AccountingBasis, unitFilter: string) {
+export function useAccountingStatements(basis: AccountingBasis, unitFilter: string, fromDate?: string, toDate?: string) {
   return useQuery({
-    queryKey: queryKeys.accounting(basis, unitFilter),
-    queryFn: () => fetchAccountingStatements(basis, unitFilter || undefined),
+    queryKey: [...queryKeys.accounting(basis, unitFilter), fromDate ?? '', toDate ?? ''],
+    queryFn: () => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined),
   });
 }
 
@@ -20,6 +21,14 @@ export function useJournalRegister() {
   return useQuery({
     queryKey: queryKeys.accountingJournals,
     queryFn: fetchJournalRegister,
+  });
+}
+
+export function useJournalDetail(journalId: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.accountingJournals, 'detail', journalId ?? ''],
+    queryFn: () => fetchJournalDetail(journalId ?? ''),
+    enabled: Boolean(journalId),
   });
 }
 

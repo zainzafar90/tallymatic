@@ -1,7 +1,7 @@
 import type { JournalEntryRecord } from '@tallymatic/accounting-core';
 import { minorToNumber } from '@tallymatic/shared';
 
-export type DashboardPeriod = 'week' | 'month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
+export type DashboardPeriod = 'week' | 'last_week' | 'month' | 'last_month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
 
 export function computeDashboardPeriodRange(
   todayIso: string,
@@ -15,35 +15,39 @@ export function computeDashboardPeriodRange(
   const month = Number(todayIso.slice(5, 7));
   const fyStartYear = month >= 7 ? year : year - 1;
 
-  if (period === 'week') {
-    const dt = new Date(`${todayIso}T00:00:00Z`);
+  if (period === 'week' || period === 'last_week') {
+    const endDt = new Date(`${todayIso}T00:00:00Z`);
 
-    dt.setUTCDate(dt.getUTCDate() - 6);
+    if (period === 'last_week') {
+      endDt.setUTCDate(endDt.getUTCDate() - 7);
+    }
 
-    return { fromDate: dt.toISOString().slice(0, 10), toDate: todayIso };
+    const startDt = new Date(endDt.getTime());
+
+    startDt.setUTCDate(startDt.getUTCDate() - 6);
+
+    return { fromDate: startDt.toISOString().slice(0, 10), toDate: endDt.toISOString().slice(0, 10) };
   }
 
   if (period === 'month') {
     return { fromDate: `${todayIso.slice(0, 7)}-01`, toDate: todayIso };
   }
 
-  if (period === 'q1') {
-    return { fromDate: `${fyStartYear}-07-01`, toDate: `${fyStartYear}-09-30` };
+  if (period === 'last_month') {
+    const startDt = new Date(Date.UTC(year, month - 2, 1));
+    const endDt = new Date(Date.UTC(year, month - 1, 0));
+
+    return { fromDate: startDt.toISOString().slice(0, 10), toDate: endDt.toISOString().slice(0, 10) };
   }
 
-  if (period === 'q2') {
-    return { fromDate: `${fyStartYear}-10-01`, toDate: `${fyStartYear}-12-31` };
-  }
+  const quarters: Record<string, { fromDate: string; toDate: string }> = {
+    q1: { fromDate: `${fyStartYear}-07-01`, toDate: `${fyStartYear}-09-30` },
+    q2: { fromDate: `${fyStartYear}-10-01`, toDate: `${fyStartYear}-12-31` },
+    q3: { fromDate: `${fyStartYear + 1}-01-01`, toDate: `${fyStartYear + 1}-03-31` },
+    q4: { fromDate: `${fyStartYear + 1}-04-01`, toDate: `${fyStartYear + 1}-06-30` },
+  };
 
-  if (period === 'q3') {
-    return { fromDate: `${fyStartYear + 1}-01-01`, toDate: `${fyStartYear + 1}-03-31` };
-  }
-
-  if (period === 'q4') {
-    return { fromDate: `${fyStartYear + 1}-04-01`, toDate: `${fyStartYear + 1}-06-30` };
-  }
-
-  return { fromDate: `${fyStartYear}-07-01`, toDate: `${fyStartYear + 1}-06-30` };
+  return quarters[period] ?? { fromDate: `${fyStartYear}-07-01`, toDate: `${fyStartYear + 1}-06-30` };
 }
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -102,13 +106,7 @@ export function buildMonthlyCashFlowSeries(params: {
     const b = map.get(ym) ?? { cashIn: 0n, cashOut: 0n };
     const mIdx = Number(ym.slice(5, 7)) - 1;
 
-    return {
-      month: ym,
-      label: MONTH_SHORT[mIdx] ?? ym,
-      cashIn: minorToNumber(b.cashIn),
-      cashOut: minorToNumber(b.cashOut),
-      net: minorToNumber(b.cashIn - b.cashOut),
-    };
+    return { month: ym, label: MONTH_SHORT[mIdx] ?? ym, cashIn: minorToNumber(b.cashIn), cashOut: minorToNumber(b.cashOut), net: minorToNumber(b.cashIn - b.cashOut) };
   });
 }
 
@@ -211,10 +209,5 @@ export function aggregateTopParties(
   return [...totals.entries()]
     .sort((a, b) => (b[1].balance > a[1].balance ? 1 : Number(b[1].balance < a[1].balance) * -1))
     .slice(0, limit)
-    .map(([partyId, agg]) => ({
-      partyId,
-      name: nameById.get(partyId) ?? 'Party',
-      openCount: agg.count,
-      balanceDue: minorToNumber(agg.balance),
-    }));
+    .map(([partyId, agg]) => ({ partyId, name: nameById.get(partyId) ?? 'Party', openCount: agg.count, balanceDue: minorToNumber(agg.balance) }));
 }

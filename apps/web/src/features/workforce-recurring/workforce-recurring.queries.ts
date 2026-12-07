@@ -34,6 +34,16 @@ export function useWorkforceRecurringMutations() {
       onSuccess: invalidate,
     }),
     createTemplate: useMutation({ mutationFn: workforceRecurringApi.createTemplate, onSuccess: invalidate }),
+    updateTemplateStatus: useMutation({
+      mutationFn: (p: { id: string; status: 'active' | 'paused' | 'cancelled' }) =>
+        workforceRecurringApi.updateTemplateStatus(p.id, p.status),
+      onSuccess: invalidate,
+    }),
+    executeTemplate: useMutation({
+      mutationFn: (p: { id: string; scheduledDate?: string }) =>
+        workforceRecurringApi.executeTemplate(p.id, p.scheduledDate),
+      onSuccess: invalidate,
+    }),
     runDue: useMutation({ mutationFn: workforceRecurringApi.runDue, onSuccess: invalidate }),
   };
 }

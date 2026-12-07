@@ -7,6 +7,9 @@ export interface RunReportPayload {
   fromDate?: string;
   toDate?: string;
   basis: 'accrual' | 'cash';
+  businessUnitId?: string;
+  partyId?: string;
+  year?: number;
   dataset?: 'sales' | 'purchases' | 'bank' | 'nominal';
 }
 
@@ -18,7 +21,7 @@ export function runReportEngineApi(payload: RunReportPayload): Promise<{ ok: boo
   return requestJson('/api/reports/run', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function downloadReportExport(payload: RunReportPayload & { format: 'xlsx' | 'csv' }): Promise<void> {
+export async function downloadReportExport(payload: RunReportPayload & { format: 'xlsx' | 'csv' | 'pdf' }): Promise<void> {
   const res = await fetch('/api/reports/export', {
     method: 'POST',
     credentials: 'include',

@@ -32,8 +32,10 @@ export function AccountingPage({ businessUnits, initialAction, actionSeq, onCons
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
   const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
   const [view, setView] = useUrlParam('view', 'ledger');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [isJvOpen, setIsJvOpen] = useState(false);
-  const statementsQuery = useAccountingStatements(basis, unitFilter);
+  const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate);
   const registerQuery = useJournalRegister();
 
   useEffect(() => {
@@ -77,11 +79,11 @@ export function AccountingPage({ businessUnits, initialAction, actionSeq, onCons
 
       <SectionHeader
         title="General Ledger, Trial Balance & Chart of Accounts"
-        subtitle={`Double-entry ledger (${data.coaCount} nominal accounts · ${data.nominalActivityCount} posted lines)`}
+        subtitle={`${data.coaCount} accounts · ${data.nominalActivityCount} posted ledger lines`}
         badge={
           data.trialBalance.isBalanced ? (
             <Badge color="emerald">
-              <CheckCircle2 className="size-3.5" /> Balanced to the Paisa
+              <CheckCircle2 className="size-3.5" /> Books Balanced
             </Badge>
           ) : null
         }
@@ -89,7 +91,7 @@ export function AccountingPage({ businessUnits, initialAction, actionSeq, onCons
           <>
             <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
               <Button size="xs" variant={view !== 'coa' ? 'dark' : 'ghost'} onClick={() => setView('ledger')}>
-                Ledger &amp; TB
+                Ledger &amp; Trial Balance
               </Button>
               <Button size="xs" variant={view === 'coa' ? 'dark' : 'ghost'} onClick={() => setView('coa')}>
                 Chart of Accounts
@@ -105,6 +107,20 @@ export function AccountingPage({ businessUnits, initialAction, actionSeq, onCons
                     Cash
                   </Button>
                 </div>
+                <input
+                  type="date"
+                  aria-label="Ledger from date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="h-8 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs dark:border-white/10 dark:bg-zinc-900"
+                />
+                <input
+                  type="date"
+                  aria-label="Ledger to date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="h-8 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs dark:border-white/10 dark:bg-zinc-900"
+                />
                 <Select
                   value={unitFilter}
                   options={[
@@ -112,14 +128,14 @@ export function AccountingPage({ businessUnits, initialAction, actionSeq, onCons
                     ...businessUnits.map((unit) => ({ value: unit.id, label: `${unit.name} Only` })),
                   ]}
                   onChange={setUnitFilter}
-                  className="min-w-40"
+                  className="min-w-36"
                 />
               </>
             )}
             {registerQuery.data && (
               <Button size="sm" variant="primary" onClick={() => setIsJvOpen(true)}>
                 <FilePlus2 className="size-4" />
-                <span>Manual JV</span>
+                <span>Manual Journal</span>
               </Button>
             )}
           </>

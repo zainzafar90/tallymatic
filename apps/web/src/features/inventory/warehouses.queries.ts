@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import {
+  fetchStockAdjustments,
   fetchWarehousesOverview,
   patchWarehouse,
   postProductUom,
@@ -12,6 +13,10 @@ import {
 
 export function useWarehousesOverview() {
   return useQuery({ queryKey: queryKeys.warehousesOverview, queryFn: fetchWarehousesOverview });
+}
+
+export function useStockAdjustments() {
+  return useQuery({ queryKey: [...queryKeys.warehousesOverview, 'adjustments'], queryFn: fetchStockAdjustments });
 }
 
 export function useWarehouseMutations() {

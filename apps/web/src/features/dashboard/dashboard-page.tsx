@@ -21,7 +21,8 @@ export interface DashboardPageProps {
 }
 
 const PERIOD_OPTIONS: Array<{ id: DashboardPeriod; label: string }> = [
-  { id: 'fy', label: 'This Financial Year' }, { id: 'month', label: 'This Month' }, { id: 'week', label: 'This Week' },
+  { id: 'fy', label: 'This Financial Year' }, { id: 'month', label: 'This Month' }, { id: 'last_month', label: 'Last Month' },
+  { id: 'week', label: 'This Week' }, { id: 'last_week', label: 'Last Week' },
   { id: 'q1', label: 'Quarter 1' }, { id: 'q2', label: 'Quarter 2' }, { id: 'q3', label: 'Quarter 3' }, { id: 'q4', label: 'Quarter 4' },
   { id: 'all', label: 'All Time' },
 ];
@@ -54,7 +55,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const arSubtitle =
     netDebtors < 0
       ? `Customer Advances Held: ${formatCurrency(Math.abs(netDebtors), t.currencyPrefix)}`
-      : `Net Debtors Balance: ${formatCurrency(netDebtors, t.currencyPrefix)}`;
+      : `Net Customer Balance: ${formatCurrency(netDebtors, t.currencyPrefix)}`;
+  const pendingCheques = (d.kpis.pendingPdcr ?? 0) + (d.kpis.pendingPdcp ?? 0);
 
   return (
     <div className="space-y-6">
@@ -76,8 +78,17 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
               <ShieldAlert className="size-3.5" /> {d.kpis.atRiskLots} warranty expiring
             </button>
           )}
+          {pendingCheques > 0 && (
+            <button
+              type="button"
+              onClick={() => onNavigate('banking')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-800 dark:text-amber-300"
+            >
+              {pendingCheques} pending cheque(s)
+            </button>
+          )}
           <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'}>
-            <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? 'Ledger Balanced' : 'Check TB'}
+            <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? 'Books Balanced' : 'Check Trial Balance'}
           </Badge>
           <select
             aria-label="Dashboard reporting period"
@@ -96,7 +107,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <DashboardAgingRing
-          title="Account Receivable Summary"
+          title="Money to Receive (Customers)"
           subtitle={arSubtitle}
           currencyPrefix={t.currencyPrefix}
           buckets={d.agingChart.receivables}
@@ -104,8 +115,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           onViewReport={() => onNavigate('reports', { reportId: 'ar_aging' })}
         />
         <DashboardAgingRing
-          title="Account Payable Summary"
-          subtitle={`Net Creditors Balance: ${formatCurrency(d.kpis.netCreditorsGl, t.currencyPrefix)}`}
+          title="Money to Pay (Suppliers)"
+          subtitle={`Net Supplier Balance: ${formatCurrency(d.kpis.netCreditorsGl, t.currencyPrefix)}`}
           currencyPrefix={t.currencyPrefix}
           buckets={d.agingChart.payables}
           total={d.aging.payables.total}
@@ -146,7 +157,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-500">COGS &amp; Operating Expenses</span>
+                <span className="text-zinc-500">Cost of Goods &amp; Expenses</span>
                 <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-400">
                   {formatCurrency(d.kpis.expenses, t.currencyPrefix)}
                 </span>

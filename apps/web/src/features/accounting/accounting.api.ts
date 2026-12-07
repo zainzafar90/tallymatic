@@ -19,9 +19,35 @@ export interface JournalRegisterDto {
   }>;
 }
 
+export interface JournalDetailDto {
+  entry: {
+    id: string;
+    voucherType: string;
+    voucherNo: string;
+    entryDate: string;
+    reference: string;
+    memo: string;
+    status: string;
+    reversalOfEntryId: string | null;
+    reversedByEntryId: string | null;
+  };
+  lines: Array<{
+    id: string;
+    lineNo: number;
+    accountCode: string;
+    accountName: string;
+    divisionName: string;
+    description: string;
+    debit: number;
+    credit: number;
+  }>;
+}
+
 export function fetchAccountingStatements(
   basis: AccountingBasis,
-  businessUnitId?: string
+  businessUnitId?: string,
+  fromDate?: string,
+  toDate?: string
 ): Promise<AccountingStatementsResponse> {
   const qs = new URLSearchParams({ basis });
 
@@ -29,11 +55,23 @@ export function fetchAccountingStatements(
     qs.set('businessUnitId', businessUnitId);
   }
 
+  if (fromDate) {
+    qs.set('fromDate', fromDate);
+  }
+
+  if (toDate) {
+    qs.set('toDate', toDate);
+  }
+
   return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs.toString()}`);
 }
 
 export function fetchJournalRegister(): Promise<JournalRegisterDto> {
   return requestJson<JournalRegisterDto>('/api/accounting/journals');
+}
+
+export function fetchJournalDetail(journalId: string): Promise<JournalDetailDto> {
+  return requestJson<JournalDetailDto>(`/api/accounting/journals/${encodeURIComponent(journalId)}`);
 }
 
 export function postManualJournalVoucher(payload: CreateManualJournalInput) {
