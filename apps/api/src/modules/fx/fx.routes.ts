@@ -3,7 +3,7 @@ import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { postFxRevaluationSchema, upsertExchangeRateSchema } from '@tallymatic/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { getFxOverview } from './fx.query.js';
 import { postFxRevaluation, upsertExchangeRate } from './fx.service.js';
 
@@ -74,11 +74,18 @@ export function createFxRoutes(db: TallymaticDb) {
         throw new ForbiddenError('FX revaluation is restricted by role or member cost policy');
       }
 
+      const canViewBanks = canActorViewBankDetails({
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+        isOrgAdmin: c.get('isOrgAdmin'),
+        permissions: c.get('permissions'),
+      });
       const body = c.req.valid('json');
       const { revaluation, replayed } = await postFxRevaluation(db, {
         ...body,
         organizationId: orgId,
         actorId: c.get('actorId'),
+        canViewBanks,
         idempotencyKey: c.req.header('Idempotency-Key'),
       });
 

@@ -19,7 +19,8 @@ const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep
 
 export async function runAnalyticsAndAuditEngine(
   tx: TallymaticTx,
-  req: ReportRunRequest
+  req: ReportRunRequest,
+  canViewBanks = true
 ): Promise<ReportExecutionResult> {
   if (req.engineId === 'governance_audit') {
     const logs = await tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(200);
@@ -93,7 +94,11 @@ export async function runAnalyticsAndAuditEngine(
           return false;
         }
 
-        return effectiveDataset === 'bank' ? acct.isBankOrCash : true;
+        if (effectiveDataset === 'bank') {
+          return acct.isBankOrCash;
+        }
+
+        return canViewBanks || !acct.isBankOrCash;
       })
       .map((l) => {
         const je = entryById.get(l.journalEntryId);

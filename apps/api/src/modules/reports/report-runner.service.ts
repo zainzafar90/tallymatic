@@ -59,22 +59,23 @@ export async function executeReportEngine(
     throw new NotFoundError(`Unknown report engine: ${req.engineId}`);
   }
 
+  const variant = resolveReportVariant(req.engineId, req.presetName);
+  const effectiveDataset = variant === 'bills_pivot' ? 'purchases' : req.dataset;
   const hasAny = (keys: string[]) =>
     req.actorIsOrgAdmin === true ||
-    req.actorRole === 'owner' ||
     (req.actorPermissions !== undefined
       ? keys.some((k) => Boolean(req.actorPermissions?.[k]?.includes('view')))
-      : req.actorRole === 'manager');
+      : req.actorRole === 'owner' || req.actorRole === 'manager');
 
   if (req.engineId === 'governance_audit' && !hasAny(['audit_log'])) {
     throw new ForbiddenError('Audit log report requires owner, manager, or audit_log:view permission');
   }
 
-  if ((req.engineId === 'cash_bank_reconciliation' || (req.engineId === 'analytical_crosstab' && req.dataset === 'bank')) && !hasAny(['bank_reports', 'bank_accounts'])) {
+  if ((req.engineId === 'cash_bank_reconciliation' || (req.engineId === 'analytical_crosstab' && effectiveDataset === 'bank')) && !hasAny(['bank_reports', 'bank_accounts'])) {
     throw new ForbiddenError('Banking reports require bank_reports:view or bank_accounts:view permission');
   }
 
-  if (req.engineId === 'financial_statements' && !hasAny(['trial_balance', 'coa_nominals', 'general_reports'])) {
+  if ((req.engineId === 'financial_statements' || (req.engineId === 'analytical_crosstab' && effectiveDataset === 'nominal')) && !hasAny(['trial_balance', 'coa_nominals', 'general_reports'])) {
     throw new ForbiddenError('Financial statements require trial_balance:view or general_reports:view permission');
   }
 
@@ -91,9 +92,8 @@ export async function executeReportEngine(
       req.actorPermissions,
       req.hideCostAndMargin
     );
-    const variant = resolveReportVariant(req.engineId, req.presetName);
     const isRestrictedVariant =
-      (req.engineId === 'analytical_crosstab' && (req.dataset === 'purchases' || req.dataset === 'nominal' || req.dataset === 'bank' || variant === 'bills_pivot')) ||
+      (req.engineId === 'analytical_crosstab' && (effectiveDataset === 'purchases' || effectiveDataset === 'nominal' || effectiveDataset === 'bank')) ||
       (req.engineId === 'order_pipeline' && variant === 'po_pending') ||
       (req.engineId === 'party_statements' && variant === 'supplier_summary');
 
@@ -171,7 +171,7 @@ export async function executeReportEngine(
     }
 
     if (req.engineId === 'analytical_crosstab' || req.engineId === 'governance_audit') {
-      return runAnalyticsAndAuditEngine(tx, req);
+      return runAnalyticsAndAuditEngine(tx, req, canViewBanks);
     }
 
     return runErpAndAnalyticsEngine(tx, req);

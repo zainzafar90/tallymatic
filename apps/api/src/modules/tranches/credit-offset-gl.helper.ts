@@ -105,6 +105,26 @@ export async function buildCreditOffsetJournalLinesTx(
 
       if (src.unitId !== target.businessUnitId) {
         crossClearings.push({ fromUnitId: src.unitId, toUnitId: target.businessUnitId, amountMinor: take });
+        glLines.push(
+          {
+            accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING,
+            description: `Offset ${params.creditDoc.invoiceNumber} clearing payable`,
+            debitBaseMinor: 0n,
+            creditBaseMinor: take,
+            businessUnitId: src.unitId ?? undefined,
+            partyType: 'customer',
+            partyId: params.creditDoc.customerId,
+          },
+          {
+            accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING,
+            description: `Offset ${params.creditDoc.invoiceNumber} clearing receivable`,
+            debitBaseMinor: take,
+            creditBaseMinor: 0n,
+            businessUnitId: target.businessUnitId,
+            partyType: 'customer',
+            partyId: params.creditDoc.customerId,
+          }
+        );
       }
     }
   }

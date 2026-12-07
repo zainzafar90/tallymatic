@@ -103,23 +103,29 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
           }),
         revaluations: hideCost
           ? []
-          : revalRows.map((rev) => {
-              const acct = acctById.get(rev.accountId);
+          : revalRows
+              .filter((rev) => {
+                const acct = acctById.get(rev.accountId);
 
-              return {
-                id: rev.id,
-                voucherNo: rev.voucherNo,
-                revaluationDate: rev.revaluationDate,
-                accountCode: acct?.code ?? '',
-                accountName: acct?.name ?? 'Account',
-                currencyCode: rev.currencyCode,
-                foreignBalance: minorToNumber(rev.foreignBalanceMinor),
-                closingRate: Number(rev.closingRate),
-                gainLoss: minorToNumber(rev.gainLossMinor),
-                gainLossMinor: rev.gainLossMinor.toString(),
-                notes: rev.notes,
-              };
-            }),
+                return canViewBanks || (acct ? !acct.isBankOrCash : false);
+              })
+              .map((rev) => {
+                const acct = acctById.get(rev.accountId);
+
+                return {
+                  id: rev.id,
+                  voucherNo: rev.voucherNo,
+                  revaluationDate: rev.revaluationDate,
+                  accountCode: acct?.code ?? '',
+                  accountName: acct?.name ?? 'Account',
+                  currencyCode: rev.currencyCode,
+                  foreignBalance: minorToNumber(rev.foreignBalanceMinor),
+                  closingRate: Number(rev.closingRate),
+                  gainLoss: minorToNumber(rev.gainLossMinor),
+                  gainLossMinor: rev.gainLossMinor.toString(),
+                  notes: rev.notes,
+                };
+              }),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

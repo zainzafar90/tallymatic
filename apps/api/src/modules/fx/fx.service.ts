@@ -11,7 +11,7 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { CURRENCY_BY_CODE, type PostFxRevaluationInput } from '@tallymatic/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -23,10 +23,23 @@ export { upsertExchangeRate } from './fx-rate.service.js';
 
 export async function postFxRevaluation(
   db: TallymaticDb,
-  input: PostFxRevaluationInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: PostFxRevaluationInput & { organizationId: string; actorId?: string; canViewBanks?: boolean; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actorId, canViewBanks, idempotencyKey, ...payload } = input;
+
+    if (canViewBanks === false) {
+      const [acctCheck] = await tx
+        .select({ isBankOrCash: accounts.isBankOrCash })
+        .from(accounts)
+        .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.accountCode)))
+        .limit(1);
+
+      if (acctCheck?.isBankOrCash) {
+        throw new ForbiddenError('Revaluing bank or cash accounts requires bank_accounts:view permission');
+      }
+    }
+
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/fx/revalue',
