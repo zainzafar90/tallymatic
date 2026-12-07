@@ -34,8 +34,7 @@ export function buildSearchTextTokenSql(rawQuery: string, columnSql = 'search_te
     .trim()
     .toLowerCase()
     .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 6);
+    .filter(Boolean);
 
   if (tokens.length === 0) {
     return undefined;

@@ -16,7 +16,7 @@ export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
       : queryKeys.khata,
     queryFn: () => fetchKhataOverview(params),
     enabled,
-    placeholderData: (prev) => prev,
+    placeholderData: params?.customerId ? undefined : (prev) => prev,
   });
 }
 

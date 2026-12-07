@@ -60,8 +60,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
       getReq(app, '/api/khata/overview?limit=15&slim=1').then((r) => r.json() as Promise<{ totalCustomers: number; customers: unknown[]; products: unknown[] }>),
     ]);
 
-    expect(mPage.totals.products).toBeGreaterThan(0);
-    expect(mPage.products.length).toBeLessThanOrEqual(20);
+    expect(mPage.totals.products).toBe(300);
+    expect(mPage.products).toHaveLength(20);
     expect(sPage.totalInvoices).toBe(150);
     expect(sPage.invoices).toHaveLength(20);
     expect(sPage.products).toHaveLength(0);
@@ -159,7 +159,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
       ],
       rows: [
         { code: 'WWWWWWWWWWWWWWWWWWWW', name: 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM', qty: 123456 },
-        { code: 'r'.repeat(100), name: 'r'.repeat(100), qty: 999 },
+        { code: 'r'.repeat(100), name: 'Æ'.repeat(60), qty: 999 },
       ],
       totals: { totalQty: 123456 },
     });

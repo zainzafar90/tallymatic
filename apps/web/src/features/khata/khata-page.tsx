@@ -42,9 +42,12 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   const validSelectedId = UUID_RE.test(selectedId) ? selectedId : undefined;
   const pageQuery = useKhataOverview(true, {
     limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true,
-    customerId: validSelectedId,
   });
   const viewData = pageQuery.data ?? data;
+  const pageCustomer = validSelectedId ? viewData.customers.find((cust) => cust.id === validSelectedId) : undefined;
+  const deepLinkQuery = useKhataOverview(Boolean(validSelectedId && !pageCustomer), {
+    limit: 1, slim: true, customerId: validSelectedId,
+  });
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
 
@@ -67,8 +70,10 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     onErrorMessage: (msg) => toast.error(msg),
   });
 
-  const exactCustomer = selectedId ? viewData.customers.find((cust) => cust.id === selectedId) : undefined;
-  const activeCustomer = selectedId ? exactCustomer : viewData.customers[0];
+  const deepLinkedCustomer = validSelectedId
+    ? deepLinkQuery.data?.customers.find((cust) => cust.id === validSelectedId)
+    : undefined;
+  const activeCustomer = validSelectedId ? (pageCustomer ?? deepLinkedCustomer) : viewData.customers[0];
   const openInvoices = useMemo(
     () => (activeCustomer?.invoices ?? []).filter((inv) => inv.balanceDue > 0),
     [activeCustomer]

@@ -54,7 +54,7 @@ export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
       : queryKeys.salesRegister,
     queryFn: () => fetchSalesRegister(params),
     enabled,
-    placeholderData: (prev) => prev,
+    placeholderData: params?.customerId ? undefined : (prev) => prev,
   });
 }
 

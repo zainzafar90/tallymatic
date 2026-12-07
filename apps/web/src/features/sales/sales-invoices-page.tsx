@@ -48,7 +48,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
     statusFilter: statusFilter === 'all' ? undefined : statusFilter,
   });
   const offsetQuery = useSalesRegister(
-    { limit: 200, customerId: offsetTarget?.customerId, docType: 'SI', statusFilter: 'open', slim: true },
+    { customerId: offsetTarget?.customerId, docType: 'SI', statusFilter: 'open', slim: true },
     Boolean(offsetTarget)
   );
   const batchRegQuery = useSalesRegister(undefined, batchOpen);
@@ -74,7 +74,10 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
     (acc, r) => acc + (r.docType === 'SI' && (r.status === 'approved' || r.status === 'partially_paid') ? r.balanceDue : 0),
     0
   );
-  const customerOpenForOffset = offsetTarget ? (offsetQuery.data?.invoices ?? []) : [];
+  const customerOpenForOffset =
+    offsetTarget && !offsetQuery.isPending
+      ? (offsetQuery.data?.invoices ?? []).filter((r) => r.customerId === offsetTarget.customerId)
+      : [];
 
   return (
     <div className="space-y-5">

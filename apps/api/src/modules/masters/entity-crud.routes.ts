@@ -26,13 +26,21 @@ import {
 import { searchMastersEntity } from './masters-search.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mastersSearchQuery = z.object({
   type: z.enum(['products', 'customers', 'suppliers']),
   q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   inStock: z.enum(['0', '1', 'true', 'false']).optional(),
-  ids: z.string().max(2200).optional(),
+  ids: z
+    .string()
+    .max(2200)
+    .refine(
+      (val) => val.split(',').every((s) => UUID_RE.test(s.trim())),
+      'ids must be a comma-separated list of valid UUIDs'
+    )
+    .optional(),
 });
 
 export function createEntityCrudRoutes(db: TallymaticDb) {
@@ -56,7 +64,7 @@ export function createEntityCrudRoutes(db: TallymaticDb) {
     async (c) => {
       const q = c.req.valid('query');
       const ids = q.ids
-        ? q.ids.split(',').map((s) => s.trim()).filter((s) => /^[0-9a-f-]{36}$/i.test(s)).slice(0, 50)
+        ? q.ids.split(',').map((s) => s.trim()).filter((s) => UUID_RE.test(s)).slice(0, 50)
         : undefined;
 
       return c.json(

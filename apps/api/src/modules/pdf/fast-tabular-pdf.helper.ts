@@ -2,10 +2,15 @@ import { deflateSync } from 'node:zlib';
 import type { ReportExecutionResult } from '../reports/report-types.js';
 import { safeText } from './pdf-core.helper.js';
 
-/* Conservative Adobe Helvetica AFM upper-bound widths */
-const CHAR_TINY = new Set(['i', 'l', 'I', '!', '.', ',', ':', ';', '|', "'", ' ', 'f', 'j', 't']);
-const CHAR_SLIM = new Set(['r', '-', '/', '(', ')', '[', ']']);
-const CHAR_WIDE = new Set(['m', 'w', 'M', 'W', '@', '%', 'O', 'Q', 'G', 'D', 'H', 'N', 'U']);
+/* Exact Adobe Helvetica AFM glyph widths (32..126), conservative 1.0em for Latin-1 */
+const HELV_ASCII_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
 
 function escapePdf(raw: string): string {
   return !raw.includes('\\') && !raw.includes('(') && !raw.includes(')')
@@ -14,19 +19,13 @@ function escapePdf(raw: string): string {
 }
 
 function charUnits(ch: string): number {
-  if (CHAR_TINY.has(ch)) {
-    return 0.3;
+  const code = ch.charCodeAt(0);
+
+  if (code >= 32 && code <= 126) {
+    return (HELV_ASCII_WIDTHS[code - 32] ?? 1000) / 1000;
   }
 
-  if (CHAR_SLIM.has(ch)) {
-    return 0.36;
-  }
-
-  if (CHAR_WIDE.has(ch)) {
-    return 0.98;
-  }
-
-  return ch >= 'A' && ch <= 'Z' ? 0.74 : 0.58;
+  return 1.02;
 }
 
 function approxWidth(text: string, size: number): number {
