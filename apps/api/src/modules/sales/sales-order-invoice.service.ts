@@ -165,8 +165,9 @@ export async function convertSalesOrderToInvoice(
                     invoiceLineId: invLine.id,
                     journalEntryId: inv.journalEntryId,
                     allocationSeq: sIdx,
-                    claimExpiresAt: snap?.claimExpiresAt ?? invLine.claimExpiresAt,
-                    lotSupplierWarrantyUntil: snap?.lotSupplierWarrantyUntil ?? invLine.lotSupplierWarrantyUntil,
+                    warrantySnapshotCaptured: Boolean(snap),
+                    claimExpiresAt: snap ? snap.claimExpiresAt : invLine.claimExpiresAt,
+                    lotSupplierWarrantyUntil: snap ? snap.lotSupplierWarrantyUntil : invLine.lotSupplierWarrantyUntil,
                   })
                   .where(and(eq(costLayerConsumptions.organizationId, params.organizationId), eq(costLayerConsumptions.id, cid)));
               }

@@ -42,6 +42,7 @@ export async function resolveClaimedStockProvenanceTx(
       id: costLayerConsumptions.id,
       costLayerId: costLayerConsumptions.costLayerId,
       allocationSeq: costLayerConsumptions.allocationSeq,
+      warrantySnapshotCaptured: costLayerConsumptions.warrantySnapshotCaptured,
       claimExpiresAt: costLayerConsumptions.claimExpiresAt,
       lotSupplierWarrantyUntil: costLayerConsumptions.lotSupplierWarrantyUntil,
       qtyConsumedBase: costLayerConsumptions.qtyConsumedBase,
@@ -96,11 +97,14 @@ export async function resolveClaimedStockProvenanceTx(
 
     const avail = cScaled - skipScaled;
     const take = needScaled < avail ? needScaled : avail;
+    const startCost = skipScaled === 0n ? 0n : (c.totalCostMinor * skipScaled + cScaled / 2n) / cScaled;
+    const endScaled = skipScaled + take;
+    const endCost = endScaled === cScaled ? c.totalCostMinor : (c.totalCostMinor * endScaled + cScaled / 2n) / cScaled;
 
     skipScaled = 0n;
     needScaled -= take;
     matchedAnyLayer = true;
-    exactCostMinor += take === cScaled ? c.totalCostMinor : (c.totalCostMinor * take + cScaled / 2n) / cScaled;
+    exactCostMinor += endCost - startCost;
 
     const lid = layerById.get(c.costLayerId)?.lotId ?? null;
     const lot = lid ? lotById.get(lid) : undefined;
@@ -112,7 +116,7 @@ export async function resolveClaimedStockProvenanceTx(
     }
 
     /* Use immutable sale-time split warranty snapshot */
-    const hasSnapshot = c.claimExpiresAt !== null || c.lotSupplierWarrantyUntil !== null;
+    const hasSnapshot = c.warrantySnapshotCaptured || c.claimExpiresAt !== null || c.lotSupplierWarrantyUntil !== null;
     const splitClaimExp = hasSnapshot ? c.claimExpiresAt : params.line.claimExpiresAt;
     const fallbackSupWarr = lot ? lot.supplierWarrantyUntil : params.line.lotSupplierWarrantyUntil;
     const splitSupWarr = hasSnapshot ? c.lotSupplierWarrantyUntil : fallbackSupWarr;

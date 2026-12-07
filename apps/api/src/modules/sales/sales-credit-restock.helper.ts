@@ -44,9 +44,13 @@ export function buildRestockBuckets(params: {
 
     const avail = cScaled - skipScaled;
     const take = needScaled < avail ? needScaled : avail;
-    const bucketCost = take === cScaled ? c.totalCostMinor : (c.totalCostMinor * take + cScaled / 2n) / cScaled;
+    const startCost = skipScaled === 0n ? 0n : (c.totalCostMinor * skipScaled + cScaled / 2n) / cScaled;
+    const endScaled = skipScaled + take;
+    const endCost = endScaled === cScaled ? c.totalCostMinor : (c.totalCostMinor * endScaled + cScaled / 2n) / cScaled;
+    const bucketCost = endCost - startCost;
     const lotId = params.layerLotById.get(c.costLayerId) ?? params.orig.lotId;
     const origLot = lotId ? params.lotById.get(lotId) : undefined;
+    const restockSupWarr = origLot ? origLot.supplierWarrantyUntil : params.orig.lotSupplierWarrantyUntil;
 
     skipScaled = 0n;
     needScaled -= take;
@@ -55,7 +59,7 @@ export function buildRestockBuckets(params: {
       qtyScaled: take, costMinor: bucketCost, unitCostMinor: (bucketCost * QTY_SCALE + take / 2n) / take,
       supplierId: origLot?.supplierId ?? null, mfgDate: origLot?.mfgDate ?? null,
       shelfExpiryDate: origLot?.shelfExpiryDate ?? null,
-      supplierWarrantyUntil: origLot?.supplierWarrantyUntil ?? params.orig.lotSupplierWarrantyUntil ?? null,
+      supplierWarrantyUntil: restockSupWarr ?? null,
     });
   }
 

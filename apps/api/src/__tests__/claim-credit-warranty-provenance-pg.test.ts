@@ -149,6 +149,32 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Cost Privacy, Durable Claim/Cred
       claimDate: '2026-12-15', qty: 1, resolution: 'invoice_credit', reason: 'Expired 30d override on Lot B',
     }, `cw-exp2-${suffix}`);
     expect(expiredLotB.status).toBe(400);
+    expect(((await expiredLotB.json()) as { code?: string }).code).toBe('WARRANTY_EXPIRED');
+
+    /* Reverse SC->Claim with inverted UUIDs picks B */
+    const cons2 = await withTenantTx(appDb, org.id, (tx) =>
+      tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.invoiceLineId, line2Id))
+    );
+    const r2Seq0 = cons2.find((c) => c.allocationSeq === 0);
+    const r2Seq1 = cons2.find((c) => c.allocationSeq === 1);
+
+    if (r2Seq0 && r2Seq1) {
+      const revTail = (Date.now() + 7).toString(16).padStart(12, '0').slice(-12);
+
+      await adminDb.update(costLayerConsumptions).set({ id: `fffffffe-0000-4000-8000-${revTail}` }).where(eq(costLayerConsumptions.id, r2Seq0.id));
+      await adminDb.update(costLayerConsumptions).set({ id: `00000001-0000-4000-8000-${revTail}` }).where(eq(costLayerConsumptions.id, r2Seq1.id));
+    }
+
+    const revClaimB = await send(app, 'POST', '/api/claims', {
+      customerId: cust.customer.id, invoiceId: si2.invoiceId, invoiceLineId: line2Id,
+      claimDate: '2026-11-20', qty: 1, resolution: 'invoice_credit', approvedAmountMajor: '6000', reason: 'Valid Lot B after SC',
+    }, `cw-revb-${suffix}`);
+    expect(revClaimB.status, await revClaimB.clone().text()).toBe(201);
+    const revClaimId = ((await revClaimB.json()) as { claimId: string }).claimId;
+    const revRow = (await withTenantTx(appDb, org.id, (tx) => tx.select().from(claims).where(eq(claims.id, revClaimId))))[0];
+
+    expect(revRow?.supplierId).toBe(supB.supplier.id);
+    expect(revRow?.carryingCostMinor).toBe(900000n);
 
     /* 4. Extended 120d override survives product default shrink */
     expect((await send(app, 'POST', '/api/purchases/bills', {

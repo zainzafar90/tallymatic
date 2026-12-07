@@ -136,20 +136,19 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
 
     const insertedLine = insertedLines[index];
 
-    return line.splits.map((split, splitIdx) => ({
-      organizationId: input.organizationId,
-      costLayerId: split.layerId,
-      consumerType: 'SI' as const,
-      consumerId: invoice.id,
-      invoiceLineId: insertedLine?.id,
-      allocationSeq: splitIdx,
-      claimExpiresAt: line.splitWarranties[splitIdx]?.claimExpiresAt ?? line.claimExpiresAt,
-      lotSupplierWarrantyUntil: line.splitWarranties[splitIdx]?.lotSupplierWarrantyUntil ?? line.lotSupplierWarrantyUntil,
-      qtyConsumedBase: String(split.qtyConsumed),
-      unitTotalCostMinor: split.unitTotalCostMinor,
-      totalCostMinor: split.totalCostMinor,
-      journalEntryId: journal.id,
-    }));
+    return line.splits.map((split, splitIdx) => {
+      const snap = line.splitWarranties[splitIdx];
+
+      return {
+        organizationId: input.organizationId, costLayerId: split.layerId,
+        consumerType: 'SI' as const, consumerId: invoice.id, invoiceLineId: insertedLine?.id,
+        allocationSeq: splitIdx, warrantySnapshotCaptured: Boolean(snap),
+        claimExpiresAt: snap ? snap.claimExpiresAt : line.claimExpiresAt,
+        lotSupplierWarrantyUntil: snap ? snap.lotSupplierWarrantyUntil : line.lotSupplierWarrantyUntil,
+        qtyConsumedBase: String(split.qtyConsumed), unitTotalCostMinor: split.unitTotalCostMinor,
+        totalCostMinor: split.totalCostMinor, journalEntryId: journal.id,
+      };
+    });
   });
 
   if (consumptions.length > 0) {

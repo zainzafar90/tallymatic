@@ -50,6 +50,12 @@ export function orderLineConsumptions<T extends OrderableConsumption>(
       return dateCmp;
     }
 
+    const layerCmp = a.costLayerId.localeCompare(b.costLayerId);
+
+    if (layerCmp !== 0) {
+      return layerCmp;
+    }
+
     const timeCmp = (la?.createdAt.getTime() ?? 0) - (lb?.createdAt.getTime() ?? 0);
 
     if (timeCmp !== 0) {
