@@ -4,7 +4,6 @@ import {
   accounts,
   auditLogs,
   customers,
-  interUnitClearingEntries,
   salesReceipts,
   withTenantTx,
   type TallymaticDb,
@@ -17,7 +16,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
-import { consumeRefundProvenanceTx } from './sales-receipt-refund-provenance.helper.js';
+import { consumeRefundProvenanceTx, persistRefundLinksTx } from './sales-receipt-refund-provenance.helper.js';
 
 export async function refundSalesReceipt(
   db: TallymaticDb,
@@ -175,14 +174,17 @@ export async function refundSalesReceipt(
           lines: journalLines,
         });
 
-        for (const clr of unitClearings) {
-          await tx.insert(interUnitClearingEntries).values({
-            organizationId: input.organizationId, entryDate: input.refundDate, reason: 'receipt_refund_clearing',
-            fromUnitId: clr.unitId, toUnitId: null, amountMinor: clr.amountMinor,
-            sourceEntityType: 'sales_receipt_refund', sourceEntityId: rcp.id,
-            journalEntryId: journal.id, notes: `${voucherNo} (${rcp.voucherNo})`,
-          });
-        }
+        await persistRefundLinksTx(tx, {
+          organizationId: input.organizationId,
+          refundDate: input.refundDate,
+          voucherNo,
+          receiptId: rcp.id,
+          receiptVoucherNo: rcp.voucherNo,
+          journalId: journal.id,
+          bankAccountId: bank.id,
+          unitClearings,
+          creditAllocations: provenance.creditAllocations,
+        });
 
         await tx.insert(auditLogs).values({
           organizationId: input.organizationId,

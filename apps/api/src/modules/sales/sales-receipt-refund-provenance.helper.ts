@@ -1,6 +1,8 @@
 import { and, asc, eq, gt, lte, ne } from 'drizzle-orm';
 import {
   auditLogs,
+  interUnitClearingEntries,
+  receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
   type TallymaticTx,
@@ -10,9 +12,16 @@ import { resolveCreditNoteUnitBalanceTx } from '../tranches/credit-note-units.he
 import { resolveEffectiveCreditConsumedTx } from '../tranches/credit-offset-credit.helper.js';
 import { allocateWhtShares } from '../tranches/tranche-journal.js';
 
+export interface RefundCreditAllocation {
+  creditId: string;
+  businessUnitId: string;
+  amountMinor: bigint;
+}
+
 export interface ConsumedRefundProvenance {
   unassignedDebitMinor: bigint;
   unitDebitMap: Map<string, bigint>;
+  creditAllocations: RefundCreditAllocation[];
 }
 
 export async function consumeRefundProvenanceTx(
@@ -40,6 +49,7 @@ export async function consumeRefundProvenanceTx(
   let remainingRefund = refundMinor - consumedFromRcp;
   let unassignedDebitMinor = consumedFromRcp;
   const unitDebitMap = new Map<string, bigint>();
+  const creditAllocations: RefundCreditAllocation[] = [];
 
   /* Atomically consume other unallocated customer advance receipts before credits */
   if (remainingRefund > 0n) {
@@ -131,6 +141,7 @@ export async function consumeRefundProvenanceTx(
           if (share > 0n) {
             sourceUnitDebits[unitId] = share.toString();
             unitDebitMap.set(unitId, (unitDebitMap.get(unitId) ?? 0n) + share);
+            creditAllocations.push({ creditId: sc.id, businessUnitId: unitId, amountMinor: share });
           }
         });
       }
@@ -158,5 +169,49 @@ export async function consumeRefundProvenanceTx(
     );
   }
 
-  return { unassignedDebitMinor, unitDebitMap };
+  return { unassignedDebitMinor, unitDebitMap, creditAllocations };
+}
+
+export async function persistRefundLinksTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    refundDate: string;
+    voucherNo: string;
+    receiptId: string;
+    receiptVoucherNo: string;
+    journalId: string;
+    bankAccountId: string;
+    unitClearings: Array<{ unitId: string; amountMinor: bigint }>;
+    creditAllocations: RefundCreditAllocation[];
+  }
+): Promise<void> {
+  for (const clr of params.unitClearings) {
+    await tx.insert(interUnitClearingEntries).values({
+      organizationId: params.organizationId,
+      entryDate: params.refundDate,
+      reason: 'receipt_refund_clearing',
+      fromUnitId: clr.unitId,
+      toUnitId: null,
+      amountMinor: clr.amountMinor,
+      sourceEntityType: 'sales_receipt_refund',
+      sourceEntityId: params.receiptId,
+      journalEntryId: params.journalId,
+      notes: `${params.voucherNo} (${params.receiptVoucherNo})`,
+    });
+  }
+
+  for (const alloc of params.creditAllocations) {
+    await tx.insert(receiptUnitAllocations).values({
+      organizationId: params.organizationId,
+      settlementType: 'RSR_SC',
+      settlementId: params.journalId,
+      documentId: alloc.creditId,
+      businessUnitId: alloc.businessUnitId,
+      allocationMode: 'pro_rata',
+      allocatedAmountMinor: alloc.amountMinor,
+      cashAmountMinor: alloc.amountMinor,
+      cashAccountId: params.bankAccountId,
+    });
+  }
 }

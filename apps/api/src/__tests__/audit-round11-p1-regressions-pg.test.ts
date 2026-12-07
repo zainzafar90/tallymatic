@@ -143,5 +143,36 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit Round 11 — Nominal Bank Leak
     await checkTb(`?businessUnitId=${buB}`);
     await checkTb(`?basis=cash&businessUnitId=${buA}`);
     await checkTb(`?basis=cash&businessUnitId=${buB}`);
+
+    /* 4. Cash-basis SC refunds net cleanly */
+    const buC = ((await (await send(app, 'POST', '/api/masters/business-units', { code: 'UC', name: 'Division C', priorityRank: 3 })).json()) as { businessUnit: { id: string } }).businessUnit.id;
+    const cust3 = ((await (await send(app, 'POST', '/api/masters/customers', { businessName: 'Cash Basis Buyer', termDays: 0 })).json()) as { customer: { id: string } }).customer.id;
+    const svc = ((await (await send(app, 'POST', '/api/masters/products', { code: `SV-${sfx.slice(-4)}`, name: 'Repair Service', productType: 'service', defaultBusinessUnitId: buC, purchaseCostMajor: '0', salePriceMajor: '1000' })).json()) as { product: { id: string } }).product.id;
+    const janDate = `${year}-01-10`;
+    const janRefundDate = `${year}-01-15`;
+    const febRefundDate = `${year}-02-10`;
+    const siSvc = ((await (await send(app, 'POST', '/api/sales/invoices', { customerId: cust3, invoiceDate: janDate, lines: [{ productId: svc, qty: 1, taxRatePct: 0 }] }, `siS-${sfx}`)).json()) as { invoiceId: string }).invoiceId;
+    const srSvc = ((await (await send(app, 'POST', '/api/sales/tranches', { customerId: cust3, invoiceId: siSvc, paymentDate: janDate, amountMajor: '1000', paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, allocationMode: 'pro_rata' }, `srS-${sfx}`)).json()) as { receiptId: string }).receiptId;
+
+    expect((await send(app, 'POST', '/api/sales/credits', { invoiceId: siSvc, creditDate: janDate, restockType: 'good_stock', lines: [{ productId: svc, qty: 1 }] }, `scS-${sfx}`)).status).toBe(201);
+    expect((await send(app, 'POST', `/api/sales/receipts/${srSvc}/refund`, { refundDate: janRefundDate, amountMajor: '400', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, reason: 'Partial refund' }, `rsrS1-${sfx}`)).status).toBe(201);
+    expect((await send(app, 'POST', `/api/sales/receipts/${srSvc}/refund`, { refundDate: febRefundDate, amountMajor: '600', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, reason: 'Final refund' }, `rsrS2-${sfx}`)).status).toBe(201);
+
+    const assertCashStmt = async (query: string, expRevenue: number) => {
+      const res = (await (await app.request(`/api/accounting/statements${query}`)).json()) as {
+        trialBalance: { isBalanced: boolean; rows: Array<{ accountCode: string; netDebit: number; netCredit: number }> };
+        profitAndLoss: { revenue: number };
+      };
+      const ar = res.trialBalance.rows.find((r) => r.accountCode === NOMINAL_CODES.DEBTORS);
+
+      expect(res.trialBalance.isBalanced).toBe(true);
+      expect(res.profitAndLoss.revenue).toBe(expRevenue);
+      expect((ar?.netDebit ?? 0) - (ar?.netCredit ?? 0)).toBe(0);
+    };
+
+    await assertCashStmt(`?basis=cash&businessUnitId=${buC}&fromDate=${year}-01-01&toDate=${year}-01-31`, 600);
+    await assertCashStmt(`?basis=cash&businessUnitId=${buC}&fromDate=${year}-02-01&toDate=${year}-02-28`, -600);
+    await assertCashStmt(`?basis=cash&businessUnitId=${buC}`, 0);
+    await assertCashStmt(`?basis=accrual&businessUnitId=${buC}`, 0);
   });
 });
