@@ -1,0 +1,187 @@
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { isoDateSchema } from '@tallymatic/shared';
+import { ForbiddenError } from '../../infra/errors.js';
+import { assertActorRole, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
+import { getSupplierBillDetail, getSupplierPaymentDetail } from '../purchases/purchase-detail-and-statement.query.js';
+import { getSupplierStatement } from '../purchases/supplier-statement.query.js';
+import { getSalesInvoiceDetail } from '../sales/sales-invoice-detail.query.js';
+import { getSalesReceiptDetail } from '../sales/sales-receipt-detail.query.js';
+import { getCustomerStatement } from '../sales/sales-receipts-and-statement.query.js';
+import { renderSalesInvoicePdf, type InvoicePdfTemplate } from './invoice-pdf.renderer.js';
+import { isCostHiddenForActorTx } from './pdf-access.helper.js';
+import { buildPdfHeaders } from './pdf-core.helper.js';
+import { renderPartyStatementPdf } from './statement-pdf.renderer.js';
+import {
+  renderSalesReceiptPdf,
+  renderSupplierBillPdf,
+  renderSupplierPaymentPdf,
+  type VoucherPdfTemplate,
+} from './voucher-pdf.renderer.js';
+
+const idParam = z.object({ id: z.string().uuid() });
+const invTemplateQuery = z.object({
+  template: z.enum(['a4', 'a4_en', 'mini', 'mini80mm', 'urdu', 'delivery_note', 'journal_fifo']).default('a4'),
+  download: z.enum(['0', '1', 'true', 'false']).optional(),
+});
+const voucherTemplateQuery = z.object({
+  template: z.enum(['a4', 'mini', 'mini80mm']).default('a4'),
+  download: z.enum(['0', '1', 'true', 'false']).optional(),
+});
+const stmtQuery = z
+  .object({
+    fromDate: isoDateSchema.optional(),
+    toDate: isoDateSchema.optional(),
+    download: z.enum(['0', '1', 'true', 'false']).optional(),
+  })
+  .refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, {
+    message: 'fromDate must be on or before toDate',
+  });
+
+function normalizeInvTemplate(raw: z.infer<typeof invTemplateQuery>['template']): InvoicePdfTemplate {
+  if (raw === 'a4_en') {
+    return 'a4';
+  }
+
+  if (raw === 'mini') {
+    return 'mini80mm';
+  }
+
+  return raw;
+}
+
+function normalizeVoucherTemplate(raw: z.infer<typeof voucherTemplateQuery>['template']): VoucherPdfTemplate {
+  return raw === 'mini' || raw === 'mini80mm' ? 'mini80mm' : 'a4';
+}
+
+function isDownload(raw: string | undefined): boolean {
+  return raw === '1' || raw === 'true';
+}
+
+function pdfResponse(bytes: Buffer, filenameBase: string, download: boolean) {
+  return new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
+}
+
+async function assertCostAccess(db: TallymaticDb, orgId: string, actorId: string | undefined, actorRole: ActorRole) {
+  assertActorRole(actorRole, 'owner', 'manager');
+  const hidden = await withTenantTx(db, orgId, (tx) => isCostHiddenForActorTx(tx, orgId, actorId, actorRole), { accessMode: 'read only' });
+
+  if (hidden) {
+    throw new ForbiddenError('Cost and margin access is restricted by member policy');
+  }
+}
+
+export function createPdfRoutes(db: TallymaticDb) {
+  const router = new OpenAPIHono<ApiEnv>();
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/invoices/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: invTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Sales Invoice / Credit Note' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { template, download } = c.req.valid('query');
+      const tpl = normalizeInvTemplate(template);
+      const actor = { actorId: c.get('actorId'), actorRole: c.get('actorRole') };
+
+      if (tpl === 'journal_fifo') {
+        await assertCostAccess(db, c.get('organizationId'), actor.actorId, actor.actorRole);
+      }
+
+      const detail = await getSalesInvoiceDetail(db, c.get('organizationId'), id, actor);
+      const bytes = await renderSalesInvoicePdf(detail, tpl);
+
+      return pdfResponse(bytes, detail.invoice.invoiceNumber, isDownload(download));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/receipts/{id}/detail', tags: ['Sales & Tranches'], request: { params: idParam }, responses: { 200: { description: 'Customer receipt detail' } } }),
+    async (c) => c.json(await getSalesReceiptDetail(db, c.get('organizationId'), c.req.valid('param').id))
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/receipts/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Customer Receipt (SR)' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { template, download } = c.req.valid('query');
+      const detail = await getSalesReceiptDetail(db, c.get('organizationId'), id);
+      const bytes = await renderSalesReceiptPdf(detail, normalizeVoucherTemplate(template));
+
+      return pdfResponse(bytes, detail.receipt.voucherNo, isDownload(download));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/sales/customers/{id}/statement/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: stmtQuery }, responses: { 200: { description: 'Backend vector PDF for Customer Statement' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { fromDate, toDate, download } = c.req.valid('query');
+      const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate });
+      const bytes = await renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer });
+
+      return pdfResponse(bytes, `${stmt.customer.accountNumber}-statement`, isDownload(download));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/purchases/bills/{id}/detail', tags: ['Purchases & Payables'], request: { params: idParam }, responses: { 200: { description: 'Supplier bill detail' } } }),
+    async (c) => {
+      await assertCostAccess(db, c.get('organizationId'), c.get('actorId'), c.get('actorRole'));
+
+      return c.json(await getSupplierBillDetail(db, c.get('organizationId'), c.req.valid('param').id));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/purchases/bills/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Bill / Credit (VI/VC)' } } }),
+    async (c) => {
+      await assertCostAccess(db, c.get('organizationId'), c.get('actorId'), c.get('actorRole'));
+      const { id } = c.req.valid('param');
+      const { template, download } = c.req.valid('query');
+      const detail = await getSupplierBillDetail(db, c.get('organizationId'), id);
+      const bytes = await renderSupplierBillPdf(detail, normalizeVoucherTemplate(template));
+
+      return pdfResponse(bytes, detail.bill.billNumber, isDownload(download));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/purchases/payments/{id}/detail', tags: ['Purchases & Payables'], request: { params: idParam }, responses: { 200: { description: 'Supplier payment detail' } } }),
+    async (c) => c.json(await getSupplierPaymentDetail(db, c.get('organizationId'), c.req.valid('param').id))
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/purchases/payments/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Payment (VP/VPW)' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { template, download } = c.req.valid('query');
+      const detail = await getSupplierPaymentDetail(db, c.get('organizationId'), id);
+      const bytes = await renderSupplierPaymentPdf(detail, normalizeVoucherTemplate(template));
+
+      return pdfResponse(bytes, detail.payment.voucherNo, isDownload(download));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/purchases/suppliers/{id}/statement', tags: ['Purchases & Payables'], request: { params: idParam, query: stmtQuery }, responses: { 200: { description: 'Running-balance supplier statement' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { fromDate, toDate } = c.req.valid('query');
+
+      return c.json(await getSupplierStatement(db, c.get('organizationId'), id, { fromDate, toDate }));
+    }
+  );
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/purchases/suppliers/{id}/statement/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: stmtQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Statement' } } }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { fromDate, toDate, download } = c.req.valid('query');
+      const stmt = await getSupplierStatement(db, c.get('organizationId'), id, { fromDate, toDate });
+      const bytes = await renderPartyStatementPdf('supplier', { ...stmt, party: stmt.supplier });
+
+      return pdfResponse(bytes, `${stmt.supplier.accountNumber}-statement`, isDownload(download));
+    }
+  );
+
+  return router;
+}

@@ -1,9 +1,10 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
   customers,
   invoiceUnitSlices,
+  organizations,
   receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
@@ -12,6 +13,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
 export async function listSalesReceiptsRegister(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
@@ -48,23 +50,13 @@ export async function listSalesReceiptsRegister(db: TallymaticDb, organizationId
         const cust = custById.get(r.customerId);
 
         return {
-          id: r.id,
-          voucherNo: r.voucherNo,
-          docType: r.docType,
-          receiptDate: r.receiptDate,
-          customerId: r.customerId,
-          customerName: cust?.businessName ?? 'Customer',
-          customerAccountNo: cust?.accountNumber ?? '',
-          bankName: bankById.get(r.bankAccountId) ?? 'Cash',
-          paymentMode: r.paymentMode,
-          allocationMode: r.allocationMode,
-          cashAmount: minorToNumber(r.cashAmountMinor),
-          whtAmount: minorToNumber(r.whtAmountMinor),
-          totalSettled: minorToNumber(r.totalSettledMinor),
-          unallocated: minorToNumber(r.unallocatedMinor),
-          reference: r.reference ?? '',
-          notes: r.notes ?? '',
-          allocatedInvoices: invsByReceipt.get(r.id) ?? [],
+          id: r.id, voucherNo: r.voucherNo, docType: r.docType, receiptDate: r.receiptDate,
+          customerId: r.customerId, customerName: cust?.businessName ?? 'Customer',
+          customerPhone: cust?.phone ?? '', customerAccountNo: cust?.accountNumber ?? '',
+          bankName: bankById.get(r.bankAccountId) ?? 'Cash', paymentMode: r.paymentMode, allocationMode: r.allocationMode,
+          cashAmount: minorToNumber(r.cashAmountMinor), whtAmount: minorToNumber(r.whtAmountMinor),
+          totalSettled: minorToNumber(r.totalSettledMinor), unallocated: minorToNumber(r.unallocatedMinor),
+          reference: r.reference ?? '', notes: r.notes ?? '', allocatedInvoices: invsByReceipt.get(r.id) ?? [],
         };
       }),
     };
@@ -77,30 +69,34 @@ export async function getCustomerStatement(
   customerId: string,
   dateRange?: { fromDate?: string; toDate?: string }
 ) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const [[cust], invRows, rcpRows, sliceRows, unitRows] = await Promise.all([
-      tx.select().from(customers).where(and(eq(customers.id, customerId), eq(customers.organizationId, organizationId))).limit(1),
-      tx.select().from(salesInvoices).where(and(eq(salesInvoices.customerId, customerId), eq(salesInvoices.organizationId, organizationId))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.createdAt)),
-      tx.select().from(salesReceipts).where(and(eq(salesReceipts.customerId, customerId), eq(salesReceipts.organizationId, organizationId))).orderBy(asc(salesReceipts.receiptDate), asc(salesReceipts.createdAt)),
-      tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
-      tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
-    ]);
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const [[org], [cust], invRows, rcpRows, unitRows] = await Promise.all([
+        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+        tx.select().from(customers).where(and(eq(customers.id, customerId), eq(customers.organizationId, organizationId))).limit(1),
+        tx.select().from(salesInvoices).where(and(eq(salesInvoices.customerId, customerId), eq(salesInvoices.organizationId, organizationId))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.createdAt)),
+        tx.select().from(salesReceipts).where(and(eq(salesReceipts.customerId, customerId), eq(salesReceipts.organizationId, organizationId))).orderBy(asc(salesReceipts.receiptDate), asc(salesReceipts.createdAt)),
+        tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
+      ]);
 
-    if (!cust) {
-      throw new NotFoundError('Customer not found');
-    }
-
-    const activeInvIds = new Set(invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided').map((i) => i.id));
-    const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
-    const openByUnitMap = new Map<string, bigint>();
-
-    for (const s of sliceRows) {
-      if (!activeInvIds.has(s.documentId) || s.remainingAmountMinor <= 0n) {
-        continue;
+      if (!cust) {
+        throw new NotFoundError('Customer not found');
       }
 
-      openByUnitMap.set(s.businessUnitId, (openByUnitMap.get(s.businessUnitId) ?? 0n) + s.remainingAmountMinor);
-    }
+      const activeInvIds = invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id);
+      const sliceRows = activeInvIds.length > 0
+        ? await tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, activeInvIds)))
+        : [];
+      const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
+      const openByUnitMap = new Map<string, bigint>();
+
+      for (const s of sliceRows) {
+        if (s.remainingAmountMinor > 0n) {
+          openByUnitMap.set(s.businessUnitId, (openByUnitMap.get(s.businessUnitId) ?? 0n) + s.remainingAmountMinor);
+        }
+      }
 
     interface RawTxn {
       date: string;
@@ -191,6 +187,9 @@ export async function getCustomerStatement(
     }
 
     return {
+      org: mapOrgLetterhead(org),
+      fromDate: dateRange?.fromDate ?? null,
+      toDate: dateRange?.toDate ?? null,
       customer: {
         id: cust.id,
         accountNumber: cust.accountNumber,
@@ -210,5 +209,7 @@ export async function getCustomerStatement(
       })),
       rows,
     };
-  });
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }

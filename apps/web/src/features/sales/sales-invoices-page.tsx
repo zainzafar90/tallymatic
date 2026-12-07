@@ -8,8 +8,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { InvoicePrintModal } from './invoice-print-modal';
-import type { PrintTemplateKind } from './invoice-print-views';
+import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { useSalesRegister } from './sales-register.queries';
 
 export interface SalesInvoicesPageProps {

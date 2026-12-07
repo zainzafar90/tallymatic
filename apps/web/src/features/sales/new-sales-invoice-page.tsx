@@ -10,8 +10,7 @@ import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { InvoicePrintModal } from './invoice-print-modal';
-import type { PrintTemplateKind } from './invoice-print-views';
+import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { NewInvoiceLinesCard, type InvoiceDraftLine } from './new-invoice-lines-card';
 import { useCreateFullInvoiceMutation, useSalesRegister } from './sales-register.queries';
 

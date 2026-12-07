@@ -1,5 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
+import { isoDateSchema } from '@tallymatic/shared';
 import type { ApiEnv } from '../../infra/tenant-context.js';
 import {
   getCustomerStatement,
@@ -8,8 +9,10 @@ import {
 
 const customerIdParam = z.object({ id: z.string().uuid() });
 const stmtQuerySchema = z.object({
-  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  fromDate: isoDateSchema.optional(),
+  toDate: isoDateSchema.optional(),
+}).refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, {
+  message: 'fromDate must be on or before toDate',
 });
 
 export function createSalesActivityRoutes(db: TallymaticDb) {

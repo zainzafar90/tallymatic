@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -16,74 +16,108 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import type { ActorRole } from '../../infra/tenant-context.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
-export async function getSalesInvoiceDetail(db: TallymaticDb, organizationId: string, invoiceId: string) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const [[org], [inv]] = await Promise.all([
-      tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
-      tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
-    ]);
+export interface InvoiceDetailActor {
+  actorId?: string;
+  actorRole: ActorRole;
+}
 
-    if (!inv) {
-      throw new NotFoundError('Sales document not found');
-    }
+export async function getSalesInvoiceDetail(
+  db: TallymaticDb,
+  organizationId: string,
+  invoiceId: string,
+  actor?: InvoiceDetailActor
+) {
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const [[org], [inv], hideCost] = await Promise.all([
+        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+        tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
+        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+      ]);
 
-    const [[cust], lines, slices, prodRows, unitRows, lotRows, jLines, acctRows, fifoRows] = await Promise.all([
-      tx.select().from(customers).where(and(eq(customers.id, inv.customerId), eq(customers.organizationId, organizationId))).limit(1),
-      tx.select().from(salesInvoiceLines).where(and(eq(salesInvoiceLines.invoiceId, inv.id), eq(salesInvoiceLines.organizationId, organizationId))).orderBy(asc(salesInvoiceLines.lineNo)),
-      tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), eq(invoiceUnitSlices.documentId, inv.id))),
-      tx.select().from(products).where(eq(products.organizationId, organizationId)),
-      tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
-      tx.select().from(stockLots).where(eq(stockLots.organizationId, organizationId)),
-      inv.journalEntryId ? tx.select().from(journalLines).where(and(eq(journalLines.journalEntryId, inv.journalEntryId), eq(journalLines.organizationId, organizationId))).orderBy(asc(journalLines.lineNo)) : Promise.resolve([]),
-      tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)),
-      tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.consumerId, inv.id), eq(costLayerConsumptions.organizationId, organizationId))),
-    ]);
-    const prodById = new Map(prodRows.map((p) => [p.id, p]));
-    const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
-    const lotById = new Map(lotRows.map((l) => [l.id, l.lotCode]));
-    const acctById = new Map(acctRows.map((a) => [a.id, a]));
+      if (!inv) {
+        throw new NotFoundError('Sales document not found');
+      }
 
-    return {
-      org: { name: org?.name ?? 'Tallymatic ERP', currency: org?.baseCurrency ?? 'PKR', fiscalMode: org?.fiscalMode ?? 'off' },
-      invoice: {
-        id: inv.id, docType: inv.docType, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
-        dueDate: inv.dueDate, status: inv.status, reference: inv.reference ?? '', notes: inv.notes ?? '',
-        subtotal: minorToNumber(inv.subtotalMinor), discount: minorToNumber(inv.discountMinor),
-        tax: minorToNumber(inv.taxMinor), total: minorToNumber(inv.totalMinor),
-        paid: minorToNumber(inv.paidMinor), credited: minorToNumber(inv.creditedMinor), balanceDue: minorToNumber(inv.balanceDueMinor),
-      },
-      customer: {
-        id: cust?.id ?? '', name: cust?.businessName ?? 'Customer', accountNumber: cust?.accountNumber ?? '',
-        phone: cust?.phone ?? '', address: cust?.billingAddress ?? '', liveKhataToken: cust?.liveKhataToken ?? '',
-      },
-      lines: lines.map((l) => {
-        const prod = prodById.get(l.productId);
+      const [[cust], lines, slices, jLines, fifoRows] = await Promise.all([
+        tx.select().from(customers).where(and(eq(customers.id, inv.customerId), eq(customers.organizationId, organizationId))).limit(1),
+        tx.select().from(salesInvoiceLines).where(and(eq(salesInvoiceLines.invoiceId, inv.id), eq(salesInvoiceLines.organizationId, organizationId))).orderBy(asc(salesInvoiceLines.lineNo)),
+        tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, inv.docType), eq(invoiceUnitSlices.documentId, inv.id))),
+        inv.journalEntryId ? tx.select().from(journalLines).where(and(eq(journalLines.journalEntryId, inv.journalEntryId), eq(journalLines.organizationId, organizationId))).orderBy(asc(journalLines.lineNo)) : Promise.resolve([]),
+        hideCost ? Promise.resolve([]) : tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, inv.docType), eq(costLayerConsumptions.consumerId, inv.id))),
+      ]);
 
-        return {
-          id: l.id, productId: l.productId, productCode: prod?.code ?? '', productName: prod?.name ?? 'Item',
-          unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
-          qty: Number(l.qtyBase), creditedQty: Number(l.creditedQtyBase), unitPrice: minorToNumber(l.unitPriceMinor),
-          discount: minorToNumber(l.discountMinor), tax: minorToNumber(l.taxMinor), lineTotal: minorToNumber(l.lineTotalMinor),
-          claimExpiresAt: l.claimExpiresAt,
-        };
-      }),
-      slices: slices.map((s) => ({
-        unitName: unitById.get(s.businessUnitId) ?? 'General',
-        original: minorToNumber(s.originalAmountMinor), paid: minorToNumber(s.paidAmountMinor),
-        credited: minorToNumber(s.creditedAmountMinor), remaining: minorToNumber(s.remainingAmountMinor),
-      })),
-      journalLines: jLines.map((jl) => {
-        const a = acctById.get(jl.accountId);
+      const prodIds = [...new Set(lines.map((l) => l.productId))];
+      const lotIds = [...new Set(lines.map((l) => l.lotId).filter((id): id is string => Boolean(id)))];
+      const unitIds = [...new Set([...lines.map((l) => l.businessUnitId), ...slices.map((s) => s.businessUnitId)])];
+      const acctIds = [...new Set(jLines.map((jl) => jl.accountId))];
 
-        return {
-          code: a?.code ?? '', account: a?.name ?? '', description: jl.description ?? '',
-          debit: minorToNumber(jl.debitBaseMinor), credit: minorToNumber(jl.creditBaseMinor),
-        };
-      }),
-      fifoConsumptions: fifoRows.map((c) => ({
-        qtyConsumed: Number(c.qtyConsumedBase), unitCost: minorToNumber(c.unitTotalCostMinor), totalCost: minorToNumber(c.totalCostMinor),
-      })),
-    };
-  });
+      const [prodRows, lotRows, unitRows, acctRows] = await Promise.all([
+        prodIds.length > 0 ? tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))) : Promise.resolve([]),
+        lotIds.length > 0 ? tx.select({ id: stockLots.id, lotCode: stockLots.lotCode }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), inArray(stockLots.id, lotIds))) : Promise.resolve([]),
+        unitIds.length > 0 ? tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(and(eq(businessUnits.organizationId, organizationId), inArray(businessUnits.id, unitIds))) : Promise.resolve([]),
+        acctIds.length > 0 ? tx.select({ id: accounts.id, code: accounts.code, name: accounts.name }).from(accounts).where(and(eq(accounts.organizationId, organizationId), inArray(accounts.id, acctIds))) : Promise.resolve([]),
+      ]);
+
+      const prodById = new Map(prodRows.map((p) => [p.id, p]));
+      const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
+      const lotById = new Map(lotRows.map((l) => [l.id, l.lotCode]));
+      const acctById = new Map(acctRows.map((a) => [a.id, a]));
+      const visibleJournalLines = jLines
+        .map((jl) => {
+          const a = acctById.get(jl.accountId);
+
+          return {
+            code: a?.code ?? '', account: a?.name ?? '', description: jl.description ?? '',
+            debit: minorToNumber(jl.debitBaseMinor), credit: minorToNumber(jl.creditBaseMinor),
+          };
+        })
+        .filter((jl) => !hideCost || (jl.code !== NOMINAL_CODES.COGS && jl.code !== NOMINAL_CODES.STOCK));
+
+      return {
+        org: mapOrgLetterhead(org),
+        hideCostAndMargin: hideCost,
+        invoice: {
+          id: inv.id, docType: inv.docType, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
+          dueDate: inv.dueDate, status: inv.status, reference: inv.reference ?? '', notes: inv.notes ?? '',
+          fbrInvoiceNumber: inv.fbrInvoiceNumber ?? '',
+          subtotal: minorToNumber(inv.subtotalMinor), discount: minorToNumber(inv.discountMinor),
+          tax: minorToNumber(inv.taxMinor), total: minorToNumber(inv.totalMinor),
+          paid: minorToNumber(inv.paidMinor), credited: minorToNumber(inv.creditedMinor), balanceDue: minorToNumber(inv.balanceDueMinor),
+        },
+        customer: {
+          id: cust?.id ?? '', name: cust?.businessName ?? 'Customer', accountNumber: cust?.accountNumber ?? '',
+          phone: cust?.phone ?? '', address: cust?.billingAddress ?? '', liveKhataToken: cust?.liveKhataToken ?? '',
+        },
+        lines: lines.map((l) => {
+          const prod = prodById.get(l.productId);
+
+          return {
+            id: l.id, productId: l.productId, productCode: prod?.code ?? '', productName: prod?.name ?? 'Item',
+            unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
+            qty: Number(l.qtyUom), qtyBase: Number(l.qtyBase), creditedQty: Number(l.creditedQtyBase),
+            unitPrice: minorToNumber(l.unitPriceMinor), discount: minorToNumber(l.discountMinor),
+            tax: minorToNumber(l.taxMinor), lineTotal: minorToNumber(l.lineTotalMinor), claimExpiresAt: l.claimExpiresAt,
+          };
+        }),
+        slices: slices.map((s) => ({
+          unitName: unitById.get(s.businessUnitId) ?? 'General',
+          original: minorToNumber(s.originalAmountMinor), paid: minorToNumber(s.paidAmountMinor),
+          credited: minorToNumber(s.creditedAmountMinor), remaining: minorToNumber(s.remainingAmountMinor),
+        })),
+        journalLines: visibleJournalLines,
+        fifoConsumptions: fifoRows.map((c) => ({
+          qtyConsumed: Number(c.qtyConsumedBase), unitCost: minorToNumber(c.unitTotalCostMinor), totalCost: minorToNumber(c.totalCostMinor),
+        })),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }

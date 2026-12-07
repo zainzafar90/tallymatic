@@ -124,7 +124,7 @@ export function createSalesRoutes(db: TallymaticDb) {
     async (c) => {
       const { id } = c.req.valid('param');
 
-      return c.json(await getSalesInvoiceDetail(db, c.get('organizationId'), id));
+      return c.json(await getSalesInvoiceDetail(db, c.get('organizationId'), id, { actorId: c.get('actorId'), actorRole: c.get('actorRole') }));
     }
   );
 
