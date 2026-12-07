@@ -18,8 +18,10 @@ import {
   organizations,
   postDatedCheques,
   products,
+  receiptUnitAllocations,
   salesInvoices,
   salesOrders,
+  salesReceipts,
   stockLots,
   supplierBills,
   suppliers,
@@ -54,7 +56,7 @@ export async function getExecutiveDashboard(
     const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
     const [
       [org], acctRows, entryRows, lineRows, invRows, billRows, custRows, suppRows,
-      pdcRows, layerRows, lotRows, unitRows, sliceRows, prodRows, orderRows, claimRows, whRows,
+      pdcRows, layerRows, lotRows, unitRows, sliceRows, prodRows, orderRows, claimRows, whRows, rcpRows, allocRows,
     ] = await Promise.all([
       tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
       tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
@@ -73,6 +75,8 @@ export async function getExecutiveDashboard(
       tx.select().from(salesOrders).where(eq(salesOrders.organizationId, organizationId)),
       tx.select().from(claims).where(eq(claims.organizationId, organizationId)),
       tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId)),
+      tx.select({ id: salesReceipts.id, status: salesReceipts.status }).from(salesReceipts).where(eq(salesReceipts.organizationId, organizationId)),
+      tx.select().from(receiptUnitAllocations).where(and(eq(receiptUnitAllocations.organizationId, organizationId), eq(receiptUnitAllocations.settlementType, 'SR'))),
     ]);
 
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
@@ -80,13 +84,14 @@ export async function getExecutiveDashboard(
       acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
     );
     const entries = assembleJournalEntries(entryRows, lineRows, codeById);
-    const reversalIds = new Set(entryRows.filter((e) => Boolean(e.reversalOfEntryId)).map((e) => e.id));
+    const reversalIds = new Set(entryRows.filter((e) => Boolean(e.reversalOfEntryId) || (e.voucherType === 'JN' && /^opening\b/i.test(e.memo ?? ''))).map((e) => e.id));
     const tb = computeTrialBalance(entries, catalog);
     const periodRange = computeDashboardPeriodRange(today, period);
     const pnlRange = period === 'all' ? undefined : periodRange;
     const periodPnl = computeProfitAndLoss(entries, catalog, pnlRange);
     const isPostedOpen = (st: string) => st === 'approved' || st === 'partially_paid';
     const activeSiIds = new Set(invRows.filter((i) => i.docType === 'SI' && (isPostedOpen(i.status) || i.status === 'paid')).map((i) => i.id));
+    const activeRcpIds = new Set(rcpRows.filter((r) => r.status !== 'voided').map((r) => r.id));
     const openSales = invRows.filter((i) => i.docType === 'SI' && isPostedOpen(i.status) && i.balanceDueMinor > 0n);
     const openBills = billRows.filter((b) => b.docType === 'VI' && isPostedOpen(b.status) && b.balanceDueMinor > 0n);
     const arBuckets = computeAgingBuckets(openSales.map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })), today);
@@ -191,22 +196,19 @@ export async function getExecutiveDashboard(
       bankBalances,
       unitSummary: unitRows.map((u) => {
         const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeSiIds.has(s.documentId));
+        const collectedMinor = allocRows.filter((a) => a.businessUnitId === u.id && activeRcpIds.has(a.settlementId)).reduce((a, r) => a + r.allocatedAmountMinor, 0n);
 
         return {
           id: u.id, code: u.code, name: u.name,
-          collected: minorToNumber(slices.reduce((a, s) => a + s.paidAmountMinor, 0n)),
+          collected: minorToNumber(collectedMinor),
           receivable: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
         };
       }),
       topCustomers: aggregateTopParties(openSales.map((i) => ({ partyId: i.customerId, balanceMinor: i.balanceDueMinor })), custById, 20),
       topSuppliers: aggregateTopParties(openBills.map((b) => ({ partyId: b.supplierId, balanceMinor: b.balanceDueMinor })), suppById, 10),
-      topOverdueDebtors: openSales
-        .sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor))
-        .slice(0, 5)
+      topOverdueDebtors: openSales.sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor)).slice(0, 5)
         .map((i) => ({ invoiceNumber: i.invoiceNumber, customerName: custById.get(i.customerId) ?? 'Customer', dueDate: i.dueDate, balanceDue: minorToNumber(i.balanceDueMinor) })),
-      topOpenBills: openBills
-        .sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor))
-        .slice(0, 5)
+      topOpenBills: openBills.sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor)).slice(0, 5)
         .map((b) => ({ billNumber: b.billNumber, supplierName: suppById.get(b.supplierId) ?? 'Supplier', dueDate: b.dueDate, balanceDue: minorToNumber(b.balanceDueMinor) })),
     };
   });

@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { cors } from 'hono/cors';
 import type { TallymaticDb } from '@tallymatic/db';
 import { loadApiConfig } from './config/env.js';
+import { createPublicRateLimiter } from './infra/public-rate-limit.js';
 import { createAuth, type TallymaticAuth } from './infra/auth.js';
 import { ForbiddenError, handleApiError } from './infra/errors.js';
 import {
@@ -72,6 +73,8 @@ export function createApp(options: CreateAppOptions) {
       credentials: true,
     })
   );
+
+  app.use('/api/public/khata/*', createPublicRateLimiter());
 
   /* CSRF origin guard for browser state-changing API calls */
   app.use('/api/*', async (c, next) => {

@@ -9,6 +9,12 @@ export interface ReceiptsClaimsFeedProps {
   claims: CustomerClaimSummary[];
 }
 
+const ALLOC_LABELS: Record<string, string> = {
+  pro_rata: 'Pro-Rata',
+  priority_waterfall: 'Priority Waterfall',
+  manual: 'Manual Split',
+};
+
 export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps) {
   const { t } = useLocale();
 
@@ -31,7 +37,7 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
                   <span className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
                     {receipt.voucherNo} · +{formatCurrency(receipt.totalSettled, t.currencyPrefix)}
                   </span>
-                  <Badge color="zinc">{receipt.allocationMode}</Badge>
+                  <Badge color="zinc">{ALLOC_LABELS[receipt.allocationMode] ?? receipt.allocationMode}</Badge>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {receipt.allocations.map((alloc) => (
@@ -56,7 +62,7 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
         <div className="mt-3 space-y-2.5">
           {claims.length === 0 ? (
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              No claims logged. Use <strong>{t.logClaim}</strong> to test mid-installment re-weighting or Inter-Division Clearing.
+              No warranty claims logged for this customer yet. Use <strong>{t.logClaim}</strong> to record a defective return or swap.
             </p>
           ) : (
             claims.map((claim) => (

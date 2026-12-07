@@ -6,6 +6,7 @@ import {
   drawPartyAndMetaBox,
   drawTotalsAndSignatures,
   drawVectorTable,
+  formatVoucherStatus,
 } from './pdf-layout.helper.js';
 
 export type ReceiptPdfDetail = Awaited<ReturnType<typeof getSalesReceiptDetail>>;
@@ -90,7 +91,7 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
 
   return renderPdfBuffer({ size: 'A4', margin: A4_MARGIN }, (doc) => {
     const title = d.bill.docType === 'VC' ? 'SUPPLIER CREDIT NOTE' : 'SUPPLIER BILL (VI)';
-    let y = drawA4Letterhead(doc, d.org, title, d.bill.billNumber, `Status: ${d.bill.status.toUpperCase()}`);
+    let y = drawA4Letterhead(doc, d.org, title, d.bill.billNumber, `Status: ${formatVoucherStatus(d.bill.status)}`);
 
     y = drawPartyAndMetaBox(
       doc, y, 'Supplier / Vendor',

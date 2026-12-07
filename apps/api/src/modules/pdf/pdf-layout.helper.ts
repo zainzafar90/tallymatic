@@ -7,6 +7,19 @@ import {
   type TableCol,
 } from './pdf-core.helper.js';
 
+const STATUS_LABEL_MAP: Record<string, string> = {
+  approved: 'Open',
+  partially_paid: 'Partially Paid',
+  paid: 'Paid',
+  voided: 'Voided',
+  draft: 'Draft',
+  settled: 'Settled',
+};
+
+export function formatVoucherStatus(status: string): string {
+  return STATUS_LABEL_MAP[status.toLowerCase()] ?? status.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
 export function drawA4Letterhead(doc: PdfDoc, org: OrgLetterhead, docTitle: string, docNumber: string, subtitle?: string): number {
   const left = A4_MARGIN;
   const top = A4_MARGIN;

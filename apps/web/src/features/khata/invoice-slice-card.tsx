@@ -2,6 +2,7 @@ import { Receipt } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
+import { StatusBadge } from '../../components/ui/status-badge';
 import type { BusinessUnitSummary, InvoiceView } from './khata.types';
 
 export interface InvoiceSliceCardProps {
@@ -11,7 +12,6 @@ export interface InvoiceSliceCardProps {
 
 export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardProps) {
   const { t } = useLocale();
-  const isPaid = invoice.status === 'paid';
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -22,7 +22,7 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
             {invoice.invoiceNumber}
           </span>
           <span className="text-xs text-zinc-500 dark:text-zinc-400">{invoice.invoiceDate}</span>
-          <Badge color={isPaid ? 'emerald' : 'amber'}>{invoice.status.replace('_', ' ')}</Badge>
+          <StatusBadge status={invoice.status} />
         </div>
         <div className="font-mono-num text-sm">
           <span className="text-zinc-500 dark:text-zinc-400">

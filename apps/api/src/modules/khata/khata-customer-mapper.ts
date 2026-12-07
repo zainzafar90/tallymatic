@@ -46,8 +46,10 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
   const lotById = new Map(tables.lots.map((l) => [l.id, l]));
 
   return tables.customers.map((customer) => {
-    const custInvoices = tables.invoices.filter((inv) => inv.customerId === customer.id && inv.docType === 'SI');
-    const custReceipts = tables.receipts.filter((rec) => rec.customerId === customer.id);
+    const custInvoices = tables.invoices.filter(
+      (inv) => inv.customerId === customer.id && inv.docType === 'SI' && inv.status !== 'draft' && inv.status !== 'voided'
+    );
+    const custReceipts = tables.receipts.filter((rec) => rec.customerId === customer.id && rec.status !== 'voided');
     const custClaims = tables.claims.filter((cl) => cl.customerId === customer.id);
 
     const openByUnitMap = new Map<string, bigint>();

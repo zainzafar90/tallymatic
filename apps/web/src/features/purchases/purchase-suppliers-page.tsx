@@ -86,7 +86,7 @@ export function PurchaseSuppliersPage({
     <div className="space-y-5">
       <SectionHeader
         title="Suppliers"
-        subtitle={`${suppliers.length} supplier(s) · Net Payables (120101): ${formatCurrency(totalPayables, t.currencyPrefix)}`}
+        subtitle={`${suppliers.length} supplier(s) · Net Payables: ${formatCurrency(totalPayables, t.currencyPrefix)}`}
         actions={
           <div className="flex items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>

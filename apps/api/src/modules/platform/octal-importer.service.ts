@@ -108,6 +108,7 @@ export async function runOctalDataImport(
                 .returning({ id: customers.id });
 
               if (!inserted) {
+                errors.push({ row: i + 2, reason: `Duplicate account code ${acc.toUpperCase()} already exists (skipped)` });
                 skippedRows += 1;
                 continue;
               }
@@ -141,6 +142,7 @@ export async function runOctalDataImport(
                 .returning({ id: suppliers.id });
 
               if (!inserted) {
+                errors.push({ row: i + 2, reason: `Duplicate account code ${acc.toUpperCase()} already exists (skipped)` });
                 skippedRows += 1;
                 continue;
               }

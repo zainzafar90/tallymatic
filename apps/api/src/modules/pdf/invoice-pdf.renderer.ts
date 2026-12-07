@@ -8,6 +8,7 @@ import {
   drawPartyAndMetaBox,
   drawTotalsAndSignatures,
   drawVectorTable,
+  formatVoucherStatus,
 } from './pdf-layout.helper.js';
 
 export type InvoicePdfTemplate = 'a4' | 'mini80mm' | 'urdu' | 'delivery_note' | 'journal_fifo';
@@ -40,7 +41,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
     const isSc = d.invoice.docType === 'SC';
     const title = resolveInvoiceTitle(d.invoice.docType, template);
 
-    let y = drawA4Letterhead(doc, d.org, title, d.invoice.invoiceNumber, `Status: ${d.invoice.status.toUpperCase()}`);
+    let y = drawA4Letterhead(doc, d.org, title, d.invoice.invoiceNumber, `Status: ${formatVoucherStatus(d.invoice.status)}`);
     const metaPairs: Array<[string, string]> = [
       [isUrdu ? 'Tareekh / Date' : 'Invoice Date', d.invoice.invoiceDate],
       [isUrdu ? 'Akhri Tareekh / Due' : 'Due Date', d.invoice.dueDate],
