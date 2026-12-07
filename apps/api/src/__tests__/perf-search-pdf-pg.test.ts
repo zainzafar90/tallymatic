@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { createDb } from '@tallymatic/db';
+import { todayIsoDate } from '../infra/tenant-context.js';
+import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
+import { createStressApp, getReq, postJson, seedScaleTenant } from './perf-load-stress.helper.js';
+
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+
+describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagination & Fast Vector PDF Suite', () => {
+  const adminDb = createDb(ADMIN_URL);
+  const appDb = createDb(APP_URL);
+
+  it('searches 300 SKUs via pg_trgm, serves paginated slim registers, and exports valid fast vector PDFs', async () => {
+    const today = todayIsoDate();
+    const { org, app } = await createStressApp(adminDb, appDb, 'searchpdf');
+
+    await seedScaleTenant(appDb, org.id, today);
+
+    const srchRes = await getReq(app, '/api/masters/search?type=products&q=SKU-14&limit=15');
+
+    expect(srchRes.status).toBe(200);
+    const srch = (await srchRes.json()) as { total: number; items: Array<{ code: string; stockOnHand: number }> };
+
+    expect(srch.total).toBeGreaterThanOrEqual(11);
+    expect(srch.items[0]?.code).toBe('SKU-14');
+    expect(srch.items[0]?.stockOnHand).toBe(10);
+
+    const custSrch = (await (await getReq(app, '/api/masters/search?type=customers&q=Shop%2025&limit=5')).json()) as {
+      items: Array<{ businessName: string }>;
+    };
+
+    expect(custSrch.items.some((c) => c.businessName === 'Shop 25')).toBe(true);
+
+    const [mPage, sPage, pPage, kPage] = await Promise.all([
+      getReq(app, '/api/masters?limit=20&offset=0').then((r) => r.json() as Promise<{ totals: { products: number }; products: unknown[] }>),
+      getReq(app, '/api/sales/invoices?limit=20&slim=1').then((r) => r.json() as Promise<{ totalInvoices: number; invoices: unknown[]; products: unknown[] }>),
+      getReq(app, '/api/purchases/overview?limit=20&slim=1').then((r) => r.json() as Promise<{ products: unknown[] }>),
+      getReq(app, '/api/khata/overview?limit=15&slim=1').then((r) => r.json() as Promise<{ totalCustomers: number; customers: unknown[]; products: unknown[] }>),
+    ]);
+
+    expect(mPage.totals.products).toBe(300);
+    expect(mPage.products).toHaveLength(20);
+    expect(sPage.totalInvoices).toBe(150);
+    expect(sPage.invoices).toHaveLength(20);
+    expect(sPage.products).toHaveLength(0);
+    expect(pPage.products).toHaveLength(0);
+    expect(kPage.totalCustomers).toBe(50);
+    expect(kPage.customers).toHaveLength(15);
+    expect(kPage.products).toHaveLength(0);
+
+    /* Fast direct-stream tabular vector PDF export */
+    const pdfRes = await postJson(app, '/api/reports/export', {
+      engineId: 'inventory_valuation', presetName: 'Inventory Valuation', basis: 'accrual', format: 'pdf',
+    });
+
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers.get('content-type')).toContain('application/pdf');
+    const pdfBytes = Buffer.from(await pdfRes.arrayBuffer());
+    const pdfText = pdfBytes.toString('latin1');
+
+    expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdfText.includes('%%EOF')).toBe(true);
+    expect(pdfBytes.byteLength).toBeGreaterThan(2000);
+  });
+
+  it('invalidates cached Invoice PDF immediately when a receipt settles part of the invoice', async () => {
+    const today = todayIsoDate();
+    const { app, suffix } = await createStressApp(adminDb, appDb, 'pdfcache');
+    const unit = (await (await postJson(app, '/api/masters/business-units', { code: 'PC', name: 'Cache Unit', priorityRank: 1 })).json()) as { businessUnit: { id: string } };
+    const sup = (await (await postJson(app, '/api/masters/suppliers', { businessName: 'Cache Vendor', termDays: 15 })).json()) as { supplier: { id: string } };
+    const cust = (await (await postJson(app, '/api/masters/customers', { businessName: 'Cache Buyer', termDays: 15, creditLimitMajor: '9999999' })).json()) as { customer: { id: string } };
+    const prod = (await (await postJson(app, '/api/masters/products', { code: `PC-${suffix.slice(-4)}`, name: 'OLED Screen', purchaseCostMajor: '2000', salePriceMajor: '5000', defaultBusinessUnitId: unit.businessUnit.id })).json()) as { product: { id: string } };
+
+    expect((await postJson(app, '/api/purchases/bills', {
+      supplierId: sup.supplier.id, billDate: today, lines: [{ productId: prod.product.id, qty: 5, unitCostMajor: '2000', taxRatePct: 0 }],
+    }, `pc-vi-${suffix}`)).status).toBe(201);
+
+    const inv = (await (await postJson(app, '/api/sales/invoices', {
+      customerId: cust.customer.id, invoiceDate: today, lines: [{ productId: prod.product.id, qty: 2, unitPriceMajor: '5000', taxRatePct: 0 }],
+    }, `pc-si-${suffix}`)).json()) as { invoiceId: string };
+
+    const pdf1 = Buffer.from(await (await getReq(app, `/api/sales/invoices/${inv.invoiceId}/pdf?template=a4`)).arrayBuffer());
+    const pdf1Repeat = Buffer.from(await (await getReq(app, `/api/sales/invoices/${inv.invoiceId}/pdf?template=a4`)).arrayBuffer());
+
+    expect(pdf1.equals(pdf1Repeat)).toBe(true);
+
+    /* Record PKR 4,000 receipt -> invoice status & paid amount change -> PDF cache must miss and regenerate */
+    expect((await postJson(app, '/api/sales/tranches', {
+      customerId: cust.customer.id, invoiceId: inv.invoiceId, paymentDate: today, amountMajor: 4000,
+      paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND, allocationMode: 'pro_rata',
+    }, `pc-sr-${suffix}`)).status).toBe(201);
+
+    const pdf2 = Buffer.from(await (await getReq(app, `/api/sales/invoices/${inv.invoiceId}/pdf?template=a4`)).arrayBuffer());
+
+    expect(pdf2.toString('latin1').startsWith('%PDF-')).toBe(true);
+    expect(pdf2.equals(pdf1)).toBe(false);
+  });
+});

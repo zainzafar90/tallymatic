@@ -1152,6 +1152,34 @@ CREATE INDEX IF NOT EXISTS idx_cost_layers_org_active
   ON inventory_cost_layers (organization_id, warehouse_id, product_id)
   WHERE qty_remaining_base > 0;
 
+CREATE INDEX IF NOT EXISTS idx_jl_org_party
+  ON journal_lines (organization_id, party_type, party_id)
+  WHERE party_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_jl_org_account_cov
+  ON journal_lines (organization_id, account_id)
+  INCLUDE (journal_entry_id, debit_base_minor, credit_base_minor);
+
+CREATE INDEX IF NOT EXISTS idx_inv_slices_org_doc
+  ON invoice_unit_slices (organization_id, document_type, document_id);
+
+CREATE INDEX IF NOT EXISTS idx_rcp_alloc_org_type
+  ON receipt_unit_allocations (organization_id, settlement_type, settlement_id);
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX IF NOT EXISTS idx_products_name_trgm
+  ON products USING gin (name gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_products_code_trgm
+  ON products USING gin (code gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_customers_name_trgm
+  ON customers USING gin (business_name gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_suppliers_name_trgm
+  ON suppliers USING gin (business_name gin_trgm_ops);
+
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
 DECLARE

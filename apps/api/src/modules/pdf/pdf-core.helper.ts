@@ -27,6 +27,8 @@ export const A4_CONTENT_W = 595.28 - A4_MARGIN * 2;
 export const THERMAL_80MM_W = 226.77;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_THERMAL_H = 14000;
+const MONEY_FMT = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const PLAIN_ASCII_RE = /^[\x20-\x7E]*$/;
 
 export function mapOrgLetterhead(org: typeof organizations.$inferSelect | undefined): OrgLetterhead {
   return {
@@ -48,7 +50,13 @@ export function safeText(raw: string | number | null | undefined, fallback = '')
     return fallback;
   }
 
-  const cleaned = String(raw)
+  const str = String(raw);
+
+  if (PLAIN_ASCII_RE.test(str)) {
+    return str.trim() || fallback;
+  }
+
+  const cleaned = str
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/[—–]/g, '-')
     .replace(/[‘’]/g, "'")
@@ -61,7 +69,7 @@ export function safeText(raw: string | number | null | undefined, fallback = '')
 }
 
 export function formatMoney(amount: number, currency = 'PKR'): string {
-  const abs = Math.abs(amount).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const abs = MONEY_FMT.format(Math.abs(amount));
   const prefix = currency ? `${currency} ` : '';
 
   return amount < 0 ? `-${prefix}${abs}` : `${prefix}${abs}`;

@@ -11,6 +11,7 @@ import { getSalesReceiptDetail } from '../sales/sales-receipt-detail.query.js';
 import { getCustomerStatement } from '../sales/sales-receipts-and-statement.query.js';
 import { renderSalesInvoicePdf, type InvoicePdfTemplate } from './invoice-pdf.renderer.js';
 import { isCostHiddenForActorTx } from './pdf-access.helper.js';
+import { getOrRenderCachedPdf, pdfCacheKey } from './pdf-cache.helper.js';
 import { buildPdfHeaders } from './pdf-core.helper.js';
 import { renderPartyStatementPdf } from './statement-pdf.renderer.js';
 import { renderSalesReceiptPdf, renderSupplierBillPdf, renderSupplierPaymentPdf, type VoucherPdfTemplate } from './voucher-pdf.renderer.js';
@@ -26,34 +27,19 @@ const voucherTemplateQuery = z.object({
   download: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 const stmtQuery = z
-  .object({
-    fromDate: isoDateSchema.optional(),
-    toDate: isoDateSchema.optional(),
-    download: z.enum(['0', '1', 'true', 'false']).optional(),
-  })
-  .refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, {
-    message: 'fromDate must be on or before toDate',
-  });
+  .object({ fromDate: isoDateSchema.optional(), toDate: isoDateSchema.optional(), download: z.enum(['0', '1', 'true', 'false']).optional() })
+  .refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, { message: 'fromDate must be on or before toDate' });
 
 function normalizeInvTemplate(raw: z.infer<typeof invTemplateQuery>['template']): InvoicePdfTemplate {
   if (raw === 'a4_en') {
     return 'a4';
   }
 
-  if (raw === 'mini') {
-    return 'mini80mm';
-  }
-
-  return raw;
+  return raw === 'mini' ? 'mini80mm' : raw;
 }
-
-function normalizeVoucherTemplate(raw: z.infer<typeof voucherTemplateQuery>['template']): VoucherPdfTemplate {
-  return raw === 'mini' || raw === 'mini80mm' ? 'mini80mm' : 'a4';
-}
-
-function isDownload(raw: string | undefined): boolean {
-  return raw === '1' || raw === 'true';
-}
+const normalizeVoucherTemplate = (raw: z.infer<typeof voucherTemplateQuery>['template']): VoucherPdfTemplate =>
+  raw === 'mini' || raw === 'mini80mm' ? 'mini80mm' : 'a4';
+const isDownload = (raw: string | undefined): boolean => raw === '1' || raw === 'true';
 
 function pdfResponse(bytes: Buffer, filenameBase: string, download: boolean) {
   return new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
@@ -89,7 +75,8 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
         }
 
         const stmt = await getCustomerStatement(db, match.organizationId, match.customerId, { fromDate, toDate });
-        const bytes = await renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer });
+        const key = pdfCacheKey('stmt-c', match.organizationId, match.customerId, fromDate, toDate, stmt.rows.length, stmt.closingBalance, stmt.org.name);
+        const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }));
 
         return new Response(new Uint8Array(bytes), {
           status: 200,
@@ -111,9 +98,11 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
         await assertCostAccess(db, c.get('organizationId'), actor);
       }
 
-      const detail = await getSalesInvoiceDetail(db, c.get('organizationId'), id, actor);
+      const d = await getSalesInvoiceDetail(db, c.get('organizationId'), id, actor);
+      const key = pdfCacheKey('si', c.get('organizationId'), id, tpl, d.hideCostAndMargin, d.invoice.status, d.invoice.paid, d.invoice.credited, d.invoice.balanceDue, d.invoice.fbrInvoiceNumber, d.lines.length, d.org.name, d.org.fiscalMode);
+      const bytes = await getOrRenderCachedPdf(key, () => renderSalesInvoicePdf(d, tpl));
 
-      return pdfResponse(await renderSalesInvoicePdf(detail, tpl), detail.invoice.invoiceNumber, isDownload(download));
+      return pdfResponse(bytes, d.invoice.invoiceNumber, isDownload(download));
     }
   );
 
@@ -127,9 +116,11 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
     async (c) => {
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
-      const detail = await getSalesReceiptDetail(db, c.get('organizationId'), id);
+      const tpl = normalizeVoucherTemplate(template);
+      const d = await getSalesReceiptDetail(db, c.get('organizationId'), id);
+      const key = pdfCacheKey('sr', c.get('organizationId'), id, tpl, d.receipt.unallocated, d.receipt.totalSettled, d.allocations.length, d.org.name);
 
-      return pdfResponse(await renderSalesReceiptPdf(detail, normalizeVoucherTemplate(template)), detail.receipt.voucherNo, isDownload(download));
+      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSalesReceiptPdf(d, tpl)), d.receipt.voucherNo, isDownload(download));
     }
   );
 
@@ -139,8 +130,10 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { fromDate, toDate, download } = c.req.valid('query');
       const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate });
+      const key = pdfCacheKey('stmt-c', c.get('organizationId'), id, fromDate, toDate, stmt.rows.length, stmt.closingBalance, stmt.org.name);
+      const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }));
 
-      return pdfResponse(await renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }), `${stmt.customer.accountNumber}-statement`, isDownload(download));
+      return pdfResponse(bytes, `${stmt.customer.accountNumber}-statement`, isDownload(download));
     }
   );
 
@@ -161,9 +154,11 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
-      const detail = await getSupplierBillDetail(db, c.get('organizationId'), id);
+      const tpl = normalizeVoucherTemplate(template);
+      const d = await getSupplierBillDetail(db, c.get('organizationId'), id);
+      const key = pdfCacheKey('vi', c.get('organizationId'), id, tpl, d.bill.status, d.bill.paid, d.bill.credited, d.bill.balanceDue, d.lines.length, d.org.name);
 
-      return pdfResponse(await renderSupplierBillPdf(detail, normalizeVoucherTemplate(template)), detail.bill.billNumber, isDownload(download));
+      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierBillPdf(d, tpl)), d.bill.billNumber, isDownload(download));
     }
   );
 
@@ -184,9 +179,11 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
-      const detail = await getSupplierPaymentDetail(db, c.get('organizationId'), id);
+      const tpl = normalizeVoucherTemplate(template);
+      const d = await getSupplierPaymentDetail(db, c.get('organizationId'), id);
+      const key = pdfCacheKey('vp', c.get('organizationId'), id, tpl, d.payment.unallocated, d.payment.totalSettled, d.allocations.length, d.org.name);
 
-      return pdfResponse(await renderSupplierPaymentPdf(detail, normalizeVoucherTemplate(template)), detail.payment.voucherNo, isDownload(download));
+      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierPaymentPdf(d, tpl)), d.payment.voucherNo, isDownload(download));
     }
   );
 
@@ -210,8 +207,10 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { fromDate, toDate, download } = c.req.valid('query');
       const stmt = await getSupplierStatement(db, c.get('organizationId'), id, { fromDate, toDate });
+      const key = pdfCacheKey('stmt-s', c.get('organizationId'), id, fromDate, toDate, stmt.rows.length, stmt.closingBalance, stmt.org.name);
+      const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('supplier', { ...stmt, party: stmt.supplier }));
 
-      return pdfResponse(await renderPartyStatementPdf('supplier', { ...stmt, party: stmt.supplier }), `${stmt.supplier.accountNumber}-statement`, isDownload(download));
+      return pdfResponse(bytes, `${stmt.supplier.accountNumber}-statement`, isDownload(download));
     }
   );
 

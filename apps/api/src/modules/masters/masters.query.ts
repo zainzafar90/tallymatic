@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -109,76 +109,77 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
 export async function getMastersOverview(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
+  opts?: { limit?: number; offset?: number; q?: string }
 ) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, stockAggRows, hideCost] = await Promise.all([
-      tx
-        .select()
-        .from(customers)
-        .where(eq(customers.organizationId, organizationId))
-        .orderBy(asc(customers.businessName)),
-      tx
-        .select()
-        .from(suppliers)
-        .where(eq(suppliers.organizationId, organizationId))
-        .orderBy(asc(suppliers.businessName)),
-      tx
-        .select()
-        .from(products)
-        .where(eq(products.organizationId, organizationId))
-        .orderBy(asc(products.name)),
-      tx
-        .select()
-        .from(businessUnits)
-        .where(eq(businessUnits.organizationId, organizationId))
-        .orderBy(asc(businessUnits.priorityRank), asc(businessUnits.name)),
-      tx
-        .select()
-        .from(accounts)
-        .where(eq(accounts.organizationId, organizationId))
-        .orderBy(asc(accounts.code)),
-      tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
-      tx.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.name)),
-      tx
-        .select({
-          productId: inventoryCostLayers.productId,
-          qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)`,
-        })
-        .from(inventoryCostLayers)
-        .innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
-        .where(
-          and(
-            eq(inventoryCostLayers.organizationId, organizationId),
-            ne(warehouses.warehouseType, 'quarantine_claim')
-          )
-        )
-        .groupBy(inventoryCostLayers.productId),
-      actor
-        ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
-        : Promise.resolve(false),
-    ]);
+  const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
+  const offset = Math.max(opts?.offset ?? 0, 0);
+  const q = (opts?.q ?? '').trim();
+  const like = `%${q}%`;
 
-    const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
-    const hideTokens = actor?.actorRole === 'viewer';
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const custWhere = q ? and(eq(customers.organizationId, organizationId), or(ilike(customers.businessName, like), ilike(customers.accountNumber, like))) : eq(customers.organizationId, organizationId);
+      const supWhere = q ? and(eq(suppliers.organizationId, organizationId), or(ilike(suppliers.businessName, like), ilike(suppliers.accountNumber, like))) : eq(suppliers.organizationId, organizationId);
+      const prodWhere = q ? and(eq(products.organizationId, organizationId), or(ilike(products.code, like), ilike(products.name, like))) : eq(products.organizationId, organizationId);
+      const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName));
+      const supQ = tx.select().from(suppliers).where(supWhere).orderBy(asc(suppliers.businessName));
+      const prodQ = tx.select().from(products).where(prodWhere).orderBy(asc(products.name));
 
-    const bankAccounts = accountRows
-      .filter((acct) => acct.isBankOrCash && acct.status === 'active')
-      .map((acct) => ({
-        id: acct.id,
-        code: acct.code,
-        name: acct.name,
-        allowPaymentReceipt: acct.allowPaymentReceipt,
-      }));
+      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, hideCost, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
+        limit !== undefined ? custQ.limit(limit).offset(offset) : custQ,
+        limit !== undefined ? supQ.limit(limit).offset(offset) : supQ,
+        limit !== undefined ? prodQ.limit(limit).offset(offset) : prodQ,
+        tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank), asc(businessUnits.name)),
+        tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
+        tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
+        tx.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.name)),
+        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin) : Promise.resolve(false),
+        limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(prodWhere) : Promise.resolve([]),
+        limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere) : Promise.resolve([]),
+        limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(suppliers).where(supWhere) : Promise.resolve([]),
+      ]);
 
-    return {
-      customers: customerRows.map((c) => serializeCustomer(c, hideTokens)),
-      suppliers: supplierRows.map(serializeSupplier),
-      products: productRows.map((p) => serializeProduct(p, stockByProduct.get(p.id) ?? 0, hideCost)),
-      businessUnits: unitRows.map(serializeBusinessUnit),
-      bankAccounts,
-      uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
-      categories: categoryRows.map((cat) => ({ id: cat.id, name: cat.name, status: cat.status })),
-    };
-  });
+      const pageProdIds = productRows.map((p) => p.id);
+      const stockAggRows = pageProdIds.length > 0
+        ? await tx
+            .select({ productId: inventoryCostLayers.productId, qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)` })
+            .from(inventoryCostLayers)
+            .innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
+            .where(
+              and(
+                eq(inventoryCostLayers.organizationId, organizationId),
+                sql`${inventoryCostLayers.qtyRemainingBase} > 0`,
+                ne(warehouses.warehouseType, 'quarantine_claim'),
+                limit !== undefined ? inArray(inventoryCostLayers.productId, pageProdIds) : sql`true`
+              )
+            )
+            .groupBy(inventoryCostLayers.productId)
+        : [];
+
+      const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
+      const hideTokens = actor?.actorRole === 'viewer';
+      const bankAccounts = accountRows
+        .filter((acct) => acct.isBankOrCash && acct.status === 'active')
+        .map((acct) => ({ id: acct.id, code: acct.code, name: acct.name, allowPaymentReceipt: acct.allowPaymentReceipt }));
+
+      return {
+        totals: {
+          products: prodCnt?.cnt ?? productRows.length,
+          customers: custCnt?.cnt ?? customerRows.length,
+          suppliers: supCnt?.cnt ?? supplierRows.length,
+        },
+        customers: customerRows.map((c) => serializeCustomer(c, hideTokens)),
+        suppliers: supplierRows.map(serializeSupplier),
+        products: productRows.map((p) => serializeProduct(p, stockByProduct.get(p.id) ?? 0, hideCost)),
+        businessUnits: unitRows.map(serializeBusinessUnit),
+        bankAccounts,
+        uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
+        categories: categoryRows.map((cat) => ({ id: cat.id, name: cat.name, status: cat.status })),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }

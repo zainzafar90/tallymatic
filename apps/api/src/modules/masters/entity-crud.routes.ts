@@ -23,8 +23,15 @@ import {
   updateTaxRate,
   updateWarehouse,
 } from './entity-crud.service.js';
+import { searchMastersEntity } from './masters-search.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
+const mastersSearchQuery = z.object({
+  type: z.enum(['products', 'customers', 'suppliers']),
+  q: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
 
 export function createEntityCrudRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -37,6 +44,24 @@ export function createEntityCrudRoutes(db: TallymaticDb) {
   router.patch('/api/tax/rates/*', requireRoles('owner', 'manager'));
   router.post('/api/banking/cheque-books', requireRoles('owner', 'manager'));
   router.patch('/api/workforce/employees/*', requireRoles('owner', 'manager'));
+
+  router.openapi(
+    createRoute({
+      method: 'get', path: '/api/masters/search', tags: ['Masters'],
+      request: { query: mastersSearchQuery },
+      responses: { 200: { description: 'Trigram-indexed server search for products, customers, or suppliers' } },
+    }),
+    async (c) => {
+      const q = c.req.valid('query');
+
+      return c.json(
+        await searchMastersEntity(db, c.get('organizationId'), q, {
+          actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+        })
+      );
+    }
+  );
 
   router.openapi(
     createRoute({

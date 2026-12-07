@@ -1,5 +1,6 @@
 import { verifyPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { authAccounts, createDb } from '@tallymatic/db';
 import { createApp } from '../app.js';
@@ -53,9 +54,20 @@ describe('Audit Remediation — Code 128B Barcodes & Full Multi-Page Report PDF'
       emptyReason: 'ok',
     });
 
+    const raw = buf.toString('latin1');
+    const pageCountMatch = /\/Count\s+(\d+)/.exec(raw);
+    const streamRegex = /stream\n([\s\S]*?)\nendstream/g;
+    let decodedText = '';
+
+    for (const m of raw.matchAll(streamRegex)) {
+      decodedText += inflateSync(Buffer.from(m[1] ?? '', 'latin1')).toString('latin1');
+    }
+
     expect(buf.subarray(0, 5).toString('ascii')).toBe('%PDF-');
-    expect(buf.length).toBeGreaterThan(15000);
-    expect(buf.toString('latin1')).toContain('/Type /Page');
+    expect(Number(pageCountMatch?.[1] ?? 0)).toBeGreaterThanOrEqual(10);
+    expect(raw).toContain('/Type /Page');
+    expect(decodedText).toContain('INV-1');
+    expect(decodedText).toContain('INV-550');
   });
 });
 

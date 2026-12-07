@@ -1,0 +1,211 @@
+import { deflateSync } from 'node:zlib';
+import type { ReportExecutionResult } from '../reports/report-types.js';
+import { safeText } from './pdf-core.helper.js';
+
+const CHAR_NARROW = new Set(['i', 'l', 'I', '!', '.', ',', ':', ';', '|', "'", ' ']);
+const CHAR_WIDE = new Set(['m', 'w', 'M', 'W', '@', '%']);
+
+function escapePdf(raw: string): string {
+  return !raw.includes('\\') && !raw.includes('(') && !raw.includes(')')
+    ? raw
+    : raw.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+
+function charUnits(ch: string): number {
+  if (CHAR_NARROW.has(ch)) {
+    return 0.28;
+  }
+
+  if (CHAR_WIDE.has(ch)) {
+    return 0.84;
+  }
+
+  return ch >= 'A' && ch <= 'Z' ? 0.67 : 0.54;
+}
+
+function approxWidth(text: string, size: number): number {
+  let u = 0;
+
+  for (let i = 0; i < text.length; i += 1) {
+    u += charUnits(text[i] ?? '');
+  }
+
+  return u * size;
+}
+
+function fitText(raw: string, maxPts: number, size: number): string {
+  const clean = safeText(raw, '-');
+
+  if (approxWidth(clean, size) <= maxPts) {
+    return clean;
+  }
+
+  const maxChars = Math.max(2, Math.floor(maxPts / (size * 0.54)) - 1);
+
+  return clean.length > maxChars ? `${clean.slice(0, maxChars)}..` : clean;
+}
+
+function assemblePdf14(pageW: number, pageH: number, pageStreams: Buffer[]): Buffer {
+  const chunks: Buffer[] = [Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'binary')];
+  const offsets: number[] = [0];
+  let byteLen = chunks[0]?.length ?? 0;
+
+  const push = (body: string | Buffer[]) => {
+    offsets.push(byteLen);
+    const list = typeof body === 'string'
+      ? [Buffer.from(`${offsets.length - 1} 0 obj\n${body}\nendobj\n`, 'latin1')]
+      : [Buffer.from(`${offsets.length - 1} 0 obj\n`, 'latin1'), ...body, Buffer.from('\nendobj\n', 'latin1')];
+
+    for (const b of list) {
+      chunks.push(b);
+      byteLen += b.length;
+    }
+  };
+
+  const pageKids = pageStreams.map((_, idx) => `${5 + idx * 2} 0 R`).join(' ');
+
+  push('<< /Type /Catalog /Pages 2 0 R >>');
+  push(`<< /Type /Pages /Kids [${pageKids}] /Count ${pageStreams.length} >>`);
+  push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+  for (let i = 0; i < pageStreams.length; i += 1) {
+    const st = pageStreams[i] ?? Buffer.alloc(0);
+
+    push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`);
+    push([Buffer.from(`<< /Length ${st.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'), st, Buffer.from('\nendstream', 'latin1')]);
+  }
+
+  const xrefOffset = byteLen;
+  const xref = [`xref\n0 ${offsets.length}\n0000000000 65535 f \n`, ...offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`), `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`];
+
+  chunks.push(Buffer.from(xref.join(''), 'latin1'));
+
+  return Buffer.concat(chunks);
+}
+
+export async function renderFastTabularPdfBuffer(report: ReportExecutionResult): Promise<Buffer> {
+  const isWide = report.columns.length > 6;
+  const pageW = isWide ? 841.89 : 595.28;
+  const pageH = isWide ? 595.28 : 841.89;
+  const margin = 32;
+  const contentW = pageW - margin * 2;
+  const cols = report.columns.slice(0, 12);
+  const colW = cols.length > 0 ? contentW / cols.length : contentW;
+  const fs = 7.5;
+  const pageStreams: Buffer[] = [];
+  let parts: string[] = [];
+  let pageNo = 1;
+  let y = pageH - 28;
+
+  const pushHeader = (topY: number): number => {
+    parts.push(`0.957 0.957 0.961 rg ${margin} ${(topY - 20).toFixed(1)} ${contentW.toFixed(1)} 20 re f\n0.153 0.153 0.165 rg BT /F2 7.5 Tf\n`);
+
+    for (let i = 0; i < cols.length; i += 1) {
+      const col = cols[i];
+
+      if (!col) {
+        continue;
+      }
+
+      const label = fitText(col.label || col.key, colW - 8, fs);
+      const x = col.type === 'number' ? margin + (i + 1) * colW - 4 - approxWidth(label, fs) : margin + i * colW + 4;
+
+      parts.push(`1 0 0 1 ${x.toFixed(1)} ${(topY - 13).toFixed(1)} Tm (${escapePdf(label)}) Tj\n`);
+    }
+
+    parts.push('ET\n');
+
+    return topY - 22;
+  };
+
+  const finishPage = () => {
+    const label = `Page ${pageNo}`;
+    const x = pageW - margin - approxWidth(label, fs);
+
+    parts.push(`0.443 0.443 0.478 rg BT /F1 7.5 Tf 1 0 0 1 ${x.toFixed(1)} 20 Tm (${label}) Tj ET\n`);
+    pageStreams.push(deflateSync(Buffer.from(parts.join(''), 'latin1'), { level: 1 }));
+  };
+
+  const titleText = safeText(report.title, 'Report');
+  const subText = safeText(`${report.presetName} | ${report.rows.length} row(s) | Generated ${new Date().toISOString().slice(0, 10)}`);
+
+  parts.push(`0.035 0.035 0.043 rg BT /F2 13 Tf 1 0 0 1 ${margin} ${(y - 12).toFixed(1)} Tm (${escapePdf(titleText)}) Tj ET\n`);
+  parts.push(`0.322 0.322 0.357 rg BT /F1 8.5 Tf 1 0 0 1 ${margin} ${(y - 26).toFixed(1)} Tm (${escapePdf(subText)}) Tj ET\n`);
+  y -= 38;
+
+  const totalPairs = Object.entries(report.totals);
+
+  if (totalPairs.length > 0) {
+    const summary = fitText(totalPairs.map(([k, v]) => `${k}: ${String(v)}`).join('   |   '), contentW - 12, 8);
+
+    parts.push(`0.925 0.992 0.961 rg ${margin} ${(y - 18).toFixed(1)} ${contentW.toFixed(1)} 18 re f\n`);
+    parts.push(`0.024 0.373 0.275 rg BT /F2 8 Tf 1 0 0 1 ${margin + 6} ${(y - 12).toFixed(1)} Tm (${escapePdf(summary)}) Tj ET\n`);
+    y -= 24;
+  }
+
+  y = pushHeader(y);
+
+  if (report.rows.length === 0) {
+    parts.push(`0.443 0.443 0.478 rg BT /F1 9 Tf 1 0 0 1 ${margin} ${(y - 14).toFixed(1)} Tm (No records in selected period.) Tj ET\n`);
+    finishPage();
+
+    return assemblePdf14(pageW, pageH, pageStreams);
+  }
+
+  let inText = false;
+  const closeText = () => {
+    if (inText) {
+      parts.push('ET\n');
+      inText = false;
+    }
+  };
+
+  for (let rIdx = 0; rIdx < report.rows.length; rIdx += 1) {
+    if (rIdx > 0 && rIdx % 1000 === 0) {
+      await new Promise<void>((r) => setImmediate(r));
+    }
+
+    if (y < 42) {
+      closeText();
+      finishPage();
+      pageNo += 1;
+      parts = [];
+      y = pushHeader(pageH - 28);
+    }
+
+    if (rIdx % 2 === 1) {
+      closeText();
+      parts.push(`0.980 0.980 0.980 rg ${margin} ${(y - 16).toFixed(1)} ${contentW.toFixed(1)} 16 re f\n`);
+    }
+
+    if (!inText) {
+      parts.push('0.094 0.094 0.106 rg BT /F1 7.5 Tf\n');
+      inText = true;
+    }
+
+    const row = report.rows[rIdx];
+    const ty = (y - 11).toFixed(1);
+
+    for (let i = 0; i < cols.length; i += 1) {
+      const col = cols[i];
+
+      if (!col || !row) {
+        continue;
+      }
+
+      const raw = row[col.key];
+      const text = fitText(raw === null || raw === undefined ? '-' : String(raw), colW - 8, fs);
+      const x = col.type === 'number' ? margin + (i + 1) * colW - 4 - approxWidth(text, fs) : margin + i * colW + 4;
+
+      parts.push(`1 0 0 1 ${x.toFixed(1)} ${ty} Tm (${escapePdf(text)}) Tj\n`);
+    }
+
+    y -= 16;
+  }
+
+  closeText();
+  finishPage();
+
+  return assemblePdf14(pageW, pageH, pageStreams);
+}

@@ -12,6 +12,7 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { tryFastCurrentOpenDocsTx } from './historical-fastpath.helper.js';
 
 export interface HistoricalOpenDoc {
   partyId: string;
@@ -25,6 +26,12 @@ export async function loadHistoricalOpenDocsTx(
   partyType: 'customer' | 'supplier',
   asOfDate: string
 ): Promise<HistoricalOpenDoc[]> {
+  const fastDocs = await tryFastCurrentOpenDocsTx(tx, orgId, partyType, asOfDate);
+
+  if (fastDocs) {
+    return fastDocs;
+  }
+
   const [jeRows, allocRows] = await Promise.all([
     tx.select({
       id: journalEntries.id,

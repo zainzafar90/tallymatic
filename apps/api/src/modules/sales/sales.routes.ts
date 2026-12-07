@@ -1,29 +1,16 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import {
-  batchCreateInvoicesSchema,
-  createCombinedInvoiceSchema,
-  createSalesCreditSchema,
-  createSalesOrderSchema,
-  createSalesPipelineDocSchema,
-  dispatchSalesOrderSchema,
-  isoDateSchema,
+  batchCreateInvoicesSchema, createCombinedInvoiceSchema, createSalesCreditSchema,
+  createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema,
 } from '@tallymatic/shared';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
 import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
-import {
-  convertQuoteToSalesOrder,
-  convertSalesOrderToInvoice,
-  dispatchSalesOrderGdn,
-} from './sales-pipeline-actions.service.js';
+import { convertQuoteToSalesOrder, convertSalesOrderToInvoice, dispatchSalesOrderGdn } from './sales-pipeline-actions.service.js';
 import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeline.service.js';
-import {
-  batchCreateInvoices,
-  getSalesInvoiceDetail,
-  listSalesInvoicesRegister,
-} from './sales-register.service.js';
+import { batchCreateInvoices, getSalesInvoiceDetail, listSalesInvoicesRegister } from './sales-register.service.js';
 
 const docIdParam = z.object({ id: z.string().uuid() });
 const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional() });
@@ -123,7 +110,14 @@ export function createSalesRoutes(db: TallymaticDb) {
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/sales/invoices', tags: ['Sales & Tranches'], responses: { 200: { description: 'Sales invoices and credit notes register' } } }),
-    async (c) => c.json(await listSalesInvoicesRegister(db, c.get('organizationId')))
+    async (c) => {
+      const q = c.req.query();
+      const lim = q.limit ? Number(q.limit) : undefined;
+      const off = q.offset ? Number(q.offset) : undefined;
+      const opts = lim !== undefined || q.slim === '1' || q.q ? { limit: Number.isFinite(lim) ? lim : undefined, offset: Number.isFinite(off) ? off : 0, q: q.q, slim: q.slim === '1' } : undefined;
+
+      return c.json(await listSalesInvoicesRegister(db, c.get('organizationId'), opts));
+    }
   );
 
   router.openapi(

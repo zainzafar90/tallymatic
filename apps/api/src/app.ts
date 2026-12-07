@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { apiReference } from '@scalar/hono-api-reference';
 import { sql } from 'drizzle-orm';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import type { TallymaticDb } from '@tallymatic/db';
 import { loadApiConfig } from './config/env.js';
@@ -77,6 +78,7 @@ export function createApp(options: CreateAppOptions) {
     })
   );
 
+  app.use('/api/*', compress());
   app.use('/api/public/khata/*', createPublicRateLimiter());
 
   /* CSRF origin guard for browser state-changing API calls */

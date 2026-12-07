@@ -21,7 +21,11 @@ export interface ComboboxProps {
   placeholder?: string;
   compact?: boolean;
   disabled?: boolean;
+  loading?: boolean;
+  totalCount?: number;
+  serverFiltered?: boolean;
   className?: string;
+  onSearchChange?: (query: string) => void;
   onChange: (value: string) => void;
 }
 
@@ -36,17 +40,24 @@ export function Combobox({
   placeholder = 'Type to search...',
   compact = false,
   disabled = false,
+  loading = false,
+  totalCount,
+  serverFiltered = false,
   className,
+  onSearchChange,
   onChange,
 }: ComboboxProps) {
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const [query, setQuery] = useState('');
   const selected = useMemo(() => options.find((opt) => opt.value === value) ?? null, [options, value]);
-  const { visible, totalMatches } = useMemo(
-    () => filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS, value),
-    [options, query, value]
-  );
+  const { visible, totalMatches } = useMemo(() => {
+    if (serverFiltered) {
+      return { visible: options.slice(0, MAX_VISIBLE_OPTIONS), totalMatches: totalCount ?? options.length };
+    }
+
+    return filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS, value);
+  }, [options, query, value, serverFiltered, totalCount]);
 
   const inputPad = compact
     ? 'h-8 py-1 ps-7 pe-7 text-xs font-medium'
@@ -62,7 +73,10 @@ export function Combobox({
           onChange(next);
         }
       }}
-      onClose={() => setQuery('')}
+      onClose={() => {
+        setQuery('');
+        onSearchChange?.('');
+      }}
     >
       {({ open }) => (
         <div className={cn('relative', className)}>
@@ -83,7 +97,12 @@ export function Combobox({
                 e.preventDefault();
               }
             }}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+
+              setQuery(next);
+              onSearchChange?.(next);
+            }}
             placeholder={placeholder}
             className={cn(
               'w-full rounded-lg border border-zinc-950/10 bg-white text-zinc-950 shadow-2xs transition-colors placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20',
@@ -111,27 +130,27 @@ export function Combobox({
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
             className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out empty:invisible focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
           >
-            {visible.length === 0 ? (
+            {loading && <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">Searching...</div>}
+            {!loading && visible.length === 0 && (
               <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">
                 No matches for &ldquo;{query.trim()}&rdquo;
               </div>
-            ) : (
-              visible.map((opt) => (
-                <HeadlessComboboxOption
-                  key={opt.value}
-                  value={opt.value}
-                  className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-900 transition-colors data-focus:bg-zinc-100 data-focus:text-zinc-950 sm:text-sm/5 dark:text-zinc-100 dark:data-focus:bg-white/10 dark:data-focus:text-white"
-                >
-                  <Check className="size-3.5 shrink-0 text-emerald-600 opacity-0 group-data-selected/opt:opacity-100 dark:text-emerald-400" />
-                  <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
-                  {opt.description && (
-                    <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {opt.description}
-                    </span>
-                  )}
-                </HeadlessComboboxOption>
-              ))
             )}
+            {!loading && visible.length > 0 && visible.map((opt) => (
+              <HeadlessComboboxOption
+                key={opt.value}
+                value={opt.value}
+                className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-900 transition-colors data-focus:bg-zinc-100 data-focus:text-zinc-950 sm:text-sm/5 dark:text-zinc-100 dark:data-focus:bg-white/10 dark:data-focus:text-white"
+              >
+                <Check className="size-3.5 shrink-0 text-emerald-600 opacity-0 group-data-selected/opt:opacity-100 dark:text-emerald-400" />
+                <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
+                {opt.description && (
+                  <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {opt.description}
+                  </span>
+                )}
+              </HeadlessComboboxOption>
+            ))}
             {totalMatches > MAX_VISIBLE_OPTIONS && (
               <div className="border-t border-zinc-950/10 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
                 Showing {MAX_VISIBLE_OPTIONS} of {totalMatches.toLocaleString()} — type to narrow

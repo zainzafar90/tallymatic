@@ -10,6 +10,7 @@ import {
   supplierBills,
   type TallymaticTx,
 } from '@tallymatic/db';
+import { tryFastCurrentStockLayersTx } from './historical-fastpath.helper.js';
 
 export interface HistoricalLayer {
   id: string;
@@ -34,6 +35,12 @@ export async function reconstructHistoricalLayersTx(
   orgId: string,
   asOfDate: string
 ): Promise<HistoricalLayer[]> {
+  const fastLayers = await tryFastCurrentStockLayersTx(tx, orgId, asOfDate);
+
+  if (fastLayers) {
+    return fastLayers;
+  }
+
   const [layers, consumptions, jeRows, gdnRows, trfRows, claimRows, billRows, lndRows] = await Promise.all([
     tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.organizationId, orgId)),
     tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.organizationId, orgId)),
