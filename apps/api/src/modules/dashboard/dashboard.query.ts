@@ -7,31 +7,15 @@ import {
   type LedgerAccount,
 } from '@tallymatic/accounting-core';
 import {
-  accounts,
-  businessUnits,
-  claims,
-  customers,
-  inventoryCostLayers,
-  invoiceUnitSlices,
-  journalEntries,
-  journalLines,
-  organizations,
-  postDatedCheques,
-  products,
-  receiptUnitAllocations,
-  salesInvoices,
-  salesOrders,
-  salesReceipts,
-  stockLots,
-  supplierBills,
-  suppliers,
-  warehouses,
-  withTenantTx,
-  type TallymaticDb,
+  accounts, businessUnits, claims, customers, inventoryCostLayers, invoiceUnitSlices,
+  journalEntries, journalLines, organizations, postDatedCheques, products,
+  receiptUnitAllocations, salesInvoices, salesOrders, salesReceipts, stockLots,
+  supplierBills, suppliers, warehouses, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
+import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
@@ -87,11 +71,12 @@ export async function getExecutiveDashboard(
       acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
     );
     const entries = assembleJournalEntries(entryRows, lineRows, codeById);
+    const visibleEntries = hideCost ? maskJournalEntriesForCost(entries) : entries;
     const reversalIds = new Set(entryRows.filter((e) => Boolean(e.reversalOfEntryId) || (e.voucherType === 'JN' && /^opening\b/i.test(e.memo ?? ''))).map((e) => e.id));
-    const tb = computeTrialBalance(entries, catalog);
+    const tb = computeTrialBalance(visibleEntries, catalog);
     const periodRange = computeDashboardPeriodRange(today, period);
     const pnlRange = period === 'all' ? undefined : periodRange;
-    const periodPnl = computeProfitAndLoss(entries, catalog, pnlRange);
+    const periodPnl = computeProfitAndLoss(visibleEntries, catalog, pnlRange);
     const isPostedOpen = (st: string) => st === 'approved' || st === 'partially_paid';
     const activeSiIds = new Set(invRows.filter((i) => i.docType === 'SI' && (isPostedOpen(i.status) || i.status === 'paid')).map((i) => i.id));
     const cashByUnit = computeDivisionCashCollectedMap(rcpRows, allocRows);
@@ -157,8 +142,8 @@ export async function getExecutiveDashboard(
         cashAndBank: minorToNumber(totalCashAndBankMinor),
         receivablesOpen: minorToNumber(arBuckets.totalMinor),
         netDebtorsGl: minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
-        payablesOpenBills: minorToNumber(apBuckets.totalMinor),
-        netCreditorsGl: minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
+        payablesOpenBills: hideCost ? 0 : minorToNumber(apBuckets.totalMinor),
+        netCreditorsGl: hideCost ? 0 : minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
         stockValuation: hideCost ? 0 : minorToNumber(stockValuationMinor),
         revenue: minorToNumber(periodPnl.revenueMinor),
         expenses: hideCost ? 0 : minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
@@ -168,7 +153,7 @@ export async function getExecutiveDashboard(
         atRiskLots,
         lowStockCount: stockHealth.lowStock,
         pendingPdcr: minorToNumber(pdcrMinor),
-        pendingPdcp: minorToNumber(pdcpMinor),
+        pendingPdcp: hideCost ? 0 : minorToNumber(pdcpMinor),
         openOrdersCount: orderRows.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length,
         openClaimsCount: claimRows.filter((c) => c.claimStatus !== 'settled' && c.claimStatus !== 'rejected').length,
       },
@@ -176,13 +161,13 @@ export async function getExecutiveDashboard(
       cashFlowSeries: buildMonthlyCashFlowSeries({
         todayIso: today,
         monthsCount,
-        entries,
+        entries: visibleEntries,
         bankAccountCodes: new Set(activeBanks.map((b) => b.code)),
         excludedEntryIds: reversalIds,
       }),
       agingChart: {
         receivables: buildAgingChartBreakdown(openSales.map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })), today),
-        payables: buildAgingChartBreakdown(openBills.map((b) => ({ dueDate: b.dueDate, balanceMinor: b.balanceDueMinor })), today),
+        payables: hideCost ? [] : buildAgingChartBreakdown(openBills.map((b) => ({ dueDate: b.dueDate, balanceMinor: b.balanceDueMinor })), today),
       },
       aging: {
         receivables: {
@@ -190,11 +175,13 @@ export async function getExecutiveDashboard(
           d31To60: minorToNumber(arBuckets.d31To60Minor), d61To90: minorToNumber(arBuckets.d61To90Minor),
           d90Plus: minorToNumber(arBuckets.d90PlusMinor), total: minorToNumber(arBuckets.totalMinor),
         },
-        payables: {
-          current: minorToNumber(apBuckets.currentMinor), d1To30: minorToNumber(apBuckets.d1To30Minor),
-          d31To60: minorToNumber(apBuckets.d31To60Minor), d61To90: minorToNumber(apBuckets.d61To90Minor),
-          d90Plus: minorToNumber(apBuckets.d90PlusMinor), total: minorToNumber(apBuckets.totalMinor),
-        },
+        payables: hideCost
+          ? { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 }
+          : {
+              current: minorToNumber(apBuckets.currentMinor), d1To30: minorToNumber(apBuckets.d1To30Minor),
+              d31To60: minorToNumber(apBuckets.d31To60Minor), d61To90: minorToNumber(apBuckets.d61To90Minor),
+              d90Plus: minorToNumber(apBuckets.d90PlusMinor), total: minorToNumber(apBuckets.totalMinor),
+            },
       },
       bankBalances,
       unitSummary: unitRows.map((u) => {
@@ -207,10 +194,10 @@ export async function getExecutiveDashboard(
         };
       }),
       topCustomers: aggregateTopParties(openSales.map((i) => ({ partyId: i.customerId, balanceMinor: i.balanceDueMinor })), custById, 20),
-      topSuppliers: aggregateTopParties(openBills.map((b) => ({ partyId: b.supplierId, balanceMinor: b.balanceDueMinor })), suppById, 10),
+      topSuppliers: hideCost ? [] : aggregateTopParties(openBills.map((b) => ({ partyId: b.supplierId, balanceMinor: b.balanceDueMinor })), suppById, 10),
       topOverdueDebtors: openSales.sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor)).slice(0, 5)
         .map((i) => ({ invoiceNumber: i.invoiceNumber, customerName: custById.get(i.customerId) ?? 'Customer', dueDate: i.dueDate, balanceDue: minorToNumber(i.balanceDueMinor) })),
-      topOpenBills: openBills.sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor)).slice(0, 5)
+      topOpenBills: hideCost ? [] : openBills.sort((a, b) => cmpDesc(a.balanceDueMinor, b.balanceDueMinor)).slice(0, 5)
         .map((b) => ({ billNumber: b.billNumber, supplierName: suppById.get(b.supplierId) ?? 'Supplier', dueDate: b.dueDate, balanceDue: minorToNumber(b.balanceDueMinor) })),
     };
   });

@@ -45,7 +45,7 @@ export async function createSalesCreditNote(
 
         /* Lock customer BEFORE locking invoice to prevent receipt/credit deadlocks */
         await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, organizationId))).for('update');
+          .where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, organizationId))).for('no key update');
         const [invoice] = await tx.select().from(salesInvoices)
           .where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.organizationId, organizationId))).for('update');
 

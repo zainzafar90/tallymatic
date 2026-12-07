@@ -27,7 +27,7 @@ export async function voidSalesInvoice(
           throw new NotFoundError('Sales invoice not found');
         }
 
-        await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, input.organizationId))).for('update');
+        await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
         const [inv] = await tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).for('update');
 
         if (!inv) {
@@ -130,7 +130,7 @@ export async function voidSalesReceipt(
 
         /* Lock customer -> receipt -> invoices -> slices to eliminate deadlocks */
         await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId))).for('update');
+          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
         const [rcp] = await tx.select().from(salesReceipts)
           .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId))).for('update');
 

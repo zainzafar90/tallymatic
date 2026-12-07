@@ -50,12 +50,12 @@ export async function postContraPayment(
           .select()
           .from(customers)
           .where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId)))
-          .for('update');
+          .for('no key update');
         const [supplier] = await tx
           .select()
           .from(suppliers)
           .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
-          .for('update');
+          .for('no key update');
         const unitRows = await tx.select().from(businessUnits);
 
         if (!customer || !supplier) {

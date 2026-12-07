@@ -17,6 +17,7 @@ import {
 import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
+import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
 import { runBusinessUnitSettlementReportTx } from './engines-treasury-units.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -154,15 +155,16 @@ export async function runTreasuryAndBudgetEngine(
     };
   }
 
-  const tb = computeTrialBalance(entries, catalog, { basis: req.basis });
+  const tb = computeTrialBalance(hideCost ? maskJournalEntriesForCost(entries) : entries, catalog, { basis: req.basis });
   const balByCode = new Map(tb.rows.map((r) => [r.accountCode, r.netDebitMinor - r.netCreditMinor]));
+  const visiblePdcs = hideCost ? pdcRows.filter((p) => p.direction === 'PDCR') : pdcRows;
   const rows = acctRows
     .filter((a) => a.isBankOrCash)
     .map((a) => ({
       code: a.code,
       account: a.name,
       bookBalance: minorToNumber(balByCode.get(a.code) ?? 0n),
-      pendingPdcs: pdcRows.filter(
+      pendingPdcs: visiblePdcs.filter(
         (p) => p.bankAccountId === a.id && (p.status === 'received' || p.status === 'presented')
       ).length,
       reconciliations: reconRows.filter((r) => r.bankAccountId === a.id).length,

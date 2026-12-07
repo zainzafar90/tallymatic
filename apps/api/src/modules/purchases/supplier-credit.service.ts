@@ -44,7 +44,7 @@ export async function createSupplierCredit(db: TallymaticDb, input: CreateSuppli
           .select()
           .from(suppliers)
           .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
-          .for('update');
+          .for('no key update');
         const [[product], unitRows] = await Promise.all([
           tx
             .select()

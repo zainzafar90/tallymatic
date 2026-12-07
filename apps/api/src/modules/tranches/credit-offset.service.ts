@@ -58,7 +58,7 @@ export async function offsetSalesCreditNote(
 
         /* Lock customer BEFORE locking credit note to prevent refund/offset deadlocks */
         await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.id, creditMeta.customerId), eq(customers.organizationId, params.organizationId))).for('update');
+          .where(and(eq(customers.id, creditMeta.customerId), eq(customers.organizationId, params.organizationId))).for('no key update');
         const [creditDoc] = await tx.select().from(salesInvoices)
           .where(and(eq(salesInvoices.id, params.creditId), eq(salesInvoices.organizationId, params.organizationId))).for('update');
 

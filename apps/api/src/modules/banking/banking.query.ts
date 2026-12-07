@@ -11,22 +11,32 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { queryAccountBalancesMapTx } from '../ledger/accounts.query.js';
+import { queryAccountBalancesMapTx, queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getBankingOverview(db: TallymaticDb, organizationId: string) {
+export async function getBankingOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: CostActorContext
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [acctRows, sectionRows, balanceMap, pdcRows, custRows, supRows, unitRows] = await Promise.all([
+      const [acctRows, sectionRows, pdcRows, custRows, supRows, unitRows, hideCost] = await Promise.all([
         tx.select().from(accounts).orderBy(asc(accounts.code)),
         tx.select().from(accountSections).orderBy(asc(accountSections.code)),
-        queryAccountBalancesMapTx(tx, organizationId),
         tx.select().from(postDatedCheques).orderBy(asc(postDatedCheques.depositDate), desc(postDatedCheques.createdAt)),
         tx.select().from(customers).orderBy(asc(customers.businessName)),
         tx.select().from(suppliers).orderBy(asc(suppliers.businessName)),
         tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
+      const balanceMap = hideCost
+        ? await queryMaskedAccountBalancesMapTx(tx, organizationId, new Map(acctRows.map((a) => [a.id, a.code])))
+        : await queryAccountBalancesMapTx(tx, organizationId);
 
     const bankSectionId =
       sectionRows.find((s) => s.code === '2309')?.id ??
@@ -65,7 +75,8 @@ export async function getBankingOverview(db: TallymaticDb, organizationId: strin
     const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
     const supById = new Map(supRows.map((s) => [s.id, s.businessName]));
 
-    const pdcs = pdcRows.map((pdc) => {
+    const visiblePdcRows = hideCost ? pdcRows.filter((p) => p.direction === 'PDCR') : pdcRows;
+    const pdcs = visiblePdcRows.map((pdc) => {
       const bank = bankById.get(pdc.bankAccountId);
       const partyName =
         pdc.partyType === 'customer'
@@ -95,9 +106,11 @@ export async function getBankingOverview(db: TallymaticDb, organizationId: strin
     const openPdcrMinor = pdcRows
       .filter((p) => p.direction === 'PDCR' && (p.status === 'received' || p.status === 'presented'))
       .reduce((sum, p) => sum + p.amountMinor, 0n);
-    const openPdcpMinor = pdcRows
-      .filter((p) => p.direction === 'PDCP' && (p.status === 'received' || p.status === 'presented'))
-      .reduce((sum, p) => sum + p.amountMinor, 0n);
+    const openPdcpMinor = hideCost
+      ? 0n
+      : pdcRows
+          .filter((p) => p.direction === 'PDCP' && (p.status === 'received' || p.status === 'presented'))
+          .reduce((sum, p) => sum + p.amountMinor, 0n);
 
     return {
       today: todayIsoDate(),
@@ -107,7 +120,7 @@ export async function getBankingOverview(db: TallymaticDb, organizationId: strin
         totalCashAndBank: minorToNumber(totalCashMinor),
         openReceivablePdcs: minorToNumber(openPdcrMinor),
         openPayablePdcs: minorToNumber(openPdcpMinor),
-        pendingPdcCount: pdcRows.filter((p) => p.status === 'received' || p.status === 'presented').length,
+        pendingPdcCount: visiblePdcRows.filter((p) => p.status === 'received' || p.status === 'presented').length,
       },
       bankAccounts,
       pdcs,
@@ -115,7 +128,7 @@ export async function getBankingOverview(db: TallymaticDb, organizationId: strin
         .filter((a) => (a.category === 'expense' || a.category === 'income') && !a.isControlAccount && a.status === 'active')
         .map((a) => ({ id: a.id, code: a.code, name: a.name, category: a.category })),
       customers: custRows.map((c) => ({ id: c.id, name: c.businessName, linkedSupplierId: c.linkedSupplierId })),
-      suppliers: supRows.map((s) => ({ id: s.id, name: s.businessName, linkedCustomerId: s.linkedCustomerId })),
+      suppliers: hideCost ? [] : supRows.map((s) => ({ id: s.id, name: s.businessName, linkedCustomerId: s.linkedCustomerId })),
       businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
     };
     },

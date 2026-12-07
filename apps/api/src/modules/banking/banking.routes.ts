@@ -7,7 +7,7 @@ import {
   postContraPaymentSchema,
   transitionPdcSchema,
 } from '@tallymatic/shared';
-import { assertActorPermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listActiveBankAccounts } from '../ledger/accounts.query.js';
 import { getBankingOverview } from './banking.query.js';
 import { postBankTransfer, postCashVoucher } from './cash-transfer.service.js';
@@ -31,7 +31,15 @@ export function createBankingRoutes(db: TallymaticDb) {
       tags: ['Banking & PDC'],
       responses: { 200: { description: 'Active bank & cash accounts with live balances' } },
     }),
-    async (c) => c.json(await listActiveBankAccounts(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await listActiveBankAccounts(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(
@@ -42,7 +50,13 @@ export function createBankingRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Live cash/bank balances and post-dated cheques' } },
     }),
     async (c) => {
-      const data = await getBankingOverview(db, c.get('organizationId'));
+      assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_accounts', 'view', 'owner', 'manager', 'clerk');
+      const data = await getBankingOverview(db, c.get('organizationId'), {
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
+        permissions: c.get('permissions'),
+      });
 
       return c.json(data);
     }

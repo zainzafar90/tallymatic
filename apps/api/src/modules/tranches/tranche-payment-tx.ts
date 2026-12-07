@@ -52,7 +52,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
 
   /* Lock customer BEFORE locking invoices to match refund/void/allocate lock order */
   const [cust] = await tx.select({ id: customers.id }).from(customers)
-    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId))).for('update');
+    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
 
   if (!cust) {
     throw new NotFoundError('Customer not found');

@@ -87,7 +87,7 @@ export async function executeReportEngine(
     );
     const variant = resolveReportVariant(req.engineId, req.presetName);
     const isRestrictedVariant =
-      (req.engineId === 'analytical_crosstab' && (req.dataset === 'purchases' || req.dataset === 'nominal' || variant === 'bills_pivot')) ||
+      (req.engineId === 'analytical_crosstab' && (req.dataset === 'purchases' || req.dataset === 'nominal' || req.dataset === 'bank' || variant === 'bills_pivot')) ||
       (req.engineId === 'order_pipeline' && variant === 'po_pending') ||
       (req.engineId === 'party_statements' && variant === 'supplier_summary');
 

@@ -53,7 +53,7 @@ export async function settleClearedPdcpInTx(
     .select({ id: suppliers.id })
     .from(suppliers)
     .where(and(eq(suppliers.id, params.pdc.partyId), eq(suppliers.organizationId, params.organizationId)))
-    .for('update');
+    .for('no key update');
   const openBills = await tx
     .select()
     .from(supplierBills)

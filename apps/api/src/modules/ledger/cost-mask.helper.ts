@@ -13,6 +13,12 @@ export const COST_SENSITIVE_NOMINAL_CODES = new Set<string>([
   NOMINAL_CODES.LANDED_COST_CLEARING,
   NOMINAL_CODES.LC_MARGIN_DEPOSIT,
   NOMINAL_CODES.SUPPLIES_EXPENSE,
+  NOMINAL_CODES.FIXED_ASSETS_EQUIPMENT,
+  NOMINAL_CODES.ACCUMULATED_DEPRECIATION,
+  NOMINAL_CODES.DEPRECIATION_EXPENSE,
+  NOMINAL_CODES.ASSET_DISPOSAL_GAIN,
+  NOMINAL_CODES.ASSET_DISPOSAL_LOSS,
+  NOMINAL_CODES.WHT_DEDUCTIONS,
 ]);
 
 export const INVENTORY_OR_COGS_CODES = new Set<string>([
@@ -37,6 +43,8 @@ export const COST_ONLY_VOUCHER_TYPES = new Set<string>([
   'LND',
   'LC',
   'ASM',
+  'DEP',
+  'CN',
 ]);
 
 const REVENUE_MIXED_VOUCHERS = new Set<string>(['SI', 'SC']);
@@ -51,7 +59,7 @@ export function isCostOnlyJournalEntry(voucherType: string, lineAccountCodes: It
   }
 
   for (const code of lineAccountCodes) {
-    if (INVENTORY_OR_COGS_CODES.has(code)) {
+    if (COST_SENSITIVE_NOMINAL_CODES.has(code)) {
       return true;
     }
   }

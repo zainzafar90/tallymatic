@@ -84,7 +84,7 @@ export async function loadAndValidateClaimTargetTx(
     .select({ id: customers.id })
     .from(customers)
     .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)))
-    .for('update');
+    .for('no key update');
   const [invoice] = await tx
     .select()
     .from(salesInvoices)

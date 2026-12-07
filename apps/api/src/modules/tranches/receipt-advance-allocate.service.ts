@@ -58,7 +58,7 @@ export async function allocateReceiptAdvance(
 
         /* Lock customer BEFORE locking receipt row to prevent refund/allocate deadlocks */
         await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, params.organizationId))).for('update');
+          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, params.organizationId))).for('no key update');
         const [receipt] = await tx.select().from(salesReceipts)
           .where(and(eq(salesReceipts.id, params.receiptId), eq(salesReceipts.organizationId, params.organizationId))).for('update');
 

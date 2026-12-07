@@ -58,7 +58,7 @@ export async function recordSupplierPaymentInTx(
 
   /* Lock supplier before bills */
   const [sup] = await tx.select({ id: suppliers.id }).from(suppliers)
-    .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).for('update');
+    .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).for('no key update');
 
   if (!sup) {
     throw new NotFoundError('Supplier not found');

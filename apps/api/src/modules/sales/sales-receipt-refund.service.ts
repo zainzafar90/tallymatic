@@ -51,7 +51,7 @@ export async function refundSalesReceipt(
           .select({ id: customers.id })
           .from(customers)
           .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId)))
-          .for('update');
+          .for('no key update');
         const [rcp] = await tx
           .select()
           .from(salesReceipts)

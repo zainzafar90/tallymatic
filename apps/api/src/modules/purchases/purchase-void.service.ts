@@ -30,7 +30,7 @@ export async function voidSupplierBill(
 
         /* Lock supplier before bill */
         await tx.select({ id: suppliers.id }).from(suppliers)
-          .where(and(eq(suppliers.id, billMeta.supplierId), eq(suppliers.organizationId, input.organizationId))).for('update');
+          .where(and(eq(suppliers.id, billMeta.supplierId), eq(suppliers.organizationId, input.organizationId))).for('no key update');
         const [bill] = await tx.select().from(supplierBills)
           .where(and(eq(supplierBills.id, input.billId), eq(supplierBills.organizationId, input.organizationId))).for('update');
 
@@ -148,7 +148,7 @@ export async function voidSupplierPayment(
 
         /* Lock supplier -> payment -> bills -> slices */
         await tx.select({ id: suppliers.id }).from(suppliers)
-          .where(and(eq(suppliers.id, payMeta.supplierId), eq(suppliers.organizationId, input.organizationId))).for('update');
+          .where(and(eq(suppliers.id, payMeta.supplierId), eq(suppliers.organizationId, input.organizationId))).for('no key update');
         const [pay] = await tx.select().from(supplierPayments)
           .where(and(eq(supplierPayments.id, input.paymentId), eq(supplierPayments.organizationId, input.organizationId))).for('update');
 

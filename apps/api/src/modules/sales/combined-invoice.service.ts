@@ -45,7 +45,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     .select()
     .from(customers)
     .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)))
-    .for('update');
+    .for('no key update');
 
   if (!customer) {
     throw new NotFoundError(`Customer not found: ${input.customerId}`);

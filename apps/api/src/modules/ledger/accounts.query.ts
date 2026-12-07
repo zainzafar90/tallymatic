@@ -10,7 +10,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { COST_SENSITIVE_NOMINAL_CODES, isCostOnlyJournalEntry } from './cost-mask.helper.js';
 
 export async function queryAccountBalancesMapTx(
@@ -43,7 +43,7 @@ export async function queryAccountBalancesMapTx(
   );
 }
 
-async function queryMaskedAccountBalancesMapTx(
+export async function queryMaskedAccountBalancesMapTx(
   tx: TallymaticTx,
   organizationId: string,
   codeByAcctId: Map<string, string>
@@ -146,17 +146,31 @@ export async function listChartOfAccounts(
   );
 }
 
-export async function listActiveBankAccounts(db: TallymaticDb, organizationId: string) {
+export async function listActiveBankAccounts(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: CostActorContext
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [bankRows, sectionRows] = await Promise.all([
-        tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), eq(accounts.isBankOrCash, true), eq(accounts.allowPaymentReceipt, true), eq(accounts.status, 'active'))).orderBy(asc(accounts.code)),
+      const [allAccts, sectionRows, hideCost] = await Promise.all([
+        tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
         tx.select().from(accountSections).where(and(eq(accountSections.organizationId, organizationId), eq(accountSections.code, '2309'))).limit(1),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
+      const bankRows = allAccts.filter((a) => a.isBankOrCash && a.allowPaymentReceipt && a.status === 'active');
       const ids = bankRows.map((b) => b.id);
-      const balanceMap = ids.length > 0 ? await queryAccountBalancesMapTx(tx, organizationId, ids) : new Map();
+      let balanceMap = new Map<string, { balanceMinor: bigint; lineCount: number }>();
+
+      if (ids.length > 0) {
+        balanceMap = hideCost
+          ? await queryMaskedAccountBalancesMapTx(tx, organizationId, new Map(allAccts.map((a) => [a.id, a.code])))
+          : await queryAccountBalancesMapTx(tx, organizationId, ids);
+      }
 
       return {
         today: todayIsoDate(),

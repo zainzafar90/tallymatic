@@ -1,7 +1,9 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { createBankReconciliationSchema, isoDateSchema } from '@tallymatic/shared';
-import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { ForbiddenError } from '../../infra/errors.js';
+import { assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { getBankAccountLedger, getRecentBankActivity } from './bank-activity.query.js';
 import { getBankReconciliationWorkspace, saveBankReconciliation } from './bank-reconciliation.service.js';
 
@@ -26,7 +28,14 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
       tags: ['Banking & PDC'],
       responses: { 200: { description: 'Recent bank and cash account transactions' } },
     }),
-    async (c) => c.json(await getRecentBankActivity(db, c.get('organizationId')))
+    async (c) => {
+      assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_accounts', 'view', 'owner', 'manager', 'clerk');
+
+      return c.json(await getRecentBankActivity(db, c.get('organizationId'), {
+        actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+      }));
+    }
   );
 
   router.openapi(
@@ -38,6 +47,7 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Chronological bank or cash account statement' } },
     }),
     async (c) => {
+      assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_accounts', 'view', 'owner', 'manager', 'clerk');
       const { id } = c.req.valid('param');
       const { fromDate, toDate } = c.req.valid('query');
 
@@ -46,6 +56,10 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
         bankAccountId: id,
         fromDate,
         toDate,
+        actor: {
+          actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+        },
       }));
     }
   );
@@ -59,11 +73,23 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Bank statement reconciliation workspace' } },
     }),
     async (c) => {
+      assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_reconciliation', 'view', 'owner', 'manager');
+      const orgId = c.get('organizationId');
+      const hideCost = await withTenantTx(
+        db, orgId,
+        (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
+        { accessMode: 'read only' }
+      );
+
+      if (hideCost) {
+        throw new ForbiddenError('Bank reconciliation is restricted by role or member cost policy');
+      }
+
       const { id } = c.req.valid('param');
       const { asOfDate } = c.req.valid('query');
 
       return c.json(await getBankReconciliationWorkspace(db, {
-        organizationId: c.get('organizationId'),
+        organizationId: orgId,
         bankAccountId: id,
         asOfDate,
       }));
