@@ -66,16 +66,18 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     setCustomerId(copyQuery.data.customer.id);
     setReference(`Copy of ${copyQuery.data.invoice.invoiceNumber}`);
     setNotes(copyQuery.data.invoice.notes || '');
+    const catById = new Map((regQuery.data?.products ?? []).map((p) => [p.id, p.salePrice]));
 
     if (copyQuery.data.lines.length > 0) {
       setLines(
         copyQuery.data.lines.map((l, idx) => ({
-          key: `copy-${idx}-${l.id}`, productId: l.productId, lotId: '', businessUnitId: '',
-          qty: String(l.qty), unitPrice: String(l.unitPrice), discountPct: '', taxRatePct: '0',
+          key: `copy-${idx}-${l.id}`, productId: l.productId, lotId: '', businessUnitId: '', qty: String(l.qty),
+          unitPrice: Math.abs((catById.get(l.productId) ?? -1) - l.unitPrice) < 0.005 ? '' : String(l.unitPrice),
+          discountPct: '', taxRatePct: '0',
         }))
       );
     }
-  }, [copyQuery.data]);
+  }, [copyQuery.data, regQuery.data]);
 
   const activeCustomerId = customerId || regQuery.data?.customers[0]?.id || '';
   const previewQuery = useInvoicePreview({
@@ -133,11 +135,16 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
         reference: reference.trim() || undefined, notes: notes.trim() || undefined,
         salespersonId: salespersonId || undefined, overrideCreditLimit, idempotencyKey: idemKeyRef.current,
         inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: receiptMode, bankAccountCode: activeReceiptBank } : undefined,
-        lines: validLines.map((l) => ({
-          productId: l.productId, lotId: l.lotId || undefined, businessUnitId: l.businessUnitId || undefined,
-          qty: Number(l.qty), unitPriceMajor: l.unitPrice.trim() ? l.unitPrice.trim() : undefined,
-          discountPct: l.discountPct.trim() ? Number(l.discountPct) : undefined, taxRatePct: Number(l.taxRatePct) || 0,
-        })),
+        lines: validLines.map((l) => {
+          const typed = l.unitPrice.trim();
+          const unchanged = Boolean(typed && Math.abs(Number(typed) - (prodById.get(l.productId)?.salePrice ?? -1)) < 0.005);
+
+          return {
+            productId: l.productId, lotId: l.lotId || undefined, businessUnitId: l.businessUnitId || undefined,
+            qty: Number(l.qty), unitPriceMajor: typed && !unchanged ? typed : undefined,
+            discountPct: l.discountPct.trim() ? Number(l.discountPct) : undefined, taxRatePct: Number(l.taxRatePct) || 0,
+          };
+        }),
       });
 
       idemKeyRef.current = crypto.randomUUID();

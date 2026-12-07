@@ -16,6 +16,8 @@ export interface NavParams {
   stockFilter?: StockFilterValue;
   action?: NavActionValue;
   settingsTab?: string;
+  bankingTab?: string;
+  bankAccountId?: string;
 }
 
 export type NavigateFn = (section: AppSection, params?: NavParams) => void;
@@ -32,6 +34,8 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'stockFilter',
   'action',
   'settingsTab',
+  'bankingTab',
+  'bankAccountId',
 ];
 
 const VALID_STOCK_FILTERS = new Set<string>(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']);

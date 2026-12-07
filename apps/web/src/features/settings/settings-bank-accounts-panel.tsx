@@ -95,7 +95,7 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
         currencyPrefix={t.currencyPrefix}
         onEdit={openEditBank}
         onViewLedger={(acct) => setLedgerBankId(acct.id)}
-        onReconcile={() => onNavigate('banking')}
+        onReconcile={(acct) => onNavigate('banking', { bankingTab: 'reconcile', bankAccountId: acct.id })}
       />
 
       <AccountFormDrawer

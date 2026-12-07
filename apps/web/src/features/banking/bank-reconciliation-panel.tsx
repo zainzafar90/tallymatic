@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { TableContainer } from '../../components/ui/table-container';
@@ -165,7 +166,7 @@ export function BankReconciliationPanel({
                           className="size-4 accent-emerald-600"
                         />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500">{line.entryDate}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500"><DateText value={line.entryDate} /></td>
                       <td className="px-3 py-2 font-medium text-zinc-900 dark:text-zinc-100">
                         {line.typeLabel} <span className="font-mono-num text-zinc-400">{line.voucherNo}</span>
                       </td>
@@ -190,7 +191,7 @@ export function BankReconciliationPanel({
                 {ws.history.slice(0, 6).map((h) => (
                   <div key={h.id} className="flex items-center justify-between rounded-lg border border-zinc-950/10 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-zinc-900">
                     <div>
-                      <p className="font-mono-num font-semibold text-zinc-900 dark:text-white">{h.statementDate}</p>
+                      <p className="font-mono-num font-semibold text-zinc-900 dark:text-white"><DateText value={h.statementDate} /></p>
                       <p className="text-zinc-500">{h.matchedCount} matched · Stmt {formatCurrency(h.statementBalance, currencyPrefix)}</p>
                     </div>
                     <Badge color={Math.abs(h.difference) < 0.01 ? 'emerald' : 'amber'}>

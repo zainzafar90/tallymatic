@@ -36,7 +36,7 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
   const [paymentMode, setPaymentMode] = useState('cash');
   const [bankAccountCode, setBankAccountCode] = useState('');
   const [allocationMode, setAllocationMode] = useState<TrancheMode>('pro_rata');
-  const [notes, setNotes] = useState('');
+  const [reference, setReference] = useState('');
   const prefilledInvRef = useRef(false);
   const idemKeyRef = useRef(crypto.randomUUID());
 
@@ -144,9 +144,10 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
     try {
       const res = await receiptMut.mutateAsync({
         customerId: activeCustId, invoiceAllocations: explicitList.length > 0 ? explicitList : undefined,
-        paymentDate: activeDate, amountMajor, whtMajor: whtNum > 0 ? whtMajor : undefined,
-        paymentMode, bankAccountCode: activeBankCode, allocationMode,
-        notes: notes.trim() || undefined, idempotencyKey: idemKeyRef.current,
+        holdAsAdvance: explicitList.length === 0 ? true : undefined, paymentDate: activeDate,
+        amountMajor, whtMajor: whtNum > 0 ? whtMajor : undefined, paymentMode,
+        bankAccountCode: activeBankCode, allocationMode,
+        reference: reference.trim() || undefined, idempotencyKey: idemKeyRef.current,
       });
 
       idemKeyRef.current = crypto.randomUUID();
@@ -201,9 +202,9 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
         <Input label="Amount Received (Cash / Bank)" value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} placeholder="0.00" isMono required />
         <Input label="Tax Withheld by Customer" value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
         <Select label="Payment Method" value={paymentMode} options={[{ value: 'cash', label: 'Cash' }, { value: 'bank_transfer', label: 'Bank Transfer / IBFT' }, { value: 'cheque', label: 'Cheque' }]} onChange={setPaymentMode} />
-        <Select label="Division Split Method" value={allocationMode} options={[{ value: 'pro_rata', label: 'Split Evenly Across Divisions' }, { value: 'priority_waterfall', label: 'By Division Priority Order' }]} onChange={(m) => setAllocationMode(m as TrancheMode)} />
+        <Select label="Division Split Method" value={allocationMode} options={[{ value: 'pro_rata', label: 'Split Proportionally (By Balance Owed)' }, { value: 'priority_waterfall', label: 'By Division Priority Order' }]} onChange={(m) => setAllocationMode(m as TrancheMode)} />
         <div className="md:col-span-2">
-          <Input label="Reference / Slip #" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional memo or bank slip number..." />
+          <Input label="Reference / Slip #" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Optional cheque or bank deposit slip number..." />
         </div>
       </div>
 

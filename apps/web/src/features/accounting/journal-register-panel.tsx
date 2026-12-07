@@ -5,6 +5,7 @@ import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
@@ -73,7 +74,7 @@ export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
                 <td className="px-4 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
                   {entry.voucherNo}
                 </td>
-                <td className="px-4 py-2.5 font-mono-num text-xs text-zinc-500">{entry.entryDate}</td>
+                <td className="px-4 py-2.5 font-mono-num text-xs text-zinc-500"><DateText value={entry.entryDate} /></td>
                 <td className="max-w-xs truncate px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300">{entry.memo}</td>
                 <td className="px-4 py-2.5 text-end font-mono-num text-xs">{formatCurrency(entry.totalDebit, t.currencyPrefix)}</td>
                 <td className="px-4 py-2.5"><Badge color={entry.status === 'posted' ? 'emerald' : 'zinc'}>{entry.status}</Badge></td>

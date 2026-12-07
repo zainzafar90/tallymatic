@@ -23,7 +23,7 @@ export function ProfitLossPanel({ basis, profitAndLoss }: ProfitLossPanelProps) 
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-zinc-500 dark:text-zinc-400">Cost of Goods Sold (FIFO)</span>
+          <span className="text-zinc-500 dark:text-zinc-400">Cost of Goods Sold</span>
           <span className="font-mono-num text-rose-600 dark:text-rose-400">
             -{formatCurrency(profitAndLoss.costOfSales, t.currencyPrefix)}
           </span>

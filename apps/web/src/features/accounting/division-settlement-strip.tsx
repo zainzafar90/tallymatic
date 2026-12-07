@@ -16,7 +16,7 @@ export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStr
       <div className="mb-3 flex items-center gap-2">
         <Layers className="size-4 text-zinc-400" />
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Multi-Business-Unit Cashbox & Partner Settlement
+          Business Division Cashbox &amp; Settlement
         </h3>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -54,7 +54,7 @@ export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStr
                 </p>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">Shop Till Owes Unit</p>
+                <p className="text-zinc-500 dark:text-zinc-400">Shared Till Owes Division</p>
                 <p className="font-mono-num mt-0.5 font-semibold text-amber-600 dark:text-amber-400">
                   {formatCurrency(unit.interUnitDue, t.currencyPrefix)}
                 </p>

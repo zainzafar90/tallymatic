@@ -69,7 +69,7 @@ export function ReceiptAllocateDrawer({
           value={allocationMode}
           onChange={(v) => setAllocationMode(v as 'pro_rata' | 'priority_waterfall')}
           options={[
-            { value: 'pro_rata', label: 'Split Evenly Across Divisions' },
+            { value: 'pro_rata', label: 'Split Proportionally (By Balance Owed)' },
             { value: 'priority_waterfall', label: 'By Division Priority Order' },
           ]}
         />

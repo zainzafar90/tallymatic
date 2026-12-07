@@ -1,4 +1,5 @@
 import { formatCurrency } from '../../app/format-currency';
+import { DateText } from '../../components/ui/date-text';
 import { TableContainer } from '../../components/ui/table-container';
 import type { BankActivityRowDto } from './banking.types';
 
@@ -33,7 +34,7 @@ export function BankActivityTable({ rows, currencyPrefix }: BankActivityTablePro
             ) : (
               rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-zinc-500">{row.entryDate}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-zinc-500"><DateText value={row.entryDate} /></td>
                   <td className="px-3 py-2.5 font-medium text-zinc-900 dark:text-zinc-100">{row.bankAccountName}</td>
                   <td className="px-3 py-2.5">
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">{row.typeLabel}</span>

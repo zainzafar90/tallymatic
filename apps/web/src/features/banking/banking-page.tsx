@@ -19,21 +19,42 @@ type BankingTab = 'accounts' | 'cheques' | 'reconcile' | 'books';
 
 export interface BankingPageProps {
   initialAction?: NavActionValue;
+  initialTab?: string;
+  initialBankAccountId?: string;
   actionSeq?: number;
   onConsumeAction?: () => void;
 }
 
-export function BankingPage({ initialAction, actionSeq, onConsumeAction }: BankingPageProps) {
-  const [tab, setTab] = useState<BankingTab>('accounts');
+const VALID_BANKING_TABS = new Set<string>(['accounts', 'cheques', 'reconcile', 'books']);
+
+export function BankingPage({
+  initialAction,
+  initialTab,
+  initialBankAccountId,
+  actionSeq,
+  onConsumeAction,
+}: BankingPageProps) {
+  const startTab: BankingTab = initialTab && VALID_BANKING_TABS.has(initialTab) ? (initialTab as BankingTab) : 'accounts';
+  const [tab, setTab] = useState<BankingTab>(startTab);
   const [drawerMode, setDrawerMode] = useState<BankingDrawerMode | null>(null);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [editingBank, setEditingBank] = useState<EditableAccountSeed | null>(null);
   const [ledgerBankId, setLedgerBankId] = useState<string | null>(null);
-  const [reconcileBankId, setReconcileBankId] = useState<string | undefined>(undefined);
+  const [reconcileBankId, setReconcileBankId] = useState<string | undefined>(initialBankAccountId);
 
   const { t } = useLocale();
   const bankingQuery = useBankingOverview();
   const activityQuery = useBankActivity();
+
+  useEffect(() => {
+    if (initialTab && VALID_BANKING_TABS.has(initialTab)) {
+      setTab(initialTab as BankingTab);
+    }
+
+    if (initialBankAccountId) {
+      setReconcileBankId(initialBankAccountId);
+    }
+  }, [initialTab, initialBankAccountId, actionSeq]);
 
   useEffect(() => {
     if (initialAction === 'new') {

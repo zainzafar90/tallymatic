@@ -19,7 +19,7 @@ export interface SupplierPaymentDrawerProps {
 }
 
 const MODE_OPTIONS: Array<{ value: TrancheAllocationMode; label: string }> = [
-  { value: 'pro_rata', label: 'Split Evenly Across Divisions' },
+  { value: 'pro_rata', label: 'Split Proportionally (By Balance Owed)' },
   { value: 'priority_waterfall', label: 'By Division Priority Order' },
 ];
 

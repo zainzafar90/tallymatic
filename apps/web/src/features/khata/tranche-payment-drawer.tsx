@@ -122,11 +122,11 @@ export function TranchePaymentDrawer({
 
   const modeOptions = isMultiInvoice
     ? [
-        { value: 'pro_rata', label: 'Split Evenly', description: 'Default' },
+        { value: 'pro_rata', label: 'Split Proportionally', description: 'By balance owed' },
         { value: 'priority_waterfall', label: 'Priority Waterfall', description: '1-by-1' },
       ]
     : [
-        { value: 'pro_rata', label: 'Split Evenly', description: 'Default' },
+        { value: 'pro_rata', label: 'Split Proportionally', description: 'By balance owed' },
         { value: 'priority_waterfall', label: 'Priority Waterfall', description: '1-by-1' },
         { value: 'manual', label: 'Manual Split', description: 'Custom' },
       ];

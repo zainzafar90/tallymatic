@@ -56,9 +56,21 @@ export function renderReportPdfBuffer(report: ReportExecutionResult): Promise<Bu
         return;
       }
 
-      report.rows.slice(0, 500).forEach((row, rIdx) => {
+      let pageNo = 1;
+      const drawFooter = () => {
+        doc.fillColor('#71717a').font('Helvetica').fontSize(7.5).text(
+          `Page ${pageNo}`,
+          margin,
+          pageH - 22,
+          { width: contentW, align: 'right', lineBreak: false }
+        );
+      };
+
+      report.rows.forEach((row, rIdx) => {
         if (y > pageH - 42) {
+          drawFooter();
           doc.addPage({ size: [pageW, pageH], margin: 0 });
+          pageNo += 1;
           y = drawHeader(doc, 28);
         }
 
@@ -81,6 +93,8 @@ export function renderReportPdfBuffer(report: ReportExecutionResult): Promise<Bu
 
         y += 16;
       });
+
+      drawFooter();
     }
   );
 }

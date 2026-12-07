@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatCurrency } from '../../app/format-currency';
+import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
@@ -80,7 +81,7 @@ export function BankAccountLedgerDrawer({
                   ) : (
                     data.rows.map((row) => (
                       <tr key={row.id}>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500">{row.entryDate}</td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.entryDate} /></td>
                         <td className="px-3 py-2">
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">{row.typeLabel}</span>
                           <span className="ms-1.5 font-mono-num text-[11px] text-zinc-400">{row.voucherNo}</span>

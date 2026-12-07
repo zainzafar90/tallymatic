@@ -105,7 +105,13 @@ export function SectionRouter({
         />
       )}
       {activeSection === 'banking' && (
-        <BankingPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <BankingPage
+          initialAction={navParams.action}
+          initialTab={navParams.bankingTab}
+          initialBankAccountId={navParams.bankAccountId}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
       )}
       {activeSection === 'masters' && (
         <MastersPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />

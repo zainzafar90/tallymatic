@@ -10,7 +10,7 @@ export interface ReceiptsClaimsFeedProps {
 }
 
 const ALLOC_LABELS: Record<string, string> = {
-  pro_rata: 'Split Evenly',
+  pro_rata: 'Split Proportionally',
   priority_waterfall: 'Priority Waterfall',
   manual: 'Manual Split',
 };
