@@ -1,0 +1,201 @@
+import { and, asc, desc, eq, lte } from 'drizzle-orm';
+import {
+  accounts,
+  auditLogs,
+  bankReconciliations,
+  journalEntries,
+  journalLines,
+  withTenantTx,
+  type TallymaticDb,
+} from '@tallymatic/db';
+import { minorToNumber, toMinor, type CreateBankReconciliationInput } from '@tallymatic/shared';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
+import { BANK_VOUCHER_LABELS } from './bank-activity.query.js';
+
+function parseSignedMinor(raw: string): bigint {
+  const trimmed = raw.trim();
+  const isNeg = trimmed.startsWith('-');
+  const abs = toMinor(isNeg ? trimmed.slice(1) : trimmed);
+
+  return isNeg ? -abs : abs;
+}
+
+export async function getBankReconciliationWorkspace(
+  db: TallymaticDb,
+  params: { organizationId: string; bankAccountId: string; asOfDate?: string }
+) {
+  const cutoff = params.asOfDate ?? todayIsoDate();
+
+  return withTenantTx(
+    db,
+    params.organizationId,
+    async (tx) => {
+      const [[acct], priorRecs, postedLines] = await Promise.all([
+        tx.select().from(accounts)
+          .where(and(eq(accounts.id, params.bankAccountId), eq(accounts.organizationId, params.organizationId))).limit(1),
+        tx.select().from(bankReconciliations)
+          .where(and(eq(bankReconciliations.bankAccountId, params.bankAccountId), eq(bankReconciliations.organizationId, params.organizationId)))
+          .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt)),
+        tx.select({
+          id: journalLines.id,
+          entryDate: journalEntries.entryDate,
+          voucherType: journalEntries.voucherType,
+          voucherNo: journalEntries.voucherNo,
+          reference: journalEntries.reference,
+          description: journalLines.description,
+          memo: journalEntries.memo,
+          debitBaseMinor: journalLines.debitBaseMinor,
+          creditBaseMinor: journalLines.creditBaseMinor,
+        })
+          .from(journalLines)
+          .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
+          .where(and(eq(journalLines.accountId, params.bankAccountId), eq(journalEntries.status, 'posted'), lte(journalEntries.entryDate, cutoff)))
+          .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt)),
+      ]);
+
+      if (!acct || !acct.isBankOrCash) {
+        throw new NotFoundError('Bank or cash account not found');
+      }
+
+      const reconciledSet = new Set(priorRecs.flatMap((r) => r.reconciledLineIds ?? []));
+      let bookMinor = 0n;
+      let clearedPriorMinor = 0n;
+      const unreconciledLines = [];
+
+      for (const l of postedLines) {
+        const net = l.debitBaseMinor - l.creditBaseMinor;
+
+        bookMinor += net;
+
+        if (reconciledSet.has(l.id)) {
+          clearedPriorMinor += net;
+        } else {
+          unreconciledLines.push({
+            id: l.id,
+            entryDate: l.entryDate,
+            typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
+            voucherNo: l.voucherNo,
+            reference: l.reference ?? '',
+            description: l.description || l.memo || '',
+            moneyIn: minorToNumber(l.debitBaseMinor),
+            moneyOut: minorToNumber(l.creditBaseMinor),
+            netAmount: minorToNumber(net),
+          });
+        }
+      }
+
+      return {
+        asOfDate: cutoff,
+        account: { id: acct.id, code: acct.code, name: acct.name },
+        bookBalance: minorToNumber(bookMinor),
+        priorReconciledBalance: minorToNumber(clearedPriorMinor),
+        unreconciledLines,
+        history: priorRecs.map((r) => ({
+          id: r.id,
+          statementDate: r.statementDate,
+          statementBalance: minorToNumber(r.statementBalanceMinor),
+          bookBalance: minorToNumber(r.bookBalanceMinor),
+          difference: minorToNumber(r.differenceMinor),
+          matchedCount: r.reconciledLineIds.length,
+        })),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
+}
+
+export async function saveBankReconciliation(
+  db: TallymaticDb,
+  input: CreateBankReconciliationInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+) {
+  return withTenantTx(db, input.organizationId, async (tx) => {
+    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId,
+      scope: 'POST:/api/banking/reconciliations',
+      idempotencyKey,
+      requestPayload: payload,
+      statusCode: 201,
+      execute: async () => {
+        const [[acct], priorRecs, postedLines] = await Promise.all([
+          tx.select().from(accounts)
+            .where(and(eq(accounts.id, payload.bankAccountId), eq(accounts.organizationId, organizationId))).limit(1),
+          tx.select().from(bankReconciliations)
+            .where(and(eq(bankReconciliations.bankAccountId, payload.bankAccountId), eq(bankReconciliations.organizationId, organizationId))),
+          tx.select({ id: journalLines.id, debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor })
+            .from(journalLines)
+            .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
+            .where(and(
+              eq(journalLines.accountId, payload.bankAccountId),
+              eq(journalEntries.status, 'posted'),
+              lte(journalEntries.entryDate, payload.statementDate)
+            )),
+        ]);
+
+        if (!acct || !acct.isBankOrCash) {
+          throw new NotFoundError('Bank or cash account not found');
+        }
+
+        const alreadyCleared = new Set(priorRecs.flatMap((r) => r.reconciledLineIds ?? []));
+        const lineById = new Map(postedLines.map((l) => [l.id, l]));
+        const uniqueSelected = [...new Set(payload.reconciledLineIds)];
+
+        for (const id of uniqueSelected) {
+          if (!lineById.has(id)) {
+            throw new DomainError('Selected entry does not belong to this bank account on or before statement date', 400, 'INVALID_RECONCILE_LINE');
+          }
+
+          if (alreadyCleared.has(id)) {
+            throw new DomainError('One or more selected entries were already reconciled', 400, 'ALREADY_RECONCILED');
+          }
+        }
+
+        const bookBalanceMinor = postedLines.reduce((s, l) => s + l.debitBaseMinor - l.creditBaseMinor, 0n);
+        const priorMinor = postedLines.filter((l) => alreadyCleared.has(l.id)).reduce((s, l) => s + l.debitBaseMinor - l.creditBaseMinor, 0n);
+        const newlyMatchedMinor = uniqueSelected.reduce((s, id) => {
+          const row = lineById.get(id);
+
+          return s + (row ? row.debitBaseMinor - row.creditBaseMinor : 0n);
+        }, 0n);
+        const statementBalanceMinor = parseSignedMinor(payload.statementBalanceMajor);
+        const differenceMinor = statementBalanceMinor - (priorMinor + newlyMatchedMinor);
+
+        const [saved] = await tx.insert(bankReconciliations).values({
+          organizationId,
+          bankAccountId: acct.id,
+          statementDate: payload.statementDate,
+          statementBalanceMinor,
+          bookBalanceMinor,
+          differenceMinor,
+          reconciledLineIds: uniqueSelected,
+        }).returning();
+
+        if (!saved) {
+          throw new DomainError('Failed to save bank reconciliation', 500, 'RECONCILE_SAVE_FAILED');
+        }
+
+        await tx.insert(auditLogs).values({
+          organizationId,
+          actorId,
+          eventType: 'post',
+          entityType: 'bank_reconciliation',
+          entityId: saved.id,
+          diffJson: { bankAccount: acct.name, statementDate: payload.statementDate, matchedCount: uniqueSelected.length, differenceMinor: differenceMinor.toString() },
+        });
+
+        return {
+          id: saved.id,
+          statementDate: saved.statementDate,
+          statementBalance: minorToNumber(saved.statementBalanceMinor),
+          bookBalance: minorToNumber(saved.bookBalanceMinor),
+          difference: minorToNumber(saved.differenceMinor),
+          matchedCount: uniqueSelected.length,
+        };
+      },
+    });
+
+    return { reconciliation: result, replayed };
+  });
+}

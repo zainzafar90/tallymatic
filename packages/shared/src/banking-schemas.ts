@@ -55,8 +55,16 @@ export const postContraPaymentSchema = z.object({
   memo: z.string().trim().max(500).optional(),
 });
 
+export const createBankReconciliationSchema = z.object({
+  bankAccountId: z.string().uuid(),
+  statementDate: isoDateSchema,
+  statementBalanceMajor: z.string().trim().regex(/^-?\d+(?:\.\d{1,2})?$/, 'Enter a valid statement balance'),
+  reconciledLineIds: z.array(z.string().uuid()).default([]),
+});
+
 export type CreatePdcInput = z.infer<typeof createPdcSchema>;
 export type TransitionPdcInput = z.infer<typeof transitionPdcSchema>;
 export type PostBankTransferInput = z.infer<typeof postBankTransferSchema>;
 export type PostCashVoucherInput = z.infer<typeof postCashVoucherSchema>;
 export type PostContraPaymentInput = z.infer<typeof postContraPaymentSchema>;
+export type CreateBankReconciliationInput = z.infer<typeof createBankReconciliationSchema>;

@@ -1,28 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 'lucide-react';
-import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { ArrowDownLeft, ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 'lucide-react';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import { TableContainer } from '../../components/ui/table-container';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
+import { BankAccountLedgerDrawer } from './bank-account-ledger-drawer';
 import { BankAccountsGrid } from './bank-accounts-grid';
+import { BankActivityTable } from './bank-activity-table';
+import { BankReconciliationPanel } from './bank-reconciliation-panel';
 import { BankingActionDrawer, type BankingDrawerMode } from './banking-action-drawer';
+import { BankingPdcPanel } from './banking-pdc-panel';
 import { ChequeBooksPanel } from './cheque-books-panel';
-import { useBankingMutations, useBankingOverview } from './banking.queries';
+import { useBankActivity, useBankingOverview } from './banking.queries';
 
-const PDC_BADGE_COLORS: Record<string, 'zinc' | 'amber' | 'emerald' | 'rose'> = {
-  received: 'zinc',
-  presented: 'amber',
-  cleared: 'emerald',
-  returned: 'rose',
-  stopped: 'rose',
-  void: 'zinc',
-};
+type BankingTab = 'accounts' | 'cheques' | 'reconcile' | 'books';
 
 export interface BankingPageProps {
   initialAction?: NavActionValue;
@@ -31,13 +24,16 @@ export interface BankingPageProps {
 }
 
 export function BankingPage({ initialAction, actionSeq, onConsumeAction }: BankingPageProps) {
+  const [tab, setTab] = useState<BankingTab>('accounts');
   const [drawerMode, setDrawerMode] = useState<BankingDrawerMode | null>(null);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [editingBank, setEditingBank] = useState<EditableAccountSeed | null>(null);
+  const [ledgerBankId, setLedgerBankId] = useState<string | null>(null);
+  const [reconcileBankId, setReconcileBankId] = useState<string | undefined>(undefined);
 
   const { t } = useLocale();
   const bankingQuery = useBankingOverview();
-  const mutations = useBankingMutations();
+  const activityQuery = useBankActivity();
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -48,13 +44,13 @@ export function BankingPage({ initialAction, actionSeq, onConsumeAction }: Banki
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading banking &amp; PDC board...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading banks &amp; cash accounts...</div>;
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {
     return (
       <QueryErrorState
-        title="Failed to load banking balances"
+        title="Failed to load bank & cash accounts"
         error={bankingQuery.error}
         onRetry={() => void bankingQuery.refetch()}
       />
@@ -72,41 +68,26 @@ export function BankingPage({ initialAction, actionSeq, onConsumeAction }: Banki
   }
 
   function openEditBank(acct: (typeof data.bankAccounts)[number]) {
-    setEditingBank({
-      ...acct,
-      isBankOrCash: true,
-      status: 'active',
-    });
+    setEditingBank({ ...acct, isBankOrCash: true, status: 'active' });
     setAccountDrawerOpen(true);
   }
 
-  async function handlePdcAction(pdcId: string, event: 'PRESENT' | 'CLEAR' | 'BOUNCE' | 'STOP') {
-    try {
-      const res = await mutations.transitionPdc.mutateAsync({
-        pdcId,
-        payload: { event, actionDate: data.today, allocationMode: 'pro_rata' },
-      });
-
-      toast.success(
-        res.pdc.settlementVoucherNo
-          ? `PDC cleared and posted ${res.pdc.settlementVoucherNo}`
-          : `PDC moved to ${res.pdc.status}`
-      );
-    } catch (error) {
-      toast.error((error as Error).message);
-    }
-  }
+  const activityRows = activityQuery.data?.rows ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <SectionHeader
-        title="Banking, PDCs & Treasury"
-        subtitle="Live cashboxes, off-ledger Post-Dated Cheques (ledger posts only on Clear), transfers & contra"
+        title="Banks, Cash & Cheques"
+        subtitle="Manage cash registers & bank accounts, record money in/out, transfer funds, track post-dated cheques, and reconcile bank statements."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setDrawerMode('expense')}>
               <Receipt className="size-4" />
               <span>Expense</span>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setDrawerMode('receipt')}>
+              <ArrowDownLeft className="size-4" />
+              <span>Other Receipt</span>
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerMode('transfer')}>
               <ArrowLeftRight className="size-4" />
@@ -114,11 +95,11 @@ export function BankingPage({ initialAction, actionSeq, onConsumeAction }: Banki
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerMode('contra')}>
               <Scale className="size-4" />
-              <span>Contra</span>
+              <span>Party Offset</span>
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerMode('pdc')}>
               <FileCheck2 className="size-4" />
-              <span>Log PDC</span>
+              <span>Add Cheque</span>
             </Button>
             <Button size="sm" variant="primary" onClick={openNewBank} disabled={!data.bankSectionId}>
               <Plus className="size-4" />
@@ -128,76 +109,68 @@ export function BankingPage({ initialAction, actionSeq, onConsumeAction }: Banki
         }
       />
 
-      <BankAccountsGrid
-        accounts={data.bankAccounts}
-        currencyPrefix={t.currencyPrefix}
-        onEdit={openEditBank}
-      />
+      <div className="flex flex-wrap gap-1 rounded-xl border border-zinc-950/10 bg-zinc-50 p-1 dark:border-white/10 dark:bg-white/5">
+        {([
+          { id: 'accounts', label: `Bank & Cash Accounts (${data.bankAccounts.length})` },
+          { id: 'cheques', label: `Post-Dated Cheques (${data.summary.pendingPdcCount})` },
+          { id: 'reconcile', label: 'Bank Reconciliation' },
+          { id: 'books', label: 'Cheque Books' },
+        ] as const).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={
+              tab === item.id
+                ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
+                : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
-      <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
-          <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-3 text-start">Cheque #</th>
-              <th className="px-4 py-3 text-start">Party</th>
-              <th className="px-4 py-3 text-start">Deposit</th>
-              <th className="px-4 py-3 text-end">Amount</th>
-              <th className="px-4 py-3 text-start">State</th>
-              <th className="px-4 py-3 text-end">Lifecycle Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {data.pdcs.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-500">
-                  No post-dated cheques logged yet. Click &quot;Log PDC&quot; to track off-ledger cheques.
-                </td>
-              </tr>
-            ) : (
-              data.pdcs.map((pdc) => (
-                <tr key={pdc.id}>
-                  <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
-                    {pdc.direction} · {pdc.chequeNumber}
-                  </td>
-                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{pdc.partyName}</td>
-                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500">{pdc.depositDate}</td>
-                  <td className="px-4 py-3 text-end font-mono-num font-semibold">
-                    {formatCurrency(pdc.amount, t.currencyPrefix)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge color={PDC_BADGE_COLORS[pdc.status] ?? 'zinc'}>{pdc.status}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-end">
-                    <div className="inline-flex items-center gap-1.5">
-                      {(pdc.status === 'received' || pdc.status === 'returned') && (
-                        <Button size="xs" variant="outline" disabled={mutations.transitionPdc.isPending} onClick={() => void handlePdcAction(pdc.id, 'PRESENT')}>
-                          Present
-                        </Button>
-                      )}
-                      {pdc.status === 'presented' && (
-                        <>
-                          <Button size="xs" disabled={mutations.transitionPdc.isPending} onClick={() => void handlePdcAction(pdc.id, 'CLEAR')}>
-                            Clear &amp; Post
-                          </Button>
-                          <Button size="xs" variant="outline" disabled={mutations.transitionPdc.isPending} onClick={() => void handlePdcAction(pdc.id, 'BOUNCE')}>
-                            Bounce
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </TableContainer>
+      {tab === 'accounts' && (
+        <div className="space-y-5">
+          <BankAccountsGrid
+            accounts={data.bankAccounts}
+            currencyPrefix={t.currencyPrefix}
+            onEdit={openEditBank}
+            onViewLedger={(acct) => setLedgerBankId(acct.id)}
+            onReconcile={(acct) => {
+              setReconcileBankId(acct.id);
+              setTab('reconcile');
+            }}
+          />
 
-      <ChequeBooksPanel bankAccounts={data.bankAccounts} />
+          <BankActivityTable rows={activityRows} currencyPrefix={t.currencyPrefix} />
+        </div>
+      )}
+
+      {tab === 'cheques' && (
+        <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={t.currencyPrefix} />
+      )}
+
+      {tab === 'reconcile' && (
+        <BankReconciliationPanel
+          bankAccounts={data.bankAccounts}
+          initialBankId={reconcileBankId}
+          today={data.today}
+          currencyPrefix={t.currencyPrefix}
+        />
+      )}
+
+      {tab === 'books' && <ChequeBooksPanel bankAccounts={data.bankAccounts} />}
 
       {drawerMode && (
         <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />
       )}
+      <BankAccountLedgerDrawer
+        bankAccountId={ledgerBankId}
+        currencyPrefix={t.currencyPrefix}
+        onClose={() => setLedgerBankId(null)}
+      />
       {accountDrawerOpen && bankSections.length > 0 && (
         <AccountFormDrawer
           isOpen

@@ -1,4 +1,5 @@
 import type {
+  CreateBankReconciliationInput,
   CreatePdcInput,
   PostBankTransferInput,
   PostCashVoucherInput,
@@ -6,7 +7,12 @@ import type {
   TransitionPdcInput,
 } from '@tallymatic/shared';
 import { requestJson } from '../../app/http-client';
-import type { BankingOverviewDto } from './banking.types';
+import type {
+  BankActivityRowDto,
+  BankLedgerDto,
+  BankReconciliationWorkspaceDto,
+  BankingOverviewDto,
+} from './banking.types';
 
 export function fetchBankingOverview(): Promise<BankingOverviewDto> {
   return requestJson<BankingOverviewDto>('/api/banking/overview');
@@ -53,4 +59,41 @@ export function postContraPayment(payload: PostContraPaymentInput) {
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(payload),
   });
+}
+
+export function fetchBankActivity(): Promise<{ rows: BankActivityRowDto[] }> {
+  return requestJson<{ rows: BankActivityRowDto[] }>('/api/banking/activity');
+}
+
+export function fetchBankAccountLedger(bankAccountId: string, fromDate?: string, toDate?: string): Promise<BankLedgerDto> {
+  const qs = new URLSearchParams();
+
+  if (fromDate) {
+    qs.set('fromDate', fromDate);
+  }
+
+  if (toDate) {
+    qs.set('toDate', toDate);
+  }
+
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  return requestJson<BankLedgerDto>(`/api/banking/accounts/${bankAccountId}/ledger${suffix}`);
+}
+
+export function fetchBankReconciliation(bankAccountId: string, asOfDate?: string): Promise<BankReconciliationWorkspaceDto> {
+  const suffix = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
+
+  return requestJson<BankReconciliationWorkspaceDto>(`/api/banking/accounts/${bankAccountId}/reconciliation${suffix}`);
+}
+
+export function postBankReconciliation(payload: CreateBankReconciliationInput) {
+  return requestJson<{ ok: boolean; reconciliation: { id: string; difference: number; matchedCount: number } }>(
+    '/api/banking/reconciliations',
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify(payload),
+    }
+  );
 }

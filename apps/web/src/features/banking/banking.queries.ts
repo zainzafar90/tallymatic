@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TransitionPdcInput } from '@tallymatic/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
+  fetchBankAccountLedger,
+  fetchBankActivity,
+  fetchBankReconciliation,
   fetchBankingOverview,
+  postBankReconciliation,
   postBankTransfer,
   postCashVoucher,
   postContraPayment,
@@ -14,6 +18,29 @@ export function useBankingOverview() {
   return useQuery({
     queryKey: queryKeys.banking,
     queryFn: fetchBankingOverview,
+  });
+}
+
+export function useBankActivity() {
+  return useQuery({
+    queryKey: [...queryKeys.banking, 'activity'],
+    queryFn: fetchBankActivity,
+  });
+}
+
+export function useBankAccountLedger(bankAccountId: string | null, fromDate?: string, toDate?: string) {
+  return useQuery({
+    queryKey: [...queryKeys.banking, 'ledger', bankAccountId, fromDate ?? '', toDate ?? ''],
+    queryFn: () => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate),
+    enabled: Boolean(bankAccountId),
+  });
+}
+
+export function useBankReconciliation(bankAccountId: string | null, asOfDate?: string) {
+  return useQuery({
+    queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate ?? ''],
+    queryFn: () => fetchBankReconciliation(bankAccountId ?? '', asOfDate),
+    enabled: Boolean(bankAccountId),
   });
 }
 
@@ -36,5 +63,6 @@ export function useBankingMutations() {
     transfer: useMutation({ mutationFn: postBankTransfer, onSuccess: refreshAll }),
     voucher: useMutation({ mutationFn: postCashVoucher, onSuccess: refreshAll }),
     contra: useMutation({ mutationFn: postContraPayment, onSuccess: refreshAll }),
+    saveReconciliation: useMutation({ mutationFn: postBankReconciliation, onSuccess: refreshAll }),
   };
 }

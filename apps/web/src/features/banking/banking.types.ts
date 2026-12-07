@@ -48,3 +48,67 @@ export interface BankingOverviewDto {
   suppliers: Array<{ id: string; name: string; linkedCustomerId: string | null }>;
   businessUnits: Array<{ id: string; code: string; name: string }>;
 }
+
+export interface BankActivityRowDto {
+  id: string;
+  entryDate: string;
+  bankAccountId: string;
+  bankAccountName: string;
+  voucherType: string;
+  typeLabel: string;
+  voucherNo: string;
+  reference: string;
+  description: string;
+  moneyIn: number;
+  moneyOut: number;
+}
+
+export interface BankLedgerDto {
+  account: {
+    id: string;
+    code: string;
+    name: string;
+    bankName: string | null;
+    bankAccountNo: string | null;
+    iban: string | null;
+  };
+  openingBalance: number;
+  closingBalance: number;
+  rows: Array<{
+    id: string;
+    entryDate: string;
+    typeLabel: string;
+    voucherNo: string;
+    reference: string;
+    description: string;
+    moneyIn: number;
+    moneyOut: number;
+    runningBalance: number;
+  }>;
+}
+
+export interface BankReconciliationWorkspaceDto {
+  asOfDate: string;
+  account: { id: string; code: string; name: string };
+  bookBalance: number;
+  priorReconciledBalance: number;
+  unreconciledLines: Array<{
+    id: string;
+    entryDate: string;
+    typeLabel: string;
+    voucherNo: string;
+    reference: string;
+    description: string;
+    moneyIn: number;
+    moneyOut: number;
+    netAmount: number;
+  }>;
+  history: Array<{
+    id: string;
+    statementDate: string;
+    statementBalance: number;
+    bookBalance: number;
+    difference: number;
+    matchedCount: number;
+  }>;
+}
