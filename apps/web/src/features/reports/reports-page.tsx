@@ -25,6 +25,14 @@ const REPORT_LINK_MAP: Record<string, { engineId: string; preset: string }> = {
   profit_and_loss: { engineId: 'financial_statements', preset: 'Profit & Loss Account' },
 };
 
+const PLAN_LABELS: Record<string, string> = {
+  starter: 'Starter Khata',
+  prime: 'Prime Business',
+  advanced_plus: 'Advanced Plus',
+  executive: 'Executive ERP',
+  enterprise_all_unlocked: 'Enterprise All-Unlocked',
+};
+
 export function ReportsPage({ initialReportId }: ReportsPageProps) {
   const { t } = useLocale();
   const reportsQuery = useReportsCatalog();
@@ -120,7 +128,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
         subtitle={`${reportsQuery.data.totalPresets} live SQL reports across ${reportsQuery.data.totalEngines} engines. Star your daily reports to keep them on the Favourites tab.`}
         actions={
           <Badge color="emerald">
-            <CheckCircle2 className="size-3.5" /> Plan: {reportsQuery.data.planCode}
+            <CheckCircle2 className="size-3.5" /> Plan: {PLAN_LABELS[reportsQuery.data.planCode] ?? reportsQuery.data.planCode}
           </Badge>
         }
       />

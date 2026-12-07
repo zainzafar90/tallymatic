@@ -12,7 +12,7 @@ import { OctalImportDrawer } from './octal-import-drawer';
 import { usePlatformMutations, usePlatformOverview } from './platform.queries';
 
 const ADDON_LIST = [
-  { key: 'addon_analytical', label: '63 Analytical 12-Month Pivots' },
+  { key: 'addon_analytical', label: 'Analytical 12-Month Pivots' },
   { key: 'addon_shopify', label: 'Shopify Store Webhook Sync' },
   { key: 'addon_whatsapp', label: 'WhatsApp / SMS Reminders' },
   { key: 'addon_online_payments', label: 'Online Payment Links' },
@@ -137,7 +137,7 @@ export function PlatformPage() {
         </div>
 
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Octal CSV Import History</h3>
+          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">CSV Import History</h3>
           <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
             {d.importBatches.length === 0 ? (
               <p className="py-4 text-center text-xs text-zinc-500">No migration imports run yet.</p>
