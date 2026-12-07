@@ -11,7 +11,12 @@ export function createPgPool(connectionString: string): Pool {
     throw new Error('DATABASE_URL is not configured');
   }
 
-  return new Pool({ connectionString });
+  return new Pool({
+    connectionString,
+    max: 25,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  });
 }
 
 export function createDb(connectionString: string): TallymaticDb {

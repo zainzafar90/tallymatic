@@ -36,7 +36,7 @@ export async function getManufacturingOverview(
         tx.select().from(assemblyJobs).orderBy(desc(assemblyJobs.jobDate), desc(assemblyJobs.createdAt)).limit(40),
         tx.select().from(landedCosts).orderBy(desc(landedCosts.date), desc(landedCosts.createdAt)).limit(40),
         tx.select().from(lettersOfCredit).orderBy(desc(lettersOfCredit.openDate), desc(lettersOfCredit.createdAt)).limit(40),
-        tx.select().from(inventoryCostLayers).orderBy(desc(inventoryCostLayers.layerDate)).limit(60),
+        tx.select().from(inventoryCostLayers).orderBy(desc(inventoryCostLayers.layerDate), asc(inventoryCostLayers.createdAt)).limit(60),
         tx.select().from(stockLots),
         tx.select().from(products).orderBy(asc(products.name)),
         tx.select().from(warehouses).orderBy(asc(warehouses.code)),

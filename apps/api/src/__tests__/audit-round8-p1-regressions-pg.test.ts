@@ -99,11 +99,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit Round 8 — No-Key-Update Part
     }
 
     /* 3. Concurrent void bill vs landed cost */
+    const mfgOv = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ id: string }> };
+    const layerId = mfgOv.eligibleCostLayers[0]?.id ?? '';
     const viVoid = ((await (await send(app, 'POST', '/api/purchases/bills', {
       supplierId: sup, billDate: today, lines: [{ productId: prod, qty: 2, unitCostMajor: '500', taxRatePct: 0 }],
     }, `viv-${sfx}`)).json()) as { bill: { id: string } }).bill.id;
-    const mfgOv = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ id: string }> };
-    const layerId = mfgOv.eligibleCostLayers[0]?.id ?? '';
     const [voidRes, lndRes] = await Promise.all([
       send(app, 'POST', `/api/purchases/bills/${viVoid}/void`, { voidDate: today, reason: 'Void concurrent' }, `vv-${sfx}`),
       send(app, 'POST', '/api/manufacturing/landed-costs', {

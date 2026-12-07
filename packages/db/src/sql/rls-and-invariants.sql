@@ -1122,6 +1122,36 @@ CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token
   ON customers (live_khata_token)
   WHERE live_khata_token IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_je_org_status_date
+  ON journal_entries (organization_id, status, entry_date);
+
+CREATE INDEX IF NOT EXISTS idx_jl_org_entry
+  ON journal_lines (organization_id, journal_entry_id);
+
+CREATE INDEX IF NOT EXISTS idx_si_org_doc_status
+  ON sales_invoices (organization_id, doc_type, status);
+
+CREATE INDEX IF NOT EXISTS idx_vi_org_doc_status
+  ON supplier_bills (organization_id, doc_type, status);
+
+CREATE INDEX IF NOT EXISTS idx_sil_org_invoice
+  ON sales_invoice_lines (organization_id, invoice_id);
+
+CREATE INDEX IF NOT EXISTS idx_sr_org_cust_date
+  ON sales_receipts (organization_id, customer_id, receipt_date);
+
+CREATE INDEX IF NOT EXISTS idx_clc_org_inv_line
+  ON cost_layer_consumptions (organization_id, invoice_line_id)
+  WHERE invoice_line_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_stock_lots_org_active
+  ON stock_lots (organization_id, warehouse_id, product_id)
+  WHERE qty_remaining_base > 0;
+
+CREATE INDEX IF NOT EXISTS idx_cost_layers_org_active
+  ON inventory_cost_layers (organization_id, warehouse_id, product_id)
+  WHERE qty_remaining_base > 0;
+
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
 DECLARE

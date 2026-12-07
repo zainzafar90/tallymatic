@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -20,107 +20,124 @@ import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
 
 export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-    const [invRows, lineRows, sliceRows, custRows, unitRows, prodRows, empRows, lotRows, acctRows, balByCust] = await Promise.all([
-      tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)),
-      tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.organizationId, organizationId)),
-      tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
-      tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName)),
-      tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-      tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
-      tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
-      tx.select().from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId))),
-      tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
-      queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
-    ]);
-    const custById = new Map(custRows.map((c) => [c.id, c]));
-    const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
-    const lineCountByInv = new Map<string, number>();
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+      const [invRows, lineCountRows, sliceRows, custRows, unitRows, prodRows, empRows, lotRows, acctRows, balByCust] = await Promise.all([
+        tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)),
+        tx
+          .select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` })
+          .from(salesInvoiceLines)
+          .where(eq(salesInvoiceLines.organizationId, organizationId))
+          .groupBy(salesInvoiceLines.invoiceId),
+        tx
+          .select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId })
+          .from(invoiceUnitSlices)
+          .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
+        tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName)),
+        tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+        tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
+        tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
+        tx
+          .select({
+            id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode,
+            qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil,
+          })
+          .from(stockLots)
+          .where(
+            and(
+              eq(stockLots.organizationId, organizationId),
+              eq(stockLots.warehouseId, defaults.mainWarehouseId),
+              sql`${stockLots.qtyRemainingBase} > 0`
+            )
+          ),
+        tx
+          .select({ code: accounts.code, name: accounts.name, isBankOrCash: accounts.isBankOrCash, status: accounts.status, allowPaymentReceipt: accounts.allowPaymentReceipt })
+          .from(accounts)
+          .where(eq(accounts.organizationId, organizationId))
+          .orderBy(asc(accounts.code)),
+        queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
+      ]);
 
-    for (const l of lineRows) {
-      lineCountByInv.set(l.invoiceId, (lineCountByInv.get(l.invoiceId) ?? 0) + 1);
-    }
+      const custById = new Map(custRows.map((c) => [c.id, c]));
+      const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
+      const lineCountByInv = new Map(lineCountRows.map((r) => [r.invoiceId, r.cnt]));
+      const divsByInv = new Map<string, string[]>();
 
-    const divsByInv = new Map<string, string[]>();
+      for (const s of sliceRows) {
+        const list = divsByInv.get(s.documentId) ?? [];
+        const uName = unitById.get(s.businessUnitId) ?? 'Unit';
 
-    for (const s of sliceRows) {
-      const list = divsByInv.get(s.documentId) ?? [];
-      const uName = unitById.get(s.businessUnitId) ?? 'Unit';
+        if (!list.includes(uName)) {
+          list.push(uName);
+        }
 
-      if (!list.includes(uName)) {
-        list.push(uName);
+        divsByInv.set(s.documentId, list);
       }
 
-      divsByInv.set(s.documentId, list);
-    }
+      const lotsByProd = new Map<string, Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>>();
 
-    return {
-      invoices: invRows.map((i) => {
-        const c = custById.get(i.customerId);
+      for (const l of lotRows) {
+        const qty = Number(l.qtyRemainingBase);
 
-        return {
-          id: i.id,
-          docType: i.docType,
-          invoiceNumber: i.invoiceNumber,
-          reference: i.reference ?? '',
-          customerId: i.customerId,
-          customerName: c?.businessName ?? 'Customer',
-          customerAccountNo: c?.accountNumber ?? '',
-          invoiceDate: i.invoiceDate,
-          dueDate: i.dueDate,
-          subtotal: minorToNumber(i.subtotalMinor),
-          discount: minorToNumber(i.discountMinor),
-          tax: minorToNumber(i.taxMinor),
-          total: minorToNumber(i.totalMinor),
-          paid: minorToNumber(i.paidMinor),
-          credited: minorToNumber(i.creditedMinor),
-          balanceDue: minorToNumber(i.balanceDueMinor),
-          status: i.status,
-          divisions: divsByInv.get(i.id) ?? [],
-          lineCount: lineCountByInv.get(i.id) ?? 0,
-          journalEntryId: i.journalEntryId,
-        };
-      }),
-      customers: custRows.map((c) => ({
-        id: c.id,
-        accountNumber: c.accountNumber,
-        name: c.businessName,
-        phone: c.phone ?? '',
-        termDays: c.termDays,
-        creditLimit: minorToNumber(c.creditLimitMinor),
-        openBalance: minorToNumber(balByCust.get(c.id) ?? 0n),
-        defaultDiscountPct: c.defaultDiscountBps / 100,
-      })),
-      products: prodRows.map((p) => {
-        const prodLots = lotRows
-          .filter((l) => l.productId === p.id && Number(l.qtyRemainingBase) > 0)
-          .map((l) => ({
-            id: l.id,
-            lotCode: l.lotCode,
-            qtyRemaining: Number(l.qtyRemainingBase),
-            supplierWarrantyUntil: l.supplierWarrantyUntil,
-          }));
+        if (qty <= 0) {
+          continue;
+        }
 
-        return {
-          id: p.id,
-          code: p.code,
-          name: p.name,
-          salePrice: minorToNumber(p.salePriceMinor),
-          defaultBusinessUnitId: p.defaultBusinessUnitId,
-          stockOnHand: prodLots.reduce((a, b) => a + b.qtyRemaining, 0),
-          lots: prodLots,
-        };
-      }),
-      businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
-      bankAccounts: acctRows
-        .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
-        .map((a) => ({ code: a.code, name: a.name })),
-      salespeople: empRows
-        .filter((e) => e.commissionEligible && e.status === 'active')
-        .map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
-    };
-  });
+        const item = { id: l.id, lotCode: l.lotCode, qtyRemaining: qty, supplierWarrantyUntil: l.supplierWarrantyUntil };
+        const list = lotsByProd.get(l.productId);
+
+        if (list) {
+          list.push(item);
+        } else {
+          lotsByProd.set(l.productId, [item]);
+        }
+      }
+
+      return {
+        invoices: invRows.map((i) => {
+          const c = custById.get(i.customerId);
+
+          return {
+            id: i.id, docType: i.docType, invoiceNumber: i.invoiceNumber, reference: i.reference ?? '',
+            customerId: i.customerId, customerName: c?.businessName ?? 'Customer',
+            customerAccountNo: c?.accountNumber ?? '', invoiceDate: i.invoiceDate, dueDate: i.dueDate,
+            subtotal: minorToNumber(i.subtotalMinor), discount: minorToNumber(i.discountMinor),
+            tax: minorToNumber(i.taxMinor), total: minorToNumber(i.totalMinor),
+            paid: minorToNumber(i.paidMinor), credited: minorToNumber(i.creditedMinor),
+            balanceDue: minorToNumber(i.balanceDueMinor), status: i.status,
+            divisions: divsByInv.get(i.id) ?? [], lineCount: lineCountByInv.get(i.id) ?? 0,
+            journalEntryId: i.journalEntryId,
+          };
+        }),
+        customers: custRows.map((c) => ({
+          id: c.id, accountNumber: c.accountNumber, name: c.businessName, phone: c.phone ?? '',
+          termDays: c.termDays, creditLimit: minorToNumber(c.creditLimitMinor),
+          openBalance: minorToNumber(balByCust.get(c.id) ?? 0n), defaultDiscountPct: c.defaultDiscountBps / 100,
+        })),
+        products: prodRows.map((p) => {
+          const prodLots = lotsByProd.get(p.id) ?? [];
+
+          return {
+            id: p.id, code: p.code, name: p.name, salePrice: minorToNumber(p.salePriceMinor),
+            defaultBusinessUnitId: p.defaultBusinessUnitId,
+            stockOnHand: prodLots.reduce((a, b) => a + b.qtyRemaining, 0),
+            lots: prodLots,
+          };
+        }),
+        businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+        bankAccounts: acctRows
+          .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
+          .map((a) => ({ code: a.code, name: a.name })),
+        salespeople: empRows
+          .filter((e) => e.commissionEligible && e.status === 'active')
+          .map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }
 
 export async function batchCreateInvoices(

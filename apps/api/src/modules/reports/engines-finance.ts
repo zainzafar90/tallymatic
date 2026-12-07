@@ -1,9 +1,10 @@
-import { asc } from 'drizzle-orm';
-import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount } from '@tallymatic/accounting-core';
+import { asc, eq } from 'drizzle-orm';
+import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tallymatic/accounting-core';
 import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
 import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
+import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
 import { buildLedgerActivityReport } from './engines-ledger-activity.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -12,44 +13,65 @@ export async function runFinancialStatementsEngine(
   req: ReportRunRequest,
   canViewBanks = true
 ): Promise<ReportExecutionResult> {
-  const [acctRows, entryRows, rawLineRows] = await Promise.all([
-    tx.select().from(accounts).orderBy(asc(accounts.code)),
-    tx.select().from(journalEntries),
-    tx.select().from(journalLines),
-  ]);
-  const bankIds = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.id));
-  const lineRows = canViewBanks ? rawLineRows : rawLineRows.filter((l) => !bankIds.has(l.accountId));
-  const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
-  const nameById = new Map(acctRows.map((a) => [a.id, a.name]));
-
-  if (req.engineId === 'ledger_activity') {
-    const variant = resolveReportVariant(req.engineId, req.presetName);
-
-    return buildLedgerActivityReport({ req, variant, entryRows, lineRows, codeById, nameById });
-  }
-
-  const catalog = new Map<string, LedgerAccount>(
-    acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
-  );
-  const entries = assembleJournalEntries(entryRows, lineRows, codeById);
+  const acctRows = await tx
+    .select({ id: accounts.id, code: accounts.code, name: accounts.name, category: accounts.category, isBankOrCash: accounts.isBankOrCash })
+    .from(accounts)
+    .where(eq(accounts.organizationId, req.organizationId))
+    .orderBy(asc(accounts.code));
   const preset = req.presetName ?? 'Trial Balance';
   const variant = resolveReportVariant(req.engineId, preset);
   const effectiveFromDate = variant === 'balance_sheet' ? undefined : req.fromDate;
-  const cashSettlements =
-    req.basis === 'cash'
-      ? await buildCashSettlementLinksTx(tx, { fromDate: effectiveFromDate, toDate: req.toDate })
-      : undefined;
-  const filter = {
-    basis: req.basis,
-    fromDate: effectiveFromDate,
-    toDate: req.toDate,
-    businessUnitId: req.businessUnitId,
-    projectId: req.projectId,
-    cashSettlements,
-  };
+
+  let tb: TrialBalanceReport;
+  let pnl: ProfitAndLossReport;
+
+  if (req.engineId !== 'ledger_activity' && req.basis === 'accrual') {
+    tb = await queryAccrualTrialBalanceSqlTx(tx, {
+      organizationId: req.organizationId,
+      acctRows,
+      fromDate: effectiveFromDate,
+      toDate: req.toDate,
+      businessUnitId: req.businessUnitId,
+      projectId: req.projectId,
+      excludeBankAccounts: !canViewBanks,
+    });
+    pnl = deriveProfitAndLossFromTb(tb, req.businessUnitId);
+  } else {
+    const [entryRows, rawLineRows] = await Promise.all([
+      tx.select().from(journalEntries).where(eq(journalEntries.organizationId, req.organizationId)),
+      tx.select().from(journalLines).where(eq(journalLines.organizationId, req.organizationId)),
+    ]);
+    const bankIds = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.id));
+    const lineRows = canViewBanks ? rawLineRows : rawLineRows.filter((l) => !bankIds.has(l.accountId));
+    const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
+    const nameById = new Map(acctRows.map((a) => [a.id, a.name]));
+
+    if (req.engineId === 'ledger_activity') {
+      return buildLedgerActivityReport({ req, variant, entryRows, lineRows, codeById, nameById });
+    }
+
+    const catalog = new Map<string, LedgerAccount>(
+      acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
+    );
+    const entries = assembleJournalEntries(entryRows, lineRows, codeById);
+    const cashSettlements =
+      req.basis === 'cash'
+        ? await buildCashSettlementLinksTx(tx, { fromDate: effectiveFromDate, toDate: req.toDate })
+        : undefined;
+    const filter = {
+      basis: req.basis,
+      fromDate: effectiveFromDate,
+      toDate: req.toDate,
+      businessUnitId: req.businessUnitId,
+      projectId: req.projectId,
+      cashSettlements,
+    };
+
+    tb = computeTrialBalance(entries, catalog, filter);
+    pnl = computeProfitAndLoss(entries, catalog, filter);
+  }
 
   if (variant === 'profit_and_loss') {
-    const pnl = computeProfitAndLoss(entries, catalog, filter);
     const rows = pnl.lines.map((r) => ({
       section: r.category === 'income' ? 'Income' : 'Expense',
       code: r.accountCode,
@@ -80,18 +102,16 @@ export async function runFinancialStatementsEngine(
   }
 
   if (variant === 'balance_sheet') {
-    const bsTb = computeTrialBalance(entries, catalog, filter);
-    const pnl = computeProfitAndLoss(entries, catalog, filter);
-    const bsRows = bsTb.rows
+    const bsRows = tb.rows
       .filter((r) => r.category === 'asset' || r.category === 'liability' || r.category === 'equity')
       .map((r) => {
         const bal = r.category === 'asset' ? r.netDebitMinor - r.netCreditMinor : r.netCreditMinor - r.netDebitMinor;
 
         return { group: r.category.toUpperCase(), code: r.accountCode, account: r.accountName, balance: minorToNumber(bal) };
       });
-    const assetsTotal = bsTb.rows.filter((r) => r.category === 'asset').reduce((a, r) => a + r.netDebitMinor - r.netCreditMinor, 0n);
+    const assetsTotal = tb.rows.filter((r) => r.category === 'asset').reduce((a, r) => a + r.netDebitMinor - r.netCreditMinor, 0n);
     const liabEqTotal =
-      bsTb.rows.filter((r) => r.category === 'liability' || r.category === 'equity').reduce((a, r) => a + r.netCreditMinor - r.netDebitMinor, 0n) +
+      tb.rows.filter((r) => r.category === 'liability' || r.category === 'equity').reduce((a, r) => a + r.netCreditMinor - r.netDebitMinor, 0n) +
       pnl.netProfitMinor;
 
     return {
@@ -115,7 +135,6 @@ export async function runFinancialStatementsEngine(
     };
   }
 
-  const tb = computeTrialBalance(entries, catalog, filter);
   const rows = tb.rows.map((r) => ({
     code: r.accountCode,
     account: r.accountName,
