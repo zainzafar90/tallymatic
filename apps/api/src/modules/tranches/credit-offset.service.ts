@@ -26,7 +26,7 @@ export async function offsetSalesCreditNote(
   return withTenantTx(db, params.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId: params.organizationId,
-      scope: `POST:/api/sales/credits/${params.creditId}/offset`,
+      scope: 'sales_credit_offset',
       idempotencyKey: params.idempotencyKey,
       requestPayload: {
         creditId: params.creditId,

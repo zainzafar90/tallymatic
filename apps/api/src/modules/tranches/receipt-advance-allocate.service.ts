@@ -34,7 +34,7 @@ export async function allocateReceiptAdvance(
   return withTenantTx(db, params.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId: params.organizationId,
-      scope: `POST:/api/sales/receipts/${params.receiptId}/allocate`,
+      scope: 'sales_receipt_allocate',
       idempotencyKey: params.idempotencyKey,
       requestPayload: {
         receiptId: params.receiptId,
