@@ -56,6 +56,7 @@ export interface TranchePlanInput {
   totalSettledMinor: MinorUnits;
   allocationMode: TrancheAllocationMode;
   explicitInvoiceId?: string;
+  holdAsAdvance?: boolean;
   invoiceAllocations?: Array<{ invoiceId: string; amountMajor: string | number }>;
   manualSplits?: Array<{
     businessUnitId: string;
@@ -150,6 +151,10 @@ export function buildTranchePlan(input: TranchePlanInput): {
     const totalApplied = plans.reduce((sum, p) => sum + p.allocation.appliedMinor, 0n);
 
     return { plans, unallocatedMinor: input.totalSettledMinor - totalApplied };
+  }
+
+  if (input.holdAsAdvance && !input.explicitInvoiceId) {
+    return { plans: [], unallocatedMinor: input.totalSettledMinor };
   }
 
   if (input.explicitInvoiceId) {

@@ -21,7 +21,7 @@ import type { VoidDocumentInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
+import { reverseLinkedJournalsTx, reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import {
   restoreAllocatedSlicesTx,
   restoreFifoConsumptionsTx,
@@ -182,6 +182,10 @@ export async function voidSalesReceipt(
 
         const rev = await reverseSubledgerJournalTx(tx, {
           organizationId: input.organizationId, journalEntryId: rcp.journalEntryId, reversalDate: voidDate, reason: input.reason, actorId: input.actorId,
+        });
+
+        await reverseLinkedJournalsTx(tx, {
+          organizationId: input.organizationId, sourceEntityType: 'sales_receipt_allocation', sourceEntityId: rcp.id, reversalDate: voidDate, reason: input.reason, actorId: input.actorId,
         });
 
         await restoreAllocatedSlicesTx(tx, allocs, sliceRows);

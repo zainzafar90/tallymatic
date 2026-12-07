@@ -156,7 +156,7 @@ export function buildTrancheJournalLines(params: BuildTrancheJournalParams): Jou
   if (sharedBankDebit > 0n) {
     lines.unshift({
       accountCode: params.bankCode,
-      description: `Tranche ${params.voucherNo}`,
+      description: `Customer Receipt ${params.voucherNo}`,
       debitBaseMinor: sharedBankDebit,
       creditBaseMinor: 0n,
       partyType: 'customer',

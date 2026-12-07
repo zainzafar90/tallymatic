@@ -18,6 +18,7 @@ export interface ApplyTrancheSlicesParams {
   paymentMode?: string;
   allocationMode: string;
   bankAccountId: string;
+  preserveBankAccount?: boolean;
   whtMinor: bigint;
   receiptId: string;
   voucherNo: string;
@@ -87,7 +88,8 @@ export async function applyPlannedSlicesTx(
       const unitWht = whtShares[allocCursor] ?? 0n;
       const unitCash = alloc.allocatedMinor - unitWht;
       const unit = params.unitById.get(alloc.businessUnitId);
-      const useDirectCashbox = (params.paymentMode ?? 'cash') === 'cash' && Boolean(unit?.defaultCashAccountId);
+      const useDirectCashbox =
+        !params.preserveBankAccount && (params.paymentMode ?? 'cash') === 'cash' && Boolean(unit?.defaultCashAccountId);
       const effectiveCashAccountId = useDirectCashbox && unit?.defaultCashAccountId
         ? unit.defaultCashAccountId
         : params.bankAccountId;
@@ -100,7 +102,9 @@ export async function applyPlannedSlicesTx(
         settlementId: params.receiptId,
         documentId: plan.invoice.id,
         businessUnitId: alloc.businessUnitId,
-        allocationMode: params.allocationMode,
+        allocationMode: params.preserveBankAccount
+          ? `${params.allocationMode}@${params.paymentDate}`
+          : params.allocationMode,
         allocatedAmountMinor: alloc.allocatedMinor,
         cashAmountMinor: unitCash,
         cashAccountId: effectiveCashAccountId,

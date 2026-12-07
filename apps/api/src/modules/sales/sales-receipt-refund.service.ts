@@ -1,8 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import {
   accounts,
   auditLogs,
   customers,
+  salesInvoices,
   salesReceipts,
   withTenantTx,
   type TallymaticDb,
@@ -126,9 +127,46 @@ export async function refundSalesReceipt(
           ],
         });
 
-        const nextUnalloc = rcp.unallocatedMinor > refundMinor ? rcp.unallocatedMinor - refundMinor : 0n;
+        const consumedFromRcp = rcp.unallocatedMinor > refundMinor ? refundMinor : rcp.unallocatedMinor;
+        const nextUnalloc = rcp.unallocatedMinor - consumedFromRcp;
 
         await tx.update(salesReceipts).set({ unallocatedMinor: nextUnalloc }).where(eq(salesReceipts.id, rcp.id));
+
+        let remainingRefund = refundMinor - consumedFromRcp;
+
+        if (remainingRefund > 0n) {
+          const openCredits = await tx
+            .select()
+            .from(salesInvoices)
+            .where(
+              and(
+                eq(salesInvoices.organizationId, input.organizationId),
+                eq(salesInvoices.customerId, rcp.customerId),
+                eq(salesInvoices.docType, 'SC'),
+                ne(salesInvoices.status, 'voided')
+              )
+            )
+            .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
+            .for('update');
+
+          for (const sc of openCredits) {
+            if (remainingRefund <= 0n) {
+              break;
+            }
+
+            const avail = sc.totalMinor > sc.creditedMinor ? sc.totalMinor - sc.creditedMinor : 0n;
+
+            if (avail <= 0n) {
+              continue;
+            }
+
+            const take = avail < remainingRefund ? avail : remainingRefund;
+
+            await tx.update(salesInvoices).set({ creditedMinor: sc.creditedMinor + take }).where(eq(salesInvoices.id, sc.id));
+            remainingRefund -= take;
+          }
+        }
+
         await tx.insert(auditLogs).values({
           organizationId: input.organizationId,
           actorId: input.actorId,

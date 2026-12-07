@@ -60,17 +60,26 @@ export async function restoreAllocatedSlicesTx(
   allocs: Array<{ documentId: string; businessUnitId: string; allocatedAmountMinor: bigint }>,
   sliceRows: Array<typeof invoiceUnitSlices.$inferSelect>
 ): Promise<void> {
-  for (const alloc of allocs) {
-    const sl = sliceRows.find((s) => s.documentId === alloc.documentId && s.businessUnitId === alloc.businessUnitId);
+  const bySliceKey = new Map<string, bigint>();
 
-    if (sl) {
-      const nextPaid = sl.paidAmountMinor > alloc.allocatedAmountMinor ? sl.paidAmountMinor - alloc.allocatedAmountMinor : 0n;
+  for (const alloc of allocs) {
+    const key = `${alloc.documentId}::${alloc.businessUnitId}`;
+
+    bySliceKey.set(key, (bySliceKey.get(key) ?? 0n) + alloc.allocatedAmountMinor);
+  }
+
+  for (const [key, totalRestored] of bySliceKey.entries()) {
+    const [docId, unitId] = key.split('::');
+    const sl = sliceRows.find((s) => s.documentId === docId && s.businessUnitId === unitId);
+
+    if (sl && totalRestored > 0n) {
+      const nextPaid = sl.paidAmountMinor > totalRestored ? sl.paidAmountMinor - totalRestored : 0n;
 
       await tx
         .update(invoiceUnitSlices)
         .set({
           paidAmountMinor: nextPaid,
-          remainingAmountMinor: sl.remainingAmountMinor + alloc.allocatedAmountMinor,
+          remainingAmountMinor: sl.remainingAmountMinor + totalRestored,
           updatedAt: new Date(),
         })
         .where(eq(invoiceUnitSlices.id, sl.id));

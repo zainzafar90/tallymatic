@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   assertEntryDateUnlocked,
   CASH_BASIS_VOUCHER_TYPES,
@@ -121,4 +121,41 @@ export async function reverseSubledgerJournalTx(
   }
 
   return { id: reversal.id, voucherNo };
+}
+
+export async function reverseLinkedJournalsTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    sourceEntityType: string;
+    sourceEntityId: string;
+    reversalDate: string;
+    reason: string;
+    actorId?: string;
+  }
+): Promise<number> {
+  const linked = await tx
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.organizationId, params.organizationId),
+        eq(journalEntries.sourceEntityType, params.sourceEntityType),
+        eq(journalEntries.sourceEntityId, params.sourceEntityId),
+        eq(journalEntries.status, 'posted')
+      )
+    )
+    .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt));
+
+  for (const row of linked) {
+    await reverseSubledgerJournalTx(tx, {
+      organizationId: params.organizationId,
+      journalEntryId: row.id,
+      reversalDate: params.reversalDate,
+      reason: params.reason,
+      actorId: params.actorId,
+    });
+  }
+
+  return linked.length;
 }

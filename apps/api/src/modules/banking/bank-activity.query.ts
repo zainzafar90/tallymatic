@@ -54,7 +54,7 @@ export async function getRecentBankActivity(db: TallymaticDb, organizationId: st
         })
         .from(journalLines)
         .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-        .where(and(inArray(journalLines.accountId, bankIds), eq(journalEntries.status, 'posted')))
+        .where(and(inArray(journalLines.accountId, bankIds), inArray(journalEntries.status, ['posted', 'reversed'])))
         .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
         .limit(50);
 
@@ -110,7 +110,7 @@ export async function getBankAccountLedger(
         })
         .from(journalLines)
         .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-        .where(and(eq(journalLines.accountId, acct.id), eq(journalEntries.status, 'posted')))
+        .where(and(eq(journalLines.accountId, acct.id), inArray(journalEntries.status, ['posted', 'reversed'])))
         .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt), asc(journalLines.lineNo));
 
       let openingMinor = 0n;
@@ -147,6 +147,10 @@ export async function getBankAccountLedger(
         });
       }
 
+      const maxVisible = 500;
+      const truncated = rows.length > maxVisible;
+      const visibleRows = truncated ? rows.slice(-maxVisible) : rows;
+
       return {
         account: {
           id: acct.id,
@@ -158,7 +162,8 @@ export async function getBankAccountLedger(
         },
         openingBalance: minorToNumber(openingMinor),
         closingBalance: minorToNumber(runningMinor),
-        rows,
+        truncated,
+        rows: visibleRows,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

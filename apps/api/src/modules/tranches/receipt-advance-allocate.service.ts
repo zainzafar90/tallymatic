@@ -1,9 +1,10 @@
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   businessUnits,
+  customers,
   invoiceUnitSlices,
+  receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
   withTenantTx,
@@ -15,7 +16,10 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import {
+  buildAdvanceAllocationJournalLines,
+  computeAdvanceRunWht,
+} from './advance-allocation-journal.helper.js';
 import { buildTranchePlan } from './tranche-plan.js';
 import { applyPlannedSlicesTx } from './tranche-slice-writer.js';
 
@@ -55,13 +59,33 @@ export async function allocateReceiptAdvance(
           throw new NotFoundError('Active receipt not found');
         }
 
+        if (params.allocationDate < receipt.receiptDate) {
+          throw new DomainError('Allocation date cannot precede original receipt date', 400, 'INVALID_ALLOCATION_DATE');
+        }
+
         if (receipt.unallocatedMinor <= 0n) {
           throw new DomainError('Receipt has no remaining unallocated advance balance', 400, 'NO_UNALLOCATED_BALANCE');
         }
 
+        await tx
+          .select({ id: customers.id })
+          .from(customers)
+          .where(and(eq(customers.id, receipt.customerId), eq(customers.organizationId, params.organizationId)))
+          .for('update');
+
         const requestedIds = params.invoiceAllocations?.map((item) => item.invoiceId) ?? [];
-        const [unitRows, targetInvoices] = await Promise.all([
+        const [unitRows, priorAllocs, targetInvoices] = await Promise.all([
           tx.select().from(businessUnits).where(eq(businessUnits.organizationId, params.organizationId)),
+          tx
+            .select({ allocated: receiptUnitAllocations.allocatedAmountMinor, cash: receiptUnitAllocations.cashAmountMinor })
+            .from(receiptUnitAllocations)
+            .where(
+              and(
+                eq(receiptUnitAllocations.organizationId, params.organizationId),
+                eq(receiptUnitAllocations.settlementType, 'SR'),
+                eq(receiptUnitAllocations.settlementId, receipt.id)
+              )
+            ),
           tx
             .select()
             .from(salesInvoices)
@@ -113,33 +137,23 @@ export async function allocateReceiptAdvance(
           throw new DomainError('Nothing allocated from receipt advance', 400, 'ZERO_ALLOCATION');
         }
 
-        const glLines: JournalLineInput[] = [
-          {
-            accountCode: NOMINAL_CODES.DEBTORS,
-            description: `Reclassify advance ${receipt.voucherNo}`,
-            debitBaseMinor: appliedMinor,
-            creditBaseMinor: 0n,
-            partyType: 'customer',
-            partyId: receipt.customerId,
-          },
-        ];
-
-        for (const plan of plans) {
-          for (const alloc of plan.allocation.allocations) {
-            if (alloc.allocatedMinor > 0n) {
-              glLines.push({
-                accountCode: NOMINAL_CODES.DEBTORS,
-                description: `Apply ${receipt.voucherNo} to ${plan.invoice.invoiceNumber}`,
-                debitBaseMinor: 0n,
-                creditBaseMinor: alloc.allocatedMinor,
-                businessUnitId: alloc.businessUnitId,
-                partyType: 'customer',
-                partyId: receipt.customerId,
-              });
-            }
-          }
-        }
-
+        const priorAllocatedMinor = priorAllocs.reduce((sum, a) => sum + a.allocated, 0n);
+        const priorCashMinor = priorAllocs.reduce((sum, a) => sum + (a.cash ?? a.allocated), 0n);
+        const thisRunWhtMinor = computeAdvanceRunWht({
+          receiptWhtMinor: receipt.whtAmountMinor,
+          priorAllocatedMinor,
+          priorCashMinor,
+          appliedMinor,
+          remainingUnallocatedMinor: unallocatedMinor,
+        });
+        const glLines = buildAdvanceAllocationJournalLines({
+          voucherNo: receipt.voucherNo,
+          allocationDate: params.allocationDate,
+          customerId: receipt.customerId,
+          appliedMinor,
+          whtMinor: thisRunWhtMinor,
+          plans,
+        });
         const branchId = receipt.branchId ?? defaults.branchId;
         const jvNo = await nextDocumentNumberTx(tx, params.organizationId, branchId, 'JN', params.allocationDate);
         const journal = await postJournalInTx(tx, {
@@ -162,7 +176,8 @@ export async function allocateReceiptAdvance(
           paymentMode: receipt.paymentMode,
           allocationMode: params.allocationMode,
           bankAccountId: receipt.bankAccountId,
-          whtMinor: 0n,
+          preserveBankAccount: true,
+          whtMinor: thisRunWhtMinor,
           receiptId: receipt.id,
           voucherNo: receipt.voucherNo,
           journalId: journal.id,

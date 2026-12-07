@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { allocateTranche, transitionInvoiceSettlement } from '@tallymatic/accounting-core';
 import {
   auditLogs,
+  customers,
   invoiceUnitSlices,
   salesInvoices,
   withTenantTx,
@@ -10,6 +11,17 @@ import {
 import { minorToNumber, toMinor } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { postJournalInTx } from '../ledger/journal-writer.js';
+import {
+  resolveAuthoritativeNonReceiptCreditTx,
+  resolveEffectiveCreditConsumedTx,
+} from './credit-offset-credit.helper.js';
+import {
+  buildCreditOffsetJournalLinesTx,
+  persistCreditOffsetLinksTx,
+} from './credit-offset-gl.helper.js';
 
 export async function offsetSalesCreditNote(
   db: TallymaticDb,
@@ -36,6 +48,7 @@ export async function offsetSalesCreditNote(
       },
       statusCode: 201,
       execute: async () => {
+        const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
         const [creditDoc] = await tx
           .select()
           .from(salesInvoices)
@@ -46,10 +59,25 @@ export async function offsetSalesCreditNote(
           throw new NotFoundError('Active sales credit note not found');
         }
 
-        const remainingCredit = creditDoc.totalMinor - creditDoc.creditedMinor;
+        if (params.offsetDate < creditDoc.invoiceDate) {
+          throw new DomainError('Offset date cannot precede credit note date', 400, 'INVALID_OFFSET_DATE');
+        }
+
+        await tx
+          .select({ id: customers.id })
+          .from(customers)
+          .where(and(eq(customers.id, creditDoc.customerId), eq(customers.organizationId, params.organizationId)))
+          .for('update');
+
+        const [effectiveConsumed, ledgerAvailable] = await Promise.all([
+          resolveEffectiveCreditConsumedTx(tx, params.organizationId, creditDoc),
+          resolveAuthoritativeNonReceiptCreditTx(tx, params.organizationId, creditDoc.customerId),
+        ]);
+        const docRemaining = creditDoc.totalMinor > effectiveConsumed ? creditDoc.totalMinor - effectiveConsumed : 0n;
+        const remainingCredit = docRemaining < ledgerAvailable ? docRemaining : ledgerAvailable;
 
         if (remainingCredit <= 0n) {
-          throw new DomainError('Credit note is already fully applied', 400, 'NO_REMAINING_CREDIT');
+          throw new DomainError('Credit note is already fully applied or refunded', 400, 'NO_REMAINING_CREDIT');
         }
 
         const [target] = await tx
@@ -94,6 +122,28 @@ export async function offsetSalesCreditNote(
           applyMinor,
           'pro_rata'
         );
+        const { glLines, crossClearings } = await buildCreditOffsetJournalLinesTx(tx, {
+          organizationId: params.organizationId,
+          creditDoc,
+          targetInvoiceNumber: target.invoiceNumber,
+          appliedMinor: alloc.appliedMinor,
+          targetAllocations: alloc.allocations,
+        });
+        const branchId = creditDoc.branchId ?? defaults.branchId;
+        const jvNo = await nextDocumentNumberTx(tx, params.organizationId, branchId, 'JN', params.offsetDate);
+        const journal = await postJournalInTx(tx, {
+          organizationId: params.organizationId,
+          branchId,
+          actorId: params.actorId,
+          voucherType: 'JN',
+          voucherNo: jvNo,
+          entryDate: params.offsetDate,
+          reference: creditDoc.invoiceNumber,
+          memo: `Offset credit ${creditDoc.invoiceNumber} against ${target.invoiceNumber}`,
+          sourceEntityType: 'sales_credit_offset',
+          sourceEntityId: creditDoc.id,
+          lines: glLines,
+        });
 
         for (const upd of alloc.updatedSlices) {
           const sl = slices.find((s) => s.businessUnitId === upd.businessUnitId);
@@ -112,6 +162,18 @@ export async function offsetSalesCreditNote(
           }
         }
 
+        await persistCreditOffsetLinksTx(tx, {
+          organizationId: params.organizationId,
+          offsetDate: params.offsetDate,
+          creditId: creditDoc.id,
+          creditNumber: creditDoc.invoiceNumber,
+          targetInvoiceId: target.id,
+          targetInvoiceNumber: target.invoiceNumber,
+          journalId: journal.id,
+          targetAllocations: alloc.allocations,
+          crossClearings,
+        });
+
         const nextBalance = target.balanceDueMinor - alloc.appliedMinor;
         const nextCredited = target.creditedMinor + alloc.appliedMinor;
         const nextStatus = transitionInvoiceSettlement(target.status, {
@@ -126,7 +188,7 @@ export async function offsetSalesCreditNote(
           .where(eq(salesInvoices.id, target.id));
         await tx
           .update(salesInvoices)
-          .set({ creditedMinor: creditDoc.creditedMinor + alloc.appliedMinor })
+          .set({ creditedMinor: effectiveConsumed + alloc.appliedMinor })
           .where(eq(salesInvoices.id, creditDoc.id));
         await tx.insert(auditLogs).values({
           organizationId: params.organizationId,
@@ -137,6 +199,7 @@ export async function offsetSalesCreditNote(
           diffJson: {
             creditNumber: creditDoc.invoiceNumber,
             targetInvoice: target.invoiceNumber,
+            journalNo: jvNo,
             appliedMinor: alloc.appliedMinor.toString(),
           },
         });
@@ -144,6 +207,7 @@ export async function offsetSalesCreditNote(
         return {
           creditId: creditDoc.id,
           targetInvoiceId: target.id,
+          journalNo: jvNo,
           appliedAmount: minorToNumber(alloc.appliedMinor),
           invoiceBalanceDue: minorToNumber(nextBalance),
           remainingCredit: minorToNumber(remainingCredit - alloc.appliedMinor),

@@ -112,6 +112,7 @@ export const recordTranchePaymentSchema = z.object({
     .optional(),
   reference: z.string().max(120).optional(),
   notes: z.string().max(500).optional(),
+  holdAsAdvance: z.boolean().optional(),
 });
 
 export const allocateReceiptAdvanceSchema = z.object({

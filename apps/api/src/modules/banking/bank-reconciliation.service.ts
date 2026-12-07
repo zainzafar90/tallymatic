@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import {
   accounts,
   auditLogs,
@@ -51,7 +51,7 @@ export async function getBankReconciliationWorkspace(
         })
           .from(journalLines)
           .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-          .where(and(eq(journalLines.accountId, params.bankAccountId), eq(journalEntries.status, 'posted'), lte(journalEntries.entryDate, cutoff)))
+          .where(and(eq(journalLines.accountId, params.bankAccountId), inArray(journalEntries.status, ['posted', 'reversed']), lte(journalEntries.entryDate, cutoff)))
           .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt)),
       ]);
 
@@ -119,23 +119,39 @@ export async function saveBankReconciliation(
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
-        const [[acct], priorRecs, postedLines] = await Promise.all([
-          tx.select().from(accounts)
-            .where(and(eq(accounts.id, payload.bankAccountId), eq(accounts.organizationId, organizationId))).limit(1),
+        /* Lock bank account row to serialize concurrent reconciliations */
+        const [acct] = await tx
+          .select()
+          .from(accounts)
+          .where(and(eq(accounts.id, payload.bankAccountId), eq(accounts.organizationId, organizationId)))
+          .for('update');
+
+        if (!acct || !acct.isBankOrCash) {
+          throw new NotFoundError('Bank or cash account not found');
+        }
+
+        const [priorRecs, postedLines] = await Promise.all([
           tx.select().from(bankReconciliations)
-            .where(and(eq(bankReconciliations.bankAccountId, payload.bankAccountId), eq(bankReconciliations.organizationId, organizationId))),
+            .where(and(eq(bankReconciliations.bankAccountId, payload.bankAccountId), eq(bankReconciliations.organizationId, organizationId)))
+            .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt)),
           tx.select({ id: journalLines.id, debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor })
             .from(journalLines)
             .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
             .where(and(
               eq(journalLines.accountId, payload.bankAccountId),
-              eq(journalEntries.status, 'posted'),
+              inArray(journalEntries.status, ['posted', 'reversed']),
               lte(journalEntries.entryDate, payload.statementDate)
             )),
         ]);
 
-        if (!acct || !acct.isBankOrCash) {
-          throw new NotFoundError('Bank or cash account not found');
+        const latestPriorDate = priorRecs[0]?.statementDate;
+
+        if (latestPriorDate && payload.statementDate < latestPriorDate) {
+          throw new DomainError(
+            `Statement date cannot precede the latest saved reconciliation (${latestPriorDate})`,
+            400,
+            'RECONCILE_DATE_BACKDATED'
+          );
         }
 
         const alreadyCleared = new Set(priorRecs.flatMap((r) => r.reconciledLineIds ?? []));

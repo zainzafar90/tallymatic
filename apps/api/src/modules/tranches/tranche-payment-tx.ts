@@ -110,7 +110,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
     invoiceSlicesMap.set(slice.documentId, list);
   }
 
-  const { plans, unallocatedMinor } = targetInvoices.length > 0 || requestedIds.length > 0
+  const { plans, unallocatedMinor } = !input.holdAsAdvance && (targetInvoices.length > 0 || requestedIds.length > 0)
     ? buildTranchePlan({
         targetInvoices,
         invoiceSlicesMap,
@@ -118,6 +118,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
         totalSettledMinor,
         allocationMode: input.allocationMode,
         explicitInvoiceId: input.invoiceId,
+        holdAsAdvance: input.holdAsAdvance,
         invoiceAllocations: input.invoiceAllocations,
         manualSplits: input.manualSplits,
       })
@@ -142,7 +143,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
     voucherNo,
     entryDate: input.paymentDate,
     reference: input.reference ?? voucherNo,
-    memo: `Tranche ${voucherNo} (${input.allocationMode})`,
+    memo: `Customer Receipt ${voucherNo}`,
     accountIdMap,
     lines: buildTrancheJournalLines({
       voucherNo,
