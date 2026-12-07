@@ -83,7 +83,7 @@ export async function createSalesCreditNote(
           organizationId, branchId, docType: 'SC', invoiceNumber: scNumber, customerId: invoice.customerId,
           invoiceDate: payload.creditDate, dueDate: payload.creditDate, subtotalMinor: built.totalSubMinor,
           taxMinor: built.totalTaxMinor, totalMinor: built.totalCreditMinor, paidMinor: built.totalCreditMinor,
-          balanceDueMinor: 0n, status: 'paid', reference: invoice.invoiceNumber, notes: payload.notes ?? null,
+          creditedMinor: appliedToInvoice, balanceDueMinor: 0n, status: 'paid', reference: invoice.invoiceNumber, notes: payload.notes ?? null,
         }).returning();
 
         if (!scDoc) {

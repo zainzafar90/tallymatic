@@ -59,6 +59,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
 
   const unitRows = await tx.select().from(businessUnits);
   const unitById = new Map(unitRows.map((unit) => [unit.id, unit]));
+  const requestedIds = input.invoiceAllocations?.map((item) => item.invoiceId) ?? [];
   const targetInvoices = input.invoiceId
     ? await tx
         .select()
@@ -80,7 +81,8 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
             eq(salesInvoices.customerId, input.customerId),
             eq(salesInvoices.docType, 'SI'),
             inArray(salesInvoices.status, ['approved', 'partially_paid']),
-            gt(salesInvoices.balanceDueMinor, 0n)
+            gt(salesInvoices.balanceDueMinor, 0n),
+            requestedIds.length > 0 ? inArray(salesInvoices.id, requestedIds) : undefined
           )
         )
         .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
@@ -108,7 +110,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
     invoiceSlicesMap.set(slice.documentId, list);
   }
 
-  const { plans, unallocatedMinor } = targetInvoices.length > 0
+  const { plans, unallocatedMinor } = targetInvoices.length > 0 || requestedIds.length > 0
     ? buildTranchePlan({
         targetInvoices,
         invoiceSlicesMap,
@@ -116,6 +118,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
         totalSettledMinor,
         allocationMode: input.allocationMode,
         explicitInvoiceId: input.invoiceId,
+        invoiceAllocations: input.invoiceAllocations,
         manualSplits: input.manualSplits,
       })
     : { plans: [], unallocatedMinor: totalSettledMinor };

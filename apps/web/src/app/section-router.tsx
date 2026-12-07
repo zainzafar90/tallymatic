@@ -67,9 +67,10 @@ export function SectionRouter({
       )}
       {activeSection === 'new-invoice' && (
         <NewSalesInvoicePage
-          key={`${navParams.customerId ?? ''}-${navSeq}`}
+          key={`${navParams.customerId ?? ''}-${navParams.invoiceId ?? ''}-${navSeq}`}
           onNavigate={onNavigate}
           initialCustomerId={navParams.customerId}
+          initialCopyInvoiceId={navParams.invoiceId}
         />
       )}
       {activeSection === 'record-receipt' && (

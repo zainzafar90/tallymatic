@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
-import { postTranchePayment, type RecordTranchePayload } from '../khata/khata.api';
+import {
+  postAllocateReceiptAdvance,
+  postOffsetSalesCredit,
+  postTranchePayment,
+  type RecordTranchePayload,
+} from '../khata/khata.api';
 import { fetchCustomerStatement, fetchSalesReceipts } from './sales-activity.api';
 import {
   createBatchSalesInvoices,
@@ -73,6 +78,33 @@ export function useBatchInvoicesMutation() {
     mutationFn: (payload: Parameters<typeof createBatchSalesInvoices>[0]) => createBatchSalesInvoices(payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
+      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
+      invalidateLedgerQueries(qc);
+    },
+  });
+}
+
+export function useAllocateReceiptAdvanceMutation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (vars: { receiptId: string; payload: Parameters<typeof postAllocateReceiptAdvance>[1] }) =>
+      postAllocateReceiptAdvance(vars.receiptId, vars.payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
+      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
+      invalidateLedgerQueries(qc);
+    },
+  });
+}
+
+export function useOffsetSalesCreditMutation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (vars: { creditId: string; payload: Parameters<typeof postOffsetSalesCredit>[1] }) =>
+      postOffsetSalesCredit(vars.creditId, vars.payload),
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['customer-statement'] });
       invalidateLedgerQueries(qc);
     },

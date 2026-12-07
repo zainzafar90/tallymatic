@@ -15,6 +15,7 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
         branchId: input.branchId ?? null,
         customerId: input.customerId,
         invoiceId: input.invoiceId ?? null,
+        invoiceAllocations: input.invoiceAllocations ?? null,
         paymentDate: input.paymentDate,
         amountMajor: input.amountMajor ?? null,
         amountMinor: input.amountMinor ?? null,

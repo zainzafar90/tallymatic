@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { ChevronDown, FilePlus2, Receipt, Search } from 'lucide-react';
+import { ChevronDown, FilePlus2, Layers, Receipt, Search } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
-import type { AppSection, NavigateFn, NavParams } from '../../app/nav-items';
+import type { NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
@@ -14,7 +14,9 @@ import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { useSmartSettings } from '../settings/smart-settings.queries';
+import { BatchInvoiceDrawer } from './batch-invoice-drawer';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
+import { CreditOffsetDrawer, type CreditOffsetTarget } from './receipt-allocate-drawer';
 import { SalesCreditDrawer } from './sales-credit-drawer';
 import { SalesInvoiceRowActions } from './sales-invoice-row-actions';
 import { useSalesRegister } from './sales-register.queries';
@@ -22,11 +24,6 @@ import { useSalesRegister } from './sales-register.queries';
 export interface SalesInvoicesPageProps {
   onNavigate: NavigateFn;
 }
-
-const CREATE_ITEMS: Array<{ label: string; section: AppSection; params?: NavParams }> = [
-  { label: 'New Sales Invoice (SI)', section: 'new-invoice' },
-  { label: 'Quotation / Sales Order', section: 'sales-pipeline', params: { action: 'new' } },
-];
 
 export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
   const { t } = useLocale();
@@ -37,6 +34,8 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
   const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind } | null>(null);
   const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
+  const [offsetTarget, setOffsetTarget] = useState<CreditOffsetTarget | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
   const defaultTpl = (smartQuery.data?.preferences.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
@@ -68,16 +67,12 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
 
   if (regQuery.isError && !regQuery.data) {
     return (
-      <QueryErrorState
-        title="Failed to load sales invoices"
-        error={regQuery.error}
-        onRetry={() => void regQuery.refetch()}
-      />
+      <QueryErrorState title="Failed to load sales invoices" error={regQuery.error} onRetry={() => void regQuery.refetch()} />
     );
   }
 
   if (regQuery.isPending && !regQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading sales register...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading sales invoices...</div>;
   }
 
   const totalOpen = filtered.reduce((acc, r) => {
@@ -86,13 +81,20 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
     return acc + (r.docType === 'SI' && isPostedOpen ? r.balanceDue : 0);
   }, 0);
 
+  const customerOpenForOffset = offsetTarget
+    ? rows.filter((r) => r.docType === 'SI' && r.customerId === offsetTarget.customerId && r.status !== 'voided' && r.balanceDue > 0)
+    : [];
+
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Sales Invoices & Credits"
-        subtitle={`${filtered.length} document(s) · Open Receivables: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
+        title="Sales Invoices & Credit Notes"
+        subtitle={`${filtered.length} document(s) · Unpaid Balance: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="xs" variant="outline" onClick={() => setBatchOpen(true)}>
+              <Layers className="size-3.5" /> Batch Invoices
+            </Button>
             <Button size="xs" variant="outline" onClick={() => onNavigate('record-receipt')}>
               <Receipt className="size-3.5" /> Record Receipt
             </Button>
@@ -106,17 +108,21 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
                 anchor={{ to: 'bottom end', gap: 6, padding: 12 }}
                 className="z-[60] w-52 rounded-xl border border-zinc-950/10 bg-white/95 p-1.5 shadow-xl ring-1 ring-zinc-950/5 backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10"
               >
-                {CREATE_ITEMS.map((item) => (
-                  <MenuItem key={item.label}>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(item.section, item.params)}
-                      className="block w-full cursor-pointer rounded-lg px-3 py-2 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10"
-                    >
-                      {item.label}
-                    </button>
-                  </MenuItem>
-                ))}
+                <MenuItem>
+                  <button type="button" onClick={() => onNavigate('new-invoice')} className="block w-full cursor-pointer rounded-lg px-3 py-2 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10">
+                    New Sales Invoice
+                  </button>
+                </MenuItem>
+                <MenuItem>
+                  <button type="button" onClick={() => setBatchOpen(true)} className="block w-full cursor-pointer rounded-lg px-3 py-2 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10">
+                    Batch Sales Invoices
+                  </button>
+                </MenuItem>
+                <MenuItem>
+                  <button type="button" onClick={() => onNavigate('sales-pipeline', { action: 'new' })} className="block w-full cursor-pointer rounded-lg px-3 py-2 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10">
+                    Quotation / Sales Order
+                  </button>
+                </MenuItem>
               </MenuItems>
             </Menu>
           </div>
@@ -128,7 +134,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
           <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search invoice # or customer..." hasLeadingIcon />
         </div>
-        {([['all', 'All Docs'], ['SI', 'Invoices'], ['SC', 'Credits']] as const).map(([id, label]) => (
+        {([['all', 'All'], ['SI', 'Invoices'], ['SC', 'Credit Notes']] as const).map(([id, label]) => (
           <Button key={id} size="xs" variant={typeFilter === id ? 'dark' : 'outline'} onClick={() => setTypeFilter(id)}>
             {label}
           </Button>
@@ -144,7 +150,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
         <table className="w-full text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="px-4 py-3 text-start">Date / Doc #</th>
+              <th className="px-4 py-3 text-start">Date / Number</th>
               <th className="px-4 py-3 text-start">Customer</th>
               <th className="px-4 py-3 text-start">Divisions</th>
               <th className="px-4 py-3 text-end">Total</th>
@@ -155,17 +161,15 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {filtered.map((inv) => {
-              let displayStatus = inv.status;
-
-              if (inv.status !== 'voided' && inv.balanceDue <= 0) {
-                displayStatus = 'settled';
-              }
+              const displayStatus = inv.status !== 'voided' && inv.balanceDue <= 0 ? 'settled' : inv.status;
 
               return (
                 <tr key={inv.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${inv.status === 'voided' ? 'opacity-55' : ''}`}>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
-                      <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'} className="px-1.5 py-0 text-[10px]">{inv.docType}</Badge>
+                      <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'} className="px-1.5 py-0 text-[10px]">
+                        {inv.docType === 'SC' ? 'Credit Note' : 'Invoice'}
+                      </Badge>
                       <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{inv.invoiceNumber}</span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-zinc-500">
@@ -174,21 +178,26 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
                   </td>
                   <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</td>
                   <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.divisions.join(', ') || 'General'}</td>
-                  <td className="px-4 py-3 text-end">
-                    <Money amount={inv.total} prefix={t.currencyPrefix} className="text-zinc-950 dark:text-white" />
-                  </td>
-                  <td className="px-4 py-3 text-end">
-                    <Money amount={inv.balanceDue} prefix={t.currencyPrefix} mode="signed" />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={displayStatus} />
-                  </td>
+                  <td className="px-4 py-3 text-end"><Money amount={inv.total} prefix={t.currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
+                  <td className="px-4 py-3 text-end"><Money amount={inv.balanceDue} prefix={t.currencyPrefix} mode="signed" /></td>
+                  <td className="px-4 py-3"><StatusBadge status={displayStatus} /></td>
                   <SalesInvoiceRowActions
                     invoice={inv}
                     defaultTpl={defaultTpl}
                     onPrint={(tpl) => setPrintState({ id: inv.id, template: tpl })}
                     onRecordReceipt={() => onNavigate('record-receipt', { customerId: inv.customerId, invoiceId: inv.id })}
+                    onDuplicate={() => onNavigate('new-invoice', { invoiceId: inv.id })}
                     onIssueCredit={() => setCreditInvoiceId(inv.id)}
+                    onOffsetCredit={() =>
+                      setOffsetTarget({
+                        creditId: inv.id,
+                        creditNumber: inv.invoiceNumber,
+                        customerId: inv.customerId,
+                        customerName: inv.customerName,
+                        availableCredit: Math.max(0, inv.total - inv.credited),
+                        defaultDate: inv.invoiceDate,
+                      })
+                    }
                     onVoid={setVoidTarget}
                   />
                 </tr>
@@ -199,12 +208,9 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
       </div>
 
       <InvoicePrintModal invoiceId={printState?.id ?? null} initialTemplate={printState?.template ?? defaultTpl} onClose={() => setPrintState(null)} />
-      <SalesCreditDrawer
-        key={creditInvoiceId ?? 'sc-drawer'}
-        invoiceId={creditInvoiceId}
-        onClose={() => setCreditInvoiceId(null)}
-        onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })}
-      />
+      <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => setCreditInvoiceId(null)} onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })} />
+      {regQuery.data && <BatchInvoiceDrawer isOpen={batchOpen} data={regQuery.data} onClose={() => setBatchOpen(false)} />}
+      <CreditOffsetDrawer key={offsetTarget?.creditId ?? 'co-drawer'} target={offsetTarget} openInvoices={customerOpenForOffset} currencyPrefix={t.currencyPrefix} onClose={() => setOffsetTarget(null)} />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void-si'} target={voidTarget} onClose={() => setVoidTarget(null)} />
     </div>
   );

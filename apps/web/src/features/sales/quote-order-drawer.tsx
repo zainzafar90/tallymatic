@@ -1,8 +1,20 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { formatCurrency } from '../../app/format-currency';
+import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { SalesPipelineOverview } from './sales.api';
+
+interface QuoteDraftLine {
+  key: string;
+  productId: string;
+  qty: string;
+  unitPrice: string;
+  itemDiscountPct: string;
+  taxPct: string;
+}
 
 export interface QuoteOrderDrawerProps {
   data: SalesPipelineOverview;
@@ -12,108 +24,167 @@ export interface QuoteOrderDrawerProps {
 }
 
 export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: QuoteOrderDrawerProps) {
+  const { t } = useLocale();
+  const firstProd = data.products[0];
   const [docType, setDocType] = useState<'SQ' | 'SO'>('SQ');
   const [customerId, setCustomerId] = useState(data.customers[0]?.id ?? '');
-  const [productId, setProductId] = useState(data.products[0]?.id ?? '');
-  const [qty, setQty] = useState('2');
-  const [itemDiscountPct, setItemDiscountPct] = useState('7');
-  const [taxPct, setTaxPct] = useState('18');
   const [docDate, setDocDate] = useState(defaultDate);
+  const [dueDate, setDueDate] = useState(defaultDate);
   const [notes, setNotes] = useState('');
+  const [lines, setLines] = useState<QuoteDraftLine[]>([
+    {
+      key: 'ql-1',
+      productId: firstProd?.id ?? '',
+      qty: '1',
+      unitPrice: firstProd ? String(firstProd.salePrice) : '',
+      itemDiscountPct: '0',
+      taxPct: '0',
+    },
+  ]);
 
   const selectedCust = data.customers.find((c) => c.id === customerId);
-  const selectedProd = data.products.find((p) => p.id === productId);
+  const prodById = new Map(data.products.map((p) => [p.id, p]));
 
-  function handleSave(e: React.FormEvent) {
+  const estimatedTotal = lines.reduce((sum, line) => {
+    const prod = prodById.get(line.productId);
+    const rate = line.unitPrice.trim() ? Number(line.unitPrice) : (prod?.salePrice ?? 0);
+    const gross = (Number(line.qty) || 0) * rate;
+    const discPct = selectedCust && selectedCust.discountPct > 0 ? selectedCust.discountPct : Number(line.itemDiscountPct || 0);
+    const net = gross * (1 - discPct / 100);
+
+    return sum + Math.max(0, net + net * (Number(line.taxPct || 0) / 100));
+  }, 0);
+
+  function addLine() {
+    setLines((prev) => [
+      ...prev,
+      {
+        key: `ql-${Date.now()}-${prev.length}`,
+        productId: firstProd?.id ?? '',
+        qty: '1',
+        unitPrice: firstProd ? String(firstProd.salePrice) : '',
+        itemDiscountPct: '0',
+        taxPct: '0',
+      },
+    ]);
+  }
+
+  function updateLine(idx: number, patch: Partial<QuoteDraftLine>) {
+    setLines((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  }
+
+  function handleSave(e: FormEvent) {
     e.preventDefault();
+    const valid = lines.filter((l) => l.productId && Number(l.qty) > 0);
+
+    if (valid.length === 0) {
+      return;
+    }
+
     onSubmit({
       docType,
       customerId,
       docDate,
-      dueDate: docDate,
+      dueDate: dueDate || docDate,
       notes: notes || undefined,
-      lines: [
-        {
-          productId,
-          qty: Number(qty),
-          unitPriceMajor: selectedProd ? selectedProd.salePrice : undefined,
-          itemDiscountPct: Number(itemDiscountPct || 0),
-          taxPct: Number(taxPct || 0),
-        },
-      ],
+      lines: valid.map((line) => {
+        const prod = prodById.get(line.productId);
+        const unitPriceMajor = line.unitPrice.trim() ? Number(line.unitPrice) : prod?.salePrice;
+
+        return {
+          productId: line.productId,
+          qty: Number(line.qty),
+          unitPriceMajor,
+          itemDiscountPct: Number(line.itemDiscountPct || 0),
+          taxPct: Number(line.taxPct || 0),
+        };
+      }),
     });
   }
 
+  const idleSubmitLabel = docType === 'SO' ? 'Save Sales Order' : 'Save Quotation';
+
   return (
     <form onSubmit={handleSave} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Document Type</label>
-          <Select
-            value={docType}
-            onChange={(val) => setDocType(val === 'SO' ? 'SO' : 'SQ')}
-            options={[
-              { value: 'SQ', label: 'Sales Quotation (SQ)' },
-              { value: 'SO', label: 'Sales Order (SO)' },
-            ]}
-          />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Date</label>
-          <Input type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} required className="mt-1" />
-        </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Select
+          label="Document Type"
+          value={docType}
+          onChange={(val) => setDocType(val === 'SO' ? 'SO' : 'SQ')}
+          options={[
+            { value: 'SQ', label: 'Sales Quotation' },
+            { value: 'SO', label: 'Sales Order' },
+          ]}
+        />
+        <Input type="date" label="Document Date" value={docDate} onChange={(e) => setDocDate(e.target.value)} required />
+        <Input type="date" label="Valid / Delivery Date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       </div>
 
       <div>
-        <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Customer</label>
         <Select
+          label="Customer"
           value={customerId}
           onChange={setCustomerId}
           options={data.customers.map((c) => ({
             value: c.id,
-            label: `${c.name}${c.discountPct > 0 ? ` (${c.discountPct}% cust disc)` : ''}`,
+            label: `${c.name}${c.discountPct > 0 ? ` (${c.discountPct}% discount)` : ''}`,
           }))}
         />
         {selectedCust && selectedCust.discountPct > 0 && (
           <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-            Customer discount ({selectedCust.discountPct}%) automatically overrides item discount; GST applies after discount.
+            Customer discount ({selectedCust.discountPct}%) applies automatically before tax.
           </p>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Product</label>
-          <Select
-            value={productId}
-            onChange={setProductId}
-            options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
-          />
+      <div className="space-y-2.5 rounded-xl border border-zinc-950/10 bg-zinc-50/70 p-3 dark:border-white/10 dark:bg-white/[3%]">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-zinc-900 dark:text-white">Line Items ({lines.length})</span>
+          <Button type="button" size="xs" variant="outline" onClick={addLine}>
+            <Plus className="size-3.5" /> Add Line
+          </Button>
         </div>
-        <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Quantity</label>
-          <Input type="number" step="0.01" min="0.01" value={qty} onChange={(e) => setQty(e.target.value)} required className="mt-1" />
+
+        {lines.map((line, idx) => (
+          <div key={line.key} className="space-y-2 rounded-lg border border-zinc-950/10 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Select
+                  label={idx === 0 ? 'Product' : undefined}
+                  value={line.productId}
+                  onChange={(pid) => {
+                    const p = prodById.get(pid);
+
+                    updateLine(idx, { productId: pid, unitPrice: p ? String(p.salePrice) : '' });
+                  }}
+                  options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
+                />
+              </div>
+              {lines.length > 1 && (
+                <Button type="button" size="xs" variant="ghost" aria-label="Remove line" onClick={() => setLines((p) => p.filter((_, i) => i !== idx))}>
+                  <Trash2 className="size-3.5 text-rose-500" />
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <Input label="Qty" type="number" step="0.01" min="0.01" value={line.qty} onChange={(e) => updateLine(idx, { qty: e.target.value })} isMono required />
+              <Input label="Rate" type="number" step="0.01" min="0" value={line.unitPrice} onChange={(e) => updateLine(idx, { unitPrice: e.target.value })} isMono />
+              <Input label="Disc %" type="number" step="0.1" min="0" max="100" value={line.itemDiscountPct} onChange={(e) => updateLine(idx, { itemDiscountPct: e.target.value })} isMono />
+              <Input label="Tax %" type="number" step="0.1" min="0" max="100" value={line.taxPct} onChange={(e) => updateLine(idx, { taxPct: e.target.value })} isMono />
+            </div>
+          </div>
+        ))}
+
+        <div className="flex items-center justify-between pt-1 text-xs font-semibold text-zinc-900 dark:text-white">
+          <span>Estimated Total</span>
+          <span className="font-mono-num">{formatCurrency(estimatedTotal, t.currencyPrefix)}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Item Discount %</label>
-          <Input type="number" step="0.1" min="0" max="100" value={itemDiscountPct} onChange={(e) => setItemDiscountPct(e.target.value)} className="mt-1" />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">GST / Tax %</label>
-          <Input type="number" step="0.1" min="0" max="100" value={taxPct} onChange={(e) => setTaxPct(e.target.value)} className="mt-1" />
-        </div>
-      </div>
-
-      <div>
-        <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Notes</label>
-        <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional delivery terms or reference" className="mt-1" />
-      </div>
+      <Input label="Notes / Terms" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional delivery terms or reference" />
 
       <Button type="submit" variant="primary" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? 'Saving...' : `Save ${docType}`}
+        {isSubmitting ? 'Saving...' : idleSubmitLabel}
       </Button>
     </form>
   );

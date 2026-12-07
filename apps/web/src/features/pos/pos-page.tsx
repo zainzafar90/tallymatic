@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
+import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
@@ -22,8 +23,11 @@ export interface PosPageProps {
 export function PosPage({ data }: PosPageProps) {
   const { t } = useLocale();
   const qc = useQueryClient();
+  const banksQuery = useActiveBankAccounts();
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<PosCartLine[]>([]);
+  const [customerId, setCustomerId] = useState('');
+  const [bankAccountCode, setBankAccountCode] = useState('');
   const [paymentMode, setPaymentMode] = useState('cash');
   const [taxRatePct, setTaxRatePct] = useState(0);
   const [tendered, setTendered] = useState('');
@@ -36,6 +40,8 @@ export function PosPage({ data }: PosPageProps) {
     saveOfflinePosQueue(queue);
   }, [queue]);
 
+  const bankAccounts = banksQuery.data?.accounts ?? [];
+  const activeBankCode = bankAccountCode || bankAccounts[0]?.code || '';
   const term = search.trim().toLowerCase();
   const catalog = data.products.filter(
     (p) => p.stockOnHand > 0 && (!term || p.name.toLowerCase().includes(term) || p.code.toLowerCase().includes(term))
@@ -51,12 +57,14 @@ export function PosPage({ data }: PosPageProps) {
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === prod.id);
 
-      if (idx >= 0) {
-        return prev.map((item, i) => (i === idx ? { ...item, qty: item.qty + 1 } : item));
-      }
-
-      return [...prev, { productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: 1 }];
+      return idx >= 0
+        ? prev.map((item, i) => (i === idx ? { ...item, qty: item.qty + 1 } : item))
+        : [...prev, { productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: 1 }];
     });
+  }
+
+  function changeQty(productId: string, delta: number) {
+    setCart((prev) => prev.map((i) => (i.productId === productId ? { ...i, qty: i.qty + delta } : i)).filter((i) => i.qty > 0));
   }
 
   async function handleCheckout() {
@@ -68,18 +76,16 @@ export function PosPage({ data }: PosPageProps) {
 
     const clientOfflineId = `pos-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const payload = {
-      saleDate: data.today,
-      paymentMode,
-      tenderedMajor: tendered.trim() || undefined,
-      clientOfflineId,
-      lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct })),
+      customerId: customerId || undefined, saleDate: data.today, paymentMode,
+      bankAccountCode: activeBankCode || undefined, tenderedMajor: tendered.trim() || undefined,
+      clientOfflineId, lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct })),
     };
 
     if (simulateOffline || !navigator.onLine) {
       setQueue((prev) => [...prev, { clientOfflineId, queuedAt: new Date().toISOString(), payload, summaryTotal: cartTotal }]);
       setCart([]);
       setTendered('');
-      toast.success('Queued offline — will sync idempotently when online');
+      toast.success('Queued offline — will sync automatically when back online');
 
       return;
     }
@@ -93,7 +99,7 @@ export function PosPage({ data }: PosPageProps) {
       setCart([]);
       setTendered('');
       invalidateLedgerQueries(qc);
-      toast.success(`POS Sale ${res.receipt.invoiceNumber} settled (${res.receipt.receiptVoucherNo})`);
+      toast.success(`Counter Sale ${res.receipt.invoiceNumber} settled (${res.receipt.receiptVoucherNo})`);
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -126,30 +132,30 @@ export function PosPage({ data }: PosPageProps) {
 
     if (synced > 0) {
       invalidateLedgerQueries(qc);
-      toast.success(`Synced ${synced} offline POS sale(s) to ledger`);
+      toast.success(`Synced ${synced} offline sale(s)`);
     }
   }
 
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Offline-Capable Thermal POS"
-        subtitle="Fast counter billing with automatic FIFO COGS, Dual-Clock warranty stamp, and idempotent offline sync"
+        title="Point of Sale Counter"
+        subtitle="Fast counter checkout with automatic stock cost, warranty dates, and offline backup."
         badge={
           <div className="flex items-center gap-2">
             <select
-              aria-label="POS tax rate"
+              aria-label="Counter tax rate"
               value={String(taxRatePct)}
               onChange={(e) => setTaxRatePct(Number(e.target.value) || 0)}
               className="h-7 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs font-medium dark:border-white/10 dark:bg-zinc-900"
             >
               <option value="0">Tax 0%</option>
-              <option value="18">GST 18%</option>
+              <option value="18">Sales Tax 18%</option>
               <option value="5">Tax 5%</option>
             </select>
             <Badge color={simulateOffline ? 'amber' : 'emerald'}>
               {simulateOffline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-              {simulateOffline ? 'Offline Queue Mode' : 'Live Sync Online'}
+              {simulateOffline ? 'Offline Mode' : 'Online'}
             </Badge>
           </div>
         }
@@ -197,15 +203,12 @@ export function PosPage({ data }: PosPageProps) {
 
         <div className="space-y-4 lg:col-span-5">
           <PosCartPanel
-            cart={cart}
-            cartTotal={cartTotal}
-            paymentMode={paymentMode}
-            tendered={tendered}
-            simulateOffline={simulateOffline}
-            isBusy={isBusy}
-            onPaymentModeChange={setPaymentMode}
-            onTenderedChange={setTendered}
-            onRemoveItem={(productId) => setCart((prev) => prev.filter((c) => c.productId !== productId))}
+            cart={cart} cartTotal={cartTotal} customerId={customerId} customers={data.customers}
+            bankAccountCode={activeBankCode} bankAccounts={bankAccounts} paymentMode={paymentMode}
+            tendered={tendered} simulateOffline={simulateOffline} isBusy={isBusy}
+            onCustomerChange={setCustomerId} onBankAccountChange={setBankAccountCode}
+            onPaymentModeChange={setPaymentMode} onTenderedChange={setTendered}
+            onChangeQty={changeQty} onRemoveItem={(id) => setCart((p) => p.filter((c) => c.productId !== id))}
             onCheckout={() => void handleCheckout()}
           />
 

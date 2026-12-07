@@ -1,27 +1,31 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
-import { recordTranchePaymentSchema } from '@tallymatic/shared';
+import {
+  allocateReceiptAdvanceSchema,
+  offsetSalesCreditSchema,
+  recordTranchePaymentSchema,
+} from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { offsetSalesCreditNote } from './credit-offset.service.js';
+import { allocateReceiptAdvance } from './receipt-advance-allocate.service.js';
 import { recordTranchePayment } from './tranche-payment.service.js';
+
+const idParam = z.object({ id: z.string().uuid() });
 
 export function createTranchesRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/sales/tranches', requireRoles('owner', 'manager', 'clerk'));
+  router.post('/api/sales/receipts/:id/allocate', requireRoles('owner', 'manager', 'clerk'));
+  router.post('/api/sales/credits/:id/offset', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
     createRoute({
       method: 'post',
       path: '/api/sales/tranches',
       tags: ['Sales & Tranches'],
-      request: {
-        body: { content: { 'application/json': { schema: recordTranchePaymentSchema } } },
-      },
-      responses: {
-        201: { description: 'Recorded tranche receipt and posted per-division ledger allocations' },
-        400: { description: 'Validation error' },
-        409: { description: 'Illegal state transition or idempotency conflict' },
-      },
+      request: { body: { content: { 'application/json': { schema: recordTranchePaymentSchema } } } },
+      responses: { 201: { description: 'Recorded receipt and posted division allocations' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
@@ -33,6 +37,58 @@ export function createTranchesRoutes(db: TallymaticDb) {
       });
 
       return c.json({ ok: true, voucherNo, receiptId: receipt.id, replayed }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/receipts/{id}/allocate',
+      tags: ['Sales & Tranches'],
+      request: {
+        params: idParam,
+        body: { content: { 'application/json': { schema: allocateReceiptAdvanceSchema } } },
+      },
+      responses: { 201: { description: 'Applied unallocated receipt advance to open invoices' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const data = await allocateReceiptAdvance(db, {
+        ...body,
+        receiptId: id,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/credits/{id}/offset',
+      tags: ['Sales & Tranches'],
+      request: {
+        params: idParam,
+        body: { content: { 'application/json': { schema: offsetSalesCreditSchema } } },
+      },
+      responses: { 201: { description: 'Applied remaining credit note balance to an open invoice' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const data = await offsetSalesCreditNote(db, {
+        ...body,
+        creditId: id,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, ...data }, 201);
     }
   );
 

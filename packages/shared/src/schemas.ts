@@ -85,6 +85,14 @@ export const createCombinedInvoiceSchema = z
 export const recordTranchePaymentSchema = z.object({
   customerId: z.string().min(1),
   invoiceId: z.string().optional(),
+  invoiceAllocations: z
+    .array(
+      z.object({
+        invoiceId: z.string().uuid(),
+        amountMajor: positiveMoneySchema,
+      })
+    )
+    .optional(),
   paymentDate: isoDateSchema,
   amountMajor: positiveMoneySchema.optional(),
   amountMinor: minorStringSchema.optional(),
@@ -104,6 +112,20 @@ export const recordTranchePaymentSchema = z.object({
     .optional(),
   reference: z.string().max(120).optional(),
   notes: z.string().max(500).optional(),
+});
+
+export const allocateReceiptAdvanceSchema = z.object({
+  allocationDate: isoDateSchema,
+  allocationMode: z.enum(['pro_rata', 'priority_waterfall']).default('pro_rata'),
+  invoiceAllocations: z
+    .array(z.object({ invoiceId: z.string().uuid(), amountMajor: positiveMoneySchema }))
+    .optional(),
+});
+
+export const offsetSalesCreditSchema = z.object({
+  offsetDate: isoDateSchema,
+  targetInvoiceId: z.string().uuid(),
+  amountMajor: positiveMoneySchema.optional(),
 });
 
 export const logWarrantyClaimSchema = z.object({

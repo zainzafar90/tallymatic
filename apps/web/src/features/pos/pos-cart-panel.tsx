@@ -1,4 +1,4 @@
-import { ShoppingCart, Trash2 } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
@@ -15,12 +15,19 @@ export interface PosCartLine {
 export interface PosCartPanelProps {
   cart: PosCartLine[];
   cartTotal: number;
+  customerId: string;
+  customers: Array<{ id: string; businessName: string }>;
+  bankAccountCode: string;
+  bankAccounts: Array<{ code: string; name: string }>;
   paymentMode: string;
   tendered: string;
   simulateOffline: boolean;
   isBusy: boolean;
+  onCustomerChange: (val: string) => void;
+  onBankAccountChange: (val: string) => void;
   onPaymentModeChange: (val: string) => void;
   onTenderedChange: (val: string) => void;
+  onChangeQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onCheckout: () => void;
 }
@@ -28,12 +35,19 @@ export interface PosCartPanelProps {
 export function PosCartPanel({
   cart,
   cartTotal,
+  customerId,
+  customers,
+  bankAccountCode,
+  bankAccounts,
   paymentMode,
   tendered,
   simulateOffline,
   isBusy,
+  onCustomerChange,
+  onBankAccountChange,
   onPaymentModeChange,
   onTenderedChange,
+  onChangeQty,
   onRemoveItem,
   onCheckout,
 }: PosCartPanelProps) {
@@ -48,13 +62,45 @@ export function PosCartPanel({
         <span className="font-mono-num text-base font-bold">{formatCurrency(cartTotal, t.currencyPrefix)}</span>
       </div>
 
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Select
+          label="Customer"
+          value={customerId}
+          onChange={onCustomerChange}
+          options={[{ value: '', label: 'Walk-In Customer' }, ...customers.map((c) => ({ value: c.id, label: c.businessName }))]}
+        />
+        {bankAccounts.length > 0 && (
+          <Select
+            label="Till / Bank Account"
+            value={bankAccountCode}
+            onChange={onBankAccountChange}
+            options={bankAccounts.map((b) => ({ value: b.code, label: b.name }))}
+          />
+        )}
+      </div>
+
       {cart.map((item) => (
-        <div key={item.productId} className="flex items-center justify-between gap-2 text-xs">
-          <span className="truncate font-medium">
-            {item.name} &times; {item.qty}
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="font-mono-num">{formatCurrency(item.unitPrice * item.qty, t.currencyPrefix)}</span>
+        <div key={item.productId} className="flex items-center justify-between gap-2 border-t border-zinc-950/5 pt-2 text-xs dark:border-white/5">
+          <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={`Decrease ${item.name}`}
+              onClick={() => onChangeQty(item.productId, -1)}
+              className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
+            >
+              <Minus className="size-3" />
+            </button>
+            <span className="font-mono-num w-6 text-center font-semibold">{item.qty}</span>
+            <button
+              type="button"
+              aria-label={`Increase ${item.name}`}
+              onClick={() => onChangeQty(item.productId, 1)}
+              className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
+            >
+              <Plus className="size-3" />
+            </button>
+            <span className="font-mono-num ms-1 w-20 text-end">{formatCurrency(item.unitPrice * item.qty, t.currencyPrefix)}</span>
             <button
               type="button"
               aria-label="Remove item"
@@ -69,7 +115,7 @@ export function PosCartPanel({
 
       <div className="grid grid-cols-2 gap-3 pt-2">
         <Select
-          label="Payment"
+          label="Payment Method"
           value={paymentMode}
           onChange={onPaymentModeChange}
           options={[
@@ -79,7 +125,7 @@ export function PosCartPanel({
           ]}
         />
         <Input
-          label="Tendered"
+          label="Amount Received"
           isMono
           value={tendered}
           onChange={(e) => onTenderedChange(e.target.value)}

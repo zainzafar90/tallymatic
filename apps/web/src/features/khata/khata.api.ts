@@ -24,6 +24,7 @@ export interface CreateCombinedInvoicePayload {
 export interface RecordTranchePayload {
   customerId: string;
   invoiceId?: string;
+  invoiceAllocations?: Array<{ invoiceId: string; amountMajor: string | number }>;
   paymentDate: string;
   amountMajor: string | number;
   whtMajor?: string | number;
@@ -79,6 +80,37 @@ export function postTranchePayment(
   const { idempotencyKey, ...body } = payload;
 
   return requestJson('/api/sales/tranches', {
+    method: 'POST',
+    headers: buildIdempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(body),
+  });
+}
+
+export function postAllocateReceiptAdvance(
+  receiptId: string,
+  payload: {
+    allocationDate: string;
+    allocationMode: 'pro_rata' | 'priority_waterfall';
+    invoiceAllocations?: Array<{ invoiceId: string; amountMajor: string | number }>;
+    idempotencyKey?: string;
+  }
+): Promise<{ ok: boolean; allocation: { appliedAmount: number; remainingAdvance: number } }> {
+  const { idempotencyKey, ...body } = payload;
+
+  return requestJson(`/api/sales/receipts/${encodeURIComponent(receiptId)}/allocate`, {
+    method: 'POST',
+    headers: buildIdempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(body),
+  });
+}
+
+export function postOffsetSalesCredit(
+  creditId: string,
+  payload: { offsetDate: string; targetInvoiceId: string; amountMajor?: string | number; idempotencyKey?: string }
+): Promise<{ ok: boolean; offset: { appliedAmount: number; invoiceBalanceDue: number; remainingCredit: number } }> {
+  const { idempotencyKey, ...body } = payload;
+
+  return requestJson(`/api/sales/credits/${encodeURIComponent(creditId)}/offset`, {
     method: 'POST',
     headers: buildIdempotencyHeaders(idempotencyKey),
     body: JSON.stringify(body),

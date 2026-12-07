@@ -12,12 +12,14 @@ export interface InvoiceHeaderCardProps {
   salespeople: SalesRegisterResponse['salespeople'];
   activeCustomerId: string;
   invoiceDate: string;
+  dueDate: string;
   reference: string;
   salespersonId: string;
   notes: string;
   currencyPrefix: string;
   onChangeCustomer: (id: string) => void;
   onChangeDate: (val: string) => void;
+  onChangeDueDate: (val: string) => void;
   onChangeRef: (val: string) => void;
   onChangeSalesperson: (val: string) => void;
   onChangeNotes: (val: string) => void;
@@ -28,12 +30,14 @@ export function InvoiceHeaderCard({
   salespeople,
   activeCustomerId,
   invoiceDate,
+  dueDate,
   reference,
   salespersonId,
   notes,
   currencyPrefix,
   onChangeCustomer,
   onChangeDate,
+  onChangeDueDate,
   onChangeRef,
   onChangeSalesperson,
   onChangeNotes,
@@ -66,7 +70,8 @@ export function InvoiceHeaderCard({
         )}
       </div>
       <Input type="date" label="Invoice Date" value={invoiceDate} onChange={(e) => onChangeDate(e.target.value)} required />
-      <Input label="Ref / PO #" placeholder="Optional" value={reference} onChange={(e) => onChangeRef(e.target.value)} />
+      <Input type="date" label="Due Date (Optional)" value={dueDate} onChange={(e) => onChangeDueDate(e.target.value)} />
+      <Input label="Ref / Order #" placeholder="Optional" value={reference} onChange={(e) => onChangeRef(e.target.value)} />
       {salespeople.length > 0 && (
         <Select
           label="Salesperson"
@@ -75,8 +80,8 @@ export function InvoiceHeaderCard({
           onChange={onChangeSalesperson}
         />
       )}
-      <div className="md:col-span-3">
-        <Input label="Invoice Notes" placeholder="Shown on printed slip..." value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
+      <div className={salespeople.length > 0 ? 'md:col-span-2' : 'md:col-span-3'}>
+        <Input label="Invoice Notes" placeholder="Shown on printed invoice..." value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
       </div>
     </div>
   );

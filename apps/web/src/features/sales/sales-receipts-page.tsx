@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Ban, FileText, Plus, RotateCcw, Search } from 'lucide-react';
+import { Ban, CheckCircle2, FileText, Plus, RotateCcw, Search } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
@@ -13,6 +13,7 @@ import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { ReceiptAllocateDrawer, type AllocateAdvanceTarget } from './receipt-allocate-drawer';
 import { ReceiptRefundDialog, type ReceiptRefundTarget } from './receipt-refund-dialog';
 import { useSalesReceipts } from './sales-register.queries';
 
@@ -27,6 +28,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const [pdfReceipt, setPdfReceipt] = useState<{ id: string; voucherNo: string; customerName: string; customerPhone?: string; totalSettled: number } | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [refundTarget, setRefundTarget] = useState<ReceiptRefundTarget | null>(null);
+  const [allocateTarget, setAllocateTarget] = useState<AllocateAdvanceTarget | null>(null);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -45,13 +47,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   }, [query.data, search]);
 
   if (query.isError) {
-    return (
-      <QueryErrorState
-        title="Failed to load customer receipts"
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      />
-    );
+    return <QueryErrorState title="Failed to load customer receipts" error={query.error} onRetry={() => void query.refetch()} />;
   }
 
   if (query.isPending && !query.data) {
@@ -62,7 +58,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
     <div className="space-y-5">
       <SectionHeader
         title="Customer Receipts"
-        subtitle={`${rows.length} receipt(s) · Total Cash/Bank Collected: ${formatCurrency(query.data?.totalCollected ?? 0, t.currencyPrefix)}`}
+        subtitle={`${rows.length} receipt(s) · Total Collected: ${formatCurrency(query.data?.totalCollected ?? 0, t.currencyPrefix)}`}
         actions={
           <Button size="xs" variant="primary" onClick={() => onNavigate('record-receipt')}>
             <Plus className="size-3.5" /> Record Receipt
@@ -72,19 +68,19 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
 
       <div className="relative max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search voucher #, customer, or reference..." hasLeadingIcon />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search receipt #, customer, or reference..." hasLeadingIcon />
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
         <table className="w-full text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="px-4 py-3 text-start">Date / Voucher</th>
+              <th className="px-4 py-3 text-start">Date / Receipt #</th>
               <th className="px-4 py-3 text-start">Customer</th>
-              <th className="px-4 py-3 text-start">Account &amp; Mode</th>
+              <th className="px-4 py-3 text-start">Account &amp; Method</th>
               <th className="px-4 py-3 text-start">Invoices Settled</th>
-              <th className="px-4 py-3 text-end">Cash</th>
-              <th className="px-4 py-3 text-end">WHT</th>
+              <th className="px-4 py-3 text-end">Received</th>
+              <th className="px-4 py-3 text-end">Tax Withheld</th>
               <th className="px-4 py-3 text-end">Total Settled</th>
               <th className="px-4 py-3 text-end">Actions</th>
             </tr>
@@ -114,41 +110,35 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                       {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{r.paymentMode.replace('_', ' ')}</Badge>
                     </td>
                     <td className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                      {r.allocatedInvoices.join(', ') || 'On-Account'}
+                      {r.allocatedInvoices.join(', ') || 'Advance Credit'}
+                      {r.unallocated > 0 && !isVoided && (
+                        <Badge color="amber" className="ms-1.5 text-[10px]">
+                          Advance: {formatCurrency(r.unallocated, t.currencyPrefix)}
+                        </Badge>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-end">
-                      <Money amount={r.cashAmount} prefix={t.currencyPrefix} className="text-zinc-950 dark:text-white" />
-                    </td>
+                    <td className="px-4 py-3 text-end"><Money amount={r.cashAmount} prefix={t.currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
                     <td className="font-mono-num px-4 py-3 text-end text-zinc-500 dark:text-zinc-400">
                       {r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : '—'}
                     </td>
-                    <td className="px-4 py-3 text-end">
-                      <Money amount={r.totalSettled} prefix={t.currencyPrefix} mode="signed" />
-                    </td>
+                    <td className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={t.currencyPrefix} mode="signed" /></td>
                     <td className="px-4 py-3 text-end">
                       <div className="inline-flex items-center gap-1">
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: (r as { customerPhone?: string }).customerPhone, totalSettled: r.totalSettled })}
-                        >
+                        <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: (r as { customerPhone?: string }).customerPhone, totalSettled: r.totalSettled })}>
                           <FileText className="size-3.5" /> PDF
                         </Button>
                         {!isVoided && r.unallocated > 0 && (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}
-                          >
-                            <RotateCcw className="size-3" /> RSR
+                          <Button size="xs" variant="outline" onClick={() => setAllocateTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, unallocated: r.unallocated, defaultDate: r.receiptDate })}>
+                            <CheckCircle2 className="size-3" /> Apply
+                          </Button>
+                        )}
+                        {!isVoided && r.unallocated > 0 && (
+                          <Button size="xs" variant="outline" onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}>
+                            <RotateCcw className="size-3" /> Refund
                           </Button>
                         )}
                         {!isVoided && (
-                          <Button
-                            size="xs"
-                            variant="dangerOutline"
-                            onClick={() => setVoidTarget({ title: `Void Receipt ${r.voucherNo}`, endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}
-                          >
+                          <Button size="xs" variant="dangerOutline" onClick={() => setVoidTarget({ title: `Void Receipt ${r.voucherNo}`, endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}>
                             <Ban className="size-3" /> Void
                           </Button>
                         )}
@@ -171,6 +161,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
         shareSummary={pdfReceipt ? `Receipt ${pdfReceipt.voucherNo} · ${pdfReceipt.customerName} · Settled: ${formatCurrency(pdfReceipt.totalSettled, t.currencyPrefix)}` : undefined}
         onClose={() => setPdfReceipt(null)}
       />
+      <ReceiptAllocateDrawer key={allocateTarget?.receiptId ?? 'alloc'} target={allocateTarget} currencyPrefix={t.currencyPrefix} onClose={() => setAllocateTarget(null)} />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void'} target={voidTarget} onClose={() => setVoidTarget(null)} />
       <ReceiptRefundDialog key={refundTarget?.receiptId ?? 'rsr'} target={refundTarget} onClose={() => setRefundTarget(null)} />
     </div>

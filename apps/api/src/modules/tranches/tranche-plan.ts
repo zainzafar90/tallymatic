@@ -56,6 +56,7 @@ export interface TranchePlanInput {
   totalSettledMinor: MinorUnits;
   allocationMode: TrancheAllocationMode;
   explicitInvoiceId?: string;
+  invoiceAllocations?: Array<{ invoiceId: string; amountMajor: string | number }>;
   manualSplits?: Array<{
     businessUnitId: string;
     amountMajor?: string | number;
@@ -106,6 +107,51 @@ export function buildTranchePlan(input: TranchePlanInput): {
   plans: PlannedInvoiceAllocation[];
   unallocatedMinor: MinorUnits;
 } {
+  if (input.invoiceAllocations && input.invoiceAllocations.length > 0) {
+    if (input.allocationMode === 'manual') {
+      throw new DomainError('Manual division splits cannot be combined with multi-invoice allocations', 400, 'INVALID_ALLOCATION_MODE');
+    }
+
+    const invById = new Map(input.targetInvoices.map((inv) => [inv.id, inv]));
+    const seen = new Set<string>();
+    let requestedTotal = 0n;
+    const plans: PlannedInvoiceAllocation[] = [];
+
+    for (const req of input.invoiceAllocations) {
+      if (seen.has(req.invoiceId)) {
+        throw new DomainError('Duplicate invoice in allocation list', 400, 'DUPLICATE_INVOICE_ALLOCATION');
+      }
+
+      seen.add(req.invoiceId);
+      const invoice = invById.get(req.invoiceId);
+
+      if (!invoice) {
+        throw new DomainError(`Open invoice not found: ${req.invoiceId}`, 404, 'INVOICE_NOT_FOUND');
+      }
+
+      const amtMinor = toMinor(req.amountMajor);
+
+      if (amtMinor > invoice.balanceDueMinor) {
+        throw new DomainError(`Allocation exceeds open balance on ${invoice.invoiceNumber}`, 400, 'ALLOCATION_EXCEEDS_BALANCE');
+      }
+
+      requestedTotal += amtMinor;
+
+      if (requestedTotal > input.totalSettledMinor) {
+        throw new DomainError('Total invoice allocations exceed receipt amount', 400, 'ALLOCATION_EXCEEDS_RECEIPT');
+      }
+
+      const domainSlices = toDomainSlices(input.invoiceSlicesMap.get(invoice.id) ?? [], input.unitById);
+      const allocation = allocateTranche(domainSlices, amtMinor, input.allocationMode);
+
+      plans.push({ invoice, allocation });
+    }
+
+    const totalApplied = plans.reduce((sum, p) => sum + p.allocation.appliedMinor, 0n);
+
+    return { plans, unallocatedMinor: input.totalSettledMinor - totalApplied };
+  }
+
   if (input.explicitInvoiceId) {
     const invoice = input.targetInvoices[0];
 
