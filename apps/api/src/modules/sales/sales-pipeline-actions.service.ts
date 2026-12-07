@@ -188,11 +188,12 @@ export async function dispatchSalesOrderGdn(
       }
 
       const inserted = await tx.insert(costLayerConsumptions).values(
-        dl.splits.map((sp) => ({
+        dl.splits.map((sp, splitIdx) => ({
           organizationId: params.organizationId,
           costLayerId: sp.layerId,
           consumerType: 'GDN' as const,
           consumerId: gdn.id,
+          allocationSeq: splitIdx,
           qtyConsumedBase: String(sp.qtyConsumed),
           unitTotalCostMinor: BigInt(sp.unitTotalCostMinor),
           totalCostMinor: BigInt(sp.totalCostMinor),

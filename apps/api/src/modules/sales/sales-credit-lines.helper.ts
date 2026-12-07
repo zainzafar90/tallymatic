@@ -10,6 +10,7 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { DomainError } from '../../infra/errors.js';
+import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildRestockBuckets, toScaledQty, type CreditRestockBucket } from './sales-credit-restock.helper.js';
 
@@ -78,12 +79,18 @@ export async function prepareSalesCreditLinesTx(
       .where(and(inArray(claims.sourceInvoiceLineId, targetIds), ne(claims.claimStatus, 'rejected'))),
     tx.select().from(costLayerConsumptions)
       .where(inArray(costLayerConsumptions.invoiceLineId, targetIds))
-      .orderBy(asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id)),
+      .orderBy(asc(costLayerConsumptions.allocationSeq), asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id)),
   ]);
   const layerIds = [...new Set(consumptionRows.map((c) => c.costLayerId))];
   const layerRows = layerIds.length > 0
-    ? await tx.select({ id: inventoryCostLayers.id, lotId: inventoryCostLayers.lotId }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
+    ? await tx.select({
+        id: inventoryCostLayers.id,
+        lotId: inventoryCostLayers.lotId,
+        layerDate: inventoryCostLayers.layerDate,
+        createdAt: inventoryCostLayers.createdAt,
+      }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
     : [];
+  const layerById = new Map(layerRows.map((l) => [l.id, l]));
   const layerLotById = new Map(layerRows.map((l) => [l.id, l.lotId]));
   const allLotIds = [...new Set([...invLines.map((l) => l.lotId), ...layerRows.map((l) => l.lotId)].filter((id): id is string => Boolean(id)))];
   const lotRows = allLotIds.length > 0
@@ -144,8 +151,15 @@ export async function prepareSalesCreditLinesTx(
     let cogsRestoreMinor = 0n;
 
     if (isStockItem) {
+      const isFefo = prod.trackShelfExpiry || prod.warrantyCapPolicy === 'capped_by_supplier';
+      const orderedLineCons = orderLineConsumptions(
+        consumptionRows.filter((c) => c.invoiceLineId === lineId),
+        layerById,
+        lotById,
+        isFefo
+      );
       const built = buildRestockBuckets({
-        lineCons: consumptionRows.filter((c) => c.invoiceLineId === lineId),
+        lineCons: orderedLineCons,
         layerLotById, lotById, orig, prodPurchaseCostMinor: prod.purchaseCostMinor,
         skipScaled: priorCredited + priorClaimed, needScaled: reqQtyScaled,
       });

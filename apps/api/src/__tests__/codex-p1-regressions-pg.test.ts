@@ -151,7 +151,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Codex P1 Regressions — Cost Privac
     /* P1-2: Division Cashbox counts CASH ONLY (9,000), NEVER WHT (1,000) */
     const whtSiRes = await send(app, 'POST', '/api/sales/invoices', {
       customerId: cust.customer.id, invoiceDate: '2026-12-07',
-      lines: [{ productId: prod.product.id, qty: 2, unitPriceMajor: '5000', taxRatePct: 0 }],
+      lines: [{ productId: prod.product.id, qty: 1, unitPriceMajor: '10000', taxRatePct: 0 }],
     }, `cx-whtsi-${suffix}`);
     expect(whtSiRes.status).toBe(201);
     const whtSi = (await whtSiRes.json()) as { invoiceId: string };
@@ -185,7 +185,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Codex P1 Regressions — Cost Privac
     const khataDetail = (await (await send(app, 'GET', `/api/sales/invoices/${khataSi.invoiceId}/detail`)).json()) as { invoice: { total: number } };
     const posRes = await send(app, 'POST', '/api/pos/checkout', {
       customerId: cust.customer.id, saleDate: '2026-12-07', paymentMode: 'cash',
-      amountTenderedMajor: '5200', lines: [{ productId: prod.product.id, qty: 1, taxRatePct: 0 }],
+      tenderedMajor: '5200', lines: [{ productId: prod.product.id, qty: 1, taxRatePct: 0 }],
     }, `cx-pos-${suffix}`);
     expect(posRes.status, await posRes.clone().text()).toBe(201);
     const posJson = (await posRes.json()) as { receipt: { total: number } };
@@ -193,5 +193,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Codex P1 Regressions — Cost Privac
     expect(preview.total).toBe(5200);
     expect(khataDetail.invoice.total).toBe(5200);
     expect(posJson.receipt.total).toBe(5200);
+
+    /* Pack x2 POS applies wholesale rate (10,400) */
+    const boxUom = (await (await send(app, 'POST', '/api/inventory/uoms', { code: `B2${suffix.slice(0, 4)}`, name: 'Box of 2' })).json()) as { uom: { id: string } };
+    expect((await send(app, 'POST', `/api/inventory/products/${prod.product.id}/uoms`, { uomId: boxUom.uom.id, conversionFactor: 2, salePriceMajor: '11500' })).status).toBe(201);
+    const posPackRes = await send(app, 'POST', '/api/pos/checkout', {
+      customerId: cust.customer.id, saleDate: '2026-12-07', paymentMode: 'cash',
+      tenderedMajor: '10400', lines: [{ productId: prod.product.id, uomId: boxUom.uom.id, qty: 1, taxRatePct: 0 }],
+    }, `cx-pos-pack-${suffix}`);
+    expect(posPackRes.status, await posPackRes.clone().text()).toBe(201);
+    const posPackJson = (await posPackRes.json()) as { receipt: { total: number; items: Array<{ qtyBase: number }> } };
+
+    expect(posPackJson.receipt.total).toBe(10400);
+    expect(posPackJson.receipt.items[0]?.qtyBase).toBe(2);
   });
 });

@@ -1,5 +1,4 @@
 import { asc, eq, inArray } from 'drizzle-orm';
-import { computeEffectiveSaleWarranty } from '@tallymatic/accounting-core';
 import {
   costLayerConsumptions,
   inventoryCostLayers,
@@ -8,8 +7,9 @@ import {
   type salesInvoiceLines,
   type TallymaticTx,
 } from '@tallymatic/db';
-import type { MinorUnits, WarrantyCapPolicy } from '@tallymatic/shared';
+import type { MinorUnits } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
 
 const QTY_SCALE = 10000n;
 
@@ -39,21 +39,29 @@ export async function resolveClaimedStockProvenanceTx(
 ): Promise<ClaimedStockProvenance> {
   const lineConsumptions = await tx
     .select({
+      id: costLayerConsumptions.id,
       costLayerId: costLayerConsumptions.costLayerId,
+      allocationSeq: costLayerConsumptions.allocationSeq,
+      claimExpiresAt: costLayerConsumptions.claimExpiresAt,
+      lotSupplierWarrantyUntil: costLayerConsumptions.lotSupplierWarrantyUntil,
       qtyConsumedBase: costLayerConsumptions.qtyConsumedBase,
       totalCostMinor: costLayerConsumptions.totalCostMinor,
+      createdAt: costLayerConsumptions.createdAt,
     })
     .from(costLayerConsumptions)
     .where(eq(costLayerConsumptions.invoiceLineId, params.line.id))
-    .orderBy(asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id));
+    .orderBy(asc(costLayerConsumptions.allocationSeq), asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id));
 
   const layerIds = [...new Set(lineConsumptions.map((c) => c.costLayerId))];
   const layerRows = layerIds.length > 0
-    ? await tx.select({ id: inventoryCostLayers.id, lotId: inventoryCostLayers.lotId, layerDate: inventoryCostLayers.layerDate, createdAt: inventoryCostLayers.createdAt })
-        .from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
+    ? await tx.select({
+        id: inventoryCostLayers.id,
+        lotId: inventoryCostLayers.lotId,
+        layerDate: inventoryCostLayers.layerDate,
+        createdAt: inventoryCostLayers.createdAt,
+      }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
     : [];
   const layerById = new Map(layerRows.map((l) => [l.id, l]));
-  const layerLotById = new Map(layerRows.map((l) => [l.id, l.lotId]));
 
   const lotIds = [...new Set([params.line.lotId, ...layerRows.map((l) => l.lotId)].filter((id): id is string => Boolean(id)))];
   const lotRows = lotIds.length > 0
@@ -61,39 +69,18 @@ export async function resolveClaimedStockProvenanceTx(
     : [];
   const lotById = new Map(lotRows.map((l) => [l.id, l]));
 
-  /* Order splits deterministically in exact FEFO/FIFO consumption order (never random UUID order) */
   const isFefo = params.product.trackShelfExpiry || params.product.warrantyCapPolicy === 'capped_by_supplier';
-  const orderedConsumptions = [...lineConsumptions].sort((a, b) => {
-    const la = layerById.get(a.costLayerId);
-    const lb = layerById.get(b.costLayerId);
-
-    if (isFefo) {
-      const lotA = la?.lotId ? lotById.get(la.lotId) : undefined;
-      const lotB = lb?.lotId ? lotById.get(lb.lotId) : undefined;
-      const expA = lotA?.supplierWarrantyUntil ?? lotA?.shelfExpiryDate ?? '9999-12-31';
-      const expB = lotB?.supplierWarrantyUntil ?? lotB?.shelfExpiryDate ?? '9999-12-31';
-
-      if (expA !== expB) {
-        return expA.localeCompare(expB);
-      }
-    }
-
-    const dateCmp = (la?.layerDate ?? '').localeCompare(lb?.layerDate ?? '');
-
-    if (dateCmp !== 0) {
-      return dateCmp;
-    }
-
-    return (la?.createdAt.getTime() ?? 0) - (lb?.createdAt.getTime() ?? 0);
-  });
+  const orderedConsumptions = orderLineConsumptions(lineConsumptions, layerById, lotById, isFefo);
 
   let skipScaled = params.skipScaled;
   let needScaled = params.needScaled;
   let exactCostMinor = 0n;
   let matchedAnyLayer = false;
   const coveredSuppliers = new Set<string>();
-  const coveredWarrantyDeadlines = new Set<string>();
+  const coveredTerms = new Set<string>();
   let coveredLotId: string | null = null;
+  let resolvedClaimExpiresAt: string | null | undefined;
+  let resolvedSupplierWarrantyUntil: string | null | undefined;
 
   for (const c of orderedConsumptions) {
     if (needScaled <= 0n) {
@@ -113,21 +100,32 @@ export async function resolveClaimedStockProvenanceTx(
     skipScaled = 0n;
     needScaled -= take;
     matchedAnyLayer = true;
-    exactCostMinor += (c.totalCostMinor * take + cScaled / 2n) / cScaled;
+    exactCostMinor += take === cScaled ? c.totalCostMinor : (c.totalCostMinor * take + cScaled / 2n) / cScaled;
 
-    const lid = layerLotById.get(c.costLayerId) ?? null;
+    const lid = layerById.get(c.costLayerId)?.lotId ?? null;
+    const lot = lid ? lotById.get(lid) : undefined;
 
     coveredLotId = coveredLotId ?? lid;
-    const lot = lid ? lotById.get(lid) : undefined;
 
     if (lot?.supplierId) {
       coveredSuppliers.add(lot.supplierId);
     }
 
-    coveredWarrantyDeadlines.add(lot?.supplierWarrantyUntil ?? 'NONE');
+    /* Use immutable sale-time split warranty snapshot */
+    const hasSnapshot = c.claimExpiresAt !== null || c.lotSupplierWarrantyUntil !== null;
+    const splitClaimExp = hasSnapshot ? c.claimExpiresAt : params.line.claimExpiresAt;
+    const fallbackSupWarr = lot ? lot.supplierWarrantyUntil : params.line.lotSupplierWarrantyUntil;
+    const splitSupWarr = hasSnapshot ? c.lotSupplierWarrantyUntil : fallbackSupWarr;
+
+    if (resolvedClaimExpiresAt === undefined) {
+      resolvedClaimExpiresAt = splitClaimExp;
+      resolvedSupplierWarrantyUntil = splitSupWarr;
+    }
+
+    coveredTerms.add(`${splitClaimExp ?? 'NONE'}|${splitSupWarr ?? 'NONE'}`);
   }
 
-  if (coveredSuppliers.size > 1 || coveredWarrantyDeadlines.size > 1) {
+  if (coveredSuppliers.size > 1 || coveredTerms.size > 1) {
     throw new DomainError(
       'Claim spans multiple stock lots with different suppliers or warranties; file separate claims per lot quantity',
       400,
@@ -141,29 +139,11 @@ export async function resolveClaimedStockProvenanceTx(
   const effectiveLot = effectiveLotId ? lotById.get(effectiveLotId) : undefined;
   const coveredSupplierId = [...coveredSuppliers][0] ?? effectiveLot?.supplierId ?? params.product.preferredSupplierId ?? null;
 
-  let claimExpiresAt = params.line.claimExpiresAt;
-  let lotSupplierWarrantyUntil = params.line.lotSupplierWarrantyUntil;
-
-  if (effectiveLot && effectiveLot.id !== params.line.lotId) {
-    const recomputed = computeEffectiveSaleWarranty(
-      params.invoiceDate,
-      {
-        warrantyCapPolicy: params.product.warrantyCapPolicy as WarrantyCapPolicy,
-        defaultCustomerWarrantyDays: params.product.defaultCustomerWarrantyDays,
-        supplierWarrantyBufferDays: params.product.supplierWarrantyBufferDays,
-      },
-      {
-        lotId: effectiveLot.id,
-        lotCode: effectiveLot.lotCode,
-        receivedDate: effectiveLot.receivedDate,
-        shelfExpiryDate: effectiveLot.shelfExpiryDate,
-        supplierWarrantyUntil: effectiveLot.supplierWarrantyUntil,
-      }
-    );
-
-    claimExpiresAt = recomputed.claimExpiresAt;
-    lotSupplierWarrantyUntil = effectiveLot.supplierWarrantyUntil;
-  }
-
-  return { coveredLotId: effectiveLotId, coveredSupplierId, carryingCostMinor, claimExpiresAt, lotSupplierWarrantyUntil };
+  return {
+    coveredLotId: effectiveLotId,
+    coveredSupplierId,
+    carryingCostMinor,
+    claimExpiresAt: resolvedClaimExpiresAt !== undefined ? resolvedClaimExpiresAt : params.line.claimExpiresAt,
+    lotSupplierWarrantyUntil: resolvedSupplierWarrantyUntil !== undefined ? resolvedSupplierWarrantyUntil : params.line.lotSupplierWarrantyUntil,
+  };
 }

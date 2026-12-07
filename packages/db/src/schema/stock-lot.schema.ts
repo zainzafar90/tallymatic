@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   index,
+  integer,
   numeric,
   pgTable,
   timestamp,
@@ -87,6 +88,9 @@ export const costLayerConsumptions = pgTable(
     consumerType: varchar('consumer_type', { length: 16 }).notNull(),
     consumerId: uuid('consumer_id').notNull(),
     invoiceLineId: uuid('invoice_line_id'),
+    allocationSeq: integer('allocation_seq').notNull().default(0),
+    claimExpiresAt: varchar('claim_expires_at', { length: 10 }),
+    lotSupplierWarrantyUntil: varchar('lot_supplier_warranty_until', { length: 10 }),
     qtyConsumedBase: numeric('qty_consumed_base', { precision: 18, scale: 4 }).notNull(),
     unitTotalCostMinor: bigint('unit_total_cost_minor', { mode: 'bigint' }).notNull(),
     totalCostMinor: bigint('total_cost_minor', { mode: 'bigint' }).notNull(),

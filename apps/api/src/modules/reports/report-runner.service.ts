@@ -26,6 +26,8 @@ const COST_RESTRICTED_ENGINES = new Set([
   'projects_accounting',
   'budget_variance',
   'purchase_payables',
+  'tax_compliance',
+  'wht_compliance',
 ]);
 
 export async function getEntitledReportCatalog(db: TallymaticDb, organizationId: string) {

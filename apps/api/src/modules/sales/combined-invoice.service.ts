@@ -136,12 +136,15 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
 
     const insertedLine = insertedLines[index];
 
-    return line.splits.map((split) => ({
+    return line.splits.map((split, splitIdx) => ({
       organizationId: input.organizationId,
       costLayerId: split.layerId,
       consumerType: 'SI' as const,
       consumerId: invoice.id,
       invoiceLineId: insertedLine?.id,
+      allocationSeq: splitIdx,
+      claimExpiresAt: line.splitWarranties[splitIdx]?.claimExpiresAt ?? line.claimExpiresAt,
+      lotSupplierWarrantyUntil: line.splitWarranties[splitIdx]?.lotSupplierWarrantyUntil ?? line.lotSupplierWarrantyUntil,
       qtyConsumedBase: String(split.qtyConsumed),
       unitTotalCostMinor: split.unitTotalCostMinor,
       totalCostMinor: split.totalCostMinor,
@@ -184,7 +187,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     });
   }
 
-  return { invoice, insertedLines };
+  return { invoice, insertedLines, preparedLines: prepared.preparedLines };
 }
 
 export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoiceCommand) {

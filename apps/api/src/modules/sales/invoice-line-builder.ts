@@ -6,6 +6,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
+import { computeSplitWarrantiesTx, type SplitWarrantySnapshot } from './split-warranty.helper.js';
 
 export interface PreConsumedStockLine {
   lotId: string | null;
@@ -39,6 +40,7 @@ export interface PreparedInvoiceLine {
   claimExpiresAt: string | null;
   lotSupplierWarrantyUntil: string | null;
   splits: LayerConsumptionSplit[];
+  splitWarranties: SplitWarrantySnapshot[];
   alreadyRecordedConsumption: boolean;
 }
 
@@ -115,15 +117,9 @@ export async function prepareInvoiceLinesTx(
     }
 
     const tierRate = priceOverrides.get(product.id);
-    let fallbackPrice = product.salePriceMinor;
-
-    if (tierRate) {
-      fallbackPrice = reqLine.packFactor ? mulQtyMinor(reqLine.packFactor, tierRate.customPriceMinor) : tierRate.customPriceMinor;
-    } else if (reqLine.packCataloguePriceMinor !== undefined) {
-      fallbackPrice = reqLine.packCataloguePriceMinor;
-    } else if (reqLine.packFactor) {
-      fallbackPrice = mulQtyMinor(reqLine.packFactor, product.salePriceMinor);
-    }
+    const baseRate = tierRate ? tierRate.customPriceMinor : product.salePriceMinor;
+    const scaledRate = reqLine.packFactor ? mulQtyMinor(reqLine.packFactor, baseRate) : baseRate;
+    const fallbackPrice = !tierRate && reqLine.packCataloguePriceMinor !== undefined ? reqLine.packCataloguePriceMinor : scaledRate;
 
     const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, fallbackPrice);
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
@@ -176,12 +172,19 @@ export async function prepareInvoiceLinesTx(
       chosenLot = stockRes.chosenLot;
     }
 
-    const warranty = computeEffectiveSaleWarranty(
-      params.invoiceDate,
-      { warrantyCapPolicy: product.warrantyCapPolicy as WarrantyCapPolicy, defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays, supplierWarrantyBufferDays: product.supplierWarrantyBufferDays },
-      chosenLot ? { lotId: chosenLot.id, lotCode: chosenLot.lotCode, receivedDate: chosenLot.receivedDate, shelfExpiryDate: chosenLot.shelfExpiryDate, supplierWarrantyUntil: chosenLot.supplierWarrantyUntil } : null,
-      reqLine.customerWarrantyDaysOverride
-    );
+    const splitWarranties = await computeSplitWarrantiesTx(tx, {
+      organizationId: params.organizationId, invoiceDate: params.invoiceDate,
+      product, splits, customerWarrantyDaysOverride: reqLine.customerWarrantyDaysOverride,
+    });
+    const firstW = splitWarranties[0];
+    const warranty = firstW
+      ? { claimExpiresAt: firstW.claimExpiresAt }
+      : computeEffectiveSaleWarranty(
+          params.invoiceDate,
+          { warrantyCapPolicy: product.warrantyCapPolicy as WarrantyCapPolicy, defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays, supplierWarrantyBufferDays: product.supplierWarrantyBufferDays },
+          chosenLot ? { lotId: chosenLot.id, lotCode: chosenLot.lotCode, receivedDate: chosenLot.receivedDate, shelfExpiryDate: chosenLot.shelfExpiryDate, supplierWarrantyUntil: chosenLot.supplierWarrantyUntil } : null,
+          reqLine.customerWarrantyDaysOverride
+        );
 
     subtotalMinor += pricing.grossMinor;
     discountMinor += pricing.discountMinor;
@@ -204,8 +207,8 @@ export async function prepareInvoiceLinesTx(
       discountBps: pricing.appliedDiscountBps, discountMinor: pricing.discountMinor,
       taxBps: pctToBps(reqLine.taxRatePct ?? 0), taxMinor: pricing.taxMinor,
       lineTotalMinor: pricing.netTotalMinor, claimExpiresAt: warranty.claimExpiresAt,
-      lotSupplierWarrantyUntil: chosenLot?.supplierWarrantyUntil ?? null,
-      splits, alreadyRecordedConsumption,
+      lotSupplierWarrantyUntil: firstW?.lotSupplierWarrantyUntil ?? chosenLot?.supplierWarrantyUntil ?? null,
+      splits, splitWarranties, alreadyRecordedConsumption,
     });
   }
 

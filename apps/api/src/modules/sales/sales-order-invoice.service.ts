@@ -122,7 +122,7 @@ export async function convertSalesOrderToInvoice(
         }
 
         const preConsumedByOrderLine = buildPreConsumedByLine(lines, openGdns);
-        const { invoice: inv, insertedLines } = await createCombinedInvoiceInTx(tx, {
+        const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
           branchId: order.branchId ?? undefined,
           warehouseId: openGdns[0]?.warehouseId ?? undefined,
@@ -143,20 +143,33 @@ export async function convertSalesOrderToInvoice(
           })),
         });
 
-        /* Link exact GDN FIFO consumption rows to each invoice line without clobbering duplicate SKUs */
+        /* Link GDN consumption rows with sequence & warranties */
         if (openGdns.length > 0) {
           for (let i = 0; i < lines.length; i++) {
             const pre = preConsumedByOrderLine.get(lines[i]?.id ?? '');
             const invLine = insertedLines[i];
+            const prepLine = preparedLines[i];
             const cIds = pre?.consumptionIds ?? [];
 
             if (invLine && cIds.length > 0) {
-              await tx.update(costLayerConsumptions)
-                .set({ invoiceLineId: invLine.id, journalEntryId: inv.journalEntryId })
-                .where(and(
-                  eq(costLayerConsumptions.organizationId, params.organizationId),
-                  inArray(costLayerConsumptions.id, cIds)
-                ));
+              for (let sIdx = 0; sIdx < cIds.length; sIdx++) {
+                const cid = cIds[sIdx];
+                const snap = prepLine?.splitWarranties[sIdx];
+
+                if (!cid) {
+                  continue;
+                }
+
+                await tx.update(costLayerConsumptions)
+                  .set({
+                    invoiceLineId: invLine.id,
+                    journalEntryId: inv.journalEntryId,
+                    allocationSeq: sIdx,
+                    claimExpiresAt: snap?.claimExpiresAt ?? invLine.claimExpiresAt,
+                    lotSupplierWarrantyUntil: snap?.lotSupplierWarrantyUntil ?? invLine.lotSupplierWarrantyUntil,
+                  })
+                  .where(and(eq(costLayerConsumptions.organizationId, params.organizationId), eq(costLayerConsumptions.id, cid)));
+              }
             }
           }
         }
