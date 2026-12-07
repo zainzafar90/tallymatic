@@ -111,7 +111,7 @@ export async function executeReportEngine(
       req.engineId === 'cash_bank_reconciliation' ||
       req.engineId === 'budget_variance'
     ) {
-      return runTreasuryAndBudgetEngine(tx, req);
+      return runTreasuryAndBudgetEngine(tx, req, hideCost);
     }
 
     if (

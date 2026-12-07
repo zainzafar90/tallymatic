@@ -22,12 +22,13 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 
 export async function runTreasuryAndBudgetEngine(
   tx: TallymaticTx,
-  req: ReportRunRequest
+  req: ReportRunRequest,
+  hideCost = false
 ): Promise<ReportExecutionResult> {
   const variant = resolveReportVariant(req.engineId, req.presetName);
 
   if (req.engineId === 'business_unit_settlement') {
-    return runBusinessUnitSettlementReportTx(tx, req, variant);
+    return runBusinessUnitSettlementReportTx(tx, req, variant, hideCost);
   }
 
   const [acctRows, entryRows, lineRows, budgetRows, pdcRows, reconRows] = await Promise.all([

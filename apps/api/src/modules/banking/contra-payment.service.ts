@@ -45,17 +45,18 @@ export async function postContraPayment(
         }
 
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+        /* Lock customer BEFORE locking invoices to match canonical lock order */
         const [[customer], [supplier], unitRows] = await Promise.all([
           tx
             .select()
             .from(customers)
             .where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId)))
-            .limit(1),
+            .for('update'),
           tx
             .select()
             .from(suppliers)
             .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
-            .limit(1),
+            .for('update'),
           tx.select().from(businessUnits),
         ]);
 

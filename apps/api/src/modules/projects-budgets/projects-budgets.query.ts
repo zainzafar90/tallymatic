@@ -21,19 +21,27 @@ import {
 } from '@tallymatic/shared';
 import { currentFiscalYear, todayIsoDate } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getProjectsBudgetsOverview(db: TallymaticDb, organizationId: string) {
+export async function getProjectsBudgetsOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: CostActorContext
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [projRows, budgetRows, acctRows, unitRows, entryRows, lineRows] = await Promise.all([
+      const [projRows, budgetRows, acctRows, unitRows, entryRows, lineRows, hideCost] = await Promise.all([
         tx.select().from(projects).orderBy(asc(projects.code)),
         tx.select().from(budgets).orderBy(asc(budgets.fiscalYear), asc(budgets.name)),
         tx.select().from(accounts).orderBy(asc(accounts.code)),
         tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
         tx.select().from(journalEntries),
         tx.select().from(journalLines),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
 
       const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
@@ -64,10 +72,10 @@ export async function getProjectsBudgetsOverview(db: TallymaticDb, organizationI
           endDate: p.endDate,
           budget: minorToNumber(p.budgetMinor),
           revenue: minorToNumber(pnl.revenueMinor),
-          costOfSales: minorToNumber(pnl.costOfSalesMinor),
-          operatingExpenses: minorToNumber(pnl.operatingExpensesMinor),
-          netProfit: minorToNumber(pnl.netProfitMinor),
-          budgetUsedPct,
+          costOfSales: hideCost ? 0 : minorToNumber(pnl.costOfSalesMinor),
+          operatingExpenses: hideCost ? 0 : minorToNumber(pnl.operatingExpensesMinor),
+          netProfit: hideCost ? 0 : minorToNumber(pnl.netProfitMinor),
+          budgetUsedPct: hideCost ? 0 : budgetUsedPct,
         };
       });
 
@@ -105,24 +113,29 @@ export async function getProjectsBudgetsOverview(db: TallymaticDb, organizationI
           totalBudgetIncome: minorToNumber(variance.totalBudgetIncomeMinor),
           totalActualIncome: minorToNumber(variance.totalActualIncomeMinor),
           totalBudgetExpense: minorToNumber(variance.totalBudgetExpenseMinor),
-          totalActualExpense: minorToNumber(variance.totalActualExpenseMinor),
+          totalActualExpense: hideCost ? 0 : minorToNumber(variance.totalActualExpenseMinor),
           netBudgetProfit: minorToNumber(variance.netBudgetProfitMinor),
-          netActualProfit: minorToNumber(variance.netActualProfitMinor),
-          rows: variance.rows.map((r) => ({
-            accountCode: r.accountCode,
-            accountName: r.accountName,
-            category: r.category,
-            budget: minorToNumber(r.budgetMinor),
-            actual: minorToNumber(r.actualMinor),
-            variance: minorToNumber(r.varianceMinor),
-            utilizationPct: r.utilizationPct,
-            favorable: r.favorable,
-          })),
+          netActualProfit: hideCost ? 0 : minorToNumber(variance.netActualProfitMinor),
+          rows: variance.rows.map((r) => {
+            const maskRow = hideCost && r.category !== 'income';
+
+            return {
+              accountCode: r.accountCode,
+              accountName: r.accountName,
+              category: r.category,
+              budget: minorToNumber(r.budgetMinor),
+              actual: maskRow ? 0 : minorToNumber(r.actualMinor),
+              variance: maskRow ? 0 : minorToNumber(r.varianceMinor),
+              utilizationPct: maskRow ? 0 : r.utilizationPct,
+              favorable: maskRow ? true : r.favorable,
+            };
+          }),
         };
       });
 
       return {
         today: todayIsoDate(),
+        hideCostAndMargin: hideCost,
         currentFiscalYear: currentFiscalYear(),
         projects: projectSummaries,
         budgets: budgetReports,

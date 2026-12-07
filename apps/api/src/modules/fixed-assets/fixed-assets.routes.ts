@@ -21,7 +21,15 @@ export function createFixedAssetsRoutes(db: TallymaticDb) {
       tags: ['Fixed Assets'],
       responses: { 200: { description: 'Fixed assets register, NBV summary, and depreciation history' } },
     }),
-    async (c) => c.json(await getFixedAssetsOverview(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getFixedAssetsOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

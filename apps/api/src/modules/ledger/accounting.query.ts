@@ -15,7 +15,7 @@ import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
-import { maskJournalEntriesForCost } from './cost-mask.helper.js';
+import { isCostDerivedClearing, maskJournalEntriesForCost } from './cost-mask.helper.js';
 
 export async function getTrialBalanceFromPg(
   db: TallymaticDb,
@@ -149,7 +149,9 @@ export async function getAccountingStatements(
       nominalActivityCount: nominalRows.length,
       nominalRows: nominalRows.slice(0, 60),
       coaCount: acctRows.length,
-      clearings: clearingRows.map((entry) => ({
+      clearings: clearingRows
+        .filter((entry) => !hideCost || !isCostDerivedClearing(entry))
+        .map((entry) => ({
         id: entry.id,
         date: entry.entryDate,
         reason: entry.reason,

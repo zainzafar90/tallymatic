@@ -18,6 +18,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber, type WarrantyCapPolicy } from '@tallymatic/shared';
 import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
 function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
@@ -48,7 +49,8 @@ export async function getShelfWarrantyBoard(
     const supRows = await tx.select().from(suppliers);
     const layerRows = await tx.select().from(inventoryCostLayers);
     const claimRows = await tx.select().from(claims).orderBy(desc(claims.createdAt));
-    const clearingRows = await tx.select().from(interUnitClearingEntries);
+    const rawClearingRows = await tx.select().from(interUnitClearingEntries);
+    const clearingRows = hideCost ? rawClearingRows.filter((c) => !isCostDerivedClearing(c)) : rawClearingRows;
     const whRows = await tx.select().from(warehouses);
 
     const prodById = new Map(prodRows.map((row) => [row.id, row]));

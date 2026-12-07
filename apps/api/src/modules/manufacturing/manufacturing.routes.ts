@@ -36,7 +36,15 @@ export function createManufacturingRoutes(db: TallymaticDb) {
       tags: ['Manufacturing & Imports'],
       responses: { 200: { description: 'BOMs, assembly runs, landed costs, and Letters of Credit overview' } },
     }),
-    async (c) => c.json(await getManufacturingOverview(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getManufacturingOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

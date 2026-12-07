@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
+  customers,
   invoiceUnitSlices,
   salesInvoices,
   salesReceipts,
@@ -53,6 +54,13 @@ export async function settleClearedPdcInTx(
       allocationMode: params.allocationMode,
     });
   }
+
+  /* Lock customer BEFORE locking invoices to match canonical lock order */
+  await tx
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.id, params.pdc.partyId), eq(customers.organizationId, params.organizationId)))
+    .for('update');
 
   const openInvoices = await tx
     .select()

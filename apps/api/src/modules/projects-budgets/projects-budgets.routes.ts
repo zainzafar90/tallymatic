@@ -20,7 +20,15 @@ export function createProjectsBudgetsRoutes(db: TallymaticDb) {
       tags: ['Projects & Budgets'],
       responses: { 200: { description: 'Projects P&L and fiscal budget variance reports' } },
     }),
-    async (c) => c.json(await getProjectsBudgetsOverview(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getProjectsBudgetsOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

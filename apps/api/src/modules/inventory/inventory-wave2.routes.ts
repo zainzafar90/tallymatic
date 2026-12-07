@@ -29,7 +29,15 @@ export function createInventoryWave2Routes(db: TallymaticDb) {
       tags: ['Inventory & Warehouses'],
       responses: { 200: { description: 'Warehouses, transfers, multi-UOM packs, and barcode/QR labels' } },
     }),
-    async (c) => c.json(await getWarehousesAndUomsOverview(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getWarehousesAndUomsOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

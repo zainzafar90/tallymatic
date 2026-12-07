@@ -78,3 +78,19 @@ export function maskJournalEntriesForCost(entries: JournalEntryRecord[]): Journa
 
   return out;
 }
+
+const COST_DERIVED_CLEARING_REASONS = new Set<string>([
+  'supplier_credit_cross_offset',
+  'shared_till_supplier_payout',
+  'contra_cross_unit_offset',
+]);
+
+export function isCostDerivedClearing(row: { reason: string; sourceEntityType: string | null | undefined }): boolean {
+  if (COST_DERIVED_CLEARING_REASONS.has(row.reason)) {
+    return true;
+  }
+
+  const src = row.sourceEntityType ?? '';
+
+  return src.startsWith('supplier_') || src === 'contra_payment';
+}

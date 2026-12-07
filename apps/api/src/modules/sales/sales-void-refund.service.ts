@@ -9,11 +9,7 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { reverseLinkedJournalsTx, reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
-import {
-  restoreAllocatedSlicesTx,
-  restoreFifoConsumptionsTx,
-  reverseInterUnitClearingsTx,
-} from '../ledger/subledger-void-clearing.helper.js';
+import { restoreAllocatedSlicesTx, restoreFifoConsumptionsTx, reverseInterUnitClearingsTx } from '../ledger/subledger-void-clearing.helper.js';
 
 export async function voidSalesInvoice(
   db: TallymaticDb,
@@ -25,8 +21,14 @@ export async function voidSalesInvoice(
       organizationId: input.organizationId, scope: 'void_sales_invoice', idempotencyKey: input.idempotencyKey,
       requestPayload: { invoiceId: input.invoiceId, voidDate, reason: input.reason }, statusCode: 200,
       execute: async () => {
-        const [inv] = await tx.select().from(salesInvoices)
-          .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).for('update');
+        const [invMeta] = await tx.select({ customerId: salesInvoices.customerId }).from(salesInvoices).where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).limit(1);
+
+        if (!invMeta) {
+          throw new NotFoundError('Sales invoice not found');
+        }
+
+        await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, input.organizationId))).for('update');
+        const [inv] = await tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).for('update');
 
         if (!inv) {
           throw new NotFoundError('Sales invoice not found');

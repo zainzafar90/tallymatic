@@ -3,7 +3,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { customers, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { isoDateSchema } from '@tallymatic/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
-import { assertActorRole, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertActorRole, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
 import { getSupplierBillDetail, getSupplierPaymentDetail } from '../purchases/purchase-detail-and-statement.query.js';
 import { getSupplierStatement } from '../purchases/supplier-statement.query.js';
 import { getSalesInvoiceDetail } from '../sales/sales-invoice-detail.query.js';
@@ -155,6 +155,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/bills/{id}/detail', tags: ['Purchases & Payables'], request: { params: idParam }, responses: { 200: { description: 'Supplier bill detail' } } }),
     async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_bills', 'view');
       await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
 
       return c.json(await getSupplierBillDetail(db, c.get('organizationId'), c.req.valid('param').id));
@@ -164,6 +165,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/bills/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Bill / Credit (VI/VC)' } } }),
     async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_bills', 'view');
       await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');

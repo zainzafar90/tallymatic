@@ -18,26 +18,19 @@ import {
 } from '@tallymatic/db';
 import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getManufacturingOverview(db: TallymaticDb, organizationId: string) {
+export async function getManufacturingOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: CostActorContext
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
       const [
-        bomRows,
-        jobRows,
-        lndRows,
-        lcRows,
-        layerRows,
-        lotRows,
-        prodRows,
-        whRows,
-        supRows,
-        acctRows,
-        unitRows,
-        projRows,
-        orgRows,
+        bomRows, jobRows, lndRows, lcRows, layerRows, lotRows, prodRows, whRows, supRows, acctRows, unitRows, projRows, orgRows, hideCost,
       ] = await Promise.all([
         tx.select().from(boms).orderBy(asc(boms.code)),
         tx.select().from(assemblyJobs).orderBy(desc(assemblyJobs.jobDate), desc(assemblyJobs.createdAt)).limit(40),
@@ -52,6 +45,9 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
         tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
         tx.select().from(projects).orderBy(asc(projects.code)),
         tx.select({ baseCurrency: organizations.baseCurrency }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
       const baseDigits = CURRENCY_BY_CODE.get((orgRows[0]?.baseCurrency ?? 'PKR').toUpperCase())?.minorDigits ?? 2;
 
@@ -61,13 +57,16 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
       const lotCodeById = new Map(lotRows.map((l) => [l.id, l.lotCode]));
       const bomCodeById = new Map(bomRows.map((b) => [b.id, b.code]));
 
+      const m = (val: bigint, digits?: number) => (hideCost ? 0 : minorToNumber(val, digits));
+
       return {
         today: todayIsoDate(),
+        hideCostAndMargin: hideCost,
         summary: {
           bomCount: bomRows.length,
           assemblyJobCount: jobRows.length,
-          totalLandedCharges: minorToNumber(lndRows.reduce((s, r) => s + r.totalChargesMinor, 0n)),
-          openLcExposureBase: minorToNumber(
+          totalLandedCharges: m(lndRows.reduce((s, r) => s + r.totalChargesMinor, 0n)),
+          openLcExposureBase: m(
             lcRows
               .filter((lc) => lc.status !== 'settled' && lc.status !== 'cancelled')
               .reduce((s, r) => s + r.baseAmountMinor, 0n)
@@ -80,8 +79,8 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
           finishedProductId: b.finishedProductId,
           finishedProductName: prodNameById.get(b.finishedProductId) ?? 'Product',
           yieldQtyBase: Number(b.yieldQtyBase),
-          laborCost: minorToNumber(b.laborCostMinor),
-          overheadCost: minorToNumber(b.overheadCostMinor),
+          laborCost: m(b.laborCostMinor),
+          overheadCost: m(b.overheadCostMinor),
           expectedWastagePct: b.expectedWastageBps / 100,
           componentCount: b.componentsJson.length,
           components: b.componentsJson.map((c) => ({
@@ -97,12 +96,12 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
           finishedProductName: prodNameById.get(j.finishedProductId) ?? 'Product',
           warehouseName: whById.get(j.warehouseId)?.name ?? 'Warehouse',
           qtyProduced: Number(j.qtyProducedBase),
-          materialCost: minorToNumber(j.materialCostMinor),
-          wastageLoss: minorToNumber(j.wastageLossMinor),
-          laborCost: minorToNumber(j.laborCostMinor),
-          overheadCost: minorToNumber(j.overheadCostMinor),
-          totalCost: minorToNumber(j.totalCostMinor),
-          unitCost: minorToNumber(j.unitCostMinor),
+          materialCost: m(j.materialCostMinor),
+          wastageLoss: m(j.wastageLossMinor),
+          laborCost: m(j.laborCostMinor),
+          overheadCost: m(j.overheadCostMinor),
+          totalCost: m(j.totalCostMinor),
+          unitCost: m(j.unitCostMinor),
         })),
         landedCosts: lndRows.map((r) => ({
           id: r.id,
@@ -110,9 +109,9 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
           reference: r.reference,
           date: r.date,
           allocationMethod: r.allocationMethod,
-          totalCharges: minorToNumber(r.totalChargesMinor),
-          capitalized: minorToNumber(r.capitalizedMinor),
-          cogsCatchup: minorToNumber(r.cogsCatchupMinor),
+          totalCharges: m(r.totalChargesMinor),
+          capitalized: m(r.capitalizedMinor),
+          cogsCatchup: m(r.cogsCatchupMinor),
           layerCount: r.targetCostLayerIds.length,
         })),
         lettersOfCredit: lcRows.map((lc) => {
@@ -124,11 +123,11 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
             supplierId: lc.supplierId,
             supplierName: supNameById.get(lc.supplierId) ?? 'Supplier',
             currencyCode: lc.currencyCode,
-            foreignAmount: minorToNumber(lc.amountMinor, foreignDigits),
+            foreignAmount: m(lc.amountMinor, foreignDigits),
             exchangeRate: Number(lc.exchangeRate),
-            baseAmount: minorToNumber(lc.baseAmountMinor, baseDigits),
-            marginDeposit: minorToNumber(lc.marginDepositMinor, baseDigits),
-            bankCharges: minorToNumber(lc.bankChargesMinor, baseDigits),
+            baseAmount: m(lc.baseAmountMinor, baseDigits),
+            marginDeposit: m(lc.marginDepositMinor, baseDigits),
+            bankCharges: m(lc.bankChargesMinor, baseDigits),
             openDate: lc.openDate,
             maturityDate: lc.maturityDate,
             settledDate: lc.settledDate,
@@ -145,8 +144,8 @@ export async function getManufacturingOverview(db: TallymaticDb, organizationId:
             layerDate: l.layerDate,
             qtyIn: Number(l.qtyInBase),
             qtyRemaining: Number(l.qtyRemainingBase),
-            unitCost: minorToNumber(l.unitCostMinor),
-            landedPerUnit: minorToNumber(l.landedCostPerUnitMinor),
+            unitCost: m(l.unitCostMinor),
+            landedPerUnit: m(l.landedCostPerUnitMinor),
           })),
         products: prodRows.map((p) => ({ id: p.id, code: p.code, name: p.name })),
         warehouses: whRows

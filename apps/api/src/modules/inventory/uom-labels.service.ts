@@ -19,19 +19,27 @@ import {
 } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getWarehousesAndUomsOverview(db: TallymaticDb, organizationId: string) {
+export async function getWarehousesAndUomsOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: CostActorContext
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [whRows, prodRows, uomRows, prodUomRows, lotRows, transferRows] = await Promise.all([
+      const [whRows, prodRows, uomRows, prodUomRows, lotRows, transferRows, hideCost] = await Promise.all([
         tx.select().from(warehouses).orderBy(asc(warehouses.code)),
         tx.select().from(products).orderBy(asc(products.name)),
         tx.select().from(uoms).orderBy(asc(uoms.code)),
         tx.select().from(productUoms),
         tx.select().from(stockLots).orderBy(asc(stockLots.receivedDate)),
         tx.select().from(stockTransfers).orderBy(desc(stockTransfers.transferDate), desc(stockTransfers.createdAt)).limit(50),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
 
       const whNameById = new Map(whRows.map((w) => [w.id, w.name]));
@@ -73,6 +81,7 @@ export async function getWarehousesAndUomsOverview(db: TallymaticDb, organizatio
 
       return {
         today: todayIsoDate(),
+        hideCostAndMargin: hideCost,
         warehouses: whRows.map((w) => ({
           id: w.id,
           code: w.code,
@@ -100,7 +109,7 @@ export async function getWarehousesAndUomsOverview(db: TallymaticDb, organizatio
           toWarehouseName: whNameById.get(tr.toWarehouseId) ?? 'Dest',
           productName: prodById.get(tr.productId)?.name ?? 'Product',
           qtyBase: Number(tr.qtyBase),
-          totalCost: minorToNumber(tr.totalCostMinor),
+          totalCost: hideCost ? 0 : minorToNumber(tr.totalCostMinor),
           notes: tr.notes,
         })),
         products: prodRows.map((p) => ({

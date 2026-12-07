@@ -22,6 +22,7 @@ import {
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
@@ -53,7 +54,8 @@ export async function getKhataOverview(
       .from(receiptUnitAllocations)
       .where(eq(receiptUnitAllocations.settlementType, 'SR'));
     const claimRows = await tx.select().from(claims).orderBy(desc(claims.createdAt));
-    const clearingRows = await tx.select().from(interUnitClearingEntries);
+    const rawClearingRows = await tx.select().from(interUnitClearingEntries);
+    const clearingRows = hideCost ? rawClearingRows.filter((c) => !isCostDerivedClearing(c)) : rawClearingRows;
     const productRows = await tx.select().from(products).orderBy(asc(products.code));
     const lotRows = await tx.select().from(stockLots);
     const whRows = await tx.select().from(warehouses);

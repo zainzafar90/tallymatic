@@ -9,15 +9,17 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runBusinessUnitSettlementReportTx(
   tx: TallymaticTx,
   req: ReportRunRequest,
-  variant: string
+  variant: string,
+  hideCost = false
 ): Promise<ReportExecutionResult> {
-  const [unitRows, invRows, sliceRows, clearingRows, rcpRows, allocRows] = await Promise.all([
+  const [unitRows, invRows, sliceRows, rawClearingRows, rcpRows, allocRows] = await Promise.all([
     tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
     tx.select({ id: salesInvoices.id, docType: salesInvoices.docType, status: salesInvoices.status }).from(salesInvoices),
     tx.select().from(invoiceUnitSlices).where(eq(invoiceUnitSlices.documentType, 'SI')),
@@ -25,6 +27,7 @@ export async function runBusinessUnitSettlementReportTx(
     tx.select({ id: salesReceipts.id, status: salesReceipts.status, whtAmountMinor: salesReceipts.whtAmountMinor }).from(salesReceipts),
     tx.select().from(receiptUnitAllocations).where(eq(receiptUnitAllocations.settlementType, 'SR')),
   ]);
+  const clearingRows = hideCost ? rawClearingRows.filter((c) => !isCostDerivedClearing(c)) : rawClearingRows;
   const unitNameById = new Map(unitRows.map((u) => [u.id, `${u.code} · ${u.name}`]));
 
   if (variant === 'division_clearing') {

@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { transitionInvoiceSettlement } from '@tallymatic/accounting-core';
 import {
   auditLogs,
+  customers,
   inventoryCostLayers,
   invoiceUnitSlices,
   salesInvoiceLines,
@@ -32,10 +33,21 @@ export async function createSalesCreditNote(
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
-        const [defaults, [invoice]] = await Promise.all([
+        const [defaults, [invMeta]] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
-          tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.organizationId, organizationId))).for('update'),
+          tx.select({ customerId: salesInvoices.customerId }).from(salesInvoices)
+            .where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
         ]);
+
+        if (!invMeta) {
+          throw new NotFoundError('Sales invoice not found for credit note');
+        }
+
+        /* Lock customer BEFORE locking invoice to prevent receipt/credit deadlocks */
+        await tx.select({ id: customers.id }).from(customers)
+          .where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, organizationId))).for('update');
+        const [invoice] = await tx.select().from(salesInvoices)
+          .where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.organizationId, organizationId))).for('update');
 
         if (!invoice || invoice.docType !== 'SI') {
           throw new NotFoundError('Sales invoice not found for credit note');
