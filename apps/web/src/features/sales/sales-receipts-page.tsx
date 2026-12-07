@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FileText, Plus, Search } from 'lucide-react';
+import { FileText, Plus, RotateCcw, Search, Ban } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { AppSection } from '../../app/nav-items';
@@ -7,7 +7,9 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
+import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { ReceiptRefundDialog, type ReceiptRefundTarget } from './receipt-refund-dialog';
 import { useSalesReceipts } from './sales-register.queries';
 
 export interface SalesReceiptsPageProps {
@@ -19,6 +21,8 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const query = useSalesReceipts();
   const [search, setSearch] = useState('');
   const [pdfReceipt, setPdfReceipt] = useState<{ id: string; voucherNo: string; customerName: string; customerPhone?: string; totalSettled: number } | null>(null);
+  const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
+  const [refundTarget, setRefundTarget] = useState<ReceiptRefundTarget | null>(null);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -88,45 +92,66 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
-                <tr key={r.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                  <td className="px-4 py-3">
-                    <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{r.voucherNo}</span>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{r.receiptDate}</p>
-                  </td>
-                  <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{r.customerName}</td>
-                  <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                    {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{r.paymentMode}</Badge>
-                  </td>
-                  <td className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                    {r.allocatedInvoices.join(', ') || 'Unapplied'}
-                  </td>
-                  <td className="font-mono-num px-4 py-3 text-end font-semibold text-zinc-950 dark:text-white">
-                    {formatCurrency(r.cashAmount, t.currencyPrefix)}
-                  </td>
-                  <td className="font-mono-num px-4 py-3 text-end text-zinc-500 dark:text-zinc-400">
-                    {r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : '—'}
-                  </td>
-                  <td className="font-mono-num px-4 py-3 text-end font-semibold text-emerald-700 dark:text-emerald-400">
-                    {formatCurrency(r.totalSettled, t.currencyPrefix)}
-                  </td>
-                  <td className="px-4 py-3 text-end">
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      onClick={() => setPdfReceipt({
-                        id: r.id,
-                        voucherNo: r.voucherNo,
-                        customerName: r.customerName,
-                        customerPhone: (r as { customerPhone?: string }).customerPhone,
-                        totalSettled: r.totalSettled,
-                      })}
-                    >
-                      <FileText className="size-3.5" /> PDF
-                    </Button>
-                  </td>
-                </tr>
-              ))
+              rows.map((r) => {
+                const isVoided = (r as { status?: string }).status === 'voided';
+
+                return (
+                  <tr key={r.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${isVoided ? 'opacity-55' : ''}`}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{r.voucherNo}</span>
+                        {isVoided && <Badge color="rose" className="text-[10px]">Voided</Badge>}
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{r.receiptDate}</p>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{r.customerName}</td>
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                      {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{r.paymentMode}</Badge>
+                    </td>
+                    <td className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                      {r.allocatedInvoices.join(', ') || 'On-Account'}
+                    </td>
+                    <td className="font-mono-num px-4 py-3 text-end font-semibold text-zinc-950 dark:text-white">
+                      {formatCurrency(r.cashAmount, t.currencyPrefix)}
+                    </td>
+                    <td className="font-mono-num px-4 py-3 text-end text-zinc-500 dark:text-zinc-400">
+                      {r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : '—'}
+                    </td>
+                    <td className="font-mono-num px-4 py-3 text-end font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatCurrency(r.totalSettled, t.currencyPrefix)}
+                    </td>
+                    <td className="px-4 py-3 text-end">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: (r as { customerPhone?: string }).customerPhone, totalSettled: r.totalSettled })}
+                        >
+                          <FileText className="size-3.5" /> PDF
+                        </Button>
+                        {!isVoided && r.unallocated > 0 && (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}
+                          >
+                            <RotateCcw className="size-3" /> RSR
+                          </Button>
+                        )}
+                        {!isVoided && (
+                          <Button
+                            size="xs"
+                            variant="dangerOutline"
+                            onClick={() => setVoidTarget({ title: `Void Receipt ${r.voucherNo}`, endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}
+                          >
+                            <Ban className="size-3" /> Void
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -141,6 +166,8 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
         shareSummary={pdfReceipt ? `Receipt ${pdfReceipt.voucherNo} · ${pdfReceipt.customerName} · Settled: ${formatCurrency(pdfReceipt.totalSettled, t.currencyPrefix)}` : undefined}
         onClose={() => setPdfReceipt(null)}
       />
+      <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void'} target={voidTarget} onClose={() => setVoidTarget(null)} />
+      <ReceiptRefundDialog key={refundTarget?.receiptId ?? 'rsr'} target={refundTarget} onClose={() => setRefundTarget(null)} />
     </div>
   );
 }

@@ -167,9 +167,9 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
     const fy1 = await withTenantTx(appDb, tenant.org.id, (tx) => nextDocumentNumberTx(tx, tenant.org.id, tenant.branch.id, 'SI', 'FY2026-27'));
     const fy2 = await withTenantTx(appDb, tenant.org.id, (tx) => nextDocumentNumberTx(tx, tenant.org.id, tenant.branch.id, 'SI', 'FY2027-28'));
     const br2No = await withTenantTx(appDb, tenant.org.id, (tx) => nextDocumentNumberTx(tx, tenant.org.id, branchTwo?.id ?? tenant.branch.id, 'SI', 'FY2026-27'));
-    expect(fy1).toBe('SI-2627-0001');
-    expect(fy2).toBe('SI-2728-0001');
-    expect(br2No).toBe('SI-2627-0001');
+    expect(fy1).toBe('SI-MAIN-2627-0001');
+    expect(fy2).toBe('SI-MAIN-2728-0001');
+    expect(br2No).toBe('SI-BR2-2627-0001');
 
     await withTenantTx(appDb, tenant.org.id, async (tx) => {
       for (const item of [
@@ -196,8 +196,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
     );
     const sorted = [...results].sort();
     expect(new Set(sorted).size).toBe(10);
-    expect(sorted[0]).toBe('SI-2627-0002');
-    expect(sorted[9]).toBe('SI-2627-0011');
+    expect(sorted[0]).toBe('SI-MAIN-2627-0002');
+    expect(sorted[9]).toBe('SI-MAIN-2627-0011');
   });
 
   it('runs pg-boss transactional Postgres job queue without Redis', async () => {

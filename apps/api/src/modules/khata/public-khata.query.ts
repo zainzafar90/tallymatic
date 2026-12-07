@@ -15,6 +15,7 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
+import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 /* Scoped single-party public statement lookup by unguessable token */
@@ -94,6 +95,7 @@ export async function getPublicKhataByToken(
             )
         : [];
 
+    const ledgerBalanceByPartyId = await queryPartyBalancesAsOfTx(tx, match.organizationId, 'customer');
     const [party] = mapCustomersForKhata({
       customers: [customer],
       units,
@@ -106,6 +108,7 @@ export async function getPublicKhataByToken(
       clearings,
       products: prods,
       lots,
+      ledgerBalanceByPartyId,
     });
 
     if (!party) {

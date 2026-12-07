@@ -20,7 +20,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 export async function getKhataOverview(
@@ -57,24 +57,16 @@ export async function getKhataOverview(
     }
 
     const codeByAccountId = new Map(acctRows.map((a) => [a.id, a.code]));
-    const customerAdvanceByPartyId = new Map<string, bigint>();
+    const ledgerBalanceByPartyId = await queryPartyBalancesAsOfTx(tx, organizationId, 'customer');
 
-    for (const line of jLineRows) {
-      const code = codeByAccountId.get(line.accountId);
-
-      if (code === NOMINAL_CODES.CUSTOMER_ADVANCE && line.partyType === 'customer' && line.partyId) {
-        customerAdvanceByPartyId.set(
-          line.partyId,
-          (customerAdvanceByPartyId.get(line.partyId) ?? 0n) + line.creditBaseMinor - line.debitBaseMinor
-        );
-      }
-    }
+    const activeInvIds = new Set(invoiceRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
+    const activeRcpIds = new Set(receiptRows.filter((r) => r.status !== 'voided').map((r) => r.id));
 
     const unitSummaries = unitRows.map((unit) => {
-      const unitSlices = sliceRows.filter((s) => s.businessUnitId === unit.id);
+      const unitSlices = sliceRows.filter((s) => s.businessUnitId === unit.id && activeInvIds.has(s.documentId));
       const totalBilledMinor = unitSlices.reduce((s, r) => s + r.originalAmountMinor, 0n);
       const cashCollectedMinor = allocRows
-        .filter((a) => a.businessUnitId === unit.id)
+        .filter((a) => a.businessUnitId === unit.id && activeRcpIds.has(a.settlementId))
         .reduce((s, a) => s + a.allocatedAmountMinor, 0n);
       const openReceivableMinor = unitSlices.reduce((s, r) => s + r.remainingAmountMinor, 0n);
 
@@ -132,7 +124,7 @@ export async function getKhataOverview(
       clearings: clearingRows,
       products: productRows,
       lots: lotRows,
-      customerAdvanceByPartyId,
+      ledgerBalanceByPartyId,
     });
 
     let atRiskLots = 0;
@@ -173,7 +165,9 @@ export async function getKhataOverview(
     });
 
     const youWillGet = mappedCustomers.reduce((sum, cust) => sum + cust.openReceivable, 0);
-    const cashCollected = receiptRows.reduce((sum, rec) => sum + minorToNumber(rec.cashAmountMinor), 0);
+    const cashCollected = receiptRows
+      .filter((rec) => rec.status !== 'voided')
+      .reduce((sum, rec) => sum + minorToNumber(rec.cashAmountMinor), 0);
     const activeClaims = claimRows.filter((c) => c.claimStatus !== 'settled').length;
 
     return {

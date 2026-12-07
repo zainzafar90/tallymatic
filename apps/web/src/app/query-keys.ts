@@ -35,20 +35,22 @@ export const queryKeys = {
   publicKhata: (token: string) => ['public-khata', token] as const,
 };
 
-export function invalidateLedgerQueries(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: queryKeys.khata });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardRoot });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.bankingAccounts });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.salesRegister });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.salesReceipts });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.customerStatementRoot });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.salesPipeline });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.accountingRoot });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.shelfWarranty });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.warehousesOverview });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.taxOverview });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.fxOverview });
+export async function invalidateLedgerQueries(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.khata }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboardRoot }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.banking }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.bankingAccounts }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.salesRegister }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.salesReceipts }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.customerStatementRoot }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.salesPipeline }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.priceLists }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.accountingRoot }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.shelfWarranty }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.warehousesOverview }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.taxOverview }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.fxOverview }),
+  ]);
 }

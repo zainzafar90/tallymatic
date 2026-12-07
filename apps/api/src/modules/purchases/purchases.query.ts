@@ -14,10 +14,11 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
 export async function getPurchasesOverview(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const [supRows, poRows, poLineRows, billRows, sliceRows, payRows, prodRows, unitRows, acctRows] =
+    const [supRows, poRows, poLineRows, billRows, sliceRows, payRows, prodRows, unitRows, acctRows, payableBySup] =
       await Promise.all([
         tx.select().from(suppliers).orderBy(asc(suppliers.businessName)),
         tx.select().from(purchaseOrders).orderBy(desc(purchaseOrders.orderDate), desc(purchaseOrders.createdAt)),
@@ -28,6 +29,7 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
         tx.select().from(products).orderBy(asc(products.name)),
         tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
         tx.select().from(accounts).orderBy(asc(accounts.code)),
+        queryPartyBalancesAsOfTx(tx, organizationId, 'supplier'),
       ]);
 
     const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
@@ -52,28 +54,15 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
       slicesByBill.set(slice.documentId, list);
     }
 
-    const payableBySup = new Map<string, bigint>();
     let totalPayablesMinor = 0n;
-    let totalPaidMinor = 0n;
 
-    for (const bill of billRows) {
-      if (bill.docType === 'VI') {
-        totalPayablesMinor += bill.balanceDueMinor;
-        payableBySup.set(bill.supplierId, (payableBySup.get(bill.supplierId) ?? 0n) + bill.balanceDueMinor);
-      } else if (bill.docType === 'VC' && bill.balanceDueMinor > 0n) {
-        totalPayablesMinor -= bill.balanceDueMinor;
-        payableBySup.set(bill.supplierId, (payableBySup.get(bill.supplierId) ?? 0n) - bill.balanceDueMinor);
-      }
+    for (const bal of payableBySup.values()) {
+      totalPayablesMinor += bal;
     }
 
-    for (const pay of payRows) {
-      totalPaidMinor += pay.totalSettledMinor;
-
-      if (pay.unallocatedMinor > 0n) {
-        totalPayablesMinor -= pay.unallocatedMinor;
-        payableBySup.set(pay.supplierId, (payableBySup.get(pay.supplierId) ?? 0n) - pay.unallocatedMinor);
-      }
-    }
+    const totalPaidMinor = payRows
+      .filter((p) => p.status !== 'voided')
+      .reduce((sum, p) => sum + p.totalSettledMinor, 0n);
 
     return {
       today: todayIsoDate(),
@@ -81,7 +70,7 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
         totalPayables: minorToNumber(totalPayablesMinor),
         totalPayablesMinor: totalPayablesMinor.toString(),
         totalPaid: minorToNumber(totalPaidMinor),
-        openBills: billRows.filter((b) => b.docType === 'VI' && b.balanceDueMinor > 0n).length,
+        openBills: billRows.filter((b) => b.docType === 'VI' && b.status !== 'voided' && b.status !== 'draft' && b.balanceDueMinor > 0n).length,
         openOrders: poRows.filter((p) => p.status !== 'fulfilled' && p.status !== 'voided').length,
       },
       suppliers: supRows.map((s) => {
@@ -153,6 +142,7 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
       payments: payRows.map((p) => ({
         id: p.id,
         docType: p.docType,
+        status: p.status,
         voucherNo: p.voucherNo,
         supplierId: p.supplierId,
         supplierName: supNameById.get(p.supplierId) ?? 'Supplier',

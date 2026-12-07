@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, eq, gte, lte, ne } from 'drizzle-orm';
 import type { CashBasisSettlementLink, UnitCashSettlementRatio } from '@tallymatic/accounting-core';
 import {
   invoiceUnitSlices,
@@ -81,9 +81,9 @@ export async function buildCashSettlementLinksTx(
   tx: TallymaticTx,
   options?: { fromDate?: string; toDate?: string }
 ): Promise<CashBasisSettlementLink[]> {
-  const receiptFilters = [];
-  const payFilters = [];
-  const contraFilters = [eq(journalEntries.voucherType, 'CN'), inArray(journalEntries.status, ['posted', 'reversed'])];
+  const receiptFilters = [ne(salesReceipts.status, 'voided')];
+  const payFilters = [ne(supplierPayments.status, 'voided')];
+  const contraFilters = [eq(journalEntries.voucherType, 'CN'), eq(journalEntries.status, 'posted')];
 
   if (options?.fromDate) {
     receiptFilters.push(gte(salesReceipts.receiptDate, options.fromDate));
@@ -98,15 +98,11 @@ export async function buildCashSettlementLinksTx(
   }
 
   const [invoices, bills, allSlices, receipts, payments, contras, allocations] = await Promise.all([
-    tx.select().from(salesInvoices),
-    tx.select().from(supplierBills).where(eq(supplierBills.docType, 'VI')),
+    tx.select().from(salesInvoices).where(ne(salesInvoices.status, 'voided')),
+    tx.select().from(supplierBills).where(and(eq(supplierBills.docType, 'VI'), ne(supplierBills.status, 'voided'))),
     tx.select().from(invoiceUnitSlices),
-    receiptFilters.length > 0
-      ? tx.select().from(salesReceipts).where(and(...receiptFilters))
-      : tx.select().from(salesReceipts),
-    payFilters.length > 0
-      ? tx.select().from(supplierPayments).where(and(...payFilters))
-      : tx.select().from(supplierPayments),
+    tx.select().from(salesReceipts).where(and(...receiptFilters)),
+    tx.select().from(supplierPayments).where(and(...payFilters)),
     tx.select({ id: journalEntries.id }).from(journalEntries).where(and(...contraFilters)),
     tx.select().from(receiptUnitAllocations),
   ]);

@@ -14,6 +14,7 @@ import {
   invoiceUnitSlices,
   journalEntries,
   journalLines,
+  salesInvoices,
   postDatedCheques,
   type TallymaticTx,
 } from '@tallymatic/db';
@@ -27,13 +28,15 @@ export async function runTreasuryAndBudgetEngine(
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   if (req.engineId === 'business_unit_settlement') {
-    const [unitRows, sliceRows, clearingRows] = await Promise.all([
+    const [unitRows, invRows, sliceRows, clearingRows] = await Promise.all([
       tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+      tx.select({ id: salesInvoices.id, docType: salesInvoices.docType, status: salesInvoices.status }).from(salesInvoices),
       tx.select().from(invoiceUnitSlices).where(eq(invoiceUnitSlices.documentType, 'SI')),
       tx.select().from(interUnitClearingEntries),
     ]);
+    const activeInvIds = new Set(invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
     const rows = unitRows.map((u) => {
-      const slices = sliceRows.filter((s) => s.businessUnitId === u.id);
+      const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeInvIds.has(s.documentId));
       const clearingIn = clearingRows.filter((c) => c.toUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
       const clearingOut = clearingRows.filter((c) => c.fromUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
 

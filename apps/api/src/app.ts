@@ -22,6 +22,7 @@ import { createInventoryWave2Routes } from './modules/inventory/inventory-wave2.
 import { createPriceListsRoutes } from './modules/inventory/price-lists.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
+import { createVoidRefundRoutes } from './modules/ledger/void-refund.routes.js';
 import { createManufacturingRoutes } from './modules/manufacturing/manufacturing.routes.js';
 import { createMastersRoutes } from './modules/masters/masters.routes.js';
 import { createPdfRoutes } from './modules/pdf/pdf.routes.js';
@@ -117,6 +118,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createSalesRoutes(options.db));
   app.route('/', createSalesActivityRoutes(options.db));
+  app.route('/', createVoidRefundRoutes(options.db));
   app.route('/', createPdfRoutes(options.db));
   app.route('/', createTranchesRoutes(options.db));
   app.route('/', createClaimsRoutes(options.db));

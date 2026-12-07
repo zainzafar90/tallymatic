@@ -25,7 +25,7 @@ export interface CustomerMapperTables {
   clearings: Array<typeof interUnitClearingEntries.$inferSelect>;
   products: Array<typeof products.$inferSelect>;
   lots: Array<typeof stockLots.$inferSelect>;
-  customerAdvanceByPartyId?: Map<string, bigint>;
+  ledgerBalanceByPartyId?: Map<string, bigint>;
 }
 
 function resolveSupplierRmaStatus(claim: typeof claims.$inferSelect): string {
@@ -165,12 +165,18 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
       };
     });
 
-    const openReceivable = custInvoices.reduce((sum, inv) => sum + inv.balanceDueMinor, 0n);
-    const totalBilled = custInvoices.reduce((sum, inv) => sum + inv.totalMinor, 0n);
-    const totalCollected = custReceipts.reduce((sum, rec) => sum + rec.totalSettledMinor, 0n);
-    const receiptAdvance = custReceipts.reduce((sum, rec) => sum + rec.unallocatedMinor, 0n);
-    const ledgerAdvance = tables.customerAdvanceByPartyId?.get(customer.id);
-    const unallocatedCredit = ledgerAdvance !== undefined && ledgerAdvance > receiptAdvance ? ledgerAdvance : receiptAdvance;
+    const activeReceipts = custReceipts.filter((rec) => rec.status !== 'voided');
+    const invoiceDueMinor = custInvoices
+      .filter((inv) => inv.docType === 'SI' && inv.status !== 'voided' && inv.status !== 'draft')
+      .reduce((sum, inv) => sum + inv.balanceDueMinor, 0n);
+    const openReceivable = tables.ledgerBalanceByPartyId
+      ? (tables.ledgerBalanceByPartyId.get(customer.id) ?? 0n)
+      : invoiceDueMinor;
+    const totalBilled = custInvoices
+      .filter((inv) => inv.docType === 'SI' && inv.status !== 'voided' && inv.status !== 'draft')
+      .reduce((sum, inv) => sum + inv.totalMinor, 0n);
+    const totalCollected = activeReceipts.reduce((sum, rec) => sum + rec.totalSettledMinor, 0n);
+    const unallocatedCredit = openReceivable < 0n ? -openReceivable : 0n;
 
     return {
       id: customer.id,

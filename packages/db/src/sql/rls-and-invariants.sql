@@ -929,6 +929,18 @@ BEGIN
     ALTER TABLE supplier_bill_expense_lines
       ADD CONSTRAINT chk_sbel_positive_amount CHECK (amount_minor > 0 AND tax_minor >= 0);
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sr_org_customer') THEN
+    ALTER TABLE sales_receipts
+      ADD CONSTRAINT fk_sr_org_customer
+      FOREIGN KEY (organization_id, customer_id) REFERENCES customers(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_vp_org_supplier') THEN
+    ALTER TABLE supplier_payments
+      ADD CONSTRAINT fk_vp_org_supplier
+      FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers(organization_id, id);
+  END IF;
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token

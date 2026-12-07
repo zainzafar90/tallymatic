@@ -70,7 +70,7 @@ export async function createSupplierBill(db: TallymaticDb, input: CreateSupplier
           throw new DomainError('No active business unit configured', 400, 'NO_BUSINESS_UNIT');
         }
 
-        const billNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'VI');
+        const billNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'VI', payload.billDate);
         const dueDate = payload.dueDate ?? addDaysIso(payload.billDate, supplier.termDays);
         const productRes = prepareSupplierBillLines({
           billNumber,

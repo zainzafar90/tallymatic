@@ -42,44 +42,49 @@ export const positiveMoneySchema = z.union([
 
 export const minorStringSchema = z.string().regex(/^\d+$/, 'Expected non-negative integer minor units');
 
-export const createCombinedInvoiceSchema = z.object({
-  customerId: z.string().min(1),
-  branchId: z.string().uuid().optional(),
-  invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  reference: z.string().max(120).optional(),
-  notes: z.string().max(1000).optional(),
-  salespersonId: z.string().optional(),
-  lines: z
-    .array(
-      z.object({
-        productId: z.string().min(1),
-        businessUnitId: z.string().min(1).optional(),
-        lotId: z.string().optional(),
-        serialNumber: z.string().optional(),
-        qty: z.number().positive(),
-        unitPriceMajor: decimalMoneySchema.optional(),
-        unitPriceMinor: minorStringSchema.optional(),
-        discountPct: z.number().min(0).max(100).optional(),
-        taxRatePct: z.number().min(0).max(100).default(0),
-        customerWarrantyDaysOverride: z.number().int().min(0).optional(),
+export const createCombinedInvoiceSchema = z
+  .object({
+    customerId: z.string().min(1),
+    branchId: z.string().uuid().optional(),
+    invoiceDate: isoDateSchema,
+    dueDate: isoDateSchema.optional(),
+    reference: z.string().max(120).optional(),
+    notes: z.string().max(1000).optional(),
+    salespersonId: z.string().optional(),
+    lines: z
+      .array(
+        z.object({
+          productId: z.string().min(1),
+          businessUnitId: z.string().min(1).optional(),
+          lotId: z.string().optional(),
+          serialNumber: z.string().optional(),
+          qty: z.number().positive(),
+          unitPriceMajor: decimalMoneySchema.optional(),
+          unitPriceMinor: minorStringSchema.optional(),
+          discountPct: z.number().min(0).max(100).optional(),
+          taxRatePct: z.number().min(0).max(100).default(0),
+          customerWarrantyDaysOverride: z.number().int().min(0).optional(),
+        })
+      )
+      .min(1),
+    inlineReceipt: z
+      .object({
+        amountMajor: positiveMoneySchema,
+        paymentMode: z.enum(PAYMENT_MODES).default('cash'),
+        bankAccountCode: z.string().min(1).optional(),
+        reference: z.string().max(120).optional(),
       })
-    )
-    .min(1),
-  inlineReceipt: z
-    .object({
-      amountMajor: positiveMoneySchema,
-      paymentMode: z.enum(PAYMENT_MODES).default('cash'),
-      bankAccountCode: z.string().min(1).optional(),
-      reference: z.string().max(120).optional(),
-    })
-    .optional(),
-});
+      .optional(),
+  })
+  .refine((v) => !v.dueDate || v.dueDate >= v.invoiceDate, {
+    message: 'dueDate must be on or after invoiceDate',
+    path: ['dueDate'],
+  });
 
 export const recordTranchePaymentSchema = z.object({
   customerId: z.string().min(1),
   invoiceId: z.string().optional(),
-  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  paymentDate: isoDateSchema,
   amountMajor: positiveMoneySchema.optional(),
   amountMinor: minorStringSchema.optional(),
   whtMajor: decimalMoneySchema.optional(),

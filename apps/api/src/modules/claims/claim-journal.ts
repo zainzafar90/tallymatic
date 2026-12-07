@@ -99,7 +99,7 @@ export function buildCreditClaimJournalLines(params: CreditClaimJournalParams): 
 
   if (params.sliceAdjustment.customerCreditLeftoverMinor > 0n) {
     lines.push({
-      accountCode: NOMINAL_CODES.CUSTOMER_ADVANCE,
+      accountCode: NOMINAL_CODES.DEBTORS,
       description: `${params.claimNumber} customer credit surplus`,
       debitBaseMinor: 0n,
       creditBaseMinor: params.sliceAdjustment.customerCreditLeftoverMinor,

@@ -191,8 +191,8 @@ export function buildTrancheJournalLines(params: BuildTrancheJournalParams): Jou
 
   if (params.unallocatedMinor > 0n) {
     lines.push({
-      accountCode: NOMINAL_CODES.CUSTOMER_ADVANCE,
-      description: `Unallocated customer advance ${params.voucherNo}`,
+      accountCode: NOMINAL_CODES.DEBTORS,
+      description: `On-account customer credit ${params.voucherNo}`,
       debitBaseMinor: 0n,
       creditBaseMinor: params.unallocatedMinor,
       partyType: 'customer',

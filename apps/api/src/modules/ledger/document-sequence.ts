@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { documentSequences, type TallymaticTx } from '@tallymatic/db';
+import { branches, documentSequences, type TallymaticTx } from '@tallymatic/db';
 import type { VoucherType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { currentFiscalYear } from '../../infra/tenant-context.js';
@@ -14,15 +14,47 @@ function formatFiscalYearTag(fiscalYear: string): string {
   return fiscalYear.replace(/[^A-Za-z0-9]/g, '').slice(-4) || '0000';
 }
 
+function resolveFiscalYear(fiscalYearOrDate?: string): string {
+  if (!fiscalYearOrDate) {
+    return currentFiscalYear();
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fiscalYearOrDate)) {
+    return currentFiscalYear(fiscalYearOrDate);
+  }
+
+  return fiscalYearOrDate;
+}
+
+function formatBranchTag(code: string | undefined, branchId: string): string {
+  const raw = (code ?? 'MAIN').trim();
+
+  if (/^[A-Z0-9]{1,8}$/.test(raw)) {
+    return raw;
+  }
+
+  const base = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'BR';
+  const idTail = branchId.replace(/[^A-Za-z0-9]/g, '').slice(-3).toUpperCase();
+
+  return `${base}${idTail}`;
+}
+
 export async function nextDocumentNumberTx(
   tx: TallymaticTx,
   organizationId: string,
   branchId: string,
   docType: VoucherType | 'TRF',
-  fiscalYear = currentFiscalYear()
+  fiscalYearOrDate?: string
 ): Promise<string> {
-  /* Include fiscal year tag so annual sequence resets never collide */
-  const prefix = `${docType}-${formatFiscalYearTag(fiscalYear)}-`;
+  const fiscalYear = resolveFiscalYear(fiscalYearOrDate);
+  const [branchRow] = await tx
+    .select({ code: branches.code })
+    .from(branches)
+    .where(and(eq(branches.id, branchId), eq(branches.organizationId, organizationId)))
+    .limit(1);
+  const branchTag = formatBranchTag(branchRow?.code, branchId);
+  /* Include branch code and FY tag so multi-branch sequences never collide */
+  const prefix = `${docType}-${branchTag}-${formatFiscalYearTag(fiscalYear)}-`;
 
   await tx
     .insert(documentSequences)

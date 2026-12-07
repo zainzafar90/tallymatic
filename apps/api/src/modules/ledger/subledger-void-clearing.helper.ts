@@ -1,0 +1,122 @@
+import { and, asc, eq } from 'drizzle-orm';
+import {
+  costLayerConsumptions,
+  interUnitClearingEntries,
+  inventoryCostLayers,
+  invoiceUnitSlices,
+  stockLots,
+  type TallymaticTx,
+} from '@tallymatic/db';
+
+export async function restoreFifoConsumptionsTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  consumerType: string,
+  consumerId: string
+): Promise<void> {
+  const consumptions = await tx
+    .select()
+    .from(costLayerConsumptions)
+    .where(
+      and(
+        eq(costLayerConsumptions.organizationId, organizationId),
+        eq(costLayerConsumptions.consumerType, consumerType),
+        eq(costLayerConsumptions.consumerId, consumerId)
+      )
+    )
+    .orderBy(asc(costLayerConsumptions.costLayerId));
+
+  for (const c of consumptions) {
+    const [layer] = await tx
+      .select()
+      .from(inventoryCostLayers)
+      .where(and(eq(inventoryCostLayers.id, c.costLayerId), eq(inventoryCostLayers.organizationId, organizationId)))
+      .for('update');
+
+    if (layer) {
+      const nextQty = (Number(layer.qtyRemainingBase) + Number(c.qtyConsumedBase)).toFixed(4);
+      const nextCost = (layer.remainingCostMinor ?? 0n) + c.totalCostMinor;
+
+      await tx
+        .update(inventoryCostLayers)
+        .set({ qtyRemainingBase: nextQty, remainingCostMinor: nextCost })
+        .where(eq(inventoryCostLayers.id, layer.id));
+
+      if (layer.lotId) {
+        const [lot] = await tx.select().from(stockLots).where(eq(stockLots.id, layer.lotId)).for('update');
+
+        if (lot) {
+          const lotNext = (Number(lot.qtyRemainingBase) + Number(c.qtyConsumedBase)).toFixed(4);
+
+          await tx.update(stockLots).set({ qtyRemainingBase: lotNext }).where(eq(stockLots.id, lot.id));
+        }
+      }
+    }
+  }
+}
+
+export async function restoreAllocatedSlicesTx(
+  tx: TallymaticTx,
+  allocs: Array<{ documentId: string; businessUnitId: string; allocatedAmountMinor: bigint }>,
+  sliceRows: Array<typeof invoiceUnitSlices.$inferSelect>
+): Promise<void> {
+  for (const alloc of allocs) {
+    const sl = sliceRows.find((s) => s.documentId === alloc.documentId && s.businessUnitId === alloc.businessUnitId);
+
+    if (sl) {
+      const nextPaid = sl.paidAmountMinor > alloc.allocatedAmountMinor ? sl.paidAmountMinor - alloc.allocatedAmountMinor : 0n;
+
+      await tx
+        .update(invoiceUnitSlices)
+        .set({
+          paidAmountMinor: nextPaid,
+          remainingAmountMinor: sl.remainingAmountMinor + alloc.allocatedAmountMinor,
+          updatedAt: new Date(),
+        })
+        .where(eq(invoiceUnitSlices.id, sl.id));
+    }
+  }
+}
+
+export async function reverseInterUnitClearingsTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    sourceEntityType: string;
+    sourceEntityId: string;
+    voidSourceType: string;
+    voidDate: string;
+    reversalJournalId: string | null;
+    voucherNo: string;
+  }
+): Promise<void> {
+  const clearings = await tx
+    .select()
+    .from(interUnitClearingEntries)
+    .where(
+      and(
+        eq(interUnitClearingEntries.organizationId, params.organizationId),
+        eq(interUnitClearingEntries.sourceEntityType, params.sourceEntityType),
+        eq(interUnitClearingEntries.sourceEntityId, params.sourceEntityId)
+      )
+    );
+
+  if (clearings.length === 0) {
+    return;
+  }
+
+  await tx.insert(interUnitClearingEntries).values(
+    clearings.map((c) => ({
+      organizationId: params.organizationId,
+      entryDate: params.voidDate,
+      reason: 'void_reversal',
+      fromUnitId: c.toUnitId,
+      toUnitId: c.fromUnitId,
+      amountMinor: c.amountMinor,
+      sourceEntityType: params.voidSourceType,
+      sourceEntityId: params.sourceEntityId,
+      journalEntryId: params.reversalJournalId,
+      notes: `Void ${params.voucherNo}`,
+    }))
+  );
+}

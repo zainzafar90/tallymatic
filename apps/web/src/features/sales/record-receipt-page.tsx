@@ -118,7 +118,7 @@ export function RecordReceiptPage({ onNavigate }: RecordReceiptPageProps) {
             <Button type="button" size="xs" variant="outline" onClick={handleAutoAllocate}>
               <Sparkles className="size-3.5" /> Auto Allocate
             </Button>
-            <Button type="submit" size="xs" variant="primary" disabled={receiptMut.isPending || openInvoices.length === 0}>
+            <Button type="submit" size="xs" variant="primary" disabled={receiptMut.isPending}>
               {receiptMut.isPending ? 'Posting...' : 'Post Receipt'}
             </Button>
           </div>
@@ -139,7 +139,7 @@ export function RecordReceiptPage({ onNavigate }: RecordReceiptPageProps) {
           label="Apply To Invoice (Optional)"
           value={invoiceId}
           options={[
-            { value: '', label: `Oldest First / Lump Sum (${openInvoices.length} open)` },
+            { value: '', label: openInvoices.length > 0 ? `Oldest First / Lump Sum (${openInvoices.length} open)` : 'On-Account Advance (0 open invoices)' },
             ...openInvoices.map((i) => ({ value: i.id, label: `${i.invoiceNumber} — Due ${formatCurrency(i.balanceDue, t.currencyPrefix)}` })),
           ]}
           onChange={setInvoiceId}
@@ -169,7 +169,7 @@ export function RecordReceiptPage({ onNavigate }: RecordReceiptPageProps) {
           <Badge color="emerald">Total Open: {formatCurrency(totalOpen, t.currencyPrefix)}</Badge>
         </div>
         {openInvoices.length === 0 ? (
-          <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">All invoices are settled for this customer. Create a new Sales Invoice first before recording a receipt.</p>
+          <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">No open invoices — posting this receipt will credit the customer&apos;s ledger (230201) as an on-account advance.</p>
         ) : (
           <div className="divide-y divide-zinc-950/5 text-xs dark:divide-white/5">
             {openInvoices.map((inv) => (

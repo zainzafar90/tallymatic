@@ -6,6 +6,7 @@ import {
   invoiceUnitSlices,
   supplierBills,
   supplierPayments,
+  suppliers,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
@@ -59,13 +60,30 @@ export async function recordSupplierPayment(db: TallymaticDb, input: RecordSuppl
           throw new DomainError(`Account ${bankCode} is not an active payment nominal`, 400, 'INVALID_BANK_NOMINAL');
         }
 
+        const [sup] = await tx
+          .select({ id: suppliers.id })
+          .from(suppliers)
+          .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
+          .limit(1);
+
+        if (!sup) {
+          throw new NotFoundError('Supplier not found');
+        }
+
         const unitRows = await tx.select().from(businessUnits);
         const unitById = new Map(unitRows.map((u) => [u.id, u]));
         const targetBills = payload.billId
           ? await tx
               .select()
               .from(supplierBills)
-              .where(and(eq(supplierBills.id, payload.billId), eq(supplierBills.supplierId, payload.supplierId)))
+              .where(
+                and(
+                  eq(supplierBills.id, payload.billId),
+                  eq(supplierBills.supplierId, payload.supplierId),
+                  eq(supplierBills.docType, 'VI'),
+                  inArray(supplierBills.status, ['approved', 'partially_paid'])
+                )
+              )
               .for('update')
           : await tx
               .select()
@@ -74,27 +92,31 @@ export async function recordSupplierPayment(db: TallymaticDb, input: RecordSuppl
                 and(
                   eq(supplierBills.supplierId, payload.supplierId),
                   eq(supplierBills.docType, 'VI'),
+                  inArray(supplierBills.status, ['approved', 'partially_paid']),
                   gt(supplierBills.balanceDueMinor, 0n)
                 )
               )
               .orderBy(asc(supplierBills.billDate), asc(supplierBills.id))
               .for('update');
 
-        if (targetBills.length === 0) {
-          throw new NotFoundError('No open supplier bills found for payment');
+        if (payload.billId && targetBills.length === 0) {
+          throw new NotFoundError('Open supplier bill not found for payment');
         }
 
-        const allSlices = await tx
-          .select()
-          .from(invoiceUnitSlices)
-          .where(
-            and(
-              eq(invoiceUnitSlices.documentType, 'VI'),
-              inArray(invoiceUnitSlices.documentId, targetBills.map((b) => b.id))
-            )
-          )
-          .orderBy(asc(invoiceUnitSlices.id))
-          .for('update');
+        const billIds = targetBills.map((b) => b.id);
+        const allSlices = billIds.length > 0
+          ? await tx
+              .select()
+              .from(invoiceUnitSlices)
+              .where(
+                and(
+                  eq(invoiceUnitSlices.documentType, 'VI'),
+                  inArray(invoiceUnitSlices.documentId, billIds)
+                )
+              )
+              .orderBy(asc(invoiceUnitSlices.id))
+              .for('update')
+          : [];
         const slicesByBill = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
 
         for (const sl of allSlices) {
@@ -104,18 +126,20 @@ export async function recordSupplierPayment(db: TallymaticDb, input: RecordSuppl
           slicesByBill.set(sl.documentId, list);
         }
 
-        const { planned, unallocatedMinor } = buildSupplierPaymentPlan({
-          targetBills,
-          slicesByBill,
-          unitById,
-          totalSettledMinor,
-          allocationMode: payload.allocationMode,
-          explicitBillId: payload.billId,
-          manualSplits: payload.manualSplits,
-        });
+        const { planned, unallocatedMinor } = targetBills.length > 0
+          ? buildSupplierPaymentPlan({
+              targetBills,
+              slicesByBill,
+              unitById,
+              totalSettledMinor,
+              allocationMode: payload.allocationMode,
+              explicitBillId: payload.billId,
+              manualSplits: payload.manualSplits,
+            })
+          : { planned: [], unallocatedMinor: totalSettledMinor };
 
         const docType = whtMinor > 0n ? 'VPW' : 'VP';
-        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, docType);
+        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, docType, payload.paymentDate);
         const journal = await postJournalInTx(tx, {
           organizationId,
           branchId: defaults.branchId,

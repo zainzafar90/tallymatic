@@ -3,6 +3,7 @@ import {
   accounts,
   auditLogs,
   businessUnits,
+  customers,
   invoiceUnitSlices,
   salesInvoices,
   salesReceipts,
@@ -45,17 +46,15 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
   const bankCode = input.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND;
   const bankAccount = acctRows.find((row) => row.code === bankCode);
 
-  if (
-    !bankAccount ||
-    !bankAccount.isBankOrCash ||
-    bankAccount.status !== 'active' ||
-    !bankAccount.allowPaymentReceipt
-  ) {
-    throw new DomainError(
-      `Account ${bankCode} is not an active payment-enabled bank or cash nominal`,
-      400,
-      'INVALID_BANK_NOMINAL'
-    );
+  if (!bankAccount || !bankAccount.isBankOrCash || bankAccount.status !== 'active' || !bankAccount.allowPaymentReceipt) {
+    throw new DomainError(`Account ${bankCode} is not an active payment-enabled bank or cash nominal`, 400, 'INVALID_BANK_NOMINAL');
+  }
+
+  const [cust] = await tx.select({ id: customers.id }).from(customers)
+    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId))).limit(1);
+
+  if (!cust) {
+    throw new NotFoundError('Customer not found');
   }
 
   const unitRows = await tx.select().from(businessUnits);
@@ -64,26 +63,42 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
     ? await tx
         .select()
         .from(salesInvoices)
-        .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.customerId, input.customerId)))
+        .where(
+          and(
+            eq(salesInvoices.id, input.invoiceId),
+            eq(salesInvoices.customerId, input.customerId),
+            eq(salesInvoices.docType, 'SI'),
+            inArray(salesInvoices.status, ['approved', 'partially_paid'])
+          )
+        )
         .for('update')
     : await tx
         .select()
         .from(salesInvoices)
-        .where(and(eq(salesInvoices.customerId, input.customerId), gt(salesInvoices.balanceDueMinor, 0n)))
+        .where(
+          and(
+            eq(salesInvoices.customerId, input.customerId),
+            eq(salesInvoices.docType, 'SI'),
+            inArray(salesInvoices.status, ['approved', 'partially_paid']),
+            gt(salesInvoices.balanceDueMinor, 0n)
+          )
+        )
         .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
         .for('update');
 
-  if (targetInvoices.length === 0) {
-    throw new NotFoundError('No open invoices found to allocate tranche payment');
+  if (input.invoiceId && targetInvoices.length === 0) {
+    throw new NotFoundError('Open invoice not found to allocate tranche payment');
   }
 
   const invoiceIds = targetInvoices.map((inv) => inv.id);
-  const allSlices = await tx
-    .select()
-    .from(invoiceUnitSlices)
-    .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invoiceIds)))
-    .orderBy(asc(invoiceUnitSlices.id))
-    .for('update');
+  const allSlices = invoiceIds.length > 0
+    ? await tx
+        .select()
+        .from(invoiceUnitSlices)
+        .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invoiceIds)))
+        .orderBy(asc(invoiceUnitSlices.id))
+        .for('update')
+    : [];
   const invoiceSlicesMap = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
 
   for (const slice of allSlices) {
@@ -93,15 +108,17 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
     invoiceSlicesMap.set(slice.documentId, list);
   }
 
-  const { plans, unallocatedMinor } = buildTranchePlan({
-    targetInvoices,
-    invoiceSlicesMap,
-    unitById,
-    totalSettledMinor,
-    allocationMode: input.allocationMode,
-    explicitInvoiceId: input.invoiceId,
-    manualSplits: input.manualSplits,
-  });
+  const { plans, unallocatedMinor } = targetInvoices.length > 0
+    ? buildTranchePlan({
+        targetInvoices,
+        invoiceSlicesMap,
+        unitById,
+        totalSettledMinor,
+        allocationMode: input.allocationMode,
+        explicitInvoiceId: input.invoiceId,
+        manualSplits: input.manualSplits,
+      })
+    : { plans: [], unallocatedMinor: totalSettledMinor };
 
   if (input.paymentMode === 'cash') {
     const unitIds = new Set(
@@ -113,7 +130,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
     assertActiveUnitCashboxes(unitRows, acctRows, unitIds);
   }
 
-  const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SR');
+  const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SR', input.paymentDate);
   const journal = await postJournalInTx(tx, {
     organizationId: input.organizationId,
     branchId,

@@ -57,7 +57,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     throw new NotFoundError(`Customer not found: ${input.customerId}`);
   }
 
-  const invoiceNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SI');
+  const invoiceNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SI', input.invoiceDate);
   const prepared = await prepareInvoiceLinesTx(tx, {
     organizationId: input.organizationId,
     invoiceNumber,

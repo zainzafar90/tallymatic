@@ -81,6 +81,7 @@ export const supplierBills = pgTable(
     balanceDueMinor: bigint('balance_due_minor', { mode: 'bigint' }).notNull(),
     status: varchar('status', { length: 24 }).notNull().default('approved'),
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
+    voidedByJournalId: uuid('voided_by_journal_id').references(() => journalEntries.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_vi_org_num').on(t.organizationId, t.docType, t.billNumber)]
@@ -107,7 +108,9 @@ export const supplierPayments = pgTable(
     whtAmountMinor: bigint('wht_amount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     totalSettledMinor: bigint('total_settled_minor', { mode: 'bigint' }).notNull(),
     unallocatedMinor: bigint('unallocated_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    status: varchar('status', { length: 24 }).notNull().default('posted'),
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
+    voidedByJournalId: uuid('voided_by_journal_id').references(() => journalEntries.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_vp_org_voucher').on(t.organizationId, t.docType, t.voucherNo)]

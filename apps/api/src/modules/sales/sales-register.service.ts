@@ -15,13 +15,14 @@ import {
 import { minorToNumber, type BatchCreateInvoicesInput } from '@tallymatic/shared';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
 
 export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-    const [invRows, lineRows, sliceRows, custRows, unitRows, prodRows, empRows, lotRows, acctRows] = await Promise.all([
+    const [invRows, lineRows, sliceRows, custRows, unitRows, prodRows, empRows, lotRows, acctRows, balByCust] = await Promise.all([
       tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)),
       tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.organizationId, organizationId)),
       tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
@@ -31,6 +32,7 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
       tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
       tx.select().from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId))),
       tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
+      queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
     ]);
     const custById = new Map(custRows.map((c) => [c.id, c]));
     const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
@@ -51,16 +53,6 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
       }
 
       divsByInv.set(s.documentId, list);
-    }
-
-    const balByCust = new Map<string, bigint>();
-
-    for (const inv of invRows) {
-      const isOpenPosted = inv.status === 'approved' || inv.status === 'partially_paid';
-
-      if (inv.docType === 'SI' && isOpenPosted && inv.balanceDueMinor > 0n) {
-        balByCust.set(inv.customerId, (balByCust.get(inv.customerId) ?? 0n) + inv.balanceDueMinor);
-      }
     }
 
     return {
