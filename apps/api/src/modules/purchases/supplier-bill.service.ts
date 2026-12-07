@@ -26,6 +26,7 @@ import {
   prepareSupplierBillLines,
 } from './supplier-bill-helpers.js';
 import { reconcileLinkedPurchaseOrderTx } from './supplier-bill-reconcile.js';
+import { recordSupplierPaymentInTx } from './supplier-payment.service.js';
 
 export interface CreateSupplierBillCommand extends CreateSupplierBillInput {
   organizationId: string;
@@ -187,6 +188,22 @@ export async function createSupplierBill(db: TallymaticDb, input: CreateSupplier
             expenseLines: expRes.preparedExpenses.length,
           },
         });
+
+        if (payload.inlinePayment) {
+          await recordSupplierPaymentInTx(tx, {
+            organizationId,
+            actorId,
+            supplierId: supplier.id,
+            billId: bill.id,
+            paymentDate: payload.billDate,
+            amountMajor: payload.inlinePayment.amountMajor,
+            whtMajor: payload.inlinePayment.whtMajor,
+            paymentMode: payload.inlinePayment.paymentMode,
+            bankAccountCode: payload.inlinePayment.bankAccountCode,
+            allocationMode: 'pro_rata',
+            reference: payload.inlinePayment.reference ?? `Inline ${billNumber}`,
+          });
+        }
 
         return {
           id: bill.id,

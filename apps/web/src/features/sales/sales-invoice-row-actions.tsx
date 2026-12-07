@@ -26,6 +26,7 @@ export interface SalesInvoiceRowActionsProps {
   defaultTpl: PrintTemplateKind;
   onPrint: (tpl: PrintTemplateKind) => void;
   onRecordReceipt: () => void;
+  onIssueCredit: () => void;
   onVoid: (target: VoidDocumentTarget) => void;
 }
 
@@ -34,10 +35,12 @@ export function SalesInvoiceRowActions({
   defaultTpl,
   onPrint,
   onRecordReceipt,
+  onIssueCredit,
   onVoid,
 }: SalesInvoiceRowActionsProps) {
   const canVoid = invoice.docType === 'SI' && invoice.status === 'approved' && invoice.paid === 0 && invoice.credited === 0;
   const canRecordReceipt = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.balanceDue > 0;
+  const canIssueCredit = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.status !== 'draft';
 
   return (
     <td className="px-4 py-3 text-end">
@@ -77,6 +80,18 @@ export function SalesInvoiceRowActions({
                   className="mt-1 block w-full cursor-pointer border-t border-zinc-950/10 px-2.5 pt-2 pb-1.5 text-start text-xs font-semibold text-emerald-700 data-focus:bg-emerald-50 dark:border-white/10 dark:text-emerald-400 dark:data-focus:bg-emerald-500/10"
                 >
                   Record Receipt →
+                </button>
+              </MenuItem>
+            )}
+
+            {canIssueCredit && (
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={onIssueCredit}
+                  className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-medium text-amber-700 data-focus:bg-amber-50 dark:text-amber-400 dark:data-focus:bg-amber-500/10"
+                >
+                  Issue Credit Note (SC)
                 </button>
               </MenuItem>
             )}

@@ -3,6 +3,7 @@ import { AlertTriangle, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
+import type { InvoicePreviewResponse } from './sales-preview.api';
 import type { SalesRegisterProduct } from './sales-register.api';
 
 export interface InvoiceDraftLine {
@@ -22,6 +23,7 @@ export interface NewInvoiceLinesCardProps {
   businessUnits: Array<{ id: string; code: string; name: string }>;
   currencyPrefix: string;
   estimatedTotal: number;
+  preview?: InvoicePreviewResponse;
   warnOnOversale: boolean;
   onAddLine: () => void;
   onUpdateLine: (idx: number, patch: Partial<InvoiceDraftLine>) => void;
@@ -34,6 +36,7 @@ export function NewInvoiceLinesCard({
   businessUnits,
   currencyPrefix,
   estimatedTotal,
+  preview,
   warnOnOversale,
   onAddLine,
   onUpdateLine,
@@ -51,6 +54,20 @@ export function NewInvoiceLinesCard({
       })),
     [products]
   );
+
+  const validPreviewIndexByRow = useMemo(() => {
+    const map = new Map<number, number>();
+    let validOrdinal = 0;
+
+    lines.forEach((line, idx) => {
+      if (line.productId && (Number(line.qty) || 0) > 0) {
+        map.set(idx, validOrdinal);
+        validOrdinal += 1;
+      }
+    });
+
+    return map;
+  }, [lines]);
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
@@ -87,11 +104,18 @@ export function NewInvoiceLinesCard({
               const lots = prod?.lots ?? [];
               const qtyNum = Number(line.qty) || 0;
               const isOversold = warnOnOversale && prod !== undefined && qtyNum > prod.stockOnHand;
-              const rate = line.unitPrice.trim() ? Number(line.unitPrice) : (prod?.salePrice ?? 0);
+              const validIdx = validPreviewIndexByRow.get(idx);
+              const prevLine = validIdx !== undefined ? preview?.lines[validIdx] : undefined;
+              const rate = line.unitPrice.trim() ? Number(line.unitPrice) : (prevLine?.unitPrice ?? prod?.salePrice ?? 0);
               const gross = qtyNum * rate;
               const net = gross * (1 - (Number(line.discountPct) || 0) / 100);
-              const lineTotal = Math.max(0, net + net * ((Number(line.taxRatePct) || 0) / 100));
+              const lineTotal = prevLine ? prevLine.lineTotal : Math.max(0, net + net * ((Number(line.taxRatePct) || 0) / 100));
               const cellInput = 'font-mono-num h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-end text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950';
+              const blockEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                }
+              };
 
               return (
                 <tr key={line.key} className="hover:bg-zinc-950/[1.5%] dark:hover:bg-white/[1.5%]">
@@ -104,6 +128,11 @@ export function NewInvoiceLinesCard({
                       compact
                       onChange={(productId) => onUpdateLine(idx, { productId, lotId: '' })}
                     />
+                    {prevLine?.priceSource === 'price_list' && !line.unitPrice.trim() && (
+                      <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        Wholesale Price List rate applied ({formatCurrency(prevLine.unitPrice, currencyPrefix)})
+                      </p>
+                    )}
                     {isOversold && prod && (
                       <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
                         <AlertTriangle className="size-3 shrink-0" />
@@ -144,16 +173,16 @@ export function NewInvoiceLinesCard({
                     </td>
                   )}
                   <td className="px-2 py-2">
-                    <input type="number" min={0.01} step="any" value={line.qty} onChange={(e) => onUpdateLine(idx, { qty: e.target.value })} className={cellInput} />
+                    <input type="number" min={0.01} step="any" value={line.qty} onKeyDown={blockEnter} onChange={(e) => onUpdateLine(idx, { qty: e.target.value })} className={cellInput} />
                   </td>
                   <td className="px-2 py-2">
-                    <input type="text" placeholder="Auto" value={line.unitPrice} onChange={(e) => onUpdateLine(idx, { unitPrice: e.target.value })} className={cellInput} />
+                    <input type="text" placeholder={prevLine ? String(prevLine.unitPrice) : 'Auto'} value={line.unitPrice} onKeyDown={blockEnter} onChange={(e) => onUpdateLine(idx, { unitPrice: e.target.value })} className={cellInput} />
                   </td>
                   <td className="px-2 py-2">
-                    <input type="number" min={0} max={100} step="any" placeholder="0" value={line.discountPct} onChange={(e) => onUpdateLine(idx, { discountPct: e.target.value })} className={cellInput} />
+                    <input type="number" min={0} max={100} step="any" placeholder="0" value={line.discountPct} onKeyDown={blockEnter} onChange={(e) => onUpdateLine(idx, { discountPct: e.target.value })} className={cellInput} />
                   </td>
                   <td className="px-2 py-2">
-                    <input type="number" min={0} max={100} step="any" value={line.taxRatePct} onChange={(e) => onUpdateLine(idx, { taxRatePct: e.target.value })} className={cellInput} />
+                    <input type="number" min={0} max={100} step="any" value={line.taxRatePct} onKeyDown={blockEnter} onChange={(e) => onUpdateLine(idx, { taxRatePct: e.target.value })} className={cellInput} />
                   </td>
                   <td className="font-mono-num px-3 py-2 text-end font-semibold text-zinc-950 dark:text-white">
                     {formatCurrency(lineTotal, '')}

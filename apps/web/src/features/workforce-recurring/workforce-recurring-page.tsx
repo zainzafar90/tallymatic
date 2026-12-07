@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
 import { RecurringDrawer } from './recurring-drawer';
+import { SalespersonsTable } from './salespersons-table';
 import { WorkforceDrawer, type WorkforceDrawerKind } from './workforce-drawer';
 import {
   useRecurringOverview,
@@ -86,6 +87,8 @@ export function WorkforceRecurringPage() {
           </div>
         }
       />
+
+      <SalespersonsTable employees={wf.employees} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-2">

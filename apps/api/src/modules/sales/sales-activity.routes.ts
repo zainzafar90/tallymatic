@@ -1,7 +1,8 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
-import { isoDateSchema } from '@tallymatic/shared';
-import type { ApiEnv } from '../../infra/tenant-context.js';
+import { isoDateSchema, previewSalesInvoiceSchema } from '@tallymatic/shared';
+import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { previewSalesInvoice } from './sales-invoice-preview.service.js';
 import {
   getCustomerStatement,
   listSalesReceiptsRegister,
@@ -17,6 +18,19 @@ const stmtQuerySchema = z.object({
 
 export function createSalesActivityRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.post('/api/sales/invoices/preview', requireRoles('owner', 'manager', 'clerk'));
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/sales/invoices/preview',
+      tags: ['Sales & Tranches'],
+      request: { body: { content: { 'application/json': { schema: previewSalesInvoiceSchema } } } },
+      responses: { 200: { description: 'Dry-run authoritative invoice totals, price lists, tax, divisions, and credit-limit check' } },
+    }),
+    async (c) => c.json(await previewSalesInvoice(db, c.get('organizationId'), c.req.valid('json')))
+  );
 
   router.openapi(
     createRoute({

@@ -117,7 +117,7 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
         .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
         .map((a) => ({ code: a.code, name: a.name })),
       salespeople: empRows
-        .filter((e) => e.commissionEligible)
+        .filter((e) => e.commissionEligible && e.status === 'active')
         .map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
     };
   });

@@ -15,6 +15,7 @@ import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
+import { SalesCreditDrawer } from './sales-credit-drawer';
 import { SalesInvoiceRowActions } from './sales-invoice-row-actions';
 import { useSalesRegister } from './sales-register.queries';
 
@@ -35,6 +36,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
   const [typeFilter, setTypeFilter] = useState<'all' | 'SI' | 'SC'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
   const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind } | null>(null);
+  const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
   const defaultTpl = (smartQuery.data?.preferences.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
@@ -186,6 +188,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
                     defaultTpl={defaultTpl}
                     onPrint={(tpl) => setPrintState({ id: inv.id, template: tpl })}
                     onRecordReceipt={() => onNavigate('record-receipt', { customerId: inv.customerId, invoiceId: inv.id })}
+                    onIssueCredit={() => setCreditInvoiceId(inv.id)}
                     onVoid={setVoidTarget}
                   />
                 </tr>
@@ -196,6 +199,12 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
       </div>
 
       <InvoicePrintModal invoiceId={printState?.id ?? null} initialTemplate={printState?.template ?? defaultTpl} onClose={() => setPrintState(null)} />
+      <SalesCreditDrawer
+        key={creditInvoiceId ?? 'sc-drawer'}
+        invoiceId={creditInvoiceId}
+        onClose={() => setCreditInvoiceId(null)}
+        onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })}
+      />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void-si'} target={voidTarget} onClose={() => setVoidTarget(null)} />
     </div>
   );

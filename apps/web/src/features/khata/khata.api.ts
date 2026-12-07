@@ -10,12 +10,13 @@ export interface CreateCombinedInvoicePayload {
   customerId: string;
   branchId?: string;
   invoiceDate: string;
+  overrideCreditLimit?: boolean;
   idempotencyKey?: string;
   lines: Array<{
     productId: string;
     lotId?: string;
     qty: number;
-    unitPriceMajor: string | number;
+    unitPriceMajor?: string | number;
     taxRatePct: number;
   }>;
 }

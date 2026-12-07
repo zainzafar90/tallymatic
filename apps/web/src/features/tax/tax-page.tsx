@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Download, Landmark, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { TaxActionDrawer, type TaxActionKind } from './tax-action-drawer';
-import { useIrisAnnexH1, useIrisAnnexJ, useTaxOverview } from './tax.queries';
+import { useIrisAnnexH1, useIrisAnnexJ, useTaxMutations, useTaxOverview } from './tax.queries';
 
 export function TaxPage() {
   const [drawerKind, setDrawerKind] = useState<TaxActionKind | null>(null);
@@ -16,6 +18,18 @@ export function TaxPage() {
   const taxQuery = useTaxOverview();
   const h1Query = useIrisAnnexH1();
   const jQuery = useIrisAnnexJ();
+  const { updateRate } = useTaxMutations();
+
+  async function handleToggleRate(id: string, status: string) {
+    const next = status === 'active' ? 'inactive' : 'active';
+
+    try {
+      await updateRate.mutateAsync({ id, payload: { status: next } });
+      toast.success(`Tax rate marked ${next}`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
 
   if (taxQuery.isPending && !taxQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">Loading tax & IRIS workspace...</div>;
@@ -84,12 +98,14 @@ export function TaxPage() {
                 <th className="px-4 py-2.5 text-start">Name</th>
                 <th className="px-4 py-2.5 text-end">Rate %</th>
                 <th className="px-4 py-2.5 text-end">Non-Filer +</th>
+                <th className="px-4 py-2.5 text-start">Status</th>
+                <th className="px-4 py-2.5 text-end">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {data.rates.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-5 text-center text-xs text-zinc-500">
+                  <td colSpan={7} className="px-4 py-5 text-center text-xs text-zinc-500">
                     No custom tax rates configured yet. Click &ldquo;Add Tax Rate&rdquo; to define GST, ADT, FED, or WHT slabs.
                   </td>
                 </tr>
@@ -102,6 +118,12 @@ export function TaxPage() {
                     <td className="px-4 py-2.5 text-end font-mono-num text-xs">{r.ratePct}%</td>
                     <td className="px-4 py-2.5 text-end font-mono-num text-xs">
                       {r.additionalRatePct > 0 ? `+${r.additionalRatePct}%` : '—'}
+                    </td>
+                    <td className="px-4 py-2.5"><StatusBadge status={r.status} /></td>
+                    <td className="px-4 py-2.5 text-end">
+                      <Button size="xs" variant="outline" disabled={updateRate.isPending} onClick={() => void handleToggleRate(r.id, r.status)}>
+                        {r.status === 'active' ? 'Archive' : 'Activate'}
+                      </Button>
                     </td>
                   </tr>
                 ))

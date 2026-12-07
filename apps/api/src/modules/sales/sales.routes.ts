@@ -9,7 +9,7 @@ import {
   dispatchSalesOrderSchema,
   isoDateSchema,
 } from '@tallymatic/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
 import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
@@ -138,6 +138,11 @@ export function createSalesRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      if (body.invoices.some((inv) => inv.overrideCreditLimit)) {
+        assertActorRole(c.get('actorRole'), 'owner', 'manager');
+      }
+
       const data = await batchCreateInvoices(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
@@ -154,6 +159,11 @@ export function createSalesRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      if (body.overrideCreditLimit) {
+        assertActorRole(c.get('actorRole'), 'owner', 'manager');
+      }
+
       const { invoice, replayed } = await createCombinedInvoice(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, invoiceNumber: invoice.invoiceNumber, invoiceId: invoice.id, replayed }, 201);

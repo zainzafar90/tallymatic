@@ -117,6 +117,7 @@ export interface CreateFullSalesInvoicePayload {
   reference?: string;
   notes?: string;
   salespersonId?: string;
+  overrideCreditLimit?: boolean;
   lines: NewInvoiceLineInput[];
   inlineReceipt?: {
     amountMajor: string | number;

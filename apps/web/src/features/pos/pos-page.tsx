@@ -25,6 +25,7 @@ export function PosPage({ data }: PosPageProps) {
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<PosCartLine[]>([]);
   const [paymentMode, setPaymentMode] = useState('cash');
+  const [taxRatePct, setTaxRatePct] = useState(0);
   const [tendered, setTendered] = useState('');
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [queue, setQueue] = useState<QueuedPosOrder[]>(() => loadOfflinePosQueue());
@@ -39,7 +40,12 @@ export function PosPage({ data }: PosPageProps) {
   const catalog = data.products.filter(
     (p) => p.stockOnHand > 0 && (!term || p.name.toLowerCase().includes(term) || p.code.toLowerCase().includes(term))
   );
-  const cartTotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+  const cartTotal =
+    cart.reduce((sum, item) => {
+      const net = Math.round(item.unitPrice * item.qty * 100);
+
+      return sum + net + Math.floor((net * Math.round(taxRatePct * 100) + 5000) / 10000);
+    }, 0) / 100;
 
   function addToCart(prod: KhataOverviewResponse['products'][number]) {
     setCart((prev) => {
@@ -64,14 +70,9 @@ export function PosPage({ data }: PosPageProps) {
     const payload = {
       saleDate: data.today,
       paymentMode,
-      tenderedMajor: tendered || String(cartTotal),
+      tenderedMajor: tendered.trim() || undefined,
       clientOfflineId,
-      lines: cart.map((c) => ({
-        productId: c.productId,
-        qty: c.qty,
-        unitPriceMajor: String(c.unitPrice),
-        taxRatePct: 0,
-      })),
+      lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct })),
     };
 
     if (simulateOffline || !navigator.onLine) {
@@ -135,10 +136,22 @@ export function PosPage({ data }: PosPageProps) {
         title="Offline-Capable Thermal POS"
         subtitle="Fast counter billing with automatic FIFO COGS, Dual-Clock warranty stamp, and idempotent offline sync"
         badge={
-          <Badge color={simulateOffline ? 'amber' : 'emerald'}>
-            {simulateOffline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-            {simulateOffline ? 'Offline Queue Mode' : 'Live Sync Online'}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="POS tax rate"
+              value={String(taxRatePct)}
+              onChange={(e) => setTaxRatePct(Number(e.target.value) || 0)}
+              className="h-7 rounded-lg border border-zinc-950/10 bg-white px-2 text-xs font-medium dark:border-white/10 dark:bg-zinc-900"
+            >
+              <option value="0">Tax 0%</option>
+              <option value="18">GST 18%</option>
+              <option value="5">Tax 5%</option>
+            </select>
+            <Badge color={simulateOffline ? 'amber' : 'emerald'}>
+              {simulateOffline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
+              {simulateOffline ? 'Offline Queue Mode' : 'Live Sync Online'}
+            </Badge>
+          </div>
         }
         actions={
           <div className="flex flex-wrap gap-2">

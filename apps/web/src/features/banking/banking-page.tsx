@@ -12,6 +12,7 @@ import { TableContainer } from '../../components/ui/table-container';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
 import { BankAccountsGrid } from './bank-accounts-grid';
 import { BankingActionDrawer, type BankingDrawerMode } from './banking-action-drawer';
+import { ChequeBooksPanel } from './cheque-books-panel';
 import { useBankingMutations, useBankingOverview } from './banking.queries';
 
 const PDC_BADGE_COLORS: Record<string, 'zinc' | 'amber' | 'emerald' | 'rose'> = {
@@ -191,6 +192,8 @@ export function BankingPage({ initialAction, actionSeq, onConsumeAction }: Banki
           </tbody>
         </table>
       </TableContainer>
+
+      <ChequeBooksPanel bankAccounts={data.bankAccounts} />
 
       {drawerMode && (
         <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />

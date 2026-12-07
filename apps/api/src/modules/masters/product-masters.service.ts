@@ -1,102 +1,18 @@
-import { and, asc, eq } from 'drizzle-orm';
-import {
-  businessUnits,
-  products,
-  suppliers,
-  uoms,
-  withTenantTx,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import {
-  minorStringToBigInt,
-  toMinor,
-  type CreateProductInput,
-  type UpdateProductInput,
-} from '@tallymatic/shared';
+import { and, eq } from 'drizzle-orm';
+import { products, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import type { CreateProductInput, UpdateProductInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeProduct } from './masters.query.js';
-
-function resolveMinor(minorStr: string | undefined, major: string | number | undefined, fallback: bigint): bigint {
-  if (minorStr !== undefined) {
-    return minorStringToBigInt(minorStr);
-  }
-
-  if (major !== undefined) {
-    return toMinor(major);
-  }
-
-  return fallback;
-}
-
-async function resolveDefaultUnitIdTx(tx: TallymaticTx, orgId: string, requested?: string): Promise<string | null> {
-  if (requested) {
-    const [unit] = await tx
-      .select({ id: businessUnits.id })
-      .from(businessUnits)
-      .where(and(eq(businessUnits.id, requested), eq(businessUnits.organizationId, orgId)))
-      .limit(1);
-
-    if (!unit) {
-      throw new DomainError('Business unit not found in this organization', 400, 'INVALID_BUSINESS_UNIT');
-    }
-
-    return unit.id;
-  }
-
-  const [fallback] = await tx
-    .select({ id: businessUnits.id })
-    .from(businessUnits)
-    .where(eq(businessUnits.organizationId, orgId))
-    .orderBy(asc(businessUnits.priorityRank))
-    .limit(1);
-
-  return fallback?.id ?? null;
-}
-
-async function resolveBaseUomIdTx(tx: TallymaticTx, orgId: string, requested?: string): Promise<string | null> {
-  if (requested) {
-    const [uom] = await tx
-      .select({ id: uoms.id })
-      .from(uoms)
-      .where(and(eq(uoms.id, requested), eq(uoms.organizationId, orgId)))
-      .limit(1);
-
-    if (!uom) {
-      throw new DomainError('Base UOM not found in this organization', 400, 'INVALID_UOM');
-    }
-
-    return uom.id;
-  }
-
-  const [fallback] = await tx
-    .select({ id: uoms.id })
-    .from(uoms)
-    .where(eq(uoms.organizationId, orgId))
-    .orderBy(asc(uoms.code))
-    .limit(1);
-
-  return fallback?.id ?? null;
-}
-
-async function assertSupplierTx(tx: TallymaticTx, orgId: string, supplierId?: string | null): Promise<void> {
-  if (!supplierId) {
-    return;
-  }
-
-  const [row] = await tx
-    .select({ id: suppliers.id })
-    .from(suppliers)
-    .where(and(eq(suppliers.id, supplierId), eq(suppliers.organizationId, orgId)))
-    .limit(1);
-
-  if (!row) {
-    throw new DomainError('Preferred supplier not found in this organization', 400, 'INVALID_SUPPLIER');
-  }
-}
+import {
+  assertCategoryTx,
+  assertSupplierTx,
+  resolveBaseUomIdTx,
+  resolveDefaultUnitIdTx,
+  resolveProductMinor,
+} from './product-masters.helpers.js';
 
 export async function createProduct(
   db: TallymaticDb,
@@ -115,6 +31,7 @@ export async function createProduct(
         const uomId = await resolveBaseUomIdTx(tx, organizationId, payload.baseUomId);
 
         await assertSupplierTx(tx, organizationId, payload.preferredSupplierId);
+        await assertCategoryTx(tx, organizationId, payload.categoryId);
 
         const code = payload.code ?? (await nextMasterCodeTx(tx, organizationId, defaults.branchId, 'SKU'));
         const [created] = await tx
@@ -127,10 +44,11 @@ export async function createProduct(
             hsCode: payload.hsCode ?? null,
             name: payload.name,
             productType: payload.productType,
+            categoryId: payload.categoryId ?? null,
             defaultBusinessUnitId: unitId,
             baseUomId: uomId,
-            salePriceMinor: resolveMinor(payload.salePriceMinor, payload.salePriceMajor, 0n),
-            purchaseCostMinor: resolveMinor(payload.purchaseCostMinor, payload.purchaseCostMajor, 0n),
+            salePriceMinor: resolveProductMinor(payload.salePriceMinor, payload.salePriceMajor, 0n),
+            purchaseCostMinor: resolveProductMinor(payload.purchaseCostMinor, payload.purchaseCostMajor, 0n),
             lowStockThreshold: payload.lowStockThreshold,
             preferredSupplierId: payload.preferredSupplierId ?? null,
             trackLots: payload.trackLots,
@@ -161,26 +79,22 @@ export async function updateProduct(
   input: UpdateProductInput & { organizationId: string; productId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(products)
-      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId)))
-      .limit(1);
+    const [existing] = await tx.select().from(products)
+      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId))).limit(1);
 
     if (!existing) {
       throw new NotFoundError('Product not found');
     }
 
-    const unitId =
-      input.defaultBusinessUnitId !== undefined
-        ? await resolveDefaultUnitIdTx(tx, input.organizationId, input.defaultBusinessUnitId)
-        : existing.defaultBusinessUnitId;
-    const uomId =
-      input.baseUomId !== undefined
-        ? await resolveBaseUomIdTx(tx, input.organizationId, input.baseUomId)
-        : existing.baseUomId;
+    const unitId = input.defaultBusinessUnitId !== undefined
+      ? await resolveDefaultUnitIdTx(tx, input.organizationId, input.defaultBusinessUnitId)
+      : existing.defaultBusinessUnitId;
+    const uomId = input.baseUomId !== undefined
+      ? await resolveBaseUomIdTx(tx, input.organizationId, input.baseUomId)
+      : existing.baseUomId;
 
     await assertSupplierTx(tx, input.organizationId, input.preferredSupplierId);
+    await assertCategoryTx(tx, input.organizationId, input.categoryId);
 
     const [updated] = await tx
       .update(products)
@@ -191,10 +105,11 @@ export async function updateProduct(
         hsCode: input.hsCode ?? existing.hsCode,
         name: input.name ?? existing.name,
         productType: input.productType ?? existing.productType,
+        categoryId: input.categoryId !== undefined ? input.categoryId : existing.categoryId,
         defaultBusinessUnitId: unitId,
         baseUomId: uomId,
-        salePriceMinor: resolveMinor(input.salePriceMinor, input.salePriceMajor, existing.salePriceMinor),
-        purchaseCostMinor: resolveMinor(input.purchaseCostMinor, input.purchaseCostMajor, existing.purchaseCostMinor),
+        salePriceMinor: resolveProductMinor(input.salePriceMinor, input.salePriceMajor, existing.salePriceMinor),
+        purchaseCostMinor: resolveProductMinor(input.purchaseCostMinor, input.purchaseCostMajor, existing.purchaseCostMinor),
         lowStockThreshold: input.lowStockThreshold ?? existing.lowStockThreshold,
         preferredSupplierId: input.preferredSupplierId !== undefined ? input.preferredSupplierId : existing.preferredSupplierId,
         trackLots: input.trackLots ?? existing.trackLots,

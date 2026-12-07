@@ -65,6 +65,21 @@ export function postWarehouse(payload: Record<string, unknown>) {
   });
 }
 
+export function patchWarehouse(id: string, payload: Record<string, unknown>) {
+  return requestJson<{ ok: boolean }>(`/api/inventory/warehouses/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function postStockAdjustment(payload: Record<string, unknown>) {
+  return requestJson<{ ok: boolean; voucherNo: string }>('/api/inventory/adjustments', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify(payload),
+  });
+}
+
 export function postStockTransfer(payload: Record<string, unknown>) {
   return requestJson<{ ok: boolean; transfer: { transferNumber: string; qtyBase: number } }>('/api/inventory/transfers', {
     method: 'POST',

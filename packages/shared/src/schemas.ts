@@ -51,6 +51,7 @@ export const createCombinedInvoiceSchema = z
     reference: z.string().max(120).optional(),
     notes: z.string().max(1000).optional(),
     salespersonId: z.string().optional(),
+    overrideCreditLimit: z.boolean().default(false),
     lines: z
       .array(
         z.object({

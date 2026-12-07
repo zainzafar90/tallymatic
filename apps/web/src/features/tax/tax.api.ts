@@ -77,6 +77,13 @@ export function postTaxRate(payload: Record<string, unknown>) {
   });
 }
 
+export function patchTaxRate(id: string, payload: Record<string, unknown>) {
+  return requestJson<{ ok: boolean }>(`/api/tax/rates/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function postWhtRemittance(payload: Record<string, unknown>) {
   return requestJson<{ ok: boolean; payment: { voucherNo: string } }>('/api/tax/wht-payments', {
     method: 'POST',

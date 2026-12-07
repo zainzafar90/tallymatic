@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Pencil, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, StockFilterValue } from '../../app/nav-items';
@@ -10,15 +10,18 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
+import { CategoriesStrip } from './categories-strip';
 import { MasterCreateDrawer, type MasterEntityTab } from './master-create-drawer';
 import {
   buildDirectoryRows,
+  findDirectoryRecord,
   MASTER_TABS,
   normalizeMasterTab,
   STOCK_FILTER_OPTIONS,
   type DirectoryRow,
 } from './masters-directory-rows';
 import { useMastersOverview, useToggleMasterStatusMutation } from './masters.queries';
+import type { EditableMasterRecord } from './masters.types';
 
 export interface MastersPageProps {
   lockedTab?: MasterEntityTab;
@@ -40,6 +43,7 @@ export function MastersPage({
   const [search, setSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [editRecord, setEditRecord] = useState<EditableMasterRecord | undefined>(undefined);
 
   const { t } = useLocale();
   const mastersQuery = useMastersOverview();
@@ -51,6 +55,7 @@ export function MastersPage({
 
   useEffect(() => {
     if (initialAction === 'new') {
+      setEditRecord(undefined);
       setIsDrawerOpen(true);
       onConsumeAction?.();
     }
@@ -94,12 +99,21 @@ export function MastersPage({
             : 'Customers, suppliers, catalog items, and profit-and-cash business units'
         }
         actions={
-          <Button size="sm" variant="primary" onClick={() => setIsDrawerOpen(true)}>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              setEditRecord(undefined);
+              setIsDrawerOpen(true);
+            }}
+          >
             <Plus className="size-4" />
             <span>Add {MASTER_TABS.find((tab) => tab.id === activeTab)?.label.slice(0, -1)}</span>
           </Button>
         }
       />
+
+      {activeTab === 'products' && <CategoriesStrip categories={data.categories ?? []} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!lockedTab && (
@@ -159,9 +173,21 @@ export function MastersPage({
                   <td className="px-4 py-3 text-xs text-zinc-500">{row.details}</td>
                   <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
                   <td className="px-4 py-3 text-end">
-                    <Button size="xs" variant="outline" onClick={() => void handleToggle(row)}>
-                      {row.status === 'active' ? 'Archive' : 'Activate'}
-                    </Button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          setEditRecord(findDirectoryRecord(data, row));
+                          setIsDrawerOpen(true);
+                        }}
+                      >
+                        <Pencil className="size-3" /> Edit
+                      </Button>
+                      <Button size="xs" variant="outline" onClick={() => void handleToggle(row)}>
+                        {row.status === 'active' ? 'Archive' : 'Activate'}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -171,7 +197,14 @@ export function MastersPage({
       </TableContainer>
 
       {isDrawerOpen && (
-        <MasterCreateDrawer key={`${activeTab}-${actionSeq ?? 0}`} isOpen entity={activeTab} data={data} onClose={() => setIsDrawerOpen(false)} />
+        <MasterCreateDrawer
+          key={`${activeTab}-${editRecord?.id ?? 'new'}-${actionSeq ?? 0}`}
+          isOpen
+          entity={activeTab}
+          editRecord={editRecord}
+          data={data}
+          onClose={() => setIsDrawerOpen(false)}
+        />
       )}
     </div>
   );

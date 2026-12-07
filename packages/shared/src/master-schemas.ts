@@ -67,6 +67,7 @@ export const createProductSchema = z.object({
   hsCode: z.string().trim().max(32).optional(),
   name: z.string().trim().min(2).max(255),
   productType: z.enum(['stock', 'service', 'assembly']).default('stock'),
+  categoryId: z.string().uuid().nullable().optional(),
   defaultBusinessUnitId: z.string().uuid().optional(),
   baseUomId: z.string().uuid().optional(),
   salePriceMajor: decimalMoneySchema.optional(),

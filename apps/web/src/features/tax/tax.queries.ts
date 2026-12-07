@@ -4,6 +4,7 @@ import {
   fetchIrisAnnexH1,
   fetchIrisAnnexJ,
   fetchTaxOverview,
+  patchTaxRate,
   postTaxRate,
   postWhtRemittance,
 } from './tax.api';
@@ -30,6 +31,10 @@ export function useTaxMutations() {
 
   return {
     createRate: useMutation({ mutationFn: postTaxRate, onSuccess: invalidate }),
+    updateRate: useMutation({
+      mutationFn: (vars: { id: string; payload: Record<string, unknown> }) => patchTaxRate(vars.id, vars.payload),
+      onSuccess: invalidate,
+    }),
     remitWht: useMutation({ mutationFn: postWhtRemittance, onSuccess: invalidate }),
   };
 }

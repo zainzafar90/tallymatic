@@ -87,8 +87,12 @@ export async function loadAndValidateClaimTargetTx(
     .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.customerId, input.customerId)))
     .for('update');
 
-  if (!invoice) {
-    throw new NotFoundError(`Invoice not found: ${input.invoiceId}`);
+  if (!invoice || invoice.docType !== 'SI') {
+    throw new NotFoundError(`Sales invoice not found: ${input.invoiceId}`);
+  }
+
+  if (invoice.status === 'voided' || invoice.status === 'draft' || invoice.status === 'pending_approval') {
+    throw new DomainError(`Cannot file warranty claim against ${invoice.status} invoice`, 400, 'INVALID_INVOICE_STATUS');
   }
 
   if (input.claimDate < invoice.invoiceDate) {

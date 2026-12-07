@@ -1,81 +1,103 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  UpdateBusinessUnitInput,
+  UpdateCategoryInput,
+  UpdateCustomerInput,
+  UpdateProductInput,
+  UpdateSupplierInput,
+} from '@tallymatic/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   createBusinessUnitMaster,
+  createCategoryMaster,
   createCustomerMaster,
   createProductMaster,
   createSupplierMaster,
   fetchMastersOverview,
   toggleMasterStatus,
+  updateBusinessUnitMaster,
+  updateCategoryMaster,
+  updateCustomerMaster,
+  updateProductMaster,
+  updateSupplierMaster,
 } from './masters.api';
 
+function useMasterInvalidator() {
+  const queryClient = useQueryClient();
+
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
+    invalidateLedgerQueries(queryClient);
+  };
+}
+
 export function useMastersOverview() {
-  return useQuery({
-    queryKey: queryKeys.masters,
-    queryFn: fetchMastersOverview,
-  });
+  return useQuery({ queryKey: queryKeys.masters, queryFn: fetchMastersOverview });
 }
 
 export function useCreateCustomerMutation() {
-  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: createCustomerMaster, onSuccess: useMasterInvalidator() });
+}
 
+export function useUpdateCustomerMutation() {
   return useMutation({
-    mutationFn: createCustomerMaster,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
-      invalidateLedgerQueries(queryClient);
-    },
+    mutationFn: (vars: { id: string; payload: UpdateCustomerInput }) => updateCustomerMaster(vars.id, vars.payload),
+    onSuccess: useMasterInvalidator(),
   });
 }
 
 export function useCreateSupplierMutation() {
-  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: createSupplierMaster, onSuccess: useMasterInvalidator() });
+}
 
+export function useUpdateSupplierMutation() {
   return useMutation({
-    mutationFn: createSupplierMaster,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
-      invalidateLedgerQueries(queryClient);
-    },
+    mutationFn: (vars: { id: string; payload: UpdateSupplierInput }) => updateSupplierMaster(vars.id, vars.payload),
+    onSuccess: useMasterInvalidator(),
   });
 }
 
 export function useCreateProductMutation() {
-  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: createProductMaster, onSuccess: useMasterInvalidator() });
+}
 
+export function useUpdateProductMutation() {
   return useMutation({
-    mutationFn: createProductMaster,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
-      invalidateLedgerQueries(queryClient);
-    },
+    mutationFn: (vars: { id: string; payload: UpdateProductInput }) => updateProductMaster(vars.id, vars.payload),
+    onSuccess: useMasterInvalidator(),
   });
 }
 
 export function useCreateBusinessUnitMutation() {
-  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: createBusinessUnitMaster, onSuccess: useMasterInvalidator() });
+}
 
+export function useUpdateBusinessUnitMutation() {
   return useMutation({
-    mutationFn: createBusinessUnitMaster,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
-      invalidateLedgerQueries(queryClient);
-    },
+    mutationFn: (vars: { id: string; payload: UpdateBusinessUnitInput }) =>
+      updateBusinessUnitMaster(vars.id, vars.payload),
+    onSuccess: useMasterInvalidator(),
+  });
+}
+
+export function useCreateCategoryMutation() {
+  return useMutation({ mutationFn: createCategoryMaster, onSuccess: useMasterInvalidator() });
+}
+
+export function useUpdateCategoryMutation() {
+  return useMutation({
+    mutationFn: (vars: { id: string; payload: UpdateCategoryInput }) => updateCategoryMaster(vars.id, vars.payload),
+    onSuccess: useMasterInvalidator(),
   });
 }
 
 export function useToggleMasterStatusMutation() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (args: {
       entity: 'customers' | 'suppliers' | 'products' | 'business-units';
       id: string;
       status: 'active' | 'inactive';
     }) => toggleMasterStatus(args.entity, args.id, args.status),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
-      invalidateLedgerQueries(queryClient);
-    },
+    onSuccess: useMasterInvalidator(),
   });
 }

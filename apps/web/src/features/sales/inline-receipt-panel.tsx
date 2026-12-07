@@ -14,6 +14,8 @@ export interface InlineReceiptPanelProps {
   amount: string;
   estimatedTotal: number;
   currencyPrefix: string;
+  title?: string;
+  direction?: 'receive' | 'pay';
   onChangeBank: (code: string) => void;
   onChangeMode: (mode: string) => void;
   onChangeAmount: (amount: string) => void;
@@ -28,10 +30,14 @@ export function InlineReceiptPanel({
   amount,
   estimatedTotal,
   currencyPrefix,
+  title = 'Add Immediate Receipt (Optional Cash / Bank Payment)',
+  direction = 'receive',
   onChangeBank,
   onChangeMode,
   onChangeAmount,
 }: InlineReceiptPanelProps) {
+  const isPay = direction === 'pay';
+
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
       <button
@@ -41,16 +47,16 @@ export function InlineReceiptPanel({
       >
         <span className="inline-flex items-center gap-2">
           {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}
-          Add Immediate Receipt (Optional Cash / Bank Payment)
+          {title}
         </span>
         {isOpen && Number(amount) > 0 && (
-          <Badge color="emerald">Receiving {formatCurrency(Number(amount), currencyPrefix)}</Badge>
+          <Badge color="emerald">{isPay ? 'Paying' : 'Receiving'} {formatCurrency(Number(amount), currencyPrefix)}</Badge>
         )}
       </button>
       {isOpen && (
         <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
           <Select
-            label="Deposit Account"
+            label={isPay ? 'Pay From Account' : 'Deposit Account'}
             value={activeBank}
             options={bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
             onChange={onChangeBank}
@@ -68,7 +74,7 @@ export function InlineReceiptPanel({
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Input
-                label="Amount Received Now"
+                label={isPay ? 'Amount Paid Now' : 'Amount Received Now'}
                 placeholder={String(estimatedTotal || '')}
                 value={amount}
                 onChange={(e) => onChangeAmount(e.target.value)}

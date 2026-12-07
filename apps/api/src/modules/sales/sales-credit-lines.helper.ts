@@ -22,6 +22,10 @@ export interface PreparedCreditLine {
   productCode: string;
   businessUnitId: string;
   warehouseId: string | null;
+  uomId: string | null;
+  unitPriceMinor: bigint;
+  discountBps: number;
+  taxBps: number;
   reqQtyScaled: bigint;
   nextCreditedQtyBase: string;
   lineCreditMinor: bigint;
@@ -188,6 +192,10 @@ export async function prepareSalesCreditLinesTx(
       productCode: prod?.code ?? 'ITEM',
       businessUnitId: orig.businessUnitId,
       warehouseId: orig.warehouseId,
+      uomId: orig.uomId,
+      unitPriceMinor: orig.unitPriceMinor,
+      discountBps: orig.discountBps,
+      taxBps: orig.taxBps,
       reqQtyScaled,
       nextCreditedQtyBase: (Number(cumQty) / 10_000).toFixed(4),
       lineCreditMinor,

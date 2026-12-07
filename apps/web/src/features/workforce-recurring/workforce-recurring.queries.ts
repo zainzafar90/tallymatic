@@ -16,12 +16,17 @@ export function useWorkforceRecurringMutations() {
     await Promise.all([
       qc.invalidateQueries({ queryKey: queryKeys.workforceOverview }),
       qc.invalidateQueries({ queryKey: queryKeys.recurringOverview }),
+      qc.invalidateQueries({ queryKey: queryKeys.salesRegister }),
       qc.invalidateQueries({ queryKey: queryKeys.accountingRoot }),
     ]);
   };
 
   return {
     createEmployee: useMutation({ mutationFn: workforceRecurringApi.createEmployee, onSuccess: invalidate }),
+    updateEmployee: useMutation({
+      mutationFn: (p: { id: string; body: Record<string, unknown> }) => workforceRecurringApi.updateEmployee(p.id, p.body),
+      onSuccess: invalidate,
+    }),
     createTarget: useMutation({ mutationFn: workforceRecurringApi.createTarget, onSuccess: invalidate }),
     accrueCommission: useMutation({ mutationFn: workforceRecurringApi.accrueCommission, onSuccess: invalidate }),
     payCommission: useMutation({

@@ -81,6 +81,8 @@ export const workforceRecurringApi = {
   getRecurring: () => requestJson<RecurringOverviewDto>('/api/recurring/overview'),
   createEmployee: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; employee: { code: string } }>('/api/workforce/employees', { method: 'POST', body: JSON.stringify(body) }),
+  updateEmployee: (id: string, body: Record<string, unknown>) =>
+    requestJson<{ ok: boolean }>(`/api/workforce/employees/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   createTarget: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean }>('/api/workforce/targets', { method: 'POST', body: JSON.stringify(body) }),
   accrueCommission: (body: Record<string, unknown>) =>

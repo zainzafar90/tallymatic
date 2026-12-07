@@ -12,6 +12,7 @@ const RecordReceiptPage = lazy(() => import('../features/sales/record-receipt-pa
 const SalesPipelinePage = lazy(() => import('../features/sales/sales-pipeline-page').then((m) => ({ default: m.SalesPipelinePage })));
 const PosPage = lazy(() => import('../features/pos/pos-page').then((m) => ({ default: m.PosPage })));
 const PurchasesPage = lazy(() => import('../features/purchases/purchases-page').then((m) => ({ default: m.PurchasesPage })));
+const PurchaseSuppliersPage = lazy(() => import('../features/purchases/purchase-suppliers-page').then((m) => ({ default: m.PurchaseSuppliersPage })));
 const NewSupplierBillPage = lazy(() => import('../features/purchases/new-supplier-bill-page').then((m) => ({ default: m.NewSupplierBillPage })));
 const BankingPage = lazy(() => import('../features/banking/banking-page').then((m) => ({ default: m.BankingPage })));
 const MastersPage = lazy(() => import('../features/masters/masters-page').then((m) => ({ default: m.MastersPage })));
@@ -92,7 +93,7 @@ export function SectionRouter({
         />
       )}
       {activeSection === 'purchase-suppliers' && (
-        <MastersPage lockedTab="suppliers" initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <PurchaseSuppliersPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'new-supplier-bill' && <NewSupplierBillPage onNavigate={onNavigate} />}
       {activeSection === 'banking' && (

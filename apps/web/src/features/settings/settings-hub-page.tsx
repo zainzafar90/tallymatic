@@ -4,6 +4,7 @@ import type { AppSection, NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
+import { BranchesCard } from './branches-card';
 import { CompanyProfileCard } from './company-profile-card';
 import type { SmartModulesDto, SmartPreferencesDto } from './smart-settings.api';
 import { useSmartSettings, useUpdateSmartSettingsMutation } from './smart-settings.queries';
@@ -72,6 +73,7 @@ export function SettingsHubPage({ onNavigate }: SettingsHubPageProps) {
       />
 
       <CompanyProfileCard />
+      <BranchesCard />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="rounded-xl border border-zinc-950/10 bg-white p-5 lg:col-span-2 dark:border-white/10 dark:bg-zinc-900/60">

@@ -49,157 +49,108 @@ export async function createSalesCreditNote(
           throw new DomainError('Credit note date cannot precede invoice date', 400, 'INVALID_CREDIT_DATE');
         }
 
-        const slices = await tx
-          .select()
-          .from(invoiceUnitSlices)
-          .where(
-            and(
-              eq(invoiceUnitSlices.documentType, 'SI'),
-              eq(invoiceUnitSlices.documentId, invoice.id),
-              eq(invoiceUnitSlices.organizationId, organizationId)
-            )
-          )
+        const slices = await tx.select().from(invoiceUnitSlices)
+          .where(and(eq(invoiceUnitSlices.documentType, 'SI'), eq(invoiceUnitSlices.documentId, invoice.id), eq(invoiceUnitSlices.organizationId, organizationId)))
           .for('update');
         const sliceByUnit = new Map(slices.map((s) => [s.businessUnitId, s]));
         const built = await prepareSalesCreditLinesTx(tx, {
-          organizationId,
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoiceNumber,
-          restockType: payload.restockType,
-          reqLines: payload.lines,
+          organizationId, invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, restockType: payload.restockType, reqLines: payload.lines,
         });
 
-        if (built.totalCreditMinor > invoice.balanceDueMinor) {
-          throw new DomainError('Sales credit exceeds open invoice balance; use Warranty Claim for over-credit settlement', 400, 'CREDIT_EXCEEDS_BALANCE');
-        }
+        let appliedToInvoice = 0n;
 
         for (const [unitId, amount] of built.creditByUnit.entries()) {
+          /* Always credit 230201 Debtors; over-balance returns become real customer ledger credit */
+          built.glLines.push({
+            accountCode: NOMINAL_CODES.DEBTORS, description: `AR credit ${invoice.invoiceNumber}`,
+            debitBaseMinor: 0n, creditBaseMinor: amount, businessUnitId: unitId, partyType: 'customer', partyId: invoice.customerId,
+          });
           const slice = sliceByUnit.get(unitId);
 
-          if (!slice || amount > slice.remainingAmountMinor) {
-            throw new DomainError('Return amount exceeds open division slice balance', 400, 'SLICE_EXCEEDED');
-          }
+          if (slice && slice.remainingAmountMinor > 0n) {
+            const sliceCredit = amount > slice.remainingAmountMinor ? slice.remainingAmountMinor : amount;
 
-          built.glLines.push({
-            accountCode: NOMINAL_CODES.DEBTORS,
-            description: `AR credit ${invoice.invoiceNumber}`,
-            debitBaseMinor: 0n,
-            creditBaseMinor: amount,
-            businessUnitId: unitId,
-            partyType: 'customer',
-            partyId: invoice.customerId,
-          });
-          await tx
-            .update(invoiceUnitSlices)
-            .set({ creditedAmountMinor: slice.creditedAmountMinor + amount, remainingAmountMinor: slice.remainingAmountMinor - amount })
-            .where(eq(invoiceUnitSlices.id, slice.id));
+            appliedToInvoice += sliceCredit;
+            await tx.update(invoiceUnitSlices)
+              .set({ creditedAmountMinor: slice.creditedAmountMinor + sliceCredit, remainingAmountMinor: slice.remainingAmountMinor - sliceCredit })
+              .where(and(eq(invoiceUnitSlices.id, slice.id), eq(invoiceUnitSlices.organizationId, organizationId)));
+          }
         }
 
-        const scNumber = await nextDocumentNumberTx(tx, organizationId, invoice.branchId ?? defaults.branchId, 'SC');
-        const [scDoc] = await tx
-          .insert(salesInvoices)
-          .values({
-            organizationId,
-            branchId: invoice.branchId ?? defaults.branchId,
-            docType: 'SC',
-            invoiceNumber: scNumber,
-            customerId: invoice.customerId,
-            invoiceDate: payload.creditDate,
-            dueDate: payload.creditDate,
-            subtotalMinor: built.totalSubMinor,
-            taxMinor: built.totalTaxMinor,
-            totalMinor: built.totalCreditMinor,
-            paidMinor: built.totalCreditMinor,
-            balanceDueMinor: 0n,
-            status: 'paid',
-            reference: invoice.invoiceNumber,
-            notes: payload.notes ?? null,
-          })
-          .returning();
+        const branchId = invoice.branchId ?? defaults.branchId;
+        const scNumber = await nextDocumentNumberTx(tx, organizationId, branchId, 'SC', payload.creditDate);
+        const [scDoc] = await tx.insert(salesInvoices).values({
+          organizationId, branchId, docType: 'SC', invoiceNumber: scNumber, customerId: invoice.customerId,
+          invoiceDate: payload.creditDate, dueDate: payload.creditDate, subtotalMinor: built.totalSubMinor,
+          taxMinor: built.totalTaxMinor, totalMinor: built.totalCreditMinor, paidMinor: built.totalCreditMinor,
+          balanceDueMinor: 0n, status: 'paid', reference: invoice.invoiceNumber, notes: payload.notes ?? null,
+        }).returning();
 
         if (!scDoc) {
           throw new DomainError('Failed to create sales credit document', 500, 'SC_INSERT_FAILED');
         }
 
         const journal = await postJournalInTx(tx, {
-          organizationId,
-          branchId: invoice.branchId ?? defaults.branchId,
-          actorId,
-          voucherType: 'SC',
-          voucherNo: scNumber,
-          entryDate: payload.creditDate,
-          reference: invoice.invoiceNumber,
-          memo: payload.notes ?? `Sales Credit against ${invoice.invoiceNumber}`,
-          sourceEntityType: 'sales_credit',
-          sourceEntityId: scDoc.id,
-          lines: built.glLines,
+          organizationId, branchId, actorId, voucherType: 'SC', voucherNo: scNumber, entryDate: payload.creditDate,
+          reference: invoice.invoiceNumber, memo: payload.notes ?? `Sales Credit against ${invoice.invoiceNumber}`,
+          sourceEntityType: 'sales_credit', sourceEntityId: scDoc.id, lines: built.glLines,
         });
 
-        await tx.update(salesInvoices).set({ journalEntryId: journal.id }).where(eq(salesInvoices.id, scDoc.id));
+        await tx.update(salesInvoices).set({ journalEntryId: journal.id })
+          .where(and(eq(salesInvoices.id, scDoc.id), eq(salesInvoices.organizationId, organizationId)));
+
+        /* Persist itemized SC lines so PDF and detail endpoints render returned SKUs */
+        await tx.insert(salesInvoiceLines).values(
+          built.prepared.map((item, idx) => {
+            const qtyStr = (Number(item.reqQtyScaled) / 10_000).toFixed(4);
+            const whId = payload.restockType === 'quarantine_claim'
+              ? defaults.quarantineWarehouseId
+              : (item.warehouseId ?? defaults.mainWarehouseId);
+
+            return {
+              organizationId, invoiceId: scDoc.id, lineNo: idx + 1, productId: item.productId,
+              businessUnitId: item.businessUnitId, warehouseId: whId,
+              uomId: item.uomId, qtyUom: qtyStr, qtyBase: qtyStr, unitPriceMinor: item.unitPriceMinor,
+              discountBps: item.discountBps, discountMinor: 0n, taxBps: item.taxBps, taxMinor: item.lineTaxMinor,
+              lineTotalMinor: item.lineCreditMinor,
+            };
+          })
+        );
 
         for (const item of built.prepared) {
-          await tx
-            .update(salesInvoiceLines)
-            .set({ creditedQtyBase: item.nextCreditedQtyBase })
-            .where(eq(salesInvoiceLines.id, item.origLineId));
+          await tx.update(salesInvoiceLines).set({ creditedQtyBase: item.nextCreditedQtyBase })
+            .where(and(eq(salesInvoiceLines.id, item.origLineId), eq(salesInvoiceLines.organizationId, organizationId)));
 
           if (item.isStockItem && item.cogsRestoreMinor > 0n) {
-            const whId =
-              payload.restockType === 'quarantine_claim'
-                ? defaults.quarantineWarehouseId
-                : (item.warehouseId ?? defaults.mainWarehouseId);
+            const whId = payload.restockType === 'quarantine_claim' ? defaults.quarantineWarehouseId : (item.warehouseId ?? defaults.mainWarehouseId);
             const qtyStr = (Number(item.reqQtyScaled) / 10_000).toFixed(4);
-            const [lot] = await tx
-              .insert(stockLots)
-              .values({
-                organizationId,
-                productId: item.productId,
-                warehouseId: whId,
-                lotCode: `${scNumber}-${item.productCode}`,
-                receivedDate: payload.creditDate,
-                sourceDocType: 'SC',
-                sourceDocId: scDoc.id,
-                qtyReceivedBase: qtyStr,
-                qtyRemainingBase: qtyStr,
-              })
-              .returning();
+            const [lot] = await tx.insert(stockLots).values({
+              organizationId, productId: item.productId, warehouseId: whId, lotCode: `${scNumber}-${item.productCode}`,
+              receivedDate: payload.creditDate, sourceDocType: 'SC', sourceDocId: scDoc.id, qtyReceivedBase: qtyStr, qtyRemainingBase: qtyStr,
+            }).returning();
 
             await tx.insert(inventoryCostLayers).values({
-              organizationId,
-              warehouseId: whId,
-              productId: item.productId,
-              lotId: lot?.id ?? null,
-              sourceType: 'SC',
-              sourceId: scDoc.id,
-              layerDate: payload.creditDate,
-              qtyInBase: qtyStr,
-              qtyRemainingBase: qtyStr,
-              unitCostMinor: item.unitCostMinor,
-              remainingCostMinor: item.cogsRestoreMinor,
+              organizationId, warehouseId: whId, productId: item.productId, lotId: lot?.id ?? null,
+              sourceType: 'SC', sourceId: scDoc.id, layerDate: payload.creditDate, qtyInBase: qtyStr,
+              qtyRemainingBase: qtyStr, unitCostMinor: item.unitCostMinor, remainingCostMinor: item.cogsRestoreMinor,
             });
           }
         }
 
-        const nextBalance = invoice.balanceDueMinor - built.totalCreditMinor;
-        const nextCredited = invoice.creditedMinor + built.totalCreditMinor;
-        const nextStatus = transitionInvoiceSettlement(invoice.status, {
-          balanceDueMinor: nextBalance,
-          paidMinor: invoice.paidMinor,
-          creditedMinor: nextCredited,
-        });
+        const nextBalance = invoice.balanceDueMinor > appliedToInvoice ? invoice.balanceDueMinor - appliedToInvoice : 0n;
+        const nextCredited = invoice.creditedMinor + appliedToInvoice;
+        const nextStatus =
+          invoice.status === 'paid' || appliedToInvoice === 0n
+            ? invoice.status
+            : transitionInvoiceSettlement(invoice.status, {
+                balanceDueMinor: nextBalance, paidMinor: invoice.paidMinor, creditedMinor: nextCredited,
+              });
 
-        await tx
-          .update(salesInvoices)
-          .set({ creditedMinor: nextCredited, balanceDueMinor: nextBalance, status: nextStatus })
-          .where(eq(salesInvoices.id, invoice.id));
-
+        await tx.update(salesInvoices).set({ creditedMinor: nextCredited, balanceDueMinor: nextBalance, status: nextStatus })
+          .where(and(eq(salesInvoices.id, invoice.id), eq(salesInvoices.organizationId, organizationId)));
         await tx.insert(auditLogs).values({
-          organizationId,
-          actorId,
-          eventType: 'post',
-          entityType: 'sales_credit',
-          entityId: scDoc.id,
-          diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString() },
+          organizationId, actorId, eventType: 'post', entityType: 'sales_credit', entityId: scDoc.id,
+          diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(), appliedToInvoice: appliedToInvoice.toString() },
         });
 
         return { id: scDoc.id, creditNumber: scNumber, total: minorToNumber(built.totalCreditMinor), invoiceBalanceDue: minorToNumber(nextBalance) };

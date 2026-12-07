@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ArrowRightLeft, PackagePlus, Printer, Warehouse } from 'lucide-react';
+import { ArrowRightLeft, Boxes, Copy, PackagePlus, SlidersHorizontal, Warehouse } from 'lucide-react';
+import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
+import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-adjustment-drawer';
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
-import { useWarehousesOverview } from './warehouses.queries';
+import { useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
 
 export interface WarehousesPageProps {
   initialAction?: NavActionValue;
@@ -20,8 +23,10 @@ export interface WarehousesPageProps {
 
 export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: WarehousesPageProps) {
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
+  const [extraKind, setExtraKind] = useState<InventoryExtraDrawerKind | null>(null);
   const { t } = useLocale();
   const query = useWarehousesOverview();
+  const { updateWarehouse } = useWarehouseMutations();
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -46,24 +51,58 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
 
   const data = query.data;
 
+  async function handleSetDefault(id: string) {
+    try {
+      await updateWarehouse.mutateAsync({ id, payload: { isDefault: true } });
+      toast.success('Updated default warehouse');
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
+
+  async function handleToggleWarehouse(id: string, status: string) {
+    const next = status === 'active' ? 'inactive' : 'active';
+
+    try {
+      await updateWarehouse.mutateAsync({ id, payload: { status: next } });
+      toast.success(`Warehouse marked ${next}`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
+
+  async function handleCopyLabels() {
+    const lines = data.labels.map((l) => `${l.productCode}\t${l.lotCode}\t${l.qrPayload}`).join('\n');
+
+    try {
+      await navigator.clipboard.writeText(lines);
+      toast.success(`Copied ${data.labels.length} shelf label payload(s)`);
+    } catch {
+      toast.error('Clipboard access unavailable');
+    }
+  }
+
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Multi-Warehouse, Transfers & Multi-UOM"
-        subtitle="FIFO & Dual-Clock warranty-preserving transfers across godowns, POS counters, and barcode/QR shelf labels"
+        title="Multi-Warehouse, Adjustments & UOM"
+        subtitle="FIFO & Dual-Clock warranty-preserving transfers, stock adjustments (ADI/ADO), and pack conversions"
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setExtraKind('adjustment')}>
+              <SlidersHorizontal className="size-4" /> Stock Adjustment
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setExtraKind('product_uom')}>
+              <Boxes className="size-4" /> Product Pack
+            </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerKind('uom')}>
-              <PackagePlus className="size-4" />
-              <span>Add UOM</span>
+              <PackagePlus className="size-4" /> Add UOM
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDrawerKind('warehouse')}>
-              <Warehouse className="size-4" />
-              <span>New Warehouse</span>
+              <Warehouse className="size-4" /> New Warehouse
             </Button>
             <Button size="sm" variant="primary" onClick={() => setDrawerKind('transfer')}>
-              <ArrowRightLeft className="size-4" />
-              <span>Transfer Stock</span>
+              <ArrowRightLeft className="size-4" /> Transfer Stock
             </Button>
           </div>
         }
@@ -77,12 +116,27 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-xs font-semibold text-zinc-500">{wh.code}</span>
-              <StatusBadge status={wh.warehouseType} />
+              <div className="flex items-center gap-1">
+                {wh.isDefault && <Badge color="emerald">Default</Badge>}
+                <StatusBadge status={wh.warehouseType} />
+              </div>
             </div>
             <p className="mt-1.5 text-sm font-semibold text-zinc-950 dark:text-white">{wh.name}</p>
             <p className="mt-2 font-mono-num text-lg font-bold text-zinc-900 dark:text-zinc-100">
               {wh.totalUnitsOnHand} <span className="text-xs font-normal text-zinc-500">units</span>
             </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {!wh.isDefault && wh.status === 'active' && wh.warehouseType !== 'quarantine_claim' && (
+                <Button size="xs" variant="outline" disabled={updateWarehouse.isPending} onClick={() => void handleSetDefault(wh.id)}>
+                  Set Default
+                </Button>
+              )}
+              {!wh.isDefault && wh.warehouseType !== 'quarantine_claim' && (
+                <Button size="xs" variant="outline" disabled={updateWarehouse.isPending} onClick={() => void handleToggleWarehouse(wh.id, wh.status)}>
+                  {wh.status === 'active' ? 'Archive' : 'Activate'}
+                </Button>
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -103,20 +157,14 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {data.transfers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-5 text-center text-zinc-500">
-                    No inter-warehouse transfers yet.
-                  </td>
-                </tr>
+                <tr><td colSpan={6} className="px-4 py-5 text-center text-zinc-500">No inter-warehouse transfers yet.</td></tr>
               ) : (
                 data.transfers.map((tr) => (
                   <tr key={tr.id}>
                     <td className="px-4 py-2.5 font-mono-num font-semibold">{tr.transferNumber}</td>
                     <td className="px-4 py-2.5 font-mono-num text-zinc-500"><DateText value={tr.transferDate} /></td>
                     <td className="px-4 py-2.5 font-medium">{tr.productName}</td>
-                    <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">
-                      {tr.fromWarehouseName} &rarr; {tr.toWarehouseName}
-                    </td>
+                    <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">{tr.fromWarehouseName} &rarr; {tr.toWarehouseName}</td>
                     <td className="px-4 py-2.5 text-end font-mono-num">{tr.qtyBase}</td>
                     <td className="px-4 py-2.5 text-end font-mono-num">{formatCurrency(tr.totalCost, t.currencyPrefix)}</td>
                   </tr>
@@ -132,38 +180,27 @@ export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: Wa
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
             Shelf Barcode &amp; QR Warranty Labels ({data.labels.length})
           </h3>
-          <Button size="xs" variant="outline" onClick={() => window.print()}>
-            <Printer className="size-3.5" />
-            <span>Print Label Sheet</span>
+          <Button size="xs" variant="outline" onClick={() => void handleCopyLabels()} disabled={data.labels.length === 0}>
+            <Copy className="size-3.5" /> Copy QR Payloads
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.labels.slice(0, 12).map((lbl) => (
-            <div
-              key={lbl.lotId}
-              className="rounded-xl border border-dashed border-zinc-950/20 bg-white p-3.5 font-mono-num text-xs dark:border-white/20 dark:bg-zinc-900/60"
-            >
+            <div key={lbl.lotId} className="rounded-xl border border-dashed border-zinc-950/20 bg-white p-3.5 font-mono-num text-xs dark:border-white/20 dark:bg-zinc-900/60">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-zinc-950 dark:text-white">{lbl.productCode}</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(lbl.salePrice, t.currencyPrefix)}
-                </span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(lbl.salePrice, t.currencyPrefix)}</span>
               </div>
-              <p className="mt-1 truncate font-sans text-xs font-medium text-zinc-800 dark:text-zinc-200">
-                {lbl.productName}
-              </p>
-              <p className="mt-1 text-[11px] text-zinc-500">
-                Lot: {lbl.lotCode} · {lbl.warehouseName} ({lbl.qtyRemaining})
-              </p>
-              <p className="mt-1 rounded bg-zinc-950/5 px-2 py-1 text-[10px] tracking-wider text-zinc-700 dark:bg-white/10 dark:text-zinc-300">
-                {lbl.qrPayload}
-              </p>
+              <p className="mt-1 truncate font-sans text-xs font-medium text-zinc-800 dark:text-zinc-200">{lbl.productName}</p>
+              <p className="mt-1 text-[11px] text-zinc-500">Lot: {lbl.lotCode} · {lbl.warehouseName} ({lbl.qtyRemaining})</p>
+              <p className="mt-1 rounded bg-zinc-950/5 px-2 py-1 text-[10px] tracking-wider text-zinc-700 dark:bg-white/10 dark:text-zinc-300">{lbl.qrPayload}</p>
             </div>
           ))}
         </div>
       </div>
 
       <WarehouseActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
+      {extraKind && <StockAdjustmentDrawer key={extraKind} kind={extraKind} data={data} onClose={() => setExtraKind(null)} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   invoiceUnitSlices,
   journalEntries,
   receiptUnitAllocations,
+  salesInvoiceLines,
   salesInvoices,
   salesOrderLines,
   salesOrders,
@@ -60,6 +61,13 @@ export async function voidSalesInvoice(
           throw new DomainError('Void linked receipts or credit notes before voiding this invoice', 400, 'INVOICE_HAS_SETTLEMENTS');
         }
 
+        const invLines = await tx.select({ creditedQtyBase: salesInvoiceLines.creditedQtyBase }).from(salesInvoiceLines)
+          .where(and(eq(salesInvoiceLines.organizationId, input.organizationId), eq(salesInvoiceLines.invoiceId, inv.id)));
+
+        if (invLines.some((l) => Number(l.creditedQtyBase) > 0)) {
+          throw new DomainError('Invoice has posted Sales Credit Note (SC) returns and cannot be voided', 400, 'INVOICE_HAS_SETTLEMENTS');
+        }
+
         const [linkedClaim] = await tx.select({ id: claims.id }).from(claims)
           .where(and(eq(claims.organizationId, input.organizationId), eq(claims.sourceInvoiceId, inv.id), ne(claims.claimStatus, 'rejected'))).limit(1);
 
@@ -79,9 +87,7 @@ export async function voidSalesInvoice(
 
         await restoreFifoConsumptionsTx(tx, input.organizationId, 'SI', inv.id);
 
-        const rev = await reverseSubledgerJournalTx(tx, {
-          organizationId: input.organizationId, journalEntryId: inv.journalEntryId, reversalDate: voidDate, reason: input.reason, actorId: input.actorId,
-        });
+        const rev = await reverseSubledgerJournalTx(tx, { organizationId: input.organizationId, journalEntryId: inv.journalEntryId, reversalDate: voidDate, reason: input.reason, actorId: input.actorId });
 
         await tx.update(fiscalOutboxEvents).set({ status: 'cancelled' })
           .where(and(eq(fiscalOutboxEvents.organizationId, input.organizationId), eq(fiscalOutboxEvents.invoiceId, inv.id), eq(fiscalOutboxEvents.status, 'queued')));
@@ -99,10 +105,7 @@ export async function voidSalesInvoice(
           .where(and(eq(invoiceUnitSlices.organizationId, input.organizationId), eq(invoiceUnitSlices.documentType, 'SI'), eq(invoiceUnitSlices.documentId, inv.id)));
         await tx.update(salesInvoices).set({ status: 'voided', balanceDueMinor: 0n, commissionMinor: 0n, voidedByJournalId: rev?.id ?? null })
           .where(and(eq(salesInvoices.id, inv.id), eq(salesInvoices.organizationId, input.organizationId)));
-        await tx.insert(auditLogs).values({
-          organizationId: input.organizationId, actorId: input.actorId, eventType: 'void',
-          entityType: 'sales_invoice', entityId: inv.id, diffJson: { invoiceNumber: inv.invoiceNumber, reversalVoucherNo: rev?.voucherNo, reason: input.reason },
-        });
+        await tx.insert(auditLogs).values({ organizationId: input.organizationId, actorId: input.actorId, eventType: 'void', entityType: 'sales_invoice', entityId: inv.id, diffJson: { invoiceNumber: inv.invoiceNumber, reversalVoucherNo: rev?.voucherNo, reason: input.reason } });
 
         return { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, reversalVoucherNo: rev?.voucherNo ?? null };
       },
@@ -157,6 +160,15 @@ export async function voidSalesReceipt(
         const invRows = invIds.length > 0
           ? await tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, input.organizationId), inArray(salesInvoices.id, invIds))).orderBy(asc(salesInvoices.id)).for('update')
           : [];
+        const creditedLines = invIds.length > 0
+          ? await tx.select({ creditedQtyBase: salesInvoiceLines.creditedQtyBase }).from(salesInvoiceLines)
+              .where(and(eq(salesInvoiceLines.organizationId, input.organizationId), inArray(salesInvoiceLines.invoiceId, invIds)))
+          : [];
+
+        if (creditedLines.some((l) => Number(l.creditedQtyBase) > 0)) {
+          throw new StateConflictError('Cannot void receipt allocated to an invoice with posted Sales Credit Notes (SC)', 'INVOICE_HAS_CREDIT_NOTES');
+        }
+
         const sliceRows = invIds.length > 0
           ? await tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, input.organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds))).orderBy(asc(invoiceUnitSlices.id)).for('update')
           : [];
@@ -181,21 +193,12 @@ export async function voidSalesReceipt(
         }
 
         await reverseInterUnitClearingsTx(tx, {
-          organizationId: input.organizationId,
-          sourceEntityType: 'sales_receipt',
-          sourceEntityId: rcp.id,
-          voidSourceType: 'sales_receipt_void',
-          voidDate,
-          reversalJournalId: rev?.id ?? null,
-          voucherNo: rcp.voucherNo,
+          organizationId: input.organizationId, sourceEntityType: 'sales_receipt', sourceEntityId: rcp.id,
+          voidSourceType: 'sales_receipt_void', voidDate, reversalJournalId: rev?.id ?? null, voucherNo: rcp.voucherNo,
         });
-
         await tx.update(salesReceipts).set({ status: 'voided', unallocatedMinor: 0n, voidedByJournalId: rev?.id ?? null })
           .where(and(eq(salesReceipts.id, rcp.id), eq(salesReceipts.organizationId, input.organizationId)));
-        await tx.insert(auditLogs).values({
-          organizationId: input.organizationId, actorId: input.actorId, eventType: 'void',
-          entityType: 'sales_receipt', entityId: rcp.id, diffJson: { voucherNo: rcp.voucherNo, reversalVoucherNo: rev?.voucherNo, reason: input.reason },
-        });
+        await tx.insert(auditLogs).values({ organizationId: input.organizationId, actorId: input.actorId, eventType: 'void', entityType: 'sales_receipt', entityId: rcp.id, diffJson: { voucherNo: rcp.voucherNo, reversalVoucherNo: rev?.voucherNo, reason: input.reason } });
 
         return { receiptId: rcp.id, voucherNo: rcp.voucherNo, reversalVoucherNo: rev?.voucherNo ?? null };
       },

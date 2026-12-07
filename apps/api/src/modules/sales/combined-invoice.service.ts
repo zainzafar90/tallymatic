@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm';
 import { addDaysIso } from '@tallymatic/accounting-core';
 import {
   auditLogs,
-  branches,
   costLayerConsumptions,
   customers,
   invoiceUnitSlices,
@@ -20,9 +19,12 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
+import { assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx } from './invoice-guard.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 
-export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines'> {
+export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'> {
+  overrideCreditLimit?: boolean;
+  skipCreditLimitCheck?: boolean;
   lines: InvoiceLineRequest[];
   organizationId: string;
   warehouseId?: string;
@@ -32,26 +34,13 @@ export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, '
 
 export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateInvoiceCommand) {
   const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
-  let branchId = defaults.branchId;
-
-  if (input.branchId) {
-    const [branchRow] = await tx
-      .select({ id: branches.id })
-      .from(branches)
-      .where(eq(branches.id, input.branchId));
-
-    if (!branchRow) {
-      throw new NotFoundError(`Branch not found: ${input.branchId}`);
-    }
-
-    branchId = branchRow.id;
-  }
-
+  const branchId = await resolveInvoiceBranchIdTx(tx, input.organizationId, defaults.branchId, input.branchId);
   const warehouseId = input.warehouseId ?? defaults.mainWarehouseId;
   const [customer] = await tx
     .select()
     .from(customers)
-    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)));
+    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)))
+    .for('update');
 
   if (!customer) {
     throw new NotFoundError(`Customer not found: ${input.customerId}`);
@@ -66,6 +55,16 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     customerDiscountBps: customer.defaultDiscountBps,
     warehouseId,
     lines: input.lines,
+  });
+
+  await assertCustomerCreditLimitTx(tx, {
+    organizationId: input.organizationId,
+    customerId: customer.id,
+    customerName: customer.businessName,
+    creditLimitMinor: customer.creditLimitMinor,
+    invoiceTotalMinor: prepared.totalMinor,
+    inlineReceiptMajor: input.inlineReceipt?.amountMajor,
+    overrideCreditLimit: Boolean(input.overrideCreditLimit || input.skipCreditLimitCheck),
   });
 
   const journal = await postJournalInTx(tx, {
@@ -169,7 +168,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     eventType: 'post',
     entityType: 'sales_invoice',
     entityId: invoice.id,
-    diffJson: { invoiceNumber, totalMinor: prepared.totalMinor.toString(), units: prepared.sliceTotals.size },
+    diffJson: { invoiceNumber, totalMinor: prepared.totalMinor.toString(), units: prepared.sliceTotals.size, overrideCreditLimit: Boolean(input.overrideCreditLimit) },
   });
 
   if (input.inlineReceipt) {
@@ -194,6 +193,7 @@ export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoi
         branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
         invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
         notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
+        overrideCreditLimit: Boolean(input.overrideCreditLimit),
         inlineReceipt: input.inlineReceipt ?? null, lines: input.lines,
       },
       statusCode: 201,

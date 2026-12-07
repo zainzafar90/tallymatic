@@ -41,6 +41,7 @@ export interface ProductMasterDto {
   sku: string | null;
   name: string;
   productType: string;
+  categoryId?: string | null;
   defaultBusinessUnitId: string | null;
   baseUomId: string | null;
   salePriceMinor: string;
@@ -68,6 +69,12 @@ export interface BusinessUnitMasterDto {
   status: string;
 }
 
+export interface CategoryMasterDto {
+  id: string;
+  name: string;
+  status: string;
+}
+
 export interface BankAccountOptionDto {
   id: string;
   code: string;
@@ -75,10 +82,17 @@ export interface BankAccountOptionDto {
   allowPaymentReceipt: boolean;
 }
 
+export type EditableMasterRecord =
+  | CustomerMasterDto
+  | SupplierMasterDto
+  | ProductMasterDto
+  | BusinessUnitMasterDto;
+
 export interface MastersOverviewDto {
   customers: CustomerMasterDto[];
   suppliers: SupplierMasterDto[];
   products: ProductMasterDto[];
+  categories: CategoryMasterDto[];
   businessUnits: BusinessUnitMasterDto[];
   bankAccounts: BankAccountOptionDto[];
   uoms: Array<{ id: string; code: string; name: string }>;

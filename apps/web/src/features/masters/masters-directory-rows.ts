@@ -1,7 +1,7 @@
 import { formatCurrency } from '../../app/format-currency';
 import type { StockFilterValue } from '../../app/nav-items';
 import type { MasterEntityTab } from './master-create-drawer';
-import type { MastersOverviewDto } from './masters.types';
+import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
 
 export type ApiEntity = 'customers' | 'suppliers' | 'products' | 'business-units';
 
@@ -67,6 +67,7 @@ export function buildDirectoryRows(params: {
   const { data, activeTab, stockFilter, search, currencyPrefix } = params;
   const term = search.trim().toLowerCase();
   const unitNameById = new Map(data.businessUnits.map((u) => [u.id, u.name]));
+  const catNameById = new Map((data.categories ?? []).map((c) => [c.id, c.name]));
   const bankNameById = new Map(data.bankAccounts.map((b) => [b.id, `${b.code} ${b.name}`]));
 
   const filteredProducts = data.products.filter((p) => {
@@ -86,11 +87,16 @@ export function buildDirectoryRows(params: {
       id: s.id, entity: 'suppliers', code: s.accountNumber, name: s.businessName,
       details: `Shelf warranty ${s.defaultSupplierWarrantyDays ?? 0}d · ${s.termDays}d`, status: s.status,
     })),
-    products: filteredProducts.map((p) => ({
-      id: p.id, entity: 'products', code: p.code, name: p.name,
-      details: `${unitNameById.get(p.defaultBusinessUnitId ?? '') ?? 'General'} · Stock: ${p.stockOnHand ?? 0} · Sale ${formatCurrency(p.salePrice, currencyPrefix)}`,
-      status: p.status,
-    })),
+    products: filteredProducts.map((p) => {
+      const catLabel = p.categoryId ? catNameById.get(p.categoryId) : null;
+      const prefixLabel = catLabel ? `${catLabel} · ` : '';
+
+      return {
+        id: p.id, entity: 'products', code: p.code, name: p.name,
+        details: `${prefixLabel}${unitNameById.get(p.defaultBusinessUnitId ?? '') ?? 'General'} · Stock: ${p.stockOnHand ?? 0} · Sale ${formatCurrency(p.salePrice, currencyPrefix)}`,
+        status: p.status,
+      };
+    }),
     units: data.businessUnits.map((u) => ({
       id: u.id, entity: 'business-units', code: u.code, name: u.name,
       details: `Rank #${u.priorityRank} · ${u.defaultCashAccountId ? (bankNameById.get(u.defaultCashAccountId) ?? 'Cashbox') : 'Shared Till'}`,
@@ -101,4 +107,23 @@ export function buildDirectoryRows(params: {
   return rowsByTab[activeTab].filter(
     (row) => !term || row.name.toLowerCase().includes(term) || row.code.toLowerCase().includes(term)
   );
+}
+
+export function findDirectoryRecord(
+  data: MastersOverviewDto,
+  row: DirectoryRow
+): EditableMasterRecord | undefined {
+  if (row.entity === 'customers') {
+    return data.customers.find((c) => c.id === row.id);
+  }
+
+  if (row.entity === 'suppliers') {
+    return data.suppliers.find((s) => s.id === row.id);
+  }
+
+  if (row.entity === 'products') {
+    return data.products.find((p) => p.id === row.id);
+  }
+
+  return data.businessUnits.find((u) => u.id === row.id);
 }

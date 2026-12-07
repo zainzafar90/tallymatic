@@ -1,0 +1,120 @@
+import { AlertTriangle } from 'lucide-react';
+import { formatCurrency } from '../../app/format-currency';
+import { Badge } from '../../components/ui/badge';
+import { Combobox } from '../../components/ui/combobox';
+import { Input } from '../../components/ui/input';
+import { Money } from '../../components/ui/money';
+import { Select } from '../../components/ui/select';
+import type { SalesRegisterResponse } from './sales-register.api';
+
+export interface InvoiceHeaderCardProps {
+  customers: SalesRegisterResponse['customers'];
+  salespeople: SalesRegisterResponse['salespeople'];
+  activeCustomerId: string;
+  invoiceDate: string;
+  reference: string;
+  salespersonId: string;
+  notes: string;
+  currencyPrefix: string;
+  onChangeCustomer: (id: string) => void;
+  onChangeDate: (val: string) => void;
+  onChangeRef: (val: string) => void;
+  onChangeSalesperson: (val: string) => void;
+  onChangeNotes: (val: string) => void;
+}
+
+export function InvoiceHeaderCard({
+  customers,
+  salespeople,
+  activeCustomerId,
+  invoiceDate,
+  reference,
+  salespersonId,
+  notes,
+  currencyPrefix,
+  onChangeCustomer,
+  onChangeDate,
+  onChangeRef,
+  onChangeSalesperson,
+  onChangeNotes,
+}: InvoiceHeaderCardProps) {
+  const customer = customers.find((c) => c.id === activeCustomerId);
+
+  return (
+    <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="md:col-span-2">
+        <Combobox
+          label="Customer"
+          value={activeCustomerId}
+          placeholder="Search customer..."
+          options={customers.map((c) => ({
+            value: c.id,
+            label: c.name,
+            description: `${c.accountNumber} · Term ${c.termDays}d`,
+            keywords: `${c.accountNumber} ${c.phone}`,
+          }))}
+          onChange={onChangeCustomer}
+        />
+        {customer && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-zinc-500">Balance:</span>
+            <Money amount={customer.openBalance} prefix={currencyPrefix} mode="party" />
+            {customer.creditLimit > 0 && (
+              <Badge color="sky">Limit: {formatCurrency(customer.creditLimit, currencyPrefix)}</Badge>
+            )}
+          </div>
+        )}
+      </div>
+      <Input type="date" label="Invoice Date" value={invoiceDate} onChange={(e) => onChangeDate(e.target.value)} required />
+      <Input label="Ref / PO #" placeholder="Optional" value={reference} onChange={(e) => onChangeRef(e.target.value)} />
+      {salespeople.length > 0 && (
+        <Select
+          label="Salesperson"
+          value={salespersonId}
+          options={[{ value: '', label: 'None' }, ...salespeople.map((s) => ({ value: s.id, label: s.name }))]}
+          onChange={onChangeSalesperson}
+        />
+      )}
+      <div className="md:col-span-3">
+        <Input label="Invoice Notes" placeholder="Shown on printed slip..." value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
+      </div>
+    </div>
+  );
+}
+
+export interface CreditLimitBannerProps {
+  projectedExposure: number;
+  creditLimit: number;
+  currencyPrefix: string;
+  override: boolean;
+  onChangeOverride: (val: boolean) => void;
+}
+
+export function CreditLimitBanner({
+  projectedExposure,
+  creditLimit,
+  currencyPrefix,
+  override,
+  onChangeOverride,
+}: CreditLimitBannerProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="size-4 shrink-0" />
+        <span>
+          Projected exposure ({formatCurrency(projectedExposure, currencyPrefix)}) exceeds credit limit (
+          {formatCurrency(creditLimit, currencyPrefix)}). Collect cash below or authorize a manager override.
+        </span>
+      </div>
+      <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+        <input
+          type="checkbox"
+          checked={override}
+          onChange={(e) => onChangeOverride(e.target.checked)}
+          className="size-4 rounded"
+        />
+        <span>Manager Override</span>
+      </label>
+    </div>
+  );
+}

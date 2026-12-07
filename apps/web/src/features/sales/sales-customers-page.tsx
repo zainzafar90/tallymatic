@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileText, Plus, Receipt, Search } from 'lucide-react';
+import { FileText, Pencil, Plus, Receipt, Search } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
@@ -10,6 +10,7 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { MasterCreateDrawer } from '../masters/master-create-drawer';
 import { useMastersOverview } from '../masters/masters.queries';
+import type { CustomerMasterDto } from '../masters/masters.types';
 import { CustomerStatementModal } from './customer-statement-modal';
 import { useSalesRegister } from './sales-register.queries';
 
@@ -34,6 +35,7 @@ export function SalesCustomersPage({
   const [search, setSearch] = useState('');
   const [statementId, setStatementId] = useState<string | null>(initialCustomerId ?? null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<CustomerMasterDto | null>(null);
 
   useEffect(() => {
     if (initialCustomerId) {
@@ -43,10 +45,16 @@ export function SalesCustomersPage({
 
   useEffect(() => {
     if (initialAction === 'new') {
+      setEditingCustomer(null);
       setCreateOpen(true);
       onConsumeAction?.();
     }
   }, [initialAction, actionSeq, onConsumeAction]);
+
+  const masterById = useMemo(
+    () => new Map((mastersQuery.data?.customers ?? []).map((c) => [c.id, c])),
+    [mastersQuery.data]
+  );
 
   const customers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -86,7 +94,14 @@ export function SalesCustomersPage({
         title="Customers"
         subtitle={`${customers.length} customer(s) · Net Balance: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
         actions={
-          <Button size="xs" variant="primary" onClick={() => setCreateOpen(true)}>
+          <Button
+            size="xs"
+            variant="primary"
+            onClick={() => {
+              setEditingCustomer(null);
+              setCreateOpen(true);
+            }}
+          >
             <Plus className="size-3.5" /> New Customer
           </Button>
         }
@@ -132,6 +147,18 @@ export function SalesCustomersPage({
                 </td>
                 <td className="px-4 py-3 text-end">
                   <div className="inline-flex items-center gap-1.5">
+                    {masterById.get(c.id) && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingCustomer(masterById.get(c.id) ?? null);
+                          setCreateOpen(true);
+                        }}
+                      >
+                        <Pencil className="size-3" /> Edit
+                      </Button>
+                    )}
                     <Button size="xs" variant="outline" onClick={() => setStatementId(c.id)}>
                       <FileText className="size-3" /> Statement
                     </Button>
@@ -149,9 +176,10 @@ export function SalesCustomersPage({
       <CustomerStatementModal customerId={statementId} onClose={() => setStatementId(null)} />
       {createOpen && mastersQuery.data ? (
         <MasterCreateDrawer
-          key="new-customer"
+          key={`cust-${editingCustomer?.id ?? 'new'}`}
           isOpen
           entity="customers"
+          editRecord={editingCustomer ?? undefined}
           data={mastersQuery.data}
           onClose={() => setCreateOpen(false)}
         />

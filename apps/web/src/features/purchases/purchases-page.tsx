@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Ban, Banknote, FilePlus2, FileText } from 'lucide-react';
+import { Ban, Banknote, ClipboardList, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
@@ -11,9 +11,12 @@ import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { PurchaseOrderDrawer } from './purchase-order-drawer';
+import { PurchaseOrdersTable } from './purchase-orders-table';
 import { PurchasePaymentsTable, type PurchasePdfTarget } from './purchase-payments-table';
 import { usePurchasesOverview } from './purchases.queries';
 import { SupplierBillDrawer } from './supplier-bill-drawer';
+import { SupplierCreditDrawer } from './supplier-credit-drawer';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 
 export interface PurchasesPageProps {
@@ -24,9 +27,11 @@ export interface PurchasesPageProps {
 }
 
 export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onConsumeAction }: PurchasesPageProps) {
-  const [tab, setTab] = useState<'bills' | 'payments'>('bills');
+  const [tab, setTab] = useState<'bills' | 'orders' | 'payments'>('bills');
   const [isBillOpen, setIsBillOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
+  const [isPoOpen, setIsPoOpen] = useState(false);
+  const [isVcOpen, setIsVcOpen] = useState(false);
   const [paySupplierId, setPaySupplierId] = useState<string | undefined>(initialSupplierId);
   const [pdfTarget, setPdfTarget] = useState<PurchasePdfTarget | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
@@ -42,8 +47,9 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
     } else if (initialAction === 'new') {
       setIsBillOpen(true);
       onConsumeAction?.();
-    } else if (initialSupplierId) {
-      setPaySupplierId(initialSupplierId);
+    } else if (initialAction === 'credit') {
+      setIsVcOpen(true);
+      onConsumeAction?.();
     }
   }, [initialAction, initialSupplierId, actionSeq, onConsumeAction]);
 
@@ -53,11 +59,7 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
 
   if (purchasesQuery.isError || !purchasesQuery.data) {
     return (
-      <QueryErrorState
-        title="Failed to load supplier payables"
-        error={purchasesQuery.error}
-        onRetry={() => void purchasesQuery.refetch()}
-      />
+      <QueryErrorState title="Failed to load supplier payables" error={purchasesQuery.error} onRetry={() => void purchasesQuery.refetch()} />
     );
   }
 
@@ -68,23 +70,23 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
     <div className="space-y-6">
       <SectionHeader
         title="Purchases & Supplier Khata"
-        subtitle="Supplier bills with Dual-Clock stock lots, 3-way PO tracking, backend vector PDFs, and Cash + WHT payouts"
+        subtitle="Purchase Orders (PO), Supplier Bills (VI), Purchase Returns (VC), backend vector PDFs, and Cash + WHT payouts"
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setPaySupplierId(undefined);
-                setIsPayOpen(true);
-              }}
-            >
-              <Banknote className="size-4" />
-              <span>Pay Supplier</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="xs" variant="outline" onClick={() => setIsPoOpen(true)}>
+              <ClipboardList className="size-3.5" /> New PO
             </Button>
-            <Button size="sm" variant="primary" onClick={() => setIsBillOpen(true)}>
-              <FilePlus2 className="size-4" />
-              <span>Record Bill (VI)</span>
+            <Button size="xs" variant="outline" onClick={() => setIsVcOpen(true)}>
+              <RotateCcw className="size-3.5" /> Credit Note (VC)
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => {
+              setPaySupplierId(undefined);
+              setIsPayOpen(true);
+            }}>
+              <Banknote className="size-3.5" /> Pay Supplier
+            </Button>
+            <Button size="xs" variant="primary" onClick={() => setIsBillOpen(true)}>
+              <FilePlus2 className="size-3.5" /> Record Bill (VI)
             </Button>
           </div>
         }
@@ -109,16 +111,13 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => setTab('bills')}>
-          Supplier Bills ({data.bills.length})
-        </Button>
-        <Button size="xs" variant={tab === 'payments' ? 'dark' : 'outline'} onClick={() => setTab('payments')}>
-          Supplier Payments ({data.payments.length})
-        </Button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => setTab('bills')}>Supplier Bills ({data.bills.length})</Button>
+        <Button size="xs" variant={tab === 'orders' ? 'dark' : 'outline'} onClick={() => setTab('orders')}>Purchase Orders ({data.purchaseOrders.length})</Button>
+        <Button size="xs" variant={tab === 'payments' ? 'dark' : 'outline'} onClick={() => setTab('payments')}>Supplier Payments ({data.payments.length})</Button>
       </div>
 
-      {tab === 'bills' ? (
+      {tab === 'bills' && (
         <TableContainer>
           <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
             <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
@@ -169,36 +168,18 @@ export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onC
             </tbody>
           </table>
         </TableContainer>
-      ) : (
-        <PurchasePaymentsTable
-          payments={data.payments}
-          supById={supById}
-          currencyPrefix={t.currencyPrefix}
-          today={data.today}
-          onOpenPdf={setPdfTarget}
-          onOpenVoid={setVoidTarget}
-        />
       )}
+      {tab === 'orders' && <PurchaseOrdersTable orders={data.purchaseOrders} currencyPrefix={t.currencyPrefix} />}
+      {tab === 'payments' && <PurchasePaymentsTable payments={data.payments} supById={supById} currencyPrefix={t.currencyPrefix} today={data.today} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget} />}
 
       {isBillOpen && <SupplierBillDrawer key="bill-drawer" isOpen data={data} onClose={() => setIsBillOpen(false)} />}
-      {isPayOpen && (
-        <SupplierPaymentDrawer
-          key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`}
-          isOpen
-          data={data}
-          initialSupplierId={paySupplierId}
-          onClose={() => setIsPayOpen(false)}
-        />
-      )}
+      {isPoOpen && <PurchaseOrderDrawer key="po-drawer" isOpen data={data} onClose={() => setIsPoOpen(false)} />}
+      {isVcOpen && <SupplierCreditDrawer key="vc-drawer" isOpen data={data} onClose={() => setIsVcOpen(false)} />}
+      {isPayOpen && <SupplierPaymentDrawer key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`} isOpen data={data} initialSupplierId={paySupplierId} onClose={() => setIsPayOpen(false)} />}
       <VoucherPdfModal
-        isOpen={Boolean(pdfTarget)}
-        title={pdfTarget?.title ?? 'Document PDF'}
-        basePdfUrl={pdfTarget?.url ?? null}
-        filename={pdfTarget?.filename ?? 'purchase-document'}
-        supportsThermal={pdfTarget?.supportsThermal ?? true}
-        sharePhone={pdfTarget?.sharePhone}
-        shareSummary={pdfTarget?.summary}
-        onClose={() => setPdfTarget(null)}
+        isOpen={Boolean(pdfTarget)} title={pdfTarget?.title ?? 'Document PDF'} basePdfUrl={pdfTarget?.url ?? null}
+        filename={pdfTarget?.filename ?? 'purchase-document'} supportsThermal={pdfTarget?.supportsThermal ?? true}
+        sharePhone={pdfTarget?.sharePhone} shareSummary={pdfTarget?.summary} onClose={() => setPdfTarget(null)}
       />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void-purch'} target={voidTarget} onClose={() => setVoidTarget(null)} />
     </div>

@@ -1,8 +1,14 @@
 import type {
   CreateBusinessUnitInput,
+  CreateCategoryInput,
   CreateCustomerInput,
   CreateProductInput,
   CreateSupplierInput,
+  UpdateBusinessUnitInput,
+  UpdateCategoryInput,
+  UpdateCustomerInput,
+  UpdateProductInput,
+  UpdateSupplierInput,
 } from '@tallymatic/shared';
 import { requestJson } from '../../app/http-client';
 import type { MastersOverviewDto } from './masters.types';
@@ -19,10 +25,24 @@ export function createCustomerMaster(payload: CreateCustomerInput) {
   });
 }
 
+export function updateCustomerMaster(id: string, payload: UpdateCustomerInput) {
+  return requestJson<{ ok: boolean }>(`/api/masters/customers/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function createSupplierMaster(payload: CreateSupplierInput) {
   return requestJson<{ ok: boolean }>('/api/masters/suppliers', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateSupplierMaster(id: string, payload: UpdateSupplierInput) {
+  return requestJson<{ ok: boolean }>(`/api/masters/suppliers/${id}`, {
+    method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
@@ -35,10 +55,38 @@ export function createProductMaster(payload: CreateProductInput) {
   });
 }
 
+export function updateProductMaster(id: string, payload: UpdateProductInput) {
+  return requestJson<{ ok: boolean }>(`/api/masters/products/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function createBusinessUnitMaster(payload: CreateBusinessUnitInput) {
   return requestJson<{ ok: boolean }>('/api/masters/business-units', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateBusinessUnitMaster(id: string, payload: UpdateBusinessUnitInput) {
+  return requestJson<{ ok: boolean }>(`/api/masters/business-units/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createCategoryMaster(payload: CreateCategoryInput) {
+  return requestJson<{ ok: boolean }>('/api/masters/categories', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCategoryMaster(id: string, payload: UpdateCategoryInput) {
+  return requestJson<{ ok: boolean }>(`/api/masters/categories/${id}`, {
+    method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }

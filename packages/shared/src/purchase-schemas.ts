@@ -53,6 +53,15 @@ export const createSupplierBillSchema = z
       )
       .default([]),
     expenseLines: z.array(supplierBillExpenseLineSchema).max(50).default([]),
+    inlinePayment: z
+      .object({
+        amountMajor: positiveMoneySchema,
+        whtMajor: decimalMoneySchema.optional(),
+        paymentMode: z.enum(PAYMENT_MODES).default('bank_transfer'),
+        bankAccountCode: z.string().min(1).optional(),
+        reference: z.string().max(120).optional(),
+      })
+      .optional(),
   })
   .refine((v) => v.lines.length + v.expenseLines.length >= 1, {
     message: 'Supplier bill requires at least one product or expense line',

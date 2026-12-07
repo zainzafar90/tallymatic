@@ -20,3 +20,4 @@ export * from './wave4-schemas.js';
 export * from './wave5-schemas.js';
 export * from './accounts-profile-schemas.js';
 export * from './void-refund-schemas.js';
+export * from './parity-crud-schemas.js';

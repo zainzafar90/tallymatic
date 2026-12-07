@@ -1,0 +1,199 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Banknote, FileText, Pencil, Plus, Search } from 'lucide-react';
+import { formatCurrency } from '../../app/format-currency';
+import { useLocale } from '../../app/locale-context';
+import type { NavActionValue, NavigateFn } from '../../app/nav-items';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Money } from '../../components/ui/money';
+import { QueryErrorState } from '../../components/ui/query-error-state';
+import { SectionHeader } from '../../components/ui/section-header';
+import { MasterCreateDrawer } from '../masters/master-create-drawer';
+import { useMastersOverview } from '../masters/masters.queries';
+import type { SupplierMasterDto } from '../masters/masters.types';
+import { usePurchasesOverview } from './purchases.queries';
+import { SupplierPaymentDrawer } from './supplier-payment-drawer';
+import { SupplierStatementModal } from './supplier-statement-modal';
+
+export interface PurchaseSuppliersPageProps {
+  onNavigate: NavigateFn;
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
+}
+
+export function PurchaseSuppliersPage({
+  onNavigate,
+  initialAction,
+  actionSeq,
+  onConsumeAction,
+}: PurchaseSuppliersPageProps) {
+  const { t } = useLocale();
+  const purchQuery = usePurchasesOverview();
+  const mastersQuery = useMastersOverview();
+  const [search, setSearch] = useState('');
+  const [statementId, setStatementId] = useState<string | null>(null);
+  const [paySupplierId, setPaySupplierId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<SupplierMasterDto | null>(null);
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setEditingSupplier(null);
+      setDrawerOpen(true);
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
+
+  const masterById = useMemo(
+    () => new Map((mastersQuery.data?.suppliers ?? []).map((s) => [s.id, s])),
+    [mastersQuery.data]
+  );
+
+  const suppliers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = purchQuery.data?.suppliers ?? [];
+
+    if (!q) {
+      return list;
+    }
+
+    return list.filter(
+      (s) =>
+        s.businessName.toLowerCase().includes(q) ||
+        s.accountNumber.toLowerCase().includes(q) ||
+        (s.phone ?? '').toLowerCase().includes(q)
+    );
+  }, [purchQuery.data, search]);
+
+  if (purchQuery.isError && !purchQuery.data) {
+    return (
+      <QueryErrorState
+        title="Failed to load suppliers"
+        error={purchQuery.error}
+        onRetry={() => void purchQuery.refetch()}
+      />
+    );
+  }
+
+  if (purchQuery.isPending && !purchQuery.data) {
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading suppliers...</div>;
+  }
+
+  const totalPayables = suppliers.reduce((acc, s) => acc + s.balanceDue, 0);
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="Suppliers"
+        subtitle={`${suppliers.length} supplier(s) · Net Payables (120101): ${formatCurrency(totalPayables, t.currencyPrefix)}`}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button size="xs" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>
+              New Bill (VI)
+            </Button>
+            <Button
+              size="xs"
+              variant="primary"
+              onClick={() => {
+                setEditingSupplier(null);
+                setDrawerOpen(true);
+              }}
+            >
+              <Plus className="size-3.5" /> New Supplier
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="relative max-w-sm">
+        <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search supplier name, A/C #, or phone..." hasLeadingIcon />
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
+        <table className="w-full text-start text-xs">
+          <thead>
+            <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
+              <th className="px-4 py-3 text-start">A/C #</th>
+              <th className="px-4 py-3 text-start">Supplier</th>
+              <th className="px-4 py-3 text-start">Phone</th>
+              <th className="px-4 py-3 text-end">Payable Balance</th>
+              <th className="px-4 py-3 text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            {suppliers.map((s) => {
+              const masterRec = masterById.get(s.id);
+
+              return (
+                <tr key={s.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
+                  <td className="font-mono-num px-4 py-3 text-zinc-500">{s.accountNumber}</td>
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setStatementId(s.id)}
+                      className="cursor-pointer font-semibold text-zinc-950 hover:text-emerald-700 hover:underline dark:text-white dark:hover:text-emerald-400"
+                    >
+                      {s.businessName}
+                    </button>
+                    <p className="text-[11px] text-zinc-500">
+                      Term: {s.termDays}d · Shelf Warranty: {s.defaultSupplierWarrantyDays ?? 0}d
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{s.phone || '—'}</td>
+                  <td className="px-4 py-3 text-end">
+                    <Money amount={s.balanceDue} prefix={t.currencyPrefix} mode="signed" />
+                  </td>
+                  <td className="px-4 py-3 text-end">
+                    <div className="inline-flex items-center gap-1.5">
+                      {masterRec && (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingSupplier(masterRec);
+                            setDrawerOpen(true);
+                          }}
+                        >
+                          <Pencil className="size-3" /> Edit
+                        </Button>
+                      )}
+                      <Button size="xs" variant="outline" onClick={() => setStatementId(s.id)}>
+                        <FileText className="size-3" /> Statement
+                      </Button>
+                      <Button size="xs" variant="outline" onClick={() => setPaySupplierId(s.id)}>
+                        <Banknote className="size-3" /> Pay
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <SupplierStatementModal supplierId={statementId} onClose={() => setStatementId(null)} />
+      {paySupplierId && purchQuery.data && (
+        <SupplierPaymentDrawer
+          key={`pay-${paySupplierId}`}
+          isOpen
+          data={purchQuery.data}
+          initialSupplierId={paySupplierId}
+          onClose={() => setPaySupplierId(null)}
+        />
+      )}
+      {drawerOpen && mastersQuery.data && (
+        <MasterCreateDrawer
+          key={`sup-${editingSupplier?.id ?? 'new'}`}
+          isOpen
+          entity="suppliers"
+          editRecord={editingSupplier ?? undefined}
+          data={mastersQuery.data}
+          onClose={() => setDrawerOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

@@ -119,6 +119,7 @@ export async function runPosCheckout(
           customerId: customer.id,
           invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
+          skipCreditLimitCheck: true,
           lines: resolvedLines,
         });
 

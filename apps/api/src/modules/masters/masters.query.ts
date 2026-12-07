@@ -2,6 +2,7 @@ import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
+  categories,
   customers,
   inventoryCostLayers,
   products,
@@ -67,6 +68,7 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
     hsCode: row.hsCode,
     name: row.name,
     productType: row.productType,
+    categoryId: row.categoryId,
     defaultBusinessUnitId: row.defaultBusinessUnitId,
     baseUomId: row.baseUomId,
     salePriceMinor: row.salePriceMinor.toString(),
@@ -103,7 +105,7 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
 
 export async function getMastersOverview(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, stockAggRows] = await Promise.all([
+    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, stockAggRows] = await Promise.all([
       tx
         .select()
         .from(customers)
@@ -130,6 +132,7 @@ export async function getMastersOverview(db: TallymaticDb, organizationId: strin
         .where(eq(accounts.organizationId, organizationId))
         .orderBy(asc(accounts.code)),
       tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
+      tx.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.name)),
       tx
         .select({
           productId: inventoryCostLayers.productId,
@@ -164,6 +167,7 @@ export async function getMastersOverview(db: TallymaticDb, organizationId: strin
       businessUnits: unitRows.map(serializeBusinessUnit),
       bankAccounts,
       uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
+      categories: categoryRows.map((cat) => ({ id: cat.id, name: cat.name, status: cat.status })),
     };
   });
 }

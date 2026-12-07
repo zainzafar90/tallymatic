@@ -1,12 +1,14 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { stockAdjustmentSchema } from '@tallymatic/shared';
-import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
+import { requireRoles, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getShelfWarrantyBoard } from './shelf-warranty.query.js';
 import { recordStockAdjustment } from './stock-adjustment.service.js';
 
 export function createInventoryRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.post('/api/inventory/adjustments', requireRoles('owner', 'manager'));
 
   router.openapi(
     createRoute({
