@@ -26,6 +26,7 @@ const COST_RESTRICTED_ENGINES = new Set([
   'landed_cost_lc',
   'projects_accounting',
   'budget_variance',
+  'fixed_assets',
   'purchase_payables',
   'tax_compliance',
   'wht_compliance',
@@ -84,11 +85,13 @@ export async function executeReportEngine(
       req.actorPermissions,
       req.hideCostAndMargin
     );
-    const isRestrictedPivot =
-      req.engineId === 'analytical_crosstab' &&
-      (req.dataset === 'purchases' || req.dataset === 'nominal' || resolveReportVariant(req.engineId, req.presetName) === 'bills_pivot');
+    const variant = resolveReportVariant(req.engineId, req.presetName);
+    const isRestrictedVariant =
+      (req.engineId === 'analytical_crosstab' && (req.dataset === 'purchases' || req.dataset === 'nominal' || variant === 'bills_pivot')) ||
+      (req.engineId === 'order_pipeline' && variant === 'po_pending') ||
+      (req.engineId === 'party_statements' && variant === 'supplier_summary');
 
-    if (hideCost && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedPivot)) {
+    if (hideCost && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedVariant)) {
       throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');
     }
 
@@ -120,7 +123,7 @@ export async function executeReportEngine(
       req.engineId === 'party_statements' ||
       req.engineId === 'purchase_payables'
     ) {
-      return runSalesAndPurchasesEngine(tx, req);
+      return runSalesAndPurchasesEngine(tx, req, hideCost);
     }
 
     if (req.engineId === 'order_pipeline' || req.engineId === 'fulfillment_notes') {

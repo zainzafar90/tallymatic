@@ -120,9 +120,10 @@ export async function runTreasuryAndBudgetEngine(
 
   if (variant === 'pdc_register') {
     const acctNameById = new Map(acctRows.map((a) => [a.id, `${a.code} · ${a.name}`]));
-    const rows = pdcRows.map((p) => ({
+    const visiblePdcs = hideCost ? pdcRows.filter((p) => p.direction === 'PDCR') : pdcRows;
+    const rows = visiblePdcs.map((p) => ({
       chequeNumber: p.chequeNumber,
-      direction: p.direction === 'in' ? 'Customer PDC (In)' : 'Supplier PDC (Out)',
+      direction: p.direction === 'PDCR' ? 'Customer PDC (In)' : 'Supplier PDC (Out)',
       issuingBank: p.issuingBankName,
       depositAccount: acctNameById.get(p.bankAccountId) ?? 'Bank',
       chequeDate: p.chequeDate,

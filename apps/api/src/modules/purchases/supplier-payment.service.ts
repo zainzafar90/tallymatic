@@ -56,8 +56,9 @@ export async function recordSupplierPaymentInTx(
     throw new DomainError(`Account ${bankCode} is not an active payment nominal`, 400, 'INVALID_BANK_NOMINAL');
   }
 
+  /* Lock supplier before bills */
   const [sup] = await tx.select({ id: suppliers.id }).from(suppliers)
-    .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).limit(1);
+    .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).for('update');
 
   if (!sup) {
     throw new NotFoundError('Supplier not found');

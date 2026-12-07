@@ -49,7 +49,7 @@ export async function createSupplierBill(db: TallymaticDb, input: CreateSupplier
           .select()
           .from(suppliers)
           .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
-          .limit(1);
+          .for('update');
 
         if (!supplier) {
           throw new NotFoundError('Supplier not found');

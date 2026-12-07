@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   claimMachine,
   transition,
@@ -75,6 +75,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
         const directCashAccountCode = cashAcct?.code;
         const lockedSlices = await tx.select().from(invoiceUnitSlices)
           .where(and(eq(invoiceUnitSlices.documentType, 'SI'), eq(invoiceUnitSlices.documentId, target.invoice.id)))
+          .orderBy(asc(invoiceUnitSlices.id))
           .for('update');
 
         let carryingCostMinor = target.baseCarryingCostMinor;

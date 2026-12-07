@@ -1,18 +1,8 @@
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import {
-  auditLogs,
-  inventoryCostLayers,
-  invoiceUnitSlices,
-  lettersOfCredit,
-  purchaseOrderLines,
-  purchaseOrders,
-  receiptUnitAllocations,
-  stockLots,
-  supplierBills,
-  supplierPayments,
-  suppliers,
-  withTenantTx,
-  type TallymaticDb,
+  auditLogs, inventoryCostLayers, invoiceUnitSlices, lettersOfCredit, purchaseOrderLines,
+  purchaseOrders, receiptUnitAllocations, stockLots, supplierBills, supplierPayments,
+  suppliers, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import type { VoidDocumentInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
@@ -31,6 +21,16 @@ export async function voidSupplierBill(
       organizationId: input.organizationId, scope: 'void_supplier_bill', idempotencyKey: input.idempotencyKey,
       requestPayload: { billId: input.billId, voidDate, reason: input.reason }, statusCode: 200,
       execute: async () => {
+        const [billMeta] = await tx.select({ supplierId: supplierBills.supplierId }).from(supplierBills)
+          .where(and(eq(supplierBills.id, input.billId), eq(supplierBills.organizationId, input.organizationId))).limit(1);
+
+        if (!billMeta) {
+          throw new NotFoundError('Supplier bill not found');
+        }
+
+        /* Lock supplier before bill */
+        await tx.select({ id: suppliers.id }).from(suppliers)
+          .where(and(eq(suppliers.id, billMeta.supplierId), eq(suppliers.organizationId, input.organizationId))).for('update');
         const [bill] = await tx.select().from(supplierBills)
           .where(and(eq(supplierBills.id, input.billId), eq(supplierBills.organizationId, input.organizationId))).for('update');
 
@@ -139,6 +139,16 @@ export async function voidSupplierPayment(
       organizationId: input.organizationId, scope: 'void_supplier_payment', idempotencyKey: input.idempotencyKey,
       requestPayload: { paymentId: input.paymentId, voidDate, reason: input.reason }, statusCode: 200,
       execute: async () => {
+        const [payMeta] = await tx.select({ supplierId: supplierPayments.supplierId }).from(supplierPayments)
+          .where(and(eq(supplierPayments.id, input.paymentId), eq(supplierPayments.organizationId, input.organizationId))).limit(1);
+
+        if (!payMeta) {
+          throw new NotFoundError('Supplier payment not found');
+        }
+
+        /* Lock supplier -> payment -> bills -> slices */
+        await tx.select({ id: suppliers.id }).from(suppliers)
+          .where(and(eq(suppliers.id, payMeta.supplierId), eq(suppliers.organizationId, input.organizationId))).for('update');
         const [pay] = await tx.select().from(supplierPayments)
           .where(and(eq(supplierPayments.id, input.paymentId), eq(supplierPayments.organizationId, input.organizationId))).for('update');
 
@@ -149,9 +159,6 @@ export async function voidSupplierPayment(
         if (pay.status === 'voided') {
           throw new StateConflictError(`Supplier payment ${pay.voucherNo} is already voided`);
         }
-
-        /* Lock supplier -> bills -> slices BEFORE journal/accounts */
-        await tx.select({ id: suppliers.id }).from(suppliers).where(and(eq(suppliers.id, pay.supplierId), eq(suppliers.organizationId, input.organizationId))).for('update');
 
         const allocs = await tx.select().from(receiptUnitAllocations)
           .where(and(eq(receiptUnitAllocations.organizationId, input.organizationId), eq(receiptUnitAllocations.settlementType, 'VP'), eq(receiptUnitAllocations.settlementId, pay.id)))
@@ -190,13 +197,8 @@ export async function voidSupplierPayment(
         }
 
         await reverseInterUnitClearingsTx(tx, {
-          organizationId: input.organizationId,
-          sourceEntityType: 'supplier_payment',
-          sourceEntityId: pay.id,
-          voidSourceType: 'supplier_payment_void',
-          voidDate,
-          reversalJournalId: rev?.id ?? null,
-          voucherNo: pay.voucherNo,
+          organizationId: input.organizationId, sourceEntityType: 'supplier_payment', sourceEntityId: pay.id,
+          voidSourceType: 'supplier_payment_void', voidDate, reversalJournalId: rev?.id ?? null, voucherNo: pay.voucherNo,
         });
 
         await tx.update(supplierPayments).set({ status: 'voided', unallocatedMinor: 0n, voidedByJournalId: rev?.id ?? null })

@@ -45,20 +45,18 @@ export async function postContraPayment(
         }
 
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-        /* Lock customer BEFORE locking invoices to match canonical lock order */
-        const [[customer], [supplier], unitRows] = await Promise.all([
-          tx
-            .select()
-            .from(customers)
-            .where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId)))
-            .for('update'),
-          tx
-            .select()
-            .from(suppliers)
-            .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
-            .for('update'),
-          tx.select().from(businessUnits),
-        ]);
+        /* Lock customer then supplier sequentially before documents */
+        const [customer] = await tx
+          .select()
+          .from(customers)
+          .where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId)))
+          .for('update');
+        const [supplier] = await tx
+          .select()
+          .from(suppliers)
+          .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
+          .for('update');
+        const unitRows = await tx.select().from(businessUnits);
 
         if (!customer || !supplier) {
           throw new NotFoundError('Customer or supplier not found for contra settlement');
@@ -107,20 +105,18 @@ export async function postContraPayment(
           );
         }
 
-        const [siSlices, viSlices] = await Promise.all([
-          tx
-            .select()
-            .from(invoiceUnitSlices)
-            .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, openInvoices.map((i) => i.id))))
-            .orderBy(asc(invoiceUnitSlices.id))
-            .for('update'),
-          tx
-            .select()
-            .from(invoiceUnitSlices)
-            .where(and(eq(invoiceUnitSlices.documentType, 'VI'), inArray(invoiceUnitSlices.documentId, openBills.map((b) => b.id))))
-            .orderBy(asc(invoiceUnitSlices.id))
-            .for('update'),
-        ]);
+        const siSlices = await tx
+          .select()
+          .from(invoiceUnitSlices)
+          .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, openInvoices.map((i) => i.id))))
+          .orderBy(asc(invoiceUnitSlices.id))
+          .for('update');
+        const viSlices = await tx
+          .select()
+          .from(invoiceUnitSlices)
+          .where(and(eq(invoiceUnitSlices.documentType, 'VI'), inArray(invoiceUnitSlices.documentId, openBills.map((b) => b.id))))
+          .orderBy(asc(invoiceUnitSlices.id))
+          .for('update');
         const siSliceMap = groupSlicesByDocument(siSlices);
         const viSliceMap = groupSlicesByDocument(viSlices);
 

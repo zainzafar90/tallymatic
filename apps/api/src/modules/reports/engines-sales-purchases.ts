@@ -21,7 +21,8 @@ function inDateRange(date: string, fromDate?: string, toDate?: string): boolean 
 
 export async function runSalesAndPurchasesEngine(
   tx: TallymaticTx,
-  req: ReportRunRequest
+  req: ReportRunRequest,
+  hideCost = false
 ): Promise<ReportExecutionResult> {
   const asOfDate = req.toDate ?? todayIsoDate();
   const variant = resolveReportVariant(req.engineId, req.presetName);
@@ -184,9 +185,9 @@ export async function runSalesAndPurchasesEngine(
 
     return { role: 'Supplier', code: s.accountNumber, party: s.businessName, receivable: 0, payable: minorToNumber(ap), netBalance: -minorToNumber(ap) };
   });
-  let rows = [...customerRowsOut, ...supplierRowsOut];
+  let rows = hideCost ? customerRowsOut : [...customerRowsOut, ...supplierRowsOut];
 
-  if (variant === 'customer_summary') {
+  if (variant === 'customer_summary' || hideCost) {
     rows = customerRowsOut;
   } else if (variant === 'supplier_summary') {
     rows = supplierRowsOut;

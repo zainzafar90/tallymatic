@@ -3,6 +3,7 @@ import {
   invoiceUnitSlices,
   supplierBills,
   supplierPayments,
+  suppliers,
   type accounts,
   type businessUnits,
   type postDatedCheques,
@@ -47,6 +48,12 @@ export async function settleClearedPdcpInTx(
     allocationMode: TrancheAllocationMode;
   }
 ): Promise<{ settlementId: string; voucherNo: string }> {
+  /* Lock supplier before bills */
+  await tx
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, params.pdc.partyId), eq(suppliers.organizationId, params.organizationId)))
+    .for('update');
   const openBills = await tx
     .select()
     .from(supplierBills)

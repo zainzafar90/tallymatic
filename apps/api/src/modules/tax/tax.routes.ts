@@ -1,15 +1,30 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import {
   createTaxRateSchema,
   enqueueFiscalOutboxSchema,
   irisAnnexQuerySchema,
   remitWhtPaymentSchema,
 } from '@tallymatic/shared';
+import { ForbiddenError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { getIrisAnnexH1, getIrisAnnexJ, rowsToCsv } from './iris-annex.query.js';
 import { getTaxOverview } from './tax.query.js';
 import { createTaxRate, enqueueFiscalInvoiceOutbox, remitWhtToFbr } from './tax.service.js';
+
+async function assertTaxExportAccess(db: TallymaticDb, orgId: string, actor: CostActorContext) {
+  const hidden = await withTenantTx(
+    db,
+    orgId,
+    (tx) => isCostHiddenForActorTx(tx, orgId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin),
+    { accessMode: 'read only' }
+  );
+
+  if (hidden) {
+    throw new ForbiddenError('Tax compliance exports are restricted by role or member policy');
+  }
+}
 
 export function createTaxRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -25,7 +40,15 @@ export function createTaxRoutes(db: TallymaticDb) {
       tags: ['Tax & IRIS'],
       responses: { 200: { description: 'Tax liabilities, regional rates, and FBR outbox queue' } },
     }),
-    async (c) => c.json(await getTaxOverview(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getTaxOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(
@@ -99,6 +122,10 @@ export function createTaxRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'FBR IRIS Annexure H1 (JSON or CSV)' } },
     }),
     async (c) => {
+      await assertTaxExportAccess(db, c.get('organizationId'), {
+        actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+      });
       const q = c.req.valid('query');
       const rows = await getIrisAnnexH1(db, c.get('organizationId'), { fromDate: q.fromDate, toDate: q.toDate });
 
@@ -122,6 +149,10 @@ export function createTaxRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'FBR IRIS Annexure J (JSON or CSV)' } },
     }),
     async (c) => {
+      await assertTaxExportAccess(db, c.get('organizationId'), {
+        actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+      });
       const q = c.req.valid('query');
       const rows = await getIrisAnnexJ(db, c.get('organizationId'), { fromDate: q.fromDate, toDate: q.toDate });
 

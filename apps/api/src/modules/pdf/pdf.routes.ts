@@ -13,12 +13,7 @@ import { renderSalesInvoicePdf, type InvoicePdfTemplate } from './invoice-pdf.re
 import { isCostHiddenForActorTx } from './pdf-access.helper.js';
 import { buildPdfHeaders } from './pdf-core.helper.js';
 import { renderPartyStatementPdf } from './statement-pdf.renderer.js';
-import {
-  renderSalesReceiptPdf,
-  renderSupplierBillPdf,
-  renderSupplierPaymentPdf,
-  type VoucherPdfTemplate,
-} from './voucher-pdf.renderer.js';
+import { renderSalesReceiptPdf, renderSupplierBillPdf, renderSupplierPaymentPdf, type VoucherPdfTemplate } from './voucher-pdf.renderer.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 const tokenParam = z.object({ token: z.string().min(8).max(128) });
@@ -117,9 +112,8 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       }
 
       const detail = await getSalesInvoiceDetail(db, c.get('organizationId'), id, actor);
-      const bytes = await renderSalesInvoicePdf(detail, tpl);
 
-      return pdfResponse(bytes, detail.invoice.invoiceNumber, isDownload(download));
+      return pdfResponse(await renderSalesInvoicePdf(detail, tpl), detail.invoice.invoiceNumber, isDownload(download));
     }
   );
 
@@ -134,9 +128,8 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const detail = await getSalesReceiptDetail(db, c.get('organizationId'), id);
-      const bytes = await renderSalesReceiptPdf(detail, normalizeVoucherTemplate(template));
 
-      return pdfResponse(bytes, detail.receipt.voucherNo, isDownload(download));
+      return pdfResponse(await renderSalesReceiptPdf(detail, normalizeVoucherTemplate(template)), detail.receipt.voucherNo, isDownload(download));
     }
   );
 
@@ -146,9 +139,8 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { fromDate, toDate, download } = c.req.valid('query');
       const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate });
-      const bytes = await renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer });
 
-      return pdfResponse(bytes, `${stmt.customer.accountNumber}-statement`, isDownload(download));
+      return pdfResponse(await renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }), `${stmt.customer.accountNumber}-statement`, isDownload(download));
     }
   );
 
@@ -170,32 +162,39 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const detail = await getSupplierBillDetail(db, c.get('organizationId'), id);
-      const bytes = await renderSupplierBillPdf(detail, normalizeVoucherTemplate(template));
 
-      return pdfResponse(bytes, detail.bill.billNumber, isDownload(download));
+      return pdfResponse(await renderSupplierBillPdf(detail, normalizeVoucherTemplate(template)), detail.bill.billNumber, isDownload(download));
     }
   );
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/payments/{id}/detail', tags: ['Purchases & Payables'], request: { params: idParam }, responses: { 200: { description: 'Supplier payment detail' } } }),
-    async (c) => c.json(await getSupplierPaymentDetail(db, c.get('organizationId'), c.req.valid('param').id))
+    async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_payments', 'view');
+      await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
+
+      return c.json(await getSupplierPaymentDetail(db, c.get('organizationId'), c.req.valid('param').id));
+    }
   );
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/payments/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Payment (VP/VPW)' } } }),
     async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_payments', 'view');
+      await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const detail = await getSupplierPaymentDetail(db, c.get('organizationId'), id);
-      const bytes = await renderSupplierPaymentPdf(detail, normalizeVoucherTemplate(template));
 
-      return pdfResponse(bytes, detail.payment.voucherNo, isDownload(download));
+      return pdfResponse(await renderSupplierPaymentPdf(detail, normalizeVoucherTemplate(template)), detail.payment.voucherNo, isDownload(download));
     }
   );
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/suppliers/{id}/statement', tags: ['Purchases & Payables'], request: { params: idParam, query: stmtQuery }, responses: { 200: { description: 'Running-balance supplier statement' } } }),
     async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'suppliers', 'view');
+      await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { fromDate, toDate } = c.req.valid('query');
 
@@ -206,12 +205,13 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/suppliers/{id}/statement/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: stmtQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Statement' } } }),
     async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'suppliers', 'view');
+      await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { fromDate, toDate, download } = c.req.valid('query');
       const stmt = await getSupplierStatement(db, c.get('organizationId'), id, { fromDate, toDate });
-      const bytes = await renderPartyStatementPdf('supplier', { ...stmt, party: stmt.supplier });
 
-      return pdfResponse(bytes, `${stmt.supplier.accountNumber}-statement`, isDownload(download));
+      return pdfResponse(await renderPartyStatementPdf('supplier', { ...stmt, party: stmt.supplier }), `${stmt.supplier.accountNumber}-statement`, isDownload(download));
     }
   );
 

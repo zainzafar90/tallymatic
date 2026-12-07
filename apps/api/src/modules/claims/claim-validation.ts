@@ -5,6 +5,7 @@ import {
 } from '@tallymatic/accounting-core';
 import {
   claims,
+  customers,
   products,
   salesInvoiceLines,
   salesInvoices,
@@ -76,8 +77,14 @@ export function resolveApprovedClaimAmountMinor(
 
 export async function loadAndValidateClaimTargetTx(
   tx: TallymaticTx,
-  input: LogWarrantyClaimInput & { actorCanOverrideWarranty?: boolean }
+  input: LogWarrantyClaimInput & { organizationId: string; actorCanOverrideWarranty?: boolean }
 ): Promise<ValidatedClaimTarget> {
+  /* Lock customer before invoice */
+  await tx
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)))
+    .for('update');
   const [invoice] = await tx
     .select()
     .from(salesInvoices)

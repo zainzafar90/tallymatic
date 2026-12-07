@@ -13,13 +13,14 @@ import {
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getTaxOverview(db: TallymaticDb, organizationId: string) {
+export async function getTaxOverview(db: TallymaticDb, organizationId: string, actor?: CostActorContext) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [[org], regionRows, rateRows, outboxRows, acctRows, entryRows, lineRows] = await Promise.all([
+      const [[org], regionRows, rateRows, outboxRows, acctRows, entryRows, lineRows, hideCost] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx.select().from(taxRegions).orderBy(asc(taxRegions.code)),
         tx.select().from(taxRates).orderBy(asc(taxRates.taxType), asc(taxRates.code)),
@@ -27,6 +28,9 @@ export async function getTaxOverview(db: TallymaticDb, organizationId: string) {
         tx.select().from(accounts).orderBy(asc(accounts.code)),
         tx.select({ id: journalEntries.id }).from(journalEntries).where(inArray(journalEntries.status, ['posted', 'reversed'])),
         tx.select().from(journalLines),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
 
       const activeIds = new Set(entryRows.map((e) => e.id));
@@ -70,12 +74,12 @@ export async function getTaxOverview(db: TallymaticDb, organizationId: string) {
         },
         summary: {
           outputGst: minorToNumber(outputGstMinor),
-          inputGst: minorToNumber(inputGstMinor),
-          netGstPayable: minorToNumber(netGstPayableMinor),
+          inputGst: hideCost ? 0 : minorToNumber(inputGstMinor),
+          netGstPayable: hideCost ? 0 : minorToNumber(netGstPayableMinor),
           adtPayable: minorToNumber(adtPayableMinor),
           fedPayable: minorToNumber(fedPayableMinor),
-          whtPayable: minorToNumber(whtPayableMinor),
-          whtPayableMinor: whtPayableMinor.toString(),
+          whtPayable: hideCost ? 0 : minorToNumber(whtPayableMinor),
+          whtPayableMinor: hideCost ? '0' : whtPayableMinor.toString(),
           customerWhtReceivable: minorToNumber(customerWhtMinor),
         },
         regions: regionRows.map((r) => ({ id: r.id, code: r.code, name: r.name })),

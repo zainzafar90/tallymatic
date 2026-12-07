@@ -39,12 +39,13 @@ export async function createSupplierCredit(db: TallymaticDb, input: CreateSuppli
       statusCode: 201,
       execute: async () => {
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-        const [[supplier], [product], unitRows] = await Promise.all([
-          tx
-            .select()
-            .from(suppliers)
-            .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
-            .limit(1),
+        /* Lock supplier before stock and bills */
+        const [supplier] = await tx
+          .select()
+          .from(suppliers)
+          .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
+          .for('update');
+        const [[product], unitRows] = await Promise.all([
           tx
             .select()
             .from(products)
