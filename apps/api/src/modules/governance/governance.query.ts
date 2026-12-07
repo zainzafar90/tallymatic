@@ -12,20 +12,36 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { getDefaultRolePermissions, RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
-export async function getGovernanceOverview(db: TallymaticDb, organizationId: string) {
+export async function getGovernanceOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
+      const hideCostPolicy = actor
+        ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+        : false;
+      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const canViewAudit =
+        !hideCost &&
+        (!actor ||
+          actor.actorRole === 'owner' ||
+          (actor.permissions !== undefined
+            ? Boolean(actor.permissions.audit_log?.includes('view'))
+            : actor.actorRole === 'manager'));
       const [roleRows, permRows, policyRows, approvalRows, taskRows, auditRows] = await Promise.all([
         tx.select().from(roles).orderBy(asc(roles.name)),
         tx.select().from(rolePermissions),
         tx.select().from(orgMemberPolicies).orderBy(asc(orgMemberPolicies.createdAt)),
         tx.select().from(approvalRequests).orderBy(desc(approvalRequests.createdAt)).limit(50),
         tx.select().from(tasks).orderBy(asc(tasks.dueDate), desc(tasks.createdAt)).limit(50),
-        tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(60),
+        canViewAudit ? tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(60) : Promise.resolve([]),
       ]);
 
       /* Restrict global users lookup strictly to members of this organization */

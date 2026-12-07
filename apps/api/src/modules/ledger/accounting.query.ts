@@ -100,8 +100,7 @@ export async function getAccountingStatements(
       toDate: dateRange?.toDate,
       cashSettlements,
     };
-    const rawTb = computeTrialBalance(rawEntries, accountMap, filterOpts);
-    const tb = hideCost ? computeTrialBalance(visibleEntries, accountMap, filterOpts) : rawTb;
+    const tb = hideCost ? computeTrialBalance(visibleEntries, accountMap, filterOpts) : computeTrialBalance(rawEntries, accountMap, filterOpts);
     const pnl = computeProfitAndLoss(rawEntries, accountMap, filterOpts);
     const nominalRows = buildNominalActivityRows({
       entries: visibleEntries,
@@ -117,7 +116,7 @@ export async function getAccountingStatements(
       basis,
       businessUnitId: businessUnitId ?? null,
       trialBalance: {
-        isBalanced: rawTb.isBalanced,
+        isBalanced: tb.isBalanced,
         totalGrossDebit: minorToNumber(tb.totalGrossDebitMinor),
         totalGrossCredit: minorToNumber(tb.totalGrossCreditMinor),
         totalClosingDebit: minorToNumber(tb.totalClosingDebitMinor),

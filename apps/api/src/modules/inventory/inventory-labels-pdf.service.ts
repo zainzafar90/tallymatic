@@ -17,13 +17,13 @@ import { getWarehousesAndUomsOverview } from './uom-labels.service.js';
 export async function listStockAdjustments(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [entries, prodRows, hideCostPolicy] = await Promise.all([
+      const [entries, prodRows, hideCost] = await Promise.all([
         tx
           .select()
           .from(journalEntries)
@@ -31,9 +31,10 @@ export async function listStockAdjustments(
           .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
           .limit(50),
         tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(eq(products.organizationId, organizationId)),
-        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+          : Promise.resolve(false),
       ]);
-      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
       const entryIds = entries.map((e) => e.id);
       const lines = entryIds.length > 0
         ? await tx.select().from(journalLines).where(inArray(journalLines.journalEntryId, entryIds))

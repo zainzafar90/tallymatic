@@ -21,6 +21,8 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
       const overview = await getKhataOverview(db, c.get('organizationId'), todayIsoDate(), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
+        permissions: c.get('permissions'),
       });
 
       return c.json(overview);

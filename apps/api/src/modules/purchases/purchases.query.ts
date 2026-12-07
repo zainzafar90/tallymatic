@@ -20,10 +20,12 @@ import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 export async function getPurchasesOverview(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
+    const hideCost = actor
+      ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+      : false;
     const [supRows, poRows, poLineRows, billRows, sliceRows, payRows, prodRows, unitRows, acctRows, payableBySup] =
       await Promise.all([
         tx.select().from(suppliers).orderBy(asc(suppliers.businessName)),

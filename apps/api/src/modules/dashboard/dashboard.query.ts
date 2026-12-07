@@ -50,11 +50,13 @@ export async function getExecutiveDashboard(
   roleView = 'executive',
   period: DashboardPeriod = 'fy',
   monthsCount = 12,
-  actor?: { actorId?: string; actorRole: ActorRole }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const today = todayIsoDate();
-    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
+    const hideCost = actor
+      ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+      : false;
     const [
       [org], acctRows, entryRows, lineRows, invRows, billRows, custRows, suppRows,
       pdcRows, layerRows, lotRows, unitRows, sliceRows, prodRows, orderRows, claimRows, whRows, rcpRows, allocRows,

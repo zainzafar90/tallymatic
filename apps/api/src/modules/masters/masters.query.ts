@@ -109,7 +109,7 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
 export async function getMastersOverview(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, stockAggRows, hideCost] = await Promise.all([
@@ -154,7 +154,9 @@ export async function getMastersOverview(
           )
         )
         .groupBy(inventoryCostLayers.productId),
-      actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+      actor
+        ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+        : Promise.resolve(false),
     ]);
 
     const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));

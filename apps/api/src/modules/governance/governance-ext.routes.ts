@@ -21,7 +21,6 @@ export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticD
   router.delete('/api/governance/roles/*', requireOrgAdmin());
   router.get('/api/governance/tasks', requireRoles('owner', 'manager', 'clerk'));
   router.delete('/api/governance/tasks/*', requireRoles('owner', 'manager'));
-  router.get('/api/governance/audit-logs', requireRoles('owner', 'manager'));
 
   router.openapi(
     createRoute({
@@ -127,7 +126,18 @@ export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticD
     async (c) => {
       const q = c.req.valid('query');
 
-      return c.json(await queryAuditLogs(db, { organizationId: c.get('organizationId'), ...q }));
+      return c.json(
+        await queryAuditLogs(db, {
+          organizationId: c.get('organizationId'),
+          ...q,
+          actor: {
+            actorId: c.get('actorId'),
+            actorRole: c.get('actorRole'),
+            hideCostAndMargin: c.get('hideCostAndMargin'),
+            permissions: c.get('permissions'),
+          },
+        })
+      );
     }
   );
 

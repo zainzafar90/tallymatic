@@ -17,13 +17,15 @@ import {
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { COST_SENSITIVE_NOMINAL_CODES } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
 export interface InvoiceDetailActor {
   actorId?: string;
   actorRole: ActorRole;
+  hideCostAndMargin?: boolean;
+  permissions?: Record<string, string[]>;
 }
 
 export async function getSalesInvoiceDetail(
@@ -36,11 +38,14 @@ export async function getSalesInvoiceDetail(
     db,
     organizationId,
     async (tx) => {
-      const [[org], [inv], hideCost] = await Promise.all([
+      const [[org], [inv], hideCostPolicy] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
-        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+          : Promise.resolve(false),
       ]);
+      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
 
       if (!inv) {
         throw new NotFoundError('Sales document not found');
@@ -86,7 +91,7 @@ export async function getSalesInvoiceDetail(
             debit: minorToNumber(jl.debitBaseMinor), credit: minorToNumber(jl.creditBaseMinor),
           };
         })
-        .filter((jl) => !hideCost || (jl.code !== NOMINAL_CODES.COGS && jl.code !== NOMINAL_CODES.STOCK));
+        .filter((jl) => !hideCost || !COST_SENSITIVE_NOMINAL_CODES.has(jl.code));
 
       return {
         org: mapOrgLetterhead(org),

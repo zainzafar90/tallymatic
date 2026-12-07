@@ -23,6 +23,8 @@ export function createInventoryRoutes(db: TallymaticDb) {
       const board = await getShelfWarrantyBoard(db, c.get('organizationId'), todayIsoDate(), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
+        permissions: c.get('permissions'),
       });
 
       return c.json(board);

@@ -34,7 +34,7 @@ export function createMastersRoutes(db: TallymaticDb) {
     }),
     async (c) =>
       c.json(
-        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole') })
+        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') })
       )
   );
 

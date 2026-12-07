@@ -3,11 +3,12 @@ import { and, asc, eq } from 'drizzle-orm';
 import {
   orgMemberPolicies,
   organizations,
+  rolePermissions,
   roles,
   users,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { onboardOrganizationSchema } from '@tallymatic/shared';
+import { getDefaultRolePermissions, onboardOrganizationSchema } from '@tallymatic/shared';
 import type { TallymaticAuth } from '../../infra/auth.js';
 import { UnauthorizedError } from '../../infra/errors.js';
 import {
@@ -74,22 +75,37 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           });
         }
 
-        const [[orgRow], [roleRow]] = await Promise.all([
+        const [[orgRow], [roleRow], permRows] = await Promise.all([
           options.adminDb
             .select()
             .from(organizations)
             .where(eq(organizations.id, membership.organizationId))
             .limit(1),
           options.adminDb
-            .select({ name: roles.name })
+            .select({ name: roles.name, isSystemTemplate: roles.isSystemTemplate })
             .from(roles)
             .where(eq(roles.id, membership.roleId))
             .limit(1),
+          options.adminDb
+            .select({ resourceKey: rolePermissions.resourceKey, actionsJson: rolePermissions.actionsJson })
+            .from(rolePermissions)
+            .where(and(eq(rolePermissions.organizationId, membership.organizationId), eq(rolePermissions.roleId, membership.roleId))),
         ]);
+        const permissions: Record<string, string[]> = {};
+
+        if (permRows.length > 0) {
+          for (const pr of permRows) {
+            permissions[pr.resourceKey] = pr.actionsJson;
+          }
+        } else if (roleRow?.isSystemTemplate) {
+          for (const pr of getDefaultRolePermissions(roleRow.name)) {
+            permissions[pr.resourceKey] = pr.actions;
+          }
+        }
 
         const caps = membership.isOrgAdmin
           ? { actorRole: 'owner' as const, canOverrideWarranty: true }
-          : mapRoleCapabilities(roleRow?.name);
+          : mapRoleCapabilities(roleRow?.name, permissions, roleRow?.isSystemTemplate === true);
 
         return c.json({
           authenticated: true,

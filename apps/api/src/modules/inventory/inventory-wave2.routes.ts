@@ -43,6 +43,7 @@ export function createInventoryWave2Routes(db: TallymaticDb) {
       actorId: c.get('actorId'),
       actorRole: c.get('actorRole'),
       hideCostAndMargin: c.get('hideCostAndMargin'),
+      permissions: c.get('permissions'),
     }))
   );
 

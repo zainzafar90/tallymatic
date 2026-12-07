@@ -41,6 +41,7 @@ export function createReportsRoutes(db: TallymaticDb) {
         organizationId: c.get('organizationId'),
         actorRole: c.get('actorRole'),
         actorId: c.get('actorId'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
         actorPermissions: c.get('permissions'),
       });
 
@@ -65,6 +66,7 @@ export function createReportsRoutes(db: TallymaticDb) {
         organizationId: c.get('organizationId'),
         actorRole: c.get('actorRole'),
         actorId: c.get('actorId'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
         actorPermissions: c.get('permissions'),
       });
 

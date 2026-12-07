@@ -113,8 +113,8 @@ export async function consumeRefundProvenanceTx(
       }
 
       const take = avail < remainingRefund ? avail : remainingRefund;
-      const perUnit = await resolveCreditNoteUnitBalanceTx(tx, organizationId, sc.id);
-      const entries = perUnit ? [...perUnit.entries()].filter(([, amt]) => amt > 0n) : [];
+      const perUnit = await resolveCreditNoteUnitBalanceTx(tx, organizationId, sc);
+      const entries = [...perUnit.entries()].filter(([, amt]) => amt > 0n);
       const unitSum = entries.reduce((s, [, a]) => s + a, 0n);
       const fromUnits = unitSum < take ? unitSum : take;
       const sourceUnitDebits: Record<string, string> = {};

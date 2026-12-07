@@ -127,7 +127,7 @@ export async function prepareInvoiceLinesTx(
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
     const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined);
     const nonOverrideDiscountBps = params.customerDiscountBps > 0 ? params.customerDiscountBps : product.itemDiscountBps;
-    const defaultDiscountBps = suppressDiscounts ? 0 : nonOverrideDiscountBps;
+    const defaultDiscountBps = tierRate?.overrideDiscounts ? 0 : nonOverrideDiscountBps;
     const pricing = calculateDocumentLine({
       qty: reqLine.qty,
       unitPriceMinor,

@@ -37,7 +37,15 @@ export function createGovernanceRoutes(db: TallymaticDb) {
       tags: ['Governance & RBAC'],
       responses: { 200: { description: '124-scope RBAC matrix, member policies, approvals, tasks, and audit log' } },
     }),
-    async (c) => c.json(await getGovernanceOverview(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getGovernanceOverview(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

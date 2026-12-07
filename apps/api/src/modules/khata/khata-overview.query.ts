@@ -31,10 +31,12 @@ export async function getKhataOverview(
   db: TallymaticDb,
   organizationId: string,
   todayIso: string,
-  actor?: { actorId?: string; actorRole: ActorRole }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
+    const hideCost = actor
+      ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+      : false;
     const hideTokens = actor?.actorRole === 'viewer';
     const orgRows = await tx.select().from(organizations).where(eq(organizations.id, organizationId));
     const unitRows = await tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank));

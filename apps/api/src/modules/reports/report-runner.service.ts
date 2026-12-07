@@ -52,7 +52,12 @@ export async function getEntitledReportCatalog(db: TallymaticDb, organizationId:
 
 export async function executeReportEngine(
   db: TallymaticDb,
-  req: ReportRunRequest & { actorRole?: ActorRole; actorId?: string; actorPermissions?: Record<string, string[]> }
+  req: ReportRunRequest & {
+    actorRole?: ActorRole;
+    actorId?: string;
+    hideCostAndMargin?: boolean;
+    actorPermissions?: Record<string, string[]>;
+  }
 ): Promise<ReportExecutionResult> {
   const engine = ENGINE_BY_ID.get(req.engineId);
 
@@ -76,7 +81,8 @@ export async function executeReportEngine(
       req.organizationId,
       req.actorId,
       req.actorRole ?? 'owner',
-      req.actorPermissions
+      req.actorPermissions,
+      req.hideCostAndMargin
     );
     const isRestrictedPivot =
       req.engineId === 'analytical_crosstab' &&
@@ -164,6 +170,7 @@ export async function exportReportFile(
     organizationId: string;
     actorRole?: ActorRole;
     actorId?: string;
+    hideCostAndMargin?: boolean;
     actorPermissions?: Record<string, string[]>;
   }
 ): Promise<{ filename: string; contentType: string; body: Buffer }> {

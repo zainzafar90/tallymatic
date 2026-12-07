@@ -36,10 +36,12 @@ export async function getShelfWarrantyBoard(
   db: TallymaticDb,
   organizationId: string,
   todayIso: string,
-  actor?: { actorId?: string; actorRole: ActorRole }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
+    const hideCost = actor
+      ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+      : false;
     const lotRows = await tx.select().from(stockLots).where(gt(stockLots.qtyRemainingBase, '0'));
     const prodRows = await tx.select().from(products);
     const unitRows = await tx.select().from(businessUnits);

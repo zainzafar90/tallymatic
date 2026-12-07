@@ -64,12 +64,15 @@ function pdfResponse(bytes: Buffer, filenameBase: string, download: boolean) {
   return new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
 }
 
-async function assertCostAccess(db: TallymaticDb, orgId: string, actorId: string | undefined, actorRole: ActorRole) {
-  assertActorRole(actorRole, 'owner', 'manager');
-  const hidden = await withTenantTx(db, orgId, (tx) => isCostHiddenForActorTx(tx, orgId, actorId, actorRole), { accessMode: 'read only' });
+async function assertCostAccess(db: TallymaticDb, orgId: string, actor: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }) {
+  if (actor.permissions === undefined) {
+    assertActorRole(actor.actorRole, 'owner', 'manager');
+  }
+
+  const hidden = await withTenantTx(db, orgId, (tx) => isCostHiddenForActorTx(tx, orgId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin), { accessMode: 'read only' });
 
   if (hidden) {
-    throw new ForbiddenError('Cost and margin access is restricted by member policy');
+    throw new ForbiddenError('Cost and margin access is restricted by role or member policy');
   }
 }
 
@@ -107,10 +110,10 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const tpl = normalizeInvTemplate(template);
-      const actor = { actorId: c.get('actorId'), actorRole: c.get('actorRole') };
+      const actor = { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') };
 
       if (tpl === 'journal_fifo') {
-        await assertCostAccess(db, c.get('organizationId'), actor.actorId, actor.actorRole);
+        await assertCostAccess(db, c.get('organizationId'), actor);
       }
 
       const detail = await getSalesInvoiceDetail(db, c.get('organizationId'), id, actor);
@@ -152,7 +155,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/bills/{id}/detail', tags: ['Purchases & Payables'], request: { params: idParam }, responses: { 200: { description: 'Supplier bill detail' } } }),
     async (c) => {
-      await assertCostAccess(db, c.get('organizationId'), c.get('actorId'), c.get('actorRole'));
+      await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
 
       return c.json(await getSupplierBillDetail(db, c.get('organizationId'), c.req.valid('param').id));
     }
@@ -161,7 +164,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/bills/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Bill / Credit (VI/VC)' } } }),
     async (c) => {
-      await assertCostAccess(db, c.get('organizationId'), c.get('actorId'), c.get('actorRole'));
+      await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const detail = await getSupplierBillDetail(db, c.get('organizationId'), id);
