@@ -20,7 +20,7 @@ export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticD
   router.patch('/api/governance/roles/*', requireOrgAdmin());
   router.delete('/api/governance/roles/*', requireOrgAdmin());
   router.get('/api/governance/tasks', requireRoles('owner', 'manager', 'clerk'));
-  router.delete('/api/governance/tasks/*', requireRoles('owner', 'manager', 'clerk'));
+  router.delete('/api/governance/tasks/*', requireRoles('owner', 'manager'));
   router.get('/api/governance/audit-logs', requireRoles('owner', 'manager'));
 
   router.openapi(

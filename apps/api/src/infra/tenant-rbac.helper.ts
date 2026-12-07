@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import { inferRoleFromPermissions } from '@tallymatic/shared';
 import { ForbiddenError } from './errors.js';
 import type { ActorRole, ApiEnv } from './tenant-context.js';
 
@@ -10,13 +11,20 @@ const CLERK_ROLE_NAMES = new Set([
   'clerk', 'cashier', 'counter cashier', 'pos cashier', 'salesperson', 'data entry', 'staff',
 ]);
 
-export function mapRoleCapabilities(roleName: string | undefined): {
+export function mapRoleCapabilities(
+  roleName: string | undefined,
+  permissions?: Record<string, string[]>
+): {
   actorRole: ActorRole;
   canOverrideWarranty: boolean;
 } {
   const normalized = (roleName ?? '').trim().toLowerCase();
 
-  /* Unknown roles fail closed to viewer */
+  if (permissions && Object.keys(permissions).length > 0) {
+    return inferRoleFromPermissions(permissions);
+  }
+
+  /* Unknown roles without permissions fail closed to viewer */
   if (MANAGER_ROLE_NAMES.has(normalized)) {
     return { actorRole: 'manager', canOverrideWarranty: true };
   }
@@ -71,8 +79,9 @@ export function requirePermission(resourceKey: string, action: string): Middlewa
     /* Enforce explicit role_permissions when configured for this role */
     if (perms && Object.keys(perms).length > 0) {
       const allowed = perms[resourceKey] ?? [];
+      const ok = allowed.includes(action) || (action === 'create' && allowed.includes('add'));
 
-      if (!allowed.includes(action)) {
+      if (!ok) {
         throw new ForbiddenError(`Permission "${resourceKey}:${action}" is required for this operation`);
       }
     }

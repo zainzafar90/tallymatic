@@ -9,7 +9,9 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { NOMINAL_CODES } from './nominal-codes.js';
 
 export async function listJournalEntriesAndAccounts(db: TallymaticDb, organizationId: string) {
   return withTenantTx(
@@ -59,16 +61,26 @@ export async function listJournalEntriesAndAccounts(db: TallymaticDb, organizati
   );
 }
 
-export async function getJournalEntryDetail(db: TallymaticDb, organizationId: string, journalId: string) {
+export async function getJournalEntryDetail(
+  db: TallymaticDb,
+  organizationId: string,
+  journalId: string,
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean }
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [entry] = await tx
-        .select()
-        .from(journalEntries)
-        .where(and(eq(journalEntries.id, journalId), eq(journalEntries.organizationId, organizationId)))
-        .limit(1);
+      const [entry, hideCostPolicy] = await Promise.all([
+        tx
+          .select()
+          .from(journalEntries)
+          .where(and(eq(journalEntries.id, journalId), eq(journalEntries.organizationId, organizationId)))
+          .limit(1)
+          .then((r) => r[0]),
+        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+      ]);
+      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
 
       if (!entry) {
         throw new NotFoundError('Journal entry not found');
@@ -87,6 +99,7 @@ export async function getJournalEntryDetail(db: TallymaticDb, organizationId: st
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
 
       return {
+        hideCostAndMargin: hideCost,
         entry: {
           id: entry.id,
           voucherType: entry.voucherType,
@@ -98,20 +111,22 @@ export async function getJournalEntryDetail(db: TallymaticDb, organizationId: st
           reversalOfEntryId: entry.reversalOfEntryId,
           reversedByEntryId: entry.reversedByEntryId,
         },
-        lines: lines.map((l) => {
-          const acct = acctById.get(l.accountId);
+        lines: lines
+          .map((l) => {
+            const acct = acctById.get(l.accountId);
 
-          return {
-            id: l.id,
-            lineNo: l.lineNo,
-            accountCode: acct?.code ?? '',
-            accountName: acct?.name ?? 'Account',
-            divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
-            description: l.description ?? '',
-            debit: minorToNumber(l.debitBaseMinor),
-            credit: minorToNumber(l.creditBaseMinor),
-          };
-        }),
+            return {
+              id: l.id,
+              lineNo: l.lineNo,
+              accountCode: acct?.code ?? '',
+              accountName: acct?.name ?? 'Account',
+              divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
+              description: l.description ?? '',
+              debit: minorToNumber(l.debitBaseMinor),
+              credit: minorToNumber(l.creditBaseMinor),
+            };
+          })
+          .filter((l) => !hideCost || (l.accountCode !== NOMINAL_CODES.COGS && l.accountCode !== NOMINAL_CODES.STOCK)),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

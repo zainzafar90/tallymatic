@@ -7,7 +7,7 @@ import {
   reverseJournalSchema,
   updateAccountSchema,
 } from '@tallymatic/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getJournalEntryDetail, listJournalEntriesAndAccounts } from './accounting-journals.query.js';
 import { getAccountingStatements } from './accounting.query.js';
 import { listChartOfAccounts } from './accounts.query.js';
@@ -20,6 +20,8 @@ export function createAccountingRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/accounting/*', requireRoles('owner', 'manager'));
+  router.post('/api/accounting/journals', requirePermission('manual_journals', 'add'));
+  router.post('/api/accounting/journals/:id/reverse', requirePermission('journal_reversals', 'add'));
   router.patch('/api/accounting/*', requireRoles('owner', 'manager'));
 
   router.openapi(
@@ -120,7 +122,11 @@ export function createAccountingRoutes(db: TallymaticDb) {
       request: { params: journalIdParam },
       responses: { 200: { description: 'Full journal entry detail with debit and credit lines' } },
     }),
-    async (c) => c.json(await getJournalEntryDetail(db, c.get('organizationId'), c.req.valid('param').id))
+    async (c) => c.json(await getJournalEntryDetail(db, c.get('organizationId'), c.req.valid('param').id, {
+      actorId: c.get('actorId'),
+      actorRole: c.get('actorRole'),
+      hideCostAndMargin: c.get('hideCostAndMargin'),
+    }))
   );
 
   router.openapi(

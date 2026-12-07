@@ -1,6 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import { orgMemberPolicies, rolePermissions, roles, type TallymaticDb } from '@tallymatic/db';
+import { getDefaultRolePermissions } from '@tallymatic/shared';
 import type { TallymaticAuth } from './auth.js';
 import { loadApiConfig } from '../config/env.js';
 import { ForbiddenError, UnauthorizedError } from './errors.js';
@@ -126,13 +127,19 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
           .where(and(eq(rolePermissions.organizationId, membership.organizationId), eq(rolePermissions.roleId, membership.roleId)));
         const permissions: Record<string, string[]> = {};
 
-        for (const pr of permRows) {
-          permissions[pr.resourceKey] = pr.actionsJson;
+        if (permRows.length > 0) {
+          for (const pr of permRows) {
+            permissions[pr.resourceKey] = pr.actionsJson;
+          }
+        } else if (roleRow?.isSystemTemplate) {
+          for (const pr of getDefaultRolePermissions(roleRow.name)) {
+            permissions[pr.resourceKey] = pr.actions;
+          }
         }
 
         const caps = membership.isOrgAdmin
           ? { actorRole: 'owner' as const, canOverrideWarranty: true }
-          : mapRoleCapabilities(roleRow?.name);
+          : mapRoleCapabilities(roleRow?.name, permissions);
 
         resolved = {
           organizationId: membership.organizationId,

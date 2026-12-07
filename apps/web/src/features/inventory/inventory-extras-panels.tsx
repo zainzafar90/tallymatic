@@ -46,7 +46,7 @@ export function InventoryExtrasPanels({ adjustments, productUoms, currencyPrefix
                       <span className="text-zinc-800 dark:text-zinc-200">{adj.productName}</span>
                     </td>
                     <td className="px-3 py-2 text-end font-mono-num font-semibold">
-                      {formatCurrency(adj.value, currencyPrefix)}
+                      {adj.value === null ? 'Hidden' : formatCurrency(adj.value, currencyPrefix)}
                     </td>
                   </tr>
                 ))

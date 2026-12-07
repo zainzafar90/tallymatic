@@ -9,7 +9,7 @@ import {
   dispatchSalesOrderSchema,
   isoDateSchema,
 } from '@tallymatic/shared';
-import { assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
 import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
@@ -32,6 +32,12 @@ export function createSalesRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/sales/*', requireRoles('owner', 'manager', 'clerk'));
+  router.post('/api/sales/invoices', requirePermission('sales_invoices', 'add'));
+  router.post('/api/sales/invoices/batch', requirePermission('sales_invoices', 'add'));
+  router.post('/api/sales/orders/:id/invoice', requirePermission('sales_invoices', 'add'));
+  router.post('/api/sales/orders', requirePermission('sales_orders', 'add'));
+  router.post('/api/sales/pipeline', requirePermission('sales_orders', 'add'));
+  router.post('/api/sales/credits', requirePermission('sales_credits', 'add'));
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/sales/pipeline', tags: ['Sales & Tranches'], responses: { 200: { description: 'SQ/SO/GDN/SI pipeline overview' } } }),

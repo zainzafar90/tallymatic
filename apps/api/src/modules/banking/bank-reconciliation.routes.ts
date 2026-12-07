@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { createBankReconciliationSchema, isoDateSchema } from '@tallymatic/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getBankAccountLedger, getRecentBankActivity } from './bank-activity.query.js';
 import { getBankReconciliationWorkspace, saveBankReconciliation } from './bank-reconciliation.service.js';
 
@@ -17,7 +17,7 @@ const reconcileQuerySchema = z.object({
 export function createBankReconciliationRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
-  router.post('/api/banking/reconciliations', requireRoles('owner', 'manager'));
+  router.post('/api/banking/reconciliations', requireRoles('owner', 'manager'), requirePermission('bank_reconciliation', 'add'));
 
   router.openapi(
     createRoute({

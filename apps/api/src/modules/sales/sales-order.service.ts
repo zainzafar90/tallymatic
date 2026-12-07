@@ -19,6 +19,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
 export async function listSalesOrders(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
@@ -59,6 +60,15 @@ export async function createSalesOrder(
       statusCode: 201,
       execute: async () => {
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+
+        await assertActorInvoiceGuardrailsTx(tx, {
+          organizationId,
+          actorId,
+          lines: payload.lines.map((l) => ({
+            unitPriceMinor: l.unitPriceMinor,
+            unitPriceMajor: l.unitPriceMajor,
+          })),
+        });
         const [customer] = await tx
           .select()
           .from(customers)

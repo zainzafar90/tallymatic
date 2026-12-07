@@ -11,6 +11,7 @@ export * from './inventory-wave2-schemas.js';
 export * from './currencies.js';
 export * from './fx-schemas.js';
 export * from './rbac-matrix.js';
+export * from './rbac-defaults.js';
 export * from './governance-pos-schemas.js';
 export * from './manufacturing-imports-schemas.js';
 export * from './fixed-assets-schemas.js';

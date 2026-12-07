@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { TableContainer } from '../../components/ui/table-container';
+import { useSessionQuery } from '../auth/auth.queries';
 import type { GovernanceApprovalDto } from './governance.api';
 import { useGovernanceMutations } from './governance.queries';
 
@@ -18,6 +19,8 @@ function formatEntity(raw: string): string {
 export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const { decideApproval } = useGovernanceMutations();
+  const session = useSessionQuery();
+  const canDecide = session.data?.actorRole === 'owner' || session.data?.actorRole === 'manager';
 
   async function decide(approvalId: string, decision: 'approved' | 'rejected') {
     try {
@@ -57,7 +60,7 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                   <Badge color={a.status === 'approved' ? 'emerald' : 'amber'}>{formatEntity(a.status)}</Badge>
                 </td>
                 <td className="px-4 py-2.5 text-end">
-                  {a.status === 'pending' && (
+                  {a.status === 'pending' && canDecide && (
                     <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                       <input
                         value={decisionNotes[a.id] ?? ''}
@@ -73,6 +76,7 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                       </Button>
                     </div>
                   )}
+                  {a.status === 'pending' && !canDecide && <Badge color="zinc">Awaiting Manager</Badge>}
                 </td>
               </tr>
             ))

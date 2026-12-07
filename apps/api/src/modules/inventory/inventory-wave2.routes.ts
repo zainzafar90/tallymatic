@@ -39,7 +39,11 @@ export function createInventoryWave2Routes(db: TallymaticDb) {
       tags: ['Inventory & Warehouses'],
       responses: { 200: { description: 'Recent stock adjustments register' } },
     }),
-    async (c) => c.json(await listStockAdjustments(db, c.get('organizationId')))
+    async (c) => c.json(await listStockAdjustments(db, c.get('organizationId'), {
+      actorId: c.get('actorId'),
+      actorRole: c.get('actorRole'),
+      hideCostAndMargin: c.get('hideCostAndMargin'),
+    }))
   );
 
   router.openapi(

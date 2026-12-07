@@ -6,7 +6,7 @@ import {
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
 } from '@tallymatic/shared';
-import { assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createPurchaseOrder } from './purchase-order.service.js';
 import { getPurchasesOverview } from './purchases.query.js';
 import { createSupplierBill } from './supplier-bill.service.js';
@@ -17,6 +17,10 @@ export function createPurchasesRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/purchases/*', requireRoles('owner', 'manager', 'clerk'));
+  router.post('/api/purchases/orders', requirePermission('purchase_orders', 'add'));
+  router.post('/api/purchases/bills', requirePermission('supplier_bills', 'add'));
+  router.post('/api/purchases/payments', requirePermission('supplier_payments', 'add'));
+  router.post('/api/purchases/credits', requirePermission('supplier_credits', 'add'));
 
   router.openapi(
     createRoute({

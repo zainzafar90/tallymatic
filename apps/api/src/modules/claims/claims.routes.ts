@@ -8,8 +8,8 @@ import { logWarrantyClaim } from './warranty-claim.service.js';
 export function createClaimsRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
-  router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('claims', 'create'));
-  router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('claims', 'approve'));
+  router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));
+  router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
 
   router.openapi(
     createRoute({

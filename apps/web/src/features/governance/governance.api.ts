@@ -140,7 +140,10 @@ export function putRolePermissions(
 }
 
 export function postMember(payload: Record<string, unknown>) {
-  return requestJson<{ ok: boolean }>('/api/governance/members', { method: 'POST', body: JSON.stringify(payload) });
+  return requestJson<{ ok: boolean; member?: { temporaryPassword?: string | null } }>('/api/governance/members', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export function patchMemberPolicy(userId: string, payload: Record<string, unknown>) {

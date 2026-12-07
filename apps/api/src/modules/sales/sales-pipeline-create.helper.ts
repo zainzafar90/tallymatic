@@ -15,6 +15,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
+import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
 export async function createSalesPipelineDocTx(
   tx: TallymaticTx,
@@ -23,6 +24,14 @@ export async function createSalesPipelineDocTx(
   const { organizationId, actorId, ...payload } = input;
 
   await assertDateNotLockedTx(tx, organizationId, actorId, payload.docDate);
+  await assertActorInvoiceGuardrailsTx(tx, {
+    organizationId,
+    actorId,
+    lines: payload.lines.map((l) => ({
+      unitPriceMajor: l.unitPriceMajor,
+      discountPct: l.itemDiscountPct,
+    })),
+  });
 
   const [defaults, [customer], unitRows] = await Promise.all([
     resolveTenantDefaultsTx(tx, organizationId),

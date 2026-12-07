@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import {
+  auditLogs,
   costLayerConsumptions,
   fulfillmentNotes,
   salesInvoices,
@@ -11,6 +12,7 @@ import {
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
+import { loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
 import type { PreConsumedStockLine } from './invoice-line-builder.js';
 
 interface StoredGdnLine {
@@ -121,6 +123,15 @@ export async function convertSalesOrderToInvoice(
           throw new DomainError('Sales order has no line items to invoice', 400, 'EMPTY_ORDER');
         }
 
+        const [orderAudit] = await tx
+          .select({ actorId: auditLogs.actorId })
+          .from(auditLogs)
+          .where(and(eq(auditLogs.organizationId, params.organizationId), eq(auditLogs.entityType, 'sales_order'), eq(auditLogs.entityId, order.id)))
+          .limit(1);
+        const creatorPolicy = await loadActorInvoicePolicyTx(tx, params.organizationId, orderAudit?.actorId ?? undefined);
+        const orderPriceApproved = Boolean(
+          creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount))
+        );
         const preConsumedByOrderLine = buildPreConsumedByLine(lines, openGdns);
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
@@ -132,7 +143,7 @@ export async function convertSalesOrderToInvoice(
           dueDate: params.dueDate ?? order.dueDate ?? params.invoiceDate,
           notes: order.notes ?? `Invoiced from ${order.docNumber}`,
           actorId: params.actorId,
-          skipPriceDiscountGuard: true,
+          skipPriceDiscountGuard: orderPriceApproved,
           lines: lines.map((l) => ({
             productId: l.productId,
             businessUnitId: l.businessUnitId,

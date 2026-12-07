@@ -7,12 +7,14 @@ import {
   branches,
   orgMemberPolicies,
   organizations,
+  rolePermissions,
   roles,
   users,
   warehouses,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
+import { getDefaultRolePermissions } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export interface BootstrapTenantInput {
@@ -124,14 +126,31 @@ export async function bootstrapTenantOrg(adminDb: TallymaticDb, input: Bootstrap
       })
     );
 
-    await tx.insert(roles).values(
-      DEFAULT_ROLE_TEMPLATES.map((template) => ({
+    const insertedRoles = await tx
+      .insert(roles)
+      .values(
+        DEFAULT_ROLE_TEMPLATES.map((template) => ({
+          organizationId: org.id,
+          name: template.name,
+          description: template.description,
+          isSystemTemplate: true,
+        }))
+      )
+      .returning();
+
+    const defaultPermRows = insertedRoles.flatMap((role) =>
+      getDefaultRolePermissions(role.name).map((perm) => ({
         organizationId: org.id,
-        name: template.name,
-        description: template.description,
-        isSystemTemplate: true,
+        roleId: role.id,
+        permissionGroup: perm.permissionGroup,
+        resourceKey: perm.resourceKey,
+        actionsJson: perm.actions,
       }))
     );
+
+    if (defaultPermRows.length > 0) {
+      await tx.insert(rolePermissions).values(defaultPermRows);
+    }
 
     return { org, branch, mainWarehouse, quarantineWarehouse };
   });

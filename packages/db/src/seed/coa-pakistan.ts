@@ -65,9 +65,9 @@ export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
 ];
 
 export const DEFAULT_ROLE_TEMPLATES = [
-  { name: 'Organization Owner', description: 'Full organization administrator across all divisions, ledger, governance, and billing.' },
-  { name: 'Counter Cashier', description: 'Khata/POS billing, tranche receipts, customer claims logging; no cost/margin or delete rights.' },
-  { name: 'Store / Inventory Manager', description: 'Purchases, GRN, lots, shelf-warranty monitoring, stock adjustments, supplier RMAs.' },
-  { name: 'Accountant', description: 'Full COA, journals, bank reconciliation, tax/WHT reports, Accrual/Cash statements.' },
-  { name: 'Viewer / Auditor', description: 'Read-only access across registers, reports, and immutable audit trail.' },
+  { name: 'Organization Owner', description: 'Full business access across settings, bank accounts, billing, reports, and team roles.' },
+  { name: 'Counter Cashier', description: 'Customer billing, counter checkout, receipts, and warranty claims without cost or delete rights.' },
+  { name: 'Store / Inventory Manager', description: 'Purchases, stock receiving, batches, warranty tracking, stock adjustments, and supplier claims.' },
+  { name: 'Accountant', description: 'Bank accounts, journals, bank reconciliation, tax reports, and financial statements.' },
+  { name: 'Viewer / Auditor', description: 'Read-only access across sales, purchases, reports, and activity history.' },
 ] as const;

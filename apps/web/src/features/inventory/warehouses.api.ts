@@ -61,7 +61,7 @@ export interface StockAdjustmentRowDto {
   date: string;
   productName: string;
   reference: string;
-  value: number;
+  value: number | null;
 }
 
 export function fetchWarehousesOverview(): Promise<WarehousesOverviewDto> {

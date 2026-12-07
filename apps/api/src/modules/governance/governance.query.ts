@@ -10,7 +10,7 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
+import { getDefaultRolePermissions, RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 
 export async function getGovernanceOverview(db: TallymaticDb, organizationId: string) {
@@ -56,13 +56,17 @@ export async function getGovernanceOverview(db: TallymaticDb, organizationId: st
         today: todayIsoDate(),
         permissionScopeCount: RBAC_PERMISSION_CATALOG.length,
         permissionCatalog: RBAC_PERMISSION_CATALOG,
-        roles: roleRows.map((r) => ({
-          id: r.id,
-          name: r.name,
-          description: r.description,
-          isSystemTemplate: r.isSystemTemplate,
-          permissions: permsByRole.get(r.id) ?? [],
-        })),
+        roles: roleRows.map((r) => {
+          const savedPerms = permsByRole.get(r.id) ?? [];
+
+          return {
+            id: r.id,
+            name: r.name,
+            description: r.description,
+            isSystemTemplate: r.isSystemTemplate,
+            permissions: savedPerms.length > 0 || !r.isSystemTemplate ? savedPerms : getDefaultRolePermissions(r.name),
+          };
+        }),
         members: policyRows.map((p) => {
           const user = userById.get(p.userId);
 

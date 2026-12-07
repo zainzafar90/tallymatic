@@ -13,6 +13,7 @@ import type {
   UpdateMemberPolicyInput,
 } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { materializeBuiltInRolePermissionsTx } from './role-defaults.helper.js';
 
 export async function createRole(
   db: TallymaticDb,
@@ -73,6 +74,8 @@ export async function setRolePermissions(
     if (!role) {
       throw new NotFoundError('Role not found');
     }
+
+    await materializeBuiltInRolePermissionsTx(tx, input.organizationId, role);
 
     for (const item of input.permissions) {
       await tx

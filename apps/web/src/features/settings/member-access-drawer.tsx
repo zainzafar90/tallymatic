@@ -18,6 +18,7 @@ export interface MemberAccessDrawerProps {
 export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: MemberAccessDrawerProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [initialPassword, setInitialPassword] = useState('');
   const [roleId, setRoleId] = useState(roles[0]?.id ?? '');
   const [lockMode, setLockMode] = useState<'none' | 'fixed_date' | 'rolling_days'>('none');
   const [fixedLockDate, setFixedLockDate] = useState(today);
@@ -49,7 +50,8 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
     } else {
       setName('');
       setEmail('');
-      setRoleId(roles.find((r) => r.name.toLowerCase() === 'clerk')?.id ?? roles[0]?.id ?? '');
+      setInitialPassword('');
+      setRoleId(roles.find((r) => r.name.toLowerCase().includes('cashier'))?.id ?? roles[0]?.id ?? '');
       setLockMode('none');
       setFixedLockDate(today);
       setRollingDays('7');
@@ -83,8 +85,15 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
         });
         toast.success(`Updated access for ${editing.name}`);
       } else {
-        await addMember.mutateAsync({ name, email, ...common });
-        toast.success(`Added ${name} to your team`);
+        const res = await addMember.mutateAsync({
+          name,
+          email,
+          initialPassword: initialPassword.trim() || undefined,
+          ...common,
+        });
+        const temp = res.member?.temporaryPassword;
+
+        toast.success(temp ? `Added ${name}. Temp password: ${temp}` : `Added ${name} to your team`);
       }
 
       onClose();
@@ -103,9 +112,20 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {!editing && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input id="mem-name" label="Full Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bilal Ahmed" required />
-            <Input id="mem-email" type="email" label="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="bilal@shop.pk" required />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input id="mem-name" label="Full Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bilal Ahmed" required />
+              <Input id="mem-email" type="email" label="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="bilal@shop.pk" required />
+            </div>
+            <Input
+              id="mem-password"
+              type="password"
+              label="Initial Sign-In Password (min 8 chars, leave blank to auto-generate)"
+              value={initialPassword}
+              onChange={(e) => setInitialPassword(e.target.value)}
+              placeholder="Set password for staff sign-in..."
+              minLength={8}
+            />
           </div>
         )}
 

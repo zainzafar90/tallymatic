@@ -8,15 +8,21 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { formatMoney, renderPdfBuffer, safeText } from '../pdf/pdf-core.helper.js';
 import { getWarehousesAndUomsOverview } from './uom-labels.service.js';
 
-export async function listStockAdjustments(db: TallymaticDb, organizationId: string) {
+export async function listStockAdjustments(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean }
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [entries, prodRows] = await Promise.all([
+      const [entries, prodRows, hideCostPolicy] = await Promise.all([
         tx
           .select()
           .from(journalEntries)
@@ -24,7 +30,9 @@ export async function listStockAdjustments(db: TallymaticDb, organizationId: str
           .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
           .limit(50),
         tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(eq(products.organizationId, organizationId)),
+        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
       ]);
+      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
       const entryIds = entries.map((e) => e.id);
       const lines = entryIds.length > 0
         ? await tx.select().from(journalLines).where(inArray(journalLines.journalEntryId, entryIds))
@@ -45,6 +53,7 @@ export async function listStockAdjustments(db: TallymaticDb, organizationId: str
       }
 
       return {
+        hideCostAndMargin: hideCost,
         adjustments: entries.map((e) => {
           const agg = byEntry.get(e.id);
           const prod = agg?.productId ? prodById.get(agg.productId) : null;
@@ -56,7 +65,7 @@ export async function listStockAdjustments(db: TallymaticDb, organizationId: str
             date: e.entryDate,
             productName: prod ? `${prod.code} · ${prod.name}` : 'Stock Adjustment',
             reference: e.reference ?? e.memo ?? '',
-            value: minorToNumber(agg?.valueMinor ?? 0n),
+            value: hideCost ? null : minorToNumber(agg?.valueMinor ?? 0n),
           };
         }),
       };

@@ -15,6 +15,7 @@ export const updateRoleSchema = z.object({
 export const createMemberSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(180),
+  initialPassword: z.string().min(8).max(120).optional(),
   roleId: z.string().uuid(),
   isOrgAdmin: z.boolean().default(false),
   lockMode: z.enum(LOCK_DATE_MODES).default('none'),
