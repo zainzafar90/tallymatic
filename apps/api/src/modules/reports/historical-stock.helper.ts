@@ -1,0 +1,151 @@
+import { eq } from 'drizzle-orm';
+import {
+  costLayerConsumptions,
+  fulfillmentNotes,
+  inventoryCostLayers,
+  journalEntries,
+  landedCosts,
+  stockTransfers,
+  supplierBills,
+  type TallymaticTx,
+} from '@tallymatic/db';
+
+export interface HistoricalLayer {
+  id: string;
+  productId: string;
+  warehouseId: string;
+  lotId: string | null;
+  sourceType: string;
+  layerDate: string;
+  qtyAsOf: number;
+  unitTotalMinor: bigint;
+  valuationMinor: bigint;
+}
+
+interface LndAllocEntry {
+  layerId: string;
+  inventoryCapitalizedMinor: string;
+  addedPerUnitMinor?: string;
+}
+
+export async function reconstructHistoricalLayersTx(
+  tx: TallymaticTx,
+  orgId: string,
+  asOfDate: string
+): Promise<HistoricalLayer[]> {
+  const [layers, consumptions, jeRows, gdnRows, trfRows, billRows, lndRows] = await Promise.all([
+    tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.organizationId, orgId)),
+    tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.organizationId, orgId)),
+    tx.select({
+      id: journalEntries.id, entryDate: journalEntries.entryDate,
+      status: journalEntries.status, reversedByEntryId: journalEntries.reversedByEntryId,
+    }).from(journalEntries).where(eq(journalEntries.organizationId, orgId)),
+    tx.select({ id: fulfillmentNotes.id, docDate: fulfillmentNotes.docDate, status: fulfillmentNotes.status }).from(fulfillmentNotes).where(eq(fulfillmentNotes.organizationId, orgId)),
+    tx.select({ id: stockTransfers.id, transferDate: stockTransfers.transferDate }).from(stockTransfers).where(eq(stockTransfers.organizationId, orgId)),
+    tx.select({ id: supplierBills.id, status: supplierBills.status, voidedByJournalId: supplierBills.voidedByJournalId }).from(supplierBills).where(eq(supplierBills.organizationId, orgId)),
+    tx.select({ date: landedCosts.date, allocationsJson: landedCosts.allocationsJson }).from(landedCosts).where(eq(landedCosts.organizationId, orgId)),
+  ]);
+
+  const jeById = new Map(jeRows.map((j) => [j.id, j]));
+  const gdnById = new Map(gdnRows.map((g) => [g.id, g]));
+  const trfDateById = new Map(trfRows.map((t) => [t.id, t.transferDate]));
+  const billById = new Map(billRows.map((b) => [b.id, b]));
+
+  const deltaQtyByLayer = new Map<string, number>();
+  const deltaCostByLayer = new Map<string, bigint>();
+  const addDelta = (layerId: string, dQty: number, dCost: bigint) => {
+    deltaQtyByLayer.set(layerId, (deltaQtyByLayer.get(layerId) ?? 0) + dQty);
+    deltaCostByLayer.set(layerId, (deltaCostByLayer.get(layerId) ?? 0n) + dCost);
+  };
+
+  for (const c of consumptions) {
+    const qty = Number(c.qtyConsumedBase);
+    const je = c.journalEntryId ? jeById.get(c.journalEntryId) : undefined;
+    const gdn = c.consumerType === 'GDN' ? gdnById.get(c.consumerId) : undefined;
+    const cDate =
+      (c.consumerType === 'TRF' ? trfDateById.get(c.consumerId) : undefined) ??
+      gdn?.docDate ??
+      je?.entryDate ??
+      c.createdAt.toISOString().slice(0, 10);
+
+    /* Cancelled GDN or reversed JE was already restored to live qtyRemainingBase */
+    const revDate = je?.reversedByEntryId ? jeById.get(je.reversedByEntryId)?.entryDate : undefined;
+    const isRestored = Boolean(revDate) || je?.status === 'reversed' || gdn?.status === 'cancelled';
+
+    if (isRestored) {
+      if (revDate && cDate <= asOfDate && asOfDate < revDate) {
+        addDelta(c.costLayerId, -qty, -c.totalCostMinor);
+      }
+
+      continue;
+    }
+
+    if (cDate > asOfDate) {
+      addDelta(c.costLayerId, qty, c.totalCostMinor);
+    }
+  }
+
+  /* Reverse landed cost capitalizations posted AFTER asOfDate */
+  const postLndCostByLayer = new Map<string, bigint>();
+  const postLndUnitByLayer = new Map<string, bigint>();
+
+  for (const lnd of lndRows) {
+    if (lnd.date <= asOfDate || !Array.isArray(lnd.allocationsJson)) {
+      continue;
+    }
+
+    for (const alloc of lnd.allocationsJson as LndAllocEntry[]) {
+      postLndCostByLayer.set(alloc.layerId, (postLndCostByLayer.get(alloc.layerId) ?? 0n) + BigInt(alloc.inventoryCapitalizedMinor ?? '0'));
+      postLndUnitByLayer.set(alloc.layerId, (postLndUnitByLayer.get(alloc.layerId) ?? 0n) + BigInt(alloc.addedPerUnitMinor ?? '0'));
+    }
+  }
+
+  const out: HistoricalLayer[] = [];
+
+  for (const l of layers) {
+    const effectiveExistDate = l.sourceType === 'TRF' && l.sourceId ? (trfDateById.get(l.sourceId) ?? l.layerDate) : l.layerDate;
+
+    if (effectiveExistDate > asOfDate) {
+      continue;
+    }
+
+    const rawUnit = l.unitCostMinor + l.landedCostPerUnitMinor;
+    const postUnitAdj = postLndUnitByLayer.get(l.id) ?? 0n;
+    const unitTotal = rawUnit > postUnitAdj ? rawUnit - postUnitAdj : l.unitCostMinor;
+    let baseRemQty = Number(l.qtyRemainingBase);
+    let baseRemCost =
+      l.remainingCostMinor !== null && l.remainingCostMinor !== undefined
+        ? l.remainingCostMinor
+        : (BigInt(Math.round(baseRemQty * 10_000)) * rawUnit + 5000n) / 10_000n;
+
+    /* Voided VI layer: alive on asOfDate iff voided AFTER asOfDate */
+    if (l.sourceType === 'VI' && l.sourceId) {
+      const bill = billById.get(l.sourceId);
+
+      if (bill?.status === 'voided') {
+        const vDate = bill.voidedByJournalId ? jeById.get(bill.voidedByJournalId)?.entryDate : undefined;
+
+        if (!vDate || vDate <= asOfDate) {
+          continue;
+        }
+
+        baseRemQty = Number(l.qtyInBase);
+        baseRemCost = (BigInt(Math.round(baseRemQty * 10_000)) * unitTotal + 5000n) / 10_000n;
+      }
+    }
+
+    const qtyAsOf = Number((baseRemQty + (deltaQtyByLayer.get(l.id) ?? 0)).toFixed(4));
+    const postLndCost = postLndCostByLayer.get(l.id) ?? 0n;
+    const rawVal = baseRemCost + (deltaCostByLayer.get(l.id) ?? 0n) - postLndCost;
+    const valuationMinor = rawVal > 0n ? rawVal : 0n;
+
+    if (qtyAsOf > 0) {
+      out.push({
+        id: l.id, productId: l.productId, warehouseId: l.warehouseId, lotId: l.lotId,
+        sourceType: l.sourceType, layerDate: l.layerDate, qtyAsOf, unitTotalMinor: unitTotal, valuationMinor,
+      });
+    }
+  }
+
+  return out;
+}

@@ -1,14 +1,10 @@
 import { asc } from 'drizzle-orm';
-import {
-  CASH_BASIS_VOUCHER_TYPES,
-  computeProfitAndLoss,
-  computeTrialBalance,
-  type LedgerAccount,
-} from '@tallymatic/accounting-core';
+import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount } from '@tallymatic/accounting-core';
 import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber, type AccountCategory, type VoucherType } from '@tallymatic/shared';
+import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
+import { buildLedgerActivityReport } from './engines-ledger-activity.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runFinancialStatementsEngine(
@@ -24,71 +20,9 @@ export async function runFinancialStatementsEngine(
   const nameById = new Map(acctRows.map((a) => [a.id, a.name]));
 
   if (req.engineId === 'ledger_activity') {
-    const entryById = new Map(entryRows.map((e) => [e.id, e]));
-    const rows = lineRows
-      .filter((l) => {
-        const je = entryById.get(l.journalEntryId);
+    const variant = resolveReportVariant(req.engineId, req.presetName);
 
-        if (!je || (je.status !== 'posted' && je.status !== 'reversed')) {
-          return false;
-        }
-
-        if (req.basis === 'cash' && !l.cashSettledAt && !CASH_BASIS_VOUCHER_TYPES.has(je.voucherType as VoucherType)) {
-          return false;
-        }
-
-        if (req.fromDate && je.entryDate < req.fromDate) {
-          return false;
-        }
-
-        if (req.toDate && je.entryDate > req.toDate) {
-          return false;
-        }
-
-        if (req.businessUnitId && l.businessUnitId !== req.businessUnitId) {
-          return false;
-        }
-
-        if (req.projectId && l.projectId !== req.projectId) {
-          return false;
-        }
-
-        return true;
-      })
-      .map((l) => {
-        const je = entryById.get(l.journalEntryId);
-
-        return {
-          date: je?.entryDate ?? '',
-          voucher: je?.voucherNo ?? '',
-          code: codeById.get(l.accountId) ?? '',
-          account: nameById.get(l.accountId) ?? '',
-          description: l.description ?? je?.memo ?? '',
-          debit: minorToNumber(l.debitBaseMinor),
-          credit: minorToNumber(l.creditBaseMinor),
-        };
-      });
-
-    return {
-      engineId: req.engineId,
-      title: 'General Ledger & Journal Day Book',
-      presetName: req.presetName ?? 'Nominal Activities',
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      nextStepHint: rows.length === 0 ? 'Widen the date filter or post a voucher to populate ledger activity.' : undefined,
-      columns: [
-        { key: 'date', label: 'Date', type: 'string' },
-        { key: 'voucher', label: 'Voucher', type: 'string' },
-        { key: 'code', label: 'Code', type: 'string' },
-        { key: 'account', label: 'Account', type: 'string' },
-        { key: 'description', label: 'Description', type: 'string' },
-        { key: 'debit', label: 'Debit', type: 'number' },
-        { key: 'credit', label: 'Credit', type: 'number' },
-      ],
-      rows,
-      totals: { lines: rows.length },
-    };
+    return buildLedgerActivityReport({ req, variant, entryRows, lineRows, codeById, nameById });
   }
 
   const catalog = new Map<string, LedgerAccount>(
@@ -108,9 +42,9 @@ export async function runFinancialStatementsEngine(
     cashSettlements,
   };
   const preset = req.presetName ?? 'Trial Balance';
-  const lower = preset.toLowerCase();
+  const variant = resolveReportVariant(req.engineId, preset);
 
-  if (lower.includes('profit') || lower.includes('income')) {
+  if (variant === 'profit_and_loss') {
     const pnl = computeProfitAndLoss(entries, catalog, filter);
     const rows = pnl.lines.map((r) => ({
       section: r.category === 'income' ? 'Income' : 'Expense',
@@ -143,7 +77,7 @@ export async function runFinancialStatementsEngine(
 
   const tb = computeTrialBalance(entries, catalog, filter);
 
-  if (lower.includes('balance sheet')) {
+  if (variant === 'balance_sheet') {
     const bsFilter = { ...filter, fromDate: undefined };
     const bsTb = computeTrialBalance(entries, catalog, bsFilter);
     const pnl = computeProfitAndLoss(entries, catalog, bsFilter);

@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import {
   evaluateClaimEligibility,
   type ClaimEligibilityCheck,
@@ -6,9 +6,11 @@ import {
 import {
   claims,
   costLayerConsumptions,
+  inventoryCostLayers,
   products,
   salesInvoiceLines,
   salesInvoices,
+  stockLots,
   type TallymaticTx,
 } from '@tallymatic/db';
 import { minorStringToBigInt, toMinor, type LogWarrantyClaimInput, type MinorUnits } from '@tallymatic/shared';
@@ -26,6 +28,7 @@ export interface ValidatedClaimTarget {
   invoice: typeof salesInvoices.$inferSelect;
   line: typeof salesInvoiceLines.$inferSelect;
   product: typeof products.$inferSelect;
+  actualSupplierId: string | null;
   eligibility: ClaimEligibilityCheck;
   overrideAuthorized: boolean;
   creditedSoFar: MinorUnits;
@@ -67,14 +70,56 @@ export function resolveApprovedClaimAmountMinor(
   }
 
   if (creditedSoFar + approvedAmountMinor > line.lineTotalMinor) {
-    throw new DomainError(
-      'Cumulative claim credit exceeds original invoice line value',
-      400,
-      'CLAIM_AMOUNT_EXCEEDED'
-    );
+    throw new DomainError('Cumulative claim credit exceeds original invoice line value', 400, 'CLAIM_AMOUNT_EXCEEDED');
   }
 
   return approvedAmountMinor;
+}
+
+function resolveSplitSupplier(params: {
+  consumptions: Array<{ costLayerId: string; qtyConsumedBase: string }>;
+  layerLotById: Map<string, string | null>;
+  lotSupById: Map<string, string | null>;
+  skipScaled: bigint;
+  needScaled: bigint;
+}): { coveredLotId: string | null; coveredSupplierId: string | null } {
+  let skipScaled = params.skipScaled;
+  let needScaled = params.needScaled;
+  const coveredSuppliers = new Set<string>();
+  let coveredLotId: string | null = null;
+
+  for (const c of params.consumptions) {
+    if (needScaled <= 0n) {
+      break;
+    }
+
+    const cScaled = toScaledQty(c.qtyConsumedBase);
+
+    if (skipScaled >= cScaled) {
+      skipScaled -= cScaled;
+      continue;
+    }
+
+    const avail = cScaled - skipScaled;
+    const take = needScaled < avail ? needScaled : avail;
+
+    skipScaled = 0n;
+    needScaled -= take;
+    const lid = params.layerLotById.get(c.costLayerId) ?? null;
+
+    coveredLotId = coveredLotId ?? lid;
+    const sup = lid ? (params.lotSupById.get(lid) ?? null) : null;
+
+    if (sup) {
+      coveredSuppliers.add(sup);
+    }
+  }
+
+  if (coveredSuppliers.size > 1) {
+    throw new DomainError('Claim spans multiple supplier lots on this invoice line; file separate claims per lot quantity', 400, 'MULTI_SUPPLIER_SPLIT_CLAIM');
+  }
+
+  return { coveredLotId, coveredSupplierId: [...coveredSuppliers][0] ?? null };
 }
 
 export async function loadAndValidateClaimTargetTx(
@@ -96,16 +141,10 @@ export async function loadAndValidateClaimTargetTx(
   }
 
   if (input.claimDate < invoice.invoiceDate) {
-    throw new DomainError(
-      `Claim date ${input.claimDate} cannot precede invoice date ${invoice.invoiceDate}`,
-      400,
-      'CLAIM_BEFORE_INVOICE'
-    );
+    throw new DomainError(`Claim date ${input.claimDate} cannot precede invoice date ${invoice.invoiceDate}`, 400, 'CLAIM_BEFORE_INVOICE');
   }
 
-  const [line] = await tx
-    .select()
-    .from(salesInvoiceLines)
+  const [line] = await tx.select().from(salesInvoiceLines)
     .where(and(eq(salesInvoiceLines.id, input.invoiceLineId), eq(salesInvoiceLines.invoiceId, invoice.id)));
 
   if (!line) {
@@ -118,9 +157,7 @@ export async function loadAndValidateClaimTargetTx(
     throw new NotFoundError(`Product not found: ${line.productId}`);
   }
 
-  const priorClaims = await tx
-    .select()
-    .from(claims)
+  const priorClaims = await tx.select().from(claims)
     .where(and(eq(claims.sourceInvoiceLineId, line.id), ne(claims.claimStatus, 'rejected')));
   const claimedScaled = priorClaims.reduce((sum, item) => sum + toScaledQty(item.qtyBase), 0n);
   const creditedQtyScaled = toScaledQty(line.creditedQtyBase);
@@ -129,18 +166,10 @@ export async function loadAndValidateClaimTargetTx(
   const lineQtyScaled = toScaledQty(line.qtyBase);
 
   if (qtyScaled <= 0n || claimedScaled + creditedQtyScaled + qtyScaled > lineQtyScaled) {
-    throw new DomainError(
-      'Claim quantity exceeds remaining claimable quantity on invoice line',
-      400,
-      'CLAIM_QTY_EXCEEDED'
-    );
+    throw new DomainError('Claim quantity exceeds remaining claimable quantity on invoice line', 400, 'CLAIM_QTY_EXCEEDED');
   }
 
-  const eligibility = evaluateClaimEligibility(
-    input.claimDate,
-    line.claimExpiresAt,
-    line.lotSupplierWarrantyUntil
-  );
+  const eligibility = evaluateClaimEligibility(input.claimDate, line.claimExpiresAt, line.lotSupplierWarrantyUntil);
   const overrideAuthorized = Boolean(input.managerOverrideExpired && input.actorCanOverrideWarranty);
 
   if (!eligibility.customerWarrantyValid && !overrideAuthorized) {
@@ -151,27 +180,37 @@ export async function loadAndValidateClaimTargetTx(
     throw new DomainError(eligibility.summary, 400, 'WARRANTY_EXPIRED');
   }
 
-  /* Value returned stock at actual FIFO sold cost when available */
+  /* Value returned stock at actual FIFO sold cost & trace exact split supplier */
   const lineConsumptions = await tx
-    .select({ totalCostMinor: costLayerConsumptions.totalCostMinor })
+    .select({ costLayerId: costLayerConsumptions.costLayerId, qtyConsumedBase: costLayerConsumptions.qtyConsumedBase, totalCostMinor: costLayerConsumptions.totalCostMinor })
     .from(costLayerConsumptions)
-    .where(eq(costLayerConsumptions.invoiceLineId, line.id));
+    .where(eq(costLayerConsumptions.invoiceLineId, line.id))
+    .orderBy(asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id));
   const soldCostTotal = lineConsumptions.reduce((sum, row) => sum + row.totalCostMinor, 0n);
   const baseCarryingCostMinor =
     soldCostTotal > 0n
       ? (soldCostTotal * qtyScaled + lineQtyScaled / 2n) / lineQtyScaled
       : (product.purchaseCostMinor * qtyScaled + QTY_SCALE / 2n) / QTY_SCALE;
+  const layerIds = [...new Set(lineConsumptions.map((c) => c.costLayerId))];
+  const layerRows = layerIds.length > 0
+    ? await tx.select({ id: inventoryCostLayers.id, lotId: inventoryCostLayers.lotId }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
+    : [];
+  const layerLotById = new Map(layerRows.map((l) => [l.id, l.lotId]));
+  const lotIds = [...new Set([line.lotId, ...layerRows.map((l) => l.lotId)].filter((id): id is string => Boolean(id)))];
+  const lotRows = lotIds.length > 0
+    ? await tx.select({ id: stockLots.id, supplierId: stockLots.supplierId }).from(stockLots).where(inArray(stockLots.id, lotIds))
+    : [];
+  const lotSupById = new Map(lotRows.map((l) => [l.id, l.supplierId]));
+  const { coveredLotId, coveredSupplierId } = resolveSplitSupplier({
+    consumptions: lineConsumptions, layerLotById, lotSupById,
+    skipScaled: claimedScaled + creditedQtyScaled, needScaled: qtyScaled,
+  });
+  const fallbackLotSup = line.lotId ? (lotSupById.get(line.lotId) ?? null) : null;
+  const actualSupplierId = coveredSupplierId ?? fallbackLotSup ?? product.preferredSupplierId ?? null;
 
   return {
-    invoice,
-    line,
-    product,
-    eligibility,
-    overrideAuthorized,
-    creditedSoFar,
-    qtyScaled,
-    lineQtyScaled,
-    baseCarryingCostMinor,
+    invoice, line: coveredLotId ? { ...line, lotId: coveredLotId } : line, product, actualSupplierId,
+    eligibility, overrideAuthorized, creditedSoFar, qtyScaled, lineQtyScaled, baseCarryingCostMinor,
     warrantyStatusAtClaim: resolveWarrantyStatusAtClaim(eligibility),
   };
 }

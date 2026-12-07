@@ -1,20 +1,19 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { JournalLineInput } from '@tallymatic/accounting-core';
 import {
   claims,
   costLayerConsumptions,
+  inventoryCostLayers,
   products,
   salesInvoiceLines,
+  stockLots,
   type TallymaticTx,
 } from '@tallymatic/db';
 import { DomainError } from '../../infra/errors.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { buildRestockBuckets, toScaledQty, type CreditRestockBucket } from './sales-credit-restock.helper.js';
 
-const QTY_SCALE = 10_000n;
-
-function toScaledQty(qty: number | string): bigint {
-  return BigInt(Math.round(Number(qty) * 10_000));
-}
+export type { CreditRestockBucket };
 
 export interface PreparedCreditLine {
   origLineId: string;
@@ -31,31 +30,20 @@ export interface PreparedCreditLine {
   lineCreditMinor: bigint;
   lineTaxMinor: bigint;
   cogsRestoreMinor: bigint;
-  unitCostMinor: bigint;
   isStockItem: boolean;
+  restockBuckets: CreditRestockBucket[];
 }
 
 export async function prepareSalesCreditLinesTx(
   tx: TallymaticTx,
   params: {
-    organizationId: string;
-    invoiceId: string;
-    invoiceNumber: string;
+    organizationId: string; invoiceId: string; invoiceNumber: string;
     restockType: 'good_stock' | 'quarantine_claim';
     reqLines: Array<{ invoiceLineId?: string; productId: string; qty: number }>;
   }
-): Promise<{
-  prepared: PreparedCreditLine[];
-  glLines: JournalLineInput[];
-  creditByUnit: Map<string, bigint>;
-  totalSubMinor: bigint;
-  totalTaxMinor: bigint;
-  totalCreditMinor: bigint;
-}> {
+) {
   const [invLines, prodRows] = await Promise.all([
-    tx
-      .select()
-      .from(salesInvoiceLines)
+    tx.select().from(salesInvoiceLines)
       .where(and(eq(salesInvoiceLines.invoiceId, params.invoiceId), eq(salesInvoiceLines.organizationId, params.organizationId)))
       .for('update'),
     tx.select().from(products),
@@ -86,15 +74,22 @@ export async function prepareSalesCreditLinesTx(
 
   const targetIds = [...aggregated.keys()];
   const [claimRows, consumptionRows] = await Promise.all([
-    tx
-      .select({ lineId: claims.sourceInvoiceLineId, qtyBase: claims.qtyBase })
-      .from(claims)
+    tx.select({ lineId: claims.sourceInvoiceLineId, qtyBase: claims.qtyBase }).from(claims)
       .where(and(inArray(claims.sourceInvoiceLineId, targetIds), ne(claims.claimStatus, 'rejected'))),
-    tx
-      .select({ lineId: costLayerConsumptions.invoiceLineId, totalCostMinor: costLayerConsumptions.totalCostMinor })
-      .from(costLayerConsumptions)
-      .where(inArray(costLayerConsumptions.invoiceLineId, targetIds)),
+    tx.select().from(costLayerConsumptions)
+      .where(inArray(costLayerConsumptions.invoiceLineId, targetIds))
+      .orderBy(asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id)),
   ]);
+  const layerIds = [...new Set(consumptionRows.map((c) => c.costLayerId))];
+  const layerRows = layerIds.length > 0
+    ? await tx.select({ id: inventoryCostLayers.id, lotId: inventoryCostLayers.lotId }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
+    : [];
+  const layerLotById = new Map(layerRows.map((l) => [l.id, l.lotId]));
+  const allLotIds = [...new Set([...invLines.map((l) => l.lotId), ...layerRows.map((l) => l.lotId)].filter((id): id is string => Boolean(id)))];
+  const lotRows = allLotIds.length > 0
+    ? await tx.select().from(stockLots).where(and(eq(stockLots.organizationId, params.organizationId), inArray(stockLots.id, allLotIds)))
+    : [];
+  const lotById = new Map(lotRows.map((l) => [l.id, l]));
 
   const prepared: PreparedCreditLine[] = [];
   const glLines: JournalLineInput[] = [];
@@ -137,72 +132,43 @@ export async function prepareSalesCreditLinesTx(
     totalSubMinor += lineNetMinor;
     creditByUnit.set(orig.businessUnitId, (creditByUnit.get(orig.businessUnitId) ?? 0n) + lineCreditMinor);
 
-    glLines.push({
-      accountCode: NOMINAL_CODES.SALES_RETURNS,
-      description: `Sales return ${params.invoiceNumber}`,
-      debitBaseMinor: lineNetMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: orig.businessUnitId,
-      productId: orig.productId,
-    });
+    glLines.push({ accountCode: NOMINAL_CODES.SALES_RETURNS, description: `Sales return ${params.invoiceNumber}`, debitBaseMinor: lineNetMinor, creditBaseMinor: 0n, businessUnitId: orig.businessUnitId, productId: orig.productId });
 
     if (lineTaxMinor > 0n) {
-      glLines.push({
-        accountCode: NOMINAL_CODES.GST_CONTROL,
-        description: `GST reversal ${params.invoiceNumber}`,
-        debitBaseMinor: lineTaxMinor,
-        creditBaseMinor: 0n,
-        businessUnitId: orig.businessUnitId,
-      });
+      glLines.push({ accountCode: NOMINAL_CODES.GST_CONTROL, description: `GST reversal ${params.invoiceNumber}`, debitBaseMinor: lineTaxMinor, creditBaseMinor: 0n, businessUnitId: orig.businessUnitId });
     }
 
     const prod = prodById.get(orig.productId);
-    const isStockItem = prod?.productType === 'stock';
+    const isStockItem = prod !== undefined && prod.productType !== 'service';
+    let restockBuckets: CreditRestockBucket[] = [];
     let cogsRestoreMinor = 0n;
-    let unitCostMinor = 0n;
 
     if (isStockItem) {
-      const soldCostTotal = consumptionRows
-        .filter((c) => c.lineId === lineId)
-        .reduce((s, c) => s + c.totalCostMinor, 0n);
+      const built = buildRestockBuckets({
+        lineCons: consumptionRows.filter((c) => c.invoiceLineId === lineId),
+        layerLotById, lotById, orig, prodPurchaseCostMinor: prod.purchaseCostMinor,
+        skipScaled: priorCredited + priorClaimed, needScaled: reqQtyScaled,
+      });
 
-      if (soldCostTotal > 0n) {
-        const prevCost = (soldCostTotal * priorCredited + origQtyScaled / 2n) / origQtyScaled;
-        const cumCost = cumQty === origQtyScaled ? soldCostTotal : (soldCostTotal * cumQty + origQtyScaled / 2n) / origQtyScaled;
-
-        cogsRestoreMinor = cumCost - prevCost;
-      } else if (prod && prod.purchaseCostMinor > 0n) {
-        cogsRestoreMinor = (prod.purchaseCostMinor * reqQtyScaled + QTY_SCALE / 2n) / QTY_SCALE;
-      }
+      restockBuckets = built.restockBuckets;
+      cogsRestoreMinor = built.cogsRestoreMinor;
 
       if (cogsRestoreMinor > 0n) {
-        unitCostMinor = (cogsRestoreMinor * QTY_SCALE + reqQtyScaled / 2n) / reqQtyScaled;
         const stockAcct = params.restockType === 'quarantine_claim' ? NOMINAL_CODES.QUARANTINE_STOCK : NOMINAL_CODES.STOCK;
 
         glLines.push(
-          { accountCode: stockAcct, description: `Restock ${prod?.code ?? ''}`, debitBaseMinor: cogsRestoreMinor, creditBaseMinor: 0n, businessUnitId: orig.businessUnitId, productId: orig.productId },
-          { accountCode: NOMINAL_CODES.COGS, description: `Reverse COGS ${prod?.code ?? ''}`, debitBaseMinor: 0n, creditBaseMinor: cogsRestoreMinor, businessUnitId: orig.businessUnitId, productId: orig.productId }
+          { accountCode: stockAcct, description: `Restock ${prod.code}`, debitBaseMinor: cogsRestoreMinor, creditBaseMinor: 0n, businessUnitId: orig.businessUnitId, productId: orig.productId },
+          { accountCode: NOMINAL_CODES.COGS, description: `Reverse COGS ${prod.code}`, debitBaseMinor: 0n, creditBaseMinor: cogsRestoreMinor, businessUnitId: orig.businessUnitId, productId: orig.productId }
         );
       }
     }
 
     prepared.push({
-      origLineId: orig.id,
-      productId: orig.productId,
-      productCode: prod?.code ?? 'ITEM',
-      businessUnitId: orig.businessUnitId,
-      warehouseId: orig.warehouseId,
-      uomId: orig.uomId,
-      unitPriceMinor: orig.unitPriceMinor,
-      discountBps: orig.discountBps,
-      taxBps: orig.taxBps,
-      reqQtyScaled,
-      nextCreditedQtyBase: (Number(cumQty) / 10_000).toFixed(4),
-      lineCreditMinor,
-      lineTaxMinor,
-      cogsRestoreMinor,
-      unitCostMinor,
-      isStockItem,
+      origLineId: orig.id, productId: orig.productId, productCode: prod?.code ?? 'ITEM',
+      businessUnitId: orig.businessUnitId, warehouseId: orig.warehouseId, uomId: orig.uomId,
+      unitPriceMinor: orig.unitPriceMinor, discountBps: orig.discountBps, taxBps: orig.taxBps,
+      reqQtyScaled, nextCreditedQtyBase: (Number(cumQty) / 10_000).toFixed(4),
+      lineCreditMinor, lineTaxMinor, cogsRestoreMinor, isStockItem, restockBuckets,
     });
   }
 

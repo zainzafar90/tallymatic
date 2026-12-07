@@ -121,19 +121,32 @@ export async function createSalesCreditNote(
           await tx.update(salesInvoiceLines).set({ creditedQtyBase: item.nextCreditedQtyBase })
             .where(and(eq(salesInvoiceLines.id, item.origLineId), eq(salesInvoiceLines.organizationId, organizationId)));
 
-          if (item.isStockItem && item.cogsRestoreMinor > 0n) {
+          if (item.isStockItem && item.restockBuckets.length > 0) {
             const whId = payload.restockType === 'quarantine_claim' ? defaults.quarantineWarehouseId : (item.warehouseId ?? defaults.mainWarehouseId);
-            const qtyStr = (Number(item.reqQtyScaled) / 10_000).toFixed(4);
-            const [lot] = await tx.insert(stockLots).values({
-              organizationId, productId: item.productId, warehouseId: whId, lotCode: `${scNumber}-${item.productCode}`,
-              receivedDate: payload.creditDate, sourceDocType: 'SC', sourceDocId: scDoc.id, qtyReceivedBase: qtyStr, qtyRemainingBase: qtyStr,
-            }).returning();
 
-            await tx.insert(inventoryCostLayers).values({
-              organizationId, warehouseId: whId, productId: item.productId, lotId: lot?.id ?? null,
-              sourceType: 'SC', sourceId: scDoc.id, layerDate: payload.creditDate, qtyInBase: qtyStr,
-              qtyRemainingBase: qtyStr, unitCostMinor: item.unitCostMinor, remainingCostMinor: item.cogsRestoreMinor,
-            });
+            for (let bIdx = 0; bIdx < item.restockBuckets.length; bIdx++) {
+              const bucket = item.restockBuckets[bIdx];
+
+              if (!bucket || bucket.costMinor <= 0n) {
+                continue;
+              }
+
+              const qtyStr = (Number(bucket.qtyScaled) / 10_000).toFixed(4);
+              const lotSuffix = item.restockBuckets.length > 1 ? `-${bIdx + 1}` : '';
+              const [lot] = await tx.insert(stockLots).values({
+                organizationId, productId: item.productId, warehouseId: whId, supplierId: bucket.supplierId,
+                lotCode: `${scNumber}-${item.productCode}${lotSuffix}`, receivedDate: payload.creditDate,
+                mfgDate: bucket.mfgDate, shelfExpiryDate: bucket.shelfExpiryDate,
+                supplierWarrantyUntil: bucket.supplierWarrantyUntil,
+                sourceDocType: 'SC', sourceDocId: scDoc.id, qtyReceivedBase: qtyStr, qtyRemainingBase: qtyStr,
+              }).returning();
+
+              await tx.insert(inventoryCostLayers).values({
+                organizationId, warehouseId: whId, productId: item.productId, lotId: lot?.id ?? null,
+                sourceType: 'SC', sourceId: scDoc.id, layerDate: payload.creditDate, qtyInBase: qtyStr,
+                qtyRemainingBase: qtyStr, unitCostMinor: bucket.unitCostMinor, remainingCostMinor: bucket.costMinor,
+              });
+            }
           }
         }
 

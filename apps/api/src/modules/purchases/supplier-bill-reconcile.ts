@@ -12,6 +12,7 @@ import {
   invoiceUnitSlices,
   purchaseOrderLines,
   purchaseOrders,
+  receiptUnitAllocations,
   supplierBills,
   type TallymaticTx,
 } from '@tallymatic/db';
@@ -51,11 +52,7 @@ export async function reconcileLinkedPurchaseOrderTx(
 
   for (const line of params.lines) {
     if (!poProdIds.has(line.productId) && !params.allowOverbilling) {
-      throw new DomainError(
-        `Product ${line.productId} is not on linked PO ${po.poNumber}`,
-        400,
-        'PO_UNORDERED_PRODUCT_REJECTED'
-      );
+      throw new DomainError(`Product ${line.productId} is not on linked PO ${po.poNumber}`, 400, 'PO_UNORDERED_PRODUCT_REJECTED');
     }
 
     remainingBillQty.set(line.productId, (remainingBillQty.get(line.productId) ?? 0) + line.qty);
@@ -73,40 +70,26 @@ export async function reconcileLinkedPurchaseOrderTx(
     const prevBilled = Number(pl.qtyBilledBase);
     const pendingToAllocate = remainingBillQty.get(pl.productId) ?? 0;
     const lineOpen = Math.max(0, qtyOrdered - prevBilled);
-    const isLastForProd = lastIndexByProd.get(pl.productId) === idx;
-    const allocated = isLastForProd ? pendingToAllocate : Math.min(pendingToAllocate, lineOpen);
+    const allocated = lastIndexByProd.get(pl.productId) === idx ? pendingToAllocate : Math.min(pendingToAllocate, lineOpen);
 
     remainingBillQty.set(pl.productId, Math.max(0, pendingToAllocate - allocated));
 
-    return {
-      id: pl.id,
-      lineNo: idx + 1,
-      qtyOrdered,
-      qtyReceived: prevRec + allocated,
-      qtyBilled: prevBilled + allocated,
-    };
+    return { id: pl.id, lineNo: idx + 1, qtyOrdered, qtyReceived: prevRec + allocated, qtyBilled: prevBilled + allocated };
   });
 
   let targetStatus: 'approved' | 'partially_fulfilled' | 'fulfilled';
 
   try {
-    targetStatus = deriveThreeWayOrderStatus({
-      lines: updatedThreeWay,
-      allowOverbilling: params.allowOverbilling,
-    });
+    targetStatus = deriveThreeWayOrderStatus({ lines: updatedThreeWay, allowOverbilling: params.allowOverbilling });
   } catch (error) {
     throw new DomainError((error as Error).message, 400, 'PO_OVERBILLING_REJECTED');
   }
 
   const event = targetStatus === 'fulfilled' ? 'COMPLETE' : 'RECORD_PARTIAL';
-  const nextPoStatus = transition(orderMachine, po.status as OrderDocStatus, event, {
-    lines: updatedThreeWay,
-    allowOverbilling: params.allowOverbilling,
-  }).to;
+  const nextPoStatus = transition(orderMachine, po.status as OrderDocStatus, event, { lines: updatedThreeWay, allowOverbilling: params.allowOverbilling }).to;
 
   for (const row of updatedThreeWay) {
-    await tx
-      .update(purchaseOrderLines)
+    await tx.update(purchaseOrderLines)
       .set({ qtyReceivedBase: row.qtyReceived.toFixed(4), qtyBilledBase: row.qtyBilled.toFixed(4) })
       .where(eq(purchaseOrderLines.id, row.id));
   }
@@ -179,12 +162,26 @@ export async function persistSupplierBillCreditTx(
     const target = plan.slices.find((row) => row.businessUnitId === sl.businessUnitId);
 
     if (target) {
+      const reducedMinor = target.remainingAmountMinor - sl.remainingAmountMinor;
+
       await tx.update(invoiceUnitSlices).set({
         creditedAmountMinor: sl.creditedAmountMinor,
         paidAmountMinor: sl.paidAmountMinor,
         remainingAmountMinor: sl.remainingAmountMinor,
         updatedAt: new Date(),
       }).where(eq(invoiceUnitSlices.id, target.id));
+
+      if (reducedMinor > 0n) {
+        await tx.insert(receiptUnitAllocations).values({
+          organizationId: meta.organizationId,
+          settlementType: 'VC',
+          settlementId: meta.creditId,
+          documentId: plan.bill.id,
+          businessUnitId: target.businessUnitId,
+          allocationMode: 'pro_rata',
+          allocatedAmountMinor: reducedMinor,
+        });
+      }
     }
   }
 

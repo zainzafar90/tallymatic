@@ -13,7 +13,7 @@ import {
   salesTargets,
   type TallymaticTx,
 } from '@tallymatic/db';
-import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
+import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
@@ -23,43 +23,63 @@ export async function runErpAndAnalyticsEngine(
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   if (req.engineId === 'workforce_commissions') {
+    const variant = resolveReportVariant(req.engineId, req.presetName);
     const [empRows, invRows, tgtRows] = await Promise.all([
       tx.select().from(employees),
       tx.select().from(salesInvoices),
       tx.select().from(salesTargets),
     ]);
+    const validInvs = invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided');
+
+    if (variant === 'commissions') {
+      const empById = new Map(empRows.map((e) => [e.id, e]));
+      const rows = validInvs
+        .filter((i) => i.salespersonId && i.commissionMinor > 0n)
+        .map((i) => {
+          const emp = i.salespersonId ? empById.get(i.salespersonId) : undefined;
+
+          return {
+            date: i.invoiceDate, invoiceNo: i.invoiceNumber, salesperson: emp?.name ?? 'Salesperson',
+            ratePct: (emp?.commissionRateBps ?? 0) / 100, invoiceTotal: minorToNumber(i.totalMinor),
+            commission: minorToNumber(i.commissionMinor),
+          };
+        });
+
+      return {
+        engineId: req.engineId, title: 'Salesperson Commission Statement',
+        presetName: req.presetName ?? 'Commission Statement', basis: req.basis,
+        generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
+        columns: [
+          { key: 'date', label: 'Date', type: 'string' }, { key: 'invoiceNo', label: 'Invoice #', type: 'string' },
+          { key: 'salesperson', label: 'Salesperson', type: 'string' }, { key: 'ratePct', label: 'Rate %', type: 'number' },
+          { key: 'invoiceTotal', label: 'Invoice Total', type: 'number' }, { key: 'commission', label: 'Commission', type: 'number' },
+        ],
+        rows,
+        totals: { entries: rows.length },
+      };
+    }
+
     const rows = empRows.map((e) => {
-      const empInvs = invRows.filter((i) => i.salespersonId === e.id);
+      const empInvs = validInvs.filter((i) => i.salespersonId === e.id);
       const revenue = empInvs.reduce((a, i) => a + i.totalMinor, 0n);
       const comm = empInvs.reduce((a, i) => a + i.commissionMinor, 0n);
       const target = tgtRows.find((t) => t.employeeId === e.id)?.revenueTargetMinor ?? 0n;
+      const attainmentPct = target > 0n ? Number(((Number(revenue) / Number(target)) * 100).toFixed(1)) : 0;
 
       return {
-        code: e.code,
-        employee: e.name,
-        eligible: e.commissionEligible ? 'Yes' : 'No',
-        ratePct: e.commissionRateBps / 100,
-        target: minorToNumber(target),
-        achieved: minorToNumber(revenue),
-        commission: minorToNumber(comm),
+        code: e.code, employee: e.name, target: minorToNumber(target),
+        achieved: minorToNumber(revenue), attainmentPct, commission: minorToNumber(comm),
       };
     });
 
     return {
-      engineId: req.engineId,
-      title: 'Workforce Commissions & Sales Targets',
-      presetName: req.presetName ?? 'Sales Target vs Actual',
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
+      engineId: req.engineId, title: 'Workforce Sales Targets vs Actual',
+      presetName: req.presetName ?? 'Sales Target vs Actual', basis: req.basis,
+      generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
       columns: [
-        { key: 'code', label: 'Code', type: 'string' },
-        { key: 'employee', label: 'Salesperson', type: 'string' },
-        { key: 'eligible', label: 'Eligible', type: 'string' },
-        { key: 'ratePct', label: 'Rate %', type: 'number' },
-        { key: 'target', label: 'Target', type: 'number' },
-        { key: 'achieved', label: 'Actual Sales', type: 'number' },
-        { key: 'commission', label: 'Commission', type: 'number' },
+        { key: 'code', label: 'Code', type: 'string' }, { key: 'employee', label: 'Salesperson', type: 'string' },
+        { key: 'target', label: 'Target', type: 'number' }, { key: 'achieved', label: 'Actual Sales', type: 'number' },
+        { key: 'attainmentPct', label: 'Attainment %', type: 'number' }, { key: 'commission', label: 'Commission', type: 'number' },
       ],
       rows,
       totals: { employees: rows.length },

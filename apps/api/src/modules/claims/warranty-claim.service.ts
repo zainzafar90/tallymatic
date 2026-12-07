@@ -4,10 +4,12 @@ import {
   transition,
   type ClaimSliceAdjustmentResult,
   type JournalLineInput,
+  type LayerConsumptionSplit,
 } from '@tallymatic/accounting-core';
 import {
   accounts,
   businessUnits,
+  costLayerConsumptions,
   invoiceUnitSlices,
   withTenantTx,
   type TallymaticDb,
@@ -45,20 +47,12 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
       scope: 'warranty_claim',
       idempotencyKey: input.idempotencyKey,
       requestPayload: {
-        branchId: input.branchId ?? null,
-        quarantineWarehouseId: input.quarantineWarehouseId ?? null,
-        customerId: input.customerId,
-        invoiceId: input.invoiceId,
-        invoiceLineId: input.invoiceLineId,
-        claimDate: input.claimDate,
-        qty: input.qty,
-        resolution: input.resolution,
-        approvedAmountMajor: input.approvedAmountMajor ?? null,
-        approvedAmountMinor: input.approvedAmountMinor ?? null,
-        surplusMode: input.surplusMode,
-        replacementLotId: input.replacementLotId ?? null,
-        managerOverrideExpired: input.managerOverrideExpired,
-        reason: input.reason,
+        branchId: input.branchId ?? null, quarantineWarehouseId: input.quarantineWarehouseId ?? null,
+        customerId: input.customerId, invoiceId: input.invoiceId, invoiceLineId: input.invoiceLineId,
+        claimDate: input.claimDate, qty: input.qty, resolution: input.resolution,
+        approvedAmountMajor: input.approvedAmountMajor ?? null, approvedAmountMinor: input.approvedAmountMinor ?? null,
+        surplusMode: input.surplusMode, replacementLotId: input.replacementLotId ?? null,
+        managerOverrideExpired: input.managerOverrideExpired, reason: input.reason,
       },
       statusCode: 201,
       execute: async () => {
@@ -67,30 +61,16 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
         const quarantineWhId = input.quarantineWarehouseId ?? defaults.quarantineWarehouseId;
         const target = await loadAndValidateClaimTargetTx(tx, input);
         const claimNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'CLM');
-
-    const [claimedUnit] = await tx
-      .select({ defaultCashAccountId: businessUnits.defaultCashAccountId })
-      .from(businessUnits)
-      .where(eq(businessUnits.id, target.line.businessUnitId));
-    const [cashAcct] = claimedUnit?.defaultCashAccountId
-      ? await tx
-          .select({ code: accounts.code })
-          .from(accounts)
-          .where(
-            and(
-              eq(accounts.id, claimedUnit.defaultCashAccountId),
-              eq(accounts.organizationId, input.organizationId),
-              eq(accounts.isBankOrCash, true),
-              eq(accounts.allowPaymentReceipt, true),
-              eq(accounts.status, 'active')
-            )
-          )
-      : [];
-    const directCashAccountCode = cashAcct?.code;
-
-        const lockedSlices = await tx
-          .select()
-          .from(invoiceUnitSlices)
+        const [claimedUnit] = await tx.select({ defaultCashAccountId: businessUnits.defaultCashAccountId })
+          .from(businessUnits).where(eq(businessUnits.id, target.line.businessUnitId));
+        const [cashAcct] = claimedUnit?.defaultCashAccountId
+          ? await tx.select({ code: accounts.code }).from(accounts).where(and(
+              eq(accounts.id, claimedUnit.defaultCashAccountId), eq(accounts.organizationId, input.organizationId),
+              eq(accounts.isBankOrCash, true), eq(accounts.allowPaymentReceipt, true), eq(accounts.status, 'active')
+            ))
+          : [];
+        const directCashAccountCode = cashAcct?.code;
+        const lockedSlices = await tx.select().from(invoiceUnitSlices)
           .where(and(eq(invoiceUnitSlices.documentType, 'SI'), eq(invoiceUnitSlices.documentId, target.invoice.id)))
           .for('update');
 
@@ -98,16 +78,17 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
         let journalLinesToPost: JournalLineInput[];
         let approvedAmountMinor = 0n;
         let sliceAdjustment: ClaimSliceAdjustmentResult | null = null;
+        let swapSplits: LayerConsumptionSplit[] = [];
 
         if (input.resolution === 'direct_swap') {
+          const swapMethod =
+            target.product.trackShelfExpiry || target.product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
           const { consumed } = await consumeInventoryTx(tx, {
-            productId: target.product.id,
-            warehouseId: defaults.mainWarehouseId,
-            qty: input.qty,
-            method: 'fifo',
-            pinnedLotId: input.replacementLotId,
+            productId: target.product.id, warehouseId: defaults.mainWarehouseId, qty: input.qty,
+            method: swapMethod, pinnedLotId: input.replacementLotId, excludeExpiredAsOf: input.claimDate,
           });
 
+          swapSplits = consumed.splits;
           carryingCostMinor = consumed.totalCostMinor;
           journalLinesToPost = buildSwapClaimJournalLines({
             claimNumber,
@@ -170,7 +151,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
               organizationId: input.organizationId,
               productId: target.product.id,
               warehouseId: quarantineWhId,
-              supplierId: target.product.preferredSupplierId,
+              supplierId: target.actualSupplierId,
               claimNumber,
               claimDate: input.claimDate,
               supplierWarrantyUntil: target.line.lotSupplierWarrantyUntil,
@@ -193,7 +174,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
 
         const claim = await persistClaimAndClearingsTx(tx, {
           organizationId: input.organizationId, claimNumber, customerId: input.customerId,
-          supplierId: target.product.preferredSupplierId, invoiceId: target.invoice.id,
+          supplierId: target.actualSupplierId, invoiceId: target.invoice.id,
           invoiceNumber: target.invoice.invoiceNumber, invoiceLineId: target.line.id,
           businessUnitId: target.line.businessUnitId, productId: target.product.id,
           lotId: target.line.lotId, quarantineLotId, carryingCostMinor, claimDate: input.claimDate,
@@ -202,6 +183,16 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
           warrantyOverrideBy: target.overrideAuthorized ? input.actorId : undefined,
           journalEntryId: journal.id, reason: input.reason, actorId: input.actorId, sliceAdjustment,
         });
+
+        if (swapSplits.length > 0) {
+          await tx.insert(costLayerConsumptions).values(
+            swapSplits.map((sp) => ({
+              organizationId: input.organizationId, costLayerId: sp.layerId, consumerType: 'CLM' as const,
+              consumerId: claim.id, qtyConsumedBase: String(sp.qtyConsumed),
+              unitTotalCostMinor: sp.unitTotalCostMinor, totalCostMinor: sp.totalCostMinor, journalEntryId: journal.id,
+            }))
+          );
+        }
 
         return { claimId: claim.id, claimNumber: claim.claimNumber, eligibilityStatus: target.eligibility.status };
       },

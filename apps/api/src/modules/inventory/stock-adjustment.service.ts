@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { addDaysIso } from '@tallymatic/accounting-core';
 import {
   accounts,
@@ -7,6 +7,7 @@ import {
   inventoryCostLayers,
   products,
   stockLots,
+  warehouses,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
@@ -146,40 +147,28 @@ export async function recordStockAdjustment(db: TallymaticDb, input: StockAdjust
           return { voucherNo, totalCost: minorToNumber(totalCostMinor), splitCount: 1 };
         }
 
-        const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADO');
+        const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADO', input.date);
+        const targetWhId = input.warehouseId ?? defaults.mainWarehouseId;
+        const [targetWh] = await tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses)
+          .where(and(eq(warehouses.id, targetWhId), eq(warehouses.organizationId, input.organizationId))).limit(1);
+
+        if (!targetWh) {
+          throw new NotFoundError('Warehouse not found for stock adjustment');
+        }
+
+        const isQuarantineOut = targetWh.warehouseType === 'quarantine_claim';
+        const stockCreditAcct = isQuarantineOut ? NOMINAL_CODES.QUARANTINE_STOCK : NOMINAL_CODES.STOCK;
         const { consumed } = await consumeInventoryTx(tx, {
-          productId: product.id,
-          warehouseId: defaults.mainWarehouseId,
-          qty: input.qty,
-          method: 'fifo',
+          productId: product.id, warehouseId: targetWh.id, qty: input.qty, method: 'fifo', allowQuarantine: isQuarantineOut,
         });
 
         const journal = await postJournalInTx(tx, {
-          organizationId: input.organizationId,
-          branchId: defaults.branchId,
-          actorId: input.actorId,
-          voucherType: 'ADO',
-          voucherNo,
-          entryDate: input.date,
-          reference: input.reference ?? voucherNo,
+          organizationId: input.organizationId, branchId: defaults.branchId, actorId: input.actorId,
+          voucherType: 'ADO', voucherNo, entryDate: input.date, reference: input.reference ?? voucherNo,
           memo: `Stock Adjustment Out: ${product.name}`,
           lines: consumed.splits.flatMap((split) => [
-            {
-              accountCode: offsetCode,
-              description: `${voucherNo} FIFO layer`,
-              debitBaseMinor: split.totalCostMinor,
-              creditBaseMinor: 0n,
-              businessUnitId: unitId,
-              productId: product.id,
-            },
-            {
-              accountCode: NOMINAL_CODES.STOCK,
-              description: `${voucherNo} FIFO layer`,
-              debitBaseMinor: 0n,
-              creditBaseMinor: split.totalCostMinor,
-              businessUnitId: unitId,
-              productId: product.id,
-            },
+            { accountCode: offsetCode, description: `${voucherNo} FIFO layer`, debitBaseMinor: split.totalCostMinor, creditBaseMinor: 0n, businessUnitId: unitId, productId: product.id },
+            { accountCode: stockCreditAcct, description: `${voucherNo} FIFO layer`, debitBaseMinor: 0n, creditBaseMinor: split.totalCostMinor, businessUnitId: unitId, productId: product.id },
           ]),
         });
 

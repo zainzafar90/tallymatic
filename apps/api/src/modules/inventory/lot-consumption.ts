@@ -3,8 +3,10 @@ import { consumeCostLayers } from '@tallymatic/accounting-core';
 import {
   inventoryCostLayers,
   stockLots,
+  warehouses,
   type TallymaticTx,
 } from '@tallymatic/db';
+import { DomainError } from '../../infra/errors.js';
 
 export interface ConsumeInventoryParams {
   productId: string;
@@ -12,9 +14,28 @@ export interface ConsumeInventoryParams {
   qty: number;
   method: 'fifo' | 'fefo';
   pinnedLotId?: string;
+  supplierId?: string;
+  excludeExpiredAsOf?: string;
+  allowQuarantine?: boolean;
 }
 
 export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInventoryParams) {
+  if (!params.allowQuarantine) {
+    const [wh] = await tx
+      .select({ warehouseType: warehouses.warehouseType })
+      .from(warehouses)
+      .where(eq(warehouses.id, params.warehouseId))
+      .limit(1);
+
+    if (wh?.warehouseType === 'quarantine_claim') {
+      throw new DomainError(
+        'Cannot consume sellable stock from a quarantine claim warehouse',
+        400,
+        'QUARANTINE_STOCK_FORBIDDEN'
+      );
+    }
+  }
+
   const layerRows = await tx
     .select()
     .from(inventoryCostLayers)
@@ -33,8 +54,16 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
     .where(and(eq(stockLots.productId, params.productId), eq(stockLots.warehouseId, params.warehouseId)));
   const lotById = new Map(lotRows.map((lot) => [lot.id, lot]));
 
+  const scopedLayers = params.supplierId
+    ? layerRows.filter((layer) => {
+        const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
+
+        return lot?.supplierId === params.supplierId;
+      })
+    : layerRows;
+
   const consumed = consumeCostLayers(
-    layerRows.map((layer) => {
+    scopedLayers.map((layer) => {
       const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
 
       return {
@@ -54,7 +83,8 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
     }),
     params.qty,
     params.method,
-    params.pinnedLotId
+    params.pinnedLotId,
+    params.excludeExpiredAsOf
   );
 
   const updatedById = new Map(consumed.updatedLayers.map((layer) => [layer.id, layer]));
@@ -82,7 +112,7 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
   }
 
   const chosenLotId = params.pinnedLotId ?? consumed.splits[0]?.lotId ?? null;
-  const chosenLot = chosenLotId ? lotById.get(chosenLotId) ?? null : null;
+  const chosenLot = chosenLotId ? (lotById.get(chosenLotId) ?? null) : null;
 
   return { consumed, chosenLotId, chosenLot };
 }

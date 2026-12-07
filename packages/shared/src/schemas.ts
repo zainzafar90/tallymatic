@@ -132,6 +132,7 @@ export const stockAdjustmentSchema = z.object({
   direction: z.enum(['in', 'out']),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   productId: z.string().min(1),
+  warehouseId: z.string().uuid().optional(),
   qty: z.number().positive(),
   unitCostMajor: decimalMoneySchema.optional(),
   unitCostMinor: minorStringSchema.optional(),

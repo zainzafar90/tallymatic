@@ -68,7 +68,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Hono OpenAPI + PostgreSQL 17 End-to-
     const catalog = await app.request('/api/reports/catalog');
     const catBody = (await catalog.json()) as { totalEngines: number; totalPresets: number };
     expect(catBody.totalEngines).toBeGreaterThanOrEqual(22);
-    expect(catBody.totalPresets).toBeGreaterThanOrEqual(400);
+    expect(catBody.totalPresets).toBeGreaterThanOrEqual(45);
 
     const ovRes = await app.request('/api/khata/overview');
     const ov = (await ovRes.json()) as OverviewPayload;

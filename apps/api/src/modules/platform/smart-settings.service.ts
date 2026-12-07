@@ -8,10 +8,44 @@ import {
   type TallymaticDb,
   type TallymaticTx,
 } from '@tallymatic/db';
-import type { UpdateSmartSettingsInput } from '@tallymatic/shared';
+import { REPORT_ENGINES, type UpdateSmartSettingsInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 
 const MAX_FAVOURITES = 80;
+const VALID_REPORT_ENGINE_IDS = new Set(REPORT_ENGINES.map((e) => e.id));
+
+const LEGACY_FAVOURITE_REMAP: Record<string, string> = {
+  'party_statement:Customer Statement': 'party_statements:Customer Balances Statement',
+  'party_statement:Customer Statement (Invoice Detail)': 'party_statements:Customer Balances Statement',
+  'party_statement:Supplier Statement': 'party_statements:Supplier Balances Statement',
+  'party_statement:Combined Account Statement (Invoice Detail)': 'party_statements:Combined Account Balances Summary',
+  'serial_batch_warranty:Product Stock (By Location / Batch)': 'inventory_valuation:Product Stock (By Location / Batch)',
+  'serial_batch_warranty:Shelf-Warranty Expiry & RMA': 'warranty_claims_rma:Expiring Supplier Shelf-Warranty Stock',
+  'inventory_valuation:Stock Valuation': 'inventory_valuation:Stock Valuation (By Location)',
+  'financial_statements:Profit & Loss': 'financial_statements:Profit & Loss Account',
+  'receivables_aging:Customers Balances Summary': 'party_statements:Customer Balances Statement',
+  'business_unit_settlement:Division Open Receivables & Aging': 'business_unit_settlement:Division Cashbox & Tranche Settlement',
+};
+
+function normalizeFavouriteReportKeys(keys: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const raw of keys) {
+    const mapped = LEGACY_FAVOURITE_REMAP[raw] ?? raw;
+    const colon = mapped.indexOf(':');
+    const engineId = colon > 0 ? mapped.slice(0, colon) : mapped;
+
+    if (!VALID_REPORT_ENGINE_IDS.has(engineId) || seen.has(mapped)) {
+      continue;
+    }
+
+    seen.add(mapped);
+    out.push(mapped);
+  }
+
+  return out;
+}
 
 export const DEFAULT_SMART_MODULES: SmartModulesConfig = {
   divisions: true,
@@ -34,20 +68,19 @@ export const DEFAULT_SMART_PREFERENCES: SmartPreferencesConfig = {
 
 export const DEFAULT_FAVOURITE_REPORTS: string[] = [
   'sales_register:Sale Invoices/Credits (By Date)',
-  'party_statement:Customer Statement',
-  'party_statement:Customer Statement (Invoice Detail)',
-  'receivables_aging:Sales Recovery (By Date)',
-  'receivables_aging:Customers Balances Summary',
-  'party_statement:Combined Account Statement (Invoice Detail)',
-  'inventory_valuation:Stock Valuation',
-  'serial_batch_warranty:Product Stock (By Location / Batch)',
+  'party_statements:Customer Balances Statement',
+  'party_statements:Supplier Balances Statement',
+  'receivables_aging:Aged Debtors Summary',
+  'party_statements:Combined Account Balances Summary',
+  'inventory_valuation:Stock Valuation (By Location)',
+  'inventory_valuation:Product Stock (By Location / Batch)',
   'inventory_valuation:Out of Stock',
   'inventory_valuation:Low Stock',
   'inventory_valuation:Price List',
   'financial_statements:Trial Balance',
-  'financial_statements:Profit & Loss',
+  'financial_statements:Profit & Loss Account',
   'business_unit_settlement:Division Cashbox & Tranche Settlement',
-  'serial_batch_warranty:Shelf-Warranty Expiry & RMA',
+  'warranty_claims_rma:Expiring Supplier Shelf-Warranty Stock',
   'governance_audit:Log List Report',
 ];
 
@@ -91,7 +124,7 @@ export async function getOrgSmartSettings(db: TallymaticDb, organizationId: stri
     return {
       modules: { ...DEFAULT_SMART_MODULES, ...(row?.modulesJson ?? {}) },
       preferences: normalizePrefs(row?.preferencesJson),
-      favouriteReports: row ? row.favouriteReportsJson : DEFAULT_FAVOURITE_REPORTS,
+      favouriteReports: normalizeFavouriteReportKeys(row ? row.favouriteReportsJson : DEFAULT_FAVOURITE_REPORTS),
     };
   });
 }
@@ -120,7 +153,7 @@ export async function updateOrgSmartSettings(
     };
 
     if (params.favouriteReports !== undefined) {
-      updateSet.favouriteReportsJson = params.favouriteReports;
+      updateSet.favouriteReportsJson = normalizeFavouriteReportKeys(params.favouriteReports);
     }
 
     await tx
@@ -128,7 +161,9 @@ export async function updateOrgSmartSettings(
       .set(updateSet)
       .where(eq(orgSmartSettings.organizationId, params.organizationId));
 
-    const nextFavs = params.favouriteReports ?? existing?.favouriteReportsJson ?? DEFAULT_FAVOURITE_REPORTS;
+    const nextFavs = normalizeFavouriteReportKeys(
+      params.favouriteReports ?? existing?.favouriteReportsJson ?? DEFAULT_FAVOURITE_REPORTS
+    );
 
     await tx.insert(auditLogs).values({
       organizationId: params.organizationId,
@@ -148,17 +183,25 @@ export async function toggleFavouriteReport(
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const existing = await lockOrSeedSmartSettingsTx(tx, params.organizationId);
-    const current = existing ? existing.favouriteReportsJson : DEFAULT_FAVOURITE_REPORTS;
+    const current = normalizeFavouriteReportKeys(existing ? existing.favouriteReportsJson : DEFAULT_FAVOURITE_REPORTS);
+    const normalizedKey = LEGACY_FAVOURITE_REMAP[params.reportKey] ?? params.reportKey;
+    const colon = normalizedKey.indexOf(':');
+    const engineId = colon > 0 ? normalizedKey.slice(0, colon) : normalizedKey;
+
+    if (!VALID_REPORT_ENGINE_IDS.has(engineId)) {
+      throw new DomainError(`Unknown report engine in favourite key: ${params.reportKey}`, 400, 'INVALID_REPORT_KEY');
+    }
+
     const set = new Set(current);
 
-    if (set.has(params.reportKey)) {
-      set.delete(params.reportKey);
+    if (set.has(normalizedKey)) {
+      set.delete(normalizedKey);
     } else {
       if (set.size >= MAX_FAVOURITES) {
         throw new DomainError(`Maximum of ${MAX_FAVOURITES} favourite reports reached`, 400, 'FAVOURITES_LIMIT_EXCEEDED');
       }
 
-      set.add(params.reportKey);
+      set.add(normalizedKey);
     }
 
     const nextFavs = [...set];
@@ -168,6 +211,6 @@ export async function toggleFavouriteReport(
       .set({ favouriteReportsJson: nextFavs, updatedAt: new Date() })
       .where(eq(orgSmartSettings.organizationId, params.organizationId));
 
-    return { favouriteReports: nextFavs, starred: set.has(params.reportKey) };
+    return { favouriteReports: nextFavs, starred: set.has(normalizedKey) };
   });
 }

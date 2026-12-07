@@ -1,5 +1,5 @@
 import { asc, desc, eq } from 'drizzle-orm';
-import { classifyShelfDeadline } from '@tallymatic/accounting-core';
+import { evaluateLotDualClockRisk } from '@tallymatic/accounting-core';
 import {
   accounts,
   businessUnits,
@@ -15,6 +15,7 @@ import {
   salesInvoices,
   salesReceipts,
   stockLots,
+  warehouses,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
@@ -47,6 +48,7 @@ export async function getKhataOverview(
     const clearingRows = await tx.select().from(interUnitClearingEntries);
     const productRows = await tx.select().from(products).orderBy(asc(products.code));
     const lotRows = await tx.select().from(stockLots);
+    const whRows = await tx.select().from(warehouses);
     const acctRows = await tx.select().from(accounts);
     const jLineRows = await tx.select().from(journalLines);
 
@@ -127,14 +129,20 @@ export async function getKhataOverview(
       ledgerBalanceByPartyId,
     });
 
+    const whTypeById = new Map(whRows.map((w) => [w.id, w.warehouseType]));
     let atRiskLots = 0;
     const mappedProducts = productRows.map((product) => {
       const prodLots = lotRows
-        .filter((lot) => lot.productId === product.id && Number(lot.qtyRemainingBase) > 0)
+        .filter((lot) => lot.productId === product.id && Number(lot.qtyRemainingBase) > 0 && whTypeById.get(lot.warehouseId) !== 'quarantine_claim')
         .map((lot) => {
-          const clock = classifyShelfDeadline(todayIso, lot.supplierWarrantyUntil ?? lot.shelfExpiryDate);
+          const risk = evaluateLotDualClockRisk(todayIso, {
+            qtyRemaining: Number(lot.qtyRemainingBase),
+            warehouseType: whTypeById.get(lot.warehouseId),
+            shelfExpiryDate: lot.shelfExpiryDate,
+            supplierWarrantyUntil: lot.supplierWarrantyUntil,
+          });
 
-          if (clock.severity === 'expired' || clock.severity === 'critical_7d' || clock.severity === 'warning_15d') {
+          if (risk.isAtRisk) {
             atRiskLots += 1;
           }
 
@@ -144,8 +152,8 @@ export async function getKhataOverview(
             qtyRemaining: Number(lot.qtyRemainingBase),
             supplierWarrantyUntil: lot.supplierWarrantyUntil,
             shelfExpiryDate: lot.shelfExpiryDate,
-            severity: clock.severity,
-            daysRemaining: clock.daysRemaining,
+            severity: risk.severity,
+            daysRemaining: risk.minDaysRemaining,
           };
         });
 

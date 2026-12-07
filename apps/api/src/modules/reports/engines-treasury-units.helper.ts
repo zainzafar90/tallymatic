@@ -1,0 +1,91 @@
+import { asc, desc, eq } from 'drizzle-orm';
+import {
+  businessUnits,
+  interUnitClearingEntries,
+  invoiceUnitSlices,
+  salesInvoices,
+  type TallymaticTx,
+} from '@tallymatic/db';
+import { minorToNumber } from '@tallymatic/shared';
+import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
+
+export async function runBusinessUnitSettlementReportTx(
+  tx: TallymaticTx,
+  req: ReportRunRequest,
+  variant: string
+): Promise<ReportExecutionResult> {
+  const [unitRows, invRows, sliceRows, clearingRows] = await Promise.all([
+    tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+    tx.select({ id: salesInvoices.id, docType: salesInvoices.docType, status: salesInvoices.status }).from(salesInvoices),
+    tx.select().from(invoiceUnitSlices).where(eq(invoiceUnitSlices.documentType, 'SI')),
+    tx.select().from(interUnitClearingEntries).orderBy(desc(interUnitClearingEntries.entryDate)),
+  ]);
+  const unitNameById = new Map(unitRows.map((u) => [u.id, `${u.code} · ${u.name}`]));
+
+  if (variant === 'division_clearing') {
+    const rows = clearingRows.map((c) => ({
+      date: c.entryDate,
+      reason: c.reason,
+      fromDivision: c.fromUnitId ? (unitNameById.get(c.fromUnitId) ?? 'Division') : 'Shop Cashbox',
+      toDivision: c.toUnitId ? (unitNameById.get(c.toUnitId) ?? 'Division') : 'Shop Cashbox',
+      amount: minorToNumber(c.amountMinor),
+      notes: c.notes ?? '',
+    }));
+
+    return {
+      engineId: req.engineId,
+      title: 'Inter-Division Clearing Ledger',
+      presetName: req.presetName ?? 'Inter-Division Clearing Ledger',
+      basis: req.basis,
+      generatedAt: new Date().toISOString(),
+      emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
+      columns: [
+        { key: 'date', label: 'Date', type: 'string' },
+        { key: 'reason', label: 'Reason', type: 'string' },
+        { key: 'fromDivision', label: 'From Division', type: 'string' },
+        { key: 'toDivision', label: 'To Division', type: 'string' },
+        { key: 'amount', label: 'Amount', type: 'number' },
+        { key: 'notes', label: 'Notes', type: 'string' },
+      ],
+      rows,
+      totals: { entries: rows.length },
+    };
+  }
+
+  const activeInvIds = new Set(invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
+  const rows = unitRows.map((u) => {
+    const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeInvIds.has(s.documentId));
+    const clearingIn = clearingRows.filter((c) => c.toUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
+    const clearingOut = clearingRows.filter((c) => c.fromUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
+
+    return {
+      code: u.code,
+      division: u.name,
+      billed: minorToNumber(slices.reduce((a, s) => a + s.originalAmountMinor, 0n)),
+      collected: minorToNumber(slices.reduce((a, s) => a + s.paidAmountMinor, 0n)),
+      credited: minorToNumber(slices.reduce((a, s) => a + s.creditedAmountMinor, 0n)),
+      openAr: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
+      clearingDue: minorToNumber(clearingIn - clearingOut),
+    };
+  });
+
+  return {
+    engineId: req.engineId,
+    title: 'Business Unit Settlement & Division Cash',
+    presetName: req.presetName ?? 'Division Cashbox & Tranche Settlement',
+    basis: req.basis,
+    generatedAt: new Date().toISOString(),
+    emptyReason: rows.length === 0 ? 'missing_prerequisite' : 'ok',
+    columns: [
+      { key: 'code', label: 'Code', type: 'string' },
+      { key: 'division', label: 'Division', type: 'string' },
+      { key: 'billed', label: 'Billed', type: 'number' },
+      { key: 'collected', label: 'Collected', type: 'number' },
+      { key: 'credited', label: 'Credited', type: 'number' },
+      { key: 'openAr', label: 'Open AR', type: 'number' },
+      { key: 'clearingDue', label: 'Inter-Unit Due', type: 'number' },
+    ],
+    rows,
+    totals: { divisions: rows.length },
+  };
+}

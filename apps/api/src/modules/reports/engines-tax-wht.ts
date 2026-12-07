@@ -1,5 +1,6 @@
 import { salesInvoices, salesReceipts, supplierBills, supplierPayments, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+import { queryIrisAnnexH1Tx, queryIrisAnnexJTx } from '../tax/iris-annex.query.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 function inDateRange(date: string, fromDate?: string, toDate?: string): boolean {
@@ -19,6 +20,44 @@ export async function runTaxAndWhtEngine(
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   if (req.engineId === 'tax_compliance') {
+    const variant = resolveReportVariant(req.engineId, req.presetName);
+
+    if (variant === 'iris_h1') {
+      const rows = await queryIrisAnnexH1Tx(tx, { fromDate: req.fromDate, toDate: req.toDate });
+
+      return {
+        engineId: req.engineId, title: 'FBR IRIS Annexure H1 — Stock & Output Sales Tax',
+        presetName: req.presetName ?? 'Annexure H1 — All Products Stock Statement (IRIS)',
+        basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
+        columns: [
+          { key: 'hsCode', label: 'HS Code', type: 'string' }, { key: 'productCode', label: 'SKU', type: 'string' },
+          { key: 'productName', label: 'Product', type: 'string' }, { key: 'purchasedQty', label: 'Purchased Qty', type: 'number' },
+          { key: 'soldQty', label: 'Sold Qty', type: 'number' }, { key: 'closingQty', label: 'Closing Qty', type: 'number' },
+          { key: 'soldTaxableValue', label: 'Taxable Sales', type: 'number' }, { key: 'outputSalesTax', label: 'Output GST', type: 'number' },
+        ],
+        rows,
+        totals: { products: rows.length },
+      };
+    }
+
+    if (variant === 'iris_j') {
+      const rows = await queryIrisAnnexJTx(tx, { fromDate: req.fromDate, toDate: req.toDate });
+
+      return {
+        engineId: req.engineId, title: 'FBR IRIS Annexure J — Supplier Purchases & Input Tax',
+        presetName: req.presetName ?? 'Annexure J — Finished Products Stock Statement (IRIS)',
+        basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
+        columns: [
+          { key: 'supplierCode', label: 'Code', type: 'string' }, { key: 'supplierName', label: 'Supplier', type: 'string' },
+          { key: 'ntn', label: 'NTN', type: 'string' }, { key: 'filerStatus', label: 'Filer Status', type: 'string' },
+          { key: 'billCount', label: 'Bills', type: 'number' }, { key: 'taxablePurchases', label: 'Taxable Purchases', type: 'number' },
+          { key: 'inputSalesTax', label: 'Input GST', type: 'number' }, { key: 'whtWithheld', label: 'WHT Withheld', type: 'number' },
+        ],
+        rows,
+        totals: { suppliers: rows.length },
+      };
+    }
+
     const [rawInvs, rawBills] = await Promise.all([tx.select().from(salesInvoices), tx.select().from(supplierBills)]);
     const invRows = rawInvs.filter((i) => i.status !== 'voided' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
     const billRows = rawBills.filter((b) => b.status !== 'voided' && inDateRange(b.billDate, req.fromDate, req.toDate));

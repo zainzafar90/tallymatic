@@ -1,5 +1,6 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import {
+  costLayerConsumptions,
   fulfillmentNotes,
   salesInvoices,
   salesOrderLines,
@@ -10,6 +11,67 @@ import {
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
+import type { PreConsumedStockLine } from './invoice-line-builder.js';
+
+interface StoredGdnLine {
+  orderLineId?: string;
+  productId: string;
+  qty: number;
+  lotId?: string | null;
+  totalCostMinor?: string;
+  consumptionIds?: string[];
+  splits?: Array<{ layerId: string; lotId?: string; qtyConsumed: number; unitTotalCostMinor: string; totalCostMinor: string }>;
+}
+
+function buildPreConsumedByLine(
+  orderLines: Array<typeof salesOrderLines.$inferSelect>,
+  gdns: Array<typeof fulfillmentNotes.$inferSelect>
+): Map<string, PreConsumedStockLine> {
+  const byOrderLine = new Map<string, PreConsumedStockLine>();
+
+  for (const gdn of gdns) {
+    const rawLines = Array.isArray(gdn.linesJson) ? (gdn.linesJson as StoredGdnLine[]) : [];
+
+    for (const item of rawLines) {
+      if (!item.splits) {
+        continue;
+      }
+
+      const targetLine = item.orderLineId
+        ? orderLines.find((ol) => ol.id === item.orderLineId)
+        : orderLines.find((ol) => ol.productId === item.productId);
+
+      if (!targetLine) {
+        continue;
+      }
+
+      const existing = byOrderLine.get(targetLine.id) ?? {
+        lotId: item.lotId ?? null, totalCostMinor: 0n, consumptionIds: [], splits: [],
+      };
+
+      existing.lotId = existing.lotId ?? item.lotId ?? null;
+      existing.totalCostMinor += BigInt(item.totalCostMinor ?? '0');
+
+      if (item.consumptionIds) {
+        existing.consumptionIds = [...(existing.consumptionIds ?? []), ...item.consumptionIds];
+      }
+
+      for (const sp of item.splits) {
+        existing.splits.push({
+          layerId: sp.layerId,
+          lotId: sp.lotId,
+          qtyConsumed: sp.qtyConsumed,
+          unitTotalCostMinor: BigInt(sp.unitTotalCostMinor),
+          totalCostMinor: BigInt(sp.totalCostMinor),
+        });
+      }
+
+      byOrderLine.set(targetLine.id, existing);
+    }
+  }
+
+  return byOrderLine;
+}
 
 export async function convertSalesOrderToInvoice(
   db: TallymaticDb,
@@ -25,16 +87,13 @@ export async function convertSalesOrderToInvoice(
   return withTenantTx(db, params.organizationId, async (tx) => {
     const { result } = await runIdempotentTx(tx, {
       organizationId: params.organizationId,
-      scope: `POST:/api/sales/orders/${params.orderId}/invoice`,
+      scope: 'POST:/api/sales/orders/invoice',
       idempotencyKey: params.idempotencyKey,
       requestPayload: { orderId: params.orderId, invoiceDate: params.invoiceDate, dueDate: params.dueDate },
       statusCode: 201,
       execute: async () => {
-        const [order] = await tx
-          .select()
-          .from(salesOrders)
-          .where(and(eq(salesOrders.id, params.orderId), eq(salesOrders.organizationId, params.organizationId)))
-          .for('update');
+        const [order] = await tx.select().from(salesOrders)
+          .where(and(eq(salesOrders.id, params.orderId), eq(salesOrders.organizationId, params.organizationId))).for('update');
 
         if (!order || order.docType !== 'SO') {
           throw new NotFoundError('Sales order not found');
@@ -44,27 +103,28 @@ export async function convertSalesOrderToInvoice(
           throw new StateConflictError(`Sales order ${order.docNumber} is already ${order.status}`, 'ORDER_ALREADY_INVOICED');
         }
 
-        const [lines, [gdn]] = await Promise.all([
-          tx
-            .select()
-            .from(salesOrderLines)
+        const [lines, openGdns] = await Promise.all([
+          tx.select().from(salesOrderLines)
             .where(and(eq(salesOrderLines.orderId, order.id), eq(salesOrderLines.organizationId, params.organizationId)))
             .orderBy(asc(salesOrderLines.lineNo)),
-          tx
-            .select({ warehouseId: fulfillmentNotes.warehouseId })
-            .from(fulfillmentNotes)
-            .where(and(eq(fulfillmentNotes.sourceOrderId, order.id), eq(fulfillmentNotes.organizationId, params.organizationId)))
-            .limit(1),
+          tx.select().from(fulfillmentNotes)
+            .where(and(
+              eq(fulfillmentNotes.sourceOrderId, order.id),
+              eq(fulfillmentNotes.organizationId, params.organizationId),
+              eq(fulfillmentNotes.docType, 'GDN'),
+              isNull(fulfillmentNotes.linkedInvoiceId)
+            )),
         ]);
 
         if (lines.length === 0) {
           throw new DomainError('Sales order has no line items to invoice', 400, 'EMPTY_ORDER');
         }
 
-        const { invoice: inv } = await createCombinedInvoiceInTx(tx, {
+        const preConsumedByOrderLine = buildPreConsumedByLine(lines, openGdns);
+        const { invoice: inv, insertedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
           branchId: order.branchId ?? undefined,
-          warehouseId: gdn?.warehouseId ?? undefined,
+          warehouseId: openGdns[0]?.warehouseId ?? undefined,
           customerId: order.customerId,
           salespersonId: order.salespersonId ?? undefined,
           invoiceDate: params.invoiceDate,
@@ -78,22 +138,37 @@ export async function convertSalesOrderToInvoice(
             unitPriceMinor: l.unitPriceMinor.toString(),
             discountPct: l.discountBps / 100,
             taxRatePct: l.taxBps / 100,
+            preConsumed: preConsumedByOrderLine.get(l.id),
           })),
         });
+
+        /* Link exact GDN FIFO consumption rows to each invoice line without clobbering duplicate SKUs */
+        if (openGdns.length > 0) {
+          for (let i = 0; i < lines.length; i++) {
+            const pre = preConsumedByOrderLine.get(lines[i]?.id ?? '');
+            const invLine = insertedLines[i];
+            const cIds = pre?.consumptionIds ?? [];
+
+            if (invLine && cIds.length > 0) {
+              await tx.update(costLayerConsumptions)
+                .set({ invoiceLineId: invLine.id, journalEntryId: inv.journalEntryId })
+                .where(and(
+                  eq(costLayerConsumptions.organizationId, params.organizationId),
+                  inArray(costLayerConsumptions.id, cIds)
+                ));
+            }
+          }
+        }
 
         await tx.update(salesInvoices).set({ sourceOrderId: order.id }).where(eq(salesInvoices.id, inv.id));
 
         for (const line of lines) {
-          await tx
-            .update(salesOrderLines)
-            .set({ qtyInvoiced: line.qtyOrdered, qtyDispatched: line.qtyOrdered })
+          await tx.update(salesOrderLines).set({ qtyInvoiced: line.qtyOrdered, qtyDispatched: line.qtyOrdered })
             .where(eq(salesOrderLines.id, line.id));
         }
 
         await tx.update(salesOrders).set({ status: 'completed' }).where(eq(salesOrders.id, order.id));
-        await tx
-          .update(fulfillmentNotes)
-          .set({ status: 'invoiced', linkedInvoiceId: inv.id })
+        await tx.update(fulfillmentNotes).set({ status: 'invoiced', linkedInvoiceId: inv.id })
           .where(and(eq(fulfillmentNotes.sourceOrderId, order.id), eq(fulfillmentNotes.organizationId, params.organizationId)));
 
         return { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, orderNumber: order.docNumber };

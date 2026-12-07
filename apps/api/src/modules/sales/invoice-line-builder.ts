@@ -5,7 +5,7 @@ import {
   type JournalLineInput,
   type LayerConsumptionSplit,
 } from '@tallymatic/accounting-core';
-import { businessUnits, products, type TallymaticTx } from '@tallymatic/db';
+import { businessUnits, products, stockLots, type TallymaticTx } from '@tallymatic/db';
 import {
   minorStringToBigInt,
   pctToBps,
@@ -19,9 +19,17 @@ import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
 
+export interface PreConsumedStockLine {
+  lotId: string | null;
+  totalCostMinor: MinorUnits;
+  consumptionIds?: string[];
+  splits: LayerConsumptionSplit[];
+}
+
 export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
   uomId?: string;
   qtyBase?: number;
+  preConsumed?: PreConsumedStockLine;
 };
 
 export interface PreparedInvoiceLine {
@@ -41,6 +49,7 @@ export interface PreparedInvoiceLine {
   claimExpiresAt: string | null;
   lotSupplierWarrantyUntil: string | null;
   splits: LayerConsumptionSplit[];
+  alreadyRecordedConsumption: boolean;
 }
 
 export interface PreparedInvoiceTotals {
@@ -53,10 +62,7 @@ export interface PreparedInvoiceTotals {
   preparedLines: PreparedInvoiceLine[];
 }
 
-function resolveLineUnitPriceMinor(
-  line: InvoiceLineRequest,
-  fallbackPriceMinor: MinorUnits
-): MinorUnits {
+function resolveLineUnitPriceMinor(line: InvoiceLineRequest, fallbackPriceMinor: MinorUnits): MinorUnits {
   if (line.unitPriceMinor !== undefined) {
     return minorStringToBigInt(line.unitPriceMinor);
   }
@@ -105,9 +111,7 @@ export async function prepareInvoiceLinesTx(
       continue;
     }
 
-    const [product] = await tx
-      .select()
-      .from(products)
+    const [product] = await tx.select().from(products)
       .where(and(eq(products.id, reqLine.productId), eq(products.organizationId, params.organizationId)));
 
     if (!product) {
@@ -130,37 +134,53 @@ export async function prepareInvoiceLinesTx(
       unitPriceMinor,
       itemDiscountBps: suppressDiscounts ? 0 : product.itemDiscountBps,
       customerDiscountBps: suppressDiscounts ? 0 : params.customerDiscountBps,
-      explicitLineDiscountBps:
-        reqLine.discountPct !== undefined ? pctToBps(reqLine.discountPct) : undefined,
+      explicitLineDiscountBps: reqLine.discountPct !== undefined ? pctToBps(reqLine.discountPct) : undefined,
       taxRateBps: pctToBps(reqLine.taxRatePct ?? 0),
     });
 
-    const method =
-      product.trackShelfExpiry || product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
-    const { consumed, chosenLotId, chosenLot } = await consumeInventoryTx(tx, {
-      productId: product.id,
-      warehouseId: params.warehouseId,
-      qty: consumeQtyBase,
-      method,
-      pinnedLotId: reqLine.lotId,
-    });
+    let cogsMinor = 0n;
+    let splits: LayerConsumptionSplit[] = [];
+    let chosenLotId: string | null = null;
+    let chosenLot: typeof stockLots.$inferSelect | null = null;
+    let alreadyRecordedConsumption = false;
+
+    if (product.productType === 'service') {
+      alreadyRecordedConsumption = true;
+    } else if (reqLine.preConsumed) {
+      const preQty = reqLine.preConsumed.splits.reduce((s, sp) => s + sp.qtyConsumed, 0);
+
+      if (Math.abs(preQty - consumeQtyBase) > 0.0001) {
+        throw new DomainError('Dispatched GDN quantity does not match invoiced line quantity', 400, 'GDN_QTY_MISMATCH');
+      }
+
+      cogsMinor = reqLine.preConsumed.totalCostMinor;
+      splits = reqLine.preConsumed.splits;
+      chosenLotId = reqLine.preConsumed.lotId;
+      alreadyRecordedConsumption = true;
+
+      if (chosenLotId) {
+        const [lot] = await tx.select().from(stockLots)
+          .where(and(eq(stockLots.id, chosenLotId), eq(stockLots.organizationId, params.organizationId))).limit(1);
+
+        chosenLot = lot ?? null;
+      }
+    } else {
+      const method = product.trackShelfExpiry || product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
+      const stockRes = await consumeInventoryTx(tx, {
+        productId: product.id, warehouseId: params.warehouseId, qty: consumeQtyBase,
+        method, pinnedLotId: reqLine.lotId, excludeExpiredAsOf: params.invoiceDate,
+      });
+
+      cogsMinor = stockRes.consumed.totalCostMinor;
+      splits = stockRes.consumed.splits;
+      chosenLotId = stockRes.chosenLotId;
+      chosenLot = stockRes.chosenLot;
+    }
 
     const warranty = computeEffectiveSaleWarranty(
       params.invoiceDate,
-      {
-        warrantyCapPolicy: product.warrantyCapPolicy as WarrantyCapPolicy,
-        defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays,
-        supplierWarrantyBufferDays: product.supplierWarrantyBufferDays,
-      },
-      chosenLot
-        ? {
-            lotId: chosenLot.id,
-            lotCode: chosenLot.lotCode,
-            receivedDate: chosenLot.receivedDate,
-            shelfExpiryDate: chosenLot.shelfExpiryDate,
-            supplierWarrantyUntil: chosenLot.supplierWarrantyUntil,
-          }
-        : null,
+      { warrantyCapPolicy: product.warrantyCapPolicy as WarrantyCapPolicy, defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays, supplierWarrantyBufferDays: product.supplierWarrantyBufferDays },
+      chosenLot ? { lotId: chosenLot.id, lotCode: chosenLot.lotCode, receivedDate: chosenLot.receivedDate, shelfExpiryDate: chosenLot.shelfExpiryDate, supplierWarrantyUntil: chosenLot.supplierWarrantyUntil } : null,
       reqLine.customerWarrantyDaysOverride
     );
 
@@ -172,45 +192,23 @@ export async function prepareInvoiceLinesTx(
 
     journalLines.push(
       ...buildInvoiceLineJournalLines({
-        invoiceNumber: params.invoiceNumber,
-        customerId: params.customerId,
-        productId: product.id,
-        productName: product.name,
-        businessUnitId: unitId,
-        netTotalMinor: pricing.netTotalMinor,
-        taxableMinor: pricing.taxableMinor,
-        taxMinor: pricing.taxMinor,
-        cogsMinor: consumed.totalCostMinor,
+        invoiceNumber: params.invoiceNumber, customerId: params.customerId, productId: product.id,
+        productName: product.name, businessUnitId: unitId, netTotalMinor: pricing.netTotalMinor,
+        taxableMinor: pricing.taxableMinor, taxMinor: pricing.taxMinor, cogsMinor,
       })
     );
 
     preparedLines.push({
-      lineNo: index + 1,
-      productId: product.id,
-      businessUnitId: unitId,
-      uomId: reqLine.uomId ?? product.baseUomId ?? null,
-      lotId: chosenLotId,
-      qtyUom: reqLine.qty,
-      qtyBase: consumeQtyBase,
-      unitPriceMinor,
-      discountBps: pricing.appliedDiscountBps,
-      discountMinor: pricing.discountMinor,
-      taxBps: pctToBps(reqLine.taxRatePct ?? 0),
-      taxMinor: pricing.taxMinor,
-      lineTotalMinor: pricing.netTotalMinor,
-      claimExpiresAt: warranty.claimExpiresAt,
+      lineNo: index + 1, productId: product.id, businessUnitId: unitId,
+      uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId,
+      qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor,
+      discountBps: pricing.appliedDiscountBps, discountMinor: pricing.discountMinor,
+      taxBps: pctToBps(reqLine.taxRatePct ?? 0), taxMinor: pricing.taxMinor,
+      lineTotalMinor: pricing.netTotalMinor, claimExpiresAt: warranty.claimExpiresAt,
       lotSupplierWarrantyUntil: chosenLot?.supplierWarrantyUntil ?? null,
-      splits: consumed.splits,
+      splits, alreadyRecordedConsumption,
     });
   }
 
-  return {
-    subtotalMinor,
-    discountMinor,
-    taxMinor,
-    totalMinor,
-    sliceTotals,
-    journalLines,
-    preparedLines,
-  };
+  return { subtotalMinor, discountMinor, taxMinor, totalMinor, sliceTotals, journalLines, preparedLines };
 }

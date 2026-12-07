@@ -941,7 +941,34 @@ BEGIN
       ADD CONSTRAINT fk_vp_org_supplier
       FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers(organization_id, id);
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_stock_lots_non_neg_rem') THEN
+    ALTER TABLE stock_lots
+      ADD CONSTRAINT chk_stock_lots_non_neg_rem CHECK (qty_remaining_base >= 0);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_icl_non_neg_rem') THEN
+    ALTER TABLE inventory_cost_layers
+      ADD CONSTRAINT chk_icl_non_neg_rem CHECK (qty_remaining_base >= 0);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sol_fulfillment_bounds') THEN
+    ALTER TABLE sales_order_lines
+      ADD CONSTRAINT chk_sol_fulfillment_bounds
+      CHECK (qty_dispatched <= qty_ordered AND qty_invoiced <= qty_ordered);
+  END IF;
 END $$;
+
+CREATE OR REPLACE FUNCTION prevent_audit_log_mutation() RETURNS TRIGGER AS $$
+BEGIN
+  RAISE EXCEPTION 'Audit logs are immutable and cannot be updated or deleted';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_audit_logs_immutable ON audit_logs;
+CREATE TRIGGER trg_audit_logs_immutable
+  BEFORE UPDATE OR DELETE ON audit_logs
+  FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
 
 CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token
   ON customers (live_khata_token)

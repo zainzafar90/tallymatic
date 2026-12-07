@@ -130,6 +130,10 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     .returning();
 
   const consumptions = prepared.preparedLines.flatMap((line, index) => {
+    if (line.alreadyRecordedConsumption) {
+      return [];
+    }
+
     const insertedLine = insertedLines[index];
 
     return line.splits.map((split) => ({

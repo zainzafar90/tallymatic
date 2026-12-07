@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Play, Printer } from 'lucide-react';
+import { Download, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -120,9 +120,6 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
         </Button>
         <Button size="sm" variant="outline" disabled={!engine.entitled} onClick={() => void handleExport('csv')}>
           <Download className="size-3.5" /> Export CSV
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => window.print()}>
-          <Printer className="size-3.5" /> Print / PDF
         </Button>
       </div>
 

@@ -1,8 +1,8 @@
 import { desc, gt } from 'drizzle-orm';
 import {
-  classifyShelfDeadline,
   computeEffectiveSaleWarranty,
-  type ShelfAlertSeverity,
+  evaluateLotDualClockRisk,
+  SHELF_SEVERITY_RANK,
 } from '@tallymatic/accounting-core';
 import {
   businessUnits,
@@ -17,14 +17,6 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type WarrantyCapPolicy } from '@tallymatic/shared';
-
-const SEVERITY_RANK: Record<ShelfAlertSeverity, number> = {
-  expired: 0,
-  critical_7d: 1,
-  warning_15d: 2,
-  watch_30d: 3,
-  healthy: 4,
-};
 
 function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
   if (claim.claimStatus === 'settled') {
@@ -74,12 +66,13 @@ export async function getShelfWarrantyBoard(
         const supplier = lot.supplierId ? supById.get(lot.supplierId) : null;
         const qtyRemaining = Number(lot.qtyRemainingBase);
         const unitCostMinor = costByLotId.get(lot.id) ?? product?.purchaseCostMinor ?? 0n;
-        const supClock = classifyShelfDeadline(todayIso, lot.supplierWarrantyUntil);
-        const physClock = classifyShelfDeadline(todayIso, lot.shelfExpiryDate);
-        const severity =
-          SEVERITY_RANK[supClock.severity] <= SEVERITY_RANK[physClock.severity]
-            ? supClock.severity
-            : physClock.severity;
+        const whType = whById.get(lot.warehouseId)?.warehouseType ?? 'standard';
+        const risk = evaluateLotDualClockRisk(todayIso, {
+          qtyRemaining,
+          warehouseType: whType,
+          shelfExpiryDate: lot.shelfExpiryDate,
+          supplierWarrantyUntil: lot.supplierWarrantyUntil,
+        });
 
         const saleSim = product
           ? computeEffectiveSaleWarranty(
@@ -103,7 +96,7 @@ export async function getShelfWarrantyBoard(
           id: lot.id,
           lotCode: lot.lotCode,
           warehouseId: lot.warehouseId,
-          warehouseType: whById.get(lot.warehouseId)?.warehouseType ?? 'standard',
+          warehouseType: whType,
           productId: lot.productId,
           productName: product?.name ?? 'Unknown Product',
           businessUnitName: unit?.name ?? 'General',
@@ -114,14 +107,15 @@ export async function getShelfWarrantyBoard(
           stockValue: minorToNumber(unitCostMinor * BigInt(Math.max(0, Math.round(qtyRemaining)))),
           supplierWarrantyUntil: lot.supplierWarrantyUntil,
           shelfExpiryDate: lot.shelfExpiryDate,
-          severity,
-          supplierDaysRemaining: supClock.daysRemaining,
-          physicalDaysRemaining: physClock.daysRemaining,
+          severity: risk.severity,
+          isAtRisk: risk.isAtRisk,
+          supplierDaysRemaining: risk.supplierDaysRemaining,
+          physicalDaysRemaining: risk.physicalDaysRemaining,
           ifSoldTodayClaimExpiresAt: saleSim?.claimExpiresAt ?? null,
           ifSoldTodayWarning: saleSim?.warningMessage ?? null,
         };
       })
-      .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+      .sort((a, b) => SHELF_SEVERITY_RANK[a.severity] - SHELF_SEVERITY_RANK[b.severity]);
 
     const mappedClaims = claimRows.map((claim) => {
       const product = prodById.get(claim.productId);

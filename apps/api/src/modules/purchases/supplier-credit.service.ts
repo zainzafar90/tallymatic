@@ -73,6 +73,7 @@ export async function createSupplierCredit(db: TallymaticDb, input: CreateSuppli
           qty: payload.qty,
           method: 'fifo',
           pinnedLotId: payload.lotId,
+          supplierId: supplier.id,
         });
         const subtotalMinor = consumed.totalCostMinor;
         const taxMinor = payload.taxRatePct > 0 ? mulBps(subtotalMinor, pctToBps(payload.taxRatePct)) : 0n;

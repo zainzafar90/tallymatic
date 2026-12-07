@@ -1,9 +1,9 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  classifyShelfDeadline,
   computeAgingBuckets,
   computeProfitAndLoss,
   computeTrialBalance,
+  evaluateLotDualClockRisk,
   type LedgerAccount,
 } from '@tallymatic/accounting-core';
 import {
@@ -104,17 +104,18 @@ export async function getExecutiveDashboard(
       return acc + (BigInt(Math.round(Number(l.qtyRemainingBase) * 10_000)) * (l.unitCostMinor + l.landedCostPerUnitMinor) + 5000n) / 10_000n;
     }, 0n);
 
+    const whTypeById = new Map(whRows.map((w) => [w.id, w.warehouseType]));
     let atRiskLots = 0;
 
     for (const lot of lotRows) {
-      if (Number(lot.qtyRemainingBase) <= 0) {
-        continue;
-      }
+      const risk = evaluateLotDualClockRisk(today, {
+        qtyRemaining: Number(lot.qtyRemainingBase),
+        warehouseType: whTypeById.get(lot.warehouseId),
+        shelfExpiryDate: lot.shelfExpiryDate,
+        supplierWarrantyUntil: lot.supplierWarrantyUntil,
+      });
 
-      if (
-        classifyShelfDeadline(today, lot.supplierWarrantyUntil ?? null).severity !== 'healthy' ||
-        classifyShelfDeadline(today, lot.shelfExpiryDate ?? null).severity !== 'healthy'
-      ) {
+      if (risk.isAtRisk) {
         atRiskLots += 1;
       }
     }

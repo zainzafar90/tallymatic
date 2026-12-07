@@ -3,6 +3,7 @@ import {
   auditLogs,
   claims,
   commissionPayouts,
+  costLayerConsumptions,
   customers,
   fiscalOutboxEvents,
   fulfillmentNotes,
@@ -93,11 +94,19 @@ export async function voidSalesInvoice(
           .where(and(eq(fiscalOutboxEvents.organizationId, input.organizationId), eq(fiscalOutboxEvents.invoiceId, inv.id), eq(fiscalOutboxEvents.status, 'queued')));
 
         if (inv.sourceOrderId) {
-          await tx.update(salesOrderLines).set({ qtyInvoiced: '0' }).where(and(eq(salesOrderLines.organizationId, input.organizationId), eq(salesOrderLines.orderId, inv.sourceOrderId)));
-          const gdns = await tx.update(fulfillmentNotes).set({ status: 'dispatched', linkedInvoiceId: null })
-            .where(and(eq(fulfillmentNotes.organizationId, input.organizationId), eq(fulfillmentNotes.linkedInvoiceId, inv.id))).returning({ id: fulfillmentNotes.id });
+          const gdns = await tx.update(fulfillmentNotes).set({ status: 'cancelled', linkedInvoiceId: null })
+            .where(and(eq(fulfillmentNotes.organizationId, input.organizationId), eq(fulfillmentNotes.linkedInvoiceId, inv.id)))
+            .returning({ id: fulfillmentNotes.id });
 
-          await tx.update(salesOrders).set({ status: gdns.length > 0 ? 'dispatched' : 'approved' })
+          for (const g of gdns) {
+            await restoreFifoConsumptionsTx(tx, input.organizationId, 'GDN', g.id);
+            await tx.update(costLayerConsumptions).set({ invoiceLineId: null, journalEntryId: null })
+              .where(and(eq(costLayerConsumptions.organizationId, input.organizationId), eq(costLayerConsumptions.consumerType, 'GDN'), eq(costLayerConsumptions.consumerId, g.id)));
+          }
+
+          await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0' })
+            .where(and(eq(salesOrderLines.organizationId, input.organizationId), eq(salesOrderLines.orderId, inv.sourceOrderId)));
+          await tx.update(salesOrders).set({ status: 'approved' })
             .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, inv.sourceOrderId)));
         }
 

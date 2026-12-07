@@ -56,7 +56,11 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
       setOpenedReportId(initialReportId);
     }
   }, [initialReportId, openedReportId, engines]);
-  const favKeys = smartQuery.data?.favouriteReports ?? [];
+  const engineIds = useMemo(() => new Set(engines.map((e) => e.id)), [engines]);
+  const favKeys = useMemo(
+    () => (smartQuery.data?.favouriteReports ?? []).filter((k) => engineIds.has(k.split(':')[0] ?? '')),
+    [smartQuery.data?.favouriteReports, engineIds]
+  );
   const favSet = useMemo(() => new Set(favKeys), [favKeys]);
   const categories = useMemo(() => ['all', ...Array.from(new Set(engines.map((e) => e.category)))], [engines]);
 
@@ -100,9 +104,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
         <span>Failed to load reports catalog: {(reportsQuery.error as Error).message}</span>
-        <Button size="xs" variant="outline" onClick={() => void reportsQuery.refetch()}>
-          {t.retryLabel}
-        </Button>
+        <Button size="xs" variant="outline" onClick={() => void reportsQuery.refetch()}>{t.retryLabel}</Button>
       </div>
     );
   }
@@ -200,19 +202,9 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
         </>
       )}
 
-      <SheetDialog
-        isOpen={Boolean(activeRunner)}
-        onClose={() => setActiveRunner(null)}
-        title={activeRunner?.engine.name ?? 'Run Report'}
-      >
-        {activeRunner && (
-          <ReportRunnerDrawer
-            key={`${activeRunner.engine.id}:${activeRunner.preset}`}
-            engine={activeRunner.engine}
-            initialPreset={activeRunner.preset}
-          />
-        )}
-      </SheetDialog>
+        <SheetDialog isOpen={Boolean(activeRunner)} onClose={() => setActiveRunner(null)} title={activeRunner?.engine.name ?? 'Run Report'}>
+          {activeRunner && <ReportRunnerDrawer key={`${activeRunner.engine.id}:${activeRunner.preset}`} engine={activeRunner.engine} initialPreset={activeRunner.preset} />}
+        </SheetDialog>
     </div>
   );
 }

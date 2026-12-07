@@ -46,13 +46,20 @@ export async function getSalesInvoiceDetail(
         throw new NotFoundError('Sales document not found');
       }
 
-      const [[cust], lines, slices, jLines, fifoRows] = await Promise.all([
+      const [[cust], lines, slices, jLines] = await Promise.all([
         tx.select().from(customers).where(and(eq(customers.id, inv.customerId), eq(customers.organizationId, organizationId))).limit(1),
         tx.select().from(salesInvoiceLines).where(and(eq(salesInvoiceLines.invoiceId, inv.id), eq(salesInvoiceLines.organizationId, organizationId))).orderBy(asc(salesInvoiceLines.lineNo)),
         tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, inv.docType), eq(invoiceUnitSlices.documentId, inv.id))),
         inv.journalEntryId ? tx.select().from(journalLines).where(and(eq(journalLines.journalEntryId, inv.journalEntryId), eq(journalLines.organizationId, organizationId))).orderBy(asc(journalLines.lineNo)) : Promise.resolve([]),
-        hideCost ? Promise.resolve([]) : tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, inv.docType), eq(costLayerConsumptions.consumerId, inv.id))),
       ]);
+      const lineIds = lines.map((l) => l.id);
+      let fifoRows: Array<typeof costLayerConsumptions.$inferSelect> = [];
+
+      if (!hideCost) {
+        fifoRows = lineIds.length > 0
+          ? await tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.organizationId, organizationId), inArray(costLayerConsumptions.invoiceLineId, lineIds)))
+          : await tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, inv.docType), eq(costLayerConsumptions.consumerId, inv.id)));
+      }
 
       const prodIds = [...new Set(lines.map((l) => l.productId))];
       const lotIds = [...new Set(lines.map((l) => l.lotId).filter((id): id is string => Boolean(id)))];

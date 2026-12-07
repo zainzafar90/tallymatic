@@ -1,242 +1,310 @@
+export type ReportCategory =
+  | 'management'
+  | 'sales'
+  | 'purchases'
+  | 'cash_bank'
+  | 'inventory'
+  | 'taxation'
+  | 'projects'
+  | 'manufacturing'
+  | 'fixed_assets'
+  | 'analytical'
+  | 'business_units'
+  | 'governance';
+
+export type ReportPlanTier = 'starter' | 'prime' | 'advanced_plus' | 'executive' | 'addon_analytical';
+
+export interface ReportPresetDefinition {
+  label: string;
+  variant: string;
+}
+
 export interface ReportEngineDefinition {
   id: string;
   name: string;
-  category:
-    | 'management'
-    | 'sales'
-    | 'purchases'
-    | 'cash_bank'
-    | 'inventory'
-    | 'taxation'
-    | 'projects'
-    | 'manufacturing'
-    | 'fixed_assets'
-    | 'analytical'
-    | 'business_units'
-    | 'governance';
+  category: ReportCategory;
   presetCount: number;
-  planRequired: 'starter' | 'prime' | 'advanced_plus' | 'executive' | 'addon_analytical';
+  planRequired: ReportPlanTier;
   supportsCashBasis?: boolean;
   description: string;
+  presets: ReportPresetDefinition[];
   samplePresets: string[];
 }
 
-/**
- * All 399 Octal Accounts report listings across 33 families collapsed into 22
- * parameterized SQL report engines, plus Tallymatic's native Business Unit &
- * Warranty/Claims engines. Every report declares its plan entitlement upfront
- * (eliminating Octal's run-time upgrade ambush).
- */
+function def(
+  spec: Omit<ReportEngineDefinition, 'presetCount' | 'samplePresets'>
+): ReportEngineDefinition {
+  return {
+    ...spec,
+    presetCount: spec.presets.length,
+    samplePresets: spec.presets.map((p) => p.label),
+  };
+}
+
+/* Honest catalog: every preset maps to a live SQL execution variant */
 export const REPORT_ENGINES: ReportEngineDefinition[] = [
-  {
+  def({
     id: 'financial_statements',
     name: 'Financial Statements (P&L, Balance Sheet, Trial Balance)',
     category: 'management',
-    presetCount: 23,
     planRequired: 'starter',
     supportsCashBasis: true,
-    description: 'Accrual and Cash-Basis P&L (Summary/Detailed), Income Statement, Balance Sheet, Periodic BS/TB, 6-Column Trial Balance, Expenses Nominal Summary.',
-    samplePresets: ['Trial Balance', 'Trial Balance (6 Columns)', 'Profit & Loss Account', 'Balance Sheet', 'Profit & Loss Account (Cash Accounting)', 'Balance Sheet (Cash Accounting)'],
-  },
-  {
+    description: 'Accrual and Cash-Basis Trial Balance, Profit & Loss Account, and Balance Sheet.',
+    presets: [
+      { label: 'Trial Balance', variant: 'trial_balance' },
+      { label: 'Profit & Loss Account', variant: 'profit_and_loss' },
+      { label: 'Balance Sheet', variant: 'balance_sheet' },
+    ],
+  }),
+  def({
     id: 'ledger_activity',
     name: 'General Ledger & Journal Day Book',
     category: 'management',
-    presetCount: 5,
     planRequired: 'starter',
     supportsCashBasis: true,
-    description: 'Nominal Activities with running balance and drill-through to vouchers & FIFO layers, Journal Day Book, Nominal Accounts List.',
-    samplePresets: ['Nominal Activities', 'Journal Day Book', 'Nominal Accounts List', 'Nominal Activities (Cash Accounting)'],
-  },
-  {
+    description: 'Nominal Activities with running debits/credits and Journal Day Book.',
+    presets: [
+      { label: 'Nominal Activities', variant: 'nominal_activities' },
+      { label: 'Journal Day Book', variant: 'journal_day_book' },
+    ],
+  }),
+  def({
     id: 'business_unit_settlement',
     name: 'Business Units — Tranche Cash, AR & Partner Settlement',
     category: 'business_units',
-    presetCount: 8,
     planRequired: 'starter',
-    description: 'Per-division P&L, Pro-Rata/Waterfall Cash Collected, Open Division AR Aging, Shop Cashbox Owes Division X, Inter-Division Clearing Ledger.',
-    samplePresets: ['Division Cash Collected (Realized)', 'Division Open Receivables & Aging', 'Shop Cashbox Settlement Summary', 'Inter-Division Clearing Ledger', 'Division Profit & Loss'],
-  },
-  {
+    description: 'Per-division P&L, cash collected, open AR tranches, and inter-division clearing.',
+    presets: [
+      { label: 'Division Cashbox & Tranche Settlement', variant: 'division_settlement' },
+      { label: 'Inter-Division Clearing Ledger', variant: 'division_clearing' },
+    ],
+  }),
+  def({
     id: 'warranty_claims_rma',
     name: 'Shelf-Warranty Alerts, Claims & Supplier RMA',
     category: 'inventory',
-    presetCount: 6,
     planRequired: 'starter',
-    description: 'Sitting-stock Supplier Shelf-Warranty countdown (30d/15d/7d/Expired), Physical FEFO Expiry alerts, Customer Claims, Quarantine Stock, Supplier RMA Recovery.',
-    samplePresets: ['Expiring Supplier Shelf-Warranty Stock', 'Physical Shelf-Life FEFO Alerts', 'Customer Warranty Claims Register', 'Open Supplier RMA Recovery', 'Quarantine Claim Stock Valuation'],
-  },
-  {
+    description: 'Dual-clock supplier shelf-warranty countdowns, FEFO expiry alerts, customer claims, and quarantine RMA stock.',
+    presets: [
+      { label: 'Expiring Supplier Shelf-Warranty Stock', variant: 'shelf_warranty' },
+      { label: 'Physical Shelf-Life FEFO Alerts', variant: 'fefo_expiry' },
+      { label: 'Customer Warranty Claims Register', variant: 'claims_register' },
+      { label: 'Open Supplier RMA Recovery', variant: 'open_rma' },
+      { label: 'Quarantine Claim Stock Valuation', variant: 'quarantine_stock' },
+    ],
+  }),
+  def({
     id: 'sales_register',
     name: 'Sales & Credit Notes Register',
     category: 'sales',
-    presetCount: 28,
     planRequired: 'starter',
-    description: 'Sales Invoices/Credits by Date, Customer, Product, Project, Invoice, FX, and Recovery Detail.',
-    samplePresets: ['Sale Invoices/Credits (By Date)', 'Sale Invoices/Credits (By Customer)', 'Sale Summary (By Customers)', 'Fx Sales/Credits Detail'],
-  },
-  {
+    description: 'Posted Sales Invoices (SI) and Sales Credit Notes (SC) with tax and balance tracking.',
+    presets: [
+      { label: 'Sale Invoices/Credits (By Date)', variant: 'sales_by_date' },
+      { label: 'Sale Summary (By Customers)', variant: 'sales_by_customer' },
+    ],
+  }),
+  def({
     id: 'receivables_aging',
     name: 'Receivables, Recovery & Aged Debtors',
     category: 'sales',
-    presetCount: 23,
     planRequired: 'starter',
-    description: 'Unpaid/Part-Paid Invoices, Sales Recovery, Unallocated Receipts, Aged Debtors Detail/Summary, Customer PDCs.',
-    samplePresets: ['Aged Debtors Summary', 'Unpaid Sale Invoices/Credits (By Customer)', 'Unallocated Sales Recovery (By Customer)', 'Customer Post-Dated Cheques'],
-  },
-  {
+    description: 'Historical point-in-time Aged Debtors Summary and open customer receivable buckets.',
+    presets: [{ label: 'Aged Debtors Summary', variant: 'aged_debtors' }],
+  }),
+  def({
     id: 'party_statements',
     name: 'Customer, Supplier & Combined Statements',
     category: 'sales',
-    presetCount: 21,
     planRequired: 'starter',
-    description: 'Style 1/2 Statements, Invoice-Detail Statements, Outstanding Items, and Combined Customer+Supplier Contra Statements.',
-    samplePresets: ['Customer Statement (Invoice Detail)', 'Supplier Statement', 'Combined Account Statement', 'Combined Account Balances Summary'],
-  },
-  {
+    description: 'GL-reconciled Customer, Supplier, and Combined Contra party balance summaries.',
+    presets: [
+      { label: 'Customer Balances Statement', variant: 'customer_summary' },
+      { label: 'Supplier Balances Statement', variant: 'supplier_summary' },
+      { label: 'Combined Account Balances Summary', variant: 'combined_summary' },
+    ],
+  }),
+  def({
     id: 'order_pipeline',
     name: 'Quotations, Sales Orders & Purchase Orders',
     category: 'sales',
-    presetCount: 38,
     planRequired: 'starter',
-    description: '3-way Ordered/Received/Billed/Open tracking across SQ, SO, and PO by Date, Party, Status, Product, Closed/Pending/Overbilled/Rejected.',
-    samplePresets: ['Sale Orders Detail Pending', 'Purchase Orders Detail Pending', 'Purchase Orders Detail OverBilled', 'Aged Sale Quotations Detail'],
-  },
-  {
+    description: '3-way Ordered, Dispatched/Received, and Invoiced/Billed status across SQ, SO, and PO.',
+    presets: [
+      { label: 'Sale Orders Detail Pending', variant: 'so_pending' },
+      { label: 'Purchase Orders Detail Pending', variant: 'po_pending' },
+    ],
+  }),
+  def({
     id: 'fulfillment_notes',
     name: 'GDN & GRN Fulfillment Registers',
     category: 'inventory',
-    presetCount: 32,
     planRequired: 'starter',
-    description: 'Goods Dispatch Notes & Goods Receipt Notes by Date, Party, Product, Location, plus Pending-Invoice GDN & Pending-Bill GRN.',
-    samplePresets: ['Goods Dispatch Note (By Date)', 'Pending Invoice GDN (By Customer)', 'Goods Receipt Note (By Supplier)', 'Pending Bill GRN (By Location)'],
-  },
-  {
+    description: 'Goods Dispatch Notes (GDN) and Goods Receipt Notes (GRN) fulfillment tracking.',
+    presets: [
+      { label: 'Goods Dispatch Note (By Date)', variant: 'gdn_register' },
+      { label: 'Goods Receipt Note (By Supplier)', variant: 'grn_register' },
+    ],
+  }),
+  def({
     id: 'purchase_payables',
     name: 'Purchases, Payables & Aged Creditors',
     category: 'purchases',
-    presetCount: 30,
     planRequired: 'starter',
-    description: 'Supplier Bills/Credits, Unpaid/Part-Paid Bills, Supplier Payments, Unallocated Payments, Aged Creditors, Supplier PDCs.',
-    samplePresets: ['Purchase Bills/Credits (By Supplier)', 'Aged Creditors Summary', 'Unallocated Supplier Payments', 'Supplier Post-Dated Cheques'],
-  },
-  {
+    description: 'Historical point-in-time Aged Creditors Summary and supplier payable buckets.',
+    presets: [
+      { label: 'Aged Creditors Summary', variant: 'aged_creditors' },
+      { label: 'Purchase Bills/Credits (By Supplier)', variant: 'bills_by_supplier' },
+    ],
+  }),
+  def({
     id: 'cash_bank_reconciliation',
     name: 'Cash, Bank & Reconciliation Suite',
     category: 'cash_bank',
-    presetCount: 15,
     planRequired: 'starter',
-    description: 'Bank Balances, Bank Activity (by Type/Group/Project), Transfers, Reconciled/Unreconciled Items, Bank Reconciliation, PDCs.',
-    samplePresets: ['Bank Balances', 'Bank Reconciliation', 'Bank Un-Reconciled Items', 'Post-Dated Cheques'],
-  },
-  {
+    description: 'Live Cashbox & Bank account balances, statement reconciliation, and Post-Dated Cheques.',
+    presets: [
+      { label: 'Bank Balances', variant: 'bank_balances' },
+      { label: 'Post-Dated Cheques', variant: 'pdc_register' },
+    ],
+  }),
+  def({
     id: 'inventory_valuation',
-    name: 'Inventory Stock, Valuation & Movement',
+    name: 'Inventory Stock, Valuation & Price Lists',
     category: 'inventory',
-    presetCount: 36,
     planRequired: 'starter',
-    description: 'FIFO Stock Valuation (by Location/Batch), Stock Movement, Product Performance, Out/Low Stock, Aged Stock, Transfers, Multi-Unit Price Lists.',
-    samplePresets: ['Stock Valuation (By Location)', 'Product Stock (By Location / Batch)', 'Stock Movement', 'Low Stock', 'Aged Product (By Sale)'],
-  },
-  {
+    description: 'Historical FIFO + Landed Stock Valuation, Batch Stock, Low Stock, Out of Stock, and Wholesale Price Lists.',
+    presets: [
+      { label: 'Stock Valuation (By Location)', variant: 'stock_valuation' },
+      { label: 'Product Stock (By Location / Batch)', variant: 'stock_by_batch' },
+      { label: 'Low Stock', variant: 'low_stock' },
+      { label: 'Out of Stock', variant: 'out_of_stock' },
+      { label: 'Price List', variant: 'price_list' },
+    ],
+  }),
+  def({
     id: 'serial_trace',
     name: 'Serial & Lot Traceability',
     category: 'inventory',
-    presetCount: 4,
     planRequired: 'executive',
-    description: 'End-to-end forward and backward recall traceability by serial/IMEI/stamp and batch code.',
-    samplePresets: ['Serial Stock', 'Serial Trace', 'Serial Sales', 'Serial Reconciliation'],
-  },
-  {
+    description: 'Forward and backward stock lot and serial traceability across warehouses.',
+    presets: [{ label: 'Serial & Lot Trace', variant: 'serial_trace' }],
+  }),
+  def({
     id: 'landed_cost_lc',
     name: 'Landed Cost & Letter of Credit',
     category: 'purchases',
-    presetCount: 2,
     planRequired: 'advanced_plus',
-    description: 'Proportional customs/freight/clearing allocation detail and LC margin/maturity statement.',
-    samplePresets: ['Landed Cost Detail', 'Letter of Credit Statement'],
-  },
-  {
+    description: 'Customs/freight landed cost capitalizations and import Letters of Credit.',
+    presets: [
+      { label: 'Landed Cost Detail', variant: 'landed_cost' },
+      { label: 'Letter of Credit Statement', variant: 'lc_statement' },
+    ],
+  }),
+  def({
     id: 'tax_compliance',
     name: 'GST, ADT & FED Tax Compliance + IRIS Annexures',
     category: 'taxation',
-    presetCount: 37,
     planRequired: 'starter',
-    description: 'Sales/Purchase GST, ADT, FED registers, Return Summaries, Tax Schedules, plus Pakistan IRIS Annexure H1 & Annexure J.',
-    samplePresets: ['GST Return Summary', 'GST Return Detailed', 'Annexure H1 — All Products Stock Statement (IRIS)', 'Annexure J — Finished Products Stock Statement (IRIS)', 'ADT Sales Invoice', 'FED Sales Invoice'],
-  },
-  {
+    description: 'Output/Input GST Return Summary and Pakistan FBR IRIS Annexure H1 & J registers.',
+    presets: [
+      { label: 'GST Return Summary', variant: 'gst_summary' },
+      { label: 'Annexure H1 — All Products Stock Statement (IRIS)', variant: 'iris_h1' },
+      { label: 'Annexure J — Finished Products Stock Statement (IRIS)', variant: 'iris_j' },
+    ],
+  }),
+  def({
     id: 'wht_compliance',
     name: 'Customer & Supplier Withholding Tax (WHT)',
     category: 'taxation',
-    presetCount: 22,
     planRequired: 'starter',
-    description: 'Settlement WHT deductions, FBR WHT payment logs, deduction vs payment reconciliation by Month/Party/Rate, WHT Rates List.',
-    samplePresets: ['Bills with WHT Deductions (By Date)', 'WHT Deduction and Payment Summary (By Month)', 'WHT FBR Payments (By Supplier)', 'WHT Rates List'],
-  },
-  {
+    description: 'Withholding tax deductions on settlements and FBR WHT payment logs.',
+    presets: [{ label: 'WHT Deduction and Payment Summary', variant: 'wht_summary' }],
+  }),
+  def({
     id: 'workforce_commissions',
     name: 'Workforce Commissions & Sales Targets',
     category: 'sales',
-    presetCount: 10,
     planRequired: 'starter',
-    description: 'Salesperson revenue/count targets vs actuals, commission statements, payable summary, customer coverage, pipeline.',
-    samplePresets: ['Sales Target vs Actual', 'Commission Statement', 'Salesperson Performance', 'Top Performers'],
-  },
-  {
+    description: 'Salesperson revenue targets vs actuals and commission accrual/payout statements.',
+    presets: [
+      { label: 'Sales Target vs Actual', variant: 'targets_actual' },
+      { label: 'Commission Statement', variant: 'commissions' },
+    ],
+  }),
+  def({
     id: 'projects_accounting',
     name: 'Project Accounting & Profitability',
     category: 'projects',
-    presetCount: 7,
     planRequired: 'starter',
-    description: 'Project Listing, Project Nominal Activity, Project P&L, Project Receipts/Payments, Project Cash Flow.',
-    samplePresets: ['Project Profit & Loss Account', 'Project Cash Flow Summary', 'Project Nominal Activity'],
-  },
-  {
+    description: 'Project-tagged revenue, expenses, and net profit summary.',
+    presets: [{ label: 'Project Profit & Loss Account', variant: 'project_pnl' }],
+  }),
+  def({
     id: 'manufacturing_costing',
     name: 'Manufacturing & Assembly Costing',
     category: 'manufacturing',
-    presetCount: 7,
     planRequired: 'executive',
-    description: 'Assembly Jobs List, Job Cost Summary & Detail by Finished Product, Material Usage Variance, Assembly Nominal Activity.',
-    samplePresets: ['Assembly Jobs List', 'Job Cost Details By Finished Product', 'Assembly Nominal Activity'],
-  },
-  {
+    description: 'Bill of Materials assembly job costs and finished goods output.',
+    presets: [{ label: 'Assembly Jobs List', variant: 'assembly_jobs' }],
+  }),
+  def({
     id: 'budget_variance',
     name: 'Budget vs Actual Variance',
     category: 'management',
-    presetCount: 4,
     planRequired: 'executive',
-    description: 'Budget Income Statement, Detailed Budget P&L, Comparative P&L & Project Budget Variance.',
-    samplePresets: ['Budget Income Statement', 'Profit & Loss Account with Budget Comparative Details'],
-  },
-  {
+    description: 'Fiscal budget allocations vs posted ledger actuals and variance analysis.',
+    presets: [{ label: 'Budget Income Statement', variant: 'budget_variance' }],
+  }),
+  def({
     id: 'fixed_assets',
     name: 'Fixed Assets & Depreciation Schedules',
     category: 'fixed_assets',
-    presetCount: 6,
     planRequired: 'executive',
-    description: 'Fixed Asset Register, Depreciation Details & Journals, Disposal Details & Gain/Loss Journals.',
-    samplePresets: ['Fixed Asset Register', 'Depreciation Details', 'Disposal Details'],
-  },
-  {
+    description: 'Fixed asset capitalization register, accumulated depreciation, and net book value.',
+    presets: [{ label: 'Fixed Asset Register', variant: 'asset_register' }],
+  }),
+  def({
     id: 'analytical_crosstab',
-    name: 'Analytical 12-Month Dual-Measure Pivots',
+    name: 'Analytical 12-Month Pivots',
     category: 'analytical',
-    presetCount: 63,
     planRequired: 'addon_analytical',
-    description: '63 analytical datasets (Sales, SO, Bills, PO, Bank, Inventory, Management) with 12 monthly columns, annual totals, and dual-measure comparisons.',
-    samplePresets: ['Sales Data', 'Bills Data', 'Product Sale Summary Double Data By Year', 'Nominal Transactions Data'],
-  },
-  {
+    description: '12-month monthly cross-tab pivots for Sales and Purchase Bills.',
+    presets: [
+      { label: 'Sales Data (12-Month Pivot)', variant: 'sales_pivot' },
+      { label: 'Bills Data (12-Month Pivot)', variant: 'bills_pivot' },
+    ],
+  }),
+  def({
     id: 'governance_audit',
     name: 'Audit Trail & User Access Logs',
     category: 'governance',
-    presetCount: 2,
     planRequired: 'starter',
-    description: 'Immutable field-diff audit log separating login, approval, posting, and reversal actors; User List.',
-    samplePresets: ['Log List Report', 'User List'],
-  },
+    description: 'Immutable append-only audit trail recording creation, posting, and voiding actors.',
+    presets: [{ label: 'Log List Report', variant: 'audit_log' }],
+  }),
 ];
 
 export const TOTAL_REPORT_PRESETS = REPORT_ENGINES.reduce((acc, r) => acc + r.presetCount, 0);
+
+export function resolveReportVariant(engineId: string, presetName?: string): string {
+  const engine = REPORT_ENGINES.find((e) => e.id === engineId);
+
+  if (!engine || engine.presets.length === 0) {
+    return 'default';
+  }
+
+  if (!presetName) {
+    return engine.presets[0]?.variant ?? 'default';
+  }
+
+  const exact = engine.presets.find((p) => p.label.toLowerCase() === presetName.trim().toLowerCase());
+
+  if (exact) {
+    return exact.variant;
+  }
+
+  const variantMatch = engine.presets.find((p) => p.variant === presetName.trim().toLowerCase());
+
+  return variantMatch?.variant ?? engine.presets[0]?.variant ?? 'default';
+}

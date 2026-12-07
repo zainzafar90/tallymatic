@@ -44,16 +44,25 @@ export function consumeCostLayers(
   layers: CostLayer[],
   qtyToConsume: number,
   method: 'fifo' | 'fefo' = 'fifo',
-  pinnedLotId?: string
+  pinnedLotId?: string,
+  excludeExpiredAsOf?: string
 ): ConsumeCostLayersResult {
   if (qtyToConsume <= 0) {
     throw new AccountingValidationError('Quantity to consume must be positive', 'INVALID_QTY');
   }
 
   const cloned = layers.map((layer) => ({ ...layer }));
-  const eligible = cloned.filter(
-    (layer) => layer.qtyRemaining > 0 && (!pinnedLotId || layer.lotId === pinnedLotId)
-  );
+  const eligible = cloned.filter((layer) => {
+    if (layer.qtyRemaining <= 0) {
+      return false;
+    }
+
+    if (excludeExpiredAsOf && layer.shelfExpiryDate && layer.shelfExpiryDate < excludeExpiredAsOf) {
+      return false;
+    }
+
+    return !pinnedLotId || layer.lotId === pinnedLotId;
+  });
 
   eligible.sort((a, b) => {
     if (method === 'fefo') {
@@ -111,14 +120,7 @@ export function consumeCostLayers(
     layer.remainingCostMinor = carryingBefore - cost;
     leftScaled -= takeScaled;
     totalCostMinor += cost;
-
-    splits.push({
-      layerId: layer.id,
-      lotId: layer.lotId,
-      qtyConsumed: take,
-      unitTotalCostMinor: unitTotal,
-      totalCostMinor: cost,
-    });
+    splits.push({ layerId: layer.id, lotId: layer.lotId, qtyConsumed: take, unitTotalCostMinor: unitTotal, totalCostMinor: cost });
   }
 
   return { splits, totalCostMinor, updatedLayers: cloned };

@@ -11,7 +11,7 @@ import {
   suppliers,
   type TallymaticTx,
 } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -50,11 +50,13 @@ export async function runAnalyticsAndAuditEngine(
     };
   }
 
+  const variant = resolveReportVariant(req.engineId, req.presetName);
+  const effectiveDataset = variant === 'bills_pivot' ? 'purchases' : req.dataset;
   const targetYear = req.year ?? Number(todayIsoDate().slice(0, 4));
   let points: MonthlyMetricPoint[];
   let measureTwoLabel = 'Collected';
 
-  if (req.dataset === 'purchases') {
+  if (effectiveDataset === 'purchases') {
     measureTwoLabel = 'Tax Total';
     const [suppRows, billRows] = await Promise.all([tx.select().from(suppliers), tx.select().from(supplierBills)]);
     const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
@@ -72,7 +74,7 @@ export async function runAnalyticsAndAuditEngine(
           measureTwoMinor: b.taxMinor * sign,
         };
       });
-  } else if (req.dataset === 'bank' || req.dataset === 'nominal') {
+  } else if (effectiveDataset === 'bank' || effectiveDataset === 'nominal') {
     measureTwoLabel = 'Credits';
     const [acctRows, entryRows, lineRows] = await Promise.all([
       tx.select().from(accounts),
@@ -91,7 +93,7 @@ export async function runAnalyticsAndAuditEngine(
           return false;
         }
 
-        return req.dataset === 'bank' ? acct.isBankOrCash : true;
+        return effectiveDataset === 'bank' ? acct.isBankOrCash : true;
       })
       .map((l) => {
         const je = entryById.get(l.journalEntryId);
@@ -139,7 +141,7 @@ export async function runAnalyticsAndAuditEngine(
 
   return {
     engineId: req.engineId,
-    title: `Analytical 12-Month Pivot (${targetYear} · ${req.dataset})`,
+    title: `Analytical 12-Month Pivot (${targetYear} · ${effectiveDataset})`,
     presetName: req.presetName ?? 'Sales Data',
     basis: req.basis,
     generatedAt: new Date().toISOString(),

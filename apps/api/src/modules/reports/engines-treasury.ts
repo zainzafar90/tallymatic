@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import {
   computeBudgetVariance,
   computeProfitAndLoss,
@@ -9,67 +9,25 @@ import {
   accounts,
   bankReconciliations,
   budgets,
-  businessUnits,
-  interUnitClearingEntries,
-  invoiceUnitSlices,
   journalEntries,
   journalLines,
-  salesInvoices,
   postDatedCheques,
   type TallymaticTx,
 } from '@tallymatic/db';
-import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
+import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
+import { runBusinessUnitSettlementReportTx } from './engines-treasury-units.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runTreasuryAndBudgetEngine(
   tx: TallymaticTx,
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
+  const variant = resolveReportVariant(req.engineId, req.presetName);
+
   if (req.engineId === 'business_unit_settlement') {
-    const [unitRows, invRows, sliceRows, clearingRows] = await Promise.all([
-      tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
-      tx.select({ id: salesInvoices.id, docType: salesInvoices.docType, status: salesInvoices.status }).from(salesInvoices),
-      tx.select().from(invoiceUnitSlices).where(eq(invoiceUnitSlices.documentType, 'SI')),
-      tx.select().from(interUnitClearingEntries),
-    ]);
-    const activeInvIds = new Set(invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
-    const rows = unitRows.map((u) => {
-      const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeInvIds.has(s.documentId));
-      const clearingIn = clearingRows.filter((c) => c.toUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
-      const clearingOut = clearingRows.filter((c) => c.fromUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
-
-      return {
-        code: u.code,
-        division: u.name,
-        billed: minorToNumber(slices.reduce((a, s) => a + s.originalAmountMinor, 0n)),
-        collected: minorToNumber(slices.reduce((a, s) => a + s.paidAmountMinor, 0n)),
-        credited: minorToNumber(slices.reduce((a, s) => a + s.creditedAmountMinor, 0n)),
-        openAr: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
-        clearingDue: minorToNumber(clearingIn - clearingOut),
-      };
-    });
-
-    return {
-      engineId: req.engineId,
-      title: 'Business Unit Settlement & Division Cash',
-      presetName: req.presetName ?? 'Division Cash Collected (Realized)',
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: rows.length === 0 ? 'missing_prerequisite' : 'ok',
-      columns: [
-        { key: 'code', label: 'Code', type: 'string' },
-        { key: 'division', label: 'Division', type: 'string' },
-        { key: 'billed', label: 'Billed', type: 'number' },
-        { key: 'collected', label: 'Collected', type: 'number' },
-        { key: 'credited', label: 'Credited', type: 'number' },
-        { key: 'openAr', label: 'Open AR', type: 'number' },
-        { key: 'clearingDue', label: 'Inter-Unit Due', type: 'number' },
-      ],
-      rows,
-      totals: { divisions: rows.length },
-    };
+    return runBusinessUnitSettlementReportTx(tx, req, variant);
   }
 
   const [acctRows, entryRows, lineRows, budgetRows, pdcRows, reconRows] = await Promise.all([
@@ -156,6 +114,41 @@ export async function runTreasuryAndBudgetEngine(
         netBudget: minorToNumber(variance.netBudgetProfitMinor),
         netActual: minorToNumber(variance.netActualProfitMinor),
       },
+    };
+  }
+
+  if (variant === 'pdc_register') {
+    const acctNameById = new Map(acctRows.map((a) => [a.id, `${a.code} · ${a.name}`]));
+    const rows = pdcRows.map((p) => ({
+      chequeNumber: p.chequeNumber,
+      direction: p.direction === 'in' ? 'Customer PDC (In)' : 'Supplier PDC (Out)',
+      issuingBank: p.issuingBankName,
+      depositAccount: acctNameById.get(p.bankAccountId) ?? 'Bank',
+      chequeDate: p.chequeDate,
+      depositDate: p.depositDate,
+      amount: minorToNumber(p.amountMinor),
+      status: p.status,
+    }));
+
+    return {
+      engineId: req.engineId,
+      title: 'Post-Dated Cheques Register',
+      presetName: req.presetName ?? 'Post-Dated Cheques',
+      basis: req.basis,
+      generatedAt: new Date().toISOString(),
+      emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
+      columns: [
+        { key: 'chequeNumber', label: 'Cheque #', type: 'string' },
+        { key: 'direction', label: 'Direction', type: 'string' },
+        { key: 'issuingBank', label: 'Issuing Bank', type: 'string' },
+        { key: 'depositAccount', label: 'Deposit Account', type: 'string' },
+        { key: 'chequeDate', label: 'Cheque Date', type: 'string' },
+        { key: 'depositDate', label: 'Deposit Date', type: 'string' },
+        { key: 'amount', label: 'Amount', type: 'number' },
+        { key: 'status', label: 'Status', type: 'string' },
+      ],
+      rows,
+      totals: { cheques: rows.length },
     };
   }
 
