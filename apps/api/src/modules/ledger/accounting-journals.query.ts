@@ -11,12 +11,19 @@ import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
-import { NOMINAL_CODES } from './nominal-codes.js';
+import { COST_SENSITIVE_NOMINAL_CODES, isCostOnlyJournalEntry } from './cost-mask.helper.js';
+
+export interface LedgerActorContext {
+  actorId?: string;
+  actorRole: ActorRole;
+  hideCostAndMargin?: boolean;
+  permissions?: Record<string, string[]>;
+}
 
 export async function listJournalEntriesAndAccounts(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean }
+  actor?: LedgerActorContext
 ) {
   return withTenantTx(
     db,
@@ -34,7 +41,9 @@ export async function listJournalEntriesAndAccounts(
           .where(eq(journalEntries.organizationId, organizationId))
           .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
           .limit(50),
-        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+          : Promise.resolve(false),
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
       const entryIds = entryRows.map((e) => e.id);
@@ -44,17 +53,39 @@ export async function listJournalEntriesAndAccounts(
             .from(journalLines)
             .where(and(eq(journalLines.organizationId, organizationId), inArray(journalLines.journalEntryId, entryIds)))
         : [];
-      const hiddenAcctIds = hideCost
-        ? new Set(acctRows.filter((a) => a.code === NOMINAL_CODES.COGS || a.code === NOMINAL_CODES.STOCK).map((a) => a.id))
-        : new Set<string>();
-      const debitByEntry = new Map<string, bigint>();
+      const codeByAcctId = new Map(acctRows.map((a) => [a.id, a.code]));
+      const linesByEntry = new Map<string, typeof lineRows>();
 
       for (const line of lineRows) {
-        if (hiddenAcctIds.has(line.accountId)) {
+        const list = linesByEntry.get(line.journalEntryId) ?? [];
+
+        list.push(line);
+        linesByEntry.set(line.journalEntryId, list);
+      }
+
+      const debitByEntry = new Map<string, bigint>();
+
+      for (const entry of entryRows) {
+        const lines = linesByEntry.get(entry.id) ?? [];
+
+        if (hideCost && isCostOnlyJournalEntry(entry.voucherType, lines.map((l) => codeByAcctId.get(l.accountId) ?? ''))) {
+          debitByEntry.set(entry.id, 0n);
           continue;
         }
 
-        debitByEntry.set(line.journalEntryId, (debitByEntry.get(line.journalEntryId) ?? 0n) + line.debitBaseMinor);
+        let sum = 0n;
+
+        for (const line of lines) {
+          const code = codeByAcctId.get(line.accountId) ?? '';
+
+          if (hideCost && COST_SENSITIVE_NOMINAL_CODES.has(code)) {
+            continue;
+          }
+
+          sum += line.debitBaseMinor;
+        }
+
+        debitByEntry.set(entry.id, sum);
       }
 
       return {
@@ -84,7 +115,7 @@ export async function getJournalEntryDetail(
   db: TallymaticDb,
   organizationId: string,
   journalId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean }
+  actor?: LedgerActorContext
 ) {
   return withTenantTx(
     db,
@@ -97,7 +128,9 @@ export async function getJournalEntryDetail(
           .where(and(eq(journalEntries.id, journalId), eq(journalEntries.organizationId, organizationId)))
           .limit(1)
           .then((r) => r[0]),
-        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+          : Promise.resolve(false),
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
 
@@ -116,6 +149,8 @@ export async function getJournalEntryDetail(
       ]);
       const acctById = new Map(acctRows.map((a) => [a.id, a]));
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
+      const entryCodes = lines.map((l) => acctById.get(l.accountId)?.code ?? '');
+      const maskWholeEntry = hideCost && isCostOnlyJournalEntry(entry.voucherType, entryCodes);
 
       return {
         hideCostAndMargin: hideCost,
@@ -130,22 +165,24 @@ export async function getJournalEntryDetail(
           reversalOfEntryId: entry.reversalOfEntryId,
           reversedByEntryId: entry.reversedByEntryId,
         },
-        lines: lines
-          .map((l) => {
-            const acct = acctById.get(l.accountId);
+        lines: maskWholeEntry
+          ? []
+          : lines
+              .map((l) => {
+                const acct = acctById.get(l.accountId);
 
-            return {
-              id: l.id,
-              lineNo: l.lineNo,
-              accountCode: acct?.code ?? '',
-              accountName: acct?.name ?? 'Account',
-              divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
-              description: l.description ?? '',
-              debit: minorToNumber(l.debitBaseMinor),
-              credit: minorToNumber(l.creditBaseMinor),
-            };
-          })
-          .filter((l) => !hideCost || (l.accountCode !== NOMINAL_CODES.COGS && l.accountCode !== NOMINAL_CODES.STOCK)),
+                return {
+                  id: l.id,
+                  lineNo: l.lineNo,
+                  accountCode: acct?.code ?? '',
+                  accountName: acct?.name ?? 'Account',
+                  divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
+                  description: l.description ?? '',
+                  debit: minorToNumber(l.debitBaseMinor),
+                  credit: minorToNumber(l.creditBaseMinor),
+                };
+              })
+              .filter((l) => !hideCost || !COST_SENSITIVE_NOMINAL_CODES.has(l.accountCode)),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

@@ -15,7 +15,7 @@ import {
 } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
+import { assertActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { queryAccountBalancesMapTx } from './accounts.query.js';
 import { postJournalInTx } from './journal-writer.js';
 import { NOMINAL_CODES } from './nominal-codes.js';
@@ -23,6 +23,8 @@ import { NOMINAL_CODES } from './nominal-codes.js';
 export interface CreateAccountCommand extends CreateAccountInput {
   organizationId: string;
   actorId?: string;
+  actorIsOrgAdmin?: boolean;
+  actorPermissions?: Record<string, string[]>;
   idempotencyKey?: string;
 }
 
@@ -46,6 +48,13 @@ export async function createAccount(db: TallymaticDb, input: CreateAccountComman
         }
 
         const isBank = input.isBankOrCash || section.code === '2309';
+
+        assertActorPermission(
+          input.actorPermissions,
+          input.actorIsOrgAdmin,
+          isBank ? 'bank_accounts' : 'coa_nominals',
+          'add'
+        );
 
         if (isBank && section.category !== 'asset') {
           throw new DomainError('Bank and cash accounts must belong to an Asset section', 400, 'INVALID_BANK_SECTION');
@@ -100,6 +109,8 @@ export interface UpdateAccountCommand extends UpdateAccountInput {
   organizationId: string;
   accountId: string;
   actorId?: string;
+  actorIsOrgAdmin?: boolean;
+  actorPermissions?: Record<string, string[]>;
 }
 
 export async function updateAccount(db: TallymaticDb, input: UpdateAccountCommand) {
@@ -113,6 +124,13 @@ export async function updateAccount(db: TallymaticDb, input: UpdateAccountComman
     if (!existing) {
       throw new NotFoundError('Account not found');
     }
+
+    assertActorPermission(
+      input.actorPermissions,
+      input.actorIsOrgAdmin,
+      existing.isBankOrCash ? 'bank_accounts' : 'coa_nominals',
+      'modify'
+    );
 
     const disablingStatus = input.status === 'inactive' && existing.status !== 'inactive';
     const disablingPayment = existing.isBankOrCash && input.allowPaymentReceipt === false && existing.allowPaymentReceipt;

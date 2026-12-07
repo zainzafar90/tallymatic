@@ -7,7 +7,7 @@ import {
   postContraPaymentSchema,
   transitionPdcSchema,
 } from '@tallymatic/shared';
-import { assertActorPermission, assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listActiveBankAccounts } from '../ledger/accounts.query.js';
 import { getBankingOverview } from './banking.query.js';
 import { postBankTransfer, postCashVoucher } from './cash-transfer.service.js';
@@ -90,26 +90,14 @@ export function createBankingRoutes(db: TallymaticDb) {
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-
-      if (c.get('permissionAuthorized')) {
-        const action = body.event === 'VOID' ? 'void' : 'modify';
-        const perms = c.get('permissions');
-        const hasAny = Boolean(perms?.pdc_receivable?.includes(action) || perms?.pdc_payable?.includes(action));
-
-        if (!hasAny) {
-          assertActorPermission(perms, c.get('isOrgAdmin'), 'pdc_receivable', action);
-        }
-      } else if (body.event === 'CLEAR' || body.event === 'VOID') {
-        assertActorRole(c.get('actorRole'), 'owner', 'manager');
-      } else {
-        assertActorRole(c.get('actorRole'), 'owner', 'manager', 'clerk');
-      }
-
       const { pdc, replayed } = await transitionPdc(db, {
         ...body,
         pdcId: id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+        actorIsOrgAdmin: c.get('isOrgAdmin'),
+        actorPermissions: c.get('permissions'),
         idempotencyKey: c.req.header('Idempotency-Key'),
       });
 

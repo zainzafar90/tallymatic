@@ -51,7 +51,7 @@ export async function getEntitledReportCatalog(db: TallymaticDb, organizationId:
 
 export async function executeReportEngine(
   db: TallymaticDb,
-  req: ReportRunRequest & { actorRole?: ActorRole; actorId?: string }
+  req: ReportRunRequest & { actorRole?: ActorRole; actorId?: string; actorPermissions?: Record<string, string[]> }
 ): Promise<ReportExecutionResult> {
   const engine = ENGINE_BY_ID.get(req.engineId);
 
@@ -59,12 +59,24 @@ export async function executeReportEngine(
     throw new NotFoundError(`Unknown report engine: ${req.engineId}`);
   }
 
-  if (req.engineId === 'governance_audit' && req.actorRole !== 'owner' && req.actorRole !== 'manager') {
-    throw new ForbiddenError('Audit log report requires owner or manager role');
+  const canAudit =
+    req.actorRole === 'owner' ||
+    (req.actorPermissions !== undefined
+      ? Boolean(req.actorPermissions.audit_log?.includes('view'))
+      : req.actorRole === 'manager');
+
+  if (req.engineId === 'governance_audit' && !canAudit) {
+    throw new ForbiddenError('Audit log report requires owner, manager, or audit_log:view permission');
   }
 
   return withTenantTx(db, req.organizationId, async (tx) => {
-    const hideCost = await isCostHiddenForActorTx(tx, req.organizationId, req.actorId, req.actorRole ?? 'owner');
+    const hideCost = await isCostHiddenForActorTx(
+      tx,
+      req.organizationId,
+      req.actorId,
+      req.actorRole ?? 'owner',
+      req.actorPermissions
+    );
     const isRestrictedPivot =
       req.engineId === 'analytical_crosstab' &&
       (req.dataset === 'purchases' || req.dataset === 'nominal' || resolveReportVariant(req.engineId, req.presetName) === 'bills_pivot');
@@ -147,7 +159,12 @@ export async function executeReportEngine(
 
 export async function exportReportFile(
   db: TallymaticDb,
-  input: ExportReportInput & { organizationId: string; actorRole?: ActorRole; actorId?: string }
+  input: ExportReportInput & {
+    organizationId: string;
+    actorRole?: ActorRole;
+    actorId?: string;
+    actorPermissions?: Record<string, string[]>;
+  }
 ): Promise<{ filename: string; contentType: string; body: Buffer }> {
   const result = await executeReportEngine(db, input);
   const safeBase = result.engineId.replace(/[^a-z0-9_-]/gi, '_');

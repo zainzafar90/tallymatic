@@ -1,9 +1,9 @@
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import type { JournalLineInput } from '@tallymatic/accounting-core';
 import {
   accounts,
   auditLogs,
   customers,
-  salesInvoices,
   salesReceipts,
   withTenantTx,
   type TallymaticDb,
@@ -16,6 +16,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { consumeRefundProvenanceTx } from './sales-receipt-refund-provenance.helper.js';
 
 export async function refundSalesReceipt(
   db: TallymaticDb,
@@ -93,7 +94,55 @@ export async function refundSalesReceipt(
         const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
         const branchId = rcp.branchId ?? defaults.branchId;
         const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'RSR', input.refundDate);
+        const provenance = await consumeRefundProvenanceTx(tx, {
+          organizationId: input.organizationId,
+          customerId: rcp.customerId,
+          targetReceipt: rcp,
+          refundDate: input.refundDate,
+          refundMinor,
+          voucherNo,
+          actorId: input.actorId,
+        });
         const settledIso = `${input.refundDate}T00:00:00.000Z`;
+        const journalLines: JournalLineInput[] = [];
+
+        for (const [unitId, amt] of provenance.unitDebitMap.entries()) {
+          if (amt > 0n) {
+            journalLines.push({
+              accountCode: NOMINAL_CODES.DEBTORS,
+              description: `${voucherNo} customer credit refund`,
+              debitBaseMinor: amt,
+              creditBaseMinor: 0n,
+              businessUnitId: unitId,
+              partyType: 'customer',
+              partyId: rcp.customerId,
+              cashSettledAt: settledIso,
+            });
+          }
+        }
+
+        if (provenance.unassignedDebitMinor > 0n) {
+          journalLines.push({
+            accountCode: NOMINAL_CODES.DEBTORS,
+            description: `${voucherNo} customer credit refund`,
+            debitBaseMinor: provenance.unassignedDebitMinor,
+            creditBaseMinor: 0n,
+            partyType: 'customer',
+            partyId: rcp.customerId,
+            cashSettledAt: settledIso,
+          });
+        }
+
+        journalLines.push({
+          accountCode: bank.code,
+          description: `${voucherNo} refund payout`,
+          debitBaseMinor: 0n,
+          creditBaseMinor: refundMinor,
+          partyType: 'customer',
+          partyId: rcp.customerId,
+          cashSettledAt: settledIso,
+        });
+
         const journal = await postJournalInTx(tx, {
           organizationId: input.organizationId,
           branchId,
@@ -105,67 +154,8 @@ export async function refundSalesReceipt(
           sourceEntityType: 'sales_receipt',
           sourceEntityId: rcp.id,
           memo: `Customer receipt refund ${voucherNo} (${rcp.voucherNo}): ${input.reason}`,
-          lines: [
-            {
-              accountCode: NOMINAL_CODES.DEBTORS,
-              description: `${voucherNo} customer credit refund`,
-              debitBaseMinor: refundMinor,
-              creditBaseMinor: 0n,
-              partyType: 'customer',
-              partyId: rcp.customerId,
-              cashSettledAt: settledIso,
-            },
-            {
-              accountCode: bank.code,
-              description: `${voucherNo} refund payout`,
-              debitBaseMinor: 0n,
-              creditBaseMinor: refundMinor,
-              partyType: 'customer',
-              partyId: rcp.customerId,
-              cashSettledAt: settledIso,
-            },
-          ],
+          lines: journalLines,
         });
-
-        const consumedFromRcp = rcp.unallocatedMinor > refundMinor ? refundMinor : rcp.unallocatedMinor;
-        const nextUnalloc = rcp.unallocatedMinor - consumedFromRcp;
-
-        await tx.update(salesReceipts).set({ unallocatedMinor: nextUnalloc }).where(eq(salesReceipts.id, rcp.id));
-
-        let remainingRefund = refundMinor - consumedFromRcp;
-
-        if (remainingRefund > 0n) {
-          const openCredits = await tx
-            .select()
-            .from(salesInvoices)
-            .where(
-              and(
-                eq(salesInvoices.organizationId, input.organizationId),
-                eq(salesInvoices.customerId, rcp.customerId),
-                eq(salesInvoices.docType, 'SC'),
-                ne(salesInvoices.status, 'voided')
-              )
-            )
-            .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
-            .for('update');
-
-          for (const sc of openCredits) {
-            if (remainingRefund <= 0n) {
-              break;
-            }
-
-            const avail = sc.totalMinor > sc.creditedMinor ? sc.totalMinor - sc.creditedMinor : 0n;
-
-            if (avail <= 0n) {
-              continue;
-            }
-
-            const take = avail < remainingRefund ? avail : remainingRefund;
-
-            await tx.update(salesInvoices).set({ creditedMinor: sc.creditedMinor + take }).where(eq(salesInvoices.id, sc.id));
-            remainingRefund -= take;
-          }
-        }
 
         await tx.insert(auditLogs).values({
           organizationId: input.organizationId,

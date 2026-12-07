@@ -97,7 +97,7 @@ export function getDefaultRolePermissions(roleName: string): RolePermissionTempl
         out.push({ permissionGroup: s.group, resourceKey: s.resourceKey, actions: [...s.actions] });
       } else if (s.resourceKey === 'gdn' || s.resourceKey === 'task_center') {
         out.push({ permissionGroup: s.group, resourceKey: s.resourceKey, actions: clipActions(s.actions, ['view', 'add', 'modify', 'print']) });
-      } else if (s.resourceKey === 'customers' || s.resourceKey === 'sales_orders') {
+      } else if (s.resourceKey === 'customers' || s.resourceKey === 'sales_orders' || s.resourceKey === 'cost_visibility') {
         out.push({ permissionGroup: s.group, resourceKey: s.resourceKey, actions: clipActions(s.actions, VIEW_ONLY) });
       }
     }
@@ -107,6 +107,10 @@ export function getDefaultRolePermissions(roleName: string): RolePermissionTempl
 
   if (key === 'viewer / auditor' || key === 'viewer') {
     return RBAC_PERMISSION_CATALOG.flatMap((s) => {
+      if (s.resourceKey === 'cost_visibility') {
+        return [];
+      }
+
       const actions = clipActions(s.actions, READ_RPT);
 
       return actions.length > 0 ? [{ permissionGroup: s.group, resourceKey: s.resourceKey, actions }] : [];

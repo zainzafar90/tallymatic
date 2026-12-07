@@ -15,6 +15,7 @@ import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
+import { maskJournalEntriesForCost } from './cost-mask.helper.js';
 
 export async function getTrialBalanceFromPg(
   db: TallymaticDb,
@@ -57,10 +58,13 @@ export async function getAccountingStatements(
   basis: AccountingBasis = 'accrual',
   businessUnitId?: string,
   dateRange?: { fromDate?: string; toDate?: string },
-  actor?: { actorId?: string; actorRole: ActorRole }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
+    const hideCostPolicy = actor
+      ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+      : false;
+    const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
     const acctRows = await tx.select().from(accounts);
     const entryRows = await tx.select().from(journalEntries).orderBy(desc(journalEntries.createdAt));
     const lineRows = await tx.select().from(journalLines);
@@ -69,7 +73,12 @@ export async function getAccountingStatements(
       .select()
       .from(interUnitClearingEntries)
       .orderBy(desc(interUnitClearingEntries.createdAt));
-    const canViewAudit = !actor || actor.actorRole === 'owner' || actor.actorRole === 'manager';
+    const canViewAudit =
+      !actor ||
+      actor.actorRole === 'owner' ||
+      (actor.permissions !== undefined
+        ? Boolean(actor.permissions.audit_log?.includes('view'))
+        : actor.actorRole === 'manager');
     const auditRows = canViewAudit ? await tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(40) : [];
     const cashSettlements =
       basis === 'cash' ? await buildCashSettlementLinksTx(tx, dateRange) : undefined;
@@ -81,7 +90,8 @@ export async function getAccountingStatements(
       acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
     );
 
-    const entries = assembleJournalEntries(entryRows, lineRows, codeById);
+    const rawEntries = assembleJournalEntries(entryRows, lineRows, codeById);
+    const visibleEntries = hideCost ? maskJournalEntriesForCost(rawEntries) : rawEntries;
     const filterOpts = {
       basis,
       businessUnitId,
@@ -89,10 +99,11 @@ export async function getAccountingStatements(
       toDate: dateRange?.toDate,
       cashSettlements,
     };
-    const tb = computeTrialBalance(entries, accountMap, filterOpts);
-    const pnl = computeProfitAndLoss(entries, accountMap, filterOpts);
+    const rawTb = computeTrialBalance(rawEntries, accountMap, filterOpts);
+    const tb = hideCost ? computeTrialBalance(visibleEntries, accountMap, filterOpts) : rawTb;
+    const pnl = computeProfitAndLoss(rawEntries, accountMap, filterOpts);
     const nominalRows = buildNominalActivityRows({
-      entries,
+      entries: visibleEntries,
       basis,
       businessUnitId,
       dateRange,
@@ -105,7 +116,7 @@ export async function getAccountingStatements(
       basis,
       businessUnitId: businessUnitId ?? null,
       trialBalance: {
-        isBalanced: tb.isBalanced,
+        isBalanced: rawTb.isBalanced,
         totalGrossDebit: minorToNumber(tb.totalGrossDebitMinor),
         totalGrossCredit: minorToNumber(tb.totalGrossCreditMinor),
         totalClosingDebit: minorToNumber(tb.totalClosingDebitMinor),

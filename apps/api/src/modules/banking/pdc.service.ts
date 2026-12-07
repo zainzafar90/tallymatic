@@ -12,7 +12,7 @@ import {
 import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertPermissionOrRole, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { settleClearedPdcInTx } from './pdc-settlement.js';
@@ -116,11 +116,14 @@ export async function transitionPdc(
     organizationId: string;
     pdcId: string;
     actorId?: string;
+    actorRole?: ActorRole;
+    actorIsOrgAdmin?: boolean;
+    actorPermissions?: Record<string, string[]>;
     idempotencyKey?: string;
   }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, pdcId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, pdcId, actorId, actorRole, actorIsOrgAdmin, actorPermissions, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'pdc_transition',
@@ -137,6 +140,13 @@ export async function transitionPdc(
         if (!pdc) {
           throw new NotFoundError('Post-dated cheque not found');
         }
+
+        const pdcResource = pdc.direction === 'PDCR' ? 'pdc_receivable' : 'pdc_payable';
+        const pdcAction = payload.event === 'VOID' ? 'void' : 'modify';
+        const fallbackRoles: ActorRole[] =
+          payload.event === 'CLEAR' || payload.event === 'VOID' ? ['owner', 'manager'] : ['owner', 'manager', 'clerk'];
+
+        assertPermissionOrRole(actorPermissions, actorIsOrgAdmin, actorRole ?? 'owner', pdcResource, pdcAction, ...fallbackRoles);
 
         let clearedSettlementId: string | null = pdc.clearedSettlementId;
         let settlementVoucherNo: string | null = null;

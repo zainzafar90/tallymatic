@@ -34,7 +34,15 @@ export async function assertActorInvoiceGuardrailsTx(
   params: {
     organizationId: string;
     actorId?: string;
-    lines: Array<{ unitPriceMinor?: string; unitPriceMajor?: string | number; discountPct?: number }>;
+    lines: Array<{
+      unitPriceMinor?: string;
+      unitPriceMajor?: string | number;
+      discountPct?: number;
+      resolvedUnitPriceMinor?: bigint;
+      permittedUnitPriceMinor?: bigint;
+      appliedDiscountBps?: number;
+      permittedDiscountBps?: number;
+    }>;
     overrideCreditLimit?: boolean;
     skipPriceDiscountGuard?: boolean;
   }
@@ -45,19 +53,35 @@ export async function assertActorInvoiceGuardrailsTx(
     return { allowCreditOverride: Boolean(params.overrideCreditLimit) };
   }
 
-  if (
-    !params.skipPriceDiscountGuard &&
-    policy.fixedSaleRate &&
-    params.lines.some((l) => l.unitPriceMinor !== undefined || l.unitPriceMajor !== undefined)
-  ) {
+  const hasPriceOverride = params.lines.some((l) => {
+    if (l.unitPriceMinor === undefined && l.unitPriceMajor === undefined) {
+      return false;
+    }
+
+    if (l.resolvedUnitPriceMinor !== undefined && l.permittedUnitPriceMinor !== undefined) {
+      return l.resolvedUnitPriceMinor !== l.permittedUnitPriceMinor;
+    }
+
+    return true;
+  });
+
+  if (!params.skipPriceDiscountGuard && policy.fixedSaleRate && hasPriceOverride) {
     throw new ForbiddenError('Your account policy does not allow changing item sale prices');
   }
 
-  if (
-    !params.skipPriceDiscountGuard &&
-    policy.fixedDiscount &&
-    params.lines.some((l) => l.discountPct !== undefined && l.discountPct > 0)
-  ) {
+  const hasDiscountOverride = params.lines.some((l) => {
+    if (l.discountPct === undefined || l.discountPct <= 0) {
+      return false;
+    }
+
+    if (l.appliedDiscountBps !== undefined && l.permittedDiscountBps !== undefined) {
+      return l.appliedDiscountBps !== l.permittedDiscountBps;
+    }
+
+    return true;
+  });
+
+  if (!params.skipPriceDiscountGuard && policy.fixedDiscount && hasDiscountOverride) {
     throw new ForbiddenError('Your account policy does not allow entering manual invoice discounts');
   }
 

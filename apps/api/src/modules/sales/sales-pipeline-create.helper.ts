@@ -15,6 +15,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
+import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
 export async function createSalesPipelineDocTx(
@@ -24,19 +25,12 @@ export async function createSalesPipelineDocTx(
   const { organizationId, actorId, ...payload } = input;
 
   await assertDateNotLockedTx(tx, organizationId, actorId, payload.docDate);
-  await assertActorInvoiceGuardrailsTx(tx, {
-    organizationId,
-    actorId,
-    lines: payload.lines.map((l) => ({
-      unitPriceMajor: l.unitPriceMajor,
-      discountPct: l.itemDiscountPct,
-    })),
-  });
 
-  const [defaults, [customer], unitRows] = await Promise.all([
+  const [defaults, [customer], unitRows, priceOverrides] = await Promise.all([
     resolveTenantDefaultsTx(tx, organizationId),
     tx.select().from(customers).where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId))).limit(1),
     tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+    lookupCustomerPriceOverridesTx(tx, organizationId, payload.customerId),
   ]);
 
   if (!customer) {
@@ -75,7 +69,9 @@ export async function createSalesPipelineDocTx(
       throw new NotFoundError(`Product ${line.productId} not found`);
     }
 
-    const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : prod.salePriceMinor;
+    const tierRate = priceOverrides.get(prod.id);
+    const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
+    const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
     const priced = computeOctalLinePricing({
       qty: line.qty,
       unitPriceMinor,
@@ -92,10 +88,24 @@ export async function createSalesPipelineDocTx(
       businessUnitId: line.businessUnitId ?? prod.defaultBusinessUnitId ?? fallbackUnitId,
       qtyOrdered: line.qty.toFixed(4),
       unitPriceMinor,
+      permittedPrice,
       discountBps: priced.appliedDiscountBps,
       taxBps: pctToBps(line.taxPct),
       lineTotalMinor: priced.lineTotalMinor,
     };
+  });
+
+  await assertActorInvoiceGuardrailsTx(tx, {
+    organizationId,
+    actorId,
+    lines: payload.lines.map((l, idx) => ({
+      unitPriceMajor: l.unitPriceMajor,
+      discountPct: l.itemDiscountPct,
+      resolvedUnitPriceMinor: prepared[idx]?.unitPriceMinor,
+      permittedUnitPriceMinor: prepared[idx]?.permittedPrice,
+      appliedDiscountBps: pctToBps(l.itemDiscountPct ?? 0),
+      permittedDiscountBps: 0,
+    })),
   });
 
   const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType);
@@ -120,14 +130,27 @@ export async function createSalesPipelineDocTx(
     throw new DomainError('Failed to create sales document', 500, 'SALES_DOC_FAILED');
   }
 
-  await tx.insert(salesOrderLines).values(prepared.map((p) => ({ ...p, organizationId, orderId: doc.id })));
+  await tx.insert(salesOrderLines).values(
+    prepared.map((p) => ({
+      organizationId,
+      orderId: doc.id,
+      lineNo: p.lineNo,
+      productId: p.productId,
+      businessUnitId: p.businessUnitId,
+      qtyOrdered: p.qtyOrdered,
+      unitPriceMinor: p.unitPriceMinor,
+      discountBps: p.discountBps,
+      taxBps: p.taxBps,
+      lineTotalMinor: p.lineTotalMinor,
+    }))
+  );
   await tx.insert(auditLogs).values({
     organizationId,
     actorId,
     eventType: 'create',
     entityType: payload.docType === 'SQ' ? 'sales_quotation' : 'sales_order',
     entityId: doc.id,
-    diffJson: { docNumber, totalMinor: totalMinor.toString(), lineCount: prepared.length },
+    diffJson: { docNumber, totalMinor: totalMinor.toString(), lineCount: prepared.length, priceValidated: true },
   });
 
   return { id: doc.id, docType: doc.docType, docNumber, total: minorToNumber(totalMinor), status: doc.status };

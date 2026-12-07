@@ -58,6 +58,7 @@ export async function createSalesCreditNote(
         });
 
         let appliedToInvoice = 0n;
+        const unappliedByUnit: Record<string, string> = {};
 
         for (const [unitId, amount] of built.creditByUnit.entries()) {
           /* Always credit 230201 Debtors; over-balance returns become real customer ledger credit */
@@ -66,14 +67,18 @@ export async function createSalesCreditNote(
             debitBaseMinor: 0n, creditBaseMinor: amount, businessUnitId: unitId, partyType: 'customer', partyId: invoice.customerId,
           });
           const slice = sliceByUnit.get(unitId);
+          let sliceCredit = 0n;
 
           if (slice && slice.remainingAmountMinor > 0n) {
-            const sliceCredit = amount > slice.remainingAmountMinor ? slice.remainingAmountMinor : amount;
-
+            sliceCredit = amount > slice.remainingAmountMinor ? slice.remainingAmountMinor : amount;
             appliedToInvoice += sliceCredit;
             await tx.update(invoiceUnitSlices)
               .set({ creditedAmountMinor: slice.creditedAmountMinor + sliceCredit, remainingAmountMinor: slice.remainingAmountMinor - sliceCredit })
               .where(and(eq(invoiceUnitSlices.id, slice.id), eq(invoiceUnitSlices.organizationId, organizationId)));
+          }
+
+          if (amount > sliceCredit) {
+            unappliedByUnit[unitId] = (amount - sliceCredit).toString();
           }
         }
 
@@ -163,7 +168,7 @@ export async function createSalesCreditNote(
           .where(and(eq(salesInvoices.id, invoice.id), eq(salesInvoices.organizationId, organizationId)));
         await tx.insert(auditLogs).values({
           organizationId, actorId, eventType: 'post', entityType: 'sales_credit', entityId: scDoc.id,
-          diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(), appliedToInvoice: appliedToInvoice.toString() },
+          diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(), appliedToInvoice: appliedToInvoice.toString(), unappliedByUnit },
         });
 
         return { id: scDoc.id, creditNumber: scNumber, total: minorToNumber(built.totalCreditMinor), invoiceBalanceDue: minorToNumber(nextBalance) };

@@ -9,7 +9,9 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { COST_SENSITIVE_NOMINAL_CODES, isCostOnlyJournalEntry } from './cost-mask.helper.js';
 
 export async function queryAccountBalancesMapTx(
   tx: TallymaticTx,
@@ -41,16 +43,75 @@ export async function queryAccountBalancesMapTx(
   );
 }
 
-export async function listChartOfAccounts(db: TallymaticDb, organizationId: string) {
+async function queryMaskedAccountBalancesMapTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  codeByAcctId: Map<string, string>
+): Promise<Map<string, { balanceMinor: bigint; lineCount: number }>> {
+  const rows = await tx
+    .select({
+      entryId: journalEntries.id,
+      voucherType: journalEntries.voucherType,
+      accountId: journalLines.accountId,
+      debit: journalLines.debitBaseMinor,
+      credit: journalLines.creditBaseMinor,
+    })
+    .from(journalLines)
+    .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
+    .where(and(eq(journalLines.organizationId, organizationId), inArray(journalEntries.status, ['posted', 'reversed'])));
+  const byEntry = new Map<string, { voucherType: string; lines: typeof rows }>();
+
+  for (const r of rows) {
+    const existing = byEntry.get(r.entryId) ?? { voucherType: r.voucherType, lines: [] };
+
+    existing.lines.push(r);
+    byEntry.set(r.entryId, existing);
+  }
+
+  const out = new Map<string, { balanceMinor: bigint; lineCount: number }>();
+
+  for (const { voucherType, lines } of byEntry.values()) {
+    if (isCostOnlyJournalEntry(voucherType, lines.map((l) => codeByAcctId.get(l.accountId) ?? ''))) {
+      continue;
+    }
+
+    for (const l of lines) {
+      const code = codeByAcctId.get(l.accountId) ?? '';
+
+      if (COST_SENSITIVE_NOMINAL_CODES.has(code)) {
+        continue;
+      }
+
+      const prev = out.get(l.accountId) ?? { balanceMinor: 0n, lineCount: 0 };
+
+      out.set(l.accountId, { balanceMinor: prev.balanceMinor + l.debit - l.credit, lineCount: prev.lineCount + 1 });
+    }
+  }
+
+  return out;
+}
+
+export async function listChartOfAccounts(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [sectionRows, accountRows, balanceMap] = await Promise.all([
+      const [sectionRows, accountRows, hideCostPolicy] = await Promise.all([
         tx.select().from(accountSections).where(eq(accountSections.organizationId, organizationId)).orderBy(asc(accountSections.code)),
         tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
-        queryAccountBalancesMapTx(tx, organizationId),
+        actor
+          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+          : Promise.resolve(false),
       ]);
+      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const codeByAcctId = new Map(accountRows.map((a) => [a.id, a.code]));
+      const balanceMap = hideCost
+        ? await queryMaskedAccountBalancesMapTx(tx, organizationId, codeByAcctId)
+        : await queryAccountBalancesMapTx(tx, organizationId);
 
       const sectionById = new Map(sectionRows.map((s) => [s.id, s]));
       const mapped = accountRows.map((a) => {

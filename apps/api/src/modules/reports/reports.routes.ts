@@ -41,6 +41,7 @@ export function createReportsRoutes(db: TallymaticDb) {
         organizationId: c.get('organizationId'),
         actorRole: c.get('actorRole'),
         actorId: c.get('actorId'),
+        actorPermissions: c.get('permissions'),
       });
 
       return c.json({ ok: true, report });
@@ -64,6 +65,7 @@ export function createReportsRoutes(db: TallymaticDb) {
         organizationId: c.get('organizationId'),
         actorRole: c.get('actorRole'),
         actorId: c.get('actorId'),
+        actorPermissions: c.get('permissions'),
       });
 
       return new Response(new Uint8Array(file.body), {

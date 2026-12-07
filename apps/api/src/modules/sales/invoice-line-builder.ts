@@ -32,7 +32,9 @@ export interface PreparedInvoiceLine {
   qtyUom: number;
   qtyBase: number;
   unitPriceMinor: MinorUnits;
+  catalogueUnitPriceMinor: MinorUnits;
   discountBps: number;
+  defaultDiscountBps: number;
   discountMinor: MinorUnits;
   taxBps: number;
   taxMinor: MinorUnits;
@@ -124,6 +126,8 @@ export async function prepareInvoiceLinesTx(
     const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, fallbackPrice);
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
     const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined);
+    const nonOverrideDiscountBps = params.customerDiscountBps > 0 ? params.customerDiscountBps : product.itemDiscountBps;
+    const defaultDiscountBps = suppressDiscounts ? 0 : nonOverrideDiscountBps;
     const pricing = calculateDocumentLine({
       qty: reqLine.qty,
       unitPriceMinor,
@@ -203,8 +207,8 @@ export async function prepareInvoiceLinesTx(
     preparedLines.push({
       lineNo: index + 1, productId: product.id, businessUnitId: unitId,
       uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId,
-      qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor,
-      discountBps: pricing.appliedDiscountBps, discountMinor: pricing.discountMinor,
+      qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor, catalogueUnitPriceMinor: fallbackPrice,
+      discountBps: pricing.appliedDiscountBps, defaultDiscountBps, discountMinor: pricing.discountMinor,
       taxBps: pctToBps(reqLine.taxRatePct ?? 0), taxMinor: pricing.taxMinor,
       lineTotalMinor: pricing.netTotalMinor, claimExpiresAt: warranty.claimExpiresAt,
       lotSupplierWarrantyUntil: firstW?.lotSupplierWarrantyUntil ?? chosenLot?.supplierWarrantyUntil ?? null,

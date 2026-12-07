@@ -26,7 +26,15 @@ export function createAccountingRoutes(db: TallymaticDb) {
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/accounting/accounts', tags: ['Accounting & Ledger'], responses: { 200: { description: 'Chart of Accounts with sections and live balances' } } }),
-    async (c) => c.json(await listChartOfAccounts(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await listChartOfAccounts(db, c.get('organizationId'), {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(
@@ -43,6 +51,8 @@ export function createAccountingRoutes(db: TallymaticDb) {
         ...body,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        actorIsOrgAdmin: c.get('isOrgAdmin'),
+        actorPermissions: c.get('permissions'),
         idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
@@ -69,6 +79,8 @@ export function createAccountingRoutes(db: TallymaticDb) {
         accountId: id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        actorIsOrgAdmin: c.get('isOrgAdmin'),
+        actorPermissions: c.get('permissions'),
       });
 
       return c.json({ ok: true, ...data });
@@ -93,7 +105,12 @@ export function createAccountingRoutes(db: TallymaticDb) {
         q.basis,
         q.businessUnitId || undefined,
         { fromDate: q.fromDate || undefined, toDate: q.toDate || undefined },
-        { actorId: c.get('actorId'), actorRole: c.get('actorRole') }
+        {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        }
       );
 
       return c.json(statements);
@@ -112,6 +129,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
+        permissions: c.get('permissions'),
       });
 
       return c.json(data);
@@ -130,6 +148,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
       actorId: c.get('actorId'),
       actorRole: c.get('actorRole'),
       hideCostAndMargin: c.get('hideCostAndMargin'),
+      permissions: c.get('permissions'),
     }))
   );
 

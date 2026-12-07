@@ -139,7 +139,7 @@ export async function createSalesOrder(
           eventType: 'post',
           entityType: 'sales_order',
           entityId: order.id,
-          diffJson: { docNumber, totalMinor: totalMinor.toString(), status: approvedStatus },
+          diffJson: { docNumber, totalMinor: totalMinor.toString(), status: approvedStatus, priceValidated: true },
         });
 
         return { id: order.id, docNumber, status: approvedStatus, totalMinor: totalMinor.toString() };

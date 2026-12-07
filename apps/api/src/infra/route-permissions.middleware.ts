@@ -148,7 +148,7 @@ export function enforceRoutePermissions(): MiddlewareHandler<ApiEnv> {
 
     const perms = c.get('permissions');
 
-    if (!perms || Object.keys(perms).length === 0) {
+    if (perms === undefined) {
       await next();
 
       return;

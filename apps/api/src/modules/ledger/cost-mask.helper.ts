@@ -1,0 +1,80 @@
+import type { JournalEntryRecord } from '@tallymatic/accounting-core';
+import { NOMINAL_CODES } from './nominal-codes.js';
+
+export const COST_SENSITIVE_NOMINAL_CODES = new Set<string>([
+  NOMINAL_CODES.STOCK,
+  NOMINAL_CODES.QUARANTINE_STOCK,
+  NOMINAL_CODES.WIP_INVENTORY,
+  NOMINAL_CODES.COGS,
+  NOMINAL_CODES.MFG_WASTAGE_LOSS,
+  NOMINAL_CODES.WARRANTY_EXPENSE,
+  NOMINAL_CODES.TRADE_CREDITORS,
+  NOMINAL_CODES.LC_LIABILITY,
+  NOMINAL_CODES.LANDED_COST_CLEARING,
+  NOMINAL_CODES.LC_MARGIN_DEPOSIT,
+  NOMINAL_CODES.SUPPLIES_EXPENSE,
+]);
+
+export const INVENTORY_OR_COGS_CODES = new Set<string>([
+  NOMINAL_CODES.STOCK,
+  NOMINAL_CODES.QUARANTINE_STOCK,
+  NOMINAL_CODES.WIP_INVENTORY,
+  NOMINAL_CODES.COGS,
+]);
+
+export const COST_ONLY_VOUCHER_TYPES = new Set<string>([
+  'OS',
+  'VI',
+  'VC',
+  'VP',
+  'VPW',
+  'VCR',
+  'RVP',
+  'RVCR',
+  'ADI',
+  'ADO',
+  'CLM',
+  'LND',
+  'LC',
+  'ASM',
+]);
+
+const REVENUE_MIXED_VOUCHERS = new Set<string>(['SI', 'SC']);
+
+export function isCostOnlyJournalEntry(voucherType: string, lineAccountCodes: Iterable<string>): boolean {
+  if (COST_ONLY_VOUCHER_TYPES.has(voucherType)) {
+    return true;
+  }
+
+  if (REVENUE_MIXED_VOUCHERS.has(voucherType)) {
+    return false;
+  }
+
+  for (const code of lineAccountCodes) {
+    if (INVENTORY_OR_COGS_CODES.has(code)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function maskJournalEntriesForCost(entries: JournalEntryRecord[]): JournalEntryRecord[] {
+  const out: JournalEntryRecord[] = [];
+
+  for (const entry of entries) {
+    const codes = entry.lines.map((l) => l.accountCode);
+
+    if (isCostOnlyJournalEntry(entry.voucherType, codes)) {
+      continue;
+    }
+
+    const visibleLines = entry.lines.filter((l) => !COST_SENSITIVE_NOMINAL_CODES.has(l.accountCode));
+
+    if (visibleLines.length > 0) {
+      out.push({ ...entry, lines: visibleLines });
+    }
+  }
+
+  return out;
+}

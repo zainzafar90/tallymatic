@@ -123,22 +123,22 @@ export async function convertSalesOrderToInvoice(
           throw new DomainError('Sales order has no line items to invoice', 400, 'EMPTY_ORDER');
         }
 
+        const auditEntityType = order.sourceQuoteId ? 'sales_quotation' : 'sales_order';
         const [orderAudit] = await tx
-          .select({ actorId: auditLogs.actorId })
+          .select({ actorId: auditLogs.actorId, diffJson: auditLogs.diffJson })
           .from(auditLogs)
-          .where(
-            and(
-              eq(auditLogs.organizationId, params.organizationId),
-              eq(auditLogs.entityType, 'sales_order'),
-              eq(auditLogs.entityId, order.id),
-              eq(auditLogs.eventType, 'create')
-            )
-          )
+          .where(and(
+            eq(auditLogs.organizationId, params.organizationId),
+            eq(auditLogs.entityType, auditEntityType),
+            eq(auditLogs.entityId, order.sourceQuoteId ?? order.id),
+            inArray(auditLogs.eventType, ['create', 'post'])
+          ))
           .orderBy(asc(auditLogs.createdAt))
           .limit(1);
         const creatorPolicy = await loadActorInvoicePolicyTx(tx, params.organizationId, orderAudit?.actorId ?? undefined);
+        const diffValidated = (orderAudit?.diffJson as Record<string, unknown> | null)?.priceValidated === true;
         const orderPriceApproved = Boolean(
-          creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount))
+          diffValidated || (creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount)))
         );
         const preConsumedByOrderLine = buildPreConsumedByLine(lines, openGdns);
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {

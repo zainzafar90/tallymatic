@@ -122,7 +122,7 @@ export async function offsetSalesCreditNote(
           applyMinor,
           'pro_rata'
         );
-        const { glLines, crossClearings } = await buildCreditOffsetJournalLinesTx(tx, {
+        const { glLines, crossClearings, sourceUnitDebits } = await buildCreditOffsetJournalLinesTx(tx, {
           organizationId: params.organizationId,
           creditDoc,
           targetInvoiceNumber: target.invoiceNumber,
@@ -196,12 +196,7 @@ export async function offsetSalesCreditNote(
           eventType: 'update',
           entityType: 'sales_credit',
           entityId: creditDoc.id,
-          diffJson: {
-            creditNumber: creditDoc.invoiceNumber,
-            targetInvoice: target.invoiceNumber,
-            journalNo: jvNo,
-            appliedMinor: alloc.appliedMinor.toString(),
-          },
+          diffJson: { creditNumber: creditDoc.invoiceNumber, targetInvoice: target.invoiceNumber, journalNo: jvNo, appliedMinor: alloc.appliedMinor.toString(), sourceUnitDebits },
         });
 
         return {

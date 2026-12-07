@@ -6,21 +6,28 @@ export async function isCostHiddenForActorTx(
   tx: TallymaticTx,
   organizationId: string,
   actorId: string | undefined,
-  actorRole: ActorRole
+  actorRole: ActorRole,
+  actorPermissions?: Record<string, string[]>
 ): Promise<boolean> {
-  if (actorRole === 'viewer' || actorRole === 'clerk') {
-    return true;
+  if (actorId) {
+    const [policy] = await tx
+      .select({ hideCostAndMargin: orgMemberPolicies.hideCostAndMargin })
+      .from(orgMemberPolicies)
+      .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actorId)))
+      .limit(1);
+
+    if (policy?.hideCostAndMargin) {
+      return true;
+    }
   }
 
-  if (!actorId) {
+  if (actorRole === 'owner') {
     return false;
   }
 
-  const [policy] = await tx
-    .select({ hideCostAndMargin: orgMemberPolicies.hideCostAndMargin })
-    .from(orgMemberPolicies)
-    .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actorId)))
-    .limit(1);
+  if (actorPermissions !== undefined) {
+    return !(actorPermissions.cost_visibility ?? []).includes('view');
+  }
 
-  return Boolean(policy?.hideCostAndMargin);
+  return actorRole === 'viewer' || actorRole === 'clerk';
 }

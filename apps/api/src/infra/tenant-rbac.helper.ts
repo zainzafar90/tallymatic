@@ -13,22 +13,25 @@ const CLERK_ROLE_NAMES = new Set([
 
 export function mapRoleCapabilities(
   roleName: string | undefined,
-  permissions?: Record<string, string[]>
+  permissions?: Record<string, string[]>,
+  isSystemTemplate?: boolean
 ): {
   actorRole: ActorRole;
   canOverrideWarranty: boolean;
 } {
   const normalized = (roleName ?? '').trim().toLowerCase();
-  const hasPerms = Boolean(permissions && Object.keys(permissions).length > 0);
+  const hasPerms = permissions !== undefined;
   const permWarranty = Boolean(permissions?.warranty_override?.includes('approve'));
 
-  /* Built-in role names never escalate above their built-in tier */
-  if (MANAGER_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'manager', canOverrideWarranty: hasPerms ? permWarranty : true };
-  }
+  /* Only genuine system roles map by built-in name; custom roles always infer strictly */
+  if (isSystemTemplate !== false) {
+    if (MANAGER_ROLE_NAMES.has(normalized)) {
+      return { actorRole: 'manager', canOverrideWarranty: hasPerms ? permWarranty : true };
+    }
 
-  if (CLERK_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'clerk', canOverrideWarranty: permWarranty };
+    if (CLERK_ROLE_NAMES.has(normalized)) {
+      return { actorRole: 'clerk', canOverrideWarranty: permWarranty };
+    }
   }
 
   if (hasPerms && permissions) {
@@ -70,7 +73,7 @@ export function assertActorPermission(
   resourceKey: string,
   action: string
 ): void {
-  if (isOrgAdmin || !perms || Object.keys(perms).length === 0) {
+  if (isOrgAdmin || perms === undefined) {
     return;
   }
 
@@ -93,7 +96,7 @@ export function assertPermissionOrRole(
     return;
   }
 
-  if (perms && Object.keys(perms).length > 0) {
+  if (perms !== undefined) {
     assertActorPermission(perms, isOrgAdmin, resourceKey, action);
 
     return;
@@ -122,8 +125,8 @@ export function requirePermission(resourceKey: string, action: string): Middlewa
 
     const perms = c.get('permissions');
 
-    /* Enforce explicit role_permissions when configured for this role */
-    if (perms && Object.keys(perms).length > 0) {
+    /* Enforce explicit role_permissions even when empty for custom roles */
+    if (perms !== undefined) {
       const allowed = perms[resourceKey] ?? [];
       const ok = allowed.includes(action) || (action === 'create' && allowed.includes('add'));
 

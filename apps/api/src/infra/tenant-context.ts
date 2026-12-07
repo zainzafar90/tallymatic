@@ -142,7 +142,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
 
         const caps = membership.isOrgAdmin
           ? { actorRole: 'owner' as const, canOverrideWarranty: true }
-          : mapRoleCapabilities(roleRow?.name, permissions);
+          : mapRoleCapabilities(roleRow?.name, permissions, roleRow?.isSystemTemplate === true);
 
         resolved = {
           organizationId: membership.organizationId,
