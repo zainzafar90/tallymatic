@@ -3,16 +3,20 @@ import { useLocale } from '../../app/locale-context';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchKhataOverview,
+  type KhataOverviewParams,
   postCombinedInvoice,
   postTranchePayment,
   postWarrantyClaim,
 } from './khata.api';
 
-export function useKhataOverview(enabled = true) {
+export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
   return useQuery({
-    queryKey: queryKeys.khata,
-    queryFn: fetchKhataOverview,
+    queryKey: params
+      ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0]
+      : queryKeys.khata,
+    queryFn: () => fetchKhataOverview(params),
     enabled,
+    placeholderData: (prev) => prev,
   });
 }
 

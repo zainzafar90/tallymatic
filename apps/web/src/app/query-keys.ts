@@ -4,6 +4,7 @@ export const queryKeys = {
   session: ['session'] as const,
   orgProfile: ['org-profile'] as const,
   masters: ['masters'] as const,
+  mastersSearchRoot: ['masters-search'] as const,
   purchases: ['purchases'] as const,
   banking: ['banking'] as const,
   bankingAccounts: ['banking-accounts'] as const,
@@ -41,6 +42,7 @@ export const queryKeys = {
 export async function invalidateLedgerQueries(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.khata }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.mastersSearchRoot }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboardRoot }),
     queryClient.invalidateQueries({ queryKey: queryKeys.banking }),
     queryClient.invalidateQueries({ queryKey: queryKeys.bankingAccounts }),

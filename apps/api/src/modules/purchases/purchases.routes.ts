@@ -6,6 +6,7 @@ import {
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
 } from '@tallymatic/shared';
+import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createPurchaseOrder } from './purchase-order.service.js';
 import { getPurchasesOverview } from './purchases.query.js';
@@ -30,16 +31,13 @@ export function createPurchasesRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Suppliers, POs, Supplier Bills, and Supplier Payments' } },
     }),
     async (c) => {
-      const q = c.req.query();
-      const lim = q.limit ? Number(q.limit) : undefined;
-      const off = q.offset ? Number(q.offset) : undefined;
-      const opts = lim !== undefined || q.slim === '1' ? { limit: Number.isFinite(lim) ? lim : undefined, offset: Number.isFinite(off) ? off : 0, slim: q.slim === '1' } : undefined;
+      const page = parseListPageQuery(c.req.query());
       const data = await getPurchasesOverview(db, c.get('organizationId'), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
-      }, opts);
+      }, page.isActive ? page : undefined);
 
       return c.json(data);
     }

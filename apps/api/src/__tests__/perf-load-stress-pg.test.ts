@@ -167,11 +167,17 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Performance, Concurren
       const catalog = new Map<string, LedgerAccount>(acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }]));
       const jsEntries = assembleJournalEntries(allEntries, allLines, new Map(acctRows.map((a) => [a.id, a.code])));
       const jsTb = computeTrialBalance(jsEntries, catalog);
+      const jsPnl = computeProfitAndLoss(jsEntries, catalog);
       const sqlTb = await queryAccrualTrialBalanceSqlTx(tx, { organizationId: org.id, acctRows });
+      const sqlPnl = deriveProfitAndLossFromTb(sqlTb);
 
       expect(sqlTb.totalGrossDebitMinor).toBe(jsTb.totalGrossDebitMinor);
+      expect(sqlTb.totalGrossCreditMinor).toBe(jsTb.totalGrossCreditMinor);
       expect(sqlTb.totalClosingDebitMinor).toBe(jsTb.totalClosingDebitMinor);
-      expect(deriveProfitAndLossFromTb(sqlTb).netProfitMinor).toBe(computeProfitAndLoss(jsEntries, catalog).netProfitMinor);
+      expect(sqlTb.totalClosingCreditMinor).toBe(jsTb.totalClosingCreditMinor);
+      expect(sqlTb.isBalanced).toBe(jsTb.isBalanced);
+      expect(sqlTb.rows).toEqual(jsTb.rows);
+      expect(sqlPnl).toEqual(jsPnl);
     });
 
     const t0 = performance.now();

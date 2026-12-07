@@ -28,7 +28,7 @@ export function AppShell() {
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
   const hasWorkspace = Boolean(sessionQuery.data?.authenticated && sessionQuery.data.hasOrganization);
-  const khataQuery = useKhataOverview(hasWorkspace);
+  const khataQuery = useKhataOverview(hasWorkspace, { limit: 1, slim: true });
   const smartQuery = useSmartSettings(hasWorkspace);
 
   useEffect(() => {

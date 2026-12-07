@@ -1,16 +1,7 @@
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
-  accounts,
-  businessUnits,
-  invoiceUnitSlices,
-  products,
-  purchaseOrderLines,
-  purchaseOrders,
-  supplierBills,
-  supplierPayments,
-  suppliers,
-  withTenantTx,
-  type TallymaticDb,
+  accounts, businessUnits, invoiceUnitSlices, products, purchaseOrderLines,
+  purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
@@ -34,9 +25,9 @@ export async function getPurchasesOverview(
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
-      const poBase = tx.select().from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId)).orderBy(desc(purchaseOrders.orderDate), desc(purchaseOrders.createdAt));
-      const billBase = tx.select().from(supplierBills).where(eq(supplierBills.organizationId, organizationId)).orderBy(desc(supplierBills.billDate), desc(supplierBills.createdAt));
-      const payBase = tx.select().from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId)).orderBy(desc(supplierPayments.paymentDate), desc(supplierPayments.createdAt));
+      const poBase = tx.select().from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId)).orderBy(desc(purchaseOrders.orderDate), desc(purchaseOrders.createdAt), desc(purchaseOrders.id));
+      const billBase = tx.select().from(supplierBills).where(eq(supplierBills.organizationId, organizationId)).orderBy(desc(supplierBills.billDate), desc(supplierBills.createdAt), desc(supplierBills.id));
+      const payBase = tx.select().from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId)).orderBy(desc(supplierPayments.paymentDate), desc(supplierPayments.createdAt), desc(supplierPayments.id));
 
       const [supRows, poRows, billRows, payRows, prodRows, unitRows, acctRows, payableBySup, [billSummary], [poSummary], [paySummary]] =
         await Promise.all([
@@ -64,8 +55,19 @@ export async function getPurchasesOverview(
           : Promise.resolve([]),
       ]);
 
+      const poProdIds = slim ? [...new Set(poLineRows.map((l) => l.productId))] : [];
+      const slimPoProds =
+        poProdIds.length > 0
+          ? await tx
+              .select({ id: products.id, name: products.name })
+              .from(products)
+              .where(and(eq(products.organizationId, organizationId), inArray(products.id, poProdIds)))
+          : [];
+
     const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
-    const prodNameById = new Map(prodRows.map((p) => [p.id, p.name]));
+    const prodNameById = new Map(
+      (slim ? slimPoProds : prodRows).map((p) => [p.id, p.name])
+    );
     const unitMap = new Map(unitRows.map((u) => [u.id, u]));
 
     const linesByPo = new Map<string, Array<typeof purchaseOrderLines.$inferSelect>>();

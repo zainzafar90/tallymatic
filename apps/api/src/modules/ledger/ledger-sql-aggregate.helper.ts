@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { ProfitAndLossReport, TrialBalanceReport, TrialBalanceRow } from '@tallymatic/accounting-core';
 import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory, type MinorUnits } from '@tallymatic/shared';
+import { queryHybridAccountTotalsTx } from './ledger-month-snapshots.helper.js';
 
 export interface SqlTbAccountMeta {
   id: string;
@@ -11,65 +12,23 @@ export interface SqlTbAccountMeta {
   isBankOrCash: boolean;
 }
 
-export async function queryAccrualTrialBalanceSqlTx(
-  tx: TallymaticTx,
-  params: {
-    organizationId: string;
-    acctRows: SqlTbAccountMeta[];
-    fromDate?: string;
-    toDate?: string;
-    businessUnitId?: string;
-    projectId?: string;
-    excludeBankAccounts?: boolean;
-  }
-): Promise<TrialBalanceReport> {
-  const filters = [
-    eq(journalLines.organizationId, params.organizationId),
-    eq(journalEntries.organizationId, params.organizationId),
-    inArray(journalEntries.status, ['posted', 'reversed']),
-  ];
-
-  if (params.fromDate) {
-    filters.push(gte(journalEntries.entryDate, params.fromDate));
-  }
-
-  if (params.toDate) {
-    filters.push(lte(journalEntries.entryDate, params.toDate));
-  }
-
-  if (params.businessUnitId) {
-    filters.push(eq(journalLines.businessUnitId, params.businessUnitId));
-  }
-
-  if (params.projectId) {
-    filters.push(eq(journalLines.projectId, params.projectId));
-  }
-
-  const aggRows = await tx
-    .select({
-      accountId: journalLines.accountId,
-      dr: sql<string>`COALESCE(SUM(${journalLines.debitBaseMinor}), 0)::text`,
-      cr: sql<string>`COALESCE(SUM(${journalLines.creditBaseMinor}), 0)::text`,
-    })
-    .from(journalLines)
-    .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-    .where(and(...filters))
-    .groupBy(journalLines.accountId);
-
-  const acctById = new Map(params.acctRows.map((a) => [a.id, a]));
+export function buildTrialBalanceFromTotals(
+  acctRows: SqlTbAccountMeta[],
+  totalsByAcctId: ReadonlyMap<string, { dr: bigint; cr: bigint }>,
+  excludeBankAccounts = false
+): TrialBalanceReport {
   const totalsByCode = new Map<string, { dr: MinorUnits; cr: MinorUnits; name: string; category: AccountCategory }>();
 
-  for (const row of aggRows) {
-    const acct = acctById.get(row.accountId);
-
-    if (!acct || (params.excludeBankAccounts && acct.isBankOrCash)) {
+  for (const acct of acctRows) {
+    if (excludeBankAccounts && acct.isBankOrCash) {
       continue;
     }
 
-    const dr = BigInt(row.dr);
-    const cr = BigInt(row.cr);
+    const t = totalsByAcctId.get(acct.id);
 
-    totalsByCode.set(acct.code, { dr, cr, name: acct.name, category: acct.category as AccountCategory });
+    if (t) {
+      totalsByCode.set(acct.code, { dr: t.dr, cr: t.cr, name: acct.name, category: acct.category as AccountCategory });
+    }
   }
 
   let totalGrossDebitMinor = 0n;
@@ -107,6 +66,36 @@ export async function queryAccrualTrialBalanceSqlTx(
     totalClosingCreditMinor,
     isBalanced: totalGrossDebitMinor === totalGrossCreditMinor && totalClosingDebitMinor === totalClosingCreditMinor,
   };
+}
+
+export async function queryAccrualTrialBalanceSqlTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    acctRows: SqlTbAccountMeta[];
+    fromDate?: string;
+    toDate?: string;
+    businessUnitId?: string;
+    projectId?: string;
+    excludeBankAccounts?: boolean;
+    staleMonthsOut?: Set<string>;
+  }
+): Promise<TrialBalanceReport> {
+  const hybrid = await queryHybridAccountTotalsTx(tx, {
+    organizationId: params.organizationId,
+    fromDate: params.fromDate,
+    toDate: params.toDate,
+    businessUnitId: params.businessUnitId,
+    projectId: params.projectId,
+  });
+
+  if (params.staleMonthsOut) {
+    for (const ym of hybrid.staleMonths) {
+      params.staleMonthsOut.add(ym);
+    }
+  }
+
+  return buildTrialBalanceFromTotals(params.acctRows, hybrid.totalsByAcctId, Boolean(params.excludeBankAccounts));
 }
 
 export function deriveProfitAndLossFromTb(tb: TrialBalanceReport, businessUnitId?: string): ProfitAndLossReport {

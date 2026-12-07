@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const MAX_ENTRIES = 256;
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024;
 const MAX_SINGLE_BYTES = 2 * 1024 * 1024;
@@ -77,6 +79,10 @@ export async function getOrRenderCachedPdf(key: string, render: () => Promise<Bu
   return promise;
 }
 
-export function pdfCacheKey(...parts: Array<string | number | boolean | null | undefined>): string {
-  return parts.map((p) => (p === null || p === undefined ? '' : String(p))).join(':');
+export function hashPdfCacheKey(scope: string, orgId: string, payload: unknown): string {
+  const digest = createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('base64url');
+
+  return `${scope}:${orgId}:${digest}`;
 }

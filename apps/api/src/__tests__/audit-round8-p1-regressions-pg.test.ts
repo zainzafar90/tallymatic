@@ -98,17 +98,39 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit Round 8 — No-Key-Update Part
       expect(swapRes.status, await swapRes.clone().text()).toBe(201);
     }
 
-    /* 3. Concurrent void bill vs landed cost */
-    const mfgOv = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ id: string }> };
-    const layerId = mfgOv.eligibleCostLayers[0]?.id ?? '';
+    /* 3. Concurrent void bill vs landed cost (both different-bill & same-bill serialization) */
+    const mfgBefore = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ id: string }> };
+    const existingIds = new Set(mfgBefore.eligibleCostLayers.map((l) => l.id));
+    const vi1LayerId = mfgBefore.eligibleCostLayers[0]?.id ?? '';
     const viVoid = ((await (await send(app, 'POST', '/api/purchases/bills', {
       supplierId: sup, billDate: today, lines: [{ productId: prod, qty: 2, unitCostMajor: '500', taxRatePct: 0 }],
     }, `viv-${sfx}`)).json()) as { bill: { id: string } }).bill.id;
+    const mfgAfter = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ id: string }> };
+    const viVoidLayerId = mfgAfter.eligibleCostLayers.find((l) => !existingIds.has(l.id))?.id ?? '';
+
+    /* Same-bill race: exactly one wins, other cleanly rejects 4xx (zero 5xx/deadlock) */
+    const [sameVoid, sameLnd] = await Promise.all([
+      send(app, 'POST', `/api/purchases/bills/${viVoid}/void`, { voidDate: today, reason: 'Void same-bill race' }, `vv-same-${sfx}`),
+      send(app, 'POST', '/api/manufacturing/landed-costs', {
+        date: today, reference: `LND-S-${sfx.slice(-4)}`, supplierId: sup, allocationMethod: 'by_value',
+        totalChargesMajor: 200, targetCostLayerIds: [viVoidLayerId],
+      }, `vl-same-${sfx}`),
+    ]);
+    const validRace =
+      (sameVoid.status === 200 && sameLnd.status >= 400 && sameLnd.status < 500) ||
+      (sameLnd.status === 201 && sameVoid.status >= 400 && sameVoid.status < 500);
+
+    expect(validRace, `sameVoid=${sameVoid.status} sameLnd=${sameLnd.status}`).toBe(true);
+
+    /* Different-bill concurrency: void viVoid2 while landing cost on vi1 -> both succeed */
+    const viVoid2 = ((await (await send(app, 'POST', '/api/purchases/bills', {
+      supplierId: sup, billDate: today, lines: [{ productId: prod, qty: 2, unitCostMajor: '500', taxRatePct: 0 }],
+    }, `viv2-${sfx}`)).json()) as { bill: { id: string } }).bill.id;
     const [voidRes, lndRes] = await Promise.all([
-      send(app, 'POST', `/api/purchases/bills/${viVoid}/void`, { voidDate: today, reason: 'Void concurrent' }, `vv-${sfx}`),
+      send(app, 'POST', `/api/purchases/bills/${viVoid2}/void`, { voidDate: today, reason: 'Void concurrent' }, `vv-${sfx}`),
       send(app, 'POST', '/api/manufacturing/landed-costs', {
         date: today, reference: `LND-${sfx.slice(-4)}`, supplierId: sup, allocationMethod: 'by_value',
-        totalChargesMajor: 200, targetCostLayerIds: [layerId],
+        totalChargesMajor: 200, targetCostLayerIds: [vi1LayerId],
       }, `vl-${sfx}`),
     ]);
 

@@ -2,8 +2,8 @@ import { deflateSync } from 'node:zlib';
 import type { ReportExecutionResult } from '../reports/report-types.js';
 import { safeText } from './pdf-core.helper.js';
 
-const CHAR_NARROW = new Set(['i', 'l', 'I', '!', '.', ',', ':', ';', '|', "'", ' ']);
-const CHAR_WIDE = new Set(['m', 'w', 'M', 'W', '@', '%']);
+const CHAR_NARROW = new Set(['i', 'l', 'I', '!', '.', ',', ':', ';', '|', "'", ' ', 'f', 'j', 'r', 't']);
+const CHAR_WIDE = new Set(['m', 'w', 'M', 'W', '@', '%', 'O', 'Q', 'G', 'D', 'H', 'N', 'U']);
 
 function escapePdf(raw: string): string {
   return !raw.includes('\\') && !raw.includes('(') && !raw.includes(')')
@@ -13,14 +13,14 @@ function escapePdf(raw: string): string {
 
 function charUnits(ch: string): number {
   if (CHAR_NARROW.has(ch)) {
-    return 0.28;
+    return 0.3;
   }
 
   if (CHAR_WIDE.has(ch)) {
-    return 0.84;
+    return 0.96;
   }
 
-  return ch >= 'A' && ch <= 'Z' ? 0.67 : 0.54;
+  return ch >= 'A' && ch <= 'Z' ? 0.72 : 0.56;
 }
 
 function approxWidth(text: string, size: number): number {
@@ -40,9 +40,23 @@ function fitText(raw: string, maxPts: number, size: number): string {
     return clean;
   }
 
-  const maxChars = Math.max(2, Math.floor(maxPts / (size * 0.54)) - 1);
+  const suffixPts = approxWidth('..', size);
+  const budget = Math.max(0, maxPts - suffixPts);
+  let used = 0;
+  let end = 0;
 
-  return clean.length > maxChars ? `${clean.slice(0, maxChars)}..` : clean;
+  while (end < clean.length) {
+    const step = charUnits(clean[end] ?? '') * size;
+
+    if (used + step > budget) {
+      break;
+    }
+
+    used += step;
+    end += 1;
+  }
+
+  return end > 0 ? `${clean.slice(0, end)}..` : '..';
 }
 
 function assemblePdf14(pageW: number, pageH: number, pageStreams: Buffer[]): Buffer {
@@ -153,21 +167,12 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
     return assemblePdf14(pageW, pageH, pageStreams);
   }
 
-  let inText = false;
-  const closeText = () => {
-    if (inText) {
-      parts.push('ET\n');
-      inText = false;
-    }
-  };
-
   for (let rIdx = 0; rIdx < report.rows.length; rIdx += 1) {
     if (rIdx > 0 && rIdx % 1000 === 0) {
       await new Promise<void>((r) => setImmediate(r));
     }
 
     if (y < 42) {
-      closeText();
       finishPage();
       pageNo += 1;
       parts = [];
@@ -175,15 +180,10 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
     }
 
     if (rIdx % 2 === 1) {
-      closeText();
       parts.push(`0.980 0.980 0.980 rg ${margin} ${(y - 16).toFixed(1)} ${contentW.toFixed(1)} 16 re f\n`);
     }
 
-    if (!inText) {
-      parts.push('0.094 0.094 0.106 rg BT /F1 7.5 Tf\n');
-      inText = true;
-    }
-
+    parts.push('0.094 0.094 0.106 rg\n');
     const row = report.rows[rIdx];
     const ty = (y - 11).toFixed(1);
 
@@ -196,15 +196,15 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
 
       const raw = row[col.key];
       const text = fitText(raw === null || raw === undefined ? '-' : String(raw), colW - 8, fs);
-      const x = col.type === 'number' ? margin + (i + 1) * colW - 4 - approxWidth(text, fs) : margin + i * colW + 4;
+      const cellX = margin + i * colW + 2;
+      const x = col.type === 'number' ? Math.max(cellX + 2, margin + (i + 1) * colW - 4 - approxWidth(text, fs)) : cellX + 2;
 
-      parts.push(`1 0 0 1 ${x.toFixed(1)} ${ty} Tm (${escapePdf(text)}) Tj\n`);
+      parts.push(`q ${cellX.toFixed(1)} ${(y - 16).toFixed(1)} ${(colW - 4).toFixed(1)} 16 re W n BT /F1 7.5 Tf 1 0 0 1 ${x.toFixed(1)} ${ty} Tm (${escapePdf(text)}) Tj ET Q\n`);
     }
 
     y -= 16;
   }
 
-  closeText();
   finishPage();
 
   return assemblePdf14(pageW, pageH, pageStreams);

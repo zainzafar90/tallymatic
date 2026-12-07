@@ -4,13 +4,15 @@ import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
+import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Heading } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { CombinedSaleDrawer } from './combined-sale-drawer';
 import { InvoiceSliceCard } from './invoice-slice-card';
-import { useKhataMutations } from './khata.queries';
+import { useKhataMutations, useKhataOverview } from './khata.queries';
 import type { KhataOverviewResponse } from './khata.types';
 import { KhataSummaryStrip } from './khata-summary-strip';
 import { LiveKhataSharePanel } from './live-khata-share-panel';
@@ -28,12 +30,22 @@ export interface KhataPageProps {
   onConsumeAction?: () => void;
 }
 
+const PAGE_SIZE = 50;
+
 export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: KhataPageProps) {
   const { t } = useLocale();
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
-  const [selectedId, setSelectedId] = useUrlParam('party', data.customers[0]?.id ?? '');
+  const [page, setPage] = useState(0);
+  const debouncedSearch = useDebouncedValue(searchQuery, 180);
+  const pageQuery = useKhataOverview(true, { limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true });
+  const viewData = pageQuery.data ?? data;
+  const [selectedId, setSelectedId] = useUrlParam('party', viewData.customers[0]?.id ?? '');
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
+
+  useEffect(() => {
+    setPage(0);
+  }, [debouncedSearch]);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -50,17 +62,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     onErrorMessage: (msg) => toast.error(msg),
   });
 
-  const filteredCustomers = useMemo(
-    () =>
-      data.customers.filter(
-        (cust) =>
-          cust.businessName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          cust.accountNumber.toLowerCase().includes(searchQuery.toLowerCase())
-      ),
-    [data.customers, searchQuery]
-  );
-
-  const activeCustomer = data.customers.find((cust) => cust.id === selectedId) ?? data.customers[0];
+  const activeCustomer = viewData.customers.find((cust) => cust.id === selectedId) ?? viewData.customers[0];
   const openInvoices = useMemo(
     () => (activeCustomer?.invoices ?? []).filter((inv) => inv.balanceDue > 0),
     [activeCustomer]
@@ -77,48 +79,38 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
       <div className={cn(isMobileDetailOpen && 'max-lg:hidden')}>
         <Heading>{t.navKhata}</Heading>
         <div className="mt-5">
-          <KhataSummaryStrip summary={data.summary} />
+          <KhataSummaryStrip summary={viewData.summary} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className={cn('lg:col-span-4', isMobileDetailOpen && 'max-lg:hidden')}>
+        <div className={cn('space-y-3 lg:col-span-4', isMobileDetailOpen && 'max-lg:hidden')}>
           <PartyList
-            customers={filteredCustomers}
+            customers={viewData.customers}
             selectedId={activeCustomer?.id ?? ''}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onSelectCustomer={handleSelectCustomer}
           />
+          <PaginationBar page={page} pageSize={PAGE_SIZE} total={viewData.totalCustomers ?? viewData.customers.length} onPageChange={setPage} />
         </div>
 
         {activeCustomer && (
-          <section
-            className={cn(
-              'space-y-4 pb-16 lg:col-span-8 lg:pb-0',
-              !isMobileDetailOpen && 'max-lg:hidden'
-            )}
-          >
+          <section className={cn('space-y-4 pb-16 lg:col-span-8 lg:pb-0', !isMobileDetailOpen && 'max-lg:hidden')}>
             <PartyHeader
               customer={activeCustomer}
-              whatsAppUrl={buildWhatsAppReminderUrl(activeCustomer, data.org.name)}
+              whatsAppUrl={buildWhatsAppReminderUrl(activeCustomer, viewData.org.name)}
               onBackMobile={() => setIsMobileDetailOpen(false)}
               onOpenDrawer={(kind) => setDrawer(kind)}
             />
-
             <div className="space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 {t.combinedBillsTitle}
               </h3>
               {activeCustomer.invoices.map((invoice) => (
-                <InvoiceSliceCard
-                  key={invoice.id}
-                  invoice={invoice}
-                  businessUnits={data.businessUnits}
-                />
+                <InvoiceSliceCard key={invoice.id} invoice={invoice} businessUnits={viewData.businessUnits} />
               ))}
             </div>
-
             <ReceiptsClaimsFeed receipts={activeCustomer.receipts} claims={activeCustomer.claims} />
 
             {/* Mobile Easy Khata pinned 2-button thumb bar above bottom tabs */}
@@ -167,9 +159,8 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
             <CombinedSaleDrawer
               key={`sale-${activeCustomer.id}`}
               customerId={activeCustomer.id}
-              today={data.today}
-              products={data.products}
-              businessUnits={data.businessUnits}
+              today={viewData.today}
+              businessUnits={viewData.businessUnits}
               isSubmitting={saleMutation.isPending}
               onCancel={() => setDrawer('none')}
               onSubmit={(payload) => saleMutation.mutate(payload)}

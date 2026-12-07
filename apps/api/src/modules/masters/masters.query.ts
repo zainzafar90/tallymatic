@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -115,18 +115,19 @@ export async function getMastersOverview(
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const q = (opts?.q ?? '').trim();
-  const like = `%${q}%`;
 
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const custWhere = q ? and(eq(customers.organizationId, organizationId), or(ilike(customers.businessName, like), ilike(customers.accountNumber, like))) : eq(customers.organizationId, organizationId);
-      const supWhere = q ? and(eq(suppliers.organizationId, organizationId), or(ilike(suppliers.businessName, like), ilike(suppliers.accountNumber, like))) : eq(suppliers.organizationId, organizationId);
-      const prodWhere = q ? and(eq(products.organizationId, organizationId), or(ilike(products.code, like), ilike(products.name, like))) : eq(products.organizationId, organizationId);
-      const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName));
-      const supQ = tx.select().from(suppliers).where(supWhere).orderBy(asc(suppliers.businessName));
-      const prodQ = tx.select().from(products).where(prodWhere).orderBy(asc(products.name));
+      const qLower = q.toLowerCase();
+      const searchLike = `%${qLower}%`;
+      const custWhere = q ? and(eq(customers.organizationId, organizationId), sql`search_text LIKE ${searchLike}`) : eq(customers.organizationId, organizationId);
+      const supWhere = q ? and(eq(suppliers.organizationId, organizationId), sql`search_text LIKE ${searchLike}`) : eq(suppliers.organizationId, organizationId);
+      const prodWhere = q ? and(eq(products.organizationId, organizationId), sql`search_text LIKE ${searchLike}`) : eq(products.organizationId, organizationId);
+      const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName), asc(customers.id));
+      const supQ = tx.select().from(suppliers).where(supWhere).orderBy(asc(suppliers.businessName), asc(suppliers.id));
+      const prodQ = tx.select().from(products).where(prodWhere).orderBy(asc(products.name), asc(products.id));
 
       const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, hideCost, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
         limit !== undefined ? custQ.limit(limit).offset(offset) : custQ,

@@ -4,6 +4,7 @@ import {
   batchCreateInvoicesSchema, createCombinedInvoiceSchema, createSalesCreditSchema,
   createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema,
 } from '@tallymatic/shared';
+import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
@@ -111,12 +112,9 @@ export function createSalesRoutes(db: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/sales/invoices', tags: ['Sales & Tranches'], responses: { 200: { description: 'Sales invoices and credit notes register' } } }),
     async (c) => {
-      const q = c.req.query();
-      const lim = q.limit ? Number(q.limit) : undefined;
-      const off = q.offset ? Number(q.offset) : undefined;
-      const opts = lim !== undefined || q.slim === '1' || q.q ? { limit: Number.isFinite(lim) ? lim : undefined, offset: Number.isFinite(off) ? off : 0, q: q.q, slim: q.slim === '1' } : undefined;
+      const page = parseListPageQuery(c.req.query());
 
-      return c.json(await listSalesInvoicesRegister(db, c.get('organizationId'), opts));
+      return c.json(await listSalesInvoicesRegister(db, c.get('organizationId'), page.isActive ? page : undefined));
     }
   );
 

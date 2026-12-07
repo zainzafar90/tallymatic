@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { Combobox } from '../../components/ui/combobox';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { BusinessUnitSummary, ProductLotOption, ProductOption } from './khata.types';
+import type { SearchProductHit } from '../masters/masters-search.api';
+import type { BusinessUnitSummary } from './khata.types';
 
 export interface SaleDraftLine {
   key: string;
@@ -15,85 +17,92 @@ export interface SaleDraftLine {
 
 export interface SaleLineRowProps {
   line: SaleDraftLine;
-  products: ProductOption[];
+  today: string;
+  selectedProduct?: SearchProductHit;
   businessUnits: BusinessUnitSummary[];
-  onProductChange: (lineKey: string, productId: string) => void;
+  onProductChange: (lineKey: string, productId: string, hit?: SearchProductHit) => void;
   onUpdateLine: (lineKey: string, patch: Partial<SaleDraftLine>) => void;
 }
 
-function formatLotHint(lot: ProductLotOption): string {
-  if (!lot.supplierWarrantyUntil) {
+type SearchLot = SearchProductHit['lots'][number];
+
+function daysUntil(targetIso: string | null, todayIso: string): number | null {
+  if (!targetIso) {
+    return null;
+  }
+
+  return Math.round((Date.parse(`${targetIso}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000);
+}
+
+function formatLotHint(lot: SearchLot, today: string): string {
+  const days = daysUntil(lot.supplierWarrantyUntil, today);
+
+  if (days === null) {
     return `${lot.qtyRemaining}u · No warranty`;
   }
 
-  if (lot.severity === 'expired') {
+  if (days < 0) {
     return `${lot.qtyRemaining}u · EXPIRED`;
   }
 
-  return `${lot.qtyRemaining}u · ${lot.daysRemaining}d left`;
+  return `${lot.qtyRemaining}u · ${days}d left`;
 }
 
-function buildLotWarning(lot: ProductLotOption | undefined): string | null {
+function buildLotWarning(lot: SearchLot | undefined, today: string): string | null {
   if (!lot) {
     return null;
   }
 
-  if (lot.severity === 'expired') {
+  const days = daysUntil(lot.supplierWarrantyUntil, today);
+
+  if (days !== null && days < 0) {
     return `Lot ${lot.lotCode} sat past its supplier shelf-warranty (${lot.supplierWarrantyUntil}). Line will stamp as NO-CLAIM clearance.`;
   }
 
-  if (lot.severity === 'critical_7d') {
-    return `Lot ${lot.lotCode} has only ${lot.daysRemaining}d supplier shelf-warranty left (${lot.supplierWarrantyUntil}). Customer claim window will auto-cap.`;
+  if (days !== null && days <= 7) {
+    return `Lot ${lot.lotCode} has only ${days}d supplier shelf-warranty left (${lot.supplierWarrantyUntil}). Customer claim window will auto-cap.`;
   }
 
   return null;
 }
 
+const mapProductOption = (item: SearchProductHit): ComboboxOption => ({
+  value: item.id,
+  label: item.name,
+  description: `${item.stockOnHand}u`,
+  keywords: `${item.code} ${item.name}`,
+});
+
 export function SaleLineRow({
-  line,
-  products,
-  businessUnits,
-  onProductChange,
-  onUpdateLine,
+  line, today, selectedProduct, businessUnits, onProductChange, onUpdateLine,
 }: SaleLineRowProps) {
-  /* Local text drafts let operators backspace to empty before typing a new number */
+  /* Local text drafts let operators backspace to empty before typing */
   const [qtyDraft, setQtyDraft] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState<string | null>(null);
 
-  const product = products.find((item) => item.id === line.productId);
-  const lot = product?.lots.find((item) => item.id === line.lotId);
-  const unit = businessUnits.find((item) => item.id === product?.businessUnitId);
-  const warning = buildLotWarning(lot);
-
-  const productOptions = products.map((item) => ({
-    value: item.id,
-    label: item.name,
-    description: `${item.stockOnHand}u`,
-    keywords: `${item.code} ${item.name}`,
-  }));
-
-  const lotOptions = (product?.lots ?? []).map((item) => ({
-    value: item.id,
-    label: item.lotCode,
-    description: formatLotHint(item),
+  const lot = selectedProduct?.lots.find((item) => item.id === line.lotId);
+  const unit = businessUnits.find((item) => item.id === selectedProduct?.defaultBusinessUnitId);
+  const warning = buildLotWarning(lot, today);
+  const lotOptions = (selectedProduct?.lots ?? []).map((item) => ({
+    value: item.id, label: item.lotCode, description: formatLotHint(item, today),
   }));
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/[4%]">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
         <div className="sm:col-span-4">
-          <Combobox
+          <AsyncEntityCombobox<SearchProductHit>
             label={`Product (${unit?.name ?? 'Division'})`}
+            entityType="products"
             value={line.productId}
-            placeholder="Search product..."
-            options={productOptions}
-            onChange={(val) => {
+            placeholder="Type to search product..."
+            mapOption={mapProductOption}
+            onSelect={(val, hit) => {
               setRateDraft(null);
-              onProductChange(line.key, val);
+              onProductChange(line.key, val, hit);
             }}
           />
         </div>
-
         <div className="sm:col-span-4">
           <Select
             searchable
@@ -104,19 +113,13 @@ export function SaleLineRow({
             onChange={(val) => onUpdateLine(line.key, { lotId: val })}
           />
         </div>
-
         <div className="grid grid-cols-2 gap-2 sm:col-span-4">
           <Input
-            label="Qty"
-            type="number"
-            min="1"
-            isMono
-            value={qtyDraft ?? String(line.qty)}
+            label="Qty" type="number" min="1" isMono value={qtyDraft ?? String(line.qty)}
             onChange={(e) => {
               const raw = e.target.value;
 
               setQtyDraft(raw);
-
               const parsed = Number(raw);
 
               if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 1) {
@@ -132,16 +135,11 @@ export function SaleLineRow({
             }}
           />
           <Input
-            label="Rate"
-            type="number"
-            min="0"
-            isMono
-            value={rateDraft ?? String(line.unitPriceMajor)}
+            label="Rate" type="number" min="0" isMono value={rateDraft ?? String(line.unitPriceMajor)}
             onChange={(e) => {
               const raw = e.target.value;
 
               setRateDraft(raw);
-
               const parsed = Number(raw);
 
               if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 0) {

@@ -11,7 +11,8 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 export async function runFinancialStatementsEngine(
   tx: TallymaticTx,
   req: ReportRunRequest,
-  canViewBanks = true
+  canViewBanks = true,
+  staleMonthsOut?: Set<string>
 ): Promise<ReportExecutionResult> {
   const acctRows = await tx
     .select({ id: accounts.id, code: accounts.code, name: accounts.name, category: accounts.category, isBankOrCash: accounts.isBankOrCash })
@@ -34,6 +35,7 @@ export async function runFinancialStatementsEngine(
       businessUnitId: req.businessUnitId,
       projectId: req.projectId,
       excludeBankAccounts: !canViewBanks,
+      staleMonthsOut,
     });
     pnl = deriveProfitAndLossFromTb(tb, req.businessUnitId);
   } else {

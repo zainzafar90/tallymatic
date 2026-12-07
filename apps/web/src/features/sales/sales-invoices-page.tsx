@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, FilePlus2, Layers, Receipt, Search } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
+import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -25,11 +27,12 @@ export interface SalesInvoicesPageProps {
   onNavigate: NavigateFn;
 }
 
+const PAGE_SIZE = 50;
+
 export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
   const { t } = useLocale();
-  const regQuery = useSalesRegister();
-  const smartQuery = useSmartSettings();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [typeFilter, setTypeFilter] = useState<'all' | 'SI' | 'SC'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
   const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind } | null>(null);
@@ -38,49 +41,47 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
   const [batchOpen, setBatchOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const regQuery = useSalesRegister({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true });
+  const batchRegQuery = useSalesRegister(undefined, batchOpen);
+  const smartQuery = useSmartSettings();
+
+  useEffect(() => {
+    setPage(0);
+  }, [debouncedSearch]);
+
   const defaultTpl = (smartQuery.data?.preferences.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
   const rows = regQuery.data?.invoices ?? [];
+  const totalInvoices = regQuery.data?.totalInvoices ?? rows.length;
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      rows.filter((inv) => {
+        if (typeFilter !== 'all' && inv.docType !== typeFilter) {
+          return false;
+        }
 
-    return rows.filter((inv) => {
-      if (typeFilter !== 'all' && inv.docType !== typeFilter) {
-        return false;
-      }
+        if (statusFilter === 'open' && (inv.balanceDue <= 0 || inv.status === 'voided')) {
+          return false;
+        }
 
-      if (statusFilter === 'open' && (inv.balanceDue <= 0 || inv.status === 'voided')) {
-        return false;
-      }
-
-      if (statusFilter === 'paid' && (inv.balanceDue > 0 || inv.status === 'voided')) {
-        return false;
-      }
-
-      if (!q) {
-        return true;
-      }
-
-      return inv.invoiceNumber.toLowerCase().includes(q) || inv.customerName.toLowerCase().includes(q);
-    });
-  }, [rows, search, typeFilter, statusFilter]);
+        return !(statusFilter === 'paid' && (inv.balanceDue > 0 || inv.status === 'voided'));
+      }),
+    [rows, typeFilter, statusFilter]
+  );
 
   if (regQuery.isError && !regQuery.data) {
-    return (
-      <QueryErrorState title="Failed to load sales invoices" error={regQuery.error} onRetry={() => void regQuery.refetch()} />
-    );
+    return <QueryErrorState title="Failed to load sales invoices" error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
   }
 
   if (regQuery.isPending && !regQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">Loading sales invoices...</div>;
   }
 
-  const totalOpen = filtered.reduce((acc, r) => {
-    const isPostedOpen = r.status === 'approved' || r.status === 'partially_paid';
-
-    return acc + (r.docType === 'SI' && isPostedOpen ? r.balanceDue : 0);
-  }, 0);
-
+  const totalOpen = filtered.reduce(
+    (acc, r) => acc + (r.docType === 'SI' && (r.status === 'approved' || r.status === 'partially_paid') ? r.balanceDue : 0),
+    0
+  );
   const customerOpenForOffset = offsetTarget
     ? rows.filter((r) => r.docType === 'SI' && r.customerId === offsetTarget.customerId && r.status !== 'voided' && r.balanceDue > 0)
     : [];
@@ -89,7 +90,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
     <div className="space-y-5">
       <SectionHeader
         title="Sales Invoices & Credit Notes"
-        subtitle={`${filtered.length} document(s) · Unpaid Balance: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
+        subtitle={`${totalInvoices.toLocaleString()} document(s) · Page Unpaid: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => setBatchOpen(true)}>
@@ -207,9 +208,11 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
         </table>
       </div>
 
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={totalInvoices} onPageChange={setPage} />
+
       <InvoicePrintModal invoiceId={printState?.id ?? null} initialTemplate={printState?.template ?? defaultTpl} onClose={() => setPrintState(null)} />
       <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => setCreditInvoiceId(null)} onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })} />
-      {regQuery.data && <BatchInvoiceDrawer isOpen={batchOpen} data={regQuery.data} onClose={() => setBatchOpen(false)} />}
+      {batchOpen && batchRegQuery.data && <BatchInvoiceDrawer isOpen data={batchRegQuery.data} onClose={() => setBatchOpen(false)} />}
       <CreditOffsetDrawer key={offsetTarget?.creditId ?? 'co-drawer'} target={offsetTarget} openInvoices={customerOpenForOffset} currencyPrefix={t.currencyPrefix} onClose={() => setOffsetTarget(null)} />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void-si'} target={voidTarget} onClose={() => setVoidTarget(null)} />
     </div>

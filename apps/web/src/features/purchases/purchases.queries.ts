@@ -4,12 +4,15 @@ import {
   fetchPurchasesOverview,
   postSupplierBill,
   postSupplierPayment,
+  type PurchasesOverviewParams,
 } from './purchases.api';
 
-export function usePurchasesOverview() {
+export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.purchases,
-    queryFn: fetchPurchasesOverview,
+    queryKey: params ? [...queryKeys.purchases, params.limit ?? 0, params.offset ?? 0, params.slim ? 1 : 0] : queryKeys.purchases,
+    queryFn: () => fetchPurchasesOverview(params),
+    enabled,
+    placeholderData: (prev) => prev,
   });
 }
 

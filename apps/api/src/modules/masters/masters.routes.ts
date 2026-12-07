@@ -4,6 +4,7 @@ import {
   createBusinessUnitSchema, createCustomerSchema, createProductSchema, createSupplierSchema,
   updateBusinessUnitSchema, updateCustomerSchema, updateProductSchema, updateSupplierSchema,
 } from '@tallymatic/shared';
+import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createBusinessUnit, updateBusinessUnit } from './business-unit-masters.service.js';
 import { createCustomer, updateCustomer } from './customer-masters.service.js';
@@ -22,13 +23,10 @@ export function createMastersRoutes(db: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/masters', tags: ['Masters'], responses: { 200: { description: 'Customers, suppliers, products, business units, banks, and UOMs' } } }),
     async (c) => {
-      const q = c.req.query();
-      const lim = q.limit ? Number(q.limit) : undefined;
-      const off = q.offset ? Number(q.offset) : undefined;
-      const opts = lim !== undefined || q.q ? { limit: Number.isFinite(lim) ? lim : undefined, offset: Number.isFinite(off) ? off : 0, q: q.q } : undefined;
+      const page = parseListPageQuery(c.req.query());
 
       return c.json(
-        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }, opts)
+        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }, page.isActive ? page : undefined)
       );
     }
   );

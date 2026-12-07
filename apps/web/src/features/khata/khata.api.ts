@@ -60,8 +60,39 @@ function buildIdempotencyHeaders(key: string | undefined): Record<string, string
   return { 'Idempotency-Key': key };
 }
 
-export function fetchKhataOverview(): Promise<KhataOverviewResponse> {
-  return requestJson<KhataOverviewResponse>('/api/khata/overview');
+export interface KhataOverviewParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  slim?: boolean;
+}
+
+export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataOverviewResponse> {
+  if (!params) {
+    return requestJson<KhataOverviewResponse>('/api/khata/overview');
+  }
+
+  const qs = new URLSearchParams();
+
+  if (params.limit !== undefined) {
+    qs.set('limit', String(params.limit));
+  }
+
+  if (params.offset !== undefined && params.offset > 0) {
+    qs.set('offset', String(params.offset));
+  }
+
+  if (params.q && params.q.trim()) {
+    qs.set('q', params.q.trim());
+  }
+
+  if (params.slim) {
+    qs.set('slim', '1');
+  }
+
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  return requestJson<KhataOverviewResponse>(`/api/khata/overview${suffix}`);
 }
 
 export function postCombinedInvoice(

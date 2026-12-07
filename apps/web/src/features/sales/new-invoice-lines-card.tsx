@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
-import { Combobox } from '../../components/ui/combobox';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Select } from '../../components/ui/select';
+import type { SearchProductHit } from '../masters/masters-search.api';
 import type { InvoicePreviewResponse } from './sales-preview.api';
-import type { SalesRegisterProduct } from './sales-register.api';
 
 export interface InvoiceDraftLine {
   key: string;
@@ -20,41 +21,32 @@ export interface InvoiceDraftLine {
 
 export interface NewInvoiceLinesCardProps {
   lines: InvoiceDraftLine[];
-  products: SalesRegisterProduct[];
+  selectedProducts: ReadonlyMap<string, SearchProductHit>;
+  fallbackProductOptions?: ReadonlyMap<string, ComboboxOption>;
   businessUnits: Array<{ id: string; code: string; name: string }>;
   currencyPrefix: string;
   estimatedTotal: number;
   preview?: InvoicePreviewResponse;
   warnOnOversale: boolean;
   onAddLine: () => void;
+  onSelectProduct: (idx: number, productId: string, hit?: SearchProductHit) => void;
   onUpdateLine: (idx: number, patch: Partial<InvoiceDraftLine>) => void;
   onRemoveLine: (idx: number) => void;
 }
 
+const mapProductOption = (p: SearchProductHit): ComboboxOption => ({
+  value: p.id,
+  label: `${p.code} · ${p.name}`,
+  description: `Q: ${p.stockOnHand}`,
+  keywords: `${p.code} ${p.name}`,
+});
+
 export function NewInvoiceLinesCard({
-  lines,
-  products,
-  businessUnits,
-  currencyPrefix,
-  estimatedTotal,
-  preview,
-  warnOnOversale,
-  onAddLine,
-  onUpdateLine,
-  onRemoveLine,
+  lines, selectedProducts, fallbackProductOptions, businessUnits,
+  currencyPrefix, estimatedTotal, preview, warnOnOversale,
+  onAddLine, onSelectProduct, onUpdateLine, onRemoveLine,
 }: NewInvoiceLinesCardProps) {
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
-  const prodById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const productOptions = useMemo(
-    () =>
-      products.map((p) => ({
-        value: p.id,
-        label: `${p.code} · ${p.name}`,
-        description: `Q: ${p.stockOnHand}`,
-        keywords: `${p.code} ${p.name}`,
-      })),
-    [products]
-  );
 
   const validPreviewIndexByRow = useMemo(() => {
     const map = new Map<number, number>();
@@ -101,7 +93,7 @@ export function NewInvoiceLinesCard({
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {lines.map((line, idx) => {
-              const prod = prodById.get(line.productId);
+              const prod = selectedProducts.get(line.productId);
               const lots = prod?.lots ?? [];
               const qtyNum = Number(line.qty) || 0;
               const isOversold = warnOnOversale && prod !== undefined && qtyNum > prod.stockOnHand;
@@ -121,13 +113,15 @@ export function NewInvoiceLinesCard({
               return (
                 <tr key={line.key} className="hover:bg-zinc-950/[1.5%] dark:hover:bg-white/[1.5%]">
                   <td className="px-3 py-2">
-                    <Combobox
+                    <AsyncEntityCombobox<SearchProductHit>
                       ariaLabel={`Product line ${idx + 1}`}
+                      entityType="products"
                       value={line.productId}
-                      options={productOptions}
-                      placeholder="Search SKU or product..."
+                      fallbackOption={fallbackProductOptions?.get(line.productId)}
+                      placeholder="Type SKU or product..."
                       compact
-                      onChange={(productId) => onUpdateLine(idx, { productId, lotId: '' })}
+                      mapOption={mapProductOption}
+                      onSelect={(productId, hit) => onSelectProduct(idx, productId, hit)}
                     />
                     {prevLine?.priceSource === 'price_list' && !line.unitPrice.trim() && (
                       <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">

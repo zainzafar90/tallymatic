@@ -5,6 +5,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import {
@@ -29,7 +30,8 @@ export async function getExecutiveDashboard(
   monthsCount = 12,
   actor?: CostActorContext
 ) {
-  return withTenantTx(
+  const staleMonthsOut = new Set<string>();
+  const result = await withTenantTx(
     db,
     organizationId,
     async (tx) => {
@@ -53,7 +55,7 @@ export async function getExecutiveDashboard(
         unitRows, unitReceivables, cashByUnit, counts,
       ] = await Promise.all([
         tx.select({ name: organizations.name, baseCurrency: organizations.baseCurrency, fiscalMode: organizations.fiscalMode }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
-        loadDashboardLedgerTx(tx, { organizationId, acctRows, today, period, periodRange, monthsCount, hideCost, canViewBanks }),
+        loadDashboardLedgerTx(tx, { organizationId, acctRows, today, period, periodRange, monthsCount, hideCost, canViewBanks, staleMonthsOut }),
         queryDashboardAgingAndTopSqlTx(tx, { organizationId, today, kind: 'ar' }),
         hideCost ? Promise.resolve(null) : queryDashboardAgingAndTopSqlTx(tx, { organizationId, today, kind: 'ap' }),
         canViewBanks
@@ -132,4 +134,8 @@ export async function getExecutiveDashboard(
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
+
+  scheduleSnapshotRefresh(db, organizationId, [...staleMonthsOut]);
+
+  return result;
 }

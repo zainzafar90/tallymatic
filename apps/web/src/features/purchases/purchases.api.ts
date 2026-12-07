@@ -2,8 +2,30 @@ import type { CreateSupplierBillInput, RecordSupplierPaymentInput } from '@tally
 import { requestJson } from '../../app/http-client';
 import type { PurchasesOverviewDto } from './purchases.types';
 
-export function fetchPurchasesOverview(): Promise<PurchasesOverviewDto> {
-  return requestJson<PurchasesOverviewDto>('/api/purchases/overview');
+export interface PurchasesOverviewParams {
+  limit?: number;
+  offset?: number;
+  slim?: boolean;
+}
+
+export function fetchPurchasesOverview(params?: PurchasesOverviewParams): Promise<PurchasesOverviewDto> {
+  const qs = new URLSearchParams();
+
+  if (params?.limit !== undefined) {
+    qs.set('limit', String(params.limit));
+  }
+
+  if (params?.offset) {
+    qs.set('offset', String(params.offset));
+  }
+
+  if (params?.slim) {
+    qs.set('slim', '1');
+  }
+
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  return requestJson<PurchasesOverviewDto>(`/api/purchases/overview${suffix}`);
 }
 
 export function postSupplierBill(payload: CreateSupplierBillInput & { idempotencyKey?: string }) {

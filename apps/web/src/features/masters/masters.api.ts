@@ -13,8 +13,30 @@ import type {
 import { requestJson } from '../../app/http-client';
 import type { MastersOverviewDto } from './masters.types';
 
-export function fetchMastersOverview(): Promise<MastersOverviewDto> {
-  return requestJson<MastersOverviewDto>('/api/masters');
+export interface MastersOverviewParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+}
+
+export function fetchMastersOverview(params?: MastersOverviewParams): Promise<MastersOverviewDto> {
+  const qs = new URLSearchParams();
+
+  if (params?.limit !== undefined) {
+    qs.set('limit', String(params.limit));
+  }
+
+  if (params?.offset) {
+    qs.set('offset', String(params.offset));
+  }
+
+  if (params?.q?.trim()) {
+    qs.set('q', params.q.trim());
+  }
+
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  return requestJson<MastersOverviewDto>(`/api/masters${suffix}`);
 }
 
 export function createCustomerMaster(payload: CreateCustomerInput) {

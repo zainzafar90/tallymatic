@@ -1,9 +1,12 @@
-import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import type { SearchPartyHit } from '../masters/masters-search.api';
 
 export interface PosCartLine {
   productId: string;
@@ -16,7 +19,6 @@ export interface PosCartPanelProps {
   cart: PosCartLine[];
   cartTotal: number;
   customerId: string;
-  customers: Array<{ id: string; businessName: string }>;
   bankAccountCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
   paymentMode: string;
@@ -32,11 +34,17 @@ export interface PosCartPanelProps {
   onCheckout: () => void;
 }
 
+const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
+  value: c.id,
+  label: c.businessName,
+  description: c.accountNumber,
+  keywords: `${c.accountNumber} ${c.phone}`,
+});
+
 export function PosCartPanel({
   cart,
   cartTotal,
   customerId,
-  customers,
   bankAccountCode,
   bankAccounts,
   paymentMode,
@@ -63,14 +71,25 @@ export function PosCartPanel({
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Select
-          searchable
-          label="Customer"
-          placeholder="Search customer..."
-          value={customerId}
-          onChange={onCustomerChange}
-          options={[{ value: '', label: 'Walk-In Customer' }, ...customers.map((c) => ({ value: c.id, label: c.businessName }))]}
-        />
+        <div className="relative">
+          <AsyncEntityCombobox<SearchPartyHit>
+            label="Customer (Optional)"
+            entityType="customers"
+            value={customerId}
+            placeholder="Walk-In Customer..."
+            mapOption={mapCustomerOption}
+            onSelect={(val) => onCustomerChange(val)}
+          />
+          {customerId && (
+            <button
+              type="button"
+              onClick={() => onCustomerChange('')}
+              className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+            >
+              <X className="size-3" /> Reset to Walk-In
+            </button>
+          )}
+        </div>
         {bankAccounts.length > 0 && (
           <Select
             label="Till / Bank Account"

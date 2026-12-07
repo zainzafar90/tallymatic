@@ -14,6 +14,7 @@ import {
   createProductMaster,
   createSupplierMaster,
   fetchMastersOverview,
+  type MastersOverviewParams,
   toggleMasterStatus,
   updateBusinessUnitMaster,
   updateCategoryMaster,
@@ -31,8 +32,12 @@ function useMasterInvalidator() {
   };
 }
 
-export function useMastersOverview() {
-  return useQuery({ queryKey: queryKeys.masters, queryFn: fetchMastersOverview });
+export function useMastersOverview(params?: MastersOverviewParams) {
+  return useQuery({
+    queryKey: params ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? ''] : queryKeys.masters,
+    queryFn: () => fetchMastersOverview(params),
+    placeholderData: (prev) => prev,
+  });
 }
 
 export function useCreateCustomerMutation() {

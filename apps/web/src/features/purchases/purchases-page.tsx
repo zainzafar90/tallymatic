@@ -5,6 +5,7 @@ import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -26,8 +27,11 @@ export interface PurchasesPageProps {
   onConsumeAction?: () => void;
 }
 
+const PAGE_SIZE = 50;
+
 export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, actionSeq, onConsumeAction }: PurchasesPageProps) {
   const [tab, setTab] = useState<'bills' | 'orders' | 'payments'>('bills');
+  const [page, setPage] = useState(0);
   const [isPayOpen, setIsPayOpen] = useState(false);
   const [isPoOpen, setIsPoOpen] = useState(false);
   const [isVcOpen, setIsVcOpen] = useState(false);
@@ -36,7 +40,8 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
   const { t } = useLocale();
-  const purchasesQuery = usePurchasesOverview();
+  const purchasesQuery = usePurchasesOverview({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, slim: true });
+  const drawerPurchQuery = usePurchasesOverview(undefined, isPoOpen || isVcOpen);
 
   useEffect(() => {
     if (initialAction === 'pay') {
@@ -115,7 +120,7 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => setTab('bills')}>Supplier Bills ({data.bills.length})</Button>
+        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => setTab('bills')}>Supplier Bills ({data.totalBills ?? data.bills.length})</Button>
         <Button size="xs" variant={tab === 'orders' ? 'dark' : 'outline'} onClick={() => setTab('orders')}>Purchase Orders ({data.purchaseOrders.length})</Button>
         <Button size="xs" variant={tab === 'payments' ? 'dark' : 'outline'} onClick={() => setTab('payments')}>Supplier Payments ({data.payments.length})</Button>
       </div>
@@ -172,6 +177,7 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
           </table>
         </TableContainer>
       )}
+      {tab === 'bills' && <PaginationBar page={page} pageSize={PAGE_SIZE} total={data.totalBills ?? data.bills.length} onPageChange={setPage} />}
       {tab === 'orders' && (
         <PurchaseOrdersTable
           orders={data.purchaseOrders}
@@ -181,8 +187,8 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
       )}
       {tab === 'payments' && <PurchasePaymentsTable payments={data.payments} supById={supById} currencyPrefix={t.currencyPrefix} today={data.today} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget} />}
 
-      {isPoOpen && <PurchaseOrderDrawer key="po-drawer" isOpen data={data} onClose={() => setIsPoOpen(false)} />}
-      {isVcOpen && <SupplierCreditDrawer key="vc-drawer" isOpen data={data} onClose={() => setIsVcOpen(false)} />}
+      {isPoOpen && drawerPurchQuery.data && <PurchaseOrderDrawer key="po-drawer" isOpen data={drawerPurchQuery.data} onClose={() => setIsPoOpen(false)} />}
+      {isVcOpen && drawerPurchQuery.data && <SupplierCreditDrawer key="vc-drawer" isOpen data={drawerPurchQuery.data} onClose={() => setIsVcOpen(false)} />}
       {isPayOpen && <SupplierPaymentDrawer key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`} isOpen data={data} initialSupplierId={paySupplierId} onClose={() => setIsPayOpen(false)} />}
       <VoucherPdfModal
         isOpen={Boolean(pdfTarget)} title={pdfTarget?.title ?? 'Document PDF'} basePdfUrl={pdfTarget?.url ?? null}

@@ -98,6 +98,7 @@ export type EditableMasterRecord =
   | BusinessUnitMasterDto;
 
 export interface MastersOverviewDto {
+  totals?: { products: number; customers: number; suppliers: number };
   customers: CustomerMasterDto[];
   suppliers: SupplierMasterDto[];
   products: ProductMasterDto[];

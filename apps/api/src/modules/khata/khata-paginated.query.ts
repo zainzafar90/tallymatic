@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { addDaysIso } from '@tallymatic/accounting-core';
 import {
   accounts, businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices,
@@ -25,7 +25,7 @@ export async function getKhataOverviewSlim(
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
   const q = (opts.q ?? '').trim();
-  const like = `%${q}%`;
+  const like = `%${q.toLowerCase()}%`;
   const cutoff30 = addDaysIso(todayIso, 30);
 
   return withTenantTx(
@@ -37,7 +37,7 @@ export async function getKhataOverviewSlim(
         : false;
       const hideTokens = actor?.actorRole === 'viewer';
       const custWhere = q
-        ? and(eq(customers.organizationId, organizationId), or(ilike(customers.businessName, like), ilike(customers.accountNumber, like), ilike(customers.phone, like)))
+        ? and(eq(customers.organizationId, organizationId), sql`search_text LIKE ${like}`)
         : eq(customers.organizationId, organizationId);
 
       const [
@@ -47,7 +47,7 @@ export async function getKhataOverviewSlim(
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere),
-        tx.select().from(customers).where(custWhere).orderBy(asc(customers.accountNumber)).limit(limit).offset(offset),
+        tx.select().from(customers).where(custWhere).orderBy(asc(customers.accountNumber), asc(customers.id)).limit(limit).offset(offset),
         tx.select().from(interUnitClearingEntries).where(eq(interUnitClearingEntries.organizationId, organizationId)),
         tx
           .select({

@@ -45,6 +45,7 @@ export interface SalesRegisterProduct {
 }
 
 export interface SalesRegisterResponse {
+  totalInvoices?: number;
   invoices: SalesRegisterInvoiceRow[];
   customers: SalesRegisterCustomer[];
   products: SalesRegisterProduct[];
@@ -128,8 +129,35 @@ export interface CreateFullSalesInvoicePayload {
   idempotencyKey?: string;
 }
 
-export function fetchSalesRegister(): Promise<SalesRegisterResponse> {
-  return requestJson<SalesRegisterResponse>('/api/sales/invoices');
+export interface SalesRegisterParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  slim?: boolean;
+}
+
+export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesRegisterResponse> {
+  const qs = new URLSearchParams();
+
+  if (params?.limit !== undefined) {
+    qs.set('limit', String(params.limit));
+  }
+
+  if (params?.offset) {
+    qs.set('offset', String(params.offset));
+  }
+
+  if (params?.q?.trim()) {
+    qs.set('q', params.q.trim());
+  }
+
+  if (params?.slim) {
+    qs.set('slim', '1');
+  }
+
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  return requestJson<SalesRegisterResponse>(`/api/sales/invoices${suffix}`);
 }
 
 export function fetchSalesInvoiceDetail(id: string): Promise<SalesInvoiceDetailResponse> {

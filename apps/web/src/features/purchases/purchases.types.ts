@@ -67,6 +67,7 @@ export interface SupplierPaymentDto {
 
 export interface PurchasesOverviewDto {
   today: string;
+  totalBills?: number;
   summary: {
     totalPayables: number;
     totalPayablesMinor: string;

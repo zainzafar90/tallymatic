@@ -138,6 +138,7 @@ export interface ProductOption {
 }
 
 export interface KhataOverviewResponse {
+  totalCustomers?: number;
   org: {
     id: string;
     name: string;

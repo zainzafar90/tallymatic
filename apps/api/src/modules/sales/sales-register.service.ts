@@ -34,17 +34,22 @@ export async function listSalesInvoicesRegister(
     organizationId,
     async (tx) => {
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+      const qLower = q.toLowerCase();
       const invWhere = q
         ? and(
             eq(salesInvoices.organizationId, organizationId),
-            or(ilike(salesInvoices.invoiceNumber, `%${q}%`), ilike(salesInvoices.reference, `%${q}%`))
+            or(
+              ilike(salesInvoices.invoiceNumber, `%${q}%`),
+              ilike(salesInvoices.reference, `%${q}%`),
+              sql`EXISTS (SELECT 1 FROM customers c WHERE c.id = ${salesInvoices.customerId} AND c.organization_id = ${organizationId} AND c.search_text LIKE ${`%${qLower}%`})`
+            )
           )
         : eq(salesInvoices.organizationId, organizationId);
       const baseInvQ = tx
         .select()
         .from(salesInvoices)
         .where(invWhere)
-        .orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt));
+        .orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), desc(salesInvoices.id));
 
       const [[totalRow], invRows, unitRows, empRows, acctRows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesInvoices).where(invWhere),

@@ -1,7 +1,9 @@
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '@tallymatic/db';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
+import { renderReportPdfBuffer } from '../modules/reports/report-pdf.renderer.js';
 import { createStressApp, getReq, postJson, seedScaleTenant } from './perf-load-stress.helper.js';
 
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
@@ -49,6 +51,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
     expect(kPage.customers).toHaveLength(15);
     expect(kPage.products).toHaveLength(0);
 
+    /* Customer-name search on paginated sales register + clean 400 on invalid float limit */
+    const invByCust = (await (await getReq(app, '/api/sales/invoices?q=Shop%2025&limit=20&slim=1')).json()) as {
+      invoices: Array<{ customerName: string }>;
+    };
+
+    expect(invByCust.invoices.length).toBeGreaterThan(0);
+    expect(invByCust.invoices.every((r) => r.customerName === 'Shop 25')).toBe(true);
+    expect((await getReq(app, '/api/masters?limit=1.5')).status).toBe(400);
+    expect((await getReq(app, '/api/sales/invoices?limit=1.5')).status).toBe(400);
+    expect((await getReq(app, '/api/purchases/overview?offset=-5')).status).toBe(400);
+    expect((await getReq(app, '/api/khata/overview?limit=abc')).status).toBe(400);
+
     /* Fast direct-stream tabular vector PDF export */
     const pdfRes = await postJson(app, '/api/reports/export', {
       engineId: 'inventory_valuation', presetName: 'Inventory Valuation', basis: 'accrual', format: 'pdf',
@@ -95,5 +109,58 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
 
     expect(pdf2.toString('latin1').startsWith('%PDF-')).toBe(true);
     expect(pdf2.equals(pdf1)).toBe(false);
+
+    /* Mutating customer name must also invalidate cached Invoice PDF via full-payload hash */
+    const patchRes = await app.request(`/api/masters/customers/${cust.customer.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ businessName: 'Cache Buyer Renamed' }),
+    });
+
+    expect(patchRes.status).toBe(200);
+    const pdf3 = Buffer.from(await (await getReq(app, `/api/sales/invoices/${inv.invoiceId}/pdf?template=a4`)).arrayBuffer());
+
+    expect(pdf3.equals(pdf2)).toBe(false);
+  });
+
+  it('clips wide uppercase glyphs cleanly with valid PDF clip paths and zero nested BT operators', async () => {
+    const buf = await renderReportPdfBuffer({
+      engineId: 'inventory_valuation',
+      title: 'Wide Glyph Clipping Verification',
+      presetName: 'Inventory Valuation',
+      basis: 'accrual',
+      generatedAt: '2026-12-08T00:00:00.000Z',
+      emptyReason: 'ok',
+      columns: [
+        { key: 'code', label: 'Code', type: 'string' },
+        { key: 'name', label: 'Name', type: 'string' },
+        { key: 'qty', label: 'Qty', type: 'number' },
+      ],
+      rows: [{ code: 'WWWWWWWWWWWWWWWWWWWW', name: 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM', qty: 123456 }],
+      totals: { totalQty: 123456 },
+    });
+    const raw = buf.toString('latin1');
+    const streams: string[] = [];
+    let pos = 0;
+
+    while (true) {
+      const s = raw.indexOf('stream\n', pos);
+
+      if (s < 0) {
+        break;
+      }
+
+      const e = raw.indexOf('\nendstream', s + 7);
+      const inflated = inflateSync(buf.subarray(s + 7, e)).toString('latin1');
+
+      streams.push(inflated);
+      pos = e + 10;
+    }
+
+    const joined = streams.join('\n');
+
+    expect(joined).toContain('re W n');
+    expect(joined).toContain('..');
+    expect(joined).not.toMatch(/BT[^E]*BT/);
   });
 });

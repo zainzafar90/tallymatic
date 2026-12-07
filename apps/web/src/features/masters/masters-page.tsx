@@ -4,8 +4,10 @@ import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, StockFilterValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
+import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -31,27 +33,31 @@ export interface MastersPageProps {
   onConsumeAction?: () => void;
 }
 
-export function MastersPage({
-  lockedTab,
-  initialStockFilter,
-  initialAction,
-  actionSeq,
-  onConsumeAction,
-}: MastersPageProps) {
+const PAGE_SIZE = 50;
+
+export function MastersPage({ lockedTab, initialStockFilter, initialAction, actionSeq, onConsumeAction }: MastersPageProps) {
   const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
   const activeTab = lockedTab ?? normalizeMasterTab(rawTab);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<EditableMasterRecord | undefined>(undefined);
 
   const { t } = useLocale();
-  const mastersQuery = useMastersOverview();
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const effectiveLimit = activeTab === 'products' && stockFilter !== 'all' ? 200 : PAGE_SIZE;
+  const mastersQuery = useMastersOverview({ limit: effectiveLimit, offset: page * effectiveLimit, q: debouncedSearch });
   const toggleStatus = useToggleMasterStatusMutation();
 
   useEffect(() => {
     setStockFilter(initialStockFilter ?? 'all');
+    setPage(0);
   }, [initialStockFilter, actionSeq]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [activeTab, debouncedSearch]);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -66,17 +72,14 @@ export function MastersPage({
   }
 
   if (mastersQuery.isError || !mastersQuery.data) {
-    return (
-      <QueryErrorState
-        title="Failed to load master directory"
-        error={mastersQuery.error}
-        onRetry={() => void mastersQuery.refetch()}
-      />
-    );
+    return <QueryErrorState title="Failed to load master directory" error={mastersQuery.error} onRetry={() => void mastersQuery.refetch()} />;
   }
 
   const data = mastersQuery.data;
-  const rows = buildDirectoryRows({ data, activeTab, stockFilter, search, currencyPrefix: t.currencyPrefix });
+  const rows = buildDirectoryRows({
+    data, activeTab, stockFilter, search: activeTab === 'units' ? search : '', currencyPrefix: t.currencyPrefix,
+  });
+  const tabTotal = activeTab === 'units' ? data.businessUnits.length : (data.totals?.[activeTab] ?? rows.length);
 
   async function handleToggle(row: DirectoryRow) {
     const next = row.status === 'active' ? 'inactive' : 'active';
@@ -89,6 +92,16 @@ export function MastersPage({
     }
   }
 
+  function openNewDrawer() {
+    setEditRecord(undefined);
+    setIsDrawerOpen(true);
+  }
+
+  function openEditDrawer(row: DirectoryRow) {
+    setEditRecord(findDirectoryRecord(data, row));
+    setIsDrawerOpen(true);
+  }
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -99,14 +112,7 @@ export function MastersPage({
             : 'Customers, suppliers, catalog items, and profit-and-cash business units'
         }
         actions={
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={() => {
-              setEditRecord(undefined);
-              setIsDrawerOpen(true);
-            }}
-          >
+          <Button size="sm" variant="primary" onClick={openNewDrawer}>
             <Plus className="size-4" />
             <span>Add {MASTER_TABS.find((tab) => tab.id === activeTab)?.label.slice(0, -1)}</span>
           </Button>
@@ -174,14 +180,7 @@ export function MastersPage({
                   <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
                   <td className="px-4 py-3 text-end">
                     <div className="inline-flex items-center gap-1.5">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => {
-                          setEditRecord(findDirectoryRecord(data, row));
-                          setIsDrawerOpen(true);
-                        }}
-                      >
+                      <Button size="xs" variant="outline" onClick={() => openEditDrawer(row)}>
                         <Pencil className="size-3" /> Edit
                       </Button>
                       <Button size="xs" variant="outline" onClick={() => void handleToggle(row)}>
@@ -195,6 +194,10 @@ export function MastersPage({
           </tbody>
         </table>
       </TableContainer>
+
+      {activeTab !== 'units' && (
+        <PaginationBar page={page} pageSize={effectiveLimit} total={tabTotal} onPageChange={setPage} />
+      )}
 
       {isDrawerOpen && (
         <MasterCreateDrawer

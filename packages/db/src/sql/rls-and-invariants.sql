@@ -1128,6 +1128,10 @@ CREATE INDEX IF NOT EXISTS idx_je_org_status_date
 CREATE INDEX IF NOT EXISTS idx_jl_org_entry
   ON journal_lines (organization_id, journal_entry_id);
 
+CREATE INDEX IF NOT EXISTS idx_jl_org_entry_cov
+  ON journal_lines (organization_id, journal_entry_id)
+  INCLUDE (account_id, debit_base_minor, credit_base_minor, business_unit_id, project_id);
+
 CREATE INDEX IF NOT EXISTS idx_si_org_doc_status
   ON sales_invoices (organization_id, doc_type, status);
 
@@ -1168,17 +1172,119 @@ CREATE INDEX IF NOT EXISTS idx_rcp_alloc_org_type
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
-CREATE INDEX IF NOT EXISTS idx_products_name_trgm
-  ON products USING gin (name gin_trgm_ops);
+ALTER TABLE products
+  ADD COLUMN IF NOT EXISTS search_text TEXT GENERATED ALWAYS AS (
+    LOWER(COALESCE(code, '') || ' ' || COALESCE(name, '') || ' ' || COALESCE(sku, '') || ' ' || COALESCE(barcode, ''))
+  ) STORED;
 
-CREATE INDEX IF NOT EXISTS idx_products_code_trgm
-  ON products USING gin (code gin_trgm_ops);
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS search_text TEXT GENERATED ALWAYS AS (
+    LOWER(COALESCE(account_number, '') || ' ' || COALESCE(business_name, '') || ' ' || COALESCE(phone, ''))
+  ) STORED;
 
-CREATE INDEX IF NOT EXISTS idx_customers_name_trgm
-  ON customers USING gin (business_name gin_trgm_ops);
+ALTER TABLE suppliers
+  ADD COLUMN IF NOT EXISTS search_text TEXT GENERATED ALWAYS AS (
+    LOWER(COALESCE(account_number, '') || ' ' || COALESCE(business_name, '') || ' ' || COALESCE(phone, ''))
+  ) STORED;
 
-CREATE INDEX IF NOT EXISTS idx_suppliers_name_trgm
-  ON suppliers USING gin (business_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_products_search_trgm
+  ON products USING gin (search_text gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_customers_search_trgm
+  ON customers USING gin (search_text gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_suppliers_search_trgm
+  ON suppliers USING gin (search_text gin_trgm_ops);
+
+-- 4b. Epoch-fenced closed-month GL snapshot tables, FKs, grants, and past-month invalidation trigger
+CREATE TABLE IF NOT EXISTS account_month_epochs (
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  year_month TEXT NOT NULL,
+  epoch BIGINT NOT NULL DEFAULT 1,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (organization_id, year_month)
+);
+
+CREATE TABLE IF NOT EXISTS account_month_snapshot_manifests (
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  year_month TEXT NOT NULL,
+  built_epoch BIGINT NOT NULL,
+  row_count INT NOT NULL DEFAULT 0,
+  built_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (organization_id, year_month)
+);
+
+CREATE TABLE IF NOT EXISTS account_monthly_snapshots (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  year_month TEXT NOT NULL,
+  account_id UUID NOT NULL REFERENCES accounts(id),
+  business_unit_id UUID,
+  project_id UUID,
+  debit_base_minor BIGINT NOT NULL,
+  credit_base_minor BIGINT NOT NULL,
+  line_count INT NOT NULL,
+  built_epoch BIGINT NOT NULL,
+  CONSTRAINT uq_ams_org_month_dims UNIQUE NULLS NOT DISTINCT (organization_id, year_month, account_id, business_unit_id, project_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ams_org_month
+  ON account_monthly_snapshots (organization_id, year_month);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_ame_year_month_fmt') THEN
+    ALTER TABLE account_month_epochs ADD CONSTRAINT chk_ame_year_month_fmt CHECK (year_month ~ '^[0-9]{4}-[0-9]{2}$');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_amsm_year_month_fmt') THEN
+    ALTER TABLE account_month_snapshot_manifests ADD CONSTRAINT chk_amsm_year_month_fmt CHECK (year_month ~ '^[0-9]{4}-[0-9]{2}$');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_ams_year_month_fmt') THEN
+    ALTER TABLE account_monthly_snapshots ADD CONSTRAINT chk_ams_year_month_fmt CHECK (year_month ~ '^[0-9]{4}-[0-9]{2}$');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_projects_org_id') THEN
+    ALTER TABLE projects ADD CONSTRAINT uq_projects_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ams_org_account') THEN
+    ALTER TABLE account_monthly_snapshots ADD CONSTRAINT fk_ams_org_account
+      FOREIGN KEY (organization_id, account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ams_org_unit') THEN
+    ALTER TABLE account_monthly_snapshots ADD CONSTRAINT fk_ams_org_unit
+      FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ams_org_project') THEN
+    ALTER TABLE account_monthly_snapshots ADD CONSTRAINT fk_ams_org_project
+      FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
+  END IF;
+END $$;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON TABLE account_month_epochs, account_month_snapshot_manifests, account_monthly_snapshots
+  TO tallymatic_app;
+
+-- Bump month epoch ONLY for past months (< current UTC month) so hot current-month checkouts never contend on epoch rows
+CREATE OR REPLACE FUNCTION bump_account_month_epoch()
+RETURNS TRIGGER AS $$
+DECLARE
+  ym TEXT := LEFT(NEW.entry_date, 7);
+BEGIN
+  IF ym < TO_CHAR(NOW() AT TIME ZONE 'UTC', 'YYYY-MM') THEN
+    INSERT INTO account_month_epochs (organization_id, year_month, epoch, updated_at)
+    VALUES (NEW.organization_id, ym, 1, NOW())
+    ON CONFLICT (organization_id, year_month)
+    DO UPDATE SET epoch = account_month_epochs.epoch + 1, updated_at = NOW();
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_bump_account_month_epoch ON journal_entries;
+CREATE TRIGGER trg_bump_account_month_epoch
+AFTER UPDATE OF status ON journal_entries
+FOR EACH ROW
+WHEN (NEW.status IN ('posted', 'reversed') AND OLD.status IS DISTINCT FROM NEW.status)
+EXECUTE FUNCTION bump_account_month_epoch();
 
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
@@ -1188,6 +1294,7 @@ DECLARE
     'org_subscriptions', 'org_addons',
     'branches', 'roles', 'role_permissions', 'org_member_policies', 'api_keys',
     'account_sections', 'accounts', 'document_sequences', 'journal_entries', 'journal_lines',
+    'account_month_epochs', 'account_month_snapshot_manifests', 'account_monthly_snapshots',
     'business_units', 'invoice_unit_slices', 'receipt_unit_allocations', 'inter_unit_clearing_entries',
     'employees', 'sales_targets', 'customers', 'suppliers',
     'warehouses', 'categories', 'uoms', 'products', 'product_uoms',

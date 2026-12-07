@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   customers,
   inventoryCostLayers,
@@ -30,7 +30,7 @@ export async function searchMastersEntity(
   const offset = Math.max(input.offset ?? 0, 0);
   const q = (input.q ?? '').trim();
   const qLower = q.toLowerCase();
-  const likePattern = `%${q}%`;
+  const likePattern = `%${qLower}%`;
 
   return withTenantTx(
     db,
@@ -39,10 +39,7 @@ export async function searchMastersEntity(
       if (input.type === 'customers') {
         const hideTokens = actor?.actorRole === 'viewer';
         const whereClause = q
-          ? and(
-              eq(customers.organizationId, organizationId),
-              or(ilike(customers.businessName, likePattern), ilike(customers.accountNumber, likePattern), ilike(customers.phone, likePattern))
-            )
+          ? and(eq(customers.organizationId, organizationId), sql`search_text LIKE ${likePattern}`)
           : eq(customers.organizationId, organizationId);
         const rankExpr = q
           ? sql<number>`CASE WHEN LOWER(${customers.accountNumber}) = ${qLower} THEN 0 WHEN LOWER(${customers.businessName}) LIKE ${`${qLower}%`} THEN 1 WHEN LOWER(${customers.accountNumber}) LIKE ${`${qLower}%`} THEN 2 ELSE 3 END`
@@ -50,7 +47,7 @@ export async function searchMastersEntity(
 
         const [[cnt], rows] = await Promise.all([
           tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(whereClause),
-          tx.select().from(customers).where(whereClause).orderBy(asc(rankExpr), asc(customers.businessName)).limit(limit).offset(offset),
+          tx.select().from(customers).where(whereClause).orderBy(asc(rankExpr), asc(customers.businessName), asc(customers.id)).limit(limit).offset(offset),
         ]);
 
         return {
@@ -67,10 +64,7 @@ export async function searchMastersEntity(
 
       if (input.type === 'suppliers') {
         const whereClause = q
-          ? and(
-              eq(suppliers.organizationId, organizationId),
-              or(ilike(suppliers.businessName, likePattern), ilike(suppliers.accountNumber, likePattern), ilike(suppliers.phone, likePattern))
-            )
+          ? and(eq(suppliers.organizationId, organizationId), sql`search_text LIKE ${likePattern}`)
           : eq(suppliers.organizationId, organizationId);
         const rankExpr = q
           ? sql<number>`CASE WHEN LOWER(${suppliers.accountNumber}) = ${qLower} THEN 0 WHEN LOWER(${suppliers.businessName}) LIKE ${`${qLower}%`} THEN 1 ELSE 2 END`
@@ -78,7 +72,7 @@ export async function searchMastersEntity(
 
         const [[cnt], rows] = await Promise.all([
           tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(suppliers).where(whereClause),
-          tx.select().from(suppliers).where(whereClause).orderBy(asc(rankExpr), asc(suppliers.businessName)).limit(limit).offset(offset),
+          tx.select().from(suppliers).where(whereClause).orderBy(asc(rankExpr), asc(suppliers.businessName), asc(suppliers.id)).limit(limit).offset(offset),
         ]);
 
         return {
@@ -95,10 +89,7 @@ export async function searchMastersEntity(
         : false;
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
       const whereClause = q
-        ? and(
-            eq(products.organizationId, organizationId),
-            or(ilike(products.code, likePattern), ilike(products.name, likePattern), ilike(products.sku, likePattern), ilike(products.barcode, likePattern))
-          )
+        ? and(eq(products.organizationId, organizationId), sql`search_text LIKE ${likePattern}`)
         : eq(products.organizationId, organizationId);
       const rankExpr = q
         ? sql<number>`CASE WHEN LOWER(${products.code}) = ${qLower} THEN 0 WHEN LOWER(${products.code}) LIKE ${`${qLower}%`} THEN 1 WHEN LOWER(${products.name}) LIKE ${`${qLower}%`} THEN 2 ELSE 3 END`
@@ -106,7 +97,7 @@ export async function searchMastersEntity(
 
       const [[cnt], rows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(whereClause),
-        tx.select().from(products).where(whereClause).orderBy(asc(rankExpr), asc(products.code)).limit(limit).offset(offset),
+        tx.select().from(products).where(whereClause).orderBy(asc(rankExpr), asc(products.code), asc(products.id)).limit(limit).offset(offset),
       ]);
       const prodIds = rows.map((p) => p.id);
       const [stockAgg, lotRows] = prodIds.length > 0

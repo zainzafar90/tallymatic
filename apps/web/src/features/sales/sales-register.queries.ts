@@ -13,6 +13,7 @@ import {
   fetchSalesInvoiceDetail,
   fetchSalesRegister,
   type CreateFullSalesInvoicePayload,
+  type SalesRegisterParams,
 } from './sales-register.api';
 
 export function useSalesReceipts() {
@@ -43,10 +44,14 @@ export function useRecordReceiptMutation() {
   });
 }
 
-export function useSalesRegister() {
+export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.salesRegister,
-    queryFn: fetchSalesRegister,
+    queryKey: params
+      ? [...queryKeys.salesRegister, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0]
+      : queryKeys.salesRegister,
+    queryFn: () => fetchSalesRegister(params),
+    enabled,
+    placeholderData: (prev) => prev,
   });
 }
 

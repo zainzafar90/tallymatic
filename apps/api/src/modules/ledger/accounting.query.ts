@@ -1,32 +1,24 @@
 import { desc, eq } from 'drizzle-orm';
 import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tallymatic/accounting-core';
 import {
-  accounts,
-  auditLogs,
-  businessUnits,
-  interUnitClearingEntries,
-  journalEntries,
-  journalLines,
-  withTenantTx,
-  type TallymaticDb,
+  accounts, auditLogs, businessUnits, interUnitClearingEntries,
+  journalEntries, journalLines, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory, type AccountingBasis } from '@tallymatic/shared';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
 import { isCostDerivedClearing, maskJournalEntriesForCost } from './cost-mask.helper.js';
-import {
-  deriveProfitAndLossFromTb,
-  queryAccrualTrialBalanceSqlTx,
-  queryNominalActivitySqlTx,
-} from './ledger-sql-aggregate.helper.js';
+import { scheduleSnapshotRefresh } from './ledger-month-snapshot-builder.helper.js';
+import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx, queryNominalActivitySqlTx } from './ledger-sql-aggregate.helper.js';
 
 export async function getTrialBalanceFromPg(
   db: TallymaticDb,
   organizationId: string,
   options?: { basis?: AccountingBasis; businessUnitId?: string; fromDate?: string; toDate?: string }
 ) {
-  return withTenantTx(
+  const staleMonthsOut = new Set<string>();
+  const result = await withTenantTx(
     db,
     organizationId,
     async (tx) => {
@@ -42,6 +34,7 @@ export async function getTrialBalanceFromPg(
           fromDate: options?.fromDate,
           toDate: options?.toDate,
           businessUnitId: options?.businessUnitId,
+          staleMonthsOut,
         });
       }
 
@@ -67,6 +60,10 @@ export async function getTrialBalanceFromPg(
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
+
+  scheduleSnapshotRefresh(db, organizationId, [...staleMonthsOut]);
+
+  return result;
 }
 
 export async function getAccountingStatements(
@@ -77,7 +74,8 @@ export async function getAccountingStatements(
   dateRange?: { fromDate?: string; toDate?: string },
   actor?: CostActorContext
 ) {
-  return withTenantTx(db, organizationId, async (tx) => {
+  const staleMonthsOut = new Set<string>();
+  const result = await withTenantTx(db, organizationId, async (tx) => {
     const hideCostPolicy = actor
       ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
       : false;
@@ -119,6 +117,7 @@ export async function getAccountingStatements(
           fromDate: dateRange?.fromDate,
           toDate: dateRange?.toDate,
           excludeBankAccounts: !canViewBanks,
+          staleMonthsOut,
         }),
         queryNominalActivitySqlTx(tx, {
           organizationId,
@@ -208,4 +207,8 @@ export async function getAccountingStatements(
       })),
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+
+  scheduleSnapshotRefresh(db, organizationId, [...staleMonthsOut]);
+
+  return result;
 }

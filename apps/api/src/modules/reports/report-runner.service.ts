@@ -2,6 +2,7 @@ import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
+import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { runAnalyticsAndAuditEngine } from './engines-analytics-audit.js';
 import { runErpAndAnalyticsEngine } from './engines-erp-analytics.js';
@@ -32,21 +33,26 @@ type ReportActorMeta = {
 };
 
 export async function getEntitledReportCatalog(db: TallymaticDb, organizationId: string) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const entitlements = await resolveOrgEntitlementsTx(tx, organizationId);
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const entitlements = await resolveOrgEntitlementsTx(tx, organizationId);
 
-    return {
-      planCode: entitlements.planCode,
-      planName: entitlements.planName,
-      enabledAddons: entitlements.enabledAddons,
-      totalEngines: REPORT_ENGINES.length,
-      totalPresets: TOTAL_REPORT_PRESETS,
-      engines: REPORT_ENGINES.map((engine) => ({
-        ...engine,
-        entitled: isReportEngineEntitled(entitlements, engine),
-      })),
-    };
-  });
+      return {
+        planCode: entitlements.planCode,
+        planName: entitlements.planName,
+        enabledAddons: entitlements.enabledAddons,
+        totalEngines: REPORT_ENGINES.length,
+        totalPresets: TOTAL_REPORT_PRESETS,
+        engines: REPORT_ENGINES.map((engine) => ({
+          ...engine,
+          entitled: isReportEngineEntitled(entitlements, engine),
+        })),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }
 
 export async function executeReportEngine(
@@ -83,14 +89,10 @@ export async function executeReportEngine(
     throw new ForbiddenError('Ledger activity reports require gl_daybook:view or general_reports:view permission');
   }
 
-  return withTenantTx(db, req.organizationId, async (tx) => {
+  const staleMonthsOut = new Set<string>();
+  const report = await withTenantTx(db, req.organizationId, async (tx) => {
     const hideCost = await isCostHiddenForActorTx(
-      tx,
-      req.organizationId,
-      req.actorId,
-      req.actorRole ?? 'owner',
-      req.actorPermissions,
-      req.hideCostAndMargin
+      tx, req.organizationId, req.actorId, req.actorRole ?? 'owner', req.actorPermissions, req.hideCostAndMargin
     );
     const isRestrictedVariant =
       (req.engineId === 'analytical_crosstab' && (effectiveDataset === 'purchases' || effectiveDataset === 'nominal' || effectiveDataset === 'bank')) ||
@@ -117,7 +119,7 @@ export async function executeReportEngine(
     });
 
     if (req.engineId === 'financial_statements' || req.engineId === 'ledger_activity') {
-      return runFinancialStatementsEngine(tx, req, canViewBanks);
+      return runFinancialStatementsEngine(tx, req, canViewBanks, staleMonthsOut);
     }
 
     if (
@@ -175,7 +177,11 @@ export async function executeReportEngine(
     }
 
     return runErpAndAnalyticsEngine(tx, req);
-  });
+  }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+
+  scheduleSnapshotRefresh(db, req.organizationId, [...staleMonthsOut]);
+
+  return report;
 }
 
 export async function exportReportFile(

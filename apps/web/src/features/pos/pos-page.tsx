@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { invalidateLedgerQueries } from '../../app/query-keys';
+import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -12,6 +13,7 @@ import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
+import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { loadOfflinePosQueue, saveOfflinePosQueue, type QueuedPosOrder } from './pos-offline-queue';
@@ -43,10 +45,9 @@ export function PosPage({ data }: PosPageProps) {
 
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = bankAccountCode || bankAccounts[0]?.code || '';
-  const term = search.trim().toLowerCase();
-  const catalog = data.products.filter(
-    (p) => p.stockOnHand > 0 && (!term || p.name.toLowerCase().includes(term) || p.code.toLowerCase().includes(term))
-  );
+  const debouncedSearch = useDebouncedValue(search, 150);
+  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedSearch, true, 40);
+  const catalog = (catalogQuery.data?.items ?? []).filter((p) => p.stockOnHand > 0);
   const cartTotal =
     cart.reduce((sum, item) => {
       const net = Math.round(item.unitPrice * item.qty * 100);
@@ -54,7 +55,7 @@ export function PosPage({ data }: PosPageProps) {
       return sum + net + Math.floor((net * Math.round(taxRatePct * 100) + 5000) / 10000);
     }, 0) / 100;
 
-  function addToCart(prod: KhataOverviewResponse['products'][number]) {
+  function addToCart(prod: SearchProductHit) {
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === prod.id);
 
@@ -202,7 +203,7 @@ export function PosPage({ data }: PosPageProps) {
 
         <div className="space-y-4 lg:col-span-5">
           <PosCartPanel
-            cart={cart} cartTotal={cartTotal} customerId={customerId} customers={data.customers}
+            cart={cart} cartTotal={cartTotal} customerId={customerId}
             bankAccountCode={activeBankCode} bankAccounts={bankAccounts} paymentMode={paymentMode}
             tendered={tendered} simulateOffline={simulateOffline} isBusy={isBusy}
             onCustomerChange={setCustomerId} onBankAccountChange={setBankAccountCode}

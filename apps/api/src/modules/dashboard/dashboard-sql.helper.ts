@@ -1,7 +1,7 @@
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import {
   computeProfitAndLoss, computeTrialBalance, type LedgerAccount,
-  type ProfitAndLossReport, type TrialBalanceReport, type TrialBalanceRow,
+  type ProfitAndLossReport, type TrialBalanceReport,
 } from '@tallymatic/accounting-core';
 import {
   claims, invoiceUnitSlices, journalEntries, journalLines,
@@ -10,7 +10,12 @@ import {
 import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
-import { deriveProfitAndLossFromTb, type SqlTbAccountMeta } from '../ledger/ledger-sql-aggregate.helper.js';
+import { queryHybridAccountTotalsTx } from '../ledger/ledger-month-snapshots.helper.js';
+import {
+  buildTrialBalanceFromTotals,
+  deriveProfitAndLossFromTb,
+  type SqlTbAccountMeta,
+} from '../ledger/ledger-sql-aggregate.helper.js';
 import { buildMonthlyCashFlowSeries, type DashboardPeriod } from './dashboard-series.helper.js';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -21,47 +26,6 @@ export interface DashboardCashFlowPoint {
   cashIn: number;
   cashOut: number;
   net: number;
-}
-
-function buildTbFromMap(
-  acctRows: SqlTbAccountMeta[],
-  totalsByAcctId: Map<string, { dr: bigint; cr: bigint }>
-): TrialBalanceReport {
-  const byCode = new Map<string, { dr: bigint; cr: bigint; name: string; category: AccountCategory }>();
-
-  for (const acct of acctRows) {
-    const t = totalsByAcctId.get(acct.id);
-
-    if (t) {
-      byCode.set(acct.code, { dr: t.dr, cr: t.cr, name: acct.name, category: acct.category as AccountCategory });
-    }
-  }
-
-  let totalGrossDebitMinor = 0n;
-  let totalGrossCreditMinor = 0n;
-  let totalClosingDebitMinor = 0n;
-  let totalClosingCreditMinor = 0n;
-  const rows: TrialBalanceRow[] = [];
-
-  for (const [code, item] of [...byCode.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const net = item.dr - item.cr;
-    const netDebitMinor = net > 0n ? net : 0n;
-    const netCreditMinor = net < 0n ? -net : 0n;
-
-    totalGrossDebitMinor += item.dr;
-    totalGrossCreditMinor += item.cr;
-    totalClosingDebitMinor += netDebitMinor;
-    totalClosingCreditMinor += netCreditMinor;
-    rows.push({
-      accountCode: code, accountName: item.name, category: item.category,
-      grossDebitMinor: item.dr, grossCreditMinor: item.cr, netDebitMinor, netCreditMinor,
-    });
-  }
-
-  return {
-    basis: 'accrual', rows, totalGrossDebitMinor, totalGrossCreditMinor, totalClosingDebitMinor, totalClosingCreditMinor,
-    isBalanced: totalGrossDebitMinor === totalGrossCreditMinor && totalClosingDebitMinor === totalClosingCreditMinor,
-  };
 }
 
 export async function queryMonthlyBankCashflowSqlTx(
@@ -134,49 +98,39 @@ export async function loadDashboardLedgerTx(
     monthsCount: number;
     hideCost: boolean;
     canViewBanks: boolean;
+    staleMonthsOut?: Set<string>;
   }
 ): Promise<{ tb: TrialBalanceReport; periodPnl: ProfitAndLossReport; cashFlowSeries: DashboardCashFlowPoint[] }> {
   const activeBankIds = params.acctRows.filter((a) => a.isBankOrCash && a.status === 'active').map((a) => a.id);
 
   if (!params.hideCost) {
     const hasRange = params.period !== 'all' && Boolean(params.periodRange.fromDate || params.periodRange.toDate);
-    const pFrom = params.periodRange.fromDate ?? '0000-01-01';
-    const pTo = params.periodRange.toDate ?? '9999-12-31';
-
-    /* Single pass computes both all-time TB and period P&L */
-    const [tbRes, cashFlowSeries] = await Promise.all([
-      tx.execute(sql`
-        SELECT jl.account_id,
-               COALESCE(SUM(jl.debit_base_minor), 0)::text AS dr,
-               COALESCE(SUM(jl.credit_base_minor), 0)::text AS cr,
-               COALESCE(SUM(jl.debit_base_minor) FILTER (WHERE je.entry_date >= ${pFrom} AND je.entry_date <= ${pTo}), 0)::text AS p_dr,
-               COALESCE(SUM(jl.credit_base_minor) FILTER (WHERE je.entry_date >= ${pFrom} AND je.entry_date <= ${pTo}), 0)::text AS p_cr,
-               COUNT(*) FILTER (WHERE je.entry_date >= ${pFrom} AND je.entry_date <= ${pTo})::int AS p_cnt
-        FROM journal_lines jl
-        INNER JOIN journal_entries je ON jl.journal_entry_id = je.id
-        WHERE jl.organization_id = ${params.organizationId}
-          AND je.organization_id = ${params.organizationId}
-          AND je.status IN ('posted', 'reversed')
-        GROUP BY jl.account_id
-      `),
+    const [allHybrid, periodHybrid, cashFlowSeries] = await Promise.all([
+      queryHybridAccountTotalsTx(tx, { organizationId: params.organizationId }),
+      hasRange
+        ? queryHybridAccountTotalsTx(tx, {
+            organizationId: params.organizationId,
+            fromDate: params.periodRange.fromDate,
+            toDate: params.periodRange.toDate,
+          })
+        : Promise.resolve(null),
       params.canViewBanks
         ? queryMonthlyBankCashflowSqlTx(tx, { organizationId: params.organizationId, todayIso: params.today, monthsCount: params.monthsCount, activeBankIds })
         : Promise.resolve([]),
     ]);
 
-    const allMap = new Map<string, { dr: bigint; cr: bigint }>();
-    const periodMap = new Map<string, { dr: bigint; cr: bigint }>();
+    if (params.staleMonthsOut) {
+      for (const ym of allHybrid.staleMonths) {
+        params.staleMonthsOut.add(ym);
+      }
 
-    for (const r of tbRes.rows as Array<{ account_id: string; dr: string; cr: string; p_dr: string; p_cr: string; p_cnt: number }>) {
-      allMap.set(r.account_id, { dr: BigInt(r.dr), cr: BigInt(r.cr) });
-
-      if (hasRange && r.p_cnt > 0) {
-        periodMap.set(r.account_id, { dr: BigInt(r.p_dr), cr: BigInt(r.p_cr) });
+      for (const ym of periodHybrid?.staleMonths ?? []) {
+        params.staleMonthsOut.add(ym);
       }
     }
 
-    const tb = buildTbFromMap(params.acctRows, allMap);
-    const periodTb = hasRange ? buildTbFromMap(params.acctRows, periodMap) : tb;
+    const tb = buildTrialBalanceFromTotals(params.acctRows, allHybrid.totalsByAcctId);
+    const periodTb = periodHybrid ? buildTrialBalanceFromTotals(params.acctRows, periodHybrid.totalsByAcctId) : tb;
 
     return { tb, periodPnl: deriveProfitAndLossFromTb(periodTb), cashFlowSeries };
   }

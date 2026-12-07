@@ -1,23 +1,26 @@
 import { AlertTriangle } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge } from '../../components/ui/badge';
-import { Combobox } from '../../components/ui/combobox';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
 import { Select } from '../../components/ui/select';
+import type { SearchPartyHit } from '../masters/masters-search.api';
 import type { SalesRegisterResponse } from './sales-register.api';
 
 export interface InvoiceHeaderCardProps {
-  customers: SalesRegisterResponse['customers'];
   salespeople: SalesRegisterResponse['salespeople'];
   activeCustomerId: string;
+  selectedCustomer?: { creditLimit: number; openBalance?: number } | null;
+  customerFallback?: ComboboxOption;
   invoiceDate: string;
   dueDate: string;
   reference: string;
   salespersonId: string;
   notes: string;
   currencyPrefix: string;
-  onChangeCustomer: (id: string) => void;
+  onChangeCustomer: (id: string, hit?: SearchPartyHit) => void;
   onChangeDate: (val: string) => void;
   onChangeDueDate: (val: string) => void;
   onChangeRef: (val: string) => void;
@@ -25,46 +28,40 @@ export interface InvoiceHeaderCardProps {
   onChangeNotes: (val: string) => void;
 }
 
-export function InvoiceHeaderCard({
-  customers,
-  salespeople,
-  activeCustomerId,
-  invoiceDate,
-  dueDate,
-  reference,
-  salespersonId,
-  notes,
-  currencyPrefix,
-  onChangeCustomer,
-  onChangeDate,
-  onChangeDueDate,
-  onChangeRef,
-  onChangeSalesperson,
-  onChangeNotes,
-}: InvoiceHeaderCardProps) {
-  const customer = customers.find((c) => c.id === activeCustomerId);
+const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
+  value: c.id,
+  label: c.businessName,
+  description: `${c.accountNumber} · Term ${c.termDays}d`,
+  keywords: `${c.accountNumber} ${c.phone}`,
+});
 
+export function InvoiceHeaderCard({
+  salespeople, activeCustomerId, selectedCustomer, customerFallback,
+  invoiceDate, dueDate, reference, salespersonId, notes, currencyPrefix,
+  onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef, onChangeSalesperson, onChangeNotes,
+}: InvoiceHeaderCardProps) {
   return (
     <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-4 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="md:col-span-2">
-        <Combobox
+        <AsyncEntityCombobox<SearchPartyHit>
           label="Customer"
+          entityType="customers"
           value={activeCustomerId}
-          placeholder="Search customer..."
-          options={customers.map((c) => ({
-            value: c.id,
-            label: c.name,
-            description: `${c.accountNumber} · Term ${c.termDays}d`,
-            keywords: `${c.accountNumber} ${c.phone}`,
-          }))}
-          onChange={onChangeCustomer}
+          fallbackOption={customerFallback}
+          placeholder="Type to search customer..."
+          mapOption={mapCustomerOption}
+          onSelect={onChangeCustomer}
         />
-        {customer && (
+        {selectedCustomer && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-zinc-500">Balance:</span>
-            <Money amount={customer.openBalance} prefix={currencyPrefix} mode="party" />
-            {customer.creditLimit > 0 && (
-              <Badge color="sky">Limit: {formatCurrency(customer.creditLimit, currencyPrefix)}</Badge>
+            {selectedCustomer.openBalance !== undefined && (
+              <>
+                <span className="text-zinc-500">Balance:</span>
+                <Money amount={selectedCustomer.openBalance} prefix={currencyPrefix} mode="party" />
+              </>
+            )}
+            {selectedCustomer.creditLimit > 0 && (
+              <Badge color="sky">Limit: {formatCurrency(selectedCustomer.creditLimit, currencyPrefix)}</Badge>
             )}
           </div>
         )}

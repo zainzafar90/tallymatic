@@ -6,15 +6,15 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/select';
 import { useSessionQuery } from '../auth/auth.queries';
+import type { SearchProductHit } from '../masters/masters-search.api';
 import { useInvoicePreview } from '../sales/sales-preview.api';
 import type { CreateCombinedInvoicePayload } from './khata.api';
-import type { BusinessUnitSummary, ProductOption } from './khata.types';
+import type { BusinessUnitSummary } from './khata.types';
 import { SaleLineRow, type SaleDraftLine } from './sale-line-row';
 
 export interface CombinedSaleDrawerProps {
   customerId: string;
   today: string;
-  products: ProductOption[];
   businessUnits: BusinessUnitSummary[];
   isSubmitting: boolean;
   onCancel: () => void;
@@ -26,53 +26,44 @@ interface CounterDraftLine extends SaleDraftLine {
 }
 
 export function CombinedSaleDrawer({
-  customerId,
-  today,
-  products,
-  businessUnits,
-  isSubmitting,
-  onCancel,
-  onSubmit,
+  customerId, today, businessUnits, isSubmitting, onCancel, onSubmit,
 }: CombinedSaleDrawerProps) {
   const { t } = useLocale();
   const sessionQuery = useSessionQuery();
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
   const fiscalLabels: Record<string, string> = { live: 'FBR Fiscal Mode: LIVE', sandbox: 'FBR Fiscal Mode: SANDBOX', off: 'FBR Fiscal Mode: Off' };
-  const firstProduct = products[0];
+  const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [taxRatePct, setTaxRatePct] = useState('0');
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [lines, setLines] = useState<CounterDraftLine[]>([
-    {
-      key: 'line-0', productId: firstProduct?.id ?? '', lotId: firstProduct?.lots[0]?.id ?? '',
-      qty: 1, unitPriceMajor: firstProduct?.salePrice ?? 0, isManualPrice: false,
-    },
+    { key: 'line-0', productId: '', lotId: '', qty: 1, unitPriceMajor: 0, isManualPrice: false },
   ]);
 
   const parsedTax = Number(taxRatePct) || 0;
   const previewQuery = useInvoicePreview({
-    customerId,
-    invoiceDate: today,
+    customerId, invoiceDate: today,
     lines: lines.map((l) => ({
-      productId: l.productId,
-      lotId: l.lotId || undefined,
-      qty: l.qty,
-      unitPriceMajor: l.isManualPrice ? l.unitPriceMajor.toFixed(2) : undefined,
-      taxRatePct: parsedTax,
+      productId: l.productId, lotId: l.lotId || undefined, qty: l.qty,
+      unitPriceMajor: l.isManualPrice ? l.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
     })),
   });
   const preview = previewQuery.data;
   const fallbackTotal = lines.reduce((sum, line) => sum + line.qty * line.unitPriceMajor, 0) * (1 + parsedTax / 100);
   const displayTotal = preview ? preview.total : fallbackTotal;
 
-  function handleProductChange(lineKey: string, productId: string) {
-    const nextProduct = products.find((item) => item.id === productId);
+  function handleProductChange(lineKey: string, productId: string, hit?: SearchProductHit) {
+    if (hit) {
+      setSelectedProducts((prev) => new Map(prev).set(productId, hit));
+    }
+
+    const prod = hit ?? selectedProducts.get(productId);
 
     setIdempotencyKey(crypto.randomUUID());
     setLines((prev) =>
       prev.map((row) =>
         row.key === lineKey
-          ? { ...row, productId, lotId: nextProduct?.lots[0]?.id ?? '', qty: 1, unitPriceMajor: nextProduct?.salePrice ?? 0, isManualPrice: false }
+          ? { ...row, productId, lotId: prod?.lots[0]?.id ?? '', qty: 1, unitPriceMajor: prod?.salePrice ?? 0, isManualPrice: false }
           : row
       )
     );
@@ -90,31 +81,25 @@ export function CombinedSaleDrawer({
   }
 
   function handleAddLine() {
-    const nextProduct = products[lines.length % products.length];
-
-    if (!nextProduct) {
-      return;
-    }
-
     setIdempotencyKey(crypto.randomUUID());
     setLines((prev) => [
       ...prev,
-      { key: `line-${Date.now()}-${prev.length}`, productId: nextProduct.id, lotId: nextProduct.lots[0]?.id ?? '', qty: 1, unitPriceMajor: nextProduct.salePrice, isManualPrice: false },
+      { key: `line-${Date.now()}-${prev.length}`, productId: '', lotId: '', qty: 1, unitPriceMajor: 0, isManualPrice: false },
     ]);
   }
 
   function handleConfirm() {
+    const valid = lines.filter((l) => l.productId && l.qty > 0);
+
+    if (valid.length === 0) {
+      return;
+    }
+
     onSubmit({
-      customerId,
-      invoiceDate: today,
-      overrideCreditLimit,
-      idempotencyKey,
-      lines: lines.map((line) => ({
-        productId: line.productId,
-        lotId: line.lotId || undefined,
-        qty: line.qty,
-        unitPriceMajor: line.isManualPrice ? line.unitPriceMajor.toFixed(2) : undefined,
-        taxRatePct: parsedTax,
+      customerId, invoiceDate: today, overrideCreditLimit, idempotencyKey,
+      lines: valid.map((line) => ({
+        productId: line.productId, lotId: line.lotId || undefined, qty: line.qty,
+        unitPriceMajor: line.isManualPrice ? line.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
       })),
     });
   }
@@ -136,14 +121,14 @@ export function CombinedSaleDrawer({
         {lines.map((line, idx) => {
           const validOrdinal = lines.slice(0, idx).filter((r) => r.productId && r.qty > 0).length;
           const prevLine = line.productId && line.qty > 0 ? preview?.lines[validOrdinal] : undefined;
-          const displayLine =
-            !line.isManualPrice && prevLine ? { ...line, unitPriceMajor: prevLine.unitPrice } : line;
+          const displayLine = !line.isManualPrice && prevLine ? { ...line, unitPriceMajor: prevLine.unitPrice } : line;
 
           return (
             <div key={line.key} className="space-y-1">
               <SaleLineRow
                 line={displayLine}
-                products={products}
+                today={today}
+                selectedProduct={selectedProducts.get(line.productId)}
                 businessUnits={businessUnits}
                 onProductChange={handleProductChange}
                 onUpdateLine={handleUpdateLine}
@@ -181,7 +166,7 @@ export function CombinedSaleDrawer({
             Total: {formatCurrency(displayTotal, t.currencyPrefix)}
           </span>
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button variant="primary" disabled={isSubmitting} onClick={handleConfirm}>
+          <Button variant="primary" disabled={isSubmitting || !lines.some((l) => l.productId)} onClick={handleConfirm}>
             {isSubmitting ? 'Posting...' : 'Post Combined Invoice'}
           </Button>
         </div>
