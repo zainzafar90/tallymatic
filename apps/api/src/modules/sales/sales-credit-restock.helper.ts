@@ -63,16 +63,19 @@ export function buildRestockBuckets(params: {
     });
   }
 
-  if (needScaled > 0n && params.prodPurchaseCostMinor > 0n) {
-    const costMinor = (params.prodPurchaseCostMinor * needScaled + QTY_SCALE / 2n) / QTY_SCALE;
+  if (needScaled > 0n) {
+    const costMinor = params.prodPurchaseCostMinor > 0n
+      ? (params.prodPurchaseCostMinor * needScaled + QTY_SCALE / 2n) / QTY_SCALE
+      : 0n;
     const origLot = params.orig.lotId ? params.lotById.get(params.orig.lotId) : undefined;
+    const fallbackSupWarr = origLot ? origLot.supplierWarrantyUntil : params.orig.lotSupplierWarrantyUntil;
 
     cogsRestoreMinor += costMinor;
     restockBuckets.push({
       qtyScaled: needScaled, costMinor, unitCostMinor: params.prodPurchaseCostMinor,
       supplierId: origLot?.supplierId ?? null, mfgDate: origLot?.mfgDate ?? null,
       shelfExpiryDate: origLot?.shelfExpiryDate ?? null,
-      supplierWarrantyUntil: origLot?.supplierWarrantyUntil ?? params.orig.lotSupplierWarrantyUntil ?? null,
+      supplierWarrantyUntil: fallbackSupWarr ?? null,
     });
   }
 

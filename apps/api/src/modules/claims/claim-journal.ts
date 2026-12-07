@@ -189,6 +189,10 @@ export function buildSwapClaimJournalLines(params: {
   totalCostMinor: MinorUnits;
   isSupplierRecoverable: boolean;
 }): JournalLineInput[] {
+  if (params.totalCostMinor <= 0n) {
+    return [];
+  }
+
   return [
     {
       accountCode: params.isSupplierRecoverable

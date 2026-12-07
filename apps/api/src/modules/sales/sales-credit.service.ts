@@ -127,7 +127,7 @@ export async function createSalesCreditNote(
             for (let bIdx = 0; bIdx < item.restockBuckets.length; bIdx++) {
               const bucket = item.restockBuckets[bIdx];
 
-              if (!bucket || bucket.costMinor <= 0n) {
+              if (!bucket || bucket.qtyScaled <= 0n) {
                 continue;
               }
 

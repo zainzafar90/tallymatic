@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { costLayerConsumptions, createDb, inventoryCostLayers, withTenantTx } from '@tallymatic/db';
+import { claims, costLayerConsumptions, createDb, inventoryCostLayers, salesInvoiceLines, stockLots, withTenantTx } from '@tallymatic/db';
 import { createApp } from '../app.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { seedDemoShopSubscription } from '../modules/tenant/seed-demo-subscription.helper.js';
@@ -145,7 +145,6 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Null Split Warranty Snapshots & Frac
       supplierId: sup.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-01',
       lines: [{ productId: fracProd.product.id, qty: 1, unitCostMajor: '0.02', lotCode: `FRAC-${suffix}` }],
     }, `nw-vf-${suffix}`)).status).toBe(201);
-
     const si3 = (await (await send(app, 'POST', '/api/sales/invoices', {
       customerId: cust.customer.id, invoiceDate: '2026-11-02',
       lines: [{ productId: fracProd.product.id, qty: 1, unitPriceMajor: '10', taxRatePct: 0 }],
@@ -159,13 +158,63 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Null Split Warranty Snapshots & Frac
       }, `nw-scf-${idx}-${suffix}`)).status).toBe(201);
     }
 
-    const fracLayers = await withTenantTx(appDb, org.id, (tx) =>
-      tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.productId, fracProd.product.id))
-    );
-    const scRestoredCost = fracLayers
-      .filter((l) => l.sourceType === 'SC')
-      .reduce((sum, l) => sum + (l.remainingCostMinor ?? 0n), 0n);
+    const [fracLayers, fracLots, fracInvLine] = await withTenantTx(appDb, org.id, (tx) => Promise.all([
+      tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.productId, fracProd.product.id)),
+      tx.select().from(stockLots).where(eq(stockLots.productId, fracProd.product.id)),
+      tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.id, line3Id)),
+    ]));
+    const scLayers = fracLayers.filter((l) => l.sourceType === 'SC');
+    const scLots = fracLots.filter((l) => l.sourceDocType === 'SC');
 
-    expect(scRestoredCost).toBe(2n);
+    expect([scLayers.length, scLots.length]).toEqual([3, 3]);
+    expect(scLayers.reduce((s, l) => s + (l.remainingCostMinor ?? 0n), 0n)).toBe(2n);
+    expect(scLayers.reduce((s, l) => s + Number(l.qtyRemainingBase), 0)).toBeCloseTo(1, 4);
+    expect(scLots.reduce((s, l) => s + Number(l.qtyRemainingBase), 0)).toBeCloseTo(1, 4);
+    expect(Number(fracInvLine[0]?.creditedQtyBase ?? 0)).toBeCloseTo(1, 4);
+
+    /* 4. Fractional claims preserve 0-cost quarantine RMA */
+    const rmaProd = (await (await send(app, 'POST', '/api/masters/products', {
+      name: `FracRma ${suffix}`, productType: 'stock', salePriceMajor: '10', purchaseCostMajor: '0.02',
+      warrantyCapPolicy: 'capped_by_supplier', defaultCustomerWarrantyDays: 90, defaultSupplierWarrantyDays: 180, preferredSupplierId: sup.supplier.id,
+    })).json()) as { product: { id: string } };
+    expect((await send(app, 'POST', '/api/purchases/bills', {
+      supplierId: sup.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-01',
+      lines: [{ productId: rmaProd.product.id, qty: 1, unitCostMajor: '0.02', lotCode: `RM-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
+    }, `nw-vr-${suffix}`)).status).toBe(201);
+    const si4 = (await (await send(app, 'POST', '/api/sales/invoices', {
+      customerId: cust.customer.id, invoiceDate: '2026-11-02',
+      lines: [{ productId: rmaProd.product.id, qty: 1, unitPriceMajor: '10', taxRatePct: 0 }],
+    }, `nw-si4-${suffix}`)).json()) as { invoiceId: string };
+    const line4Id = ((await (await send(app, 'GET', `/api/sales/invoices/${si4.invoiceId}/detail`)).json()) as { lines: Array<{ id: string }> }).lines[0]?.id ?? '';
+    const rmaClaimIds: string[] = [];
+
+    for (const [idx, qty] of [0.3333, 0.3333, 0.3334].entries()) {
+      const res = await send(app, 'POST', '/api/claims', {
+        customerId: cust.customer.id, invoiceId: si4.invoiceId, invoiceLineId: line4Id,
+        claimDate: '2026-11-05', qty, resolution: 'invoice_credit', reason: `Frac claim ${idx}`,
+      }, `nw-rc-${idx}-${suffix}`);
+      expect(res.status, await res.clone().text()).toBe(201);
+      rmaClaimIds.push(((await res.json()) as { claimId: string }).claimId);
+    }
+
+    const [rmaClaims, rmaLots] = await withTenantTx(appDb, org.id, (tx) => Promise.all([
+      tx.select().from(claims).where(eq(claims.sourceInvoiceLineId, line4Id)),
+      tx.select().from(stockLots).where(eq(stockLots.productId, rmaProd.product.id)),
+    ]));
+    const qLots = rmaLots.filter((l) => l.sourceDocType === 'CLM');
+    const zeroClaim = rmaClaims.find((c) => c.carryingCostMinor === 0n);
+
+    expect(rmaClaims.every((c) => c.claimStatus === 'approved' && Boolean(c.quarantineLotId))).toBe(true);
+    expect([rmaClaims.reduce((s, c) => s + c.carryingCostMinor, 0n), qLots.length, zeroClaim?.id]).toEqual([2n, 3, rmaClaimIds[1]]);
+    expect(qLots.reduce((s, l) => s + Number(l.qtyRemainingBase), 0)).toBeCloseTo(1, 4);
+
+    const settleRes = await send(app, 'POST', '/api/claims/settle-rma', {
+      claimId: zeroClaim?.id, settledDate: '2026-11-10', outcome: 'supplier_replacement', notes: 'Zero-cost fractional swap',
+    }, `nw-settle-${suffix}`);
+    expect(settleRes.status, await settleRes.clone().text()).toBe(200);
+    const postLots = await withTenantTx(appDb, org.id, (tx) => tx.select().from(stockLots).where(eq(stockLots.productId, rmaProd.product.id)));
+
+    expect(Number(postLots.find((l) => l.id === zeroClaim?.quarantineLotId)?.qtyRemainingBase ?? -1)).toBe(0);
+    expect(Number(postLots.find((l) => l.lotCode.startsWith('RMA-REPL-'))?.qtyRemainingBase ?? 0)).toBeCloseTo(0.3333, 4);
   });
 });

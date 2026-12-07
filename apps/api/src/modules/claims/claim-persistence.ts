@@ -104,7 +104,7 @@ export async function persistClaimAndClearingsTx(
     claimStatus: ClaimStatus;
     warrantyStatusAtClaim: string;
     warrantyOverrideBy?: string;
-    journalEntryId: string;
+    journalEntryId: string | null;
     reason: string;
     actorId?: string;
     sliceAdjustment: ClaimSliceAdjustmentResult | null;

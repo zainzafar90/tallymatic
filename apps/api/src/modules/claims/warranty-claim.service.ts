@@ -129,23 +129,25 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
           });
         }
 
-        const journal = await postJournalInTx(tx, {
-          organizationId: input.organizationId,
-          branchId,
-          actorId: input.actorId,
-          voucherType: 'CLM',
-          voucherNo: claimNumber,
-          entryDate: input.claimDate,
-          reference: target.invoice.invoiceNumber,
-          memo: `Claim ${claimNumber}: ${input.reason}`,
-          lines: journalLinesToPost,
-        });
+        const journal = journalLinesToPost.length > 0
+          ? await postJournalInTx(tx, {
+              organizationId: input.organizationId,
+              branchId,
+              actorId: input.actorId,
+              voucherType: 'CLM',
+              voucherNo: claimNumber,
+              entryDate: input.claimDate,
+              reference: target.invoice.invoiceNumber,
+              memo: `Claim ${claimNumber}: ${input.reason}`,
+              lines: journalLinesToPost,
+            })
+          : null;
 
-        /* Only create quarantine stock lot when 230102 debit was booked */
+        /* Create quarantine lot for supplier-recoverable physical stock */
         const needsSupplierRma =
           target.eligibility.supplierRmaRecoverable &&
           (input.resolution === 'direct_swap' || input.resolution === 'invoice_credit') &&
-          carryingCostMinor > 0n;
+          target.product.productType !== 'service';
         const quarantineLotId = needsSupplierRma
           ? await createQuarantineStockLotTx(tx, {
               organizationId: input.organizationId,
@@ -155,7 +157,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
               claimNumber,
               claimDate: input.claimDate,
               supplierWarrantyUntil: target.line.lotSupplierWarrantyUntil,
-              journalId: journal.id,
+              journalId: journal?.id ?? target.invoice.id,
               qty: input.qty,
               carryingCostMinor,
             })
@@ -181,7 +183,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
           qty: input.qty, resolution: input.resolution, surplusMode: input.surplusMode,
           approvedAmountMinor, claimStatus: nextClaimStatus, warrantyStatusAtClaim: target.warrantyStatusAtClaim,
           warrantyOverrideBy: target.overrideAuthorized ? input.actorId : undefined,
-          journalEntryId: journal.id, reason: input.reason, actorId: input.actorId, sliceAdjustment,
+          journalEntryId: journal?.id ?? null, reason: input.reason, actorId: input.actorId, sliceAdjustment,
         });
 
         if (swapSplits.length > 0) {
@@ -189,7 +191,7 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
             swapSplits.map((sp) => ({
               organizationId: input.organizationId, costLayerId: sp.layerId, consumerType: 'CLM' as const,
               consumerId: claim.id, qtyConsumedBase: String(sp.qtyConsumed),
-              unitTotalCostMinor: sp.unitTotalCostMinor, totalCostMinor: sp.totalCostMinor, journalEntryId: journal.id,
+              unitTotalCostMinor: sp.unitTotalCostMinor, totalCostMinor: sp.totalCostMinor, journalEntryId: journal?.id ?? null,
             }))
           );
         }
