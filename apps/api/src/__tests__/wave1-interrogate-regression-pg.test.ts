@@ -102,6 +102,17 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Adversarial Interrogate Regre
       })).status
     ).toBe(400);
 
+    /* Seed cash float before reversing EP */
+    const floatRes = await postJson(app, '/api/accounting/journals', {
+      entryDate: today,
+      memo: 'Opening cash float',
+      lines: [
+        { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitMajor: 1000 },
+        { accountCode: NOMINAL_CODES.OWNER_CAPITAL, creditMajor: 1000 },
+      ],
+    });
+    expect(floatRes.status).toBe(201);
+
     /* Blockers 1, 2 & 3: Reversing EP nets bank overview + cash P&L and blocks re-reversal */
     const epRes = await postJson(app, '/api/banking/vouchers', {
       docType: 'EP',
@@ -129,7 +140,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Adversarial Interrogate Regre
     const bankAfterRev = (await (await app.request('/api/banking/overview')).json()) as {
       bankAccounts: Array<{ code: string; balance: number }>;
     };
-    expect(bankAfterRev.bankAccounts.find((b) => b.code === NOMINAL_CODES.CASH_ON_HAND)?.balance).toBe(0);
+    expect(bankAfterRev.bankAccounts.find((b) => b.code === NOMINAL_CODES.CASH_ON_HAND)?.balance).toBe(1000);
     expect((await getAccountingStatements(appDb, tenant.org.id, 'cash')).profitAndLoss.operatingExpenses).toBe(0);
 
     /* Blocker 8: Repeated-product PO allocates sequentially; unordered product blocked */

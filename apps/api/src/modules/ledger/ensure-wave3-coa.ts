@@ -85,6 +85,7 @@ export async function ensureDefaultCoaAccountsTx(
         isBankOrCash: Boolean(acc.isBankOrCash),
         isControlAccount: Boolean(acc.isControlAccount),
         isSystemAccount: Boolean(acc.isSystemAccount),
+        allowOverdraft: Boolean(acc.allowOverdraft),
       })
       .onConflictDoNothing()
       .returning({ id: accounts.id, code: accounts.code });

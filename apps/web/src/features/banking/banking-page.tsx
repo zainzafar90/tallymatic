@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeftRight, FileCheck2, Receipt, Scale } from 'lucide-react';
+import { ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -7,6 +7,8 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
+import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
+import { BankAccountsGrid } from './bank-accounts-grid';
 import { BankingActionDrawer, type BankingDrawerMode } from './banking-action-drawer';
 import { useBankingMutations, useBankingOverview } from './banking.queries';
 
@@ -21,6 +23,8 @@ const PDC_BADGE_COLORS: Record<string, 'zinc' | 'amber' | 'emerald' | 'rose'> = 
 
 export function BankingPage() {
   const [drawerMode, setDrawerMode] = useState<BankingDrawerMode | null>(null);
+  const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
+  const [editingBank, setEditingBank] = useState<EditableAccountSeed | null>(null);
 
   const { t } = useLocale();
   const bankingQuery = useBankingOverview();
@@ -32,13 +36,31 @@ export function BankingPage() {
 
   if (bankingQuery.isError || !bankingQuery.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load banking balances.
+      <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        <span>Failed to load banking balances.</span>
+        <Button size="xs" variant="outline" onClick={() => void bankingQuery.refetch()}>Retry</Button>
       </div>
     );
   }
 
   const data = bankingQuery.data;
+  const bankSections = data.bankSectionId
+    ? [{ id: data.bankSectionId, code: '2309', name: 'Cash & Bank', category: 'asset' }]
+    : [];
+
+  function openNewBank() {
+    setEditingBank(null);
+    setAccountDrawerOpen(true);
+  }
+
+  function openEditBank(acct: (typeof data.bankAccounts)[number]) {
+    setEditingBank({
+      ...acct,
+      isBankOrCash: true,
+      status: 'active',
+    });
+    setAccountDrawerOpen(true);
+  }
 
   async function handlePdcAction(pdcId: string, event: 'PRESENT' | 'CLEAR' | 'BOUNCE' | 'STOP') {
     try {
@@ -76,28 +98,23 @@ export function BankingPage() {
               <Scale className="size-4" />
               <span>Contra</span>
             </Button>
-            <Button size="sm" onClick={() => setDrawerMode('pdc')}>
+            <Button size="sm" variant="outline" onClick={() => setDrawerMode('pdc')}>
               <FileCheck2 className="size-4" />
               <span>Log PDC</span>
+            </Button>
+            <Button size="sm" variant="primary" onClick={openNewBank} disabled={!data.bankSectionId}>
+              <Plus className="size-4" />
+              <span>Add Bank / Cash</span>
             </Button>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {data.bankAccounts.map((acct) => (
-          <div
-            key={acct.id}
-            className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900"
-          >
-            <p className="font-mono-num text-xs text-zinc-500">{acct.code}</p>
-            <p className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{acct.name}</p>
-            <p className="mt-2 font-mono-num text-lg font-bold text-emerald-600 dark:text-emerald-400">
-              {formatCurrency(acct.balance, t.currencyPrefix)}
-            </p>
-          </div>
-        ))}
-      </div>
+      <BankAccountsGrid
+        accounts={data.bankAccounts}
+        currencyPrefix={t.currencyPrefix}
+        onEdit={openEditBank}
+      />
 
       <TableContainer>
         <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
@@ -135,16 +152,16 @@ export function BankingPage() {
                   <td className="px-4 py-3 text-end">
                     <div className="inline-flex items-center gap-1.5">
                       {(pdc.status === 'received' || pdc.status === 'returned') && (
-                        <Button size="xs" variant="outline" onClick={() => void handlePdcAction(pdc.id, 'PRESENT')}>
+                        <Button size="xs" variant="outline" disabled={mutations.transitionPdc.isPending} onClick={() => void handlePdcAction(pdc.id, 'PRESENT')}>
                           Present
                         </Button>
                       )}
                       {pdc.status === 'presented' && (
                         <>
-                          <Button size="xs" onClick={() => void handlePdcAction(pdc.id, 'CLEAR')}>
+                          <Button size="xs" disabled={mutations.transitionPdc.isPending} onClick={() => void handlePdcAction(pdc.id, 'CLEAR')}>
                             Clear &amp; Post
                           </Button>
-                          <Button size="xs" variant="outline" onClick={() => void handlePdcAction(pdc.id, 'BOUNCE')}>
+                          <Button size="xs" variant="outline" disabled={mutations.transitionPdc.isPending} onClick={() => void handlePdcAction(pdc.id, 'BOUNCE')}>
                             Bounce
                           </Button>
                         </>
@@ -160,6 +177,18 @@ export function BankingPage() {
 
       {drawerMode && (
         <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />
+      )}
+      {accountDrawerOpen && bankSections.length > 0 && (
+        <AccountFormDrawer
+          isOpen
+          isBankOnly
+          sections={bankSections}
+          defaultSectionId={data.bankSectionId ?? undefined}
+          suggestedCode={data.nextBankCode}
+          today={data.today}
+          editing={editingBank}
+          onClose={() => setAccountDrawerOpen(false)}
+        />
       )}
     </div>
   );

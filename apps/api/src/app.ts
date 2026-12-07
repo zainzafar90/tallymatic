@@ -134,7 +134,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createDashboardRoutes(options.db));
   app.route('/', createReportsRoutes(options.db));
   app.route('/', createPlatformRoutes(options.db, options.adminDb));
-  app.route('/', createSmartSettingsRoutes(options.db));
+  app.route('/', createSmartSettingsRoutes(options.db, options.adminDb));
 
   app.doc('/api/openapi.json', {
     openapi: '3.1.0',

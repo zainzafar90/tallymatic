@@ -91,7 +91,7 @@ export function handleApiError(err: Error, c: Context): Response {
     return c.json({ ok: false, code: 'INVARIANT_CONFLICT', error: 'Ledger or terminal state invariant violated' }, 409);
   }
 
-  if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02') {
+  if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02' || pgCode === '22003') {
     return c.json({ ok: false, code: 'INVALID_REFERENCE', error: 'Invalid input or referenced record in this organization' }, 400);
   }
 

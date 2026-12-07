@@ -42,7 +42,7 @@ export function DashboardBankStockCol({
           {bankBalances.map((b) => (
             <div key={b.code} className="flex items-center justify-between py-2 text-xs">
               <span className="truncate text-zinc-700 dark:text-zinc-300">{b.name}</span>
-              <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
+              <span className={`font-mono-num font-semibold ${b.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-950 dark:text-white'}`}>
                 {formatCurrency(b.balance, currencyPrefix)}
               </span>
             </div>

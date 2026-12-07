@@ -9,6 +9,7 @@ export interface SeedAccount {
   isBankOrCash?: boolean;
   isControlAccount?: boolean;
   isSystemAccount?: boolean;
+  allowOverdraft?: boolean;
 }
 
 /* 6-digit COA codes matching Octal nominal export */
@@ -36,10 +37,10 @@ export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
   { code: '230401', name: 'Customer WHT Advance', category: 'asset', sectionCode: '2304', sectionName: 'Tax Receivables', isSystemAccount: true },
   { code: '230501', name: 'LC Margin Deposits', category: 'asset', sectionCode: '2305', sectionName: 'Deposits & Prepayments' },
   { code: '230801', name: 'PKR Contra Clearing Account', category: 'asset', sectionCode: '2308', sectionName: 'Clearing Accounts', isSystemAccount: true },
-  { code: '230901', name: 'Cash on hand', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true, isSystemAccount: true },
-  { code: '230902', name: 'Current account 1', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true },
-  { code: '230903', name: 'Current account 2', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true },
-  { code: '230904', name: 'Savings account 1', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true },
+  { code: '230901', name: 'Cash on hand', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true, isSystemAccount: true, allowOverdraft: false },
+  { code: '230902', name: 'Current account 1', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true, allowOverdraft: true },
+  { code: '230903', name: 'Current account 2', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true, allowOverdraft: true },
+  { code: '230904', name: 'Savings account 1', category: 'asset', sectionCode: '2309', sectionName: 'Cash & Bank', isBankOrCash: true, allowOverdraft: true },
   { code: '230990', name: 'Inter-Division Clearing Receivable', category: 'asset', sectionCode: '2309', sectionName: 'Division Clearing', isSystemAccount: true },
 
   { code: '310101', name: 'Owner Capital', category: 'equity', sectionCode: '3101', sectionName: 'Capital' },

@@ -17,6 +17,7 @@ import {
 import type { LockDateMode, VoucherType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertAccountsAndCashGuardTx } from './cash-overdraft-guard.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from './ensure-wave3-coa.js';
 
@@ -140,6 +141,15 @@ export async function postJournalInTx(
     accountIds = await ensureDefaultCoaAccountsTx(tx, input.organizationId, neededCodes);
   }
 
+  await assertAccountsAndCashGuardTx(tx, {
+    organizationId: input.organizationId,
+    lines: validated.lines,
+    accountIdMap: accountIds,
+    isReversal: Boolean(input.reversalOfEntryId),
+  });
+
+  const actorUuid = input.actorId && UUID_RE.test(input.actorId) ? input.actorId : undefined;
+
   /* Insert draft, add lines, then finalize atomically */
   const [entry] = await tx
     .insert(journalEntries)
@@ -154,6 +164,7 @@ export async function postJournalInTx(
       sourceEntityType: validated.sourceEntityType,
       sourceEntityId: validated.sourceEntityId,
       reversalOfEntryId: input.reversalOfEntryId,
+      createdBy: actorUuid,
       status: 'draft',
     })
     .returning();
@@ -195,7 +206,7 @@ export async function postJournalInTx(
 
   await tx
     .update(journalEntries)
-    .set({ status: 'posted', postedAt: new Date() })
+    .set({ status: 'posted', postedBy: actorUuid, postedAt: new Date() })
     .where(eq(journalEntries.id, entry.id));
 
   return { id: entry.id, voucherNo: entry.voucherNo };

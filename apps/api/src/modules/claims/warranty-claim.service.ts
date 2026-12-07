@@ -73,7 +73,18 @@ export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand)
       .from(businessUnits)
       .where(eq(businessUnits.id, target.line.businessUnitId));
     const [cashAcct] = claimedUnit?.defaultCashAccountId
-      ? await tx.select({ code: accounts.code }).from(accounts).where(eq(accounts.id, claimedUnit.defaultCashAccountId))
+      ? await tx
+          .select({ code: accounts.code })
+          .from(accounts)
+          .where(
+            and(
+              eq(accounts.id, claimedUnit.defaultCashAccountId),
+              eq(accounts.organizationId, input.organizationId),
+              eq(accounts.isBankOrCash, true),
+              eq(accounts.allowPaymentReceipt, true),
+              eq(accounts.status, 'active')
+            )
+          )
       : [];
     const directCashAccountCode = cashAcct?.code;
 

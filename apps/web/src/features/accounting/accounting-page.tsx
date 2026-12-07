@@ -10,6 +10,7 @@ import type { BusinessUnitSummary } from '../khata/khata.types';
 import { useAccountingStatements, useJournalRegister } from './accounting.queries';
 import type { AccountingBasis } from './accounting.types';
 import { ClearingLogPanel } from './clearing-log-panel';
+import { CoaManagerPanel } from './coa-manager-panel';
 import { DivisionSettlementStrip } from './division-settlement-strip';
 import { JournalRegisterPanel } from './journal-register-panel';
 import { ManualJournalDrawer } from './manual-journal-drawer';
@@ -26,6 +27,7 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
   const [rawBasis, setBasisParam] = useUrlParam('basis', 'accrual');
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
   const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
+  const [view, setView] = useUrlParam('view', 'ledger');
   const [isJvOpen, setIsJvOpen] = useState(false);
   const statementsQuery = useAccountingStatements(basis, unitFilter);
   const registerQuery = useJournalRegister();
@@ -63,8 +65,8 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
       )}
 
       <SectionHeader
-        title="General Ledger, Trial Balance & Division Cashbox"
-        subtitle={`Immutable double-entry ledger (${data.coaCount} seeded Octal-compatible 6-digit accounts · ${data.nominalActivityCount} posted lines)`}
+        title="General Ledger, Trial Balance & Chart of Accounts"
+        subtitle={`Double-entry ledger (${data.coaCount} nominal accounts · ${data.nominalActivityCount} posted lines)`}
         badge={
           data.trialBalance.isBalanced ? (
             <Badge color="emerald">
@@ -75,33 +77,36 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
         actions={
           <>
             <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
-              <Button
-                size="xs"
-                variant={basis === 'accrual' ? 'dark' : 'ghost'}
-                onClick={() => setBasisParam('accrual')}
-              >
-                Accrual Basis
+              <Button size="xs" variant={view !== 'coa' ? 'dark' : 'ghost'} onClick={() => setView('ledger')}>
+                Ledger &amp; TB
               </Button>
-              <Button
-                size="xs"
-                variant={basis === 'cash' ? 'dark' : 'ghost'}
-                onClick={() => setBasisParam('cash')}
-              >
-                Cash Accounting
+              <Button size="xs" variant={view === 'coa' ? 'dark' : 'ghost'} onClick={() => setView('coa')}>
+                Chart of Accounts
               </Button>
             </div>
-
-            <Select
-              value={unitFilter}
-              options={[
-                { value: '', label: 'All Business Units' },
-                ...businessUnits.map((unit) => ({ value: unit.id, label: `${unit.name} Only` })),
-              ]}
-              onChange={setUnitFilter}
-              className="min-w-44"
-            />
+            {view !== 'coa' && (
+              <>
+                <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
+                  <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'ghost'} onClick={() => setBasisParam('accrual')}>
+                    Accrual
+                  </Button>
+                  <Button size="xs" variant={basis === 'cash' ? 'dark' : 'ghost'} onClick={() => setBasisParam('cash')}>
+                    Cash
+                  </Button>
+                </div>
+                <Select
+                  value={unitFilter}
+                  options={[
+                    { value: '', label: 'All Divisions' },
+                    ...businessUnits.map((unit) => ({ value: unit.id, label: `${unit.name} Only` })),
+                  ]}
+                  onChange={setUnitFilter}
+                  className="min-w-40"
+                />
+              </>
+            )}
             {registerQuery.data && (
-              <Button size="sm" onClick={() => setIsJvOpen(true)}>
+              <Button size="sm" variant="primary" onClick={() => setIsJvOpen(true)}>
                 <FilePlus2 className="size-4" />
                 <span>Manual JV</span>
               </Button>
@@ -110,19 +115,25 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
         }
       />
 
-      <DivisionSettlementStrip businessUnits={businessUnits} />
+      {view === 'coa' ? (
+        <CoaManagerPanel />
+      ) : (
+        <>
+          <DivisionSettlementStrip businessUnits={businessUnits} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <TrialBalanceTable basis={basis} trialBalance={data.trialBalance} />
-        <div className="space-y-4 lg:col-span-5">
-          <ProfitLossPanel basis={basis} profitAndLoss={data.profitAndLoss} />
-          <ClearingLogPanel clearings={data.clearings} />
-        </div>
-      </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <TrialBalanceTable basis={basis} trialBalance={data.trialBalance} />
+            <div className="space-y-4 lg:col-span-5">
+              <ProfitLossPanel basis={basis} profitAndLoss={data.profitAndLoss} />
+              <ClearingLogPanel clearings={data.clearings} />
+            </div>
+          </div>
 
-      {registerQuery.data && <JournalRegisterPanel register={registerQuery.data} />}
+          {registerQuery.data && <JournalRegisterPanel register={registerQuery.data} />}
 
-      <NominalActivityTable rows={data.nominalRows} />
+          <NominalActivityTable rows={data.nominalRows} />
+        </>
+      )}
 
       {registerQuery.data && (
         <ManualJournalDrawer isOpen={isJvOpen} register={registerQuery.data} onClose={() => setIsJvOpen(false)} />

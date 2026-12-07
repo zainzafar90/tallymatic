@@ -48,7 +48,26 @@ export async function ensureDemoShopSeeded(
     businessUnitLabel: 'Division',
   });
 
+  await adminDb
+    .update(organizations)
+    .set({
+      legalName: 'Al-Noor Electronics & Mobile Parts',
+      ntn: '4123456-7',
+      phone: '+92-300-4112233',
+      address: 'Shop 14, Hall Road Electronics Market, Lahore',
+    })
+    .where(eq(organizations.id, tenant.org.id));
+
   const seeded = await withTenantTx(appDb, tenant.org.id, async (tx) => {
+    await postJournalInTx(tx, {
+      organizationId: tenant.org.id, branchId: tenant.branch.id, voucherType: 'JN',
+      entryDate: addDaysIso(today, -30), memo: 'Opening owner capital & shop float',
+      lines: [
+        { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: toMinor('250000'), creditBaseMinor: 0n },
+        { accountCode: NOMINAL_CODES.CURRENT_BANK, debitBaseMinor: toMinor('500000'), creditBaseMinor: 0n },
+        { accountCode: NOMINAL_CODES.OWNER_CAPITAL, debitBaseMinor: 0n, creditBaseMinor: toMinor('750000') },
+      ],
+    });
     const [uPanels, uBatteries, uAccessories] = await tx
       .insert(businessUnits)
       .values([

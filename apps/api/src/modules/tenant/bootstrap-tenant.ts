@@ -119,6 +119,7 @@ export async function bootstrapTenantOrg(adminDb: TallymaticDb, input: Bootstrap
           isBankOrCash: seed.isBankOrCash ?? false,
           isControlAccount: seed.isControlAccount ?? false,
           isSystemAccount: seed.isSystemAccount ?? false,
+          allowOverdraft: seed.allowOverdraft ?? false,
         };
       })
     );

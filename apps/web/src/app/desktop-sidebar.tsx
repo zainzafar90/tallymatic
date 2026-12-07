@@ -12,6 +12,7 @@ export type { AppSection } from './nav-items';
 
 export interface DesktopSidebarProps {
   orgName: string;
+  fiscalMode: string;
   userEmail?: string;
   canSignOut?: boolean;
   activeSection: AppSection;
@@ -21,8 +22,21 @@ export interface DesktopSidebarProps {
   onSignOut?: () => void;
 }
 
+function formatFiscalLabel(mode: string): string {
+  if (mode === 'live') {
+    return 'FBR: Live';
+  }
+
+  if (mode === 'sandbox') {
+    return 'FBR: Sandbox';
+  }
+
+  return 'FBR: Off';
+}
+
 export function DesktopSidebar({
   orgName,
+  fiscalMode,
   userEmail,
   canSignOut = false,
   activeSection,
@@ -53,8 +67,14 @@ export function DesktopSidebar({
             T
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white">{orgName}</p>
-            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">FBR: Off · Double-Entry</p>
+            <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>{orgName}</p>
+            <button
+              type="button"
+              onClick={() => onSelectSection('settings')}
+              className="cursor-pointer truncate rounded text-start text-[11px] text-zinc-500 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-zinc-400 dark:hover:text-emerald-400"
+            >
+              {formatFiscalLabel(fiscalMode)} · Double-Entry
+            </button>
           </div>
         </div>
       </SidebarHeader>

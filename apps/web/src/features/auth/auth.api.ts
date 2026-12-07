@@ -9,8 +9,14 @@ export interface SessionResponse {
     id: string;
     name: string;
     slug: string;
+    legalName?: string;
+    ntn?: string;
+    stn?: string;
+    address?: string;
+    phone?: string;
     baseCurrency: string;
     fiscalMode: string;
+    fbrPosId?: string;
     businessUnitLabel: string;
   } | null;
   actorRole: string | null;

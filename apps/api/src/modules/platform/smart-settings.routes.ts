@@ -1,7 +1,8 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
-import { updateSmartSettingsSchema } from '@tallymatic/shared';
+import { updateOrganizationProfileSchema, updateSmartSettingsSchema } from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { getOrganizationProfile, updateOrganizationProfile } from './organization-profile.service.js';
 import {
   getOrgSmartSettings,
   toggleFavouriteReport,
@@ -10,11 +11,42 @@ import {
 
 const toggleFavBody = z.object({ reportKey: z.string().min(2).max(160) });
 
-export function createSmartSettingsRoutes(db: TallymaticDb) {
+export function createSmartSettingsRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.put('/api/settings/smart', requireRoles('owner', 'manager'));
+  router.patch('/api/settings/organization', requireRoles('owner', 'manager'));
   router.post('/api/settings/smart/favourites/toggle', requireRoles('owner', 'manager', 'clerk'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/settings/organization',
+      tags: ['Platform & SaaS'],
+      responses: { 200: { description: 'Organization legal profile, letterhead, and FBR fiscal mode' } },
+    }),
+    async (c) => c.json(await getOrganizationProfile(adminDb, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/api/settings/organization',
+      tags: ['Platform & SaaS'],
+      request: { body: { required: true, content: { 'application/json': { schema: updateOrganizationProfileSchema } } } },
+      responses: { 200: { description: 'Updated organization profile and FBR fiscal mode' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const data = await updateOrganizationProfile(adminDb, db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...data });
+    }
+  );
 
   router.openapi(
     createRoute({

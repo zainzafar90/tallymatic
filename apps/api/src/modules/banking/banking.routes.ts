@@ -8,6 +8,7 @@ import {
   transitionPdcSchema,
 } from '@tallymatic/shared';
 import { assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { listActiveBankAccounts } from '../ledger/accounts.query.js';
 import { getBankingOverview } from './banking.query.js';
 import { postBankTransfer, postCashVoucher } from './cash-transfer.service.js';
 import { postContraPayment } from './contra-payment.service.js';
@@ -22,6 +23,16 @@ export function createBankingRoutes(db: TallymaticDb) {
   router.post('/api/banking/vouchers', requireRoles('owner', 'manager', 'clerk'));
   router.post('/api/banking/transfers', requireRoles('owner', 'manager'));
   router.post('/api/banking/contra', requireRoles('owner', 'manager'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/banking/accounts',
+      tags: ['Banking & PDC'],
+      responses: { 200: { description: 'Active bank & cash accounts with live balances' } },
+    }),
+    async (c) => c.json(await listActiveBankAccounts(db, c.get('organizationId')))
+  );
 
   router.openapi(
     createRoute({

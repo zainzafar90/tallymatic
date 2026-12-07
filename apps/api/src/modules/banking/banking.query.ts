@@ -1,10 +1,9 @@
-import { asc, desc, inArray } from 'drizzle-orm';
+import { asc, desc } from 'drizzle-orm';
 import {
+  accountSections,
   accounts,
   businessUnits,
   customers,
-  journalEntries,
-  journalLines,
   postDatedCheques,
   suppliers,
   withTenantTx,
@@ -12,45 +11,51 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { queryAccountBalancesMapTx } from '../ledger/accounts.query.js';
 
 export async function getBankingOverview(db: TallymaticDb, organizationId: string) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [acctRows, entryRows, lineRows, pdcRows, custRows, supRows, unitRows] = await Promise.all([
+      const [acctRows, sectionRows, balanceMap, pdcRows, custRows, supRows, unitRows] = await Promise.all([
         tx.select().from(accounts).orderBy(asc(accounts.code)),
-        tx.select().from(journalEntries).where(inArray(journalEntries.status, ['posted', 'reversed'])),
-        tx.select().from(journalLines),
+        tx.select().from(accountSections).orderBy(asc(accountSections.code)),
+        queryAccountBalancesMapTx(tx, organizationId),
         tx.select().from(postDatedCheques).orderBy(asc(postDatedCheques.depositDate), desc(postDatedCheques.createdAt)),
         tx.select().from(customers).orderBy(asc(customers.businessName)),
         tx.select().from(suppliers).orderBy(asc(suppliers.businessName)),
         tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
       ]);
 
-    const postedIds = new Set(entryRows.map((e) => e.id));
-    const netByAccountId = new Map<string, bigint>();
+    const bankSectionId =
+      sectionRows.find((s) => s.code === '2309')?.id ??
+      sectionRows.find((s) => s.category === 'asset')?.id ??
+      null;
+    const usedCodes = new Set(acctRows.map((a) => a.code));
+    let candidate = 230905;
 
-    for (const line of lineRows) {
-      if (!postedIds.has(line.journalEntryId)) {
-        continue;
-      }
-
-      const prev = netByAccountId.get(line.accountId) ?? 0n;
-
-      netByAccountId.set(line.accountId, prev + line.debitBaseMinor - line.creditBaseMinor);
+    while (usedCodes.has(String(candidate)) || candidate === 230990) {
+      candidate += 1;
     }
 
+    const nextBankCode = String(candidate);
     const bankAccounts = acctRows
       .filter((a) => a.isBankOrCash && a.status === 'active')
       .map((a) => {
-        const balanceMinor = netByAccountId.get(a.id) ?? 0n;
+        const balanceMinor = balanceMap.get(a.id)?.balanceMinor ?? 0n;
 
         return {
           id: a.id,
           code: a.code,
           name: a.name,
+          sectionId: a.sectionId,
+          bankName: a.bankName ?? null,
+          bankAccountNo: a.bankAccountNo ?? null,
+          iban: a.iban ?? null,
           allowPaymentReceipt: a.allowPaymentReceipt,
+          allowOverdraft: a.allowOverdraft,
+          isSystemAccount: a.isSystemAccount,
           balanceMinor: balanceMinor.toString(),
           balance: minorToNumber(balanceMinor),
         };
@@ -96,6 +101,8 @@ export async function getBankingOverview(db: TallymaticDb, organizationId: strin
 
     return {
       today: todayIsoDate(),
+      bankSectionId,
+      nextBankCode,
       summary: {
         totalCashAndBank: minorToNumber(totalCashMinor),
         openReceivablePdcs: minorToNumber(openPdcrMinor),

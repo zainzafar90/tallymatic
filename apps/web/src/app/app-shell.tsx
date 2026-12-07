@@ -47,7 +47,10 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const orgName = khataQuery.data?.org.name ?? 'Tallymatic ERP';
+  const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'Tallymatic ERP';
+  const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
+  const fiscalLabels: Record<string, string> = { live: 'FBR: LIVE', sandbox: 'FBR: SANDBOX', off: 'FBR: OFF' };
+  const fiscalText = fiscalLabels[fiscalMode] ?? 'FBR: OFF';
   const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
@@ -82,7 +85,7 @@ export function AppShell() {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white">{orgName}</p>
-              <p className="truncate text-xs text-emerald-600 dark:text-emerald-400">FBR: OFF</p>
+              <p className="truncate text-xs text-emerald-600 dark:text-emerald-400">{fiscalText}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
@@ -107,6 +110,7 @@ export function AppShell() {
         sidebar={
           <DesktopSidebar
             orgName={orgName}
+            fiscalMode={fiscalMode}
             userEmail={sessionQuery.data?.user.email}
             canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
             activeSection={activeSection}

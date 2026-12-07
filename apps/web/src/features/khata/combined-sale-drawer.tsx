@@ -3,6 +3,7 @@ import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { useSessionQuery } from '../auth/auth.queries';
 import type { CreateCombinedInvoicePayload } from './khata.api';
 import type { BusinessUnitSummary, ProductOption } from './khata.types';
 import { SaleLineRow, type SaleDraftLine } from './sale-line-row';
@@ -27,6 +28,13 @@ export function CombinedSaleDrawer({
   onSubmit,
 }: CombinedSaleDrawerProps) {
   const { t } = useLocale();
+  const sessionQuery = useSessionQuery();
+  const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
+  const fiscalLabels: Record<string, string> = {
+    live: 'FBR Fiscal Mode: LIVE',
+    sandbox: 'FBR Fiscal Mode: SANDBOX',
+    off: 'FBR Fiscal Mode: Off',
+  };
   const firstProduct = products[0];
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [lines, setLines] = useState<SaleDraftLine[]>([
@@ -103,7 +111,7 @@ export function CombinedSaleDrawer({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Badge color="zinc">FBR Auto-Submit: OFF (Safe Local Posting)</Badge>
+        <Badge color={fiscalMode === 'off' ? 'zinc' : 'amber'}>{fiscalLabels[fiscalMode] ?? 'FBR Fiscal Mode: Off'}</Badge>
       </div>
 
       <div className="space-y-2.5">

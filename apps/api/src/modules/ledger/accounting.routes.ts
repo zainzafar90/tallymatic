@@ -1,13 +1,17 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import {
+  createAccountSchema,
   createManualJournalSchema,
   reportQuerySchema,
   reverseJournalSchema,
+  updateAccountSchema,
 } from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listJournalEntriesAndAccounts } from './accounting-journals.query.js';
 import { getAccountingStatements } from './accounting.query.js';
+import { listChartOfAccounts } from './accounts.query.js';
+import { createAccount, updateAccount } from './accounts.service.js';
 import { postManualJournal, reverseJournalEntry } from './manual-journal.service.js';
 
 const journalIdParam = z.object({ id: z.string().uuid() });
@@ -16,6 +20,58 @@ export function createAccountingRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/accounting/*', requireRoles('owner', 'manager'));
+  router.patch('/api/accounting/*', requireRoles('owner', 'manager'));
+
+  router.openapi(
+    createRoute({ method: 'get', path: '/api/accounting/accounts', tags: ['Accounting & Ledger'], responses: { 200: { description: 'Chart of Accounts with sections and live balances' } } }),
+    async (c) => c.json(await listChartOfAccounts(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/accounting/accounts',
+      tags: ['Accounting & Ledger'],
+      request: { body: { required: true, content: { 'application/json': { schema: createAccountSchema } } } },
+      responses: { 201: { description: 'Created COA or Bank/Cash account with optional opening balance' } },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const data = await createAccount(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, ...data }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/api/accounting/accounts/{id}',
+      tags: ['Accounting & Ledger'],
+      request: {
+        params: journalIdParam,
+        body: { required: true, content: { 'application/json': { schema: updateAccountSchema } } },
+      },
+      responses: { 200: { description: 'Updated COA or Bank/Cash account' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const data = await updateAccount(db, {
+        ...body,
+        accountId: id,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...data });
+    }
+  );
 
   router.openapi(
     createRoute({

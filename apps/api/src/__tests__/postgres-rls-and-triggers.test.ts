@@ -37,8 +37,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
         organizationId: tenantA.org.id, branchId: tenantA.branch.id, voucherType: 'JN',
         entryDate: today, memo: 'Secret Tenant A',
         lines: [
-          { accountCode: NOMINAL_CODES.OFFICE_MAINTENANCE, debitBaseMinor: 10000n, creditBaseMinor: 0n },
-          { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: 0n, creditBaseMinor: 10000n },
+          { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: 10000n, creditBaseMinor: 0n },
+          { accountCode: NOMINAL_CODES.OWNER_CAPITAL, debitBaseMinor: 0n, creditBaseMinor: 10000n },
         ],
       })
     );
@@ -92,7 +92,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
         entryDate: today, memo: 'Immutable Expense',
         lines: [
           { accountCode: NOMINAL_CODES.OFFICE_MAINTENANCE, debitBaseMinor: 5000n, creditBaseMinor: 0n },
-          { accountCode: NOMINAL_CODES.CASH_ON_HAND, debitBaseMinor: 0n, creditBaseMinor: 5000n },
+          { accountCode: NOMINAL_CODES.CURRENT_BANK, debitBaseMinor: 0n, creditBaseMinor: 5000n },
         ],
       })
     );

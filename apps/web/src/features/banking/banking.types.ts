@@ -2,7 +2,13 @@ export interface BankBalanceDto {
   id: string;
   code: string;
   name: string;
+  sectionId: string;
+  bankName: string | null;
+  bankAccountNo: string | null;
+  iban: string | null;
   allowPaymentReceipt: boolean;
+  allowOverdraft: boolean;
+  isSystemAccount: boolean;
   balanceMinor: string;
   balance: number;
 }
@@ -27,6 +33,8 @@ export interface PdcDto {
 
 export interface BankingOverviewDto {
   today: string;
+  bankSectionId: string | null;
+  nextBankCode: string;
   summary: {
     totalCashAndBank: number;
     openReceivablePdcs: number;
