@@ -36,6 +36,22 @@ export async function refundSalesReceipt(
       },
       statusCode: 201,
       execute: async () => {
+        const [rcpMeta] = await tx
+          .select({ customerId: salesReceipts.customerId })
+          .from(salesReceipts)
+          .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId)))
+          .limit(1);
+
+        if (!rcpMeta) {
+          throw new NotFoundError('Sales receipt not found');
+        }
+
+        /* Lock customer BEFORE locking receipt rows to prevent cross-receipt deadlocks */
+        await tx
+          .select({ id: customers.id })
+          .from(customers)
+          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId)))
+          .for('update');
         const [rcp] = await tx
           .select()
           .from(salesReceipts)
@@ -57,13 +73,6 @@ export async function refundSalesReceipt(
             'REFUND_DATE_BEFORE_RECEIPT'
           );
         }
-
-        /* Serialize concurrent customer credit refunds and receipt voids */
-        await tx
-          .select({ id: customers.id })
-          .from(customers)
-          .where(and(eq(customers.id, rcp.customerId), eq(customers.organizationId, input.organizationId)))
-          .for('update');
 
         const refundMinor = toMinor(input.amountMajor);
         const [asOfBalMap, currentBalMap] = await Promise.all([

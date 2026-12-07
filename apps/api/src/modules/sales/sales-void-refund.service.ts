@@ -1,21 +1,8 @@
 import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import {
-  auditLogs,
-  claims,
-  commissionPayouts,
-  customers,
-  fiscalOutboxEvents,
-  fulfillmentNotes,
-  invoiceUnitSlices,
-  journalEntries,
-  receiptUnitAllocations,
-  salesInvoiceLines,
-  salesInvoices,
-  salesOrderLines,
-  salesOrders,
-  salesReceipts,
-  withTenantTx,
-  type TallymaticDb,
+  auditLogs, claims, commissionPayouts, customers, fiscalOutboxEvents, fulfillmentNotes,
+  invoiceUnitSlices, journalEntries, receiptUnitAllocations, salesInvoiceLines, salesInvoices,
+  salesOrderLines, salesOrders, salesReceipts, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import type { VoidDocumentInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
@@ -132,6 +119,16 @@ export async function voidSalesReceipt(
       organizationId: input.organizationId, scope: 'void_sales_receipt', idempotencyKey: input.idempotencyKey,
       requestPayload: { receiptId: input.receiptId, voidDate, reason: input.reason }, statusCode: 200,
       execute: async () => {
+        const [rcpMeta] = await tx.select({ customerId: salesReceipts.customerId }).from(salesReceipts)
+          .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId))).limit(1);
+
+        if (!rcpMeta) {
+          throw new NotFoundError('Sales receipt not found');
+        }
+
+        /* Lock customer -> receipt -> invoices -> slices to eliminate deadlocks */
+        await tx.select({ id: customers.id }).from(customers)
+          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId))).for('update');
         const [rcp] = await tx.select().from(salesReceipts)
           .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId))).for('update');
 
@@ -143,15 +140,13 @@ export async function voidSalesReceipt(
           throw new StateConflictError(`Receipt ${rcp.voucherNo} is already voided`);
         }
 
-        /* Lock customer -> invoices -> slices BEFORE journal/accounts to prevent deadlocks */
-        await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.id, rcp.customerId), eq(customers.organizationId, input.organizationId))).for('update');
+        const [[priorRsr], [consumedByRefund]] = await Promise.all([
+          tx.select({ id: journalEntries.id }).from(journalEntries).where(and(eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.voucherType, 'RSR'), eq(journalEntries.status, 'posted'), eq(journalEntries.sourceEntityId, rcp.id))).limit(1),
+          tx.select({ id: auditLogs.id }).from(auditLogs).where(and(eq(auditLogs.organizationId, input.organizationId), eq(auditLogs.entityType, 'sales_receipt'), eq(auditLogs.entityId, rcp.id), eq(auditLogs.eventType, 'refund_consume'))).limit(1),
+        ]);
 
-        const [priorRsr] = await tx.select({ id: journalEntries.id }).from(journalEntries)
-          .where(and(eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.voucherType, 'RSR'), eq(journalEntries.status, 'posted'), eq(journalEntries.sourceEntityId, rcp.id))).limit(1);
-
-        if (priorRsr) {
-          throw new StateConflictError('Cannot void a receipt that already has a posted RSR refund', 'RECEIPT_HAS_REFUNDS');
+        if (priorRsr || consumedByRefund) {
+          throw new StateConflictError('Cannot void a receipt that has posted or consumed customer refunds', 'RECEIPT_HAS_REFUNDS');
         }
 
         const allocs = await tx.select().from(receiptUnitAllocations)

@@ -49,11 +49,18 @@ export async function allocateReceiptAdvance(
       statusCode: 201,
       execute: async () => {
         const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
-        const [receipt] = await tx
-          .select()
-          .from(salesReceipts)
-          .where(and(eq(salesReceipts.id, params.receiptId), eq(salesReceipts.organizationId, params.organizationId)))
-          .for('update');
+        const [rcpMeta] = await tx.select({ customerId: salesReceipts.customerId }).from(salesReceipts)
+          .where(and(eq(salesReceipts.id, params.receiptId), eq(salesReceipts.organizationId, params.organizationId))).limit(1);
+
+        if (!rcpMeta) {
+          throw new NotFoundError('Active receipt not found');
+        }
+
+        /* Lock customer BEFORE locking receipt row to prevent refund/allocate deadlocks */
+        await tx.select({ id: customers.id }).from(customers)
+          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, params.organizationId))).for('update');
+        const [receipt] = await tx.select().from(salesReceipts)
+          .where(and(eq(salesReceipts.id, params.receiptId), eq(salesReceipts.organizationId, params.organizationId))).for('update');
 
         if (!receipt || receipt.status === 'voided') {
           throw new NotFoundError('Active receipt not found');
@@ -66,12 +73,6 @@ export async function allocateReceiptAdvance(
         if (receipt.unallocatedMinor <= 0n) {
           throw new DomainError('Receipt has no remaining unallocated advance balance', 400, 'NO_UNALLOCATED_BALANCE');
         }
-
-        await tx
-          .select({ id: customers.id })
-          .from(customers)
-          .where(and(eq(customers.id, receipt.customerId), eq(customers.organizationId, params.organizationId)))
-          .for('update');
 
         const requestedIds = params.invoiceAllocations?.map((item) => item.invoiceId) ?? [];
         const [unitRows, priorAllocs, targetInvoices] = await Promise.all([

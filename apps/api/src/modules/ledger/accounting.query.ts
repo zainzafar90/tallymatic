@@ -74,11 +74,12 @@ export async function getAccountingStatements(
       .from(interUnitClearingEntries)
       .orderBy(desc(interUnitClearingEntries.createdAt));
     const canViewAudit =
-      !actor ||
-      actor.actorRole === 'owner' ||
-      (actor.permissions !== undefined
-        ? Boolean(actor.permissions.audit_log?.includes('view'))
-        : actor.actorRole === 'manager');
+      !hideCost &&
+      (!actor ||
+        actor.actorRole === 'owner' ||
+        (actor.permissions !== undefined
+          ? Boolean(actor.permissions.audit_log?.includes('view'))
+          : actor.actorRole === 'manager'));
     const auditRows = canViewAudit ? await tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(40) : [];
     const cashSettlements =
       basis === 'cash' ? await buildCashSettlementLinksTx(tx, dateRange) : undefined;

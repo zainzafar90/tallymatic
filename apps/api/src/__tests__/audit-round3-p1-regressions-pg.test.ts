@@ -98,6 +98,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit Round 3 — All 5 Codex P1s + 
     const siRef2 = ((await (await send(app, 'POST', '/api/sales/invoices', { customerId: custRef, invoiceDate: today, lines: [{ productId: pA, qty: 1, taxRatePct: 0 }] }, `sir2-${sfx}`)).json()) as { invoiceId: string }).invoiceId;
 
     expect((await send(app, 'POST', `/api/sales/receipts/${rcpB}/allocate`, { allocationDate: today, allocationMode: 'pro_rata', invoiceAllocations: [{ invoiceId: siRef2, amountMajor: '1000' }] }, `allocB-${sfx}`)).status).toBe(400);
+    /* Opus Round 4 P1: Voiding Receipt B after its advance was consumed by Receipt A's refund must also be blocked (409) */
+    expect((await send(app, 'POST', `/api/sales/receipts/${rcpB}/void`, { voidDate: today, reason: 'Try void consumed advance' }, `voidB-${sfx}`)).status).toBe(409);
 
     /* 3. Codex P1#3 + Opus P1: Stock Adjustment Out (ADO) offset debit + Trial Balance + COA masked when hideCost */
     expect((await send(app, 'POST', '/api/inventory/adjustments', { direction: 'out', date: today, productId: pA, qty: 1, offsetAccountCode: NOMINAL_CODES.OFFICE_MAINTENANCE }, `ado-${sfx}`)).status).toBe(201);
@@ -141,6 +143,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit Round 3 — All 5 Codex P1s + 
 
     expect(coaMasked.accounts.find((a) => a.code === NOMINAL_CODES.COGS)?.balance).toBe(0);
     expect(coaMasked.accounts.find((a) => a.code === NOMINAL_CODES.STOCK)?.balance).toBe(0);
+
+    /* audit_log:view WITHOUT cost_visibility:view cannot read raw audit diffJson containing cost figures */
+    sess = { ...sess, actorRole: 'clerk', hideCostAndMargin: false, permissions: { audit_log: ['view'] } };
+    expect((await send(app, 'POST', '/api/reports/run', { engineId: 'governance_audit', presetName: 'audit_log' })).status).toBe(403);
+    const stmtNoCostAudit = (await (await app.request('/api/accounting/statements')).json()) as { auditEvents: unknown[] };
+
+    expect(stmtNoCostAudit.auditEvents.length).toBe(0);
 
     /* Custom role WITH cost_visibility:view & audit_log:view sees costs and audit log (Opus P2#2) */
     sess = { ...sess, actorRole: 'clerk', hideCostAndMargin: false, permissions: { cost_visibility: ['view'], audit_log: ['view'] } };

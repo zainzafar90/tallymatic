@@ -19,6 +19,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
 export async function listSalesOrders(db: TallymaticDb, organizationId: string) {
@@ -60,15 +61,6 @@ export async function createSalesOrder(
       statusCode: 201,
       execute: async () => {
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-
-        await assertActorInvoiceGuardrailsTx(tx, {
-          organizationId,
-          actorId,
-          lines: payload.lines.map((l) => ({
-            unitPriceMinor: l.unitPriceMinor,
-            unitPriceMajor: l.unitPriceMajor,
-          })),
-        });
         const [customer] = await tx
           .select()
           .from(customers)
@@ -80,13 +72,22 @@ export async function createSalesOrder(
         }
 
         const prodIds = [...new Set(payload.lines.map((l) => l.productId))];
-        const prodRows = await tx
-          .select()
-          .from(products)
-          .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds)));
+        const [prodRows, priceOverrides] = await Promise.all([
+          tx
+            .select()
+            .from(products)
+            .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))),
+          lookupCustomerPriceOverridesTx(tx, organizationId, customer.id),
+        ]);
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
 
         let totalMinor = 0n;
+        const guardLines: Array<{
+          unitPriceMinor?: string;
+          unitPriceMajor?: string | number;
+          resolvedUnitPriceMinor: bigint;
+          permittedUnitPriceMinor: bigint;
+        }> = [];
         const resolved = payload.lines.map((line, idx) => {
           const product = prodById.get(line.productId);
 
@@ -94,7 +95,9 @@ export async function createSalesOrder(
             throw new NotFoundError(`Product ${line.productId} not found`);
           }
 
-          let unitPriceMinor = product.salePriceMinor;
+          const tierRate = priceOverrides.get(product.id);
+          const permittedPrice = tierRate ? tierRate.customPriceMinor : product.salePriceMinor;
+          let unitPriceMinor = permittedPrice;
 
           if (line.unitPriceMinor !== undefined) {
             unitPriceMinor = minorStringToBigInt(line.unitPriceMinor);
@@ -106,10 +109,18 @@ export async function createSalesOrder(
             throw new DomainError(`Unit price must be positive for ${product.name}`, 400, 'INVALID_UNIT_PRICE');
           }
 
+          guardLines.push({
+            unitPriceMinor: line.unitPriceMinor,
+            unitPriceMajor: line.unitPriceMajor,
+            resolvedUnitPriceMinor: unitPriceMinor,
+            permittedUnitPriceMinor: permittedPrice,
+          });
           totalMinor += mulQtyMinor(line.qty, unitPriceMinor);
 
           return { lineNo: idx + 1, qtyOrdered: line.qty, qtyReceived: 0, qtyBilled: 0 };
         });
+
+        await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, lines: guardLines });
 
         const approvedStatus = transition(orderMachine, 'draft', 'APPROVE', { lines: resolved }).to;
         const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO');

@@ -49,11 +49,18 @@ export async function offsetSalesCreditNote(
       statusCode: 201,
       execute: async () => {
         const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
-        const [creditDoc] = await tx
-          .select()
-          .from(salesInvoices)
-          .where(and(eq(salesInvoices.id, params.creditId), eq(salesInvoices.organizationId, params.organizationId)))
-          .for('update');
+        const [creditMeta] = await tx.select({ customerId: salesInvoices.customerId }).from(salesInvoices)
+          .where(and(eq(salesInvoices.id, params.creditId), eq(salesInvoices.organizationId, params.organizationId))).limit(1);
+
+        if (!creditMeta) {
+          throw new NotFoundError('Active sales credit note not found');
+        }
+
+        /* Lock customer BEFORE locking credit note to prevent refund/offset deadlocks */
+        await tx.select({ id: customers.id }).from(customers)
+          .where(and(eq(customers.id, creditMeta.customerId), eq(customers.organizationId, params.organizationId))).for('update');
+        const [creditDoc] = await tx.select().from(salesInvoices)
+          .where(and(eq(salesInvoices.id, params.creditId), eq(salesInvoices.organizationId, params.organizationId))).for('update');
 
         if (!creditDoc || creditDoc.docType !== 'SC' || creditDoc.status === 'voided') {
           throw new NotFoundError('Active sales credit note not found');
@@ -62,12 +69,6 @@ export async function offsetSalesCreditNote(
         if (params.offsetDate < creditDoc.invoiceDate) {
           throw new DomainError('Offset date cannot precede credit note date', 400, 'INVALID_OFFSET_DATE');
         }
-
-        await tx
-          .select({ id: customers.id })
-          .from(customers)
-          .where(and(eq(customers.id, creditDoc.customerId), eq(customers.organizationId, params.organizationId)))
-          .for('update');
 
         const [effectiveConsumed, ledgerAvailable] = await Promise.all([
           resolveEffectiveCreditConsumedTx(tx, params.organizationId, creditDoc),
