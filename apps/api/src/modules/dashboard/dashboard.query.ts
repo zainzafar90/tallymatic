@@ -34,6 +34,7 @@ import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import {
   aggregateTopParties,
   buildAgingChartBreakdown,
@@ -75,7 +76,7 @@ export async function getExecutiveDashboard(
       tx.select().from(salesOrders).where(eq(salesOrders.organizationId, organizationId)),
       tx.select().from(claims).where(eq(claims.organizationId, organizationId)),
       tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId)),
-      tx.select({ id: salesReceipts.id, status: salesReceipts.status }).from(salesReceipts).where(eq(salesReceipts.organizationId, organizationId)),
+      tx.select({ id: salesReceipts.id, status: salesReceipts.status, whtAmountMinor: salesReceipts.whtAmountMinor }).from(salesReceipts).where(eq(salesReceipts.organizationId, organizationId)),
       tx.select().from(receiptUnitAllocations).where(and(eq(receiptUnitAllocations.organizationId, organizationId), eq(receiptUnitAllocations.settlementType, 'SR'))),
     ]);
 
@@ -91,7 +92,7 @@ export async function getExecutiveDashboard(
     const periodPnl = computeProfitAndLoss(entries, catalog, pnlRange);
     const isPostedOpen = (st: string) => st === 'approved' || st === 'partially_paid';
     const activeSiIds = new Set(invRows.filter((i) => i.docType === 'SI' && (isPostedOpen(i.status) || i.status === 'paid')).map((i) => i.id));
-    const activeRcpIds = new Set(rcpRows.filter((r) => r.status !== 'voided').map((r) => r.id));
+    const cashByUnit = computeDivisionCashCollectedMap(rcpRows, allocRows);
     const openSales = invRows.filter((i) => i.docType === 'SI' && isPostedOpen(i.status) && i.balanceDueMinor > 0n);
     const openBills = billRows.filter((b) => b.docType === 'VI' && isPostedOpen(b.status) && b.balanceDueMinor > 0n);
     const arBuckets = computeAgingBuckets(openSales.map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })), today);
@@ -196,11 +197,10 @@ export async function getExecutiveDashboard(
       bankBalances,
       unitSummary: unitRows.map((u) => {
         const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeSiIds.has(s.documentId));
-        const collectedMinor = allocRows.filter((a) => a.businessUnitId === u.id && activeRcpIds.has(a.settlementId)).reduce((a, r) => a + r.allocatedAmountMinor, 0n);
 
         return {
           id: u.id, code: u.code, name: u.name,
-          collected: minorToNumber(collectedMinor),
+          collected: minorToNumber(cashByUnit.get(u.id) ?? 0n),
           receivable: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
         };
       }),

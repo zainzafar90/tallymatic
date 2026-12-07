@@ -9,7 +9,7 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber, mulQtyMinor, type PosCheckoutInput } from '@tallymatic/shared';
+import { minorToNumber, type PosCheckoutInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
@@ -78,8 +78,8 @@ export async function runPosCheckout(
           }
 
           let qtyBase = line.qty;
-          let unitPriceMinor = line.unitPriceMinor;
-          const unitPriceMajor = line.unitPriceMajor;
+          let packFactor: number | undefined;
+          let packCataloguePriceMinor: bigint | undefined;
 
           if (line.uomId && line.uomId !== prod.baseUomId) {
             const conv = prodUomRows.find((pu) => pu.productId === prod.id && pu.uomId === line.uomId);
@@ -91,14 +91,8 @@ export async function runPosCheckout(
             const factor = Number(conv.conversionFactor);
 
             qtyBase = convertQtyToBaseUnits(line.qty, factor);
-
-            if (unitPriceMinor === undefined && unitPriceMajor === undefined) {
-              const packMinor = conv.salePriceMinor ?? mulQtyMinor(factor, prod.salePriceMinor);
-
-              unitPriceMinor = packMinor.toString();
-            }
-          } else if (unitPriceMinor === undefined && unitPriceMajor === undefined) {
-            unitPriceMinor = prod.salePriceMinor.toString();
+            packFactor = factor;
+            packCataloguePriceMinor = conv.salePriceMinor ?? undefined;
           }
 
           return {
@@ -106,8 +100,10 @@ export async function runPosCheckout(
             uomId: line.uomId ?? prod.baseUomId ?? undefined,
             qty: line.qty,
             qtyBase,
-            unitPriceMinor,
-            unitPriceMajor,
+            packFactor,
+            packCataloguePriceMinor,
+            unitPriceMinor: line.unitPriceMinor,
+            unitPriceMajor: line.unitPriceMajor,
             taxRatePct: line.taxRatePct,
           };
         });

@@ -77,6 +77,7 @@ export const receiptUnitAllocations = pgTable(
       .references(() => businessUnits.id),
     allocationMode: varchar('allocation_mode', { length: 32 }).notNull(),
     allocatedAmountMinor: bigint('allocated_amount_minor', { mode: 'bigint' }).notNull(),
+    cashAmountMinor: bigint('cash_amount_minor', { mode: 'bigint' }),
     cashAccountId: uuid('cash_account_id').references(() => accounts.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },

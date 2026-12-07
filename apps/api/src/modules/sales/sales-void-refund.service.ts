@@ -3,7 +3,6 @@ import {
   auditLogs,
   claims,
   commissionPayouts,
-  costLayerConsumptions,
   customers,
   fiscalOutboxEvents,
   fulfillmentNotes,
@@ -99,9 +98,8 @@ export async function voidSalesInvoice(
             .returning({ id: fulfillmentNotes.id });
 
           for (const g of gdns) {
+            /* Keep journalEntryId intact so historical stock valuation knows exact void/restoration date */
             await restoreFifoConsumptionsTx(tx, input.organizationId, 'GDN', g.id);
-            await tx.update(costLayerConsumptions).set({ invoiceLineId: null, journalEntryId: null })
-              .where(and(eq(costLayerConsumptions.organizationId, input.organizationId), eq(costLayerConsumptions.consumerType, 'GDN'), eq(costLayerConsumptions.consumerId, g.id)));
           }
 
           await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0' })

@@ -102,6 +102,7 @@ export async function applyPlannedSlicesTx(
         businessUnitId: alloc.businessUnitId,
         allocationMode: params.allocationMode,
         allocatedAmountMinor: alloc.allocatedMinor,
+        cashAmountMinor: unitCash,
         cashAccountId: effectiveCashAccountId,
       });
 

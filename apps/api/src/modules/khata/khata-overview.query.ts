@@ -24,6 +24,7 @@ import { NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 export async function getKhataOverview(
@@ -67,14 +68,12 @@ export async function getKhataOverview(
     const ledgerBalanceByPartyId = await queryPartyBalancesAsOfTx(tx, organizationId, 'customer');
 
     const activeInvIds = new Set(invoiceRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
-    const activeRcpIds = new Set(receiptRows.filter((r) => r.status !== 'voided').map((r) => r.id));
+    const cashByUnit = computeDivisionCashCollectedMap(receiptRows, allocRows);
 
     const unitSummaries = unitRows.map((unit) => {
       const unitSlices = sliceRows.filter((s) => s.businessUnitId === unit.id && activeInvIds.has(s.documentId));
       const totalBilledMinor = unitSlices.reduce((s, r) => s + r.originalAmountMinor, 0n);
-      const cashCollectedMinor = allocRows
-        .filter((a) => a.businessUnitId === unit.id && activeRcpIds.has(a.settlementId))
-        .reduce((s, a) => s + a.allocatedAmountMinor, 0n);
+      const cashCollectedMinor = cashByUnit.get(unit.id) ?? 0n;
       const openReceivableMinor = unitSlices.reduce((s, r) => s + r.remainingAmountMinor, 0n);
 
       const clearingIn = clearingRows

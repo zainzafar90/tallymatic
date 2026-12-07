@@ -1,5 +1,5 @@
 import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { REPORT_ENGINES, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
+import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -17,10 +17,15 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 
 const ENGINE_BY_ID = new Map(REPORT_ENGINES.map((e) => [e.id, e]));
 const COST_RESTRICTED_ENGINES = new Set([
+  'financial_statements',
+  'ledger_activity',
   'inventory_valuation',
   'manufacturing_costing',
   'serial_trace',
   'landed_cost_lc',
+  'projects_accounting',
+  'budget_variance',
+  'purchase_payables',
 ]);
 
 export async function getEntitledReportCatalog(db: TallymaticDb, organizationId: string) {
@@ -57,8 +62,11 @@ export async function executeReportEngine(
 
   return withTenantTx(db, req.organizationId, async (tx) => {
     const hideCost = await isCostHiddenForActorTx(tx, req.organizationId, req.actorId, req.actorRole ?? 'owner');
+    const isRestrictedPivot =
+      req.engineId === 'analytical_crosstab' &&
+      (req.dataset === 'purchases' || req.dataset === 'nominal' || resolveReportVariant(req.engineId, req.presetName) === 'bills_pivot');
 
-    if (hideCost && COST_RESTRICTED_ENGINES.has(req.engineId)) {
+    if (hideCost && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedPivot)) {
       throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');
     }
 

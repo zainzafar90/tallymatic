@@ -9,18 +9,29 @@ interface RateBucket {
 
 function extractIp(c: Parameters<MiddlewareHandler<ApiEnv>>[0]): string {
   const hops = loadApiConfig().trustProxyHops;
-  const xff = c.req.header('x-forwarded-for');
 
-  if (hops > 0 && xff) {
-    const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
-    const idx = Math.max(0, parts.length - hops);
+  if (hops > 0) {
+    const xff = c.req.header('x-forwarded-for');
 
-    if (parts[idx]) {
-      return parts[idx];
+    if (xff) {
+      const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
+      const idx = Math.max(0, parts.length - hops);
+
+      if (parts[idx]) {
+        return parts[idx];
+      }
+    }
+
+    const realIp = c.req.header('x-real-ip');
+
+    if (realIp) {
+      return realIp.trim();
     }
   }
 
-  return c.req.header('x-real-ip') || 'local';
+  const envObj = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
+
+  return envObj?.incoming?.socket?.remoteAddress || 'direct-client';
 }
 
 export function createPublicRateLimiter(opts: {

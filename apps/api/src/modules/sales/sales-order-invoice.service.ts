@@ -112,6 +112,7 @@ export async function convertSalesOrderToInvoice(
               eq(fulfillmentNotes.sourceOrderId, order.id),
               eq(fulfillmentNotes.organizationId, params.organizationId),
               eq(fulfillmentNotes.docType, 'GDN'),
+              eq(fulfillmentNotes.status, 'dispatched'),
               isNull(fulfillmentNotes.linkedInvoiceId)
             )),
         ]);
@@ -168,8 +169,11 @@ export async function convertSalesOrderToInvoice(
         }
 
         await tx.update(salesOrders).set({ status: 'completed' }).where(eq(salesOrders.id, order.id));
-        await tx.update(fulfillmentNotes).set({ status: 'invoiced', linkedInvoiceId: inv.id })
-          .where(and(eq(fulfillmentNotes.sourceOrderId, order.id), eq(fulfillmentNotes.organizationId, params.organizationId)));
+
+        if (openGdns.length > 0) {
+          await tx.update(fulfillmentNotes).set({ status: 'invoiced', linkedInvoiceId: inv.id })
+            .where(and(eq(fulfillmentNotes.organizationId, params.organizationId), inArray(fulfillmentNotes.id, openGdns.map((g) => g.id))));
+        }
 
         return { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, orderNumber: order.docNumber };
       },

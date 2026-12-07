@@ -72,8 +72,9 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
         <div>
           <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Cutover Date</label>
           <Input type="date" value={entryDate} onChange={(e) => {
- setEntryDate(e.target.value); resetKey(); 
-}} className="mt-1" />
+            setEntryDate(e.target.value);
+            resetKey();
+          }} className="mt-1" />
         </div>
       </div>
 
@@ -98,8 +99,9 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
           rows={6}
           value={csvText}
           onChange={(e) => {
- setCsvText(e.target.value); resetKey(); 
-}}
+            setCsvText(e.target.value);
+            resetKey();
+          }}
           className="font-mono-num mt-1 w-full rounded-lg border border-zinc-950/15 bg-white p-2.5 text-xs text-zinc-950 dark:border-white/15 dark:bg-zinc-900 dark:text-white"
         />
       </div>

@@ -9,6 +9,7 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runBusinessUnitSettlementReportTx(
@@ -21,7 +22,7 @@ export async function runBusinessUnitSettlementReportTx(
     tx.select({ id: salesInvoices.id, docType: salesInvoices.docType, status: salesInvoices.status }).from(salesInvoices),
     tx.select().from(invoiceUnitSlices).where(eq(invoiceUnitSlices.documentType, 'SI')),
     tx.select().from(interUnitClearingEntries).orderBy(desc(interUnitClearingEntries.entryDate)),
-    tx.select({ id: salesReceipts.id, status: salesReceipts.status }).from(salesReceipts),
+    tx.select({ id: salesReceipts.id, status: salesReceipts.status, whtAmountMinor: salesReceipts.whtAmountMinor }).from(salesReceipts),
     tx.select().from(receiptUnitAllocations).where(eq(receiptUnitAllocations.settlementType, 'SR')),
   ]);
   const unitNameById = new Map(unitRows.map((u) => [u.id, `${u.code} · ${u.name}`]));
@@ -57,12 +58,9 @@ export async function runBusinessUnitSettlementReportTx(
   }
 
   const activeInvIds = new Set(invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
-  const activeRcpIds = new Set(rcpRows.filter((r) => r.status !== 'voided').map((r) => r.id));
+  const cashByUnit = computeDivisionCashCollectedMap(rcpRows, allocRows);
   const rows = unitRows.map((u) => {
     const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeInvIds.has(s.documentId));
-    const collectedMinor = allocRows
-      .filter((a) => a.businessUnitId === u.id && activeRcpIds.has(a.settlementId))
-      .reduce((a, r) => a + r.allocatedAmountMinor, 0n);
     const clearingIn = clearingRows.filter((c) => c.toUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
     const clearingOut = clearingRows.filter((c) => c.fromUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
 
@@ -70,7 +68,7 @@ export async function runBusinessUnitSettlementReportTx(
       code: u.code,
       division: u.name,
       billed: minorToNumber(slices.reduce((a, s) => a + s.originalAmountMinor, 0n)),
-      collected: minorToNumber(collectedMinor),
+      collected: minorToNumber(cashByUnit.get(u.id) ?? 0n),
       credited: minorToNumber(slices.reduce((a, s) => a + s.creditedAmountMinor, 0n)),
       openAr: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
       clearingDue: minorToNumber(clearingIn - clearingOut),

@@ -1,19 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import {
-  calculateDocumentLine,
-  computeEffectiveSaleWarranty,
-  type JournalLineInput,
-  type LayerConsumptionSplit,
-} from '@tallymatic/accounting-core';
+import { calculateDocumentLine, computeEffectiveSaleWarranty, type JournalLineInput, type LayerConsumptionSplit } from '@tallymatic/accounting-core';
 import { businessUnits, products, stockLots, type TallymaticTx } from '@tallymatic/db';
-import {
-  minorStringToBigInt,
-  pctToBps,
-  toMinor,
-  type CreateCombinedInvoiceInput,
-  type MinorUnits,
-  type WarrantyCapPolicy,
-} from '@tallymatic/shared';
+import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
@@ -29,6 +17,8 @@ export interface PreConsumedStockLine {
 export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
   uomId?: string;
   qtyBase?: number;
+  packFactor?: number;
+  packCataloguePriceMinor?: MinorUnits;
   preConsumed?: PreConsumedStockLine;
 };
 
@@ -125,7 +115,16 @@ export async function prepareInvoiceLinesTx(
     }
 
     const tierRate = priceOverrides.get(product.id);
-    const fallbackPrice = tierRate ? tierRate.customPriceMinor : product.salePriceMinor;
+    let fallbackPrice = product.salePriceMinor;
+
+    if (tierRate) {
+      fallbackPrice = reqLine.packFactor ? mulQtyMinor(reqLine.packFactor, tierRate.customPriceMinor) : tierRate.customPriceMinor;
+    } else if (reqLine.packCataloguePriceMinor !== undefined) {
+      fallbackPrice = reqLine.packCataloguePriceMinor;
+    } else if (reqLine.packFactor) {
+      fallbackPrice = mulQtyMinor(reqLine.packFactor, product.salePriceMinor);
+    }
+
     const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, fallbackPrice);
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
     const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined);
