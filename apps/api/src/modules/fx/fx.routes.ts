@@ -26,6 +26,7 @@ export function createFxRoutes(db: TallymaticDb) {
         await getFxOverview(db, c.get('organizationId'), {
           actorId: c.get('actorId'),
           actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
           hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         })

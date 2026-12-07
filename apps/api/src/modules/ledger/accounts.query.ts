@@ -9,8 +9,8 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
-import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import {
   COST_SENSITIVE_NOMINAL_CODES,
   isCostOnlyJournalEntry,
@@ -101,7 +101,7 @@ export async function queryMaskedAccountBalancesMapTx(
 export async function listChartOfAccounts(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: CostActorContext
 ) {
   return withTenantTx(
     db,
@@ -115,6 +115,7 @@ export async function listChartOfAccounts(
           : Promise.resolve(false),
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const canViewBanks = canActorViewBankDetails(actor);
       const codeByAcctId = new Map(accountRows.map((a) => [a.id, a.code]));
       const balanceMap = hideCost
         ? await queryMaskedAccountBalancesMapTx(tx, organizationId, codeByAcctId)
@@ -122,7 +123,8 @@ export async function listChartOfAccounts(
 
       const sectionById = new Map(sectionRows.map((s) => [s.id, s]));
       const mapped = accountRows.map((a) => {
-        const stats = balanceMap.get(a.id) ?? { balanceMinor: 0n, lineCount: 0 };
+        const hideBank = a.isBankOrCash && !canViewBanks;
+        const stats = hideBank ? { balanceMinor: 0n, lineCount: 0 } : (balanceMap.get(a.id) ?? { balanceMinor: 0n, lineCount: 0 });
         const section = sectionById.get(a.sectionId);
 
         return {
@@ -131,7 +133,9 @@ export async function listChartOfAccounts(
           sectionName: section?.name ?? '', currencyCode: a.currencyCode,
           isBankOrCash: a.isBankOrCash, isControlAccount: a.isControlAccount,
           allowPaymentReceipt: a.allowPaymentReceipt, allowOverdraft: a.allowOverdraft,
-          bankName: a.bankName ?? null, bankAccountNo: a.bankAccountNo ?? null, iban: a.iban ?? null,
+          bankName: hideBank ? null : (a.bankName ?? null),
+          bankAccountNo: hideBank ? null : (a.bankAccountNo ?? null),
+          iban: hideBank ? null : (a.iban ?? null),
           isSystemAccount: a.isSystemAccount, status: a.status,
           balanceMinor: stats.balanceMinor.toString(), balance: minorToNumber(stats.balanceMinor),
           lineCount: stats.lineCount,

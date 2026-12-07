@@ -2,7 +2,7 @@ import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { runAnalyticsAndAuditEngine } from './engines-analytics-audit.js';
 import { runErpAndAnalyticsEngine } from './engines-erp-analytics.js';
 import { runFinancialStatementsEngine } from './engines-finance.js';
@@ -18,20 +18,18 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 
 const ENGINE_BY_ID = new Map(REPORT_ENGINES.map((e) => [e.id, e]));
 const COST_RESTRICTED_ENGINES = new Set([
-  'financial_statements',
-  'ledger_activity',
-  'inventory_valuation',
-  'manufacturing_costing',
-  'serial_trace',
-  'landed_cost_lc',
-  'projects_accounting',
-  'budget_variance',
-  'fixed_assets',
-  'purchase_payables',
-  'tax_compliance',
-  'wht_compliance',
-  'governance_audit',
+  'financial_statements', 'ledger_activity', 'inventory_valuation', 'manufacturing_costing',
+  'serial_trace', 'landed_cost_lc', 'projects_accounting', 'budget_variance', 'fixed_assets',
+  'purchase_payables', 'tax_compliance', 'wht_compliance', 'governance_audit',
 ]);
+
+type ReportActorMeta = {
+  actorRole?: ActorRole;
+  actorIsOrgAdmin?: boolean;
+  actorId?: string;
+  hideCostAndMargin?: boolean;
+  actorPermissions?: Record<string, string[]>;
+};
 
 export async function getEntitledReportCatalog(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
@@ -53,12 +51,7 @@ export async function getEntitledReportCatalog(db: TallymaticDb, organizationId:
 
 export async function executeReportEngine(
   db: TallymaticDb,
-  req: ReportRunRequest & {
-    actorRole?: ActorRole;
-    actorId?: string;
-    hideCostAndMargin?: boolean;
-    actorPermissions?: Record<string, string[]>;
-  }
+  req: ReportRunRequest & ReportActorMeta
 ): Promise<ReportExecutionResult> {
   const engine = ENGINE_BY_ID.get(req.engineId);
 
@@ -66,14 +59,27 @@ export async function executeReportEngine(
     throw new NotFoundError(`Unknown report engine: ${req.engineId}`);
   }
 
-  const canAudit =
+  const hasAny = (keys: string[]) =>
+    req.actorIsOrgAdmin === true ||
     req.actorRole === 'owner' ||
     (req.actorPermissions !== undefined
-      ? Boolean(req.actorPermissions.audit_log?.includes('view'))
+      ? keys.some((k) => Boolean(req.actorPermissions?.[k]?.includes('view')))
       : req.actorRole === 'manager');
 
-  if (req.engineId === 'governance_audit' && !canAudit) {
+  if (req.engineId === 'governance_audit' && !hasAny(['audit_log'])) {
     throw new ForbiddenError('Audit log report requires owner, manager, or audit_log:view permission');
+  }
+
+  if ((req.engineId === 'cash_bank_reconciliation' || (req.engineId === 'analytical_crosstab' && req.dataset === 'bank')) && !hasAny(['bank_reports', 'bank_accounts'])) {
+    throw new ForbiddenError('Banking reports require bank_reports:view or bank_accounts:view permission');
+  }
+
+  if (req.engineId === 'financial_statements' && !hasAny(['trial_balance', 'coa_nominals', 'general_reports'])) {
+    throw new ForbiddenError('Financial statements require trial_balance:view or general_reports:view permission');
+  }
+
+  if (req.engineId === 'ledger_activity' && !hasAny(['gl_daybook', 'coa_nominals', 'general_reports'])) {
+    throw new ForbiddenError('Ledger activity reports require gl_daybook:view or general_reports:view permission');
   }
 
   return withTenantTx(db, req.organizationId, async (tx) => {
@@ -105,8 +111,13 @@ export async function executeReportEngine(
       );
     }
 
+    const canViewBanks = canActorViewBankDetails({
+      actorId: req.actorId, actorRole: req.actorRole ?? 'owner',
+      isOrgAdmin: req.actorIsOrgAdmin, permissions: req.actorPermissions,
+    });
+
     if (req.engineId === 'financial_statements' || req.engineId === 'ledger_activity') {
-      return runFinancialStatementsEngine(tx, req);
+      return runFinancialStatementsEngine(tx, req, canViewBanks);
     }
 
     if (
@@ -169,47 +180,31 @@ export async function executeReportEngine(
 
 export async function exportReportFile(
   db: TallymaticDb,
-  input: ExportReportInput & {
-    organizationId: string;
-    actorRole?: ActorRole;
-    actorId?: string;
-    hideCostAndMargin?: boolean;
-    actorPermissions?: Record<string, string[]>;
-  }
+  input: ExportReportInput & { organizationId: string } & ReportActorMeta
 ): Promise<{ filename: string; contentType: string; body: Buffer }> {
   const result = await executeReportEngine(db, input);
   const safeBase = result.engineId.replace(/[^a-z0-9_-]/gi, '_');
 
   if (input.format === 'csv') {
-    const csv = serializeSafeCsv(result.columns, result.rows);
-
     return {
       filename: `${safeBase}.csv`,
       contentType: 'text/csv; charset=utf-8',
-      body: Buffer.from(csv, 'utf8'),
+      body: Buffer.from(serializeSafeCsv(result.columns, result.rows), 'utf8'),
     };
   }
 
   if (input.format === 'pdf') {
-    const pdf = await renderReportPdfBuffer(result);
-
-    return {
-      filename: `${safeBase}.pdf`,
-      contentType: 'application/pdf',
-      body: pdf,
-    };
+    return { filename: `${safeBase}.pdf`, contentType: 'application/pdf', body: await renderReportPdfBuffer(result) };
   }
-
-  const xlsx = buildStrictXlsxBuffer({
-    sheetName: result.presetName.slice(0, 31) || result.engineId,
-    title: result.title,
-    columns: result.columns,
-    rows: result.rows,
-  });
 
   return {
     filename: `${safeBase}.xlsx`,
     contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    body: xlsx,
+    body: buildStrictXlsxBuffer({
+      sheetName: result.presetName.slice(0, 31) || result.engineId,
+      title: result.title,
+      columns: result.columns,
+      rows: result.rows,
+    }),
   };
 }

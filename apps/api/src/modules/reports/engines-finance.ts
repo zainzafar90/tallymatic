@@ -9,13 +9,16 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 
 export async function runFinancialStatementsEngine(
   tx: TallymaticTx,
-  req: ReportRunRequest
+  req: ReportRunRequest,
+  canViewBanks = true
 ): Promise<ReportExecutionResult> {
-  const [acctRows, entryRows, lineRows] = await Promise.all([
+  const [acctRows, entryRows, rawLineRows] = await Promise.all([
     tx.select().from(accounts).orderBy(asc(accounts.code)),
     tx.select().from(journalEntries),
     tx.select().from(journalLines),
   ]);
+  const bankIds = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.id));
+  const lineRows = canViewBanks ? rawLineRows : rawLineRows.filter((l) => !bankIds.has(l.accountId));
   const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
   const nameById = new Map(acctRows.map((a) => [a.id, a.name]));
 

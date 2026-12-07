@@ -12,7 +12,7 @@ import {
 import { CURRENCIES_148, minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
-import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export async function getFxOverview(db: TallymaticDb, organizationId: string, actor?: CostActorContext) {
   return withTenantTx(
@@ -42,9 +42,12 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
       ]);
 
       const activeIds = new Set(entryRows.map((e) => e.id));
+      const canViewBanks = canActorViewBankDetails(actor);
       const baseBalByAcctId = new Map<string, bigint>();
 
-      if (hideCost) {
+      if (!canViewBanks) {
+        /* Omit bank balances without bank_accounts:view */
+      } else if (hideCost) {
         const masked = await queryMaskedAccountBalancesMapTx(tx, organizationId, new Map(acctRows.map((a) => [a.id, a.code])));
 
         for (const [id, stat] of masked.entries()) {

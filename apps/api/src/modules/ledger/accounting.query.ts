@@ -11,8 +11,7 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory, type AccountingBasis } from '@tallymatic/shared';
-import type { ActorRole } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
 import { isCostDerivedClearing, maskJournalEntriesForCost } from './cost-mask.helper.js';
@@ -58,13 +57,14 @@ export async function getAccountingStatements(
   basis: AccountingBasis = 'accrual',
   businessUnitId?: string,
   dateRange?: { fromDate?: string; toDate?: string },
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: CostActorContext
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const hideCostPolicy = actor
       ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
       : false;
     const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+    const canViewBanks = canActorViewBankDetails(actor);
     const acctRows = await tx.select().from(accounts);
     const entryRows = await tx.select().from(journalEntries).orderBy(desc(journalEntries.createdAt));
     const lineRows = await tx.select().from(journalLines);
@@ -92,7 +92,13 @@ export async function getAccountingStatements(
     );
 
     const rawEntries = assembleJournalEntries(entryRows, lineRows, codeById);
-    const visibleEntries = hideCost ? maskJournalEntriesForCost(rawEntries) : rawEntries;
+    const costMasked = hideCost ? maskJournalEntriesForCost(rawEntries) : rawEntries;
+    const bankCodes = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.code));
+    const visibleEntries = canViewBanks
+      ? costMasked
+      : costMasked
+          .map((e) => ({ ...e, lines: e.lines.filter((l) => !bankCodes.has(l.accountCode)) }))
+          .filter((e) => e.lines.length > 0);
     const filterOpts = {
       basis,
       businessUnitId,
@@ -100,7 +106,9 @@ export async function getAccountingStatements(
       toDate: dateRange?.toDate,
       cashSettlements,
     };
-    const tb = hideCost ? computeTrialBalance(visibleEntries, accountMap, filterOpts) : computeTrialBalance(rawEntries, accountMap, filterOpts);
+    const tb = hideCost || !canViewBanks
+      ? computeTrialBalance(visibleEntries, accountMap, filterOpts)
+      : computeTrialBalance(rawEntries, accountMap, filterOpts);
     const pnl = computeProfitAndLoss(rawEntries, accountMap, filterOpts);
     const nominalRows = buildNominalActivityRows({
       entries: visibleEntries,

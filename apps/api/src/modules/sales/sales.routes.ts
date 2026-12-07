@@ -150,6 +150,10 @@ export function createSalesRoutes(db: TallymaticDb) {
         assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'credit_limit_override', 'approve', 'owner', 'manager');
       }
 
+      if (body.invoices.some((inv) => Boolean(inv.inlineReceipt))) {
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'tranche_receipts', 'add');
+      }
+
       const data = await batchCreateInvoices(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
@@ -169,6 +173,10 @@ export function createSalesRoutes(db: TallymaticDb) {
 
       if (body.overrideCreditLimit) {
         assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'credit_limit_override', 'approve', 'owner', 'manager');
+      }
+
+      if (body.inlineReceipt) {
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'tranche_receipts', 'add');
       }
 
       const { invoice, replayed } = await createCombinedInvoice(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });

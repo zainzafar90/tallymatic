@@ -6,7 +6,7 @@ import {
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
 } from '@tallymatic/shared';
-import { assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createPurchaseOrder } from './purchase-order.service.js';
 import { getPurchasesOverview } from './purchases.query.js';
 import { createSupplierBill } from './supplier-bill.service.js';
@@ -75,6 +75,10 @@ export function createPurchasesRoutes(db: TallymaticDb) {
 
       if (body.allowOverbilling) {
         assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'po_overbilling', 'approve', 'owner', 'manager');
+      }
+
+      if (body.inlinePayment) {
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_payments', 'add');
       }
 
       const { bill, replayed } = await createSupplierBill(db, {

@@ -31,6 +31,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
         await listChartOfAccounts(db, c.get('organizationId'), {
           actorId: c.get('actorId'),
           actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
           hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         })
@@ -108,6 +109,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
         {
           actorId: c.get('actorId'),
           actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
           hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         }
@@ -128,6 +130,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
       const data = await listJournalEntriesAndAccounts(db, c.get('organizationId'), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
+        isOrgAdmin: c.get('isOrgAdmin'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
       });
@@ -147,6 +150,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
     async (c) => c.json(await getJournalEntryDetail(db, c.get('organizationId'), c.req.valid('param').id, {
       actorId: c.get('actorId'),
       actorRole: c.get('actorRole'),
+      isOrgAdmin: c.get('isOrgAdmin'),
       hideCostAndMargin: c.get('hideCostAndMargin'),
       permissions: c.get('permissions'),
     }))

@@ -13,11 +13,11 @@ import {
   supplierBills, suppliers, warehouses, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
-import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import {
   aggregateTopParties,
@@ -34,13 +34,14 @@ export async function getExecutiveDashboard(
   roleView = 'executive',
   period: DashboardPeriod = 'fy',
   monthsCount = 12,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: CostActorContext
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const today = todayIsoDate();
     const hideCost = actor
       ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
       : false;
+    const canViewBanks = canActorViewBankDetails(actor);
     const [
       [org], acctRows, entryRows, lineRows, invRows, billRows, custRows, suppRows,
       pdcRows, layerRows, lotRows, unitRows, sliceRows, prodRows, orderRows, claimRows, whRows, rcpRows, allocRows,
@@ -139,7 +140,7 @@ export async function getExecutiveDashboard(
       baseCurrency: org?.baseCurrency ?? 'PKR',
       fiscalMode: org?.fiscalMode ?? 'off',
       kpis: {
-        cashAndBank: minorToNumber(totalCashAndBankMinor),
+        cashAndBank: canViewBanks ? minorToNumber(totalCashAndBankMinor) : 0,
         receivablesOpen: minorToNumber(arBuckets.totalMinor),
         netDebtorsGl: minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
         payablesOpenBills: hideCost ? 0 : minorToNumber(apBuckets.totalMinor),
@@ -152,19 +153,21 @@ export async function getExecutiveDashboard(
         trialBalanceTotal: minorToNumber(tb.totalClosingDebitMinor),
         atRiskLots,
         lowStockCount: stockHealth.lowStock,
-        pendingPdcr: minorToNumber(pdcrMinor),
-        pendingPdcp: hideCost ? 0 : minorToNumber(pdcpMinor),
+        pendingPdcr: canViewBanks ? minorToNumber(pdcrMinor) : 0,
+        pendingPdcp: hideCost || !canViewBanks ? 0 : minorToNumber(pdcpMinor),
         openOrdersCount: orderRows.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length,
         openClaimsCount: claimRows.filter((c) => c.claimStatus !== 'settled' && c.claimStatus !== 'rejected').length,
       },
       stockHealth,
-      cashFlowSeries: buildMonthlyCashFlowSeries({
-        todayIso: today,
-        monthsCount,
-        entries: visibleEntries,
-        bankAccountCodes: new Set(activeBanks.map((b) => b.code)),
-        excludedEntryIds: reversalIds,
-      }),
+      cashFlowSeries: canViewBanks
+        ? buildMonthlyCashFlowSeries({
+            todayIso: today,
+            monthsCount,
+            entries: visibleEntries,
+            bankAccountCodes: new Set(activeBanks.map((b) => b.code)),
+            excludedEntryIds: reversalIds,
+          })
+        : [],
       agingChart: {
         receivables: buildAgingChartBreakdown(openSales.map((i) => ({ dueDate: i.dueDate, balanceMinor: i.balanceDueMinor })), today),
         payables: hideCost ? [] : buildAgingChartBreakdown(openBills.map((b) => ({ dueDate: b.dueDate, balanceMinor: b.balanceDueMinor })), today),
@@ -183,7 +186,7 @@ export async function getExecutiveDashboard(
               d90Plus: minorToNumber(apBuckets.d90PlusMinor), total: minorToNumber(apBuckets.totalMinor),
             },
       },
-      bankBalances,
+      bankBalances: canViewBanks ? bankBalances : [],
       unitSummary: unitRows.map((u) => {
         const slices = sliceRows.filter((s) => s.businessUnitId === u.id && activeSiIds.has(s.documentId));
 

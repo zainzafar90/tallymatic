@@ -5,8 +5,21 @@ import type { ActorRole } from '../../infra/tenant-context.js';
 export interface CostActorContext {
   actorId?: string;
   actorRole: ActorRole;
+  isOrgAdmin?: boolean;
   hideCostAndMargin?: boolean;
   permissions?: Record<string, string[]>;
+}
+
+export function canActorViewBankDetails(actor?: CostActorContext): boolean {
+  if (!actor || actor.isOrgAdmin === true) {
+    return true;
+  }
+
+  if (actor.permissions !== undefined) {
+    return Boolean(actor.permissions.bank_accounts?.includes('view'));
+  }
+
+  return actor.actorRole === 'owner' || actor.actorRole === 'manager';
 }
 
 export async function isCostHiddenForActorTx(

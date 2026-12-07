@@ -26,6 +26,7 @@ export function createDashboardRoutes(db: TallymaticDb) {
       const data = await getExecutiveDashboard(db, c.get('organizationId'), role, period, months, {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
+        isOrgAdmin: c.get('isOrgAdmin'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
       });

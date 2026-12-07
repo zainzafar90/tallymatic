@@ -9,20 +9,15 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
+import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import {
   COST_SENSITIVE_NOMINAL_CODES,
   isCostOnlyJournalEntry,
   resolveEffectiveVoucherType,
 } from './cost-mask.helper.js';
 
-export interface LedgerActorContext {
-  actorId?: string;
-  actorRole: ActorRole;
-  hideCostAndMargin?: boolean;
-  permissions?: Record<string, string[]>;
-}
+export type LedgerActorContext = CostActorContext;
 
 export async function listJournalEntriesAndAccounts(
   db: TallymaticDb,
@@ -50,6 +45,8 @@ export async function listJournalEntriesAndAccounts(
           : Promise.resolve(false),
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const canViewBanks = canActorViewBankDetails(actor);
+      const bankAcctIds = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.id));
       const entryIds = entryRows.map((e) => e.id);
       const parentIds = [...new Set(entryRows.map((e) => e.reversalOfEntryId).filter((id): id is string => Boolean(id)))];
       const [lineRows, parentRows] = await Promise.all([
@@ -94,7 +91,7 @@ export async function listJournalEntriesAndAccounts(
         for (const line of lines) {
           const code = codeByAcctId.get(line.accountId) ?? '';
 
-          if (hideCost && COST_SENSITIVE_NOMINAL_CODES.has(code)) {
+          if ((hideCost && COST_SENSITIVE_NOMINAL_CODES.has(code)) || (!canViewBanks && bankAcctIds.has(line.accountId))) {
             continue;
           }
 
@@ -149,6 +146,7 @@ export async function getJournalEntryDetail(
           : Promise.resolve(false),
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const canViewBanks = canActorViewBankDetails(actor);
 
       if (!entry) {
         throw new NotFoundError('Journal entry not found');
@@ -158,7 +156,7 @@ export async function getJournalEntryDetail(
         tx.select().from(journalLines)
           .where(and(eq(journalLines.journalEntryId, entry.id), eq(journalLines.organizationId, organizationId)))
           .orderBy(asc(journalLines.lineNo)),
-        tx.select({ id: accounts.id, code: accounts.code, name: accounts.name }).from(accounts).where(eq(accounts.organizationId, organizationId)),
+        tx.select({ id: accounts.id, code: accounts.code, name: accounts.name, isBankOrCash: accounts.isBankOrCash }).from(accounts).where(eq(accounts.organizationId, organizationId)),
         tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
         hideCost && entry.reversalOfEntryId
           ? tx.select({ voucherType: journalEntries.voucherType }).from(journalEntries)
@@ -188,18 +186,16 @@ export async function getJournalEntryDetail(
         lines: maskWholeEntry
           ? []
           : lines
+              .filter((l) => canViewBanks || !acctById.get(l.accountId)?.isBankOrCash)
               .map((l) => {
                 const acct = acctById.get(l.accountId);
 
                 return {
-                  id: l.id,
-                  lineNo: l.lineNo,
-                  accountCode: acct?.code ?? '',
+                  id: l.id, lineNo: l.lineNo, accountCode: acct?.code ?? '',
                   accountName: acct?.name ?? 'Account',
                   divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
                   description: l.description ?? '',
-                  debit: minorToNumber(l.debitBaseMinor),
-                  credit: minorToNumber(l.creditBaseMinor),
+                  debit: minorToNumber(l.debitBaseMinor), credit: minorToNumber(l.creditBaseMinor),
                 };
               })
               .filter((l) => !hideCost || !COST_SENSITIVE_NOMINAL_CODES.has(l.accountCode)),
