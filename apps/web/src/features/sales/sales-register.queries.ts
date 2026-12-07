@@ -47,7 +47,10 @@ export function useRecordReceiptMutation() {
 export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
   return useQuery({
     queryKey: params
-      ? [...queryKeys.salesRegister, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0]
+      ? [
+          ...queryKeys.salesRegister, params.limit ?? 0, params.offset ?? 0, params.q ?? '',
+          params.slim ? 1 : 0, params.docType ?? '', params.statusFilter ?? '', params.customerId ?? '',
+        ]
       : queryKeys.salesRegister,
     queryFn: () => fetchSalesRegister(params),
     enabled,

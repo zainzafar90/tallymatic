@@ -17,6 +17,7 @@ export interface MastersOverviewParams {
   limit?: number;
   offset?: number;
   q?: string;
+  stockFilter?: string;
 }
 
 export function fetchMastersOverview(params?: MastersOverviewParams): Promise<MastersOverviewDto> {
@@ -32,6 +33,10 @@ export function fetchMastersOverview(params?: MastersOverviewParams): Promise<Ma
 
   if (params?.q?.trim()) {
     qs.set('q', params.q.trim());
+  }
+
+  if (params?.stockFilter && params.stockFilter !== 'all') {
+    qs.set('stockFilter', params.stockFilter);
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

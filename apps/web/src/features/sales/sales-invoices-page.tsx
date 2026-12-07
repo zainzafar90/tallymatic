@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, FilePlus2, Layers, Receipt, Search } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
@@ -42,33 +42,25 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 180);
-  const regQuery = useSalesRegister({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true });
+  const regQuery = useSalesRegister({
+    limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true,
+    docType: typeFilter === 'all' ? undefined : typeFilter,
+    statusFilter: statusFilter === 'all' ? undefined : statusFilter,
+  });
+  const offsetQuery = useSalesRegister(
+    { limit: 200, customerId: offsetTarget?.customerId, docType: 'SI', statusFilter: 'open', slim: true },
+    Boolean(offsetTarget)
+  );
   const batchRegQuery = useSalesRegister(undefined, batchOpen);
   const smartQuery = useSmartSettings();
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, typeFilter, statusFilter]);
 
   const defaultTpl = (smartQuery.data?.preferences.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
   const rows = regQuery.data?.invoices ?? [];
   const totalInvoices = regQuery.data?.totalInvoices ?? rows.length;
-
-  const filtered = useMemo(
-    () =>
-      rows.filter((inv) => {
-        if (typeFilter !== 'all' && inv.docType !== typeFilter) {
-          return false;
-        }
-
-        if (statusFilter === 'open' && (inv.balanceDue <= 0 || inv.status === 'voided')) {
-          return false;
-        }
-
-        return !(statusFilter === 'paid' && (inv.balanceDue > 0 || inv.status === 'voided'));
-      }),
-    [rows, typeFilter, statusFilter]
-  );
 
   if (regQuery.isError && !regQuery.data) {
     return <QueryErrorState title="Failed to load sales invoices" error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
@@ -78,13 +70,11 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
     return <div className="py-10 text-center text-sm text-zinc-500">Loading sales invoices...</div>;
   }
 
-  const totalOpen = filtered.reduce(
+  const totalOpen = rows.reduce(
     (acc, r) => acc + (r.docType === 'SI' && (r.status === 'approved' || r.status === 'partially_paid') ? r.balanceDue : 0),
     0
   );
-  const customerOpenForOffset = offsetTarget
-    ? rows.filter((r) => r.docType === 'SI' && r.customerId === offsetTarget.customerId && r.status !== 'voided' && r.balanceDue > 0)
-    : [];
+  const customerOpenForOffset = offsetTarget ? (offsetQuery.data?.invoices ?? []) : [];
 
   return (
     <div className="space-y-5">
@@ -161,7 +151,7 @@ export function SalesInvoicesPage({ onNavigate }: SalesInvoicesPageProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {filtered.map((inv) => {
+            {rows.map((inv) => {
               const displayStatus = inv.status !== 'voided' && inv.balanceDue <= 0 ? 'settled' : inv.status;
 
               return (

@@ -8,6 +8,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { queryDashboardDivisionCashSqlTx } from '../dashboard/dashboard-metrics-sql.helper.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
@@ -19,13 +20,12 @@ export async function getKhataOverviewSlim(
   db: TallymaticDb,
   organizationId: string,
   todayIso: string,
-  opts: { limit?: number; offset?: number; q?: string; slim?: boolean },
+  opts: { limit?: number; offset?: number; q?: string; slim?: boolean; customerId?: string },
   actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
   const q = (opts.q ?? '').trim();
-  const like = `%${q.toLowerCase()}%`;
   const cutoff30 = addDaysIso(todayIso, 30);
 
   return withTenantTx(
@@ -36,8 +36,9 @@ export async function getKhataOverviewSlim(
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
       const hideTokens = actor?.actorRole === 'viewer';
-      const custWhere = q
-        ? and(eq(customers.organizationId, organizationId), sql`search_text LIKE ${like}`)
+      const tokenSql = buildSearchTextTokenSql(q);
+      const custWhere = tokenSql
+        ? and(eq(customers.organizationId, organizationId), tokenSql)
         : eq(customers.organizationId, organizationId);
 
       const [
@@ -86,7 +87,21 @@ export async function getKhataOverviewSlim(
         throw new NotFoundError(`Organization not found: ${organizationId}`);
       }
 
-      const custIds = customerRows.map((c) => c.id);
+      let effectiveCustomers = customerRows;
+
+      if (opts.customerId && !customerRows.some((c) => c.id === opts.customerId)) {
+        const [extra] = await tx
+          .select()
+          .from(customers)
+          .where(and(eq(customers.organizationId, organizationId), eq(customers.id, opts.customerId)))
+          .limit(1);
+
+        if (extra) {
+          effectiveCustomers = [extra, ...customerRows];
+        }
+      }
+
+      const custIds = effectiveCustomers.map((c) => c.id);
       const [invoiceRows, receiptRows, claimRows] = custIds.length > 0
         ? await Promise.all([
             tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, organizationId), inArray(salesInvoices.customerId, custIds))).orderBy(desc(salesInvoices.createdAt)),
@@ -139,7 +154,7 @@ export async function getKhataOverviewSlim(
       });
 
       const mappedCustomers = mapCustomersForKhata({
-        customers: customerRows, units: unitRows, invoices: invoiceRows, invoiceLines: invoiceLineRows,
+        customers: effectiveCustomers, units: unitRows, invoices: invoiceRows, invoiceLines: invoiceLineRows,
         slices: sliceRows, receipts: receiptRows, allocations: allocRows, claims: claimRows,
         clearings: clearingRows, products: productRows, lots: lotRows, ledgerBalanceByPartyId,
       });

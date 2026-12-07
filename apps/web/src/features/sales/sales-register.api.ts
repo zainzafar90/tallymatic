@@ -134,6 +134,9 @@ export interface SalesRegisterParams {
   offset?: number;
   q?: string;
   slim?: boolean;
+  docType?: 'SI' | 'SC';
+  statusFilter?: 'all' | 'open' | 'paid';
+  customerId?: string;
 }
 
 export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesRegisterResponse> {
@@ -153,6 +156,18 @@ export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesR
 
   if (params?.slim) {
     qs.set('slim', '1');
+  }
+
+  if (params?.docType) {
+    qs.set('docType', params.docType);
+  }
+
+  if (params?.statusFilter && params.statusFilter !== 'all') {
+    qs.set('statusFilter', params.statusFilter);
+  }
+
+  if (params?.customerId) {
+    qs.set('customerId', params.customerId);
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

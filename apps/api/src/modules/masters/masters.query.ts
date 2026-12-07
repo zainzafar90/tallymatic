@@ -1,18 +1,10 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
-  accounts,
-  businessUnits,
-  categories,
-  customers,
-  inventoryCostLayers,
-  products,
-  suppliers,
-  uoms,
-  warehouses,
-  withTenantTx,
-  type TallymaticDb,
+  accounts, businessUnits, categories, customers, inventoryCostLayers,
+  products, suppliers, uoms, warehouses, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
@@ -95,22 +87,50 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
 
 export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
   return {
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    colorHex: row.colorHex,
-    priorityRank: row.priorityRank,
-    defaultCashAccountId: row.defaultCashAccountId,
-    isDefault: row.isDefault,
-    status: row.status,
+    id: row.id, code: row.code, name: row.name, colorHex: row.colorHex,
+    priorityRank: row.priorityRank, defaultCashAccountId: row.defaultCashAccountId,
+    isDefault: row.isDefault, status: row.status,
   };
+}
+
+function buildStockFilterSql(
+  organizationId: string,
+  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold'
+) {
+  if (!stockFilter || stockFilter === 'all') {
+    return undefined;
+  }
+
+  const qtyExpr = sql`COALESCE((
+    SELECT SUM(icl.qty_remaining_base)
+    FROM inventory_cost_layers icl
+    INNER JOIN warehouses w ON w.id = icl.warehouse_id
+    WHERE icl.organization_id = ${organizationId}
+      AND icl.product_id = ${products.id}
+      AND icl.qty_remaining_base > 0
+      AND w.warehouse_type <> 'quarantine_claim'
+  ), 0)`;
+
+  if (stockFilter === 'oversold') {
+    return and(eq(products.productType, 'stock'), sql`${qtyExpr} < 0`);
+  }
+
+  if (stockFilter === 'out_of_stock') {
+    return and(eq(products.productType, 'stock'), sql`${qtyExpr} = 0`);
+  }
+
+  if (stockFilter === 'low_stock') {
+    return and(eq(products.productType, 'stock'), sql`${qtyExpr} > 0 AND ${qtyExpr} <= COALESCE(${products.lowStockThreshold}, 0)`);
+  }
+
+  return and(eq(products.productType, 'stock'), sql`${qtyExpr} > COALESCE(${products.lowStockThreshold}, 0)`);
 }
 
 export async function getMastersOverview(
   db: TallymaticDb,
   organizationId: string,
   actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
-  opts?: { limit?: number; offset?: number; q?: string }
+  opts?: { limit?: number; offset?: number; q?: string; stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold' }
 ) {
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
@@ -120,11 +140,21 @@ export async function getMastersOverview(
     db,
     organizationId,
     async (tx) => {
-      const qLower = q.toLowerCase();
-      const searchLike = `%${qLower}%`;
-      const custWhere = q ? and(eq(customers.organizationId, organizationId), sql`search_text LIKE ${searchLike}`) : eq(customers.organizationId, organizationId);
-      const supWhere = q ? and(eq(suppliers.organizationId, organizationId), sql`search_text LIKE ${searchLike}`) : eq(suppliers.organizationId, organizationId);
-      const prodWhere = q ? and(eq(products.organizationId, organizationId), sql`search_text LIKE ${searchLike}`) : eq(products.organizationId, organizationId);
+      const tokenSql = buildSearchTextTokenSql(q);
+      const stockSql = buildStockFilterSql(organizationId, opts?.stockFilter);
+      const custWhere = tokenSql ? and(eq(customers.organizationId, organizationId), tokenSql) : eq(customers.organizationId, organizationId);
+      const supWhere = tokenSql ? and(eq(suppliers.organizationId, organizationId), tokenSql) : eq(suppliers.organizationId, organizationId);
+      const prodClauses = [eq(products.organizationId, organizationId)];
+
+      if (tokenSql) {
+        prodClauses.push(tokenSql);
+      }
+
+      if (stockSql) {
+        prodClauses.push(stockSql);
+      }
+
+      const prodWhere = and(...prodClauses);
       const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName), asc(customers.id));
       const supQ = tx.select().from(suppliers).where(supWhere).orderBy(asc(suppliers.businessName), asc(suppliers.id));
       const prodQ = tx.select().from(products).where(prodWhere).orderBy(asc(products.name), asc(products.id));

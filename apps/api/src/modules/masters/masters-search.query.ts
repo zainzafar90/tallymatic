@@ -1,15 +1,10 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
-  customers,
-  inventoryCostLayers,
-  products,
-  stockLots,
-  suppliers,
-  warehouses,
-  withTenantTx,
-  type TallymaticDb,
+  customers, inventoryCostLayers, products, stockLots, suppliers, warehouses,
+  withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { resolveTenantDefaultsTx, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
@@ -18,6 +13,8 @@ export interface MastersSearchInput {
   q?: string;
   limit?: number;
   offset?: number;
+  inStock?: boolean;
+  ids?: string[];
 }
 
 export async function searchMastersEntity(
@@ -30,7 +27,9 @@ export async function searchMastersEntity(
   const offset = Math.max(input.offset ?? 0, 0);
   const q = (input.q ?? '').trim();
   const qLower = q.toLowerCase();
-  const likePattern = `%${qLower}%`;
+  const qPrefix = `${escapeLikeToken(qLower)}%`;
+  const tokenMatch = buildSearchTextTokenSql(q);
+  const ids = input.ids && input.ids.length > 0 ? input.ids.slice(0, 50) : undefined;
 
   return withTenantTx(
     db,
@@ -38,16 +37,21 @@ export async function searchMastersEntity(
     async (tx) => {
       if (input.type === 'customers') {
         const hideTokens = actor?.actorRole === 'viewer';
-        const whereClause = q
-          ? and(eq(customers.organizationId, organizationId), sql`search_text LIKE ${likePattern}`)
-          : eq(customers.organizationId, organizationId);
-        const rankExpr = q
-          ? sql<number>`CASE WHEN LOWER(${customers.accountNumber}) = ${qLower} THEN 0 WHEN LOWER(${customers.businessName}) LIKE ${`${qLower}%`} THEN 1 WHEN LOWER(${customers.accountNumber}) LIKE ${`${qLower}%`} THEN 2 ELSE 3 END`
-          : sql<number>`0`;
+        const clauses = [eq(customers.organizationId, organizationId)];
 
+        if (ids) {
+          clauses.push(inArray(customers.id, ids));
+        } else if (tokenMatch) {
+          clauses.push(tokenMatch);
+        }
+
+        const whereClause = and(...clauses);
+        const orderCols = q
+          ? [asc(sql<number>`CASE WHEN LOWER(${customers.accountNumber}) = ${qLower} THEN 0 WHEN LOWER(${customers.businessName}) LIKE ${qPrefix} ESCAPE '\\' THEN 1 WHEN LOWER(${customers.accountNumber}) LIKE ${qPrefix} ESCAPE '\\' THEN 2 ELSE 3 END`), asc(customers.businessName), asc(customers.id)]
+          : [asc(customers.businessName), asc(customers.id)];
         const [[cnt], rows] = await Promise.all([
           tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(whereClause),
-          tx.select().from(customers).where(whereClause).orderBy(asc(rankExpr), asc(customers.businessName), asc(customers.id)).limit(limit).offset(offset),
+          tx.select().from(customers).where(whereClause).orderBy(...orderCols).limit(limit).offset(offset),
         ]);
 
         return {
@@ -63,16 +67,21 @@ export async function searchMastersEntity(
       }
 
       if (input.type === 'suppliers') {
-        const whereClause = q
-          ? and(eq(suppliers.organizationId, organizationId), sql`search_text LIKE ${likePattern}`)
-          : eq(suppliers.organizationId, organizationId);
-        const rankExpr = q
-          ? sql<number>`CASE WHEN LOWER(${suppliers.accountNumber}) = ${qLower} THEN 0 WHEN LOWER(${suppliers.businessName}) LIKE ${`${qLower}%`} THEN 1 ELSE 2 END`
-          : sql<number>`0`;
+        const clauses = [eq(suppliers.organizationId, organizationId)];
 
+        if (ids) {
+          clauses.push(inArray(suppliers.id, ids));
+        } else if (tokenMatch) {
+          clauses.push(tokenMatch);
+        }
+
+        const whereClause = and(...clauses);
+        const orderCols = q
+          ? [asc(sql<number>`CASE WHEN LOWER(${suppliers.accountNumber}) = ${qLower} THEN 0 WHEN LOWER(${suppliers.businessName}) LIKE ${qPrefix} ESCAPE '\\' THEN 1 ELSE 2 END`), asc(suppliers.businessName), asc(suppliers.id)]
+          : [asc(suppliers.businessName), asc(suppliers.id)];
         const [[cnt], rows] = await Promise.all([
           tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(suppliers).where(whereClause),
-          tx.select().from(suppliers).where(whereClause).orderBy(asc(rankExpr), asc(suppliers.businessName), asc(suppliers.id)).limit(limit).offset(offset),
+          tx.select().from(suppliers).where(whereClause).orderBy(...orderCols).limit(limit).offset(offset),
         ]);
 
         return {
@@ -88,16 +97,32 @@ export async function searchMastersEntity(
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-      const whereClause = q
-        ? and(eq(products.organizationId, organizationId), sql`search_text LIKE ${likePattern}`)
-        : eq(products.organizationId, organizationId);
-      const rankExpr = q
-        ? sql<number>`CASE WHEN LOWER(${products.code}) = ${qLower} THEN 0 WHEN LOWER(${products.code}) LIKE ${`${qLower}%`} THEN 1 WHEN LOWER(${products.name}) LIKE ${`${qLower}%`} THEN 2 ELSE 3 END`
-        : sql<number>`0`;
+      const clauses = [eq(products.organizationId, organizationId)];
 
+      if (ids) {
+        clauses.push(inArray(products.id, ids));
+      } else if (tokenMatch) {
+        clauses.push(tokenMatch);
+      }
+
+      if (input.inStock) {
+        clauses.push(sql`EXISTS (
+          SELECT 1 FROM inventory_cost_layers icl
+          INNER JOIN warehouses w ON w.id = icl.warehouse_id
+          WHERE icl.organization_id = ${organizationId}
+            AND icl.product_id = ${products.id}
+            AND icl.qty_remaining_base > 0
+            AND w.warehouse_type <> 'quarantine_claim'
+        )`);
+      }
+
+      const whereClause = and(...clauses);
+      const orderCols = q
+        ? [asc(sql<number>`CASE WHEN LOWER(${products.code}) = ${qLower} THEN 0 WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' THEN 1 WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2 ELSE 3 END`), asc(products.code), asc(products.id)]
+        : [asc(products.code), asc(products.id)];
       const [[cnt], rows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(whereClause),
-        tx.select().from(products).where(whereClause).orderBy(asc(rankExpr), asc(products.code), asc(products.id)).limit(limit).offset(offset),
+        tx.select().from(products).where(whereClause).orderBy(...orderCols).limit(limit).offset(offset),
       ]);
       const prodIds = rows.map((p) => p.id);
       const [stockAgg, lotRows] = prodIds.length > 0

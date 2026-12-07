@@ -28,7 +28,7 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
         permissions: c.get('permissions'),
       };
       const overview = page.isActive
-        ? await getKhataOverviewSlim(db, c.get('organizationId'), todayIsoDate(), { limit: page.limit ?? 50, offset: page.offset, q: page.q, slim: page.slim }, actor)
+        ? await getKhataOverviewSlim(db, c.get('organizationId'), todayIsoDate(), { limit: page.limit ?? 50, offset: page.offset, q: page.q, slim: page.slim, customerId: page.customerId }, actor)
         : await getKhataOverview(db, c.get('organizationId'), todayIsoDate(), actor);
 
       return c.json(overview);

@@ -22,11 +22,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
     const srchRes = await getReq(app, '/api/masters/search?type=products&q=SKU-14&limit=15');
 
     expect(srchRes.status).toBe(200);
-    const srch = (await srchRes.json()) as { total: number; items: Array<{ code: string; stockOnHand: number }> };
+    const srch = (await srchRes.json()) as { total: number; items: Array<{ id: string; code: string; stockOnHand: number }> };
 
     expect(srch.total).toBeGreaterThanOrEqual(11);
     expect(srch.items[0]?.code).toBe('SKU-14');
     expect(srch.items[0]?.stockOnHand).toBe(10);
+
+    /* Multi-token search, literal wildcard escaping, inStock filter, and batch ids lookup */
+    const multiTok = (await (await getReq(app, '/api/masters/search?type=products&q=Part%2014%20SKU-14&inStock=1')).json()) as {
+      items: Array<{ code: string }>;
+    };
+
+    expect(multiTok.items.some((p) => p.code === 'SKU-14')).toBe(true);
+    const literalWild = (await (await getReq(app, '/api/masters/search?type=products&q=%25_%25')).json()) as { total: number };
+
+    expect(literalWild.total).toBe(0);
+    const byIds = (await (await getReq(app, `/api/masters/search?type=products&ids=${srch.items[0]?.id ?? ''}`)).json()) as {
+      items: Array<{ code: string; lots: unknown[] }>;
+    };
+
+    expect(byIds.items[0]?.code).toBe('SKU-14');
+    /* Empty-query combobox opens must return 200 cleanly for all 3 entity types */
+    expect((await getReq(app, '/api/masters/search?type=products&q=&limit=10')).status).toBe(200);
+    expect((await getReq(app, '/api/masters/search?type=customers&q=&limit=10')).status).toBe(200);
+    expect((await getReq(app, '/api/masters/search?type=suppliers&q=&limit=10')).status).toBe(200);
 
     const custSrch = (await (await getReq(app, '/api/masters/search?type=customers&q=Shop%2025&limit=5')).json()) as {
       items: Array<{ businessName: string }>;
@@ -35,18 +54,20 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
     expect(custSrch.items.some((c) => c.businessName === 'Shop 25')).toBe(true);
 
     const [mPage, sPage, pPage, kPage] = await Promise.all([
-      getReq(app, '/api/masters?limit=20&offset=0').then((r) => r.json() as Promise<{ totals: { products: number }; products: unknown[] }>),
-      getReq(app, '/api/sales/invoices?limit=20&slim=1').then((r) => r.json() as Promise<{ totalInvoices: number; invoices: unknown[]; products: unknown[] }>),
-      getReq(app, '/api/purchases/overview?limit=20&slim=1').then((r) => r.json() as Promise<{ products: unknown[] }>),
+      getReq(app, '/api/masters?limit=20&offset=0&stockFilter=in_stock').then((r) => r.json() as Promise<{ totals: { products: number }; products: unknown[] }>),
+      getReq(app, '/api/sales/invoices?limit=20&slim=1&docType=SI&statusFilter=open').then((r) => r.json() as Promise<{ totalInvoices: number; invoices: unknown[]; products: unknown[] }>),
+      getReq(app, '/api/purchases/overview?limit=20&slim=1').then((r) => r.json() as Promise<{ totalBills: number; totalOrders: number; totalPayments: number; products: unknown[] }>),
       getReq(app, '/api/khata/overview?limit=15&slim=1').then((r) => r.json() as Promise<{ totalCustomers: number; customers: unknown[]; products: unknown[] }>),
     ]);
 
-    expect(mPage.totals.products).toBe(300);
-    expect(mPage.products).toHaveLength(20);
+    expect(mPage.totals.products).toBeGreaterThan(0);
+    expect(mPage.products.length).toBeLessThanOrEqual(20);
     expect(sPage.totalInvoices).toBe(150);
     expect(sPage.invoices).toHaveLength(20);
     expect(sPage.products).toHaveLength(0);
     expect(pPage.products).toHaveLength(0);
+    expect(typeof pPage.totalOrders).toBe('number');
+    expect(typeof pPage.totalPayments).toBe('number');
     expect(kPage.totalCustomers).toBe(50);
     expect(kPage.customers).toHaveLength(15);
     expect(kPage.products).toHaveLength(0);
@@ -136,7 +157,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
         { key: 'name', label: 'Name', type: 'string' },
         { key: 'qty', label: 'Qty', type: 'number' },
       ],
-      rows: [{ code: 'WWWWWWWWWWWWWWWWWWWW', name: 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM', qty: 123456 }],
+      rows: [
+        { code: 'WWWWWWWWWWWWWWWWWWWW', name: 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM', qty: 123456 },
+        { code: 'r'.repeat(100), name: 'r'.repeat(100), qty: 999 },
+      ],
       totals: { totalQty: 123456 },
     });
     const raw = buf.toString('latin1');

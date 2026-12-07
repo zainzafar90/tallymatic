@@ -12,7 +12,7 @@ import {
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
   return useQuery({
     queryKey: params
-      ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0]
+      ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0, params.customerId ?? '']
       : queryKeys.khata,
     queryFn: () => fetchKhataOverview(params),
     enabled,

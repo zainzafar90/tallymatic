@@ -46,8 +46,8 @@ export function PosPage({ data }: PosPageProps) {
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = bankAccountCode || bankAccounts[0]?.code || '';
   const debouncedSearch = useDebouncedValue(search, 150);
-  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedSearch, true, 40);
-  const catalog = (catalogQuery.data?.items ?? []).filter((p) => p.stockOnHand > 0);
+  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedSearch, true, 40, { inStock: true });
+  const catalog = catalogQuery.data?.items ?? [];
   const cartTotal =
     cart.reduce((sum, item) => {
       const net = Math.round(item.unitPrice * item.qty * 100);

@@ -46,8 +46,10 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
 
   const { t } = useLocale();
   const debouncedSearch = useDebouncedValue(search, 180);
-  const effectiveLimit = activeTab === 'products' && stockFilter !== 'all' ? 200 : PAGE_SIZE;
-  const mastersQuery = useMastersOverview({ limit: effectiveLimit, offset: page * effectiveLimit, q: debouncedSearch });
+  const mastersQuery = useMastersOverview({
+    limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch,
+    stockFilter: activeTab === 'products' ? stockFilter : undefined,
+  });
   const toggleStatus = useToggleMasterStatusMutation();
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
 
   useEffect(() => {
     setPage(0);
-  }, [activeTab, debouncedSearch]);
+  }, [activeTab, debouncedSearch, stockFilter]);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -77,7 +79,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
 
   const data = mastersQuery.data;
   const rows = buildDirectoryRows({
-    data, activeTab, stockFilter, search: activeTab === 'units' ? search : '', currencyPrefix: t.currencyPrefix,
+    data, activeTab, stockFilter: 'all', search: activeTab === 'units' ? search : '', currencyPrefix: t.currencyPrefix,
   });
   const tabTotal = activeTab === 'units' ? data.businessUnits.length : (data.totals?.[activeTab] ?? rows.length);
 
@@ -196,7 +198,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
       </TableContainer>
 
       {activeTab !== 'units' && (
-        <PaginationBar page={page} pageSize={effectiveLimit} total={tabTotal} onPageChange={setPage} />
+        <PaginationBar page={page} pageSize={PAGE_SIZE} total={tabTotal} onPageChange={setPage} />
       )}
 
       {isDrawerOpen && (

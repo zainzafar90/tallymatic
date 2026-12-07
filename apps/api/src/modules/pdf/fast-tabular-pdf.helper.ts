@@ -2,7 +2,9 @@ import { deflateSync } from 'node:zlib';
 import type { ReportExecutionResult } from '../reports/report-types.js';
 import { safeText } from './pdf-core.helper.js';
 
-const CHAR_NARROW = new Set(['i', 'l', 'I', '!', '.', ',', ':', ';', '|', "'", ' ', 'f', 'j', 'r', 't']);
+/* Conservative Adobe Helvetica AFM upper-bound widths */
+const CHAR_TINY = new Set(['i', 'l', 'I', '!', '.', ',', ':', ';', '|', "'", ' ', 'f', 'j', 't']);
+const CHAR_SLIM = new Set(['r', '-', '/', '(', ')', '[', ']']);
 const CHAR_WIDE = new Set(['m', 'w', 'M', 'W', '@', '%', 'O', 'Q', 'G', 'D', 'H', 'N', 'U']);
 
 function escapePdf(raw: string): string {
@@ -12,15 +14,19 @@ function escapePdf(raw: string): string {
 }
 
 function charUnits(ch: string): number {
-  if (CHAR_NARROW.has(ch)) {
+  if (CHAR_TINY.has(ch)) {
     return 0.3;
   }
 
-  if (CHAR_WIDE.has(ch)) {
-    return 0.96;
+  if (CHAR_SLIM.has(ch)) {
+    return 0.36;
   }
 
-  return ch >= 'A' && ch <= 'Z' ? 0.72 : 0.56;
+  if (CHAR_WIDE.has(ch)) {
+    return 0.98;
+  }
+
+  return ch >= 'A' && ch <= 'Z' ? 0.74 : 0.58;
 }
 
 function approxWidth(text: string, size: number): number {

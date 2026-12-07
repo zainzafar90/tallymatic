@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, customers, employees, invoiceUnitSlices,
   products, salesInvoiceLines, salesInvoices, stockLots,
@@ -6,6 +6,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber, type BatchCreateInvoicesInput } from '@tallymatic/shared';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
@@ -16,89 +17,79 @@ export interface SalesRegisterQueryOptions {
   offset?: number;
   q?: string;
   slim?: boolean;
+  docType?: 'SI' | 'SC';
+  statusFilter?: 'all' | 'open' | 'paid';
+  customerId?: string;
 }
 
-export async function listSalesInvoicesRegister(
-  db: TallymaticDb,
-  organizationId: string,
-  opts?: SalesRegisterQueryOptions
-) {
-  const isPaginated = opts?.limit !== undefined || opts?.slim === true || Boolean(opts?.q?.trim());
+export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string, opts?: SalesRegisterQueryOptions) {
+  const hasFilter = Boolean(opts?.q?.trim() || opts?.docType || opts?.customerId || (opts?.statusFilter && opts.statusFilter !== 'all'));
+  const isPaginated = opts?.limit !== undefined || opts?.slim === true || hasFilter;
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const q = (opts?.q ?? '').trim();
   const slim = Boolean(opts?.slim);
 
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-      const qLower = q.toLowerCase();
-      const invWhere = q
-        ? and(
-            eq(salesInvoices.organizationId, organizationId),
-            or(
-              ilike(salesInvoices.invoiceNumber, `%${q}%`),
-              ilike(salesInvoices.reference, `%${q}%`),
-              sql`EXISTS (SELECT 1 FROM customers c WHERE c.id = ${salesInvoices.customerId} AND c.organization_id = ${organizationId} AND c.search_text LIKE ${`%${qLower}%`})`
-            )
-          )
-        : eq(salesInvoices.organizationId, organizationId);
-      const baseInvQ = tx
-        .select()
-        .from(salesInvoices)
-        .where(invWhere)
-        .orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), desc(salesInvoices.id));
+  return withTenantTx(db, organizationId, async (tx) => {
+    const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+    const invClauses = [eq(salesInvoices.organizationId, organizationId)];
 
-      const [[totalRow], invRows, unitRows, empRows, acctRows] = await Promise.all([
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesInvoices).where(invWhere),
-        limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
-        tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-        tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
-        tx
-          .select({ code: accounts.code, name: accounts.name, isBankOrCash: accounts.isBankOrCash, status: accounts.status, allowPaymentReceipt: accounts.allowPaymentReceipt })
-          .from(accounts)
-          .where(eq(accounts.organizationId, organizationId))
-          .orderBy(asc(accounts.code)),
-      ]);
+    if (q) {
+      const esc = `%${escapeLikeToken(q.toLowerCase())}%`;
+      const custTok = buildSearchTextTokenSql(q, 'c.search_text');
 
-      const invIds = invRows.map((i) => i.id);
-      const pageCustIds = [...new Set(invRows.map((i) => i.customerId))];
-      let custQuery;
+      invClauses.push(
+        or(
+          sql`LOWER(${salesInvoices.invoiceNumber}) LIKE ${esc} ESCAPE '\\'`,
+          sql`LOWER(COALESCE(${salesInvoices.reference}, '')) LIKE ${esc} ESCAPE '\\'`,
+          sql`EXISTS (SELECT 1 FROM customers c WHERE c.id = ${salesInvoices.customerId} AND c.organization_id = ${organizationId} AND ${custTok ?? sql`TRUE`})`
+        ) ?? sql`TRUE`
+      );
+    }
 
-      if (slim) {
-        custQuery = pageCustIds.length > 0
-          ? tx.select().from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, pageCustIds)))
-          : Promise.resolve([]);
-      } else {
-        custQuery = tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
-      }
+    if (opts?.docType) {
+      invClauses.push(eq(salesInvoices.docType, opts.docType));
+    }
 
-      const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust] = await Promise.all([
-        invIds.length > 0
-          ? tx
-              .select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` })
-              .from(salesInvoiceLines)
-              .where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`))
-              .groupBy(salesInvoiceLines.invoiceId)
-          : Promise.resolve([]),
-        invIds.length > 0
-          ? tx
-              .select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId })
-              .from(invoiceUnitSlices)
-              .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`))
-          : Promise.resolve([]),
-        custQuery,
-        slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
-        slim
-          ? Promise.resolve([])
-          : tx
-              .select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil })
-              .from(stockLots)
-              .where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
-        slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
-      ]);
+    if (opts?.customerId) {
+      invClauses.push(eq(salesInvoices.customerId, opts.customerId));
+    }
+
+    if (opts?.statusFilter === 'open') {
+      invClauses.push(sql`${salesInvoices.balanceDueMinor} > 0 AND ${salesInvoices.status} <> 'voided'`);
+    } else if (opts?.statusFilter === 'paid') {
+      invClauses.push(sql`${salesInvoices.balanceDueMinor} <= 0 AND ${salesInvoices.status} <> 'voided'`);
+    }
+
+    const invWhere = and(...invClauses);
+    const baseInvQ = tx.select().from(salesInvoices).where(invWhere).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), desc(salesInvoices.id));
+
+    const [[totalRow], invRows, unitRows, empRows, acctRows] = await Promise.all([
+      tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesInvoices).where(invWhere),
+      limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
+      tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+      tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
+      tx.select({ code: accounts.code, name: accounts.name, isBankOrCash: accounts.isBankOrCash, status: accounts.status, allowPaymentReceipt: accounts.allowPaymentReceipt }).from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
+    ]);
+
+    const invIds = invRows.map((i) => i.id);
+    const pageCustIds = [...new Set(invRows.map((i) => i.customerId))];
+    let custQuery;
+
+    if (slim) {
+      custQuery = pageCustIds.length > 0 ? tx.select().from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, pageCustIds))) : Promise.resolve([]);
+    } else {
+      custQuery = tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
+    }
+
+    const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust] = await Promise.all([
+      invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`)).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
+      invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
+      custQuery,
+      slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
+      slim ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
+      slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
+    ]);
 
       const custById = new Map(custRows.map((c) => [c.id, c]));
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));

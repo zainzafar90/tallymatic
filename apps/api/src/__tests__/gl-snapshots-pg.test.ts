@@ -151,13 +151,24 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Epoch-Fenced Closed-Mo
 
     expect(fenced.usedSnapshotMonths).not.toContain('2025-10');
 
-    /* 5. Rebuild 2025-10 -> snapshot catches up to new epoch; also verify FORCE RLS tenant isolation */
+    /* 5. Rebuild 2025-10 -> snapshot catches up to new epoch; also race build + backdated post concurrently */
     const rebuild = await buildClosedMonthSnapshots(appDb, org.id, ['2025-10'], { wait: true });
 
     expect(rebuild.built).toEqual(['2025-10']);
     const afterRebuild = await assertExactParity();
 
     expect(afterRebuild.usedSnapshotMonths).toContain('2025-10');
+
+    /* Concurrent build + backdated posting into 2025-11 must never expose a stale total */
+    await Promise.all([
+      buildClosedMonthSnapshots(appDb, org.id, ['2025-11'], { wait: true }),
+      postManualEntry(appDb, org.id, { voucherNo: `SN-${suffix}-RACE`, entryDate: '2025-11-25', debitAcctId: cashId, creditAcctId: revId, amountMinor: 33_000n, businessUnitId: u2 }),
+    ]);
+    await assertExactParity();
+    await buildClosedMonthSnapshots(appDb, org.id, ['2025-11'], { wait: true });
+    const afterRaceRebuild = await assertExactParity();
+
+    expect(afterRaceRebuild.usedSnapshotMonths).toContain('2025-11');
 
     const crossTenant = await withTenantTx(appDb, orgB.id, (tx) =>
       tx.execute(sql`

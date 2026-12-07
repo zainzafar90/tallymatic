@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { useSessionQuery } from '../auth/auth.queries';
-import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
+import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { InlineReceiptPanel } from './inline-receipt-panel';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
@@ -65,6 +65,11 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
         key: `copy-${idx}-${l.id}`, productId: l.productId, lotId: '', businessUnitId: '',
         qty: String(l.qty), unitPrice: String(l.unitPrice), discountPct: '', taxRatePct: '0',
       })));
+      const copyIds = [...new Set(copyQuery.data.lines.map((l) => l.productId))];
+
+      void fetchMastersSearch<SearchProductHit>('products', '', 50, 0, { ids: copyIds })
+        .then((res) => setSelectedProducts((prev) => new Map([...prev, ...res.items.map((it) => [it.id, it] as const)])))
+        .catch(() => undefined);
     }
   }, [copyQuery.data]);
 
@@ -100,9 +105,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const preview = previewQuery.data;
   const fbrPill = FBR_PILL[sessionQuery.data?.organization?.fiscalMode ?? 'off'] ?? { label: 'FBR: Off', color: 'zinc' as const };
   const fallbackCust = selectedCustomer ? { creditLimit: selectedCustomer.creditLimit ?? 0 } : null;
-  const customerSummary = preview
-    ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance }
-    : fallbackCust;
+  const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
 
   const fallbackTotal = lines.reduce((sum, line) => {
     const rate = line.unitPrice.trim() ? Number(line.unitPrice) : (selectedProducts.get(line.productId)?.salePrice ?? 0);

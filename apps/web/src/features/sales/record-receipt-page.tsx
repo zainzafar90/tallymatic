@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
-import { Combobox } from '../../components/ui/combobox';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -13,6 +14,7 @@ import { Select } from '../../components/ui/select';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useKhataOverview } from '../khata/khata.queries';
 import type { TrancheMode } from '../khata/khata.types';
+import type { SearchPartyHit } from '../masters/masters-search.api';
 import { ReceiptAllocationsTable } from './receipt-allocations-table';
 import { useRecordReceiptMutation } from './sales-register.queries';
 
@@ -22,13 +24,18 @@ export interface RecordReceiptPageProps {
   initialInvoiceId?: string;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
+  value: c.id, label: c.businessName, description: c.accountNumber, keywords: `${c.accountNumber} ${c.phone}`,
+});
+
 export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoiceId }: RecordReceiptPageProps) {
   const { t } = useLocale();
-  const khataQuery = useKhataOverview(true);
+  const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
+  const safeCustomerId = UUID_RE.test(customerId) ? customerId : undefined;
+  const khataQuery = useKhataOverview(true, { limit: 1, slim: true, customerId: safeCustomerId });
   const banksQuery = useActiveBankAccounts();
   const receiptMut = useRecordReceiptMutation();
-
-  const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
   const [allocations, setAllocations] = useState<Record<string, string>>({});
   const [paymentDate, setPaymentDate] = useState('');
   const [amountMajor, setAmountMajor] = useState('');
@@ -124,6 +131,14 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
     handleChangeAllocation(invId, String(balanceDue));
   }
 
+  function handleSelectCustomer(id: string) {
+    setCustomerId(id);
+    setAllocations({});
+    setAmountMajor('');
+    setWhtMajor('0');
+    idemKeyRef.current = crypto.randomUUID();
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
@@ -179,23 +194,10 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
       />
 
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-3 dark:border-white/10 dark:bg-zinc-900/60">
-        <Combobox
-          label="Customer"
-          value={activeCustId}
-          placeholder="Search customer..."
-          options={data.customers.map((c) => ({
-            value: c.id,
-            label: c.businessName,
-            description: formatCurrency(c.openReceivable, t.currencyPrefix),
-            keywords: `${c.accountNumber} ${c.phone ?? ''}`,
-          }))}
-          onChange={(id) => {
-            setCustomerId(id);
-            setAllocations({});
-            setAmountMajor('');
-            setWhtMajor('0');
-            idemKeyRef.current = crypto.randomUUID();
-          }}
+        <AsyncEntityCombobox<SearchPartyHit>
+          label="Customer" entityType="customers" value={activeCustId}
+          fallbackOption={activeCustomer ? { value: activeCustomer.id, label: activeCustomer.businessName, description: activeCustomer.accountNumber } : undefined}
+          placeholder="Type to search customer..." mapOption={mapCustomerOption} onSelect={handleSelectCustomer}
         />
         <Input type="date" label="Receipt Date" value={activeDate} onChange={(e) => setPaymentDate(e.target.value)} required />
         <Select label="Deposit To Account" value={activeBankCode} options={bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))} onChange={setBankAccountCode} />

@@ -4,6 +4,11 @@ import { isValidYearMonth, lastDayOfYearMonth } from './gl-month-range.helper.js
 
 const inFlightMonthKeys = new Set<string>();
 const pendingRefreshes = new Set<Promise<void>>();
+let lastSnapshotRefreshError: { organizationId: string; months: string[]; message: string; at: string } | null = null;
+
+export function getLastSnapshotRefreshError() {
+  return lastSnapshotRefreshError;
+}
 
 function isSerializationError(err: unknown): boolean {
   const code = (err as { code?: string; cause?: { code?: string } } | null)?.code
@@ -157,7 +162,14 @@ export function scheduleSnapshotRefresh(
 
   const task = buildClosedMonthSnapshots(db, organizationId, batch, { wait: false })
     .then(() => undefined)
-    .catch(() => undefined)
+    .catch((err: unknown) => {
+      lastSnapshotRefreshError = {
+        organizationId,
+        months: batch,
+        message: err instanceof Error ? err.message : String(err),
+        at: new Date().toISOString(),
+      };
+    })
     .finally(() => {
       for (const ym of batch) {
         inFlightMonthKeys.delete(`${organizationId}:${ym}`);

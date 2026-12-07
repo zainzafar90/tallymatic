@@ -1,8 +1,12 @@
+import { X } from 'lucide-react';
 import type { WarrantyCapPolicy } from '@tallymatic/shared';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { MasterEntityTab } from './master-create-drawer';
 import type { MasterFormState } from './master-form-state';
+import { useMastersSearch, type SearchPartyHit } from './masters-search.api';
 import type { MastersOverviewDto } from './masters.types';
 
 export { buildInitialMasterState, type MasterFormState } from './master-form-state';
@@ -28,17 +32,32 @@ export interface MasterFormFieldsProps {
   onChange: <K extends keyof MasterFormState>(key: K, value: MasterFormState[K]) => void;
 }
 
+const mapSupplierOption = (s: SearchPartyHit): ComboboxOption => ({
+  value: s.id,
+  label: s.businessName,
+  description: s.accountNumber,
+  keywords: `${s.accountNumber} ${s.phone}`,
+});
+
 export function MasterFormFields({ entity, data, form, onChange }: MasterFormFieldsProps) {
+  const localSupplier = data.suppliers.find((s) => s.id === form.preferredSupplierId);
+  const missingSupQuery = useMastersSearch<SearchPartyHit>(
+    'suppliers',
+    '',
+    entity === 'products' && Boolean(form.preferredSupplierId) && !localSupplier,
+    1,
+    { ids: form.preferredSupplierId ? [form.preferredSupplierId] : undefined }
+  );
+  const resolvedSup = localSupplier ?? missingSupQuery.data?.items[0];
+  const supplierFallback: ComboboxOption | undefined = resolvedSup
+    ? { value: resolvedSup.id, label: resolvedSup.businessName, description: resolvedSup.accountNumber }
+    : undefined;
   const unitOptions = data.businessUnits.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }));
   const categoryOptions = [
     { value: '', label: 'Uncategorized' },
     ...(data.categories ?? [])
       .filter((c) => c.status === 'active' || c.id === form.categoryId)
       .map((c) => ({ value: c.id, label: c.name })),
-  ];
-  const supplierOptions = [
-    { value: '', label: 'None' },
-    ...data.suppliers.map((s) => ({ value: s.id, label: s.businessName })),
   ];
   const cashOptions = [
     { value: '', label: 'Shared Shop Cashbox' },
@@ -117,7 +136,26 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Select label="Business Division" value={form.unitId} options={unitOptions} onChange={(v) => onChange('unitId', v)} />
-            <Select searchable label="Preferred Supplier" placeholder="Search supplier..." value={form.preferredSupplierId} options={supplierOptions} onChange={(v) => onChange('preferredSupplierId', v)} />
+            <div>
+              <AsyncEntityCombobox<SearchPartyHit>
+                label="Preferred Supplier"
+                entityType="suppliers"
+                value={form.preferredSupplierId}
+                fallbackOption={supplierFallback}
+                placeholder="None (type to search)..."
+                mapOption={mapSupplierOption}
+                onSelect={(v) => onChange('preferredSupplierId', v)}
+              />
+              {form.preferredSupplierId && (
+                <button
+                  type="button"
+                  onClick={() => onChange('preferredSupplierId', '')}
+                  className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                >
+                  <X className="size-3" /> Clear supplier
+                </button>
+              )}
+            </div>
           </div>
           <Select label="Warranty Rule" value={form.capPolicy} options={CAP_POLICY_OPTIONS} onChange={(v) => onChange('capPolicy', v as WarrantyCapPolicy)} />
           <div className="grid grid-cols-2 gap-3">

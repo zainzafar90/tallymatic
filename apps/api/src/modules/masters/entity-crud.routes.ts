@@ -31,6 +31,8 @@ const mastersSearchQuery = z.object({
   q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
+  inStock: z.enum(['0', '1', 'true', 'false']).optional(),
+  ids: z.string().max(2200).optional(),
 });
 
 export function createEntityCrudRoutes(db: TallymaticDb) {
@@ -53,12 +55,27 @@ export function createEntityCrudRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const q = c.req.valid('query');
+      const ids = q.ids
+        ? q.ids.split(',').map((s) => s.trim()).filter((s) => /^[0-9a-f-]{36}$/i.test(s)).slice(0, 50)
+        : undefined;
 
       return c.json(
-        await searchMastersEntity(db, c.get('organizationId'), q, {
-          actorId: c.get('actorId'), actorRole: c.get('actorRole'),
-          hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
-        })
+        await searchMastersEntity(
+          db,
+          c.get('organizationId'),
+          {
+            type: q.type,
+            q: q.q,
+            limit: q.limit,
+            offset: q.offset,
+            inStock: q.inStock === '1' || q.inStock === 'true',
+            ids: ids && ids.length > 0 ? ids : undefined,
+          },
+          {
+            actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+            hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+          }
+        )
       );
     }
   );

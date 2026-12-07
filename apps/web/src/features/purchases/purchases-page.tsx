@@ -41,7 +41,12 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
 
   const { t } = useLocale();
   const purchasesQuery = usePurchasesOverview({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, slim: true });
-  const drawerPurchQuery = usePurchasesOverview(undefined, isPoOpen || isVcOpen);
+  const drawerPurchQuery = usePurchasesOverview(undefined, isPoOpen || isVcOpen || isPayOpen);
+
+  function selectTab(next: 'bills' | 'orders' | 'payments') {
+    setTab(next);
+    setPage(0);
+  }
 
   useEffect(() => {
     if (initialAction === 'pay') {
@@ -69,6 +74,11 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
 
   const data = purchasesQuery.data;
   const supById = new Map(data.suppliers.map((s) => [s.id, s]));
+  const totalByTab = {
+    bills: data.totalBills ?? data.bills.length,
+    orders: data.totalOrders ?? data.purchaseOrders.length,
+    payments: data.totalPayments ?? data.payments.length,
+  };
 
   return (
     <div className="space-y-6">
@@ -120,9 +130,9 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => setTab('bills')}>Supplier Bills ({data.totalBills ?? data.bills.length})</Button>
-        <Button size="xs" variant={tab === 'orders' ? 'dark' : 'outline'} onClick={() => setTab('orders')}>Purchase Orders ({data.purchaseOrders.length})</Button>
-        <Button size="xs" variant={tab === 'payments' ? 'dark' : 'outline'} onClick={() => setTab('payments')}>Supplier Payments ({data.payments.length})</Button>
+        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => selectTab('bills')}>Supplier Bills ({totalByTab.bills})</Button>
+        <Button size="xs" variant={tab === 'orders' ? 'dark' : 'outline'} onClick={() => selectTab('orders')}>Purchase Orders ({totalByTab.orders})</Button>
+        <Button size="xs" variant={tab === 'payments' ? 'dark' : 'outline'} onClick={() => selectTab('payments')}>Supplier Payments ({totalByTab.payments})</Button>
       </div>
 
       {tab === 'bills' && (
@@ -177,7 +187,6 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
           </table>
         </TableContainer>
       )}
-      {tab === 'bills' && <PaginationBar page={page} pageSize={PAGE_SIZE} total={data.totalBills ?? data.bills.length} onPageChange={setPage} />}
       {tab === 'orders' && (
         <PurchaseOrdersTable
           orders={data.purchaseOrders}
@@ -186,10 +195,11 @@ export function PurchasesPage({ onNavigate, initialAction, initialSupplierId, ac
         />
       )}
       {tab === 'payments' && <PurchasePaymentsTable payments={data.payments} supById={supById} currencyPrefix={t.currencyPrefix} today={data.today} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget} />}
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={totalByTab[tab]} onPageChange={setPage} />
 
       {isPoOpen && drawerPurchQuery.data && <PurchaseOrderDrawer key="po-drawer" isOpen data={drawerPurchQuery.data} onClose={() => setIsPoOpen(false)} />}
       {isVcOpen && drawerPurchQuery.data && <SupplierCreditDrawer key="vc-drawer" isOpen data={drawerPurchQuery.data} onClose={() => setIsVcOpen(false)} />}
-      {isPayOpen && <SupplierPaymentDrawer key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`} isOpen data={data} initialSupplierId={paySupplierId} onClose={() => setIsPayOpen(false)} />}
+      {isPayOpen && drawerPurchQuery.data && <SupplierPaymentDrawer key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`} isOpen data={drawerPurchQuery.data} initialSupplierId={paySupplierId} onClose={() => setIsPayOpen(false)} />}
       <VoucherPdfModal
         isOpen={Boolean(pdfTarget)} title={pdfTarget?.title ?? 'Document PDF'} basePdfUrl={pdfTarget?.url ?? null}
         filename={pdfTarget?.filename ?? 'purchase-document'} supportsThermal={pdfTarget?.supportsThermal ?? true}

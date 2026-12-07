@@ -31,15 +31,20 @@ export interface KhataPageProps {
 }
 
 const PAGE_SIZE = 50;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: KhataPageProps) {
   const { t } = useLocale();
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
+  const [selectedId, setSelectedId] = useUrlParam('party', '');
   const [page, setPage] = useState(0);
   const debouncedSearch = useDebouncedValue(searchQuery, 180);
-  const pageQuery = useKhataOverview(true, { limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true });
+  const validSelectedId = UUID_RE.test(selectedId) ? selectedId : undefined;
+  const pageQuery = useKhataOverview(true, {
+    limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true,
+    customerId: validSelectedId,
+  });
   const viewData = pageQuery.data ?? data;
-  const [selectedId, setSelectedId] = useUrlParam('party', viewData.customers[0]?.id ?? '');
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
 
@@ -62,7 +67,8 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     onErrorMessage: (msg) => toast.error(msg),
   });
 
-  const activeCustomer = viewData.customers.find((cust) => cust.id === selectedId) ?? viewData.customers[0];
+  const exactCustomer = selectedId ? viewData.customers.find((cust) => cust.id === selectedId) : undefined;
+  const activeCustomer = selectedId ? exactCustomer : viewData.customers[0];
   const openInvoices = useMemo(
     () => (activeCustomer?.invoices ?? []).filter((inv) => inv.balanceDue > 0),
     [activeCustomer]

@@ -1,3 +1,4 @@
+import { and, sql, type SQL } from 'drizzle-orm';
 import { z } from '@hono/zod-openapi';
 import { DomainError } from './errors.js';
 
@@ -6,6 +7,10 @@ const pageQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
   q: z.string().max(120).optional(),
   slim: z.enum(['0', '1', 'true', 'false']).optional(),
+  docType: z.enum(['SI', 'SC']).optional(),
+  statusFilter: z.enum(['all', 'open', 'paid']).optional(),
+  stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
+  customerId: z.string().uuid().optional(),
 });
 
 export interface ParsedPageQuery {
@@ -13,30 +18,71 @@ export interface ParsedPageQuery {
   offset: number;
   q?: string;
   slim: boolean;
+  docType?: 'SI' | 'SC';
+  statusFilter?: 'all' | 'open' | 'paid';
+  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
+  customerId?: string;
   isActive: boolean;
 }
 
+export function escapeLikeToken(token: string): string {
+  return token.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+}
+
+export function buildSearchTextTokenSql(rawQuery: string, columnSql = 'search_text'): SQL | undefined {
+  const tokens = rawQuery
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6);
+
+  if (tokens.length === 0) {
+    return undefined;
+  }
+
+  const col = sql.raw(columnSql);
+  const parts = tokens.map((tok) => sql`${col} LIKE ${`%${escapeLikeToken(tok)}%`} ESCAPE '\\'`);
+
+  return parts.length === 1 ? parts[0] : and(...parts);
+}
+
 export function parseListPageQuery(raw: Record<string, string | undefined>): ParsedPageQuery {
+  const opt = (v: string | undefined) => (v !== undefined && v !== '' ? v : undefined);
   const parsed = pageQuerySchema.safeParse({
-    limit: raw.limit !== undefined && raw.limit !== '' ? raw.limit : undefined,
-    offset: raw.offset !== undefined && raw.offset !== '' ? raw.offset : undefined,
+    limit: opt(raw.limit),
+    offset: opt(raw.offset),
     q: raw.q,
-    slim: raw.slim,
+    slim: opt(raw.slim),
+    docType: opt(raw.docType),
+    statusFilter: opt(raw.statusFilter),
+    stockFilter: opt(raw.stockFilter),
+    customerId: opt(raw.customerId),
   });
 
   if (!parsed.success) {
-    throw new DomainError('Invalid pagination query parameters (limit/offset must be integers)', 400, 'INVALID_PAGINATION');
+    throw new DomainError('Invalid pagination or filter query parameters', 400, 'INVALID_PAGINATION');
   }
 
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
-  const isActive = parsed.data.limit !== undefined || slim || Boolean(q);
+  const { docType, statusFilter, stockFilter, customerId } = parsed.data;
+  const hasFilter =
+    Boolean(docType) ||
+    Boolean(statusFilter && statusFilter !== 'all') ||
+    Boolean(stockFilter && stockFilter !== 'all') ||
+    Boolean(customerId);
+  const isActive = parsed.data.limit !== undefined || slim || Boolean(q) || hasFilter;
 
   return {
     limit: parsed.data.limit,
     offset: parsed.data.offset ?? 0,
     q,
     slim,
+    docType,
+    statusFilter,
+    stockFilter,
+    customerId,
     isActive,
   };
 }

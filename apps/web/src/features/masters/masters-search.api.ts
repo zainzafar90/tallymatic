@@ -36,13 +36,27 @@ export interface MastersSearchResponse<T> {
   items: T[];
 }
 
+export interface MastersSearchExtraOpts {
+  inStock?: boolean;
+  ids?: string[];
+}
+
 export function fetchMastersSearch<T>(
   type: 'products' | 'customers' | 'suppliers',
   q: string,
   limit = 40,
-  offset = 0
+  offset = 0,
+  opts?: MastersSearchExtraOpts
 ): Promise<MastersSearchResponse<T>> {
   const qs = new URLSearchParams({ type, q, limit: String(limit), offset: String(offset) });
+
+  if (opts?.inStock) {
+    qs.set('inStock', '1');
+  }
+
+  if (opts?.ids && opts.ids.length > 0) {
+    qs.set('ids', opts.ids.join(','));
+  }
 
   return requestJson<MastersSearchResponse<T>>(`/api/masters/search?${qs.toString()}`);
 }
@@ -51,11 +65,14 @@ export function useMastersSearch<T = SearchProductHit>(
   type: 'products' | 'customers' | 'suppliers',
   q: string,
   enabled = true,
-  limit = 40
+  limit = 40,
+  opts?: MastersSearchExtraOpts
 ) {
+  const idsKey = opts?.ids?.join(',') ?? '';
+
   return useQuery({
-    queryKey: ['masters-search', type, q.trim(), limit],
-    queryFn: () => fetchMastersSearch<T>(type, q.trim(), limit),
+    queryKey: ['masters-search', type, q.trim(), limit, opts?.inStock ? 1 : 0, idsKey],
+    queryFn: () => fetchMastersSearch<T>(type, q.trim(), limit, 0, opts),
     enabled,
     staleTime: 20_000,
     placeholderData: (prev) => prev,

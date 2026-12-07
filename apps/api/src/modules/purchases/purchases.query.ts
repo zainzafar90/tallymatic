@@ -29,7 +29,7 @@ export async function getPurchasesOverview(
       const billBase = tx.select().from(supplierBills).where(eq(supplierBills.organizationId, organizationId)).orderBy(desc(supplierBills.billDate), desc(supplierBills.createdAt), desc(supplierBills.id));
       const payBase = tx.select().from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId)).orderBy(desc(supplierPayments.paymentDate), desc(supplierPayments.createdAt), desc(supplierPayments.id));
 
-      const [supRows, poRows, billRows, payRows, prodRows, unitRows, acctRows, payableBySup, [billSummary], [poSummary], [paySummary]] =
+      const [supRows, poRows, billRows, payRows, prodRows, unitRows, acctRows, payableBySup, [billSummary], [poSummary], [paySummary], [payAllCount]] =
         await Promise.all([
           tx.select().from(suppliers).where(eq(suppliers.organizationId, organizationId)).orderBy(asc(suppliers.businessName)),
           limit !== undefined ? poBase.limit(limit).offset(offset) : poBase,
@@ -40,8 +40,9 @@ export async function getPurchasesOverview(
           tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
           queryPartyBalancesAsOfTx(tx, organizationId, 'supplier'),
           tx.select({ openBills: sql<number>`COUNT(*) FILTER (WHERE ${supplierBills.docType} = 'VI' AND ${supplierBills.status} NOT IN ('voided', 'draft') AND ${supplierBills.balanceDueMinor} > 0)::int`, totalBills: sql<number>`COUNT(*)::int` }).from(supplierBills).where(eq(supplierBills.organizationId, organizationId)),
-          tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided'))::int` }).from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId)),
-          tx.select({ totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}), 0)::text` }).from(supplierPayments).where(and(eq(supplierPayments.organizationId, organizationId), ne(supplierPayments.status, 'voided'))),
+          tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId)),
+          tx.select({ totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}), 0)::text`, totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(and(eq(supplierPayments.organizationId, organizationId), ne(supplierPayments.status, 'voided'))),
+          tx.select({ totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId)),
         ]);
 
       const poIds = poRows.map((p) => p.id);
@@ -99,6 +100,8 @@ export async function getPurchasesOverview(
     return {
       today: todayIsoDate(),
       totalBills: billSummary?.totalBills ?? billRows.length,
+      totalOrders: poSummary?.totalOrders ?? poRows.length,
+      totalPayments: payAllCount?.totalPayments ?? payRows.length,
       summary: {
         totalPayables: minorToNumber(totalPayablesMinor),
         totalPayablesMinor: totalPayablesMinor.toString(),

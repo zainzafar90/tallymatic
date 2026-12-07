@@ -65,6 +65,7 @@ export interface KhataOverviewParams {
   offset?: number;
   q?: string;
   slim?: boolean;
+  customerId?: string;
 }
 
 export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataOverviewResponse> {
@@ -88,6 +89,10 @@ export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataO
 
   if (params.slim) {
     qs.set('slim', '1');
+  }
+
+  if (params.customerId) {
+    qs.set('customerId', params.customerId);
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
