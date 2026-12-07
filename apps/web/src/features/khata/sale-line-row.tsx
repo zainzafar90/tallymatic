@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { BusinessUnitSummary, ProductLotOption, ProductOption } from './khata.types';
@@ -54,6 +56,10 @@ export function SaleLineRow({
   onProductChange,
   onUpdateLine,
 }: SaleLineRowProps) {
+  /* Local text drafts let operators backspace to empty before typing a new number */
+  const [qtyDraft, setQtyDraft] = useState<string | null>(null);
+  const [rateDraft, setRateDraft] = useState<string | null>(null);
+
   const product = products.find((item) => item.id === line.productId);
   const lot = product?.lots.find((item) => item.id === line.lotId);
   const unit = businessUnits.find((item) => item.id === product?.businessUnitId);
@@ -63,6 +69,7 @@ export function SaleLineRow({
     value: item.id,
     label: item.name,
     description: `${item.stockOnHand}u`,
+    keywords: `${item.code} ${item.name}`,
   }));
 
   const lotOptions = (product?.lots ?? []).map((item) => ({
@@ -75,11 +82,15 @@ export function SaleLineRow({
     <div className="rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/[4%]">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
         <div className="sm:col-span-4">
-          <Select
+          <Combobox
             label={`Product (${unit?.name ?? 'Division'})`}
             value={line.productId}
+            placeholder="Search product..."
             options={productOptions}
-            onChange={(val) => onProductChange(line.key, val)}
+            onChange={(val) => {
+              setRateDraft(null);
+              onProductChange(line.key, val);
+            }}
           />
         </div>
 
@@ -98,16 +109,50 @@ export function SaleLineRow({
             type="number"
             min="1"
             isMono
-            value={line.qty}
-            onChange={(e) => onUpdateLine(line.key, { qty: Math.max(1, Number(e.target.value)) })}
+            value={qtyDraft ?? String(line.qty)}
+            onChange={(e) => {
+              const raw = e.target.value;
+
+              setQtyDraft(raw);
+
+              const parsed = Number(raw);
+
+              if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 1) {
+                onUpdateLine(line.key, { qty: parsed });
+              }
+            }}
+            onBlur={() => {
+              const parsed = Number(qtyDraft ?? line.qty);
+              const clamped = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+
+              onUpdateLine(line.key, { qty: clamped });
+              setQtyDraft(null);
+            }}
           />
           <Input
             label="Rate"
             type="number"
             min="0"
             isMono
-            value={line.unitPriceMajor}
-            onChange={(e) => onUpdateLine(line.key, { unitPriceMajor: Number(e.target.value) })}
+            value={rateDraft ?? String(line.unitPriceMajor)}
+            onChange={(e) => {
+              const raw = e.target.value;
+
+              setRateDraft(raw);
+
+              const parsed = Number(raw);
+
+              if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 0) {
+                onUpdateLine(line.key, { unitPriceMajor: parsed });
+              }
+            }}
+            onBlur={() => {
+              const parsed = Number(rateDraft ?? line.unitPriceMajor);
+              const clamped = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+
+              onUpdateLine(line.key, { unitPriceMajor: clamped });
+              setRateDraft(null);
+            }}
           />
         </div>
       </div>

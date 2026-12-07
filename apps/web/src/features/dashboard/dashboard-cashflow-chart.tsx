@@ -12,6 +12,22 @@ export interface DashboardCashflowChartProps {
 
 const MONTH_CHOICES = [3, 6, 12] as const;
 
+function formatCompactAxis(val: number): string {
+  if (val <= 0) {
+    return '0';
+  }
+
+  if (val >= 1_000_000) {
+    return `${(val / 1_000_000).toFixed(1)}M`;
+  }
+
+  if (val >= 1_000) {
+    return `${Math.round(val / 1_000)}k`;
+  }
+
+  return String(Math.round(val));
+}
+
 export function DashboardCashflowChart({
   series,
   months,
@@ -19,24 +35,27 @@ export function DashboardCashflowChart({
   onChangeMonths,
 }: DashboardCashflowChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const maxVal = Math.max(1, ...series.flatMap((p) => [p.cashIn, p.cashOut]));
+  const rawMax = Math.max(0, ...series.flatMap((p) => [p.cashIn, p.cashOut]));
+  const maxVal = rawMax > 0 ? rawMax : 1;
   const totalIn = series.reduce((a, b) => a + b.cashIn, 0);
   const totalOut = series.reduce((a, b) => a + b.cashOut, 0);
   const active = hoverIdx !== null ? series[hoverIdx] : null;
 
   const width = 560;
-  const height = 180;
-  const padX = 24;
+  const height = 184;
+  const padLeft = 44;
+  const padRight = 16;
   const padTop = 16;
   const chartH = 132;
-  const colW = series.length > 0 ? (width - padX * 2) / series.length : 40;
+  const plotW = width - padLeft - padRight;
+  const colW = series.length > 0 ? plotW / series.length : 40;
   const barW = Math.min(18, Math.max(8, colW * 0.28));
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Cash Flow (Bank & Cash)</h3>
+          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Cash Flow (Bank &amp; Cash)</h3>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-xs">
             {active ? (
               <>
@@ -87,25 +106,35 @@ export function DashboardCashflowChart({
 
       <div className="mt-4 overflow-x-auto">
         <svg viewBox={`0 0 ${width} ${height}`} className="h-48 w-full min-w-[340px]" role="img" aria-label="Monthly Cash Flow Chart">
-          {[0, 0.25, 0.5, 0.75, 1].map((step) => {
+          {[0, 0.5, 1].map((step) => {
             const y = padTop + chartH * (1 - step);
+            const tickVal = rawMax * step;
 
             return (
-              <line
-                key={step}
-                x1={padX}
-                x2={width - padX}
-                y1={y}
-                y2={y}
-                stroke="currentColor"
-                strokeDasharray={step === 0 ? undefined : '2 4'}
-                className="text-zinc-200 dark:text-white/10"
-              />
+              <g key={step}>
+                <line
+                  x1={padLeft}
+                  x2={width - padRight}
+                  y1={y}
+                  y2={y}
+                  stroke="currentColor"
+                  strokeDasharray={step === 0 ? undefined : '2 4'}
+                  className="text-zinc-200 dark:text-white/10"
+                />
+                <text
+                  x={padLeft - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  className="font-mono-num fill-zinc-400 text-[9px] dark:fill-zinc-500"
+                >
+                  {formatCompactAxis(tickVal)}
+                </text>
+              </g>
             );
           })}
 
           {series.map((pt, idx) => {
-            const cx = padX + idx * colW + colW / 2;
+            const cx = padLeft + idx * colW + colW / 2;
             const inH = Math.max(pt.cashIn > 0 ? 3 : 0, (pt.cashIn / maxVal) * chartH);
             const outH = Math.max(pt.cashOut > 0 ? 3 : 0, (pt.cashOut / maxVal) * chartH);
             const isHovered = hoverIdx === idx;

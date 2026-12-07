@@ -1,3 +1,4 @@
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, Printer } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
@@ -11,7 +12,7 @@ const PRINT_OPTIONS: Array<{ label: string; tpl: PrintTemplateKind }> = [
   { label: 'Delivery Note', tpl: 'delivery_note' },
 ];
 
-interface SalesInvoiceRowActionsProps {
+export interface SalesInvoiceRowActionsProps {
   invoice: {
     id: string;
     docType: string;
@@ -20,10 +21,9 @@ interface SalesInvoiceRowActionsProps {
     status: string;
     paid: number;
     credited: number;
+    balanceDue: number;
   };
-  isOpen: boolean;
   defaultTpl: PrintTemplateKind;
-  onToggle: () => void;
   onPrint: (tpl: PrintTemplateKind) => void;
   onRecordReceipt: () => void;
   onVoid: (target: VoidDocumentTarget) => void;
@@ -31,62 +31,77 @@ interface SalesInvoiceRowActionsProps {
 
 export function SalesInvoiceRowActions({
   invoice,
-  isOpen,
   defaultTpl,
-  onToggle,
   onPrint,
   onRecordReceipt,
   onVoid,
 }: SalesInvoiceRowActionsProps) {
   const canVoid = invoice.docType === 'SI' && invoice.status === 'approved' && invoice.paid === 0 && invoice.credited === 0;
+  const canRecordReceipt = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.balanceDue > 0;
 
   return (
-    <td className="relative px-4 py-3 text-end">
+    <td className="px-4 py-3 text-end">
       <div className="inline-flex items-center gap-1">
         <Button size="xs" variant="outline" onClick={() => onPrint(defaultTpl)}>
           <Printer className="size-3" /> Print
         </Button>
-        <Button size="xs" variant="outline" onClick={onToggle}>
-          Actions <ChevronDown className="size-3" />
-        </Button>
-      </div>
-      {isOpen && (
-        <div className="absolute end-4 top-11 z-30 w-48 rounded-xl border border-zinc-950/10 bg-white p-1.5 text-start shadow-xl dark:border-white/10 dark:bg-zinc-900">
-          {PRINT_OPTIONS.map((opt) => (
-            <button
-              key={opt.tpl}
-              type="button"
-              onClick={() => onPrint(opt.tpl)}
-              className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-950/5 dark:text-zinc-200 dark:hover:bg-white/10"
-            >
-              {opt.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={onRecordReceipt}
-            className="mt-1 block w-full cursor-pointer border-t border-zinc-950/10 px-2.5 pt-2 pb-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-white/10 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
+
+        <Menu>
+          <MenuButton className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-sm font-semibold text-zinc-950 shadow-2xs hover:bg-zinc-950/[2.5%] sm:h-7 sm:text-xs dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">
+            <span>Actions</span>
+            <ChevronDown className="size-3" />
+          </MenuButton>
+
+          <MenuItems
+            transition
+            anchor={{ to: 'bottom end', gap: 6, padding: 12 }}
+            className="z-[60] w-48 origin-top-right rounded-xl border border-zinc-950/10 bg-white/95 p-1.5 text-start shadow-xl ring-1 ring-zinc-950/5 backdrop-blur-xl transition-[transform,opacity] duration-150 focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10"
           >
-            Record Receipt →
-          </button>
-          {canVoid && (
-            <button
-              type="button"
-              onClick={() =>
-                onVoid({
-                  title: `Void Invoice ${invoice.invoiceNumber}`,
-                  endpoint: `/api/sales/invoices/${encodeURIComponent(invoice.id)}/void`,
-                  voucherNo: invoice.invoiceNumber,
-                  defaultDate: invoice.invoiceDate,
-                })
-              }
-              className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
-            >
-              Void Invoice
-            </button>
-          )}
-        </div>
-      )}
+            {PRINT_OPTIONS.map((opt) => (
+              <MenuItem key={opt.tpl}>
+                <button
+                  type="button"
+                  onClick={() => onPrint(opt.tpl)}
+                  className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs text-zinc-700 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10"
+                >
+                  {opt.label}
+                </button>
+              </MenuItem>
+            ))}
+
+            {canRecordReceipt && (
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={onRecordReceipt}
+                  className="mt-1 block w-full cursor-pointer border-t border-zinc-950/10 px-2.5 pt-2 pb-1.5 text-start text-xs font-semibold text-emerald-700 data-focus:bg-emerald-50 dark:border-white/10 dark:text-emerald-400 dark:data-focus:bg-emerald-500/10"
+                >
+                  Record Receipt →
+                </button>
+              </MenuItem>
+            )}
+
+            {canVoid && (
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onVoid({
+                      title: `Void Invoice ${invoice.invoiceNumber}`,
+                      endpoint: `/api/sales/invoices/${encodeURIComponent(invoice.id)}/void`,
+                      voucherNo: invoice.invoiceNumber,
+                      defaultDate: invoice.invoiceDate,
+                    })
+                  }
+                  className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-semibold text-rose-600 data-focus:bg-rose-50 dark:text-rose-400 dark:data-focus:bg-rose-500/10"
+                >
+                  Void Invoice
+                </button>
+              </MenuItem>
+            )}
+          </MenuItems>
+        </Menu>
+      </div>
     </td>
   );
 }

@@ -1,56 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import type { NavActionValue, StockFilterValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { MasterCreateDrawer, type MasterEntityTab } from './master-create-drawer';
+import {
+  buildDirectoryRows,
+  MASTER_TABS,
+  normalizeMasterTab,
+  STOCK_FILTER_OPTIONS,
+  type DirectoryRow,
+} from './masters-directory-rows';
 import { useMastersOverview, useToggleMasterStatusMutation } from './masters.queries';
-
-type ApiEntity = 'customers' | 'suppliers' | 'products' | 'business-units';
-
-interface DirectoryRow {
-  id: string;
-  entity: ApiEntity;
-  code: string;
-  name: string;
-  details: string;
-  status: string;
-}
-
-const TABS: Array<{ id: MasterEntityTab; label: string }> = [
-  { id: 'customers', label: 'Customers' },
-  { id: 'suppliers', label: 'Suppliers' },
-  { id: 'products', label: 'Products' },
-  { id: 'units', label: 'Divisions' },
-];
-
-function normalizeTab(raw: string): MasterEntityTab {
-  if (raw === 'suppliers' || raw === 'products' || raw === 'units') {
-    return raw;
-  }
-
-  return 'customers';
-}
 
 export interface MastersPageProps {
   lockedTab?: MasterEntityTab;
+  initialStockFilter?: StockFilterValue;
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
 }
 
-export function MastersPage({ lockedTab }: MastersPageProps) {
+export function MastersPage({
+  lockedTab,
+  initialStockFilter,
+  initialAction,
+  actionSeq,
+  onConsumeAction,
+}: MastersPageProps) {
   const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
-  const activeTab = lockedTab ?? normalizeTab(rawTab);
+  const activeTab = lockedTab ?? normalizeMasterTab(rawTab);
   const [search, setSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const { t } = useLocale();
   const mastersQuery = useMastersOverview();
   const toggleStatus = useToggleMasterStatusMutation();
+
+  useEffect(() => {
+    setStockFilter(initialStockFilter ?? 'all');
+  }, [initialStockFilter, actionSeq]);
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setIsDrawerOpen(true);
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
 
   if (mastersQuery.isPending && !mastersQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">Loading directory...</div>;
@@ -58,55 +62,16 @@ export function MastersPage({ lockedTab }: MastersPageProps) {
 
   if (mastersQuery.isError || !mastersQuery.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load master directory.
-      </div>
+      <QueryErrorState
+        title="Failed to load master directory"
+        error={mastersQuery.error}
+        onRetry={() => void mastersQuery.refetch()}
+      />
     );
   }
 
   const data = mastersQuery.data;
-  const term = search.trim().toLowerCase();
-  const unitNameById = new Map(data.businessUnits.map((u) => [u.id, u.name]));
-  const bankNameById = new Map(data.bankAccounts.map((b) => [b.id, `${b.code} ${b.name}`]));
-
-  const rowsByTab: Record<MasterEntityTab, DirectoryRow[]> = {
-    customers: data.customers.map((c) => ({
-      id: c.id,
-      entity: 'customers',
-      code: c.accountNumber,
-      name: c.businessName,
-      details: `Limit ${formatCurrency(c.creditLimit, t.currencyPrefix)} · ${c.termDays}d`,
-      status: c.status,
-    })),
-    suppliers: data.suppliers.map((s) => ({
-      id: s.id,
-      entity: 'suppliers',
-      code: s.accountNumber,
-      name: s.businessName,
-      details: `Shelf warranty ${s.defaultSupplierWarrantyDays ?? 0}d · ${s.termDays}d`,
-      status: s.status,
-    })),
-    products: data.products.map((p) => ({
-      id: p.id,
-      entity: 'products',
-      code: p.code,
-      name: p.name,
-      details: `${unitNameById.get(p.defaultBusinessUnitId ?? '') ?? 'General'} · Sale ${formatCurrency(p.salePrice, t.currencyPrefix)}`,
-      status: p.status,
-    })),
-    units: data.businessUnits.map((u) => ({
-      id: u.id,
-      entity: 'business-units',
-      code: u.code,
-      name: u.name,
-      details: `Rank #${u.priorityRank} · ${u.defaultCashAccountId ? (bankNameById.get(u.defaultCashAccountId) ?? 'Cashbox') : 'Shared Till'}`,
-      status: u.status,
-    })),
-  };
-
-  const rows = rowsByTab[activeTab].filter(
-    (row) => !term || row.name.toLowerCase().includes(term) || row.code.toLowerCase().includes(term)
-  );
+  const rows = buildDirectoryRows({ data, activeTab, stockFilter, search, currencyPrefix: t.currencyPrefix });
 
   async function handleToggle(row: DirectoryRow) {
     const next = row.status === 'active' ? 'inactive' : 'active';
@@ -122,16 +87,16 @@ export function MastersPage({ lockedTab }: MastersPageProps) {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title={lockedTab ? (TABS.find((tab) => tab.id === lockedTab)?.label ?? 'Directory') : 'Master Directory'}
+        title={lockedTab ? (MASTER_TABS.find((tab) => tab.id === lockedTab)?.label ?? 'Directory') : 'Master Directory'}
         subtitle={
           lockedTab
             ? `Manage active ${lockedTab} with live ledger and stock linkage`
             : 'Customers, suppliers, catalog items, and profit-and-cash business units'
         }
         actions={
-          <Button size="sm" onClick={() => setIsDrawerOpen(true)}>
+          <Button size="sm" variant="primary" onClick={() => setIsDrawerOpen(true)}>
             <Plus className="size-4" />
-            <span>Add {TABS.find((tab) => tab.id === activeTab)?.label.slice(0, -1)}</span>
+            <span>Add {MASTER_TABS.find((tab) => tab.id === activeTab)?.label.slice(0, -1)}</span>
           </Button>
         }
       />
@@ -139,7 +104,7 @@ export function MastersPage({ lockedTab }: MastersPageProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!lockedTab && (
           <div className="flex flex-wrap gap-1 rounded-xl border border-zinc-950/10 bg-zinc-50 p-1 dark:border-white/10 dark:bg-white/5">
-            {TABS.map((tab) => (
+            {MASTER_TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -156,14 +121,19 @@ export function MastersPage({ lockedTab }: MastersPageProps) {
           </div>
         )}
 
+        {activeTab === 'products' && (
+          <div className="flex flex-wrap items-center gap-1">
+            {STOCK_FILTER_OPTIONS.map((sf) => (
+              <Button key={sf.id} size="xs" variant={stockFilter === sf.id ? 'dark' : 'outline'} onClick={() => setStockFilter(sf.id)}>
+                {sf.label}
+              </Button>
+            ))}
+          </div>
+        )}
+
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-          <Input
-            placeholder="Filter by name or code..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            hasLeadingIcon
-          />
+          <Input placeholder="Filter by name or code..." value={search} onChange={(e) => setSearch(e.target.value)} hasLeadingIcon />
         </div>
       </div>
 
@@ -179,26 +149,30 @@ export function MastersPage({ lockedTab }: MastersPageProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td className="px-4 py-3 font-mono-num text-xs text-zinc-500">{row.code}</td>
-                <td className="px-4 py-3 font-medium text-zinc-950 dark:text-white">{row.name}</td>
-                <td className="px-4 py-3 text-xs text-zinc-500">{row.details}</td>
-                <td className="px-4 py-3">
-                  <Badge color={row.status === 'active' ? 'emerald' : 'zinc'}>{row.status}</Badge>
-                </td>
-                <td className="px-4 py-3 text-end">
-                  <Button size="xs" variant="outline" onClick={() => void handleToggle(row)}>
-                    {row.status === 'active' ? 'Archive' : 'Activate'}
-                  </Button>
-                </td>
-              </tr>
-            ))}
+            {rows.length === 0 ? (
+              <tr><td colSpan={5} className="px-4 py-8 text-center text-xs text-zinc-500">No matching records found.</td></tr>
+            ) : (
+              rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500">{row.code}</td>
+                  <td className="px-4 py-3 font-medium text-zinc-950 dark:text-white">{row.name}</td>
+                  <td className="px-4 py-3 text-xs text-zinc-500">{row.details}</td>
+                  <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
+                  <td className="px-4 py-3 text-end">
+                    <Button size="xs" variant="outline" onClick={() => void handleToggle(row)}>
+                      {row.status === 'active' ? 'Archive' : 'Activate'}
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </TableContainer>
 
-      <MasterCreateDrawer isOpen={isDrawerOpen} entity={activeTab} data={data} onClose={() => setIsDrawerOpen(false)} />
+      {isDrawerOpen && (
+        <MasterCreateDrawer key={`${activeTab}-${actionSeq ?? 0}`} isOpen entity={activeTab} data={data} onClose={() => setIsDrawerOpen(false)} />
+      )}
     </div>
   );
 }

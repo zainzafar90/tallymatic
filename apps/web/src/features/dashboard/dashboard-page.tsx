@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
-import type { AppSection } from '../../app/nav-items';
+import type { NavigateFn } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { DashboardAgingRing } from './dashboard-aging-ring';
 import { DashboardBankStockCol } from './dashboard-bank-stock-col';
@@ -15,7 +17,7 @@ import type { DashboardPeriod } from './dashboard.api';
 import { useDashboardOverview } from './dashboard.queries';
 
 export interface DashboardPageProps {
-  onNavigate: (section: AppSection) => void;
+  onNavigate: NavigateFn;
 }
 
 const PERIOD_OPTIONS: Array<{ id: DashboardPeriod; label: string }> = [
@@ -39,13 +41,20 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
   if (dashQuery.isError || !dashQuery.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load dashboard: {(dashQuery.error as Error | null)?.message ?? 'Unknown error'}
-      </div>
+      <QueryErrorState
+        title="Failed to load dashboard"
+        error={dashQuery.error}
+        onRetry={() => void dashQuery.refetch()}
+      />
     );
   }
 
   const d = dashQuery.data;
+  const netDebtors = d.kpis.netDebtorsGl ?? d.kpis.receivablesOpen;
+  const arSubtitle =
+    netDebtors < 0
+      ? `Customer Advances Held: ${formatCurrency(Math.abs(netDebtors), t.currencyPrefix)}`
+      : `Net Debtors Balance: ${formatCurrency(netDebtors, t.currencyPrefix)}`;
 
   return (
     <div className="space-y-6">
@@ -53,7 +62,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{d.orgName}</h1>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Business Overview · As of {d.today} ({d.baseCurrency})
+            Business Overview · As of <DateText value={d.today} /> ({d.baseCurrency})
           </p>
         </div>
 
@@ -85,23 +94,22 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
       </div>
 
-      {/* Above-the-fold calm 3-column grid: AR Ring | AP Ring | Bank Balances + Stock */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <DashboardAgingRing
           title="Account Receivable Summary"
-          subtitle="Unpaid customer invoices by due age"
+          subtitle={arSubtitle}
           currencyPrefix={t.currencyPrefix}
           buckets={d.agingChart.receivables}
           total={d.aging.receivables.total}
-          onViewReport={() => onNavigate('sales-invoices')}
+          onViewReport={() => onNavigate('reports', { reportId: 'ar_aging' })}
         />
         <DashboardAgingRing
           title="Account Payable Summary"
-          subtitle={`Net GL Creditors: ${formatCurrency(d.kpis.netCreditorsGl, t.currencyPrefix)}`}
+          subtitle={`Net Creditors Balance: ${formatCurrency(d.kpis.netCreditorsGl, t.currencyPrefix)}`}
           currencyPrefix={t.currencyPrefix}
           buckets={d.agingChart.payables}
           total={d.aging.payables.total}
-          onViewReport={() => onNavigate('purchases')}
+          onViewReport={() => onNavigate('reports', { reportId: 'ap_aging' })}
         />
 
         <DashboardBankStockCol
@@ -113,7 +121,6 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         />
       </div>
 
-      {/* Below the fold: Cash Flow + P&L Card */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <DashboardCashflowChart
@@ -126,9 +133,9 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         <div className="flex flex-col justify-between rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Profit & Loss</h3>
-              <Button size="xs" variant="outline" onClick={() => onNavigate('reports')}>
-                Reports <ArrowRight className="size-3" />
+              <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Profit &amp; Loss</h3>
+              <Button size="xs" variant="outline" onClick={() => onNavigate('reports', { reportId: 'profit_and_loss' })}>
+                Reports <ArrowRight className="size-3 rtl:rotate-180" />
               </Button>
             </div>
             <div className="mt-4 space-y-3">
@@ -139,7 +146,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-500">COGS & Operating Expenses</span>
+                <span className="text-zinc-500">COGS &amp; Operating Expenses</span>
                 <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-400">
                   {formatCurrency(d.kpis.expenses, t.currencyPrefix)}
                 </span>
@@ -171,7 +178,6 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
       </div>
 
-      {/* Bottom: Top Open Customers & Suppliers */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <DashboardPartyCard
           title="Top Open Customers"
@@ -181,6 +187,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           currencyPrefix={t.currencyPrefix}
           rows={d.topCustomers}
           onAction={() => onNavigate('sales-customers')}
+          onSelectParty={(customerId) => onNavigate('sales-customers', { customerId })}
         />
         <DashboardPartyCard
           title="Top Open Suppliers"
@@ -190,6 +197,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           currencyPrefix={t.currencyPrefix}
           rows={d.topSuppliers}
           onAction={() => onNavigate('purchase-suppliers')}
+          onSelectParty={(supplierId) => onNavigate('purchases', { supplierId, action: 'pay' })}
         />
       </div>
     </div>

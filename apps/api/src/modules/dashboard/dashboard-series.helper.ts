@@ -118,13 +118,13 @@ export function buildAgingChartBreakdown(
 ) {
   const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
   const buckets = [
-    { key: 'older', label: 'Older (>28d)', count: 0, amountMinor: 0n },
-    { key: 'current', label: 'Current', count: 0, amountMinor: 0n },
+    { key: 'future', label: 'Not Yet Due', count: 0, amountMinor: 0n },
+    { key: 'current', label: 'Due Today', count: 0, amountMinor: 0n },
     { key: 'd1_7', label: '1–7 Days', count: 0, amountMinor: 0n },
     { key: 'd8_14', label: '8–14 Days', count: 0, amountMinor: 0n },
     { key: 'd15_21', label: '15–21 Days', count: 0, amountMinor: 0n },
     { key: 'd22_28', label: '22–28 Days', count: 0, amountMinor: 0n },
-    { key: 'future', label: 'Future', count: 0, amountMinor: 0n },
+    { key: 'older', label: 'Older (>28d)', count: 0, amountMinor: 0n },
   ];
 
   for (const item of items) {
@@ -136,8 +136,10 @@ export function buildAgingChartBreakdown(
     const daysOverdue = Math.floor((todayMs - dueMs) / 86_400_000);
     let idx = 1;
 
-    if (daysOverdue > 28) {
+    if (daysOverdue < 0) {
       idx = 0;
+    } else if (daysOverdue > 28) {
+      idx = 6;
     } else if (daysOverdue >= 22) {
       idx = 5;
     } else if (daysOverdue >= 15) {
@@ -146,8 +148,6 @@ export function buildAgingChartBreakdown(
       idx = 3;
     } else if (daysOverdue >= 1) {
       idx = 2;
-    } else if (daysOverdue < 0) {
-      idx = 6;
     }
 
     const target = buckets[idx];

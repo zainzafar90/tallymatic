@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { AppSection } from './nav-items';
+import { buildNavSearch, parseNavSearch, type NavParams } from './nav-params';
 
 function readParam(key: string, fallback: string): string {
   if (typeof window === 'undefined') {
@@ -55,4 +57,70 @@ export function useUrlParam(
   );
 
   return [value, updateValue];
+}
+
+export function useAppNavigation() {
+  const [navState, setNavState] = useState<{ section: AppSection; params: NavParams; seq: number }>(() => {
+    const initial = parseNavSearch(typeof window === 'undefined' ? '' : window.location.search);
+
+    return { ...initial, seq: 1 };
+  });
+
+  useEffect(() => {
+    function handlePopState() {
+      const parsed = parseNavSearch(window.location.search);
+
+      setNavState((prev) => ({ ...parsed, seq: prev.seq + 1 }));
+    }
+
+    window.addEventListener('popstate', handlePopState);
+
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigate = useCallback((section: AppSection, params?: NavParams) => {
+    const cleanParams = params ?? {};
+
+    setNavState((prev) => ({ section, params: cleanParams, seq: prev.seq + 1 }));
+
+    if (typeof window !== 'undefined') {
+      const search = buildNavSearch(section, cleanParams);
+
+      window.history.pushState(null, '', `${window.location.pathname}${search}`);
+    }
+  }, []);
+
+  const clearAction = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+
+      if (qs.has('action')) {
+        qs.delete('action');
+        const query = qs.toString();
+        const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+
+        window.history.replaceState(null, '', nextUrl);
+      }
+    }
+
+    setNavState((prev) => {
+      if (!prev.params.action) {
+        return prev;
+      }
+
+      const nextParams: NavParams = { ...prev.params };
+
+      delete nextParams.action;
+
+      return { ...prev, params: nextParams };
+    });
+  }, []);
+
+  return {
+    activeSection: navState.section,
+    navParams: navState.params,
+    navSeq: navState.seq,
+    navigate,
+    clearAction,
+  };
 }

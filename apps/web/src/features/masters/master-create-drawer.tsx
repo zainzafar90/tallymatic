@@ -205,7 +205,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, onClose }: MasterCrea
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" variant="primary" disabled={isPending}>
             {isPending ? 'Saving...' : 'Save'}
           </Button>
         </div>

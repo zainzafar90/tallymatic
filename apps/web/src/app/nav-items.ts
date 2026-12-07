@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 
+export type { NavActionValue, NavigateFn, NavParams, StockFilterValue } from './nav-params';
+export { getQuickCreateColumns, type QuickCreateColumn, type QuickCreateItem } from './quick-create-items';
+
 export type AppSection =
   | 'dashboard'
   | 'khata'
@@ -69,6 +72,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
       { id: 'sales-invoices', label: 'Invoices & Credits' },
       { id: 'sales-receipts', label: 'Receipts' },
       { id: 'sales-customers', label: 'Customers' },
+      { id: 'khata', label: 'Party Khata' },
       { id: 'pos', label: 'POS Counter', moduleKey: 'pos' },
     ],
   },
@@ -77,7 +81,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     label: 'Purchases',
     icon: ShoppingBag,
     children: [
-      { id: 'purchases', label: 'Bills & Orders' },
+      { id: 'purchases', label: 'Bills & Payments' },
       { id: 'new-supplier-bill', label: 'New Supplier Bill' },
       { id: 'purchase-suppliers', label: 'Suppliers' },
     ],
@@ -112,41 +116,37 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
   { key: 'reports', label: 'Reports Center', icon: FileBarChart2, directSection: 'reports' },
 ];
 
-export const SECTION_LABELS: Record<AppSection, { group: string; title: string }> = {
+export const SECTION_LABELS: Record<AppSection, { group: string; title: string; moduleKey?: keyof SmartModulesDto }> = {
   dashboard: { group: 'Overview', title: 'Business Overview' },
-  khata: { group: 'Counter Mode', title: 'Fast Counter & Party Ledger' },
+  khata: { group: 'Sales', title: 'Party Khata & Counter' },
   'sales-invoices': { group: 'Sales', title: 'Invoices & Credits' },
   'sales-receipts': { group: 'Sales', title: 'Receipts' },
   'sales-customers': { group: 'Sales', title: 'Customers' },
   'new-invoice': { group: 'Sales', title: 'New Sales Invoice' },
   'record-receipt': { group: 'Sales', title: 'Record Customer Receipt' },
   'sales-pipeline': { group: 'Sales', title: 'Quotations & Orders' },
-  pos: { group: 'Sales', title: 'POS Counter' },
-  purchases: { group: 'Purchases', title: 'Supplier Bills & Orders' },
+  pos: { group: 'Sales', title: 'POS Counter', moduleKey: 'pos' },
+  purchases: { group: 'Purchases', title: 'Bills & Payments' },
   'purchase-suppliers': { group: 'Purchases', title: 'Suppliers' },
   'new-supplier-bill': { group: 'Purchases', title: 'New Supplier Bill' },
   banking: { group: 'Accounts', title: 'Account Balances & Banking' },
   masters: { group: 'Directory', title: 'Customers, Suppliers & Products' },
   'inventory-products': { group: 'Inventory', title: 'Products & Stock' },
-  'price-lists': { group: 'Inventory', title: 'Wholesale Price Lists' },
-  warranty: { group: 'Inventory', title: 'Shelf-Warranty & Claims' },
+  'price-lists': { group: 'Inventory', title: 'Wholesale Price Lists', moduleKey: 'priceLists' },
+  warranty: { group: 'Inventory', title: 'Shelf-Warranty & Claims', moduleKey: 'warranty' },
   warehouses: { group: 'Inventory', title: 'Warehouses & Transfers' },
-  manufacturing: { group: 'Inventory', title: 'Manufacturing & Import LC' },
-  'fixed-assets': { group: 'Accounts', title: 'Fixed Assets Register' },
-  'projects-budgets': { group: 'Accounts', title: 'Projects & Budgets' },
-  'workforce-recurring': { group: 'Workforce', title: 'Targets, Commissions & Recurring' },
+  manufacturing: { group: 'Inventory', title: 'Manufacturing & Import LC', moduleKey: 'manufacturing' },
+  'fixed-assets': { group: 'Accounts', title: 'Fixed Assets Register', moduleKey: 'fixedAssets' },
+  'projects-budgets': { group: 'Accounts', title: 'Projects & Budgets', moduleKey: 'projects' },
+  'workforce-recurring': { group: 'Workforce', title: 'Targets, Commissions & Recurring', moduleKey: 'workforce' },
   accounting: { group: 'Accounts', title: 'General Ledger & Journals' },
   tax: { group: 'Accounts', title: 'Tax & FBR IRIS' },
-  fx: { group: 'Accounts', title: 'Multi-Currency FX' },
+  fx: { group: 'Accounts', title: 'Multi-Currency FX', moduleKey: 'fx' },
   governance: { group: 'Task Center', title: 'Approvals, Roles & Lock Date' },
   reports: { group: 'Reports Center', title: 'Financial & Business Reports' },
   platform: { group: 'Settings', title: 'Imports, Integrations & Plans' },
   settings: { group: 'Settings', title: 'Smart Modules & Preferences' },
 };
-
-export const COMMAND_JUMP_ITEMS: Array<{ section: AppSection; label: string }> = (
-  Object.entries(SECTION_LABELS) as Array<[AppSection, { group: string; title: string }]>
-).map(([section, meta]) => ({ section, label: `${meta.group} — ${meta.title}` }));
 
 const VALID_SECTIONS = new Set<string>(Object.keys(SECTION_LABELS));
 
@@ -155,7 +155,7 @@ export function normalizeAppSection(raw: string): AppSection {
 }
 
 export function findMenuKeyForSection(section: AppSection): string | null {
-  if (section === 'new-invoice' || section === 'record-receipt') {
+  if (section === 'new-invoice' || section === 'record-receipt' || section === 'khata') {
     return 'sales';
   }
 

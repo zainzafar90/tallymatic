@@ -93,7 +93,12 @@ export function WarrantyClaimDrawer({
   }
 
   if (!targetInvoice || !targetLine) {
-    return null;
+    return (
+      <div className="space-y-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
+        <p>This customer has no billed invoices yet to log a warranty claim against.</p>
+        <p className="text-xs">Select a customer with an existing invoice, or bill an item first.</p>
+      </div>
+    );
   }
 
   const itemOptions = invoices.flatMap((inv) =>

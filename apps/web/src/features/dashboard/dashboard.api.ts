@@ -51,6 +51,7 @@ export interface DashboardOverviewResponse {
   kpis: {
     cashAndBank: number;
     receivablesOpen: number;
+    netDebtorsGl?: number;
     payablesOpenBills: number;
     netCreditorsGl: number;
     stockValuation: number;

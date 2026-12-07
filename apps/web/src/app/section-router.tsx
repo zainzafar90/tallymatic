@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
-import type { AppSection } from './nav-items';
+import type { AppSection, NavigateFn, NavParams } from './nav-items';
 
 const DashboardPage = lazy(() => import('../features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })));
 const KhataPage = lazy(() => import('../features/khata/khata-page').then((m) => ({ default: m.KhataPage })));
@@ -32,40 +32,107 @@ const SettingsHubPage = lazy(() => import('../features/settings/settings-hub-pag
 
 export interface SectionRouterProps {
   activeSection: AppSection;
+  navParams: NavParams;
+  navSeq: number;
   khataData?: KhataOverviewResponse;
-  onNavigate: (section: AppSection) => void;
+  onNavigate: NavigateFn;
+  onConsumeAction: () => void;
 }
 
-export function SectionRouter({ activeSection, khataData, onNavigate }: SectionRouterProps) {
+export function SectionRouter({
+  activeSection,
+  navParams,
+  navSeq,
+  khataData,
+  onNavigate,
+  onConsumeAction,
+}: SectionRouterProps) {
   return (
     <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">Loading view...</div>}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
-      {activeSection === 'khata' && khataData && <KhataPage data={khataData} />}
+      {activeSection === 'khata' && khataData && (
+        <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
       {activeSection === 'sales-invoices' && <SalesInvoicesPage onNavigate={onNavigate} />}
       {activeSection === 'sales-receipts' && <SalesReceiptsPage onNavigate={onNavigate} />}
-      {activeSection === 'sales-customers' && <SalesCustomersPage onNavigate={onNavigate} />}
-      {activeSection === 'new-invoice' && <NewSalesInvoicePage onNavigate={onNavigate} />}
-      {activeSection === 'record-receipt' && <RecordReceiptPage onNavigate={onNavigate} />}
-      {activeSection === 'sales-pipeline' && <SalesPipelinePage />}
+      {activeSection === 'sales-customers' && (
+        <SalesCustomersPage
+          onNavigate={onNavigate}
+          initialCustomerId={navParams.customerId}
+          initialAction={navParams.action}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
+      )}
+      {activeSection === 'new-invoice' && (
+        <NewSalesInvoicePage
+          key={`${navParams.customerId ?? ''}-${navSeq}`}
+          onNavigate={onNavigate}
+          initialCustomerId={navParams.customerId}
+        />
+      )}
+      {activeSection === 'record-receipt' && (
+        <RecordReceiptPage
+          key={`${navParams.customerId ?? ''}-${navParams.invoiceId ?? ''}-${navSeq}`}
+          onNavigate={onNavigate}
+          initialCustomerId={navParams.customerId}
+          initialInvoiceId={navParams.invoiceId}
+        />
+      )}
+      {activeSection === 'sales-pipeline' && (
+        <SalesPipelinePage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
       {activeSection === 'pos' && khataData && <PosPage data={khataData} />}
-      {activeSection === 'purchases' && <PurchasesPage />}
-      {activeSection === 'purchase-suppliers' && <MastersPage lockedTab="suppliers" />}
+      {activeSection === 'purchases' && (
+        <PurchasesPage
+          initialAction={navParams.action}
+          initialSupplierId={navParams.supplierId}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
+      )}
+      {activeSection === 'purchase-suppliers' && (
+        <MastersPage lockedTab="suppliers" initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
       {activeSection === 'new-supplier-bill' && <NewSupplierBillPage onNavigate={onNavigate} />}
-      {activeSection === 'banking' && <BankingPage />}
-      {activeSection === 'masters' && <MastersPage />}
-      {activeSection === 'inventory-products' && <MastersPage lockedTab="products" />}
-      {activeSection === 'price-lists' && <PriceListsPage />}
+      {activeSection === 'banking' && (
+        <BankingPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
+      {activeSection === 'masters' && (
+        <MastersPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
+      {activeSection === 'inventory-products' && (
+        <MastersPage
+          lockedTab="products"
+          initialStockFilter={navParams.stockFilter}
+          initialAction={navParams.action}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
+      )}
+      {activeSection === 'price-lists' && (
+        <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
       {activeSection === 'warranty' && khataData && <ShelfWarrantyPage today={khataData.today} />}
-      {activeSection === 'warehouses' && <WarehousesPage />}
+      {activeSection === 'warehouses' && (
+        <WarehousesPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
       {activeSection === 'manufacturing' && <ManufacturingPage />}
       {activeSection === 'fixed-assets' && <FixedAssetsPage />}
       {activeSection === 'projects-budgets' && <ProjectsBudgetsPage />}
       {activeSection === 'workforce-recurring' && <WorkforceRecurringPage />}
-      {activeSection === 'accounting' && khataData && <AccountingPage businessUnits={khataData.businessUnits} />}
+      {activeSection === 'accounting' && khataData && (
+        <AccountingPage
+          businessUnits={khataData.businessUnits}
+          initialAction={navParams.action}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
+      )}
       {activeSection === 'tax' && <TaxPage />}
       {activeSection === 'fx' && <FxPage />}
       {activeSection === 'governance' && <GovernancePage />}
-      {activeSection === 'reports' && <ReportsPage />}
+      {activeSection === 'reports' && <ReportsPage initialReportId={navParams.reportId} />}
       {activeSection === 'platform' && <PlatformPage />}
       {activeSection === 'settings' && <SettingsHubPage onNavigate={onNavigate} />}
     </Suspense>

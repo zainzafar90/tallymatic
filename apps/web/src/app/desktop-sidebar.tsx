@@ -120,7 +120,11 @@ export function DesktopSidebar({
                       {atRiskLots}
                     </Badge>
                   )}
-                  {isExpanded ? <ChevronDown className="size-3.5 text-zinc-400" /> : <ChevronRight className="size-3.5 text-zinc-400" />}
+                  {isExpanded ? (
+                    <ChevronDown className="size-3.5 text-zinc-400" />
+                  ) : (
+                    <ChevronRight className="size-3.5 text-zinc-400 rtl:rotate-180" />
+                  )}
                 </button>
 
                 {isExpanded && (

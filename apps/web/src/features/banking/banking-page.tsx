@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import type { NavActionValue } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
@@ -21,7 +23,13 @@ const PDC_BADGE_COLORS: Record<string, 'zinc' | 'amber' | 'emerald' | 'rose'> = 
   void: 'zinc',
 };
 
-export function BankingPage() {
+export interface BankingPageProps {
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
+}
+
+export function BankingPage({ initialAction, actionSeq, onConsumeAction }: BankingPageProps) {
   const [drawerMode, setDrawerMode] = useState<BankingDrawerMode | null>(null);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [editingBank, setEditingBank] = useState<EditableAccountSeed | null>(null);
@@ -30,16 +38,25 @@ export function BankingPage() {
   const bankingQuery = useBankingOverview();
   const mutations = useBankingMutations();
 
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setEditingBank(null);
+      setAccountDrawerOpen(true);
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
+
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading banking & PDC board...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading banking &amp; PDC board...</div>;
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        <span>Failed to load banking balances.</span>
-        <Button size="xs" variant="outline" onClick={() => void bankingQuery.refetch()}>Retry</Button>
-      </div>
+      <QueryErrorState
+        title="Failed to load banking balances"
+        error={bankingQuery.error}
+        onRetry={() => void bankingQuery.refetch()}
+      />
     );
   }
 

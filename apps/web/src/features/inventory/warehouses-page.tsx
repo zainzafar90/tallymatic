@@ -1,28 +1,46 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRightLeft, PackagePlus, Printer, Warehouse } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
-import { Badge } from '../../components/ui/badge';
+import type { NavActionValue } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
 import { useWarehousesOverview } from './warehouses.queries';
 
-export function WarehousesPage() {
+export interface WarehousesPageProps {
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
+}
+
+export function WarehousesPage({ initialAction, actionSeq, onConsumeAction }: WarehousesPageProps) {
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
   const { t } = useLocale();
   const query = useWarehousesOverview();
 
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setDrawerKind('transfer');
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
+
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading warehouses & multi-UOM...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading warehouses &amp; multi-UOM...</div>;
   }
 
   if (query.isError || !query.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load multi-warehouse overview.
-      </div>
+      <QueryErrorState
+        title="Failed to load multi-warehouse overview"
+        error={query.error}
+        onRetry={() => void query.refetch()}
+      />
     );
   }
 
@@ -43,7 +61,7 @@ export function WarehousesPage() {
               <Warehouse className="size-4" />
               <span>New Warehouse</span>
             </Button>
-            <Button size="sm" onClick={() => setDrawerKind('transfer')}>
+            <Button size="sm" variant="primary" onClick={() => setDrawerKind('transfer')}>
               <ArrowRightLeft className="size-4" />
               <span>Transfer Stock</span>
             </Button>
@@ -59,9 +77,7 @@ export function WarehousesPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-xs font-semibold text-zinc-500">{wh.code}</span>
-              <Badge color={wh.warehouseType === 'quarantine_claim' ? 'rose' : 'emerald'}>
-                {wh.warehouseType.replace('_', ' ')}
-              </Badge>
+              <StatusBadge status={wh.warehouseType} />
             </div>
             <p className="mt-1.5 text-sm font-semibold text-zinc-950 dark:text-white">{wh.name}</p>
             <p className="mt-2 font-mono-num text-lg font-bold text-zinc-900 dark:text-zinc-100">
@@ -96,7 +112,7 @@ export function WarehousesPage() {
                 data.transfers.map((tr) => (
                   <tr key={tr.id}>
                     <td className="px-4 py-2.5 font-mono-num font-semibold">{tr.transferNumber}</td>
-                    <td className="px-4 py-2.5 font-mono-num text-zinc-500">{tr.transferDate}</td>
+                    <td className="px-4 py-2.5 font-mono-num text-zinc-500"><DateText value={tr.transferDate} /></td>
                     <td className="px-4 py-2.5 font-medium">{tr.productName}</td>
                     <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">
                       {tr.fromWarehouseName} &rarr; {tr.toWarehouseName}

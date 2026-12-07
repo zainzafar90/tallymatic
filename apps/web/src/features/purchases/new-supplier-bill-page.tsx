@@ -2,8 +2,9 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
+import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
-import type { AppSection } from '../../app/nav-items';
+import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -11,7 +12,7 @@ import { Select } from '../../components/ui/select';
 import { useCreateSupplierBillMutation, usePurchasesOverview } from './purchases.queries';
 
 export interface NewSupplierBillPageProps {
-  onNavigate: (section: AppSection) => void;
+  onNavigate: NavigateFn;
 }
 
 interface ProdRow { key: string; productId: string; qty: string; unitCost: string; taxRatePct: string; lotCode: string; warrantyDays: string }
@@ -24,7 +25,7 @@ export function NewSupplierBillPage({ onNavigate }: NewSupplierBillPageProps) {
 
   const [supplierId, setSupplierId] = useState('');
   const [sourcePoId, setSourcePoId] = useState('');
-  const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [billDate, setBillDate] = useState(() => todayPktIsoDate());
   const [reference, setReference] = useState('');
   const [prodRows, setProdRows] = useState<ProdRow[]>([
     { key: 'p-1', productId: '', qty: '1', unitCost: '', taxRatePct: '0', lotCode: '', warrantyDays: '90' },

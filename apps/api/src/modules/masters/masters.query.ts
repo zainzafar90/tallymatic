@@ -1,11 +1,13 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
   customers,
+  inventoryCostLayers,
   products,
   suppliers,
   uoms,
+  warehouses,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
@@ -56,7 +58,7 @@ export function serializeSupplier(row: typeof suppliers.$inferSelect) {
   };
 }
 
-export function serializeProduct(row: typeof products.$inferSelect) {
+export function serializeProduct(row: typeof products.$inferSelect, stockOnHand = 0) {
   return {
     id: row.id,
     code: row.code,
@@ -72,6 +74,7 @@ export function serializeProduct(row: typeof products.$inferSelect) {
     purchaseCostMinor: row.purchaseCostMinor.toString(),
     purchaseCost: minorToNumber(row.purchaseCostMinor),
     lowStockThreshold: row.lowStockThreshold,
+    stockOnHand,
     preferredSupplierId: row.preferredSupplierId,
     trackLots: row.trackLots,
     trackSerials: row.trackSerials,
@@ -100,7 +103,7 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
 
 export async function getMastersOverview(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows] = await Promise.all([
+    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, stockAggRows] = await Promise.all([
       tx
         .select()
         .from(customers)
@@ -127,7 +130,23 @@ export async function getMastersOverview(db: TallymaticDb, organizationId: strin
         .where(eq(accounts.organizationId, organizationId))
         .orderBy(asc(accounts.code)),
       tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
+      tx
+        .select({
+          productId: inventoryCostLayers.productId,
+          qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)`,
+        })
+        .from(inventoryCostLayers)
+        .innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
+        .where(
+          and(
+            eq(inventoryCostLayers.organizationId, organizationId),
+            ne(warehouses.warehouseType, 'quarantine_claim')
+          )
+        )
+        .groupBy(inventoryCostLayers.productId),
     ]);
+
+    const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
 
     const bankAccounts = accountRows
       .filter((acct) => acct.isBankOrCash && acct.status === 'active')
@@ -141,7 +160,7 @@ export async function getMastersOverview(db: TallymaticDb, organizationId: strin
     return {
       customers: customerRows.map(serializeCustomer),
       suppliers: supplierRows.map(serializeSupplier),
-      products: productRows.map(serializeProduct),
+      products: productRows.map((p) => serializeProduct(p, stockByProduct.get(p.id) ?? 0)),
       businessUnits: unitRows.map(serializeBusinessUnit),
       bankAccounts,
       uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),

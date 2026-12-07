@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Languages, Moon, Sun } from 'lucide-react';
 import { Toaster } from 'sonner';
-import { Button } from '../components/ui/button';
+import { QueryErrorState } from '../components/ui/query-error-state';
 import { SidebarLayout } from '../components/ui/sidebar-layout';
 import { AuthGatePage } from '../features/auth/auth-gate-page';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
@@ -12,15 +12,14 @@ import { CommandPalette } from './command-palette';
 import { DesktopSidebar } from './desktop-sidebar';
 import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
-import { normalizeAppSection, type AppSection } from './nav-items';
+import type { AppSection, NavParams } from './nav-items';
 import { SectionRouter } from './section-router';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
-import { useUrlParam } from './url-state';
+import { useAppNavigation } from './url-state';
 
 export function AppShell() {
-  const [rawSection, setSectionParam] = useUrlParam('tab', 'dashboard', { push: true });
-  const activeSection = normalizeAppSection(rawSection);
+  const { activeSection, navParams, navSeq, navigate, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
@@ -54,8 +53,8 @@ export function AppShell() {
   const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
-  function handleSelectSection(next: AppSection) {
-    setSectionParam(next);
+  function handleNavigate(next: AppSection, params?: NavParams) {
+    navigate(next, params);
     setIsMobileSidebarOpen(false);
   }
 
@@ -116,7 +115,7 @@ export function AppShell() {
             activeSection={activeSection}
             atRiskLots={atRiskLots}
             modules={modules}
-            onSelectSection={handleSelectSection}
+            onSelectSection={(sec) => handleNavigate(sec)}
             onSignOut={() => void signOutMutation.mutateAsync()}
           />
         }
@@ -124,13 +123,14 @@ export function AppShell() {
           <MobileBottomNav
             activeSection={activeSection}
             atRiskLots={atRiskLots}
-            onSelectSection={handleSelectSection}
+            onSelectSection={(sec) => handleNavigate(sec)}
           />
         }
       >
         <TopBar
           activeSection={activeSection}
-          onNavigate={handleSelectSection}
+          modules={modules}
+          onNavigate={handleNavigate}
           onOpenCommandPalette={() => setIsPaletteOpen(true)}
         />
 
@@ -140,25 +140,30 @@ export function AppShell() {
           </div>
         )}
         {khataQuery.isError && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-            <span>API unreachable: {(khataQuery.error as Error).message}</span>
-            <Button size="xs" variant="outline" onClick={() => void khataQuery.refetch()}>
-              {t.retryLabel}
-            </Button>
+          <div className="mb-4">
+            <QueryErrorState
+              title="API unreachable"
+              error={khataQuery.error}
+              onRetry={() => void khataQuery.refetch()}
+            />
           </div>
         )}
 
         <SectionRouter
           activeSection={activeSection}
+          navParams={navParams}
+          navSeq={navSeq}
           khataData={khataQuery.data}
-          onNavigate={handleSelectSection}
+          onNavigate={handleNavigate}
+          onConsumeAction={clearAction}
         />
       </SidebarLayout>
 
       <CommandPalette
         isOpen={isPaletteOpen}
+        modules={modules}
         onClose={() => setIsPaletteOpen(false)}
-        onNavigate={handleSelectSection}
+        onNavigate={handleNavigate}
       />
       <Toaster richColors position="top-right" theme={isDark ? 'dark' : 'light'} />
     </>

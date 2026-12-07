@@ -1,7 +1,8 @@
 import { Ban, FileText } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import type { PurchasesOverviewDto } from './purchases.types';
@@ -61,10 +62,10 @@ export function PurchasePaymentsTable({
               return (
                 <tr key={pay.id} className={isVoided ? 'opacity-55' : ''}>
                   <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
-                    {pay.voucherNo} {isVoided && <Badge color="rose" className="ms-1 text-[10px]">Voided</Badge>}
+                    {pay.voucherNo} {isVoided && <StatusBadge status="voided" className="ms-1 text-[10px]" />}
                   </td>
                   <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{pay.supplierName}</td>
-                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400">{pay.paymentDate}</td>
+                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={pay.paymentDate} /></td>
                   <td className="px-4 py-3 text-end font-mono-num">{formatCurrency(pay.cashAmount, currencyPrefix)}</td>
                   <td className="px-4 py-3 text-end font-mono-num text-zinc-500 dark:text-zinc-400">
                     {pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—'}

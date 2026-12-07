@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, FilePlus2 } from 'lucide-react';
 import { useLocale } from '../../app/locale-context';
+import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -20,9 +21,12 @@ import { TrialBalanceTable } from './trial-balance-table';
 
 export interface AccountingPageProps {
   businessUnits: BusinessUnitSummary[];
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
 }
 
-export function AccountingPage({ businessUnits }: AccountingPageProps) {
+export function AccountingPage({ businessUnits, initialAction, actionSeq, onConsumeAction }: AccountingPageProps) {
   const { t } = useLocale();
   const [rawBasis, setBasisParam] = useUrlParam('basis', 'accrual');
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
@@ -31,6 +35,13 @@ export function AccountingPage({ businessUnits }: AccountingPageProps) {
   const [isJvOpen, setIsJvOpen] = useState(false);
   const statementsQuery = useAccountingStatements(basis, unitFilter);
   const registerQuery = useJournalRegister();
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setIsJvOpen(true);
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
 
   if (statementsQuery.isError && !statementsQuery.data) {
     return (

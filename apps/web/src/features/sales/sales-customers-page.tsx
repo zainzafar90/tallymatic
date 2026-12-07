@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Receipt, Search } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
-import type { AppSection } from '../../app/nav-items';
+import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { Money } from '../../components/ui/money';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { MasterCreateDrawer } from '../masters/master-create-drawer';
 import { useMastersOverview } from '../masters/masters.queries';
@@ -12,16 +14,39 @@ import { CustomerStatementModal } from './customer-statement-modal';
 import { useSalesRegister } from './sales-register.queries';
 
 export interface SalesCustomersPageProps {
-  onNavigate: (section: AppSection) => void;
+  onNavigate: NavigateFn;
+  initialCustomerId?: string;
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
 }
 
-export function SalesCustomersPage({ onNavigate }: SalesCustomersPageProps) {
+export function SalesCustomersPage({
+  onNavigate,
+  initialCustomerId,
+  initialAction,
+  actionSeq,
+  onConsumeAction,
+}: SalesCustomersPageProps) {
   const { t } = useLocale();
   const regQuery = useSalesRegister();
   const mastersQuery = useMastersOverview();
   const [search, setSearch] = useState('');
-  const [statementId, setStatementId] = useState<string | null>(null);
+  const [statementId, setStatementId] = useState<string | null>(initialCustomerId ?? null);
   const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialCustomerId) {
+      setStatementId(initialCustomerId);
+    }
+  }, [initialCustomerId, actionSeq]);
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setCreateOpen(true);
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
 
   const customers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -39,6 +64,16 @@ export function SalesCustomersPage({ onNavigate }: SalesCustomersPageProps) {
     );
   }, [regQuery.data, search]);
 
+  if (regQuery.isError && !regQuery.data) {
+    return (
+      <QueryErrorState
+        title="Failed to load customers"
+        error={regQuery.error}
+        onRetry={() => void regQuery.refetch()}
+      />
+    );
+  }
+
   if (regQuery.isPending && !regQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">Loading customers...</div>;
   }
@@ -49,9 +84,9 @@ export function SalesCustomersPage({ onNavigate }: SalesCustomersPageProps) {
     <div className="space-y-5">
       <SectionHeader
         title="Customers"
-        subtitle={`${customers.length} customer(s) · Open Receivables: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
+        subtitle={`${customers.length} customer(s) · Net Balance: ${formatCurrency(totalOpen, t.currencyPrefix)}`}
         actions={
-          <Button size="xs" variant="dark" onClick={() => setCreateOpen(true)}>
+          <Button size="xs" variant="primary" onClick={() => setCreateOpen(true)}>
             <Plus className="size-3.5" /> New Customer
           </Button>
         }
@@ -63,14 +98,14 @@ export function SalesCustomersPage({ onNavigate }: SalesCustomersPageProps) {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="px-4 py-3">A/C #</th>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Phone</th>
+              <th className="px-4 py-3 text-start">A/C #</th>
+              <th className="px-4 py-3 text-start">Customer</th>
+              <th className="px-4 py-3 text-start">Phone</th>
               <th className="px-4 py-3 text-end">Credit Limit</th>
-              <th className="px-4 py-3 text-end">Open Balance</th>
+              <th className="px-4 py-3 text-end">Balance</th>
               <th className="px-4 py-3 text-end">Actions</th>
             </tr>
           </thead>
@@ -92,15 +127,15 @@ export function SalesCustomersPage({ onNavigate }: SalesCustomersPageProps) {
                 <td className="font-mono-num px-4 py-3 text-end text-zinc-600 dark:text-zinc-400">
                   {c.creditLimit > 0 ? formatCurrency(c.creditLimit, t.currencyPrefix) : '—'}
                 </td>
-                <td className="font-mono-num px-4 py-3 text-end font-semibold text-emerald-700 dark:text-emerald-400">
-                  {formatCurrency(c.openBalance, t.currencyPrefix)}
+                <td className="px-4 py-3 text-end">
+                  <Money amount={c.openBalance} prefix={t.currencyPrefix} mode="party" />
                 </td>
                 <td className="px-4 py-3 text-end">
                   <div className="inline-flex items-center gap-1.5">
                     <Button size="xs" variant="outline" onClick={() => setStatementId(c.id)}>
                       <FileText className="size-3" /> Statement
                     </Button>
-                    <Button size="xs" variant="outline" onClick={() => onNavigate('record-receipt')}>
+                    <Button size="xs" variant="outline" onClick={() => onNavigate('record-receipt', { customerId: c.id })}>
                       <Receipt className="size-3" /> Receipt
                     </Button>
                   </div>
@@ -112,9 +147,10 @@ export function SalesCustomersPage({ onNavigate }: SalesCustomersPageProps) {
       </div>
 
       <CustomerStatementModal customerId={statementId} onClose={() => setStatementId(null)} />
-      {mastersQuery.data ? (
+      {createOpen && mastersQuery.data ? (
         <MasterCreateDrawer
-          isOpen={createOpen}
+          key="new-customer"
+          isOpen
           entity="customers"
           data={mastersQuery.data}
           onClose={() => setCreateOpen(false)}

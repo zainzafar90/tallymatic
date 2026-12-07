@@ -1,6 +1,6 @@
 import { BookOpen, Globe, Plug, Printer, Scale, ShieldCheck, Sliders, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import type { AppSection } from '../../app/nav-items';
+import type { AppSection, NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
@@ -9,7 +9,7 @@ import type { SmartModulesDto, SmartPreferencesDto } from './smart-settings.api'
 import { useSmartSettings, useUpdateSmartSettingsMutation } from './smart-settings.queries';
 
 export interface SettingsHubPageProps {
-  onNavigate: (section: AppSection) => void;
+  onNavigate: NavigateFn;
 }
 
 const MODULE_META: Array<{ key: keyof SmartModulesDto; label: string; desc: string; group: string }> = [
@@ -26,6 +26,7 @@ const MODULE_META: Array<{ key: keyof SmartModulesDto; label: string; desc: stri
 
 const ADMIN_LINKS: Array<{ section: AppSection; title: string; desc: string; icon: typeof BookOpen }> = [
   { section: 'accounting', title: 'Chart of Accounts & Journals', desc: 'Manage nominal codes, manual JVs, and Trial Balance', icon: BookOpen },
+  { section: 'masters', title: 'Business Divisions & Directory', desc: 'Configure profit-and-cash divisions, customers, suppliers, and products', icon: Sliders },
   { section: 'governance', title: 'Users, Roles & Lock Date', desc: '124-scope permissions, period lock policies, and audit trail', icon: ShieldCheck },
   { section: 'tax', title: 'Taxes & FBR IRIS', desc: 'GST/WHT tax rates, fiscal mode switch, and IRIS Annex H1/J exports', icon: Scale },
   { section: 'fx', title: 'Currencies & FX Rates', desc: 'Configure foreign exchange rates and revaluation', icon: Globe },

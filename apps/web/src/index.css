@@ -25,3 +25,14 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+@media print {
+  aside, nav, header, [data-no-print="true"] {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #09090b !important;
+  }
+}

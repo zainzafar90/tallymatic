@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
+import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
@@ -13,6 +14,7 @@ import type { PurchasesOverviewDto } from './purchases.types';
 export interface SupplierPaymentDrawerProps {
   isOpen: boolean;
   data: PurchasesOverviewDto;
+  initialSupplierId?: string;
   onClose: () => void;
 }
 
@@ -21,12 +23,17 @@ const MODE_OPTIONS: Array<{ value: TrancheAllocationMode; label: string }> = [
   { value: 'priority_waterfall', label: 'Priority Waterfall' },
 ];
 
-export function SupplierPaymentDrawer({ isOpen, data, onClose }: SupplierPaymentDrawerProps) {
+export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose }: SupplierPaymentDrawerProps) {
   const openSuppliers = data.suppliers.filter((s) => s.balanceDue > 0);
-  const defaultSupplier = openSuppliers[0] ?? data.suppliers[0];
+  const defaultSupplier =
+    (initialSupplierId ? data.suppliers.find((s) => s.id === initialSupplierId) : undefined) ??
+    openSuppliers[0] ??
+    data.suppliers[0];
 
   const [supplierId, setSupplierId] = useState(defaultSupplier?.id ?? '');
-  const [cashMajor, setCashMajor] = useState(String(defaultSupplier?.balanceDue ?? 0));
+  const [cashMajor, setCashMajor] = useState(
+    defaultSupplier && defaultSupplier.balanceDue > 0 ? String(defaultSupplier.balanceDue) : ''
+  );
   const [whtMajor, setWhtMajor] = useState('0');
   const [bankCode, setBankCode] = useState(data.bankAccounts[0]?.code ?? '');
   const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
@@ -39,6 +46,7 @@ export function SupplierPaymentDrawer({ isOpen, data, onClose }: SupplierPayment
     value: s.id,
     label: s.businessName,
     description: formatCurrency(s.balanceDue, t.currencyPrefix),
+    keywords: `${s.accountNumber} ${s.phone ?? ''}`,
   }));
   const bankOptions = data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }));
 
@@ -47,7 +55,7 @@ export function SupplierPaymentDrawer({ isOpen, data, onClose }: SupplierPayment
     const chosen = data.suppliers.find((s) => s.id === nextId);
 
     if (chosen) {
-      setCashMajor(String(chosen.balanceDue));
+      setCashMajor(chosen.balanceDue > 0 ? String(chosen.balanceDue) : '');
     }
   }
 
@@ -76,16 +84,22 @@ export function SupplierPaymentDrawer({ isOpen, data, onClose }: SupplierPayment
     <SheetDialog
       isOpen={isOpen}
       title="Pay Supplier (VP / VPW)"
-      subtitle="Unified Cash + WHT settlement against open Supplier Bills"
+      subtitle="Unified Cash + WHT settlement against open Supplier Bills or on-account advances"
       size="md"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Select label="Supplier" value={supplierId} options={supplierOptions} onChange={handleSelectSupplier} />
+        <Combobox
+          label="Supplier"
+          value={supplierId}
+          placeholder="Search supplier..."
+          options={supplierOptions}
+          onChange={handleSelectSupplier}
+        />
 
         <div className="grid grid-cols-2 gap-3">
           <Input id="vp-cash" label="Cash / Bank Payout" value={cashMajor} onChange={(e) => setCashMajor(e.target.value)} isMono required />
-          <Input id="vp-wht" label="WHT Withheld (120401)" value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
+          <Input id="vp-wht" label="WHT Withheld" value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
         </div>
 
         <div className="flex items-center justify-between rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/5">
@@ -102,7 +116,7 @@ export function SupplierPaymentDrawer({ isOpen, data, onClose }: SupplierPayment
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={payMutation.isPending || !supplierId}>
+          <Button type="submit" variant="primary" disabled={payMutation.isPending || !supplierId}>
             {payMutation.isPending ? 'Posting...' : 'Post Payment'}
           </Button>
         </div>

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
+import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
@@ -22,14 +23,24 @@ import { WarrantyClaimDrawer } from './warranty-claim-drawer';
 
 export interface KhataPageProps {
   data: KhataOverviewResponse;
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
 }
 
-export function KhataPage({ data }: KhataPageProps) {
+export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: KhataPageProps) {
   const { t } = useLocale();
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
   const [selectedId, setSelectedId] = useUrlParam('party', data.customers[0]?.id ?? '');
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setDrawer('claim');
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, onConsumeAction]);
 
   const { trancheMutation, saleMutation, claimMutation } = useKhataMutations({
     onSuccessMessage: (msg) => {

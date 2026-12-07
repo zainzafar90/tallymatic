@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Search, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
@@ -15,7 +15,17 @@ import { ReportsFavouritesGrid } from './reports-favourites-grid';
 import { useReportsCatalog } from './reports.queries';
 import type { ReportEngineItem } from './reports.types';
 
-export function ReportsPage() {
+export interface ReportsPageProps {
+  initialReportId?: string;
+}
+
+const REPORT_LINK_MAP: Record<string, { engineId: string; preset: string }> = {
+  ar_aging: { engineId: 'receivables_aging', preset: 'Aged Debtors Summary' },
+  ap_aging: { engineId: 'purchase_payables', preset: 'Aged Creditors Summary' },
+  profit_and_loss: { engineId: 'financial_statements', preset: 'Profit & Loss Account' },
+};
+
+export function ReportsPage({ initialReportId }: ReportsPageProps) {
   const { t } = useLocale();
   const reportsQuery = useReportsCatalog();
   const smartQuery = useSmartSettings();
@@ -25,8 +35,27 @@ export function ReportsPage() {
   const [searchQuery, setSearchQuery] = useUrlParam('rq', '');
   const [selectedCategory, setSelectedCategory] = useUrlParam('cat', 'all');
   const [activeRunner, setActiveRunner] = useState<{ engine: ReportEngineItem; preset: string } | null>(null);
+  const [openedReportId, setOpenedReportId] = useState<string | null>(null);
 
   const engines = reportsQuery.data?.engines ?? [];
+
+  useEffect(() => {
+    if (!initialReportId || openedReportId === initialReportId || engines.length === 0) {
+      return;
+    }
+
+    const mapped = REPORT_LINK_MAP[initialReportId];
+    const targetEngineId = mapped?.engineId ?? initialReportId;
+    const matched = engines.find((e) => e.id === targetEngineId);
+
+    if (matched) {
+      setActiveRunner({
+        engine: matched,
+        preset: mapped?.preset ?? matched.samplePresets[0] ?? matched.name,
+      });
+      setOpenedReportId(initialReportId);
+    }
+  }, [initialReportId, openedReportId, engines]);
   const favKeys = smartQuery.data?.favouriteReports ?? [];
   const favSet = useMemo(() => new Set(favKeys), [favKeys]);
   const categories = useMemo(() => ['all', ...Array.from(new Set(engines.map((e) => e.category)))], [engines]);

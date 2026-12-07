@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
+import type { NavActionValue } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { PriceListRatesCard } from './price-list-rates-card';
 import {
@@ -14,7 +16,13 @@ import {
   useSavePriceListRatesMutation,
 } from './price-lists.queries';
 
-export function PriceListsPage() {
+export interface PriceListsPageProps {
+  initialAction?: NavActionValue;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
+}
+
+export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: PriceListsPageProps) {
   const { t } = useLocale();
   const query = usePriceListsOverview();
   const createMut = useCreatePriceListMutation();
@@ -25,6 +33,24 @@ export function PriceListsPage() {
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [draftRates, setDraftRates] = useState<Record<string, { price: string; override: boolean }>>({});
+  const formWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (initialAction === 'new' && query.data) {
+      formWrapRef.current?.querySelector('input')?.focus();
+      onConsumeAction?.();
+    }
+  }, [initialAction, actionSeq, query.data, onConsumeAction]);
+
+  if (query.isError && !query.data) {
+    return (
+      <QueryErrorState
+        title="Failed to load wholesale price lists"
+        error={query.error}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
 
   if (query.isPending || !query.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">Loading wholesale price lists...</div>;
@@ -106,12 +132,12 @@ export function PriceListsPage() {
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-4">
+        <div ref={formWrapRef} className="space-y-4 lg:col-span-4">
           <form onSubmit={(e) => void handleCreateList(e)} className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Create New Price List</h3>
             <Input label="Name" placeholder="e.g. Whole Sale AME" value={newName} onChange={(e) => setNewName(e.target.value)} required />
             <Input label="Description" placeholder="Optional tier notes" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} />
-            <Button type="submit" size="xs" variant="dark" disabled={createMut.isPending}>
+            <Button type="submit" size="xs" variant="primary" disabled={createMut.isPending}>
               <Plus className="size-3.5" /> Create Price List
             </Button>
           </form>

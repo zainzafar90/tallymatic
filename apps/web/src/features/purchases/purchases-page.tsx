@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Ban, Banknote, FilePlus2, FileText } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
-import { Badge } from '../../components/ui/badge';
+import type { NavActionValue } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
@@ -13,23 +16,36 @@ import { usePurchasesOverview } from './purchases.queries';
 import { SupplierBillDrawer } from './supplier-bill-drawer';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 
-function billBadgeColor(status: string): 'rose' | 'emerald' | 'amber' {
-  if (status === 'voided') {
-    return 'rose';
-  }
-
-  return status === 'paid' ? 'emerald' : 'amber';
+export interface PurchasesPageProps {
+  initialAction?: NavActionValue;
+  initialSupplierId?: string;
+  actionSeq?: number;
+  onConsumeAction?: () => void;
 }
 
-export function PurchasesPage() {
+export function PurchasesPage({ initialAction, initialSupplierId, actionSeq, onConsumeAction }: PurchasesPageProps) {
   const [tab, setTab] = useState<'bills' | 'payments'>('bills');
   const [isBillOpen, setIsBillOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
+  const [paySupplierId, setPaySupplierId] = useState<string | undefined>(initialSupplierId);
   const [pdfTarget, setPdfTarget] = useState<PurchasePdfTarget | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
   const { t } = useLocale();
   const purchasesQuery = usePurchasesOverview();
+
+  useEffect(() => {
+    if (initialAction === 'pay') {
+      setPaySupplierId(initialSupplierId);
+      setIsPayOpen(true);
+      onConsumeAction?.();
+    } else if (initialAction === 'new') {
+      setIsBillOpen(true);
+      onConsumeAction?.();
+    } else if (initialSupplierId) {
+      setPaySupplierId(initialSupplierId);
+    }
+  }, [initialAction, initialSupplierId, actionSeq, onConsumeAction]);
 
   if (purchasesQuery.isPending && !purchasesQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">Loading purchases &amp; payables...</div>;
@@ -37,10 +53,11 @@ export function PurchasesPage() {
 
   if (purchasesQuery.isError || !purchasesQuery.data) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        <span>Failed to load supplier payables.</span>
-        <Button size="xs" variant="outline" onClick={() => void purchasesQuery.refetch()}>Retry</Button>
-      </div>
+      <QueryErrorState
+        title="Failed to load supplier payables"
+        error={purchasesQuery.error}
+        onRetry={() => void purchasesQuery.refetch()}
+      />
     );
   }
 
@@ -54,7 +71,14 @@ export function PurchasesPage() {
         subtitle="Supplier bills with Dual-Clock stock lots, 3-way PO tracking, backend vector PDFs, and Cash + WHT payouts"
         actions={
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setIsPayOpen(true)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPaySupplierId(undefined);
+                setIsPayOpen(true);
+              }}
+            >
               <Banknote className="size-4" />
               <span>Pay Supplier</span>
             </Button>
@@ -119,10 +143,10 @@ export function PurchasesPage() {
                     <tr key={bill.id} className={bill.status === 'voided' ? 'opacity-55' : ''}>
                       <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">{bill.billNumber}</td>
                       <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{bill.supplierName}</td>
-                      <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400">{bill.billDate}</td>
+                      <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>
                       <td className="px-4 py-3 text-end font-mono-num">{formatCurrency(bill.total, t.currencyPrefix)}</td>
                       <td className="px-4 py-3 text-end font-mono-num font-semibold text-rose-600 dark:text-rose-400">{formatCurrency(bill.balanceDue, t.currencyPrefix)}</td>
-                      <td className="px-4 py-3"><Badge color={billBadgeColor(bill.status)}>{bill.status}</Badge></td>
+                      <td className="px-4 py-3"><StatusBadge status={bill.status} /></td>
                       <td className="px-4 py-3 text-end">
                         <div className="inline-flex items-center gap-1.5">
                           <Button size="xs" variant="outline" onClick={() => setPdfTarget({ title: `Supplier Bill PDF — ${bill.billNumber}`, url: `/api/purchases/bills/${encodeURIComponent(bill.id)}/pdf`, filename: bill.billNumber, supportsThermal: true, sharePhone: sup?.phone ?? undefined, summary: `Supplier Bill ${bill.billNumber} · ${bill.supplierName} · Total: ${formatCurrency(bill.total, t.currencyPrefix)} · Due: ${formatCurrency(bill.balanceDue, t.currencyPrefix)}` })}>
@@ -156,8 +180,16 @@ export function PurchasesPage() {
         />
       )}
 
-      <SupplierBillDrawer isOpen={isBillOpen} data={data} onClose={() => setIsBillOpen(false)} />
-      <SupplierPaymentDrawer isOpen={isPayOpen} data={data} onClose={() => setIsPayOpen(false)} />
+      {isBillOpen && <SupplierBillDrawer key="bill-drawer" isOpen data={data} onClose={() => setIsBillOpen(false)} />}
+      {isPayOpen && (
+        <SupplierPaymentDrawer
+          key={`pay-${paySupplierId ?? 'default'}-${actionSeq ?? 0}`}
+          isOpen
+          data={data}
+          initialSupplierId={paySupplierId}
+          onClose={() => setIsPayOpen(false)}
+        />
+      )}
       <VoucherPdfModal
         isOpen={Boolean(pdfTarget)}
         title={pdfTarget?.title ?? 'Document PDF'}

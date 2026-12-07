@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { AlertTriangle, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
+import { Combobox } from '../../components/ui/combobox';
 import type { SalesRegisterProduct } from './sales-register.api';
 
 export interface InvoiceDraftLine {
@@ -21,6 +22,7 @@ export interface NewInvoiceLinesCardProps {
   businessUnits: Array<{ id: string; code: string; name: string }>;
   currencyPrefix: string;
   estimatedTotal: number;
+  warnOnOversale: boolean;
   onAddLine: () => void;
   onUpdateLine: (idx: number, patch: Partial<InvoiceDraftLine>) => void;
   onRemoveLine: (idx: number) => void;
@@ -32,17 +34,28 @@ export function NewInvoiceLinesCard({
   businessUnits,
   currencyPrefix,
   estimatedTotal,
+  warnOnOversale,
   onAddLine,
   onUpdateLine,
   onRemoveLine,
 }: NewInvoiceLinesCardProps) {
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
-  const prodById = new Map(products.map((p) => [p.id, p]));
+  const prodById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const productOptions = useMemo(
+    () =>
+      products.map((p) => ({
+        value: p.id,
+        label: `${p.code} · ${p.name}`,
+        description: `Q: ${p.stockOnHand}`,
+        keywords: `${p.code} ${p.name}`,
+      })),
+    [products]
+  );
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-950/10 px-4 py-3 dark:border-white/10">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Products & Services</h3>
+        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Products &amp; Services</h3>
         <div className="flex items-center gap-2">
           <Button type="button" size="xs" variant="outline" onClick={() => setShowAdvancedCols((v) => !v)}>
             <SlidersHorizontal className="size-3.5" /> {showAdvancedCols ? 'Hide Batch / Division' : 'Batch & Division'}
@@ -54,12 +67,12 @@ export function NewInvoiceLinesCard({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+        <table className="w-full border-collapse text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="min-w-[230px] px-3 py-2.5">Product</th>
-              {showAdvancedCols && <th className="min-w-[130px] px-2 py-2.5">Batch / Lot</th>}
-              {showAdvancedCols && <th className="min-w-[120px] px-2 py-2.5">Division</th>}
+              <th className="min-w-[260px] px-3 py-2.5 text-start">Product</th>
+              {showAdvancedCols && <th className="min-w-[130px] px-2 py-2.5 text-start">Batch / Lot</th>}
+              {showAdvancedCols && <th className="min-w-[120px] px-2 py-2.5 text-start">Division</th>}
               <th className="w-20 px-2 py-2.5 text-end">Qty</th>
               <th className="w-28 px-2 py-2.5 text-end">Rate</th>
               <th className="w-20 px-2 py-2.5 text-end">Disc %</th>
@@ -72,8 +85,10 @@ export function NewInvoiceLinesCard({
             {lines.map((line, idx) => {
               const prod = prodById.get(line.productId);
               const lots = prod?.lots ?? [];
+              const qtyNum = Number(line.qty) || 0;
+              const isOversold = warnOnOversale && prod !== undefined && qtyNum > prod.stockOnHand;
               const rate = line.unitPrice.trim() ? Number(line.unitPrice) : (prod?.salePrice ?? 0);
-              const gross = (Number(line.qty) || 0) * rate;
+              const gross = qtyNum * rate;
               const net = gross * (1 - (Number(line.discountPct) || 0) / 100);
               const lineTotal = Math.max(0, net + net * ((Number(line.taxRatePct) || 0) / 100));
               const cellInput = 'font-mono-num h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-end text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950';
@@ -81,19 +96,20 @@ export function NewInvoiceLinesCard({
               return (
                 <tr key={line.key} className="hover:bg-zinc-950/[1.5%] dark:hover:bg-white/[1.5%]">
                   <td className="px-3 py-2">
-                    <select
-                      aria-label={`Product line ${idx + 1}`}
+                    <Combobox
+                      ariaLabel={`Product line ${idx + 1}`}
                       value={line.productId}
-                      onChange={(e) => onUpdateLine(idx, { productId: e.target.value, lotId: '' })}
-                      className="h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-xs text-zinc-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"
-                    >
-                      <option value="">Select product...</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.code} · {p.name} (Q: {p.stockOnHand})
-                        </option>
-                      ))}
-                    </select>
+                      options={productOptions}
+                      placeholder="Search SKU or product..."
+                      compact
+                      onChange={(productId) => onUpdateLine(idx, { productId, lotId: '' })}
+                    />
+                    {isOversold && prod && (
+                      <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="size-3 shrink-0" />
+                        <span>Only {prod.stockOnHand} in stock (oversale warning)</span>
+                      </p>
+                    )}
                   </td>
                   {showAdvancedCols && (
                     <td className="px-2 py-2">

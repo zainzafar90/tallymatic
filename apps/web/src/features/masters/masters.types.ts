@@ -47,6 +47,8 @@ export interface ProductMasterDto {
   salePrice: number;
   purchaseCostMinor: string;
   purchaseCost: number;
+  lowStockThreshold: number;
+  stockOnHand: number;
   defaultShelfLifeDays: number | null;
   defaultSupplierWarrantyDays: number | null;
   defaultCustomerWarrantyDays: number | null;

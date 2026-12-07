@@ -144,6 +144,7 @@ export async function getExecutiveDashboard(
       kpis: {
         cashAndBank: minorToNumber(totalCashAndBankMinor),
         receivablesOpen: minorToNumber(arBuckets.totalMinor),
+        netDebtorsGl: minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
         payablesOpenBills: minorToNumber(apBuckets.totalMinor),
         netCreditorsGl: minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
         stockValuation: minorToNumber(stockValuationMinor),
