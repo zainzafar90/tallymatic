@@ -1,0 +1,82 @@
+import type { MiddlewareHandler } from 'hono';
+import { ForbiddenError } from './errors.js';
+import type { ActorRole, ApiEnv } from './tenant-context.js';
+
+const MANAGER_ROLE_NAMES = new Set([
+  'manager', 'branch manager', 'store / inventory manager', 'inventory manager',
+  'accountant', 'admin', 'owner', 'organization owner',
+]);
+const CLERK_ROLE_NAMES = new Set([
+  'clerk', 'cashier', 'counter cashier', 'pos cashier', 'salesperson', 'data entry', 'staff',
+]);
+
+export function mapRoleCapabilities(roleName: string | undefined): {
+  actorRole: ActorRole;
+  canOverrideWarranty: boolean;
+} {
+  const normalized = (roleName ?? '').trim().toLowerCase();
+
+  /* Unknown roles fail closed to viewer */
+  if (MANAGER_ROLE_NAMES.has(normalized)) {
+    return { actorRole: 'manager', canOverrideWarranty: true };
+  }
+
+  if (CLERK_ROLE_NAMES.has(normalized)) {
+    return { actorRole: 'clerk', canOverrideWarranty: false };
+  }
+
+  return { actorRole: 'viewer', canOverrideWarranty: false };
+}
+
+export function assertActorRole(role: ActorRole, ...allowed: ActorRole[]): void {
+  if (!allowed.includes(role)) {
+    throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
+  }
+}
+
+export function requireRoles(...allowed: ActorRole[]): MiddlewareHandler<ApiEnv> {
+  const allowedSet = new Set(allowed);
+
+  return async (c, next) => {
+    const role = c.get('actorRole');
+
+    if (!allowedSet.has(role)) {
+      throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
+    }
+
+    await next();
+  };
+}
+
+export function requireOrgAdmin(): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    if (!c.get('isOrgAdmin')) {
+      throw new ForbiddenError('Organization admin privileges are required for this operation');
+    }
+
+    await next();
+  };
+}
+
+export function requirePermission(resourceKey: string, action: string): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    if (c.get('isOrgAdmin')) {
+      await next();
+
+      return;
+    }
+
+    const perms = c.get('permissions');
+
+    /* Enforce explicit role_permissions when configured for this role */
+    if (perms && Object.keys(perms).length > 0) {
+      const allowed = perms[resourceKey] ?? [];
+
+      if (!allowed.includes(action)) {
+        throw new ForbiddenError(`Permission "${resourceKey}:${action}" is required for this operation`);
+      }
+    }
+
+    await next();
+  };
+}

@@ -24,6 +24,7 @@ import { recordTranchePayment } from '../modules/tranches/tranche-payment.servic
 
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
 const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tallymatic_auth:tallymatic_auth_dev@127.0.0.1:5435/tallymatic';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Gate #1 Closure — Better Auth, WHT Cashbox, Per-Unit Cash P&L, FIFO Cost', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -36,7 +37,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Gate #1 Closure — Better Auth, WHT
       db: appDb,
       adminDb,
       authConfig: {
-        databaseUrl: APP_URL,
+        databaseUrl: AUTH_URL,
         secret: 'test-secret-for-real-better-auth-drizzle-adapter-32chars',
         baseUrl: 'http://127.0.0.1:4001',
       },
@@ -79,7 +80,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Gate #1 Closure — Better Auth, WHT
     /* Malformed JSON returns 400 (never 500) */
     const badJson = await authApp.request('/api/sales/tranches', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: '{invalid-json',
     });
     expect(badJson.status).toBe(400);

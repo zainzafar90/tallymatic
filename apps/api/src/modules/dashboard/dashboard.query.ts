@@ -28,9 +28,10 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import {
   aggregateTopParties,
   buildAgingChartBreakdown,
@@ -45,10 +46,12 @@ export async function getExecutiveDashboard(
   organizationId: string,
   roleView = 'executive',
   period: DashboardPeriod = 'fy',
-  monthsCount = 12
+  monthsCount = 12,
+  actor?: { actorId?: string; actorRole: ActorRole }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const today = todayIsoDate();
+    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
     const [
       [org], acctRows, entryRows, lineRows, invRows, billRows, custRows, suppRows,
       pdcRows, layerRows, lotRows, unitRows, sliceRows, prodRows, orderRows, claimRows, whRows,
@@ -148,10 +151,10 @@ export async function getExecutiveDashboard(
         netDebtorsGl: minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
         payablesOpenBills: minorToNumber(apBuckets.totalMinor),
         netCreditorsGl: minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
-        stockValuation: minorToNumber(stockValuationMinor),
+        stockValuation: hideCost ? 0 : minorToNumber(stockValuationMinor),
         revenue: minorToNumber(periodPnl.revenueMinor),
-        expenses: minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
-        netProfit: minorToNumber(periodPnl.netProfitMinor),
+        expenses: hideCost ? 0 : minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
+        netProfit: hideCost ? 0 : minorToNumber(periodPnl.netProfitMinor),
         trialBalanceBalanced: tb.isBalanced,
         trialBalanceTotal: minorToNumber(tb.totalClosingDebitMinor),
         atRiskLots,

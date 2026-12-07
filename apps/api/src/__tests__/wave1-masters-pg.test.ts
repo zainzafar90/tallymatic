@@ -6,6 +6,7 @@ import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
 const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tallymatic_auth:tallymatic_auth_dev@127.0.0.1:5435/tallymatic';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboarding & Masters CRUD', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -16,7 +17,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
       db: appDb,
       adminDb,
       authConfig: {
-        databaseUrl: APP_URL,
+        databaseUrl: AUTH_URL,
         secret: 'test-secret-for-wave1-masters-and-onboarding-32chars',
         baseUrl: 'http://127.0.0.1:4001',
       },
@@ -50,7 +51,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
 
     const onboardRes = await app.request('/api/onboarding/organization', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: `Lahore Solar ${suffix}`, businessUnitLabel: 'Division' }),
     });
     expect(onboardRes.status, await onboardRes.clone().text()).toBe(201);
@@ -80,7 +81,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
     });
     const badUnitRes = await app.request('/api/masters/business-units', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: 'BAD', name: 'Bad Cashbox', defaultCashAccountId: nonCashId }),
     });
     expect(badUnitRes.status).toBe(400);
@@ -89,6 +90,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
       method: 'POST',
       headers: {
         Cookie: cookie,
+        Origin: 'http://127.0.0.1:4000',
         'Content-Type': 'application/json',
         'Idempotency-Key': `bu-${suffix}`,
       },
@@ -103,6 +105,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
       method: 'POST',
       headers: {
         Cookie: cookie,
+        Origin: 'http://127.0.0.1:4000',
         'Content-Type': 'application/json',
         'Idempotency-Key': `bu-${suffix}`,
       },
@@ -114,7 +117,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
 
     const supRes = await app.request('/api/masters/suppliers', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({
         businessName: 'Longi Pakistan Distributors',
         termDays: 30,
@@ -127,7 +130,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
 
     const custRes = await app.request('/api/masters/customers', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({
         businessName: 'Bilal Electric Co',
         creditLimitMajor: '250000.50',
@@ -143,7 +146,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
 
     const prodRes = await app.request('/api/masters/products', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Longi 585W Hi-MO 6',
         defaultBusinessUnitId: unitJson.businessUnit.id,
@@ -160,7 +163,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
 
     const patchCust = await app.request(`/api/masters/customers/${custJson.customer.id}`, {
       method: 'PATCH',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({ businessName: 'Bilal Solar & Electric', creditLimitMajor: '300000.00' }),
     });
     expect(patchCust.status).toBe(200);
@@ -196,12 +199,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 1 Slice 1.1 — Session Onboard
     const otherCookie = otherSignUp.headers.get('set-cookie')?.split(';')[0] ?? '';
     await app.request('/api/onboarding/organization', {
       method: 'POST',
-      headers: { Cookie: otherCookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: otherCookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: `Other Org ${suffix}` }),
     });
     const crossPatch = await app.request(`/api/masters/customers/${custJson.customer.id}`, {
       method: 'PATCH',
-      headers: { Cookie: otherCookie, 'Content-Type': 'application/json' },
+      headers: { Cookie: otherCookie, Origin: 'http://127.0.0.1:4000', 'Content-Type': 'application/json' },
       body: JSON.stringify({ businessName: 'Hijacked' }),
     });
     expect(crossPatch.status).toBe(404);

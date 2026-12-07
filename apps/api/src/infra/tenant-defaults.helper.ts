@@ -1,0 +1,46 @@
+import { eq } from 'drizzle-orm';
+import { branches, warehouses, type TallymaticTx } from '@tallymatic/db';
+import { DomainError } from './errors.js';
+
+export interface TenantDefaults {
+  branchId: string;
+  mainWarehouseId: string;
+  quarantineWarehouseId: string;
+}
+
+export async function resolveTenantDefaultsTx(
+  tx: TallymaticTx,
+  organizationId: string
+): Promise<TenantDefaults> {
+  const branchRows = await tx.select().from(branches).where(eq(branches.organizationId, organizationId));
+  const whRows = await tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId));
+
+  const branch = branchRows.find((row) => row.isDefault) ?? branchRows[0];
+  const mainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
+  const quarantineWh = whRows.find((row) => row.warehouseType === 'quarantine_claim') ?? mainWh;
+
+  if (!branch || !mainWh || !quarantineWh) {
+    throw new DomainError(`Tenant ${organizationId} is missing default branch or warehouses`, 400, 'TENANT_INCOMPLETE');
+  }
+
+  return {
+    branchId: branch.id,
+    mainWarehouseId: mainWh.id,
+    quarantineWarehouseId: quarantineWh.id,
+  };
+}
+
+export function todayIsoDate(timeZone = 'Asia/Karachi'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+export function currentFiscalYear(dateIso = todayIsoDate()): string {
+  const year = Number(dateIso.slice(0, 4));
+  const month = Number(dateIso.slice(5, 7));
+
+  /* Pakistan fiscal year runs July 1 to June 30 */
+  const startYear = month >= 7 ? year : year - 1;
+  const endShort = String((startYear + 1) % 100).padStart(2, '0');
+
+  return `FY${startYear}-${endShort}`;
+}

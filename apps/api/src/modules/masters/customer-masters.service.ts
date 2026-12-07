@@ -84,6 +84,7 @@ export async function createCustomer(
             stn: payload.stn ?? null,
             cnic: payload.cnic ?? null,
             isTaxFiler: payload.isTaxFiler,
+            portalEnabled: payload.portalEnabled ?? true,
             liveKhataToken,
             linkedSupplierId: payload.linkedSupplierId ?? null,
           })
@@ -144,6 +145,7 @@ export async function updateCustomer(
         stn: input.stn !== undefined ? input.stn : existing.stn,
         cnic: input.cnic !== undefined ? input.cnic : existing.cnic,
         isTaxFiler: input.isTaxFiler ?? existing.isTaxFiler,
+        portalEnabled: input.portalEnabled ?? existing.portalEnabled,
         linkedSupplierId:
           input.linkedSupplierId !== undefined ? input.linkedSupplierId : existing.linkedSupplierId,
         status: input.status ?? existing.status,

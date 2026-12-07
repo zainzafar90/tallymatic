@@ -42,21 +42,15 @@ export async function resolveOrgEntitlementsTx(
   ]);
 
   const enabledAddons = addonRows.filter((a) => a.enabled).map((a) => a.addonKey);
-  const disabledAddons = new Set(addonRows.filter((a) => !a.enabled).map((a) => a.addonKey));
   const sub = subRows[0];
 
+  /* Fail closed to Starter Khata when no active subscription row exists */
   if (!sub) {
-    const defaultAddons = new Set(enabledAddons);
-
-    if (!disabledAddons.has('addon_analytical')) {
-      defaultAddons.add('addon_analytical');
-    }
-
     return {
-      planCode: 'enterprise_all_unlocked',
-      planName: 'Enterprise All-Unlocked',
+      planCode: 'starter',
+      planName: 'Starter Khata',
       billingCycle: 'monthly',
-      enabledAddons: [...defaultAddons],
+      enabledAddons,
     };
   }
 

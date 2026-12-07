@@ -17,6 +17,8 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type WarrantyCapPolicy } from '@tallymatic/shared';
+import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
 function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
   if (claim.claimStatus === 'settled') {
@@ -33,9 +35,11 @@ function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
 export async function getShelfWarrantyBoard(
   db: TallymaticDb,
   organizationId: string,
-  todayIso: string
+  todayIso: string,
+  actor?: { actorId?: string; actorRole: ActorRole }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
+    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
     const lotRows = await tx.select().from(stockLots).where(gt(stockLots.qtyRemainingBase, '0'));
     const prodRows = await tx.select().from(products);
     const unitRows = await tx.select().from(businessUnits);
@@ -103,8 +107,8 @@ export async function getShelfWarrantyBoard(
           supplierName: supplier?.businessName ?? 'Direct Stock',
           receivedDate: lot.receivedDate,
           qtyRemaining,
-          unitCost: minorToNumber(unitCostMinor),
-          stockValue: minorToNumber(unitCostMinor * BigInt(Math.max(0, Math.round(qtyRemaining)))),
+          unitCost: hideCost ? 0 : minorToNumber(unitCostMinor),
+          stockValue: hideCost ? 0 : minorToNumber(unitCostMinor * BigInt(Math.max(0, Math.round(qtyRemaining)))),
           supplierWarrantyUntil: lot.supplierWarrantyUntil,
           shelfExpiryDate: lot.shelfExpiryDate,
           severity: risk.severity,
@@ -136,7 +140,7 @@ export async function getShelfWarrantyBoard(
         qty: Number(claim.qtyBase),
         resolution: claim.resolution,
         approvedAmount: minorToNumber(claim.approvedAmountMinor),
-        unitCost: minorToNumber(product?.purchaseCostMinor ?? 0n),
+        unitCost: hideCost ? 0 : minorToNumber(product?.purchaseCostMinor ?? 0n),
         eligibilityStatus: claim.warrantyStatusAtClaim,
         eligibilitySummary: claim.reason,
         supplierRmaStatus,

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Download, Languages, Printer, ShieldCheck } from 'lucide-react';
+import { Download, FileText, Languages, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '../../app/format-currency';
 import { ApiHttpError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
@@ -88,10 +88,14 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
             >
               <Download className="size-3.5 shrink-0" /> CSV
             </a>
-            <Button variant="outline" size="xs" onClick={() => window.print()} className="w-20">
-              <Printer className="size-3.5 shrink-0" />
-              <span>Print</span>
-            </Button>
+            <a
+              href={`/api/public/khata/${encodeURIComponent(token)}/statement.pdf?download=1`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-950/15 bg-white px-2.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              <FileText className="size-3.5 shrink-0" /> PDF
+            </a>
           </div>
         </header>
 

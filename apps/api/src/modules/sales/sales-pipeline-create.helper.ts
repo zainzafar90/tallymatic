@@ -14,12 +14,16 @@ import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } fr
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 export async function createSalesPipelineDocTx(
   tx: TallymaticTx,
   input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string }
 ) {
   const { organizationId, actorId, ...payload } = input;
+
+  await assertDateNotLockedTx(tx, organizationId, actorId, payload.docDate);
+
   const [defaults, [customer], unitRows] = await Promise.all([
     resolveTenantDefaultsTx(tx, organizationId),
     tx.select().from(customers).where(and(eq(customers.id, payload.customerId), eq(customers.organizationId, organizationId))).limit(1),

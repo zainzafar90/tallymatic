@@ -1,12 +1,15 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { logWarrantyClaimSchema, settleSupplierRmaSchema } from '@tallymatic/shared';
-import type { ApiEnv } from '../../infra/tenant-context.js';
+import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
 export function createClaimsRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('claims', 'create'));
+  router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('claims', 'approve'));
 
   router.openapi(
     createRoute({

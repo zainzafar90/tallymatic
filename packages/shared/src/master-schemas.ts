@@ -32,6 +32,7 @@ export const createCustomerSchema = z.object({
   stn: z.string().trim().max(40).optional(),
   cnic: z.string().trim().max(40).optional(),
   isTaxFiler: z.boolean().default(true),
+  portalEnabled: z.boolean().optional(),
   linkedSupplierId: z.string().uuid().nullable().optional(),
 });
 

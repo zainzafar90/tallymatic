@@ -21,15 +21,20 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import type { ActorRole } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 export async function getKhataOverview(
   db: TallymaticDb,
   organizationId: string,
-  todayIso: string
+  todayIso: string,
+  actor?: { actorId?: string; actorRole: ActorRole }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
+    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
+    const hideTokens = actor?.actorRole === 'viewer';
     const orgRows = await tx.select().from(organizations).where(eq(organizations.id, organizationId));
     const unitRows = await tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank));
     const customerRows = await tx.select().from(customers).orderBy(asc(customers.accountNumber));
@@ -109,8 +114,8 @@ export async function getKhataOverview(
         openReceivable: minorToNumber(openReceivableMinor),
         interUnitDue: minorToNumber(clearingIn - clearingOut),
         revenue: minorToNumber(revenueMinor),
-        cogs: minorToNumber(cogsMinor),
-        grossProfit: minorToNumber(revenueMinor - cogsMinor),
+        cogs: hideCost ? 0 : minorToNumber(cogsMinor),
+        grossProfit: hideCost ? 0 : minorToNumber(revenueMinor - cogsMinor),
       };
     });
 
@@ -163,7 +168,7 @@ export async function getKhataOverview(
         name: product.name,
         businessUnitId: product.defaultBusinessUnitId ?? '',
         salePrice: minorToNumber(product.salePriceMinor),
-        purchaseCost: minorToNumber(product.purchaseCostMinor),
+        purchaseCost: hideCost ? 0 : minorToNumber(product.purchaseCostMinor),
         stockOnHand: prodLots.reduce((sum, lot) => sum + lot.qtyRemaining, 0),
         warrantyCapPolicy: product.warrantyCapPolicy,
         defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays,
@@ -191,7 +196,7 @@ export async function getKhataOverview(
       today: todayIso,
       summary: { youWillGet, cashCollected, activeClaims, atRiskLots },
       businessUnits: unitSummaries,
-      customers: mappedCustomers,
+      customers: hideTokens ? mappedCustomers.map((c) => ({ ...c, liveKhataToken: '' })) : mappedCustomers,
       products: mappedProducts,
     };
   });

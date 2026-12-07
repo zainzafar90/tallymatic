@@ -1,7 +1,8 @@
+import { eq } from 'drizzle-orm';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { customers, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { isoDateSchema } from '@tallymatic/shared';
-import { ForbiddenError } from '../../infra/errors.js';
+import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { assertActorRole, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
 import { getSupplierBillDetail, getSupplierPaymentDetail } from '../purchases/purchase-detail-and-statement.query.js';
 import { getSupplierStatement } from '../purchases/supplier-statement.query.js';
@@ -20,6 +21,7 @@ import {
 } from './voucher-pdf.renderer.js';
 
 const idParam = z.object({ id: z.string().uuid() });
+const tokenParam = z.object({ token: z.string().min(8).max(128) });
 const invTemplateQuery = z.object({
   template: z.enum(['a4', 'a4_en', 'mini', 'mini80mm', 'urdu', 'delivery_note', 'journal_fifo']).default('a4'),
   download: z.enum(['0', '1', 'true', 'false']).optional(),
@@ -71,8 +73,33 @@ async function assertCostAccess(db: TallymaticDb, orgId: string, actorId: string
   }
 }
 
-export function createPdfRoutes(db: TallymaticDb) {
+export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  if (adminDb) {
+    router.openapi(
+      createRoute({ method: 'get', path: '/api/public/khata/{token}/statement.pdf', tags: ['Public Portal'], request: { params: tokenParam, query: stmtQuery }, responses: { 200: { description: 'Backend vector PDF statement for public Khata customer' } } }),
+      async (c) => {
+        const { token } = c.req.valid('param');
+        const { fromDate, toDate, download } = c.req.valid('query');
+        const [match] = await adminDb
+          .select({ organizationId: customers.organizationId, customerId: customers.id, portalEnabled: customers.portalEnabled, status: customers.status })
+          .from(customers).where(eq(customers.liveKhataToken, token)).limit(1);
+
+        if (!match || !match.portalEnabled || match.status !== 'active') {
+          throw new NotFoundError('Khata statement link not found');
+        }
+
+        const stmt = await getCustomerStatement(db, match.organizationId, match.customerId, { fromDate, toDate });
+        const bytes = await renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer });
+
+        return new Response(new Uint8Array(bytes), {
+          status: 200,
+          headers: { ...buildPdfHeaders(`${stmt.customer.accountNumber}-statement`, isDownload(download)), 'Cache-Control': 'no-store' },
+        });
+      }
+    );
+  }
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/sales/invoices/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: invTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Sales Invoice / Credit Note' } } }),

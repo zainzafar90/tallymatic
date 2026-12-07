@@ -20,6 +20,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { createCombinedInvoice } from '../sales/combined-invoice.service.js';
 import { recordTranchePayment } from '../tranches/tranche-payment.service.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from './bootstrap-tenant.js';
+import { seedDemoShopSubscription } from './seed-demo-subscription.helper.js';
 
 export const DEMO_ORG_SLUG = 'al-noor-electronics-hallroad';
 
@@ -38,25 +39,20 @@ export async function ensureDemoShopSeeded(
   if (existing[0]) {
     const ownerUserId = await ensureOrgOwnerUser(adminDb, existing[0].id, ownerEmail);
 
+    await seedDemoShopSubscription(adminDb, existing[0].id);
+
     return { orgId: existing[0].id, ownerUserId };
   }
 
   const today = todayIsoDate();
   const tenant = await bootstrapTenantOrg(adminDb, {
-    name: 'Al-Noor Electronics & Parts (Hall Road)',
-    slug,
-    businessUnitLabel: 'Division',
+    name: 'Al-Noor Electronics & Parts (Hall Road)', slug, businessUnitLabel: 'Division',
   });
 
-  await adminDb
-    .update(organizations)
-    .set({
-      legalName: 'Al-Noor Electronics & Mobile Parts',
-      ntn: '4123456-7',
-      phone: '+92-300-4112233',
-      address: 'Shop 14, Hall Road Electronics Market, Lahore',
-    })
-    .where(eq(organizations.id, tenant.org.id));
+  await adminDb.update(organizations).set({
+    legalName: 'Al-Noor Electronics & Mobile Parts', ntn: '4123456-7',
+    phone: '+92-300-4112233', address: 'Shop 14, Hall Road Electronics Market, Lahore',
+  }).where(eq(organizations.id, tenant.org.id));
 
   const seeded = await withTenantTx(appDb, tenant.org.id, async (tx) => {
     await postJournalInTx(tx, {
@@ -90,15 +86,15 @@ export async function ensureDemoShopSeeded(
       .values([
         {
           organizationId: tenant.org.id, accountNumber: 'CUS-1001', businessName: 'Bismillah Mobile Zone',
-          phone: '+92-300-4112233', liveKhataToken: randomBytes(16).toString('hex'),
+          phone: '+92-300-4112233', portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
         },
         {
           organizationId: tenant.org.id, accountNumber: 'CUS-1002', businessName: 'Al-Madina Repair Lab',
-          phone: '+92-321-8899001', liveKhataToken: randomBytes(16).toString('hex'),
+          phone: '+92-321-8899001', portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
         },
         {
           organizationId: tenant.org.id, accountNumber: 'CUS-1003', businessName: 'Cash Counter Walk-In',
-          phone: '+92-333-0000000', liveKhataToken: randomBytes(16).toString('hex'),
+          phone: '+92-333-0000000', portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
         },
       ])
       .returning();
@@ -214,6 +210,8 @@ export async function ensureDemoShopSeeded(
   });
 
   const ownerUserId = await ensureOrgOwnerUser(adminDb, tenant.org.id, ownerEmail);
+
+  await seedDemoShopSubscription(adminDb, tenant.org.id);
 
   return { orgId: tenant.org.id, ownerUserId };
 }

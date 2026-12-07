@@ -94,11 +94,20 @@ export const queueOutboundMessageSchema = z.object({
 });
 
 export const octalImportSchema = z.object({
-  entityType: z.enum(['customers', 'suppliers', 'products_opening_stock', 'opening_balances']),
+  entityType: z.enum([
+    'customers',
+    'suppliers',
+    'products_opening_stock',
+    'opening_balances',
+    'coa',
+    'price_lists',
+    'customer_opening_balances',
+    'supplier_opening_balances',
+  ]),
   sourceFormat: z.enum(['octal_csv', 'json']).default('octal_csv'),
   dryRun: z.boolean().default(false),
   entryDate: isoDateSchema.optional(),
-  csvText: z.string().min(3).max(500_000),
+  csvText: z.string().min(3).max(5_000_000),
 });
 
 export const portalPaymentNotifySchema = z.object({
@@ -111,6 +120,7 @@ export const portalPaymentNotifySchema = z.object({
 
 export const shopifyOrderWebhookSchema = z.object({
   orderNumber: z.string().min(1).max(64),
+  customerExternalId: z.string().min(1).max(120).optional(),
   customerName: z.string().min(1).max(160),
   customerEmail: z.string().email().optional(),
   orderDate: isoDateSchema,

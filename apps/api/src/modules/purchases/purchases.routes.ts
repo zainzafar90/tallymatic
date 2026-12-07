@@ -26,7 +26,10 @@ export function createPurchasesRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Suppliers, POs, Supplier Bills, and Supplier Payments' } },
     }),
     async (c) => {
-      const data = await getPurchasesOverview(db, c.get('organizationId'));
+      const data = await getPurchasesOverview(db, c.get('organizationId'), {
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+      });
 
       return c.json(data);
     }

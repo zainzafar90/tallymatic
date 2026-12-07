@@ -25,12 +25,17 @@ export async function getPublicKhataByToken(
   token: string
 ) {
   const [match] = await adminDb
-    .select({ organizationId: customers.organizationId, customerId: customers.id })
+    .select({
+      organizationId: customers.organizationId,
+      customerId: customers.id,
+      portalEnabled: customers.portalEnabled,
+      status: customers.status,
+    })
     .from(customers)
     .where(eq(customers.liveKhataToken, token))
     .limit(1);
 
-  if (!match) {
+  if (!match || !match.portalEnabled || match.status !== 'active') {
     return null;
   }
 
@@ -38,7 +43,7 @@ export async function getPublicKhataByToken(
     const [org] = await tx.select().from(organizations).where(eq(organizations.id, match.organizationId));
     const [customer] = await tx.select().from(customers).where(eq(customers.id, match.customerId));
 
-    if (!org || !customer) {
+    if (!org || !customer || !customer.portalEnabled || customer.status !== 'active') {
       return null;
     }
 
@@ -115,10 +120,30 @@ export async function getPublicKhataByToken(
       return null;
     }
 
+    /* Strip token, internal supplier warranty, RMA status, priorityRank, and internal notes from public view */
+    const sanitizedParty = {
+      ...party,
+      liveKhataToken: '',
+      invoices: party.invoices.map((inv) => ({
+        ...inv,
+        lines: inv.lines.map((line) => ({
+          ...line,
+          lotSupplierWarrantyUntil: null,
+        })),
+        unitSlices: inv.unitSlices.map((sl) => ({ ...sl, priorityRank: 0 })),
+      })),
+      claims: party.claims.map((cl) => ({
+        ...cl,
+        reason: 'Warranty claim',
+        supplierRmaStatus: 'customer_logged',
+        interUnitClearings: [],
+      })),
+    };
+
     return {
       shopName: org.name,
       currency: org.baseCurrency,
-      party,
+      party: sanitizedParty,
     };
   });
 }

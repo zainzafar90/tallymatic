@@ -13,11 +13,17 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
-export async function getPurchasesOverview(db: TallymaticDb, organizationId: string) {
+export async function getPurchasesOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorId?: string; actorRole: ActorRole }
+) {
   return withTenantTx(db, organizationId, async (tx) => {
+    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
     const [supRows, poRows, poLineRows, billRows, sliceRows, payRows, prodRows, unitRows, acctRows, payableBySup] =
       await Promise.all([
         tx.select().from(suppliers).orderBy(asc(suppliers.businessName)),
@@ -105,8 +111,8 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
           qtyOrdered: Number(l.qtyOrderedBase),
           qtyReceived: Number(l.qtyReceivedBase),
           qtyBilled: Number(l.qtyBilledBase),
-          unitCost: minorToNumber(l.unitCostMinor),
-          unitCostMinor: l.unitCostMinor.toString(),
+          unitCost: hideCost ? 0 : minorToNumber(l.unitCostMinor),
+          unitCostMinor: hideCost ? '0' : l.unitCostMinor.toString(),
         })),
       })),
       bills: billRows.map((bill) => ({
@@ -157,8 +163,8 @@ export async function getPurchasesOverview(db: TallymaticDb, organizationId: str
         code: p.code,
         name: p.name,
         defaultBusinessUnitId: p.defaultBusinessUnitId,
-        purchaseCost: minorToNumber(p.purchaseCostMinor),
-        purchaseCostMinor: p.purchaseCostMinor.toString(),
+        purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor),
+        purchaseCostMinor: hideCost ? '0' : p.purchaseCostMinor.toString(),
         defaultShelfLifeDays: p.defaultShelfLifeDays,
         defaultSupplierWarrantyDays: p.defaultSupplierWarrantyDays,
       })),

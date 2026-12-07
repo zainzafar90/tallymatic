@@ -1,21 +1,20 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { JournalLineInput } from '@tallymatic/accounting-core';
 import { accounts, type TallymaticTx } from '@tallymatic/db';
-import { toMinor } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { sanitizeMoneyCsv } from './csv-parser.helper.js';
 import type { ImportRowError } from './octal-opening-importer.helper.js';
 
-function parseNonNegMinor(raw: string | number | undefined): bigint | null {
-  try {
-    const val = toMinor(raw === undefined || raw === '' ? 0 : raw);
-
-    return val >= 0n ? val : null;
-  } catch {
-    return null;
-  }
-}
+const BLOCKED_RAW_TB_CONTROLS = new Set<string>([
+  NOMINAL_CODES.DEBTORS,
+  NOMINAL_CODES.TRADE_CREDITORS,
+  NOMINAL_CODES.CUSTOMER_ADVANCE,
+  NOMINAL_CODES.STOCK,
+  NOMINAL_CODES.QUARANTINE_STOCK,
+]);
 
 export async function importOpeningBalancesTx(
   tx: TallymaticTx,
@@ -28,7 +27,7 @@ export async function importOpeningBalancesTx(
     parsed: Array<Record<string, string>>;
   }
 ): Promise<{ importedRows: number; skippedRows: number; errors: ImportRowError[] }> {
-  const codes = [...new Set(params.parsed.map((r) => r.accountcode || r.code || '').filter(Boolean))];
+  const codes = [...new Set(params.parsed.map((r) => r.accountcode || r.nominalcode || r.code || '').filter(Boolean))];
   const acctRows =
     codes.length > 0
       ? await tx.select().from(accounts).where(and(eq(accounts.organizationId, params.organizationId), inArray(accounts.code, codes)))
@@ -43,16 +42,33 @@ export async function importOpeningBalancesTx(
 
   for (let i = 0; i < params.parsed.length; i++) {
     const r = params.parsed[i] ?? {};
-    const code = r.accountcode || r.code || '';
 
-    if (!activeByCode.has(code)) {
+    if (r.__overflowcols) {
+      errors.push({ row: i + 2, reason: 'Row has extra unquoted comma columns; quote amounts containing commas' });
+      skippedRows += 1;
+      continue;
+    }
+
+    const code = r.accountcode || r.nominalcode || r.code || '';
+    const acct = activeByCode.get(code);
+
+    if (BLOCKED_RAW_TB_CONTROLS.has(code) || acct?.isControlAccount) {
+      errors.push({
+        row: i + 2,
+        reason: `Control account ${code} cannot be imported as raw TB; use customer_opening_balances, supplier_opening_balances, or products_opening_stock`,
+      });
+      skippedRows += 1;
+      continue;
+    }
+
+    if (!acct) {
       errors.push({ row: i + 2, reason: `Unknown or inactive account ${code}` });
       skippedRows += 1;
       continue;
     }
 
-    const dr = parseNonNegMinor(r.debit);
-    const cr = parseNonNegMinor(r.credit);
+    const dr = sanitizeMoneyCsv(r.debit ?? r.closingdebit ?? r.openingdebit);
+    const cr = sanitizeMoneyCsv(r.credit ?? r.closingcredit ?? r.openingcredit);
 
     if (dr === null || cr === null) {
       errors.push({ row: i + 2, reason: 'Debit and credit amounts must be non-negative numbers' });
@@ -68,7 +84,12 @@ export async function importOpeningBalancesTx(
 
     totalDr += dr;
     totalCr += cr;
-    glLines.push({ accountCode: code, description: r.memo || 'Imported Opening Balance', debitBaseMinor: dr, creditBaseMinor: cr });
+    glLines.push({
+      accountCode: code,
+      description: r.memo || r.description || r.name || 'Imported Opening Balance',
+      debitBaseMinor: dr,
+      creditBaseMinor: cr,
+    });
     importedRows += 1;
   }
 
@@ -98,7 +119,7 @@ export async function importOpeningBalancesTx(
       voucherType: 'JN',
       voucherNo,
       entryDate: params.entryDate,
-      memo: `Octal Opening Balance Import (${glLines.length} accounts)`,
+      memo: `Opening Balance Import (${glLines.length} accounts)`,
       lines: glLines,
     });
   }

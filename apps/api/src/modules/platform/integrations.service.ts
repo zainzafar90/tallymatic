@@ -125,12 +125,17 @@ export async function submitPublicPortalPaymentProof(
   params: { token: string; invoiceId?: string; provider: string; referenceNo: string; amountMajor: string | number; notes?: string }
 ) {
   const [match] = await adminDb
-    .select({ organizationId: customers.organizationId, customerId: customers.id, status: customers.status })
+    .select({
+      organizationId: customers.organizationId,
+      customerId: customers.id,
+      status: customers.status,
+      portalEnabled: customers.portalEnabled,
+    })
     .from(customers)
     .where(eq(customers.liveKhataToken, params.token))
     .limit(1);
 
-  if (!match || match.status !== 'active') {
+  if (!match || !match.portalEnabled || match.status !== 'active') {
     throw new NotFoundError('Invalid or inactive Khata portal link');
   }
 

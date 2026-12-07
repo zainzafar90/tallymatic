@@ -35,6 +35,36 @@ services:
     networks:
       - internal
 
+  # One-shot schema + RLS / least-privilege role bootstrapper (safe on both cold start and redeploys)
+  db-migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: builder
+    container_name: tallymatic-db-migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tallymatic_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
+      POSTGRES_AUTH_PASSWORD: ${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}
+    command:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        apk add --no-cache postgresql17-client >/dev/null
+        psql "$${DATABASE_ADMIN_URL}" -v ON_ERROR_STOP=1 -f packages/db/src/sql/pre-push.sql
+        pnpm --filter @tallymatic/db drizzle-kit push --force
+        psql "$${DATABASE_ADMIN_URL}" -v ON_ERROR_STOP=1 \
+          -v "app_password=$${POSTGRES_APP_PASSWORD}" \
+          -v "auth_password=$${POSTGRES_AUTH_PASSWORD}" \
+          -f packages/db/src/sql/rls-and-invariants.sql
+    networks:
+      - internal
+
   api:
     build:
       context: .
@@ -44,27 +74,29 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: production
       PORT: 4001
-      # App connects as non-superuser `tallymatic_app` so PostgreSQL RLS is strictly enforced
+      # Separate credentials for least-privilege tallymatic_app (FORCE RLS) and isolated tallymatic_auth
       DATABASE_URL: postgresql://tallymatic_app:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
+      DATABASE_AUTH_URL: postgresql://tallymatic_auth:${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
       DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tallymatic_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:?set WEBHOOK_ENCRYPTION_KEY}
+      BILLING_ADMIN_SECRET: ${BILLING_ADMIN_SECRET:?set BILLING_ADMIN_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
       ALLOW_DEV_SESSION_FALLBACK: "false"
       SEED_DEMO_SHOP: "false"
-      R2_ENDPOINT: ${R2_ENDPOINT:-}
-      R2_BUCKET: ${R2_BUCKET:-tallymatic-backups}
-      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
-      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
     ports:
       - "127.0.0.1:4001:4001"
     networks:
       - internal
 
-  # Automated encrypted PostgreSQL -> Cloudflare R2 backup sidecar (runs every 6 hours + daily retention)
+  # Automated encrypted PostgreSQL -> Cloudflare R2 backup sidecar (runs every 6 hours + verified restore)
   r2-backup:
     image: postgres:17-alpine
     container_name: tallymatic-r2-backup
@@ -72,12 +104,16 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     environment:
       PGHOST: postgres
       PGPORT: 5432
       PGUSER: ${POSTGRES_ADMIN_USER:-tallymatic_admin}
       PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
       PGDATABASE: ${POSTGRES_DB:-tallymatic}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
+      POSTGRES_AUTH_PASSWORD: ${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}
       BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?set BACKUP_ENCRYPTION_PASSPHRASE}
       R2_ENDPOINT: ${R2_ENDPOINT:?set R2_ENDPOINT}
       R2_BUCKET: ${R2_BUCKET:-tallymatic-backups}
@@ -86,11 +122,12 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
     volumes:
       - ./ops:/ops:ro
+      - ./packages/db/src/sql:/sql:ro
     entrypoint:
       - /bin/sh
       - -c
       - |
-        apk add --no-cache aws-cli openssl >/dev/null
+        apk add --no-cache bash aws-cli openssl >/dev/null
         echo "0 */6 * * * /ops/backup-to-r2.sh >> /var/log/r2-backup.log 2>&1" | crontab -
         /ops/backup-to-r2.sh
         crond -f -l 8

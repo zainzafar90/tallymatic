@@ -3,8 +3,9 @@ import { apiReference } from '@scalar/hono-api-reference';
 import { sql } from 'drizzle-orm';
 import { cors } from 'hono/cors';
 import type { TallymaticDb } from '@tallymatic/db';
+import { loadApiConfig } from './config/env.js';
 import { createAuth, type TallymaticAuth } from './infra/auth.js';
-import { handleApiError } from './infra/errors.js';
+import { ForbiddenError, handleApiError } from './infra/errors.js';
 import {
   tenantContextMiddleware,
   type ApiEnv,
@@ -44,17 +45,21 @@ import { createWorkforceRoutes } from './modules/workforce/workforce.routes.js';
 export interface CreateAppOptions {
   db: TallymaticDb;
   adminDb: TallymaticDb;
+  nodeEnv?: 'development' | 'test' | 'production';
   corsOrigins?: string[];
   auth?: TallymaticAuth | null;
-  authConfig?: { databaseUrl: string; secret: string; baseUrl: string };
+  authConfig?: { databaseUrl: string; secret: string; baseUrl: string; trustedOrigins?: string[]; isProduction?: boolean };
   resolveSession?: SessionResolver;
   devFallbackSession?: AuthenticatedContext;
 }
 
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
 export function createApp(options: CreateAppOptions) {
   const app = new OpenAPIHono<ApiEnv>();
-  const auth = options.auth ?? (options.authConfig ? createAuth(options.authConfig) : null);
+  const isProd = (options.nodeEnv ?? loadApiConfig().nodeEnv) === 'production';
   const allowedOrigins = options.corsOrigins ?? ['http://127.0.0.1:4000', 'http://localhost:4000'];
+  const auth = options.auth ?? (options.authConfig ? createAuth({ ...options.authConfig, trustedOrigins: options.authConfig.trustedOrigins ?? allowedOrigins, isProduction: options.authConfig.isProduction ?? isProd }) : null);
 
   app.onError(handleApiError);
 
@@ -63,10 +68,48 @@ export function createApp(options: CreateAppOptions) {
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : null),
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Billing-Admin-Token'],
       credentials: true,
     })
   );
+
+  /* CSRF origin guard for browser state-changing API calls */
+  app.use('/api/*', async (c, next) => {
+    const path = c.req.path;
+
+    if (STATE_CHANGING_METHODS.has(c.req.method) && !path.startsWith('/api/public/webhooks/') && !path.startsWith('/api/auth/')) {
+      const origin = c.req.header('Origin');
+      const secFetchSite = c.req.header('Sec-Fetch-Site');
+      const hasCookie = Boolean(c.req.header('Cookie'));
+
+      if (origin && !allowedOrigins.includes(origin)) {
+        throw new ForbiddenError('Cross-origin state-changing request rejected by CSRF guard');
+      }
+
+      if (!origin && secFetchSite === 'cross-site') {
+        throw new ForbiddenError('Cross-site state-changing request rejected by CSRF guard');
+      }
+
+      if (hasCookie && !origin) {
+        const referer = c.req.header('Referer') ?? '';
+        let refererOrigin = '';
+
+        if (referer) {
+          try {
+            refererOrigin = new URL(referer).origin;
+          } catch {
+            /* Invalid Referer URL fails closed via empty refererOrigin */
+          }
+        }
+
+        if (secFetchSite !== 'same-origin' || !allowedOrigins.includes(refererOrigin)) {
+          throw new ForbiddenError('Cookie-authenticated mutation requires trusted Origin or same-origin Referer');
+        }
+      }
+    }
+
+    await next();
+  });
 
   app.use(
     '/api/*',
@@ -121,7 +164,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createSalesRoutes(options.db));
   app.route('/', createSalesActivityRoutes(options.db));
   app.route('/', createVoidRefundRoutes(options.db));
-  app.route('/', createPdfRoutes(options.db));
+  app.route('/', createPdfRoutes(options.db, options.adminDb));
   app.route('/', createTranchesRoutes(options.db));
   app.route('/', createClaimsRoutes(options.db));
   app.route('/', createInventoryRoutes(options.db));
@@ -142,11 +185,13 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createPlatformRoutes(options.db, options.adminDb));
   app.route('/', createSmartSettingsRoutes(options.db, options.adminDb));
 
-  app.doc('/api/openapi.json', {
-    openapi: '3.1.0',
-    info: { title: 'Tallymatic ERP & Multi-Division Khata API', version: '0.1.0' },
-  });
-  app.get('/docs', apiReference({ url: '/api/openapi.json', theme: 'kepler' }));
+  if (!isProd) {
+    app.doc('/api/openapi.json', {
+      openapi: '3.1.0',
+      info: { title: 'Tallymatic ERP & Multi-Division Khata API', version: '0.1.0' },
+    });
+    app.get('/docs', apiReference({ url: '/api/openapi.json', theme: 'kepler' }));
+  }
 
   return app;
 }

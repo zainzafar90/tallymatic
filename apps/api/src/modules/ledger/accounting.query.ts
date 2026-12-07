@@ -11,6 +11,8 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type AccountCategory, type AccountingBasis } from '@tallymatic/shared';
+import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
 
@@ -54,9 +56,11 @@ export async function getAccountingStatements(
   organizationId: string,
   basis: AccountingBasis = 'accrual',
   businessUnitId?: string,
-  dateRange?: { fromDate?: string; toDate?: string }
+  dateRange?: { fromDate?: string; toDate?: string },
+  actor?: { actorId?: string; actorRole: ActorRole }
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
+    const hideCost = actor ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : false;
     const acctRows = await tx.select().from(accounts);
     const entryRows = await tx.select().from(journalEntries).orderBy(desc(journalEntries.createdAt));
     const lineRows = await tx.select().from(journalLines);
@@ -65,7 +69,8 @@ export async function getAccountingStatements(
       .select()
       .from(interUnitClearingEntries)
       .orderBy(desc(interUnitClearingEntries.createdAt));
-    const auditRows = await tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(40);
+    const canViewAudit = !actor || actor.actorRole === 'owner' || actor.actorRole === 'manager';
+    const auditRows = canViewAudit ? await tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(40) : [];
     const cashSettlements =
       basis === 'cash' ? await buildCashSettlementLinksTx(tx, dateRange) : undefined;
 
@@ -117,16 +122,18 @@ export async function getAccountingStatements(
       },
       profitAndLoss: {
         revenue: minorToNumber(pnl.revenueMinor),
-        costOfSales: minorToNumber(pnl.costOfSalesMinor),
-        grossProfit: minorToNumber(pnl.grossProfitMinor),
-        operatingExpenses: minorToNumber(pnl.operatingExpensesMinor),
-        netProfit: minorToNumber(pnl.netProfitMinor),
-        lines: pnl.lines.map((line) => ({
-          accountCode: line.accountCode,
-          accountName: line.accountName,
-          category: line.category,
-          amount: minorToNumber(line.amountMinor),
-        })),
+        costOfSales: hideCost ? 0 : minorToNumber(pnl.costOfSalesMinor),
+        grossProfit: hideCost ? 0 : minorToNumber(pnl.grossProfitMinor),
+        operatingExpenses: hideCost ? 0 : minorToNumber(pnl.operatingExpensesMinor),
+        netProfit: hideCost ? 0 : minorToNumber(pnl.netProfitMinor),
+        lines: hideCost
+          ? []
+          : pnl.lines.map((line) => ({
+              accountCode: line.accountCode,
+              accountName: line.accountName,
+              category: line.category,
+              amount: minorToNumber(line.amountMinor),
+            })),
       },
       nominalActivityCount: nominalRows.length,
       nominalRows: nominalRows.slice(0, 60),

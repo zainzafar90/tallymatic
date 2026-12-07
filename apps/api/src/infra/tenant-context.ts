@@ -1,15 +1,26 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
-import {
-  branches,
-  orgMemberPolicies,
-  roles,
-  warehouses,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
+import { orgMemberPolicies, rolePermissions, roles, type TallymaticDb } from '@tallymatic/db';
 import type { TallymaticAuth } from './auth.js';
-import { DomainError, ForbiddenError, UnauthorizedError } from './errors.js';
+import { loadApiConfig } from '../config/env.js';
+import { ForbiddenError, UnauthorizedError } from './errors.js';
+
+import { mapRoleCapabilities } from './tenant-rbac.helper.js';
+
+export {
+  assertActorRole,
+  mapRoleCapabilities,
+  requireOrgAdmin,
+  requirePermission,
+  requireRoles,
+} from './tenant-rbac.helper.js';
+
+export {
+  currentFiscalYear,
+  resolveTenantDefaultsTx,
+  todayIsoDate,
+  type TenantDefaults,
+} from './tenant-defaults.helper.js';
 
 export type ActorRole = 'owner' | 'manager' | 'clerk' | 'viewer';
 
@@ -19,6 +30,8 @@ export interface AuthenticatedContext {
   actorRole: ActorRole;
   canOverrideWarranty: boolean;
   isOrgAdmin?: boolean;
+  hideCostAndMargin?: boolean;
+  permissions?: Record<string, string[]>;
 }
 
 export interface ApiEnv {
@@ -42,59 +55,9 @@ const PUBLIC_API_PREFIXES = [
   '/api/onboarding/',
   '/api/openapi.json',
 ];
-const MANAGER_ROLE_NAMES = new Set(['manager', 'branch manager', 'accountant', 'admin', 'owner', 'organization owner']);
-const CLERK_ROLE_NAMES = new Set(['clerk', 'cashier', 'pos cashier', 'salesperson', 'data entry', 'staff']);
 
 function isPublicApiPath(path: string): boolean {
   return PUBLIC_API_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix));
-}
-
-export function mapRoleCapabilities(roleName: string | undefined): {
-  actorRole: ActorRole;
-  canOverrideWarranty: boolean;
-} {
-  const normalized = (roleName ?? '').trim().toLowerCase();
-
-  /* Unknown roles fail closed to viewer */
-  if (MANAGER_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'manager', canOverrideWarranty: true };
-  }
-
-  if (CLERK_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'clerk', canOverrideWarranty: false };
-  }
-
-  return { actorRole: 'viewer', canOverrideWarranty: false };
-}
-
-export function assertActorRole(role: ActorRole, ...allowed: ActorRole[]): void {
-  if (!allowed.includes(role)) {
-    throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
-  }
-}
-
-export function requireRoles(...allowed: ActorRole[]): MiddlewareHandler<ApiEnv> {
-  const allowedSet = new Set(allowed);
-
-  return async (c, next) => {
-    const role = c.get('actorRole');
-
-    if (!allowedSet.has(role)) {
-      throw new ForbiddenError(`Role "${role}" is not permitted for this operation`);
-    }
-
-    await next();
-  };
-}
-
-export function requireOrgAdmin(): MiddlewareHandler<ApiEnv> {
-  return async (c, next) => {
-    if (!c.get('isOrgAdmin')) {
-      throw new ForbiddenError('Organization admin privileges are required for this operation');
-    }
-
-    await next();
-  };
 }
 
 export function tenantContextMiddleware(options: TenantMiddlewareOptions): MiddlewareHandler<ApiEnv> {
@@ -140,6 +103,33 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
           .from(roles)
           .where(and(eq(roles.id, membership.roleId), eq(roles.organizationId, membership.organizationId)))
           .limit(1);
+        const allowlist = Array.isArray(membership.ipAllowlist) ? membership.ipAllowlist : [];
+
+        if (allowlist.length > 0 && !membership.isOrgAdmin) {
+          const trustHops = loadApiConfig().trustProxyHops;
+          let clientIp = '';
+
+          if (trustHops > 0) {
+            const chain = (c.req.header('x-forwarded-for') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+            clientIp = chain[Math.max(0, chain.length - trustHops)] ?? '';
+          }
+
+          if (!clientIp || !allowlist.includes(clientIp)) {
+            throw new ForbiddenError('Client IP address is not on organization member allowlist');
+          }
+        }
+
+        const permRows = await options.adminDb
+          .select()
+          .from(rolePermissions)
+          .where(and(eq(rolePermissions.organizationId, membership.organizationId), eq(rolePermissions.roleId, membership.roleId)));
+        const permissions: Record<string, string[]> = {};
+
+        for (const pr of permRows) {
+          permissions[pr.resourceKey] = pr.actionsJson;
+        }
+
         const caps = membership.isOrgAdmin
           ? { actorRole: 'owner' as const, canOverrideWarranty: true }
           : mapRoleCapabilities(roleRow?.name);
@@ -150,6 +140,8 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
           actorRole: caps.actorRole,
           canOverrideWarranty: caps.canOverrideWarranty,
           isOrgAdmin: membership.isOrgAdmin,
+          hideCostAndMargin: membership.hideCostAndMargin,
+          permissions,
         };
       }
     }
@@ -168,50 +160,9 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
     c.set('actorRole', resolved.actorRole);
     c.set('canOverrideWarranty', resolved.canOverrideWarranty);
     c.set('isOrgAdmin', resolved.isOrgAdmin ?? resolved.actorRole === 'owner');
+    c.set('hideCostAndMargin', resolved.hideCostAndMargin ?? false);
+    c.set('permissions', resolved.permissions);
 
     await next();
   };
-}
-
-export interface TenantDefaults {
-  branchId: string;
-  mainWarehouseId: string;
-  quarantineWarehouseId: string;
-}
-
-export async function resolveTenantDefaultsTx(
-  tx: TallymaticTx,
-  organizationId: string
-): Promise<TenantDefaults> {
-  const branchRows = await tx.select().from(branches).where(eq(branches.organizationId, organizationId));
-  const whRows = await tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId));
-
-  const branch = branchRows.find((row) => row.isDefault) ?? branchRows[0];
-  const mainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
-  const quarantineWh = whRows.find((row) => row.warehouseType === 'quarantine_claim') ?? mainWh;
-
-  if (!branch || !mainWh || !quarantineWh) {
-    throw new DomainError(`Tenant ${organizationId} is missing default branch or warehouses`, 400, 'TENANT_INCOMPLETE');
-  }
-
-  return {
-    branchId: branch.id,
-    mainWarehouseId: mainWh.id,
-    quarantineWarehouseId: quarantineWh.id,
-  };
-}
-
-export function todayIsoDate(timeZone = 'Asia/Karachi'): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-}
-
-export function currentFiscalYear(dateIso = todayIsoDate()): string {
-  const year = Number(dateIso.slice(0, 4));
-  const month = Number(dateIso.slice(5, 7));
-
-  /* Pakistan fiscal year runs July 1 to June 30 */
-  const startYear = month >= 7 ? year : year - 1;
-  const endShort = String((startYear + 1) % 100).padStart(2, '0');
-
-  return `FY${startYear}-${endShort}`;
 }

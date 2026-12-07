@@ -24,7 +24,7 @@ export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
   { code: '120302', name: 'Additional Sales Tax (ADT)', category: 'liability', sectionCode: '1203', sectionName: 'Tax Control', isSystemAccount: true },
   { code: '120303', name: 'Federal Excise Duty (FED)', category: 'liability', sectionCode: '1203', sectionName: 'Tax Control', isSystemAccount: true },
   { code: '120401', name: 'WHT Deductions', category: 'liability', sectionCode: '1204', sectionName: 'Withholding Taxes', isSystemAccount: true },
-  { code: '120501', name: 'Customer Advances', category: 'liability', sectionCode: '1205', sectionName: 'Customer Deposits' },
+  { code: '120501', name: 'Customer Advances', category: 'liability', sectionCode: '1205', sectionName: 'Customer Deposits', isControlAccount: true, isSystemAccount: true },
   { code: '120990', name: 'Inter-Division Clearing Payable', category: 'liability', sectionCode: '1209', sectionName: 'Division Clearing', isSystemAccount: true },
 
   { code: '210101', name: 'Equipment & Fixtures', category: 'asset', sectionCode: '2101', sectionName: 'Fixed Assets' },

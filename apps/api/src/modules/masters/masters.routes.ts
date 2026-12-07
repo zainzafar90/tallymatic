@@ -32,11 +32,10 @@ export function createMastersRoutes(db: TallymaticDb) {
       tags: ['Masters'],
       responses: { 200: { description: 'Customers, suppliers, products, business units, banks, and UOMs' } },
     }),
-    async (c) => {
-      const data = await getMastersOverview(db, c.get('organizationId'));
-
-      return c.json(data);
-    }
+    async (c) =>
+      c.json(
+        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole') })
+      )
   );
 
   router.openapi(

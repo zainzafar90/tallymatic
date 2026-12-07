@@ -29,9 +29,24 @@ export function queueMessageApi(payload: Record<string, unknown>) {
   return requestJson('/api/platform/messages', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export function runOctalImportApi(payload: Record<string, unknown>) {
-  return requestJson<{ ok: boolean; import: { totalRows: number; importedRows: number; skippedRows: number; dryRun: boolean; errors: Array<{ row: number; reason: string }> } }>(
+export interface ImportBatchResult {
+  totalRows: number;
+  importedRows: number;
+  skippedRows: number;
+  dryRun: boolean;
+  errors: Array<{ row: number; reason: string }>;
+}
+
+export function runOctalImportApi(payload: Record<string, unknown> & { idempotencyKey?: string }) {
+  const { idempotencyKey, ...body } = payload;
+  const headers: Record<string, string> = {};
+
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
+
+  return requestJson<{ ok: boolean; import: ImportBatchResult }>(
     '/api/platform/import',
-    { method: 'POST', body: JSON.stringify(payload) }
+    { method: 'POST', headers, body: JSON.stringify(body) }
   );
 }

@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+.pgdata
+node_modules
+**/node_modules
+dist
+**/dist
+coverage
+*.log
+.DS_Store
+.turbo
+apps/web/dist

@@ -13,6 +13,7 @@ import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tallymatic/
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { settleClearedPdcInTx } from './pdc-settlement.js';
 
@@ -29,6 +30,7 @@ export async function createPdc(
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
+        await assertDateNotLockedTx(tx, organizationId, actorId, payload.chequeDate);
         const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'cheque');
 
         if (amountMinor <= 0n) {

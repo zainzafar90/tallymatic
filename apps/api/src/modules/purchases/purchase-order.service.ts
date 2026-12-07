@@ -19,6 +19,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 export interface CreatePurchaseOrderCommand extends CreatePurchaseOrderInput {
   organizationId: string;
@@ -36,6 +37,7 @@ export async function createPurchaseOrder(db: TallymaticDb, input: CreatePurchas
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
+        await assertDateNotLockedTx(tx, organizationId, actorId, payload.orderDate);
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const [supplier] = await tx
           .select()

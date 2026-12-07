@@ -38,11 +38,14 @@ async function startServer() {
   const app = createApp({
     db: appDb,
     adminDb,
+    nodeEnv: config.nodeEnv,
     corsOrigins: config.corsOrigins,
     authConfig: {
-      databaseUrl: config.databaseUrl,
+      databaseUrl: config.databaseAuthUrl,
       secret: config.betterAuthSecret,
       baseUrl: config.betterAuthUrl,
+      trustedOrigins: config.corsOrigins,
+      isProduction: config.nodeEnv === 'production',
     },
     devFallbackSession,
   });

@@ -23,7 +23,10 @@ export function createDashboardRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const { role, period, months } = c.req.valid('query');
-      const data = await getExecutiveDashboard(db, c.get('organizationId'), role, period, months);
+      const data = await getExecutiveDashboard(db, c.get('organizationId'), role, period, months, {
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+      });
 
       return c.json(data);
     }

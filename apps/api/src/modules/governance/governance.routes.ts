@@ -25,6 +25,7 @@ const userIdParam = z.object({ userId: z.string().uuid() });
 export function createGovernanceRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/governance/overview', requireRoles('owner', 'manager'));
   router.post('/api/governance/roles', requireOrgAdmin());
   router.put('/api/governance/roles/*', requireOrgAdmin());
   router.patch('/api/governance/members/*', requireOrgAdmin());

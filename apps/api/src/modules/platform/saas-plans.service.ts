@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import {
   auditLogs,
@@ -13,9 +14,11 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
-import { NotFoundError } from '../../infra/errors.js';
+import { loadApiConfig } from '../../config/env.js';
+import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import {
   DEFAULT_SAAS_PLANS,
+  SAAS_PLAN_RANK,
   ensureSaasPlansSeededTx,
   resolveOrgEntitlementsTx,
 } from '../reports/report-entitlements.js';
@@ -74,56 +77,62 @@ export async function getPlatformOverview(db: TallymaticDb, organizationId: stri
           }));
 
     return {
-      subscription: entitlements,
-      plans: planCatalog,
+      subscription: entitlements, plans: planCatalog,
       integrations: intRows.map((i) => ({
-        id: i.id,
-        provider: i.provider,
-        displayName: i.displayName,
-        enabled: i.enabled,
-        status: i.status,
-        hasWebhookSecret: Boolean(i.webhookSecretHash),
-        lastSyncedAt: i.lastSyncedAt?.toISOString() ?? null,
+        id: i.id, provider: i.provider, displayName: i.displayName, enabled: i.enabled, status: i.status,
+        hasWebhookSecret: Boolean(i.webhookSecretHash), lastSyncedAt: i.lastSyncedAt?.toISOString() ?? null,
         config: redactIntegrationConfig(i.configJson),
       })),
       outboundMessages: msgRows.map((m) => ({
-        id: m.id,
-        channel: m.channel,
-        recipient: m.recipient,
-        subject: m.subject,
-        status: m.status,
-        createdAt: m.createdAt.toISOString(),
-        sentAt: m.sentAt?.toISOString() ?? null,
+        id: m.id, channel: m.channel, recipient: m.recipient, subject: m.subject, status: m.status,
+        createdAt: m.createdAt.toISOString(), sentAt: m.sentAt?.toISOString() ?? null,
       })),
       importBatches: impRows.map((b) => ({
-        id: b.id,
-        entityType: b.entityType,
-        sourceFormat: b.sourceFormat,
-        status: b.status,
-        totalRows: b.totalRows,
-        importedRows: b.importedRows,
-        skippedRows: b.skippedRows,
-        createdAt: b.createdAt.toISOString(),
+        id: b.id, entityType: b.entityType, sourceFormat: b.sourceFormat, status: b.status,
+        totalRows: b.totalRows, importedRows: b.importedRows, skippedRows: b.skippedRows, createdAt: b.createdAt.toISOString(),
       })),
       portalPayments: portalRows.map((p) => ({
-        id: p.id,
-        customerName: custById.get(p.customerId) ?? 'Customer',
-        provider: p.provider,
-        referenceNo: p.referenceNo,
-        amount: minorToNumber(p.amountMinor),
-        status: p.status,
-        createdAt: p.createdAt.toISOString(),
+        id: p.id, customerName: custById.get(p.customerId) ?? 'Customer', provider: p.provider,
+        referenceNo: p.referenceNo, amount: minorToNumber(p.amountMinor), status: p.status, createdAt: p.createdAt.toISOString(),
       })),
     };
   });
 }
 
+function verifyBillingAdminToken(provided: string | undefined, expected: string | null): boolean {
+  if (!provided || !expected) {
+    return false;
+  }
+
+  return timingSafeEqual(createHash('sha256').update(provided, 'utf8').digest(), createHash('sha256').update(expected, 'utf8').digest());
+}
+
 export async function updateOrganizationPlan(
+  adminDb: TallymaticDb,
   db: TallymaticDb,
-  params: { organizationId: string; planCode: string; billingCycle: 'monthly' | 'annual'; actorId?: string }
+  params: { organizationId: string; planCode: string; billingCycle: 'monthly' | 'annual'; actorId?: string; billingAdminToken?: string }
 ) {
+  const cfg = loadApiConfig();
+  const hasBillingAdmin = verifyBillingAdminToken(params.billingAdminToken, cfg.billingAdminSecret);
+
+  if (params.planCode === 'enterprise_all_unlocked' && !hasBillingAdmin) {
+    throw new ForbiddenError('Enterprise All-Unlocked requires verified billing administration');
+  }
+
+  /* Seed plan catalog via adminDb so tallymatic_app never needs INSERT on plans */
+  await adminDb.transaction(async (adminTx) => {
+    await ensureSaasPlansSeededTx(adminTx);
+  });
+
   return withTenantTx(db, params.organizationId, async (tx) => {
-    await ensureSaasPlansSeededTx(tx);
+    const current = await resolveOrgEntitlementsTx(tx, params.organizationId);
+    const currentRank = SAAS_PLAN_RANK[current.planCode] ?? 1;
+    const targetRank = SAAS_PLAN_RANK[params.planCode] ?? 99;
+
+    if (cfg.nodeEnv === 'production' && targetRank > currentRank && !hasBillingAdmin) {
+      throw new ForbiddenError('Self-service paid plan upgrades require verified billing checkout');
+    }
+
     const [plan] = await tx.select().from(plans).where(eq(plans.code, params.planCode)).limit(1);
 
     if (!plan) {
@@ -158,8 +167,15 @@ export async function updateOrganizationPlan(
 
 export async function toggleOrganizationAddon(
   db: TallymaticDb,
-  params: { organizationId: string; addonKey: string; enabled: boolean; actorId?: string }
+  params: { organizationId: string; addonKey: string; enabled: boolean; actorId?: string; billingAdminToken?: string }
 ) {
+  const cfg = loadApiConfig();
+  const hasBillingAdmin = verifyBillingAdminToken(params.billingAdminToken, cfg.billingAdminSecret);
+
+  if (cfg.nodeEnv === 'production' && params.enabled && !hasBillingAdmin) {
+    throw new ForbiddenError('Enabling paid add-ons in production requires verified billing checkout');
+  }
+
   return withTenantTx(db, params.organizationId, async (tx) => {
     await tx
       .insert(orgAddons)

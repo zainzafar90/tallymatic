@@ -5,7 +5,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4001),
   DATABASE_URL: z.string().min(1).optional(),
   DATABASE_ADMIN_URL: z.string().min(1).optional(),
+  DATABASE_AUTH_URL: z.string().min(1).optional(),
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  WEBHOOK_ENCRYPTION_KEY: z.string().min(32).optional(),
+  BILLING_ADMIN_SECRET: z.string().min(16).optional(),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   BETTER_AUTH_URL: z.string().url().default('http://127.0.0.1:4001'),
   CORS_ORIGINS: z.string().default('http://127.0.0.1:4000,http://localhost:4000'),
   ALLOW_DEV_SESSION_FALLBACK: z.enum(['true', 'false']).default('false'),
@@ -17,7 +21,11 @@ export interface ApiConfig {
   port: number;
   databaseUrl: string;
   databaseAdminUrl: string;
+  databaseAuthUrl: string;
   betterAuthSecret: string;
+  webhookEncryptionKey: string;
+  billingAdminSecret: string | null;
+  trustProxyHops: number;
   betterAuthUrl: string;
   corsOrigins: string[];
   allowDevSessionFallback: boolean;
@@ -39,8 +47,16 @@ export function loadApiConfig(rawEnv: Record<string, string | undefined> = proce
       throw new Error('DATABASE_ADMIN_URL is required in production');
     }
 
+    if (!parsed.DATABASE_AUTH_URL) {
+      throw new Error('DATABASE_AUTH_URL is required in production');
+    }
+
     if (!parsed.BETTER_AUTH_SECRET) {
       throw new Error('BETTER_AUTH_SECRET (>=32 chars) is required in production');
+    }
+
+    if (!parsed.WEBHOOK_ENCRYPTION_KEY) {
+      throw new Error('WEBHOOK_ENCRYPTION_KEY (>=32 chars) is required in production');
     }
 
     if (corsOrigins.length === 0) {
@@ -56,15 +72,22 @@ export function loadApiConfig(rawEnv: Record<string, string | undefined> = proce
     }
   }
 
+  const databaseAdminUrl =
+    parsed.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
+  const betterAuthSecret =
+    parsed.BETTER_AUTH_SECRET ?? 'dev-only-insecure-secret-replace-before-prod-32chars';
+
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
     databaseUrl:
       parsed.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic',
-    databaseAdminUrl:
-      parsed.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic',
-    betterAuthSecret:
-      parsed.BETTER_AUTH_SECRET ?? 'dev-only-insecure-secret-replace-before-prod-32chars',
+    databaseAdminUrl,
+    databaseAuthUrl: parsed.DATABASE_AUTH_URL ?? databaseAdminUrl,
+    betterAuthSecret,
+    webhookEncryptionKey: parsed.WEBHOOK_ENCRYPTION_KEY ?? `dev-webhook-key:${betterAuthSecret}`,
+    billingAdminSecret: parsed.BILLING_ADMIN_SECRET ?? null,
+    trustProxyHops: parsed.TRUST_PROXY_HOPS,
     betterAuthUrl: parsed.BETTER_AUTH_URL,
     corsOrigins: corsOrigins.length > 0 ? corsOrigins : ['http://127.0.0.1:4000'],
     allowDevSessionFallback:

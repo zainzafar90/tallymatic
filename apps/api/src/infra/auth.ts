@@ -25,6 +25,8 @@ export function createAuth(options: {
   databaseUrl: string;
   secret: string;
   baseUrl: string;
+  trustedOrigins?: string[];
+  isProduction?: boolean;
 }): TallymaticAuth {
   const authDb = createDb(options.databaseUrl);
   const instance = betterAuth({
@@ -41,7 +43,9 @@ export function createAuth(options: {
     secret: options.secret,
     baseURL: options.baseUrl,
     basePath: '/api/auth',
+    trustedOrigins: options.trustedOrigins,
     advanced: {
+      useSecureCookies: Boolean(options.isProduction),
       database: {
         generateId: () => randomUUID(),
       },

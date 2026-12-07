@@ -1,8 +1,8 @@
-import { and, eq } from 'drizzle-orm';
-import { orgMemberPolicies, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { REPORT_ENGINES, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { runAnalyticsAndAuditEngine } from './engines-analytics-audit.js';
 import { runErpAndAnalyticsEngine } from './engines-erp-analytics.js';
 import { runFinancialStatementsEngine } from './engines-finance.js';
@@ -16,6 +16,12 @@ import { isReportEngineEntitled, resolveOrgEntitlementsTx } from './report-entit
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 const ENGINE_BY_ID = new Map(REPORT_ENGINES.map((e) => [e.id, e]));
+const COST_RESTRICTED_ENGINES = new Set([
+  'inventory_valuation',
+  'manufacturing_costing',
+  'serial_trace',
+  'landed_cost_lc',
+]);
 
 export async function getEntitledReportCatalog(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
@@ -50,16 +56,10 @@ export async function executeReportEngine(
   }
 
   return withTenantTx(db, req.organizationId, async (tx) => {
-    if (req.actorId && (req.engineId === 'inventory_valuation' || req.engineId === 'manufacturing_costing')) {
-      const [policy] = await tx
-        .select({ hideCostAndMargin: orgMemberPolicies.hideCostAndMargin })
-        .from(orgMemberPolicies)
-        .where(and(eq(orgMemberPolicies.organizationId, req.organizationId), eq(orgMemberPolicies.userId, req.actorId)))
-        .limit(1);
+    const hideCost = await isCostHiddenForActorTx(tx, req.organizationId, req.actorId, req.actorRole ?? 'owner');
 
-      if (policy?.hideCostAndMargin) {
-        throw new ForbiddenError('Cost and margin reports are restricted by member policy');
-      }
+    if (hideCost && COST_RESTRICTED_ENGINES.has(req.engineId)) {
+      throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');
     }
 
     const entitlements = await resolveOrgEntitlementsTx(tx, req.organizationId);
@@ -103,7 +103,23 @@ export async function executeReportEngine(
       req.engineId === 'serial_trace' ||
       req.engineId === 'landed_cost_lc'
     ) {
-      return runOpsAndTaxEngine(tx, req);
+      const result = await runOpsAndTaxEngine(tx, req);
+
+      if (hideCost && req.engineId === 'warranty_claims_rma') {
+        return {
+          ...result,
+          columns: result.columns.filter((col) => col.key !== 'cost'),
+          rows: result.rows.map((r) => {
+            const copy = { ...r };
+
+            delete copy.cost;
+
+            return copy;
+          }),
+        };
+      }
+
+      return result;
     }
 
     if (req.engineId === 'tax_compliance' || req.engineId === 'wht_compliance') {

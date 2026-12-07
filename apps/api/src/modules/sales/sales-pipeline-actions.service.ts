@@ -15,6 +15,7 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 export { convertSalesOrderToInvoice } from './sales-order-invoice.service.js';
 
@@ -78,6 +79,7 @@ export async function dispatchSalesOrderGdn(
   params: { organizationId: string; orderId: string; docDate: string; warehouseId?: string; notes?: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
+    await assertDateNotLockedTx(tx, params.organizationId, params.actorId, params.docDate);
     const [order] = await tx.select().from(salesOrders)
       .where(and(eq(salesOrders.id, params.orderId), eq(salesOrders.organizationId, params.organizationId))).for('update');
 

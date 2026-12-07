@@ -1,3 +1,63 @@
+import { toMinor } from '@tallymatic/shared';
+
+export function sanitizeMoneyCsv(raw: string | undefined): bigint | null {
+  if (!raw || raw.trim() === '') {
+    return 0n;
+  }
+
+  const cleaned = raw.trim().replace(/^(?:pkr|rs\.?)\s*/i, '').replace(/,/g, '').trim();
+
+  if (cleaned === '') {
+    return 0n;
+  }
+
+  try {
+    const val = toMinor(cleaned);
+
+    return val >= 0n ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizePercentCsv(raw: string | undefined): number {
+  if (!raw || raw.trim() === '') {
+    return 0;
+  }
+
+  const cleaned = raw.trim().replace(/%$/g, '').replace(/,/g, '').trim();
+
+  return Number(cleaned);
+}
+
+export function normalizePkPhone(raw: string | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    return null;
+  }
+
+  const digits = trimmed.replace(/[^\d+]/g, '');
+
+  if (/^03\d{9}$/.test(digits)) {
+    return `+92${digits.slice(1)}`;
+  }
+
+  if (/^923\d{9}$/.test(digits)) {
+    return `+${digits}`;
+  }
+
+  if (/^\+923\d{9}$/.test(digits)) {
+    return digits;
+  }
+
+  return trimmed;
+}
+
 export function parseCsvTable(csvText: string): Array<Record<string, string>> {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -17,7 +77,9 @@ export function parseCsvTable(csvText: string): Array<Record<string, string>> {
       } else {
         field += ch;
       }
-    } else if (ch === '"') {
+    } else if (ch === '"' && field.trim().length === 0) {
+      /* Only open quoted field at field start; preserve inch marks like 6.1" */
+      field = '';
       inQuotes = true;
     } else if (ch === ',') {
       row.push(field.trim());
@@ -60,6 +122,10 @@ export function parseCsvTable(csvText: string): Array<Record<string, string>> {
     headers.forEach((key, idx) => {
       rec[key] = cols[idx] ?? '';
     });
+
+    if (cols.length > headers.length) {
+      rec.__overflowcols = String(cols.length - headers.length);
+    }
 
     return rec;
   });

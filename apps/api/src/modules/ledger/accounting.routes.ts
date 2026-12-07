@@ -90,7 +90,8 @@ export function createAccountingRoutes(db: TallymaticDb) {
         c.get('organizationId'),
         q.basis,
         q.businessUnitId || undefined,
-        { fromDate: q.fromDate || undefined, toDate: q.toDate || undefined }
+        { fromDate: q.fromDate || undefined, toDate: q.toDate || undefined },
+        { actorId: c.get('actorId'), actorRole: c.get('actorRole') }
       );
 
       return c.json(statements);

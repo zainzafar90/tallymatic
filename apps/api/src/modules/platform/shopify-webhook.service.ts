@@ -15,7 +15,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createSalesPipelineDocTx } from '../sales/sales-pipeline-create.helper.js';
 
 function getEncryptionKey(): Buffer {
-  return createHash('sha256').update(loadApiConfig().betterAuthSecret).digest();
+  return createHash('sha256').update(loadApiConfig().webhookEncryptionKey).digest();
 }
 
 export function encryptWebhookSecret(plaintext: string): string {
@@ -121,17 +121,36 @@ export async function ingestShopifyWebhookOrder(
       execute: async () => {
         const [custRows, prodRows] = await Promise.all([tx.select().from(customers), tx.select().from(products)]);
         const prodByCode = new Map(prodRows.map((p) => [p.code.toUpperCase(), p]));
-        let cust = custRows.find((c) => c.businessName.toLowerCase() === payload.customerName.trim().toLowerCase());
+        /* Match strictly by external Shopify ID or exact email — never ambiguous business name */
+        const normalizedEmail = payload.customerEmail?.trim().toLowerCase() ?? null;
+        const externalKey = payload.customerExternalId?.trim() ?? null;
+        let hashSeed = `ord:${payload.orderNumber}`;
+
+        if (externalKey) {
+          hashSeed = `ext:${externalKey}`;
+        } else if (normalizedEmail) {
+          hashSeed = `email:${normalizedEmail}`;
+        }
+
+        const deterministicAcc = `SHP-${createHash('sha256').update(hashSeed).digest('hex').slice(0, 10).toUpperCase()}`;
+
+        let cust = custRows.find((c) => c.accountNumber.toUpperCase() === deterministicAcc);
+
+        if (!cust && !externalKey && normalizedEmail) {
+          cust = custRows.find(
+            (c) => c.accountNumber.startsWith('SHP-') && (c.email ?? '').trim().toLowerCase() === normalizedEmail
+          );
+        }
 
         if (!cust) {
-          const accHash = createHash('sha256').update(payload.customerName.trim().toLowerCase()).digest('hex').slice(0, 8).toUpperCase();
-          const accountNumber = `SHP-${accHash}`;
           const [created] = await tx
             .insert(customers)
             .values({
               organizationId: org.id,
-              accountNumber,
+              accountNumber: deterministicAcc,
               businessName: payload.customerName.trim(),
+              email: normalizedEmail,
+              portalEnabled: true,
               liveKhataToken: randomBytes(16).toString('hex'),
             })
             .onConflictDoNothing()
@@ -143,7 +162,7 @@ export async function ingestShopifyWebhookOrder(
             const [existing] = await tx
               .select()
               .from(customers)
-              .where(and(eq(customers.organizationId, org.id), eq(customers.accountNumber, accountNumber)))
+              .where(and(eq(customers.organizationId, org.id), eq(customers.accountNumber, deterministicAcc)))
               .limit(1);
 
             cust = existing;

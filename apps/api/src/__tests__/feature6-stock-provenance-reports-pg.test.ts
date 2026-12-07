@@ -154,6 +154,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Feature #6 — Stock Provenance, Dua
     expect(catalog.totalPresets).toBe(catalog.engines.reduce((s, e) => s + e.samplePresets.length, 0));
 
     /* 11. Distinct report presets: Bills Pivot, IRIS H1, Journal Day Book, GDN */
+    expect((await sendJson(app, 'POST', '/api/platform/addons', { addonKey: 'addon_analytical', enabled: true })).status).toBe(200);
     const billsPivot = await runRep<{ title: string; rows: Array<{ party: string; annual: number }> }>(app, { engineId: 'analytical_crosstab', presetName: 'Bills Data (12-Month Pivot)', year: 2026 });
     expect(billsPivot.title).toContain('purchases');
     expect(billsPivot.rows.some((r) => r.party === `SupB ${suffix}` && r.annual === 9000)).toBe(true);

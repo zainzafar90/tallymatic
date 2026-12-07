@@ -48,8 +48,10 @@ export function createPlatformRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
       responses: { 200: { description: 'Updated organization SaaS plan' } },
     }),
     async (c) => {
-      const body = c.req.valid('json');
-      const data = await updateOrganizationPlan(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId') });
+      const data = await updateOrganizationPlan(adminDb, db, {
+        ...c.req.valid('json'), organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'), billingAdminToken: c.req.header('X-Billing-Admin-Token'),
+      });
 
       return c.json({ ok: true, subscription: data });
     }
@@ -64,8 +66,10 @@ export function createPlatformRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
       responses: { 200: { description: 'Toggled SaaS add-on' } },
     }),
     async (c) => {
-      const body = c.req.valid('json');
-      const data = await toggleOrganizationAddon(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId') });
+      const data = await toggleOrganizationAddon(db, {
+        ...c.req.valid('json'), organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'), billingAdminToken: c.req.header('X-Billing-Admin-Token'),
+      });
 
       return c.json({ ok: true, addon: data });
     }
@@ -185,6 +189,7 @@ export function createPlatformRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="khata-${safeAcc}.csv"`,
+          'Cache-Control': 'no-store',
         },
       });
     }

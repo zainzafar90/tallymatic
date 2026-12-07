@@ -13,8 +13,10 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import type { ActorRole } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
-export function serializeCustomer(row: typeof customers.$inferSelect) {
+export function serializeCustomer(row: typeof customers.$inferSelect, hidePortalToken = false) {
   return {
     id: row.id,
     accountNumber: row.accountNumber,
@@ -32,7 +34,8 @@ export function serializeCustomer(row: typeof customers.$inferSelect) {
     stn: row.stn,
     cnic: row.cnic,
     isTaxFiler: row.isTaxFiler,
-    liveKhataToken: row.liveKhataToken,
+    portalEnabled: row.portalEnabled,
+    liveKhataToken: hidePortalToken ? null : row.liveKhataToken,
     linkedSupplierId: row.linkedSupplierId,
     status: row.status,
   };
@@ -59,7 +62,7 @@ export function serializeSupplier(row: typeof suppliers.$inferSelect) {
   };
 }
 
-export function serializeProduct(row: typeof products.$inferSelect, stockOnHand = 0) {
+export function serializeProduct(row: typeof products.$inferSelect, stockOnHand = 0, hideCost = false) {
   return {
     id: row.id,
     code: row.code,
@@ -73,8 +76,8 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
     baseUomId: row.baseUomId,
     salePriceMinor: row.salePriceMinor.toString(),
     salePrice: minorToNumber(row.salePriceMinor),
-    purchaseCostMinor: row.purchaseCostMinor.toString(),
-    purchaseCost: minorToNumber(row.purchaseCostMinor),
+    purchaseCostMinor: hideCost ? '0' : row.purchaseCostMinor.toString(),
+    purchaseCost: hideCost ? 0 : minorToNumber(row.purchaseCostMinor),
     lowStockThreshold: row.lowStockThreshold,
     stockOnHand,
     preferredSupplierId: row.preferredSupplierId,
@@ -103,9 +106,13 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
   };
 }
 
-export async function getMastersOverview(db: TallymaticDb, organizationId: string) {
+export async function getMastersOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorId?: string; actorRole: ActorRole }
+) {
   return withTenantTx(db, organizationId, async (tx) => {
-    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, stockAggRows] = await Promise.all([
+    const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, stockAggRows, hideCost] = await Promise.all([
       tx
         .select()
         .from(customers)
@@ -147,9 +154,11 @@ export async function getMastersOverview(db: TallymaticDb, organizationId: strin
           )
         )
         .groupBy(inventoryCostLayers.productId),
+      actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
     ]);
 
     const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
+    const hideTokens = actor?.actorRole === 'viewer';
 
     const bankAccounts = accountRows
       .filter((acct) => acct.isBankOrCash && acct.status === 'active')
@@ -161,9 +170,9 @@ export async function getMastersOverview(db: TallymaticDb, organizationId: strin
       }));
 
     return {
-      customers: customerRows.map(serializeCustomer),
+      customers: customerRows.map((c) => serializeCustomer(c, hideTokens)),
       suppliers: supplierRows.map(serializeSupplier),
-      products: productRows.map((p) => serializeProduct(p, stockByProduct.get(p.id) ?? 0)),
+      products: productRows.map((p) => serializeProduct(p, stockByProduct.get(p.id) ?? 0, hideCost)),
       businessUnits: unitRows.map(serializeBusinessUnit),
       bankAccounts,
       uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),

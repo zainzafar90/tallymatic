@@ -18,7 +18,10 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
       },
     }),
     async (c) => {
-      const overview = await getKhataOverview(db, c.get('organizationId'), todayIsoDate());
+      const overview = await getKhataOverview(db, c.get('organizationId'), todayIsoDate(), {
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+      });
 
       return c.json(overview);
     }
@@ -31,6 +34,8 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
     if (!result) {
       throw new NotFoundError('Khata link not found');
     }
+
+    c.header('Cache-Control', 'no-store');
 
     return c.json(result);
   });

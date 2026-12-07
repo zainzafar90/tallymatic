@@ -47,15 +47,15 @@ export function PlatformPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="SaaS Plans, Octal Migration Importer & Integrations Hub"
-        subtitle="Manage plan entitlements, bulk-import Octal CSV datasets (with opening stock & balanced GL), and connect Shopify / WhatsApp / Payments."
+        title="Plans, Migration Wizard & Integrations Hub"
+        subtitle="Manage subscription entitlements, bulk-import CSV datasets (COA, parties, price lists, opening balances & FIFO stock), and connect Shopify / WhatsApp / Payments."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => setDrawer('integration')}>
               <Plug className="size-3.5" /> Connectors &amp; Messaging
             </Button>
             <Button size="xs" variant="primary" onClick={() => setDrawer('import')}>
-              <Upload className="size-3.5" /> Import Octal CSV
+              <Upload className="size-3.5" /> Migration Importer (CSV)
             </Button>
           </div>
         }
@@ -67,7 +67,7 @@ export function PlatformPage() {
             <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Active Subscription Tier</h3>
             <p className="text-xs text-zinc-500">Directly governs upfront Report Center entitlements &amp; API execution gates.</p>
           </div>
-          <Badge color="emerald">{d.subscription.planName} ({d.subscription.planCode})</Badge>
+          <Badge color="emerald">{d.subscription.planName}</Badge>
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
@@ -177,8 +177,12 @@ export function PlatformPage() {
         </div>
       </div>
 
-      <SheetDialog isOpen={drawer === 'import'} onClose={() => setDrawer('none')} title="Octal Data Migration Importer">
-        <OctalImportDrawer isSubmitting={muts.importData.isPending} onRunImport={(p) => muts.importData.mutate(p)} />
+      <SheetDialog isOpen={drawer === 'import'} onClose={() => setDrawer('none')} title="Data Migration Importer (CSV)">
+        <OctalImportDrawer
+          isSubmitting={muts.importData.isPending}
+          lastResult={muts.importData.data?.import ?? null}
+          onRunImport={(p) => muts.importData.mutate(p)}
+        />
       </SheetDialog>
 
       <SheetDialog isOpen={drawer === 'integration'} onClose={() => setDrawer('none')} title="Integrations & Outbound Messaging">

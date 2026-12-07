@@ -13,8 +13,8 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
-    "push": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -f src/sql/pre-push.sql && drizzle-kit push && psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_password=\"${POSTGRES_APP_PASSWORD:-tallymatic_app_dev}\" -f src/sql/rls-and-invariants.sql",
-    "apply-rls": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_password=\"${POSTGRES_APP_PASSWORD:-tallymatic_app_dev}\" -f src/sql/rls-and-invariants.sql",
+    "push": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -f src/sql/pre-push.sql && drizzle-kit push && psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_password=\"${POSTGRES_APP_PASSWORD:-tallymatic_app_dev}\" -v auth_password=\"${POSTGRES_AUTH_PASSWORD:-tallymatic_auth_dev}\" -f src/sql/rls-and-invariants.sql",
+    "apply-rls": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_password=\"${POSTGRES_APP_PASSWORD:-tallymatic_app_dev}\" -v auth_password=\"${POSTGRES_AUTH_PASSWORD:-tallymatic_auth_dev}\" -f src/sql/rls-and-invariants.sql",
     "studio": "drizzle-kit studio"
   },
   "dependencies": {

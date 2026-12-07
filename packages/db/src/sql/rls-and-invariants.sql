@@ -1,15 +1,20 @@
 -- Multi-Tenant Row-Level Security (RLS), Composite Tenant FKs, Atomic Journal Finalization & Terminal Guards
 -- Always executed via `pnpm db:push` with `-v ON_ERROR_STOP=1 -v app_password=...` as DB admin.
 
--- 0. Least-privilege non-superuser role so FORCE RLS is ALWAYS enforced (applies POSTGRES_APP_PASSWORD)
+-- 0. Least-privilege non-superuser roles so FORCE RLS is ALWAYS enforced (separate passwords)
 SELECT set_config('app.bootstrap_password', :'app_password', false);
+SELECT set_config('app.bootstrap_auth_password', :'auth_password', false);
 
 DO $$
 DECLARE
   app_pw TEXT := current_setting('app.bootstrap_password', true);
+  auth_pw TEXT := current_setting('app.bootstrap_auth_password', true);
 BEGIN
   IF app_pw IS NULL OR length(app_pw) = 0 THEN
     RAISE EXCEPTION 'app_password psql variable must be set (via POSTGRES_APP_PASSWORD).';
+  END IF;
+  IF auth_pw IS NULL OR length(auth_pw) = 0 THEN
+    RAISE EXCEPTION 'auth_password psql variable must be set (via POSTGRES_AUTH_PASSWORD).';
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_app') THEN
@@ -20,6 +25,14 @@ BEGIN
   ELSE
     EXECUTE format('ALTER ROLE tallymatic_app WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', app_pw);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_auth') THEN
+    EXECUTE format(
+      'CREATE ROLE tallymatic_auth LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      auth_pw
+    );
+  ELSE
+    EXECUTE format('ALTER ROLE tallymatic_auth WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', auth_pw);
+  END IF;
 END $$;
 
 GRANT USAGE ON SCHEMA public TO tallymatic_app;
@@ -27,6 +40,23 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO tallymati
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tallymatic_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO tallymatic_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO tallymatic_app;
+
+-- Least-privilege isolation: Better Auth uses tallymatic_auth; tallymatic_app cannot read/mutate auth_*, password_hash, or mutate users/plans
+REVOKE ALL PRIVILEGES ON TABLE auth_sessions, auth_accounts, auth_verifications, auth_two_factors, users FROM tallymatic_app;
+GRANT SELECT (id, email, email_verified, name, image, phone, two_factor_enabled, preferred_lens, preferred_locale, created_at, updated_at) ON TABLE users TO tallymatic_app;
+REVOKE INSERT, UPDATE, DELETE ON TABLE plans, plan_entitlements FROM tallymatic_app;
+GRANT USAGE ON SCHEMA public TO tallymatic_auth;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users, auth_sessions, auth_accounts, auth_verifications, auth_two_factors TO tallymatic_auth;
+
+-- Seed canonical SaaS plan catalog as admin so tallymatic_app only needs SELECT on plans
+INSERT INTO plans (code, name, monthly_price_minor, annual_price_minor, max_users, max_locations)
+VALUES
+  ('starter', 'Starter Khata', 499900, 4999000, 3, 1),
+  ('prime', 'Prime Business', 999900, 9999000, 10, 3),
+  ('advanced_plus', 'Advanced Plus', 1999900, 19999000, 25, 10),
+  ('executive', 'Executive ERP', 3499900, 34999000, 100, 25),
+  ('enterprise_all_unlocked', 'Enterprise All-Unlocked', 0, 0, 500, 100)
+ON CONFLICT (code) DO NOTHING;
 
 -- 1. Atomic Journal Entry finalization, reversal-link verification & strict immutability
 CREATE OR REPLACE FUNCTION enforce_immutable_posted_journals()
@@ -957,7 +987,125 @@ BEGIN
       ADD CONSTRAINT chk_sol_fulfillment_bounds
       CHECK (qty_dispatched <= qty_ordered AND qty_invoiced <= qty_ordered);
   END IF;
+
+  -- Feature #7: Remaining composite tenant FKs & stock upper-bound invariants
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_purchase_orders_org_id') THEN
+    ALTER TABLE purchase_orders ADD CONSTRAINT uq_purchase_orders_org_id UNIQUE (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lots_org_sup') THEN
+    ALTER TABLE stock_lots ADD CONSTRAINT fk_lots_org_sup
+      FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_icl_org_wh') THEN
+    ALTER TABLE inventory_cost_layers ADD CONSTRAINT fk_icl_org_wh
+      FOREIGN KEY (organization_id, warehouse_id) REFERENCES warehouses (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_icl_org_prod') THEN
+    ALTER TABLE inventory_cost_layers ADD CONSTRAINT fk_icl_org_prod
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_icl_org_lot') THEN
+    ALTER TABLE inventory_cost_layers ADD CONSTRAINT fk_icl_org_lot
+      FOREIGN KEY (organization_id, lot_id) REFERENCES stock_lots (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_clc_org_layer') THEN
+    ALTER TABLE cost_layer_consumptions ADD CONSTRAINT fk_clc_org_layer
+      FOREIGN KEY (organization_id, cost_layer_id) REFERENCES inventory_cost_layers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_clc_org_sil') THEN
+    ALTER TABLE cost_layer_consumptions ADD CONSTRAINT fk_clc_org_sil
+      FOREIGN KEY (organization_id, invoice_line_id) REFERENCES sales_invoice_lines (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_clc_org_je') THEN
+    ALTER TABLE cost_layer_consumptions ADD CONSTRAINT fk_clc_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sb_org_sup') THEN
+    ALTER TABLE supplier_bills ADD CONSTRAINT fk_sb_org_sup
+      FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sb_org_branch') THEN
+    ALTER TABLE supplier_bills ADD CONSTRAINT fk_sb_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sb_org_je') THEN
+    ALTER TABLE supplier_bills ADD CONSTRAINT fk_sb_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_po_org_sup') THEN
+    ALTER TABLE purchase_orders ADD CONSTRAINT fk_po_org_sup
+      FOREIGN KEY (organization_id, supplier_id) REFERENCES suppliers (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_po_org_branch') THEN
+    ALTER TABLE purchase_orders ADD CONSTRAINT fk_po_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pol_org_po') THEN
+    ALTER TABLE purchase_order_lines ADD CONSTRAINT fk_pol_org_po
+      FOREIGN KEY (organization_id, purchase_order_id) REFERENCES purchase_orders (organization_id, id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pol_org_prod') THEN
+    ALTER TABLE purchase_order_lines ADD CONSTRAINT fk_pol_org_prod
+      FOREIGN KEY (organization_id, product_id) REFERENCES products (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sr_org_branch') THEN
+    ALTER TABLE sales_receipts ADD CONSTRAINT fk_sr_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sr_org_bank') THEN
+    ALTER TABLE sales_receipts ADD CONSTRAINT fk_sr_org_bank
+      FOREIGN KEY (organization_id, bank_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sr_org_je') THEN
+    ALTER TABLE sales_receipts ADD CONSTRAINT fk_sr_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_vp_org_bank') THEN
+    ALTER TABLE supplier_payments ADD CONSTRAINT fk_vp_org_bank
+      FOREIGN KEY (organization_id, bank_account_id) REFERENCES accounts (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_vp_org_je') THEN
+    ALTER TABLE supplier_payments ADD CONSTRAINT fk_vp_org_je
+      FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_stock_lots_rem_le_rec') THEN
+    ALTER TABLE stock_lots ADD CONSTRAINT chk_stock_lots_rem_le_rec CHECK (qty_remaining_base <= qty_received_base);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_icl_rem_le_in') THEN
+    ALTER TABLE inventory_cost_layers ADD CONSTRAINT chk_icl_rem_le_in CHECK (qty_remaining_base <= qty_in_base);
+  END IF;
 END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_docseq_org_branchless
+  ON document_sequences (organization_id, fiscal_year, doc_type)
+  WHERE branch_id IS NULL;
+
+-- Strict FORCE RLS on organizations itself so tallymatic_app only sees its active tenant row
+ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE organizations FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation_org ON organizations;
+CREATE POLICY tenant_isolation_org ON organizations
+  FOR ALL TO tallymatic_app
+  USING (id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)
+  WITH CHECK (id = NULLIF(current_setting('app.current_org_id', true), '')::uuid);
+
+-- Strict FORCE RLS on users: tallymatic_app only sees members of active tenant (no password_hash); tallymatic_auth handles auth
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS users_tenant_members_read ON users;
+CREATE POLICY users_tenant_members_read ON users
+  FOR SELECT TO tallymatic_app
+  USING (
+    id IN (
+      SELECT user_id FROM org_member_policies
+      WHERE organization_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid
+    )
+  );
+DROP POLICY IF EXISTS users_auth_full ON users;
+CREATE POLICY users_auth_full ON users
+  FOR ALL TO tallymatic_auth
+  USING (true)
+  WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION prevent_audit_log_mutation() RETURNS TRIGGER AS $$
 BEGIN
