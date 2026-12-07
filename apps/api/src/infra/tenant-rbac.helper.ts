@@ -19,18 +19,20 @@ export function mapRoleCapabilities(
   canOverrideWarranty: boolean;
 } {
   const normalized = (roleName ?? '').trim().toLowerCase();
+  const hasPerms = Boolean(permissions && Object.keys(permissions).length > 0);
+  const permWarranty = Boolean(permissions?.warranty_override?.includes('approve'));
 
-  if (permissions && Object.keys(permissions).length > 0) {
-    return inferRoleFromPermissions(permissions);
-  }
-
-  /* Unknown roles without permissions fail closed to viewer */
+  /* Built-in role names never escalate above their built-in tier */
   if (MANAGER_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'manager', canOverrideWarranty: true };
+    return { actorRole: 'manager', canOverrideWarranty: hasPerms ? permWarranty : true };
   }
 
   if (CLERK_ROLE_NAMES.has(normalized)) {
-    return { actorRole: 'clerk', canOverrideWarranty: false };
+    return { actorRole: 'clerk', canOverrideWarranty: permWarranty };
+  }
+
+  if (hasPerms && permissions) {
+    return inferRoleFromPermissions(permissions);
   }
 
   return { actorRole: 'viewer', canOverrideWarranty: false };
@@ -46,6 +48,12 @@ export function requireRoles(...allowed: ActorRole[]): MiddlewareHandler<ApiEnv>
   const allowedSet = new Set(allowed);
 
   return async (c, next) => {
+    if (c.get('permissionAuthorized')) {
+      await next();
+
+      return;
+    }
+
     const role = c.get('actorRole');
 
     if (!allowedSet.has(role)) {
@@ -54,6 +62,44 @@ export function requireRoles(...allowed: ActorRole[]): MiddlewareHandler<ApiEnv>
 
     await next();
   };
+}
+
+export function assertActorPermission(
+  perms: Record<string, string[]> | undefined,
+  isOrgAdmin: boolean | undefined,
+  resourceKey: string,
+  action: string
+): void {
+  if (isOrgAdmin || !perms || Object.keys(perms).length === 0) {
+    return;
+  }
+
+  const allowed = perms[resourceKey] ?? [];
+
+  if (!allowed.includes(action)) {
+    throw new ForbiddenError(`Permission "${resourceKey}:${action}" is required for this operation`);
+  }
+}
+
+export function assertPermissionOrRole(
+  perms: Record<string, string[]> | undefined,
+  isOrgAdmin: boolean | undefined,
+  actorRole: ActorRole,
+  resourceKey: string,
+  action: string,
+  ...fallbackRoles: ActorRole[]
+): void {
+  if (isOrgAdmin) {
+    return;
+  }
+
+  if (perms && Object.keys(perms).length > 0) {
+    assertActorPermission(perms, isOrgAdmin, resourceKey, action);
+
+    return;
+  }
+
+  assertActorRole(actorRole, ...fallbackRoles);
 }
 
 export function requireOrgAdmin(): MiddlewareHandler<ApiEnv> {

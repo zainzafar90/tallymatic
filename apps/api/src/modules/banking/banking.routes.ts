@@ -7,7 +7,7 @@ import {
   postContraPaymentSchema,
   transitionPdcSchema,
 } from '@tallymatic/shared';
-import { assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertActorRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listActiveBankAccounts } from '../ledger/accounts.query.js';
 import { getBankingOverview } from './banking.query.js';
 import { postBankTransfer, postCashVoucher } from './cash-transfer.service.js';
@@ -58,6 +58,13 @@ export function createBankingRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      assertActorPermission(
+        c.get('permissions'),
+        c.get('isOrgAdmin'),
+        body.direction === 'PDCR' ? 'pdc_receivable' : 'pdc_payable',
+        'add'
+      );
       const { pdc, replayed } = await createPdc(db, {
         ...body,
         organizationId: c.get('organizationId'),
@@ -84,7 +91,15 @@ export function createBankingRoutes(db: TallymaticDb) {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
 
-      if (body.event === 'CLEAR' || body.event === 'VOID') {
+      if (c.get('permissionAuthorized')) {
+        const action = body.event === 'VOID' ? 'void' : 'modify';
+        const perms = c.get('permissions');
+        const hasAny = Boolean(perms?.pdc_receivable?.includes(action) || perms?.pdc_payable?.includes(action));
+
+        if (!hasAny) {
+          assertActorPermission(perms, c.get('isOrgAdmin'), 'pdc_receivable', action);
+        }
+      } else if (body.event === 'CLEAR' || body.event === 'VOID') {
         assertActorRole(c.get('actorRole'), 'owner', 'manager');
       } else {
         assertActorRole(c.get('actorRole'), 'owner', 'manager', 'clerk');
@@ -133,6 +148,13 @@ export function createBankingRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      assertActorPermission(
+        c.get('permissions'),
+        c.get('isOrgAdmin'),
+        body.docType === 'ER' ? 'other_receipts' : 'expense_vouchers',
+        'add'
+      );
       const { voucher, replayed } = await postCashVoucher(db, {
         ...body,
         organizationId: c.get('organizationId'),

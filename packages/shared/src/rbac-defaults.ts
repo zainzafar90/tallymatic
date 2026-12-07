@@ -9,11 +9,6 @@ export interface RolePermissionTemplateRow {
 
 const VIEW_ONLY: RbacAction[] = ['view'];
 const READ_RPT: RbacAction[] = ['view', 'export', 'print'];
-const MANAGER_WRITE_RESOURCES = new Set([
-  'roles_rbac', 'user_policies', 'org_profile', 'branches', 'manual_journals',
-  'journal_reversals', 'bank_accounts', 'bank_reconciliation', 'supplier_bills',
-  'supplier_payments', 'stock_adjust_in', 'stock_adjust_out', 'warehouses', 'products',
-]);
 const MANAGER_ACTIONS = new Set(['approve', 'void', 'delete', 'finish']);
 
 const ACCOUNTANT_GROUPS = new Set(['bank', 'business_units', 'fixed_assets', 'budget', 'projects']);
@@ -31,7 +26,7 @@ const CASHIER_SCOPES: Record<string, RbacAction[]> = {
   gdn: ['view', 'add', 'print'],
   sales_invoices: ['view', 'add', 'print'],
   pos_counter: ['view', 'add', 'print'],
-  sales_credits: ['view', 'add', 'print'],
+  sales_credits: ['view', 'add', 'modify', 'print'],
   tranche_receipts: ['view', 'add', 'print'],
   customer_claims: ['view', 'add', 'print'],
   shelf_alerts: ['view'],
@@ -122,27 +117,18 @@ export function getDefaultRolePermissions(roleName: string): RolePermissionTempl
 }
 
 export function inferRoleFromPermissions(permissions: Record<string, string[]>): {
-  actorRole: 'manager' | 'clerk' | 'viewer';
+  actorRole: 'clerk' | 'viewer';
   canOverrideWarranty: boolean;
 } {
   const canOverrideWarranty = (permissions.warranty_override ?? []).includes('approve');
-  let hasWrite = false;
 
-  for (const [resourceKey, actions] of Object.entries(permissions)) {
+  for (const actions of Object.values(permissions)) {
     for (const act of actions) {
-      if (MANAGER_ACTIONS.has(act)) {
-        return { actorRole: 'manager', canOverrideWarranty };
-      }
-
-      if ((act === 'add' || act === 'modify') && MANAGER_WRITE_RESOURCES.has(resourceKey)) {
-        return { actorRole: 'manager', canOverrideWarranty };
-      }
-
-      if (act === 'add' || act === 'modify' || act === 'import') {
-        hasWrite = true;
+      if (act === 'add' || act === 'modify' || act === 'import' || MANAGER_ACTIONS.has(act)) {
+        return { actorRole: 'clerk', canOverrideWarranty };
       }
     }
   }
 
-  return { actorRole: hasWrite ? 'clerk' : 'viewer', canOverrideWarranty };
+  return { actorRole: 'viewer', canOverrideWarranty };
 }

@@ -51,7 +51,7 @@ export async function getWarehousesAndUomsOverview(db: TallymaticDb, organizatio
 
       const labels = lotRows
         .filter((lot) => Number(lot.qtyRemainingBase) > 0 && !quarantineWhIds.has(lot.warehouseId))
-        .slice(0, 60)
+        .slice(0, 500)
         .map((lot) => {
           const prod = prodById.get(lot.productId);
           const code = prod?.code ?? 'SKU';

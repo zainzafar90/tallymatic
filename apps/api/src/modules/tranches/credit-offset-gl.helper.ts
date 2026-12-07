@@ -8,6 +8,7 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { resolveRemainingCreditByUnitTx } from './credit-offset-credit.helper.js';
 import { allocateWhtShares } from './tranche-journal.js';
 
 export async function buildCreditOffsetJournalLinesTx(
@@ -23,24 +24,41 @@ export async function buildCreditOffsetJournalLinesTx(
   glLines: JournalLineInput[];
   crossClearings: Array<{ fromUnitId: string | null; toUnitId: string; amountMinor: bigint }>;
 }> {
-  const creditLines = await tx
-    .select({ businessUnitId: salesInvoiceLines.businessUnitId, lineTotalMinor: salesInvoiceLines.lineTotalMinor })
-    .from(salesInvoiceLines)
-    .where(and(eq(salesInvoiceLines.organizationId, params.organizationId), eq(salesInvoiceLines.invoiceId, params.creditDoc.id)));
-  const unitTotals = new Map<string, bigint>();
+  const [creditLines, availByUnit] = await Promise.all([
+    tx
+      .select({ businessUnitId: salesInvoiceLines.businessUnitId, lineTotalMinor: salesInvoiceLines.lineTotalMinor })
+      .from(salesInvoiceLines)
+      .where(and(eq(salesInvoiceLines.organizationId, params.organizationId), eq(salesInvoiceLines.invoiceId, params.creditDoc.id))),
+    resolveRemainingCreditByUnitTx(tx, params.organizationId, params.creditDoc.customerId),
+  ]);
+  const scUnitTotals = new Map<string, bigint>();
 
   for (const line of creditLines) {
-    unitTotals.set(line.businessUnitId, (unitTotals.get(line.businessUnitId) ?? 0n) + line.lineTotalMinor);
+    scUnitTotals.set(line.businessUnitId, (scUnitTotals.get(line.businessUnitId) ?? 0n) + line.lineTotalMinor);
   }
 
-  const sourceEntries = [...unitTotals.entries()].filter(([, amt]) => amt > 0n);
+  /* Prefer exact remaining unapplied credit in the credit note's own divisions */
+  const eligible: Array<[string, bigint]> = [];
+
+  for (const [unitId, scAmt] of scUnitTotals.entries()) {
+    const avail = availByUnit.get(unitId) ?? 0n;
+    const capped = avail < scAmt ? avail : scAmt;
+
+    if (capped > 0n) {
+      eligible.push([unitId, capped]);
+    }
+  }
+
+  const sourceEntries = eligible.length > 0 ? eligible : [...availByUnit.entries()].filter(([, amt]) => amt > 0n);
   const glLines: JournalLineInput[] = [];
   const sourceShares: Array<{ unitId: string | null; remaining: bigint }> = [];
+  const sourceSum = sourceEntries.reduce((s, [, a]) => s + a, 0n);
+  const fromUnitsTotal = sourceSum < params.appliedMinor ? sourceSum : params.appliedMinor;
 
-  if (sourceEntries.length > 0) {
+  if (sourceEntries.length > 0 && fromUnitsTotal > 0n) {
     const splits = allocateWhtShares(
       sourceEntries.map(([, amt]) => amt),
-      params.appliedMinor
+      fromUnitsTotal
     );
 
     sourceEntries.forEach(([unitId], idx) => {
@@ -59,12 +77,16 @@ export async function buildCreditOffsetJournalLinesTx(
         });
       }
     });
-  } else {
-    sourceShares.push({ unitId: null, remaining: params.appliedMinor });
+  }
+
+  const unallocatedPart = params.appliedMinor - fromUnitsTotal;
+
+  if (unallocatedPart > 0n) {
+    sourceShares.push({ unitId: null, remaining: unallocatedPart });
     glLines.push({
       accountCode: NOMINAL_CODES.DEBTORS,
       description: `Offset ${params.creditDoc.invoiceNumber} to ${params.targetInvoiceNumber}`,
-      debitBaseMinor: params.appliedMinor,
+      debitBaseMinor: unallocatedPart,
       creditBaseMinor: 0n,
       partyType: 'customer',
       partyId: params.creditDoc.customerId,

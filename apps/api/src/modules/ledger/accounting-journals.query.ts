@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -13,12 +13,16 @@ import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { NOMINAL_CODES } from './nominal-codes.js';
 
-export async function listJournalEntriesAndAccounts(db: TallymaticDb, organizationId: string) {
+export async function listJournalEntriesAndAccounts(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean }
+) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [acctRows, entryRows, lineRows] = await Promise.all([
+      const [acctRows, entryRows, hideCostPolicy] = await Promise.all([
         tx
           .select()
           .from(accounts)
@@ -27,14 +31,29 @@ export async function listJournalEntriesAndAccounts(db: TallymaticDb, organizati
         tx
           .select()
           .from(journalEntries)
+          .where(eq(journalEntries.organizationId, organizationId))
           .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
           .limit(50),
-        tx.select().from(journalLines),
+        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole) : Promise.resolve(false),
       ]);
-
+      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const entryIds = entryRows.map((e) => e.id);
+      const lineRows = entryIds.length > 0
+        ? await tx
+            .select()
+            .from(journalLines)
+            .where(and(eq(journalLines.organizationId, organizationId), inArray(journalLines.journalEntryId, entryIds)))
+        : [];
+      const hiddenAcctIds = hideCost
+        ? new Set(acctRows.filter((a) => a.code === NOMINAL_CODES.COGS || a.code === NOMINAL_CODES.STOCK).map((a) => a.id))
+        : new Set<string>();
       const debitByEntry = new Map<string, bigint>();
 
       for (const line of lineRows) {
+        if (hiddenAcctIds.has(line.accountId)) {
+          continue;
+        }
+
         debitByEntry.set(line.journalEntryId, (debitByEntry.get(line.journalEntryId) ?? 0n) + line.debitBaseMinor);
       }
 

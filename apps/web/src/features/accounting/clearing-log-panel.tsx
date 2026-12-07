@@ -1,5 +1,6 @@
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { DateText } from '../../components/ui/date-text';
 import type { ClearingLogItem } from './accounting.types';
 
 export interface ClearingLogPanelProps {
@@ -22,7 +23,7 @@ export function ClearingLogPanel({ clearings }: ClearingLogPanelProps) {
                 {entry.fromLabel} → {entry.toUnitName}
               </p>
               <p className="truncate text-zinc-500 dark:text-zinc-400">
-                {entry.date} · {entry.reference} · {entry.reason.replace(/_/g, ' ')}
+                <DateText value={entry.date} /> · {entry.reference} · {entry.reason.replace(/_/g, ' ')}
               </p>
             </div>
             <span className="shrink-0 font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">

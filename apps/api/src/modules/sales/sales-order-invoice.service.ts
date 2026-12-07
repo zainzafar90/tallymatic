@@ -126,7 +126,15 @@ export async function convertSalesOrderToInvoice(
         const [orderAudit] = await tx
           .select({ actorId: auditLogs.actorId })
           .from(auditLogs)
-          .where(and(eq(auditLogs.organizationId, params.organizationId), eq(auditLogs.entityType, 'sales_order'), eq(auditLogs.entityId, order.id)))
+          .where(
+            and(
+              eq(auditLogs.organizationId, params.organizationId),
+              eq(auditLogs.entityType, 'sales_order'),
+              eq(auditLogs.entityId, order.id),
+              eq(auditLogs.eventType, 'create')
+            )
+          )
+          .orderBy(asc(auditLogs.createdAt))
           .limit(1);
         const creatorPolicy = await loadActorInvoicePolicyTx(tx, params.organizationId, orderAudit?.actorId ?? undefined);
         const orderPriceApproved = Boolean(

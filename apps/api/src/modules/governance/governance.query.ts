@@ -2,6 +2,7 @@ import { asc, desc, inArray } from 'drizzle-orm';
 import {
   approvalRequests,
   auditLogs,
+  DEFAULT_ROLE_TEMPLATES,
   orgMemberPolicies,
   rolePermissions,
   roles,
@@ -58,11 +59,14 @@ export async function getGovernanceOverview(db: TallymaticDb, organizationId: st
         permissionCatalog: RBAC_PERMISSION_CATALOG,
         roles: roleRows.map((r) => {
           const savedPerms = permsByRole.get(r.id) ?? [];
+          const templateDesc = r.isSystemTemplate
+            ? DEFAULT_ROLE_TEMPLATES.find((t) => t.name === r.name)?.description
+            : undefined;
 
           return {
             id: r.id,
             name: r.name,
-            description: r.description,
+            description: templateDesc ?? r.description,
             isSystemTemplate: r.isSystemTemplate,
             permissions: savedPerms.length > 0 || !r.isSystemTemplate ? savedPerms : getDefaultRolePermissions(r.name),
           };

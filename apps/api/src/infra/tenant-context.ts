@@ -9,7 +9,9 @@ import { ForbiddenError, UnauthorizedError } from './errors.js';
 import { mapRoleCapabilities } from './tenant-rbac.helper.js';
 
 export {
+  assertActorPermission,
   assertActorRole,
+  assertPermissionOrRole,
   mapRoleCapabilities,
   requireOrgAdmin,
   requirePermission,
@@ -33,6 +35,7 @@ export interface AuthenticatedContext {
   isOrgAdmin?: boolean;
   hideCostAndMargin?: boolean;
   permissions?: Record<string, string[]>;
+  permissionAuthorized?: boolean;
 }
 
 export interface ApiEnv {
@@ -169,6 +172,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
     c.set('isOrgAdmin', resolved.isOrgAdmin ?? resolved.actorRole === 'owner');
     c.set('hideCostAndMargin', resolved.hideCostAndMargin ?? false);
     c.set('permissions', resolved.permissions);
+    c.set('permissionAuthorized', false);
 
     await next();
   };

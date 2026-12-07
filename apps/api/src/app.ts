@@ -7,6 +7,7 @@ import { loadApiConfig } from './config/env.js';
 import { createPublicRateLimiter } from './infra/public-rate-limit.js';
 import { createAuth, type TallymaticAuth } from './infra/auth.js';
 import { ForbiddenError, handleApiError } from './infra/errors.js';
+import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
 import {
   tenantContextMiddleware,
   type ApiEnv,
@@ -125,6 +126,7 @@ export function createApp(options: CreateAppOptions) {
       devFallbackSession: options.devFallbackSession,
     })
   );
+  app.use('/api/*', enforceRoutePermissions());
 
   if (auth) {
     app.on(['POST', 'GET'], '/api/auth/*', (c) => auth.handler(c.req.raw));

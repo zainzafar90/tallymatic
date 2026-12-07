@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { stockAdjustmentSchema } from '@tallymatic/shared';
-import { requireRoles, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, requireRoles, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getShelfWarrantyBoard } from './shelf-warranty.query.js';
 import { recordStockAdjustment } from './stock-adjustment.service.js';
 
@@ -45,6 +45,13 @@ export function createInventoryRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      assertActorPermission(
+        c.get('permissions'),
+        c.get('isOrgAdmin'),
+        body.direction === 'in' ? 'stock_adjust_in' : 'stock_adjust_out',
+        'add'
+      );
       const res = await recordStockAdjustment(db, {
         ...body,
         organizationId: c.get('organizationId'),

@@ -9,7 +9,7 @@ import {
   dispatchSalesOrderSchema,
   isoDateSchema,
 } from '@tallymatic/shared';
-import { assertActorRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
 import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
@@ -36,7 +36,6 @@ export function createSalesRoutes(db: TallymaticDb) {
   router.post('/api/sales/invoices/batch', requirePermission('sales_invoices', 'add'));
   router.post('/api/sales/orders/:id/invoice', requirePermission('sales_invoices', 'add'));
   router.post('/api/sales/orders', requirePermission('sales_orders', 'add'));
-  router.post('/api/sales/pipeline', requirePermission('sales_orders', 'add'));
   router.post('/api/sales/credits', requirePermission('sales_credits', 'add'));
 
   router.openapi(
@@ -54,6 +53,8 @@ export function createSalesRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), body.docType === 'SQ' ? 'sales_quotations' : 'sales_orders', 'add');
       const data = await createSalesPipelineDoc(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
@@ -146,7 +147,7 @@ export function createSalesRoutes(db: TallymaticDb) {
       const body = c.req.valid('json');
 
       if (body.invoices.some((inv) => inv.overrideCreditLimit)) {
-        assertActorRole(c.get('actorRole'), 'owner', 'manager');
+        assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'credit_limit_override', 'approve', 'owner', 'manager');
       }
 
       const data = await batchCreateInvoices(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
@@ -167,7 +168,7 @@ export function createSalesRoutes(db: TallymaticDb) {
       const body = c.req.valid('json');
 
       if (body.overrideCreditLimit) {
-        assertActorRole(c.get('actorRole'), 'owner', 'manager');
+        assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'credit_limit_override', 'approve', 'owner', 'manager');
       }
 
       const { invoice, replayed } = await createCombinedInvoice(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });

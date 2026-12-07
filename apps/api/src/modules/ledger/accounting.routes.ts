@@ -108,7 +108,11 @@ export function createAccountingRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Recent journal entries and active nominals' } },
     }),
     async (c) => {
-      const data = await listJournalEntriesAndAccounts(db, c.get('organizationId'));
+      const data = await listJournalEntriesAndAccounts(db, c.get('organizationId'), {
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
+      });
 
       return c.json(data);
     }
