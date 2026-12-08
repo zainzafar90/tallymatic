@@ -82,7 +82,7 @@ export async function getExecutiveDashboard(
 
       return {
         today, roleView, period, periodRange,
-        orgName: org?.name ?? 'Tallymatic ERP',
+        orgName: org?.name ?? 'TezAccount',
         baseCurrency: org?.baseCurrency ?? 'PKR',
         fiscalMode: org?.fiscalMode ?? 'off',
         kpis: {

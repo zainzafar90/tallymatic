@@ -32,7 +32,7 @@ const PLAIN_ASCII_RE = /^[\x20-\x7E]*$/;
 
 export function mapOrgLetterhead(org: typeof organizations.$inferSelect | undefined): OrgLetterhead {
   return {
-    name: org?.name ?? 'Tallymatic ERP',
+    name: org?.name ?? 'TezAccount',
     legalName: org?.legalName ?? '',
     ntn: org?.ntn ?? '',
     stn: org?.stn ?? '',
@@ -185,7 +185,7 @@ export function renderThermalVoucher(
       doc.y += 7;
     };
 
-    doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10).text(safeText(org.name, 'Tallymatic ERP'), m, 10, { width: w, align: 'center' });
+    doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10).text(safeText(org.name, 'TezAccount'), m, 10, { width: w, align: 'center' });
 
     if (org.phone) {
       doc.font('Helvetica').fontSize(7.5).fillColor('#52525b').text(safeText(org.phone), m, doc.y + 1, { width: w, align: 'center' });

@@ -13,7 +13,7 @@ describe('registerWebSpaFallback', () => {
 
   mkdirSync(assetsDir, { recursive: true });
   writeFileSync(join(tempRoot, 'secret.txt'), 'TOP_SECRET_OUTSIDE_DIST');
-  writeFileSync(join(distDir, 'index.html'), '<!doctype html><html><body>Tallymatic App</body></html>');
+  writeFileSync(join(distDir, 'index.html'), '<!doctype html><html><body>TezAccount App</body></html>');
   writeFileSync(join(assetsDir, 'app.js'), 'console.info("ok");');
   writeFileSync(join(distDir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
 
@@ -36,12 +36,12 @@ describe('registerWebSpaFallback', () => {
     expect(rootRes.status).toBe(200);
     expect(rootRes.headers.get('content-type')).toContain('text/html');
     expect(rootRes.headers.get('cache-control')).toBe('no-cache');
-    expect(await rootRes.text()).toContain('Tallymatic App');
+    expect(await rootRes.text()).toContain('TezAccount App');
 
     const deepRes = await app.request('/public/khata/token-123');
 
     expect(deepRes.status).toBe(200);
-    expect(await deepRes.text()).toContain('Tallymatic App');
+    expect(await deepRes.text()).toContain('TezAccount App');
   });
 
   it('serves static assets with MIME types and leaves /api/* 404 alone', async () => {

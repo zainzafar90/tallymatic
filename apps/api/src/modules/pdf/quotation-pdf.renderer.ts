@@ -28,7 +28,7 @@ function drawThermalQuotationBody(doc: PdfDoc, d: SalesQuotationDetail): number 
     doc.y += 7;
   };
 
-  doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10.5).text(safeText(d.org.name, 'Tallymatic ERP'), m, 10, { width: w, align: 'center' });
+  doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10.5).text(safeText(d.org.name, 'TezAccount'), m, 10, { width: w, align: 'center' });
   doc.font('Helvetica').fontSize(7.5).fillColor('#3f3f46');
 
   if (d.org.address) {

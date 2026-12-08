@@ -154,7 +154,7 @@ export function buildWhatsAppReminderUrl(
   const breakdown = customer.openByUnit
     .map((unit) => `• ${unit.unitName}: ${formatPkr(unit.remaining)}`)
     .join('\n');
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://khata.tallymatic.app';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tezaccount.com';
   const message = t('whatsapp.message', {
     name: customer.businessName,
     org: orgName,

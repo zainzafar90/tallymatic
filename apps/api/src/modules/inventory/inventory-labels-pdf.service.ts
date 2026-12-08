@@ -119,7 +119,7 @@ export async function renderShelfLabelsPdf(db: TallymaticDb, organizationId: str
 
     function drawPageHeader(pageNo: number) {
       doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(11).text(
-        safeText(`${orgRow?.name ?? 'Tallymatic'} - Printable Shelf & Barcode Labels (${labels.length})`),
+        safeText(`${orgRow?.name ?? 'TezAccount'} - Printable Shelf & Barcode Labels (${labels.length})`),
         margin,
         20,
         { width: 420 }

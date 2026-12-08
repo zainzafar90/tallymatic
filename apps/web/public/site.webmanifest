@@ -1,6 +1,6 @@
 {
-  "name": "Tallymatic",
-  "short_name": "Tallymatic",
+  "name": "TezAccount",
+  "short_name": "TezAccount",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

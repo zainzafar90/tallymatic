@@ -91,7 +91,7 @@
     },
     "recipient": "Recipient",
     "message": "Message",
-    "defaultMessage": "Assalam-o-Alaikum, your live Tallymatic customer statement is ready.",
+    "defaultMessage": "Assalam-o-Alaikum, your live TezAccount customer statement is ready.",
     "dispatch": "Dispatch Message"
   },
   "octal": {

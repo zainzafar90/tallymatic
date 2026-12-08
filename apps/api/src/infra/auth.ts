@@ -62,7 +62,7 @@ export function createAuth(options: {
       enabled: true,
       requireEmailVerification: false,
     },
-    plugins: [twoFactor({ issuer: 'Tallymatic ERP' })],
+    plugins: [twoFactor({ issuer: 'TezAccount' })],
   });
 
   return {

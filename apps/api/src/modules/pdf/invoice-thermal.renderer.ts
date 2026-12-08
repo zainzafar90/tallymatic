@@ -19,7 +19,7 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
     doc.y += 7;
   };
 
-  doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10.5).text(safeText(d.org.name, 'Tallymatic ERP'), m, 10, { width: w, align: 'center' });
+  doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10.5).text(safeText(d.org.name, 'TezAccount'), m, 10, { width: w, align: 'center' });
   doc.font('Helvetica').fontSize(7.5).fillColor('#3f3f46');
 
   if (d.org.address) {
@@ -75,7 +75,7 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
     doc.font('Helvetica-Bold').fontSize(7).fillColor('#047857').text(safeText(fbrText), m, doc.y, { width: w, align: 'center' });
   }
 
-  doc.font('Helvetica').fontSize(7).fillColor('#52525b').text('Thank you for your business! Powered by Tallymatic', m, doc.y + 3, { width: w, align: 'center' });
+  doc.font('Helvetica').fontSize(7).fillColor('#52525b').text('Thank you for your business! Powered by TezAccount', m, doc.y + 3, { width: w, align: 'center' });
 
   return doc.y;
 }

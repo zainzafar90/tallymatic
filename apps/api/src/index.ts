@@ -58,11 +58,11 @@ async function startServer() {
     });
 
   serve({ fetch: app.fetch, port: config.port }, () => {
-    process.stdout.write(`Tallymatic API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)\n`);
+    process.stdout.write(`TezAccount API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)\n`);
   });
 }
 
 startServer().catch((err) => {
-  process.stderr.write(`Failed to start Tallymatic API: ${String(err)}\n`);
+  process.stderr.write(`Failed to start TezAccount API: ${String(err)}\n`);
   process.exit(1);
 });

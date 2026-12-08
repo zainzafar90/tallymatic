@@ -74,7 +74,7 @@ export function AppShell() {
     return () => globalThis.clearTimeout(timer);
   }, [hasWorkspace]);
 
-  const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'Tallymatic';
+  const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'TezAccount';
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
   const fiscalKey = fiscalLabelKey(fiscalMode);
   const fiscalText = fiscalKey ? t(fiscalKey) : null;

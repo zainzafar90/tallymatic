@@ -200,7 +200,7 @@ export function createApp(options: CreateAppOptions) {
   if (!isProd) {
     app.doc('/api/openapi.json', {
       openapi: '3.1.0',
-      info: { title: 'Tallymatic ERP & Multi-Division Ledger API', version: '0.1.0' },
+      info: { title: 'TezAccount — Multi-Division Ledger & Accounting API', version: '0.1.0' },
     });
     app.get('/docs', apiReference({ url: '/api/openapi.json', theme: 'kepler' }));
   }

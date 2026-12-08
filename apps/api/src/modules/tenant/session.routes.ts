@@ -138,7 +138,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
         });
       }
 
-      throw new UnauthorizedError('Sign in to access Tallymatic');
+      throw new UnauthorizedError('Sign in to access TezAccount');
     }
   );
 

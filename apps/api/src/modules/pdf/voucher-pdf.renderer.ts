@@ -27,7 +27,7 @@ export async function renderSalesReceiptPdf(d: ReceiptPdfDetail, template: Vouch
         ...(d.receipt.unallocated > 0 ? [['Unapplied Advance', formatMoney(d.receipt.unallocated, d.org.currency)] as [string, string]] : []),
         ['TOTAL SETTLED', formatMoney(d.receipt.totalSettled, d.org.currency)],
       ],
-      'Received with thanks | Tallymatic ERP'
+      'Received with thanks | TezAccount'
     );
   }
 
@@ -85,7 +85,7 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
         ...(d.bill.credited > 0 ? [['Credited (VC)', formatMoney(d.bill.credited, d.org.currency)] as [string, string]] : []),
         ['Balance Due', formatMoney(d.bill.balanceDue, d.org.currency)],
       ],
-      'Purchase & Dual-Clock Inventory Voucher | Tallymatic'
+      'Purchase & Dual-Clock Inventory Voucher | TezAccount'
     );
   }
 
@@ -145,7 +145,7 @@ export async function renderSupplierPaymentPdf(d: SupplierPaymentPdfDetail, temp
         ...(d.payment.unallocated > 0 ? [['Unapplied Advance', formatMoney(d.payment.unallocated, d.org.currency)] as [string, string]] : []),
         ['TOTAL SETTLED', formatMoney(d.payment.totalSettled, d.org.currency)],
       ],
-      'Payment Voucher | Tallymatic ERP'
+      'Payment Voucher | TezAccount'
     );
   }
 
