@@ -125,27 +125,20 @@ export function DashboardBankStockCol({
         )}
 
         <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
-          {buckets.map((st) => {
-            const pct = totalSkus > 0 ? Math.round((st.val / totalSkus) * 100) : 0;
-
-            return (
-              <button
-                key={st.labelKey}
-                type="button"
-                onClick={() => onNavigate('inventory-products', { stockFilter: st.filter })}
-                className="flex cursor-pointer items-center justify-between gap-1.5 rounded-lg bg-zinc-50 px-2.5 py-2 hover:bg-zinc-100 dark:bg-white/[3%] dark:hover:bg-white/[6%]"
-              >
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <span className={cn('size-1.5 shrink-0 rounded-full', st.barCls)} />
-                  <span className="truncate text-zinc-600 dark:text-zinc-400">{t(st.labelKey)}</span>
-                </span>
-                <span className="flex shrink-0 items-baseline gap-1">
-                  <span className={cn('font-mono-num font-bold tabular-nums', st.textCls)}>{st.val}</span>
-                  <span className="font-mono-num hidden text-[10px] tabular-nums text-zinc-400 @[290px]:inline">{pct}%</span>
-                </span>
-              </button>
-            );
-          })}
+          {buckets.map((st) => (
+            <button
+              key={st.labelKey}
+              type="button"
+              onClick={() => onNavigate('inventory-products', { stockFilter: st.filter })}
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2 hover:bg-zinc-100 dark:bg-white/[3%] dark:hover:bg-white/[6%]"
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span className={cn('size-1.5 shrink-0 rounded-full', st.barCls)} />
+                <span className="truncate text-zinc-600 dark:text-zinc-400">{t(st.labelKey)}</span>
+              </span>
+              <span className={cn('font-mono-num shrink-0 font-bold tabular-nums', st.textCls)}>{st.val}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>

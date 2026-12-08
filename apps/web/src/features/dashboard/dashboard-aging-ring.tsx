@@ -80,7 +80,7 @@ export function DashboardAgingRing({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('aging.allSettledHint')}</p>
         </div>
       ) : (
-        <div className="mt-4 flex flex-1 flex-col justify-between gap-4">
+        <div className="mt-4 flex flex-1 flex-col gap-5">
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="min-w-0">
