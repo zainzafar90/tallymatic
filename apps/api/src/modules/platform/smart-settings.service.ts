@@ -51,6 +51,7 @@ export const DEFAULT_SMART_MODULES: SmartModulesConfig = {
   divisions: true,
   warranty: true,
   priceLists: true,
+  chequePrinting: true,
   workforce: true,
   pos: false,
   projects: false,

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
+import { FALLBACK_SMART_SETTINGS, type SmartModulesDto } from '../features/settings/smart-settings.api';
 import { buildNavSearch, parseNavSearch } from './nav-params';
-import { findMenuKeyForSection, getQuickCreateColumns } from './nav-items';
+import { ERP_NAV_MENUS, findMenuKeyForSection, getQuickCreateColumns } from './nav-items';
 
-describe('Typed navigation params and QuickCreate module filtering', () => {
+describe('Typed navigation params, Octal sidebar order, and Smart Settings wiring', () => {
   it('round-trips section and typed params cleanly while dropping empty values', () => {
     const qs = buildNavSearch('record-receipt', {
       customerId: 'cust-123',
@@ -24,8 +24,45 @@ describe('Typed navigation params and QuickCreate module filtering', () => {
     expect(parseNavSearch('')).toEqual({ section: 'dashboard', params: {} });
   });
 
-  it('places Party Khata cleanly under Sales menu and filters Quick Create by Smart Settings modules', () => {
+  it('matches Octal top-level menu order and wires every SmartModules toggle to a sidebar item', () => {
+    expect(ERP_NAV_MENUS.map((m) => m.label)).toEqual([
+      'Dashboard',
+      'Sales',
+      'Purchases',
+      'Inventory',
+      'Accounts',
+      'Workforce',
+      'Task Center',
+      'Reports Center',
+    ]);
+
+    const referencedKeys = new Set<keyof SmartModulesDto>();
+
+    for (const menu of ERP_NAV_MENUS) {
+      if (menu.moduleKey) {
+        referencedKeys.add(menu.moduleKey);
+      }
+
+      for (const child of menu.children ?? []) {
+        if (child.moduleKey) {
+          referencedKeys.add(child.moduleKey);
+        }
+      }
+    }
+
+    const allModuleKeys = Object.keys(FALLBACK_SMART_SETTINGS.modules) as Array<keyof SmartModulesDto>;
+
+    for (const key of allModuleKeys) {
+      expect(referencedKeys.has(key), `Smart module "${key}" must control at least one sidebar item`).toBe(true);
+    }
+  });
+
+  it('places Party Khata under Sales and filters Quick Create by Smart Settings modules', () => {
     expect(findMenuKeyForSection('khata')).toBe('sales');
+    expect(findMenuKeyForSection('purchase-orders')).toBe('purchases');
+    expect(findMenuKeyForSection('inventory-adjustments')).toBe('inventory');
+    expect(findMenuKeyForSection('banking-reconcile')).toBe('accounts');
+    expect(findMenuKeyForSection('workforce-employees')).toBe('workforce');
 
     const disabledMods = { ...FALLBACK_SMART_SETTINGS.modules, priceLists: false, warranty: false };
     const cols = getQuickCreateColumns(disabledMods);

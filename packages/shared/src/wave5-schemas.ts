@@ -5,6 +5,7 @@ export const smartModulesSchema = z.object({
   divisions: z.boolean().default(true),
   warranty: z.boolean().default(true),
   priceLists: z.boolean().default(true),
+  chequePrinting: z.boolean().default(true),
   workforce: z.boolean().default(true),
   pos: z.boolean().default(false),
   projects: z.boolean().default(false),

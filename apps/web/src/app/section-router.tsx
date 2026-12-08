@@ -31,6 +31,34 @@ const ReportsPage = lazy(() => import('../features/reports/reports-page').then((
 const PlatformPage = lazy(() => import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })));
 const SettingsHubPage = lazy(() => import('../features/settings/settings-hub-page').then((m) => ({ default: m.SettingsHubPage })));
 
+const BANKING_SECTION_TAB: Partial<Record<AppSection, string>> = {
+  banking: 'accounts',
+  'banking-payments': 'payments',
+  'banking-receipts': 'receipts',
+  'banking-transfers': 'transfers',
+  'banking-contra': 'contra',
+  'banking-reconcile': 'reconcile',
+  'banking-cheques': 'cheques',
+};
+
+const PURCHASE_SECTION_TAB: Partial<Record<AppSection, 'orders' | 'bills' | 'payments'>> = {
+  'purchase-orders': 'orders',
+  purchases: 'bills',
+  'purchase-payments': 'payments',
+};
+
+const WAREHOUSE_SECTION_TAB: Partial<Record<AppSection, 'warehouses' | 'adjustments' | 'barcodes'>> = {
+  warehouses: 'warehouses',
+  'inventory-adjustments': 'adjustments',
+  'inventory-barcodes': 'barcodes',
+};
+
+const WORKFORCE_SECTION_TAB: Partial<Record<AppSection, 'employees' | 'targets' | 'recurring'>> = {
+  'workforce-employees': 'employees',
+  'workforce-targets': 'targets',
+  'workforce-recurring': 'recurring',
+};
+
 export interface SectionRouterProps {
   activeSection: AppSection;
   navParams: NavParams;
@@ -48,11 +76,25 @@ export function SectionRouter({
   onNavigate,
   onConsumeAction,
 }: SectionRouterProps) {
+  const bankingTab = BANKING_SECTION_TAB[activeSection];
+  const purchaseTab = PURCHASE_SECTION_TAB[activeSection];
+  const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
+  const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
+  const isPipeline = activeSection === 'sales-quotations' || activeSection === 'sales-orders' || activeSection === 'sales-pipeline';
+
   return (
     <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">Loading view...</div>}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
       {activeSection === 'khata' && khataData && (
         <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
+      {isPipeline && (
+        <SalesPipelinePage
+          initialTab={activeSection === 'sales-orders' ? 'orders' : 'quotations'}
+          initialAction={navParams.action}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
       )}
       {activeSection === 'sales-invoices' && <SalesInvoicesPage onNavigate={onNavigate} />}
       {activeSection === 'sales-receipts' && <SalesReceiptsPage onNavigate={onNavigate} />}
@@ -81,13 +123,11 @@ export function SectionRouter({
           initialInvoiceId={navParams.invoiceId}
         />
       )}
-      {activeSection === 'sales-pipeline' && (
-        <SalesPipelinePage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
-      )}
       {activeSection === 'pos' && khataData && <PosPage data={khataData} />}
-      {activeSection === 'purchases' && (
+      {purchaseTab && (
         <PurchasesPage
           onNavigate={onNavigate}
+          initialTab={purchaseTab}
           initialAction={navParams.action}
           initialSupplierId={navParams.supplierId}
           actionSeq={navSeq}
@@ -98,16 +138,12 @@ export function SectionRouter({
         <PurchaseSuppliersPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'new-supplier-bill' && (
-        <NewSupplierBillPage
-          key={`${navParams.poId ?? ''}-${navSeq}`}
-          onNavigate={onNavigate}
-          initialPoId={navParams.poId}
-        />
+        <NewSupplierBillPage key={`${navParams.poId ?? ''}-${navSeq}`} onNavigate={onNavigate} initialPoId={navParams.poId} />
       )}
-      {activeSection === 'banking' && (
+      {bankingTab && (
         <BankingPage
           initialAction={navParams.action}
-          initialTab={navParams.bankingTab}
+          initialTab={navParams.bankingTab ?? bankingTab}
           initialBankAccountId={navParams.bankAccountId}
           actionSeq={navSeq}
           onConsumeAction={onConsumeAction}
@@ -129,16 +165,22 @@ export function SectionRouter({
         <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'warranty' && khataData && <ShelfWarrantyPage today={khataData.today} />}
-      {activeSection === 'warehouses' && (
-        <WarehousesPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      {warehouseTab && (
+        <WarehousesPage
+          initialTab={warehouseTab}
+          initialAction={navParams.action}
+          actionSeq={navSeq}
+          onConsumeAction={onConsumeAction}
+        />
       )}
       {activeSection === 'manufacturing' && <ManufacturingPage />}
       {activeSection === 'fixed-assets' && <FixedAssetsPage />}
       {activeSection === 'projects-budgets' && <ProjectsBudgetsPage />}
-      {activeSection === 'workforce-recurring' && <WorkforceRecurringPage />}
-      {activeSection === 'accounting' && khataData && (
+      {workforceTab && <WorkforceRecurringPage initialTab={workforceTab} actionSeq={navSeq} />}
+      {(activeSection === 'accounting' || activeSection === 'accounting-coa') && khataData && (
         <AccountingPage
           businessUnits={khataData.businessUnits}
+          initialView={activeSection === 'accounting-coa' ? 'coa' : 'ledger'}
           initialAction={navParams.action}
           actionSeq={navSeq}
           onConsumeAction={onConsumeAction}
@@ -150,11 +192,7 @@ export function SectionRouter({
       {activeSection === 'reports' && <ReportsPage initialReportId={navParams.reportId} />}
       {activeSection === 'platform' && <PlatformPage />}
       {activeSection === 'settings' && (
-        <SettingsHubPage
-          key={`${navParams.settingsTab ?? 'default'}-${navSeq}`}
-          initialTab={navParams.settingsTab}
-          onNavigate={onNavigate}
-        />
+        <SettingsHubPage key={`${navParams.settingsTab ?? 'default'}-${navSeq}`} initialTab={navParams.settingsTab} onNavigate={onNavigate} />
       )}
     </Suspense>
   );

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 'lucide-react';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
+import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
 import { BankAccountLedgerDrawer } from './bank-account-ledger-drawer';
 import { BankAccountsGrid } from './bank-accounts-grid';
@@ -15,7 +15,7 @@ import { BankingPdcPanel } from './banking-pdc-panel';
 import { ChequeBooksPanel } from './cheque-books-panel';
 import { useBankActivity, useBankingOverview } from './banking.queries';
 
-type BankingTab = 'accounts' | 'cheques' | 'reconcile' | 'books';
+export type BankingViewMode = 'accounts' | 'payments' | 'receipts' | 'transfers' | 'contra' | 'reconcile' | 'cheques' | 'books';
 
 export interface BankingPageProps {
   initialAction?: NavActionValue;
@@ -25,7 +25,23 @@ export interface BankingPageProps {
   onConsumeAction?: () => void;
 }
 
-const VALID_BANKING_TABS = new Set<string>(['accounts', 'cheques', 'reconcile', 'books']);
+const VALID_VIEWS = new Set<string>(['accounts', 'payments', 'receipts', 'transfers', 'contra', 'reconcile', 'cheques', 'books']);
+const VIEW_TITLES: Record<BankingViewMode, string> = {
+  accounts: 'Account Balances',
+  payments: 'Other Payments',
+  receipts: 'Other Receipts',
+  transfers: 'Transfers',
+  contra: 'Contra Payments',
+  reconcile: 'Bank Reconciliation',
+  cheques: 'Post-Dated Cheques',
+  books: 'Cheque Books',
+};
+const VIEW_TYPE_FILTER: Partial<Record<BankingViewMode, string[]>> = {
+  payments: ['EP', 'VP', 'RSR'],
+  receipts: ['ER', 'SR', 'RVP'],
+  transfers: ['TRI', 'TRO', 'TR'],
+  contra: ['CN', 'CONTRA'],
+};
 
 export function BankingPage({
   initialAction,
@@ -34,8 +50,8 @@ export function BankingPage({
   actionSeq,
   onConsumeAction,
 }: BankingPageProps) {
-  const startTab: BankingTab = initialTab && VALID_BANKING_TABS.has(initialTab) ? (initialTab as BankingTab) : 'accounts';
-  const [tab, setTab] = useState<BankingTab>(startTab);
+  const startView: BankingViewMode = initialTab && VALID_VIEWS.has(initialTab) ? (initialTab as BankingViewMode) : 'accounts';
+  const [view, setView] = useState<BankingViewMode>(startView);
   const [drawerMode, setDrawerMode] = useState<BankingDrawerMode | null>(null);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [editingBank, setEditingBank] = useState<EditableAccountSeed | null>(null);
@@ -47,8 +63,8 @@ export function BankingPage({
   const activityQuery = useBankActivity();
 
   useEffect(() => {
-    if (initialTab && VALID_BANKING_TABS.has(initialTab)) {
-      setTab(initialTab as BankingTab);
+    if (initialTab && VALID_VIEWS.has(initialTab)) {
+      setView(initialTab as BankingViewMode);
     }
 
     if (initialBankAccountId) {
@@ -65,23 +81,48 @@ export function BankingPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading banks &amp; cash accounts...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">Loading bank &amp; cash accounts...</div>;
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {
-    return (
-      <QueryErrorState
-        title="Failed to load bank & cash accounts"
-        error={bankingQuery.error}
-        onRetry={() => void bankingQuery.refetch()}
-      />
-    );
+    return <QueryErrorState title="Failed to load bank & cash accounts" error={bankingQuery.error} onRetry={() => void bankingQuery.refetch()} />;
   }
 
   const data = bankingQuery.data;
-  const bankSections = data.bankSectionId
-    ? [{ id: data.bankSectionId, code: '2309', name: 'Cash & Bank', category: 'asset' }]
-    : [];
+  const bankSections = data.bankSectionId ? [{ id: data.bankSectionId, code: '2309', name: 'Cash & Bank', category: 'asset' }] : [];
+  const allRows = activityQuery.data?.rows ?? [];
+  const typeFilter = VIEW_TYPE_FILTER[view];
+  const visibleRows = typeFilter
+    ? allRows.filter((row) => typeFilter.some((code) => row.voucherType.toUpperCase().includes(code) || row.voucherNo.toUpperCase().startsWith(code)))
+    : allRows;
+
+  function handlePrimaryAction() {
+    if (view === 'payments') {
+      setDrawerMode('expense');
+    } else if (view === 'receipts') {
+      setDrawerMode('receipt');
+    } else if (view === 'transfers') {
+      setDrawerMode('transfer');
+    } else if (view === 'contra') {
+      setDrawerMode('contra');
+    } else if (view === 'cheques') {
+      setDrawerMode('pdc');
+    } else {
+      setEditingBank(null);
+      setAccountDrawerOpen(true);
+    }
+  }
+
+  const primaryLabels: Record<BankingViewMode, string> = {
+    accounts: 'New Account',
+    payments: 'New Payment',
+    receipts: 'New Receipt',
+    transfers: 'New Transfer',
+    contra: 'New Contra',
+    reconcile: 'New Account',
+    cheques: 'Add Cheque',
+    books: 'New Account',
+  };
 
   function openNewBank() {
     setEditingBank(null);
@@ -93,115 +134,75 @@ export function BankingPage({
     setAccountDrawerOpen(true);
   }
 
-  const activityRows = activityQuery.data?.rows ?? [];
+  function handleReconcileAccount(acct: (typeof data.bankAccounts)[number]) {
+    setReconcileBankId(acct.id);
+    setView('reconcile');
+  }
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title="Banks, Cash & Cheques"
-        subtitle="Manage cash registers & bank accounts, record money in/out, transfer funds, track post-dated cheques, and reconcile bank statements."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setDrawerMode('expense')}>
-              <Receipt className="size-4" />
-              <span>Expense</span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setDrawerMode('receipt')}>
-              <ArrowDownLeft className="size-4" />
-              <span>Other Receipt</span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setDrawerMode('transfer')}>
-              <ArrowLeftRight className="size-4" />
-              <span>Transfer</span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setDrawerMode('contra')}>
-              <Scale className="size-4" />
-              <span>Party Offset</span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setDrawerMode('pdc')}>
-              <FileCheck2 className="size-4" />
-              <span>Add Cheque</span>
-            </Button>
-            <Button size="sm" variant="primary" onClick={openNewBank} disabled={!data.bankSectionId}>
-              <Plus className="size-4" />
-              <span>Add Bank / Cash</span>
-            </Button>
-          </div>
-        }
-      />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{VIEW_TITLES[view]}</h1>
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            {data.bankAccounts.length} bank &amp; cash account(s) · {data.summary.pendingPdcCount} pending cheque(s)
+          </p>
+        </div>
 
-      <div className="flex flex-wrap gap-1 rounded-xl border border-zinc-950/10 bg-zinc-50 p-1 dark:border-white/10 dark:bg-white/5">
-        {([
-          { id: 'accounts', label: `Bank & Cash Accounts (${data.bankAccounts.length})` },
-          { id: 'cheques', label: `Post-Dated Cheques (${data.summary.pendingPdcCount})` },
-          { id: 'reconcile', label: 'Bank Reconciliation' },
-          { id: 'books', label: 'Cheque Books' },
-        ] as const).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={
-              tab === item.id
-                ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
-                : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
-            }
-          >
-            {item.label}
-          </button>
-        ))}
+        <div className="flex items-center gap-2">
+          <ActionMenu
+            label="Record Entry"
+            items={[
+              { label: 'Other Payment / Expense', icon: <Receipt className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('expense') },
+              { label: 'Other Receipt', icon: <ArrowDownLeft className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('receipt') },
+              { label: 'Bank / Cash Transfer', icon: <ArrowLeftRight className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('transfer') },
+              { label: 'Contra (Party Offset)', icon: <Scale className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('contra') },
+              { label: 'Post-Dated Cheque', icon: <FileCheck2 className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('pdc') },
+              { label: 'Add Bank / Cash Account', icon: <Plus className="size-3.5 text-zinc-400" />, disabled: !data.bankSectionId, onClick: openNewBank },
+            ]}
+          />
+          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={view === 'accounts' && !data.bankSectionId}>
+            <Plus className="size-3.5" /> {primaryLabels[view]}
+          </Button>
+        </div>
       </div>
 
-      {tab === 'accounts' && (
+      {(view === 'cheques' || view === 'books') && (
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="xs" variant={view === 'cheques' ? 'dark' : 'outline'} onClick={() => setView('cheques')}>Post-Dated Cheques ({data.summary.pendingPdcCount})</Button>
+          <Button size="xs" variant={view === 'books' ? 'dark' : 'outline'} onClick={() => setView('books')}>Cheque Books</Button>
+        </div>
+      )}
+
+      {view === 'accounts' && (
         <div className="space-y-5">
           <BankAccountsGrid
             accounts={data.bankAccounts}
             currencyPrefix={t.currencyPrefix}
             onEdit={openEditBank}
             onViewLedger={(acct) => setLedgerBankId(acct.id)}
-            onReconcile={(acct) => {
-              setReconcileBankId(acct.id);
-              setTab('reconcile');
-            }}
+            onReconcile={handleReconcileAccount}
           />
-
-          <BankActivityTable rows={activityRows} currencyPrefix={t.currencyPrefix} />
+          <BankActivityTable rows={allRows} currencyPrefix={t.currencyPrefix} />
         </div>
       )}
 
-      {tab === 'cheques' && (
-        <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={t.currencyPrefix} />
+      {(view === 'payments' || view === 'receipts' || view === 'transfers' || view === 'contra') && (
+        <BankActivityTable rows={visibleRows} currencyPrefix={t.currencyPrefix} />
       )}
 
-      {tab === 'reconcile' && (
-        <BankReconciliationPanel
-          bankAccounts={data.bankAccounts}
-          initialBankId={reconcileBankId}
-          today={data.today}
-          currencyPrefix={t.currencyPrefix}
-        />
+      {view === 'cheques' && <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={t.currencyPrefix} />}
+      {view === 'reconcile' && (
+        <BankReconciliationPanel bankAccounts={data.bankAccounts} initialBankId={reconcileBankId} today={data.today} currencyPrefix={t.currencyPrefix} />
       )}
+      {view === 'books' && <ChequeBooksPanel bankAccounts={data.bankAccounts} />}
 
-      {tab === 'books' && <ChequeBooksPanel bankAccounts={data.bankAccounts} />}
-
-      {drawerMode && (
-        <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />
-      )}
-      <BankAccountLedgerDrawer
-        bankAccountId={ledgerBankId}
-        currencyPrefix={t.currencyPrefix}
-        onClose={() => setLedgerBankId(null)}
-      />
+      {drawerMode && <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />}
+      <BankAccountLedgerDrawer bankAccountId={ledgerBankId} currencyPrefix={t.currencyPrefix} onClose={() => setLedgerBankId(null)} />
       {accountDrawerOpen && bankSections.length > 0 && (
         <AccountFormDrawer
-          isOpen
-          isBankOnly
-          sections={bankSections}
-          defaultSectionId={data.bankSectionId ?? undefined}
-          suggestedCode={data.nextBankCode}
-          today={data.today}
-          editing={editingBank}
-          onClose={() => setAccountDrawerOpen(false)}
+          isOpen isBankOnly sections={bankSections} defaultSectionId={data.bankSectionId ?? undefined}
+          suggestedCode={data.nextBankCode} today={data.today} editing={editingBank} onClose={() => setAccountDrawerOpen(false)}
         />
       )}
     </div>

@@ -68,13 +68,9 @@ export function DesktopSidebar({
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>{orgName}</p>
-            <button
-              type="button"
-              onClick={() => onSelectSection('settings')}
-              className="cursor-pointer truncate rounded text-start text-[11px] text-zinc-500 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-zinc-400 dark:hover:text-emerald-400"
-            >
-              {formatFiscalLabel(fiscalMode)} · Settings
-            </button>
+            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+              {formatFiscalLabel(fiscalMode)}
+            </p>
           </div>
         </div>
       </SidebarHeader>

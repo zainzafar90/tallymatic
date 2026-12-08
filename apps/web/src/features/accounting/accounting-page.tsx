@@ -22,22 +22,29 @@ import { TrialBalanceTable } from './trial-balance-table';
 
 export interface AccountingPageProps {
   businessUnits: BusinessUnitSummary[];
+  initialView?: 'ledger' | 'coa';
   initialAction?: NavActionValue;
   actionSeq?: number;
   onConsumeAction?: () => void;
 }
 
-export function AccountingPage({ businessUnits, initialAction, actionSeq, onConsumeAction }: AccountingPageProps) {
+export function AccountingPage({ businessUnits, initialView, initialAction, actionSeq, onConsumeAction }: AccountingPageProps) {
   const { t } = useLocale();
   const [rawBasis, setBasisParam] = useUrlParam('basis', 'accrual');
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
   const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
-  const [view, setView] = useUrlParam('view', 'ledger');
+  const [view, setView] = useUrlParam('view', initialView ?? 'ledger');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [isJvOpen, setIsJvOpen] = useState(false);
   const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate);
   const registerQuery = useJournalRegister();
+
+  useEffect(() => {
+    if (initialView) {
+      setView(initialView);
+    }
+  }, [initialView, actionSeq, setView]);
 
   useEffect(() => {
     if (initialAction === 'new') {

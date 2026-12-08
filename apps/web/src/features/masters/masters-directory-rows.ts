@@ -11,6 +11,9 @@ export interface DirectoryRow {
   code: string;
   name: string;
   details: string;
+  categoryLabel?: string;
+  salePrice?: number;
+  qtyOnHand?: number;
   status: string;
 }
 
@@ -89,11 +92,15 @@ export function buildDirectoryRows(params: {
     })),
     products: filteredProducts.map((p) => {
       const catLabel = p.categoryId ? catNameById.get(p.categoryId) : null;
+      const unitLabel = unitNameById.get(p.defaultBusinessUnitId ?? '') ?? 'General';
       const prefixLabel = catLabel ? `${catLabel} · ` : '';
 
       return {
         id: p.id, entity: 'products', code: p.code, name: p.name,
-        details: `${prefixLabel}${unitNameById.get(p.defaultBusinessUnitId ?? '') ?? 'General'} · Stock: ${p.stockOnHand ?? 0} · Sale ${formatCurrency(p.salePrice, currencyPrefix)}`,
+        categoryLabel: catLabel ?? unitLabel,
+        salePrice: p.salePrice,
+        qtyOnHand: p.stockOnHand ?? 0,
+        details: `${prefixLabel}${unitLabel} · Stock: ${p.stockOnHand ?? 0} · Sale ${formatCurrency(p.salePrice, currencyPrefix)}`,
         status: p.status,
       };
     }),

@@ -4,6 +4,7 @@ export interface SmartModulesDto {
   divisions: boolean;
   warranty: boolean;
   priceLists: boolean;
+  chequePrinting: boolean;
   workforce: boolean;
   pos: boolean;
   projects: boolean;
@@ -30,6 +31,7 @@ export const FALLBACK_SMART_SETTINGS: SmartSettingsResponse = {
     divisions: true,
     warranty: true,
     priceLists: true,
+    chequePrinting: true,
     workforce: true,
     pos: false,
     projects: false,

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Command, Settings } from 'lucide-react';
-import { cn } from '../components/ui/cn';
+import { Command } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { SECTION_LABELS, type AppSection, type NavigateFn } from './nav-items';
 import { QuickCreateMenu } from './quick-create-menu';
+import { SettingsMenu } from './settings-menu';
 
 export interface TopBarProps {
   activeSection: AppSection;
@@ -13,11 +13,11 @@ export interface TopBarProps {
 }
 
 export function TopBar({ activeSection, modules, onNavigate, onOpenCommandPalette }: TopBarProps) {
-  const [quickOpen, setQuickOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'none' | 'quick' | 'settings'>('none');
   const meta = SECTION_LABELS[activeSection];
 
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-950/5 pb-4 dark:border-white/10">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-950/5 pb-3.5 dark:border-white/10">
       <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         <span className="font-medium">{meta.group}</span>
         <span>/</span>
@@ -38,27 +38,20 @@ export function TopBar({ activeSection, modules, onNavigate, onOpenCommandPalett
         </button>
 
         <QuickCreateMenu
-          isOpen={quickOpen}
+          isOpen={openMenu === 'quick'}
           modules={modules}
-          onToggle={() => setQuickOpen((v) => !v)}
-          onClose={() => setQuickOpen(false)}
+          onToggle={() => setOpenMenu((prev) => (prev === 'quick' ? 'none' : 'quick'))}
+          onClose={() => setOpenMenu('none')}
           onNavigate={onNavigate}
         />
 
-        <button
-          type="button"
-          onClick={() => onNavigate('settings')}
-          aria-label="Open Settings"
-          title="Settings & Smart Modules"
-          className={cn(
-            'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/10 transition dark:border-white/10',
-            activeSection === 'settings'
-              ? 'bg-emerald-600 text-white border-emerald-700'
-              : 'bg-white text-zinc-700 hover:bg-zinc-50 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10'
-          )}
-        >
-          <Settings className="size-4" />
-        </button>
+        <SettingsMenu
+          isOpen={openMenu === 'settings'}
+          isSettingsActive={activeSection === 'settings' || activeSection === 'accounting-coa'}
+          onToggle={() => setOpenMenu((prev) => (prev === 'settings' ? 'none' : 'settings'))}
+          onClose={() => setOpenMenu('none')}
+          onNavigate={onNavigate}
+        />
       </div>
     </div>
   );

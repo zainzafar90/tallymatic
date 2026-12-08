@@ -22,6 +22,7 @@ export interface SmartModulesConfig {
   divisions: boolean;
   warranty: boolean;
   priceLists: boolean;
+  chequePrinting: boolean;
   workforce: boolean;
   pos: boolean;
   projects: boolean;
