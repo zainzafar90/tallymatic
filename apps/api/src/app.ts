@@ -9,6 +9,7 @@ import { createPublicRateLimiter } from './infra/public-rate-limit.js';
 import { createAuth, type TallymaticAuth } from './infra/auth.js';
 import { ForbiddenError, handleApiError } from './infra/errors.js';
 import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
+import { registerWebSpaFallback } from './infra/serve-web-spa.js';
 import {
   tenantContextMiddleware,
   type ApiEnv,
@@ -56,6 +57,7 @@ export interface CreateAppOptions {
   authConfig?: { databaseUrl: string; secret: string; baseUrl: string; trustedOrigins?: string[]; isProduction?: boolean };
   resolveSession?: SessionResolver;
   devFallbackSession?: AuthenticatedContext;
+  serveWebDist?: boolean;
 }
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -203,6 +205,8 @@ export function createApp(options: CreateAppOptions) {
     });
     app.get('/docs', apiReference({ url: '/api/openapi.json', theme: 'kepler' }));
   }
+
+  registerWebSpaFallback(app, isProd || Boolean(options.serveWebDist));
 
   return app;
 }

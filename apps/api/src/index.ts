@@ -48,6 +48,7 @@ async function startServer() {
       isProduction: config.nodeEnv === 'production',
     },
     devFallbackSession,
+    serveWebDist: config.serveWebDist,
   });
 
   createJobQueue(config.databaseAdminUrl)

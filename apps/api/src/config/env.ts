@@ -14,6 +14,7 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default('http://127.0.0.1:4000,http://localhost:4000'),
   ALLOW_DEV_SESSION_FALLBACK: z.enum(['true', 'false']).default('false'),
   SEED_DEMO_SHOP: z.enum(['true', 'false']).default('false'),
+  SERVE_WEB_DIST: z.enum(['true', 'false']).default('false'),
 });
 
 export interface ApiConfig {
@@ -30,6 +31,7 @@ export interface ApiConfig {
   corsOrigins: string[];
   allowDevSessionFallback: boolean;
   seedDemoShop: boolean;
+  serveWebDist: boolean;
 }
 
 export function loadApiConfig(rawEnv: Record<string, string | undefined> = process.env): ApiConfig {
@@ -93,5 +95,6 @@ export function loadApiConfig(rawEnv: Record<string, string | undefined> = proce
     allowDevSessionFallback:
       parsed.NODE_ENV !== 'production' && parsed.ALLOW_DEV_SESSION_FALLBACK === 'true',
     seedDemoShop: parsed.NODE_ENV !== 'production' && parsed.SEED_DEMO_SHOP === 'true',
+    serveWebDist: parsed.NODE_ENV === 'production' || parsed.SERVE_WEB_DIST === 'true',
   };
 }
