@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
+import { isFractionalUom, qtyInputAttrs } from '@tallymatic/shared';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
@@ -36,6 +37,8 @@ export function WarehouseActionDrawer({ kind, data, onClose }: WarehouseActionDr
   const [uomId, setUomId] = useState('');
   const [notes, setNotes] = useState('');
   const { createWarehouse, transferStock, createUom } = useWarehouseMutations();
+  const selectedUom = data.uoms.find((u) => u.id === uomId);
+  const transferQtyProps = qtyInputAttrs(isFractionalUom(selectedUom?.code));
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -118,7 +121,7 @@ export function WarehouseActionDrawer({ kind, data, onClose }: WarehouseActionDr
               options={data.products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('common:fields.quantity')} isMono type="number" step="0.01" value={qty} onChange={(e) => setQty(e.target.value)} required />
+              <Input label={t('common:fields.quantity')} isMono type="number" min={transferQtyProps.min} step={transferQtyProps.step} inputMode={transferQtyProps.inputMode} value={qty} onChange={(e) => setQty(e.target.value)} required />
               <Select
                 label={t('drawers.transfer.uom')}
                 value={uomId}

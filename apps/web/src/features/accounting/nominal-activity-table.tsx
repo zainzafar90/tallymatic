@@ -46,7 +46,7 @@ export function NominalActivityTable({ rows }: NominalActivityTableProps) {
                 {row.accountName}
               </td>
               <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">{row.businessUnitName}</td>
-              <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{row.description}</td>
+              <td className="max-w-md whitespace-normal break-words px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{row.description}</td>
               <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
                 {row.debit > 0 ? formatDisplayCurrency(row.debit, currencyPrefix) : '—'}
               </td>

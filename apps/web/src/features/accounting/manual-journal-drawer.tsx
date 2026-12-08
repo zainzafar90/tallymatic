@@ -88,7 +88,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
       isOpen={isOpen}
       title={t('manual.title')}
       subtitle={t('manual.subtitle')}
-      size="lg"
+      size="2xl"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -162,7 +162,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common:actions.cancel')}
           </Button>
-          <Button type="submit" disabled={!isBalanced || postJournal.isPending}>
+          <Button type="submit" variant="primary" disabled={!isBalanced || postJournal.isPending}>
             {postJournal.isPending ? t('common:states.posting') : t('manual.post')}
           </Button>
         </div>

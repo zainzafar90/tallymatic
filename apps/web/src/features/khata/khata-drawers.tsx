@@ -37,6 +37,7 @@ export function KhataDrawers({
         isOpen={drawer === 'tranche'}
         title={t('gotPayment')}
         subtitle={t('drawer.trancheSubtitle', { name })}
+        size="xl"
         onClose={onClose}
       >
         <TranchePaymentDrawer
@@ -54,7 +55,7 @@ export function KhataDrawers({
         isOpen={drawer === 'sale'}
         title={t('newBill')}
         subtitle={t('drawer.saleSubtitle', { name })}
-        size="xl"
+        size="2xl"
         onClose={onClose}
       >
         <CombinedSaleDrawer
@@ -72,6 +73,7 @@ export function KhataDrawers({
         isOpen={drawer === 'claim'}
         title={t('logClaim')}
         subtitle={t('drawer.claimSubtitle', { name })}
+        size="xl"
         onClose={onClose}
       >
         <WarrantyClaimDrawer

@@ -63,14 +63,14 @@ export function SalesInvoicesTable({
 
               return (
                 <tr key={inv.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${inv.status === 'voided' ? 'opacity-55' : ''}`}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'} className="px-1.5 py-0 text-[10px]">
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <div className="flex items-center gap-1.5 whitespace-nowrap">
+                      <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'} className="shrink-0 px-1.5 py-0 text-[10px]">
                         {inv.docType === 'SC' ? t('print.creditNote') : t('print.invoice')}
                       </Badge>
-                      <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{inv.invoiceNumber}</span>
+                      <span className="font-mono-num whitespace-nowrap font-semibold text-zinc-950 dark:text-white">{inv.invoiceNumber}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-zinc-500">
+                    <p className="mt-0.5 whitespace-nowrap text-[11px] text-zinc-500">
                       <DateText value={inv.invoiceDate} /> · {t('invoices.due')} <DateText value={inv.dueDate} />
                     </p>
                   </td>
@@ -79,8 +79,8 @@ export function SalesInvoicesTable({
                   </td>
                   <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</td>
                   <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.divisions.join(', ') || t('common:status.general')}</td>
-                  <td className="px-4 py-3 text-end"><Money amount={inv.total} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
-                  <td className="px-4 py-3 text-end"><Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" /></td>
+                  <td className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.total} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
+                  <td className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" /></td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-1">
                       <StatusBadge status={displayStatus} />

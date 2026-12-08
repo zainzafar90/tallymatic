@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { i18n } from '../i18n';
 import { FALLBACK_SMART_SETTINGS, type SmartModulesDto } from '../features/settings/smart-settings.api';
 import { buildNavSearch, parseNavSearch } from './nav-params';
-import { ERP_NAV_MENUS, findMenuKeyForSection, getQuickCreateColumns } from './nav-items';
+import { ERP_NAV_MENUS, findMenuKeyForSection, getQuickCreateColumns, resolveNavHighlightSection } from './nav-items';
 
 describe('Typed navigation params, Octal sidebar order, and Smart Settings wiring', () => {
   it('round-trips section and typed params cleanly while dropping empty values', () => {
@@ -86,5 +86,16 @@ describe('Typed navigation params, Octal sidebar order, and Smart Settings wirin
 
       expect(isCreateFlow, `${item.labelKey} must launch a creation flow`).toBe(true);
     }
+  });
+
+  it('maps creation/detail sub-routes back to their parent sidebar entry and menu', () => {
+    expect(resolveNavHighlightSection('sales-quotation-workbench')).toBe('sales-quotations');
+    expect(resolveNavHighlightSection('new-invoice')).toBe('sales-invoices');
+    expect(resolveNavHighlightSection('record-receipt')).toBe('sales-receipts');
+    expect(resolveNavHighlightSection('sales-pipeline')).toBe('sales-orders');
+    expect(resolveNavHighlightSection('new-supplier-bill')).toBe('purchases');
+    expect(resolveNavHighlightSection('accounting-coa')).toBe('accounting');
+    expect(findMenuKeyForSection('accounting-coa')).toBe('accounts');
+    expect(findMenuKeyForSection('sales-quotation-workbench')).toBe('sales');
   });
 });

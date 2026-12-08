@@ -151,7 +151,7 @@ export function QuickReturnDrawer({
   const actionLabel = mode === 'return_good' ? t('quickReturn.submitReturn') : t('quickReturn.submitClaim');
 
   return (
-    <SheetDialog isOpen={isOpen} onClose={onClose} size="lg" title={t('quickReturn.title')} subtitle={t('quickReturn.subtitle')}>
+    <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('quickReturn.title')} subtitle={t('quickReturn.subtitle')}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>

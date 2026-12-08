@@ -160,6 +160,35 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Dynamic 124-Scope RBAC, Lock Policie
     expect(body2.receipt.invoiceNumber).toBe(body1.receipt.invoiceNumber);
     expect(body2.receipt.receiptVoucherNo).toBe(body1.receipt.receiptVoucherNo);
 
+    /* Flat PKR counter discount + percentage discount + over-subtotal guard */
+    const posFlat = await sendJson(app, 'POST', '/api/pos/checkout', {
+      customerId: customer.id,
+      saleDate: today,
+      paymentMode: 'cash',
+      bankAccountCode: NOMINAL_CODES.CASH_ON_HAND,
+      discountType: 'amount',
+      discountValue: 150,
+      clientOfflineId: `pos-flat-${suffix}`,
+      lines: [{ productId: product.id, qty: 2, taxRatePct: 0 }],
+    });
+    expect(posFlat.status).toBe(201);
+    const flatBody = (await posFlat.json()) as { receipt: { subtotal: number; discount: number; total: number } };
+    expect(flatBody.receipt.subtotal).toBe(1500);
+    expect(flatBody.receipt.discount).toBe(150);
+    expect(flatBody.receipt.total).toBe(1350);
+
+    const posTooHigh = await sendJson(app, 'POST', '/api/pos/checkout', {
+      customerId: customer.id,
+      saleDate: today,
+      paymentMode: 'cash',
+      bankAccountCode: NOMINAL_CODES.CASH_ON_HAND,
+      discountType: 'amount',
+      discountValue: 2000,
+      clientOfflineId: `pos-bad-${suffix}`,
+      lines: [{ productId: product.id, qty: 1, taxRatePct: 0 }],
+    });
+    expect(posTooHigh.status).toBe(400);
+
     const stmts = await getAccountingStatements(appDb, tenant.org.id, 'accrual');
     expect(stmts.trialBalance.isBalanced).toBe(true);
   });

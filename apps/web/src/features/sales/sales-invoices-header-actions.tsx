@@ -21,14 +21,22 @@ export function SalesInvoicesHeaderActions({ returnsMode, onNavigate, onOpenBatc
       <Button size="xs" variant={returnsMode ? 'primary' : 'outline'} onClick={onOpenQuickReturn}>
         <RotateCcw className="size-3.5" /> {t('invoices.returnClaim')}
       </Button>
-      <Button size="xs" variant="outline" onClick={onOpenBatch}>
-        <Layers className="size-3.5" /> {t('invoices.batchInvoices')}
-      </Button>
+      {!returnsMode && (
+        <Button size="xs" variant="outline" onClick={onOpenBatch}>
+          <Layers className="size-3.5" /> {t('invoices.batchInvoices')}
+        </Button>
+      )}
       <Button size="xs" variant="outline" onClick={() => onNavigate('record-receipt')}>
         <Receipt className="size-3.5" /> {t('invoices.recordReceipt')}
       </Button>
       <Menu>
-        <MenuButton className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-700/90 bg-emerald-600 px-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-500 sm:h-7 sm:text-xs">
+        <MenuButton
+          className={
+            returnsMode
+              ? 'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-950/15 bg-white px-2.5 text-sm font-semibold text-zinc-900 shadow-xs hover:bg-zinc-50 sm:h-7 sm:text-xs dark:border-white/15 dark:bg-white/5 dark:text-zinc-100 dark:hover:bg-white/10'
+              : 'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-700/90 bg-emerald-600 px-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-500 sm:h-7 sm:text-xs'
+          }
+        >
           <FilePlus2 className="size-3.5" />
           <span>{t('invoices.createNew')}</span>
           <ChevronDown className="size-3.5" />

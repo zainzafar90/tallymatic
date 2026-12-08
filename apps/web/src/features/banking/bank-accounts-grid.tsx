@@ -85,7 +85,7 @@ export function BankAccountsGrid({
               </div>
               <div className="flex items-center gap-1">
                 {onViewLedger && (
-                  <Button size="xs" variant="ghost" onClick={() => onViewLedger(acct)}>
+                  <Button size="xs" variant="outline" onClick={() => onViewLedger(acct)}>
                     <BookOpen className="size-3" />
                     <span>{t('accounts.statement')}</span>
                   </Button>

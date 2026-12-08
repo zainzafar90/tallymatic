@@ -162,16 +162,22 @@ export function normalizeAppSection(raw: string): AppSection {
   return VALID_SECTIONS.has(raw) ? (raw as AppSection) : 'dashboard';
 }
 
+const SUBSECTION_HIGHLIGHT_MAP: Partial<Record<AppSection, AppSection>> = {
+  'sales-quotation-workbench': 'sales-quotations',
+  'new-invoice': 'sales-invoices',
+  'record-receipt': 'sales-receipts',
+  'sales-pipeline': 'sales-orders',
+  'new-supplier-bill': 'purchases',
+  'accounting-coa': 'accounting',
+};
+
+export function resolveNavHighlightSection(section: AppSection): AppSection {
+  return SUBSECTION_HIGHLIGHT_MAP[section] ?? section;
+}
+
 export function findMenuKeyForSection(section: AppSection): string | null {
-  if (section === 'new-invoice' || section === 'record-receipt' || section === 'sales-pipeline' || section === 'sales-quotation-workbench') {
-    return 'sales';
-  }
-
-  if (section === 'new-supplier-bill') {
-    return 'purchases';
-  }
-
-  const match = ERP_NAV_MENUS.find((m) => m.children?.some((c) => c.id === section));
+  const effective = resolveNavHighlightSection(section);
+  const match = ERP_NAV_MENUS.find((m) => m.children?.some((c) => c.id === effective));
 
   return match?.key ?? null;
 }

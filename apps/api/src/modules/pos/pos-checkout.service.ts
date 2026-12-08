@@ -16,6 +16,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { applyPosCartDiscountTx } from './pos-discount.helper.js';
 
 export async function runPosCheckout(
   db: TallymaticDb,
@@ -104,8 +105,17 @@ export async function runPosCheckout(
             packCataloguePriceMinor,
             unitPriceMinor: line.unitPriceMinor,
             unitPriceMajor: line.unitPriceMajor,
+            discountPct: line.discountPct,
             taxRatePct: line.taxRatePct,
           };
+        });
+        const discountedLines = await applyPosCartDiscountTx(tx, {
+          organizationId,
+          customerId: customer.id,
+          discountType: payload.discountType,
+          discountValue: payload.discountValue,
+          lines: resolvedLines,
+          salePricesByProductId: new Map(prodRows.map((p) => [p.id, p.salePriceMinor])),
         });
 
         const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
@@ -116,7 +126,7 @@ export async function runPosCheckout(
           invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
           skipCreditLimitCheck: true,
-          lines: resolvedLines,
+          lines: discountedLines,
         });
 
         const totalMinor = invoice.totalMinor;
@@ -155,6 +165,8 @@ export async function runPosCheckout(
           customerName: customer.businessName,
           paymentMode: payload.paymentMode,
           clientOfflineId: payload.clientOfflineId ?? null,
+          subtotal: minorToNumber(invoice.subtotalMinor),
+          discount: minorToNumber(invoice.discountMinor),
           total: minorToNumber(totalMinor),
           totalMinor: totalMinor.toString(),
           tendered: minorToNumber(tenderedMinor),

@@ -118,7 +118,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('common:fields.quantity')} type="number" step="0.01" min="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
+              <Input label={t('common:fields.quantity')} type="number" step="1" min="1" inputMode="numeric" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
               {direction === 'in' && (
                 <Input label={t('drawers.adjustment.unitCost')} isMono value={unitCost} onChange={(e) => setUnitCost(e.target.value)} required />
               )}

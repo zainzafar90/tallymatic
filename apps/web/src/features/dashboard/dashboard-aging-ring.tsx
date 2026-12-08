@@ -66,7 +66,7 @@ export function DashboardAgingRing({
         <button
           type="button"
           onClick={onViewReport}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+          className="inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
         >
           <span>{t('aging.report')}</span>
           <ArrowRight className="size-3 rtl:rotate-180" />

@@ -4,8 +4,8 @@ import {
   safeText,
   type OrgLetterhead,
   type PdfDoc,
-  type TableCol,
 } from './pdf-core.helper.js';
+export { drawVectorTable } from './pdf-table.helper.js';
 
 const STATUS_LABEL_MAP: Record<string, string> = {
   approved: 'Open',
@@ -117,51 +117,6 @@ export function drawPartyAndMetaBox(doc: PdfDoc, startY: number, partyHeading: s
   });
 
   return startY + boxH + 12;
-}
-
-export function drawVectorTable(doc: PdfDoc, startY: number, cols: TableCol[], rows: string[][]): number {
-  const left = A4_MARGIN;
-  const maxY = doc.page.height - A4_MARGIN - 36;
-  const drawHeader = (y: number) => {
-    doc.rect(left, y, A4_CONTENT_W, 20).fill('#18181b');
-    let cx = left + 5;
-
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7.2);
-
-    for (const col of cols) {
-      doc.text(safeText(col.label.toUpperCase()), cx, y + 6, { width: col.width - 8, align: col.align ?? 'left', lineBreak: false, ellipsis: true });
-      cx += col.width;
-    }
-
-    return y + 20;
-  };
-
-  let y = drawHeader(startY);
-
-  rows.forEach((row, rIdx) => {
-    const rowH = 18;
-
-    if (y + rowH > maxY) {
-      doc.addPage();
-      y = drawHeader(A4_MARGIN);
-    }
-
-    if (rIdx % 2 === 1) {
-      doc.rect(left, y, A4_CONTENT_W, rowH).fill('#f4f4f5');
-    }
-
-    let cx = left + 5;
-
-    doc.fillColor('#18181b').font('Helvetica').fontSize(8);
-    cols.forEach((col, cIdx) => {
-      doc.text(safeText(row[cIdx] ?? ''), cx, y + 5, { width: col.width - 8, align: col.align ?? 'left', lineBreak: false, ellipsis: true });
-      cx += col.width;
-    });
-    doc.moveTo(left, y + rowH).lineTo(left + A4_CONTENT_W, y + rowH).lineWidth(0.35).strokeColor('#e4e4e7').stroke();
-    y += rowH;
-  });
-
-  return y + 10;
 }
 
 export function drawTotalsAndSignatures(

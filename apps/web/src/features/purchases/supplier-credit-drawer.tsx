@@ -102,7 +102,7 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
         />
         <div className="grid grid-cols-3 gap-3">
           <Input type="date" label={t('credit.returnDate')} value={creditDate} onChange={(e) => setCreditDate(e.target.value)} required />
-          <Input type="number" min="0.01" step="any" label={t('credit.qtyReturned')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
+          <Input type="number" min="1" step="1" inputMode="numeric" label={t('credit.qtyReturned')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
           <Input type="number" min="0" max="100" step="any" label={t('credit.taxPct')} value={taxRatePct} onChange={(e) => setTaxRatePct(e.target.value)} isMono />
         </div>
         <Input label={t('credit.reason')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('credit.reasonPlaceholder')} required />

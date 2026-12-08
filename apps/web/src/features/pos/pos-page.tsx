@@ -33,6 +33,8 @@ export function PosPage({ data }: PosPageProps) {
   const [bankAccountCode, setBankAccountCode] = useState('');
   const [paymentMode, setPaymentMode] = useState('cash');
   const [taxRatePct, setTaxRatePct] = useState(0);
+  const [discountType, setDiscountType] = useState<'amount' | 'pct'>('amount');
+  const [discountValue, setDiscountValue] = useState('');
   const [tendered, setTendered] = useState('');
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [queue, setQueue] = useState<QueuedPosOrder[]>(() => loadOfflinePosQueue());
@@ -46,12 +48,16 @@ export function PosPage({ data }: PosPageProps) {
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = bankAccountCode || bankAccounts[0]?.code || '';
   const cartQtyById = useMemo(() => new Map(cart.map((item) => [item.productId, item.qty])), [cart]);
-  const cartTotal =
-    cart.reduce((sum, item) => {
-      const net = Math.round(item.unitPrice * item.qty * 100);
-
-      return sum + net + Math.floor((net * Math.round(taxRatePct * 100) + 5000) / 10000);
-    }, 0) / 100;
+  const cartSubtotalMinor = cart.reduce((sum, item) => sum + Math.round(item.unitPrice * item.qty * 100), 0);
+  const parsedDiscount = Math.max(0, Number(discountValue) || 0);
+  const cartDiscountMinor = discountType === 'pct'
+    ? Math.round((cartSubtotalMinor * Math.min(parsedDiscount, 100)) / 100)
+    : Math.min(cartSubtotalMinor, Math.round(parsedDiscount * 100));
+  const taxableMinor = Math.max(0, cartSubtotalMinor - cartDiscountMinor);
+  const cartTaxMinor = Math.floor((taxableMinor * Math.round(taxRatePct * 100) + 5000) / 10000);
+  const cartSubtotal = cartSubtotalMinor / 100;
+  const cartDiscount = cartDiscountMinor / 100;
+  const cartTotal = (taxableMinor + cartTaxMinor) / 100;
 
   function addToCart(prod: SearchProductHit) {
     setCart((prev) => {
@@ -75,15 +81,23 @@ export function PosPage({ data }: PosPageProps) {
     }
 
     const clientOfflineId = `pos-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const normalizedDiscount = discountType === 'pct' ? Math.min(parsedDiscount, 100) : Math.round(parsedDiscount * 100) / 100;
     const payload = {
-      customerId: customerId || undefined, saleDate: data.today, paymentMode,
-      bankAccountCode: activeBankCode || undefined, tenderedMajor: tendered.trim() || undefined,
-      clientOfflineId, lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct })),
+      customerId: customerId || undefined,
+      saleDate: data.today,
+      paymentMode,
+      bankAccountCode: activeBankCode || undefined,
+      tenderedMajor: tendered.trim() || undefined,
+      discountType: normalizedDiscount > 0 ? discountType : undefined,
+      discountValue: normalizedDiscount > 0 ? normalizedDiscount : undefined,
+      clientOfflineId,
+      lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct })),
     };
 
     if (simulateOffline || !navigator.onLine) {
       setQueue((prev) => [...prev, { clientOfflineId, queuedAt: new Date().toISOString(), payload, summaryTotal: cartTotal }]);
       setCart([]);
+      setDiscountValue('');
       setTendered('');
       toast.success(t('page.toast.queued'));
 
@@ -97,6 +111,7 @@ export function PosPage({ data }: PosPageProps) {
 
       setLastReceipt(res.receipt);
       setCart([]);
+      setDiscountValue('');
       setTendered('');
       invalidateLedgerQueries(qc);
       toast.success(t('page.toast.settled', { invoiceNumber: res.receipt.invoiceNumber, receiptNo: res.receipt.receiptVoucherNo }));
@@ -182,11 +197,14 @@ export function PosPage({ data }: PosPageProps) {
 
         <div className="space-y-4 lg:col-span-5">
           <PosCartPanel
-            cart={cart} cartTotal={cartTotal} customerId={customerId}
+            cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal} customerId={customerId}
             bankAccountCode={activeBankCode} bankAccounts={bankAccounts} paymentMode={paymentMode}
+            discountType={discountType} discountValue={discountValue}
             tendered={tendered} simulateOffline={simulateOffline} isBusy={isBusy}
             onCustomerChange={setCustomerId} onBankAccountChange={setBankAccountCode}
-            onPaymentModeChange={setPaymentMode} onTenderedChange={setTendered}
+            onPaymentModeChange={setPaymentMode}
+            onDiscountTypeChange={setDiscountType} onDiscountValueChange={setDiscountValue}
+            onTenderedChange={setTendered}
             onChangeQty={changeQty} onRemoveItem={(id) => setCart((p) => p.filter((c) => c.productId !== id))}
             onCheckout={() => void handleCheckout()}
           />

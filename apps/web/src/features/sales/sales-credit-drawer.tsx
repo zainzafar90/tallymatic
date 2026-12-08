@@ -92,7 +92,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
     <SheetDialog
       isOpen={Boolean(invoiceId)}
       onClose={onClose}
-      size="lg"
+      size="2xl"
       title={detail ? t('credit.titleWithNo', { number: detail.invoice.invoiceNumber }) : t('credit.title')}
       subtitle={t('credit.subtitle')}
     >
@@ -138,7 +138,8 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                           type="number"
                           min={0}
                           max={maxQty}
-                          step="any"
+                          step="1"
+                          inputMode="numeric"
                           label={t('credit.returnMax', { max: maxQty })}
                           value={qtyByLine[line.id] ?? ''}
                           placeholder="0"

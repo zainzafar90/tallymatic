@@ -32,7 +32,7 @@ export function BankAccountLedgerDrawer({
       isOpen={Boolean(bankAccountId)}
       title={data ? t('banking:ledger.title', { name: data.account.name }) : t('banking:ledger.titleDefault')}
       subtitle={ledgerSubtitle}
-      size="lg"
+      size="xl"
       onClose={onClose}
     >
       <div className="space-y-4">

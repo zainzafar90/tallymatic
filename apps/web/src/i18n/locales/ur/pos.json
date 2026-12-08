@@ -40,6 +40,8 @@
       "online_wallet": "جاز کیش / ایزی پیسہ"
     },
     "amountReceived": "وصول شدہ رقم",
+    "discount": "کاؤنٹر رعایت",
+    "subtotalDiscount": "ذیلی کل {{subtotal}}",
     "queueOffline": "آف لائن سیل قطار میں ڈالیں",
     "completeSale": "سیل مکمل کریں"
   },
@@ -52,6 +54,8 @@
     "date": "تاریخ",
     "party": "پارٹی",
     "warrantyValid": "وارنٹی {{date}} تک درست",
+    "subtotal": "ذیلی کل",
+    "discount": "رعایت",
     "total": "کل",
     "tendered": "وصول شدہ",
     "changeDue": "واپس کرنے کی رقم",

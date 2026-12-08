@@ -165,6 +165,28 @@ describe('Ledger Core — 17-Event Double-Entry Reconciliation & Invariants', ()
     expect(minorToDecimalString(si.netTotalMinor)).toBe('212.40');
     expect(minorToDecimalString(si.commissionMinor)).toBe('5.40');
 
+    /* Explicit minor-unit discount preserves exact paisa math and rejects over-discount */
+    const flatDisc = calculateDocumentLine({
+      qty: 2,
+      unitPriceMinor: toMinor('150.00'),
+      itemDiscountBps: 0,
+      customerDiscountBps: 0,
+      explicitDiscountMinor: toMinor('50.00'),
+      taxRateBps: 0,
+    });
+    expect(minorToDecimalString(flatDisc.discountMinor)).toBe('50.00');
+    expect(minorToDecimalString(flatDisc.netTotalMinor)).toBe('250.00');
+    expect(() =>
+      calculateDocumentLine({
+        qty: 1,
+        unitPriceMinor: toMinor('100.00'),
+        itemDiscountBps: 0,
+        customerDiscountBps: 0,
+        explicitDiscountMinor: toMinor('120.00'),
+        taxRateBps: 0,
+      })
+    ).toThrow(/between 0 and gross/);
+
     /* Negative quantity must throw */
     expect(() =>
       calculateDocumentLine({

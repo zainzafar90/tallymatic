@@ -24,7 +24,7 @@ export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: Jour
       isOpen={Boolean(journalId)}
       title={data ? t('journal.detailTitle', { voucherNo: data.entry.voucherNo }) : t('journal.detailTitleBare')}
       subtitle={data ? `${data.entry.entryDate}${data.entry.memo ? ` · ${data.entry.memo}` : ''}` : undefined}
-      size="lg"
+      size="xl"
       onClose={onClose}
     >
       {query.isPending && <p className="py-8 text-center text-sm text-zinc-500">{t('journal.detailLoading')}</p>}

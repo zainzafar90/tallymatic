@@ -148,7 +148,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
   }
 
   return (
-    <SheetDialog isOpen={isOpen} title={title} size="md" onClose={onClose}>
+    <SheetDialog isOpen={isOpen} title={title} size="xl" onClose={onClose}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <MasterFormFields entity={entity} data={data} form={form} onChange={updateField} />
         <div className="flex justify-end gap-2 pt-2">

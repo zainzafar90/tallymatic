@@ -89,7 +89,7 @@ export function InvoicePrintModal({ invoiceId, initialTemplate = 'a4_en', onClos
       onClose={onClose}
       title={t('print.title')}
       subtitle={t('print.subtitle')}
-      size="lg"
+      size="xl"
     >
       {invoiceId && <InvoicePdfBody key={`${invoiceId}-${initialTemplate}`} invoiceId={invoiceId} initialTemplate={initialTemplate} />}
     </SheetDialog>

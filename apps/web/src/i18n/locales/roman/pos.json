@@ -40,6 +40,8 @@
       "online_wallet": "JazzCash / EasyPaisa"
     },
     "amountReceived": "Wasool Shuda Raqam",
+    "discount": "Counter Discount",
+    "subtotalDiscount": "Subtotal {{subtotal}}",
     "queueOffline": "Offline Sale Queue Karein",
     "completeSale": "Sale Mukammal Karein"
   },
@@ -52,6 +54,8 @@
     "date": "Tareekh",
     "party": "Party",
     "warrantyValid": "Warranty {{date}} tak valid",
+    "subtotal": "Zaili Raqam",
+    "discount": "Riyayat (Discount)",
     "total": "KUL",
     "tendered": "Wasool Shuda",
     "changeDue": "Baaqi Wapas",

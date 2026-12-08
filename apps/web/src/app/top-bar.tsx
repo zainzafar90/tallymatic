@@ -17,13 +17,19 @@ export function TopBar({ activeSection, modules, onNavigate, onOpenCommandPalett
   const { t } = useTranslation('nav');
   const [openMenu, setOpenMenu] = useState<'none' | 'quick' | 'settings'>('none');
   const meta = SECTION_LABELS[activeSection];
+  const groupLabel = t(meta.groupKey);
+  const titleLabel = t(meta.titleKey);
 
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-950/5 pb-3.5 dark:border-white/10">
       <nav aria-label={t('topBar.breadcrumb')} className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-        <span className="font-medium">{t(meta.groupKey)}</span>
-        <span>/</span>
-        <span className="font-semibold text-zinc-950 dark:text-white">{t(meta.titleKey)}</span>
+        {groupLabel !== titleLabel && (
+          <>
+            <span className="font-medium">{groupLabel}</span>
+            <span>/</span>
+          </>
+        )}
+        <span className="font-semibold text-zinc-950 dark:text-white">{titleLabel}</span>
       </nav>
 
       <div className="flex flex-wrap items-center gap-2">

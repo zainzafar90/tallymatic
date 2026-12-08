@@ -94,6 +94,18 @@ export function PosReceiptPreview({ orgName, receipt }: PosReceiptPreviewProps) 
       </div>
 
       <div className="mt-2 space-y-1">
+        {receipt.discount > 0 && (
+          <>
+            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+              <span>{t('receipt.subtotal')}</span>
+              <span dir="ltr">{formatDisplayCurrency(receipt.subtotal, currencyPrefix)}</span>
+            </div>
+            <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+              <span>{t('receipt.discount')}</span>
+              <span dir="ltr">-{formatDisplayCurrency(receipt.discount, currencyPrefix)}</span>
+            </div>
+          </>
+        )}
         <div className="flex justify-between font-bold">
           <span>{t('receipt.total')}</span>
           <span dir="ltr">{formatDisplayCurrency(receipt.total, currencyPrefix)}</span>

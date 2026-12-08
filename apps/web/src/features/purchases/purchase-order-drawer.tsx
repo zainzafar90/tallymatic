@@ -82,7 +82,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
   }
 
   return (
-    <SheetDialog isOpen={isOpen} onClose={onClose} size="lg" title={t('order.title')} subtitle={t('order.subtitle')}>
+    <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('order.title')} subtitle={t('order.subtitle')}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-3">
@@ -128,7 +128,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                 />
               </div>
               <div className="col-span-2">
-                <Input type="number" min="0.01" step="any" value={line.qty} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))} isMono />
+                <Input type="number" min="1" step="1" inputMode="numeric" value={line.qty} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))} isMono />
               </div>
               <div className="col-span-3">
                 <Input placeholder={t('order.unitCost')} value={line.unitCostMajor} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))} isMono />

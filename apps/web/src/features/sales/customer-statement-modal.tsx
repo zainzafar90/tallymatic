@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileText, ListTree, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
+import { isoYearMonth, monthDateRange } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -14,23 +15,6 @@ import { apiErrorMessage } from '../../app/api-error-message';
 export interface CustomerStatementModalProps {
   customerId: string | null;
   onClose: () => void;
-}
-
-function monthRange(ym: string): { from: string; to: string } {
-  const [y, m] = ym.split('-').map(Number);
-  const lastDay = new Date(Date.UTC(y || 2026, m || 1, 0)).getUTCDate();
-
-  return {
-    from: `${ym}-01`,
-    to: `${ym}-${String(lastDay).padStart(2, '0')}`,
-  };
-}
-
-function isoYearMonth(offsetMonths = 0): string {
-  const now = new Date();
-  const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offsetMonths, 1));
-
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 function CustomerStatementBody({ customerId }: { customerId: string }) {
@@ -54,7 +38,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
       return;
     }
 
-    const r = monthRange(ym);
+    const r = monthDateRange(ym);
 
     setFromDate(r.from);
     setToDate(r.to);
@@ -81,7 +65,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <Input
             type="month"
@@ -98,6 +82,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
               setMonthValue('');
               setFromDate(e.target.value);
             }}
+            className="w-36"
           />
           <Input
             type="date"
@@ -107,20 +92,23 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
               setMonthValue('');
               setToDate(e.target.value);
             }}
+            className="w-36"
           />
-          <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(0))}>
-            {t('statement.thisMonth')}
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(-1))}>
-            {t('statement.lastMonth')}
-          </Button>
-          {(fromDate || toDate) && (
-            <Button size="xs" variant="outline" onClick={() => applyMonth('')}>
-              {t('statement.allTime')}
+          <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+            <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(0))}>
+              {t('statement.thisMonth')}
             </Button>
-          )}
+            <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(-1))}>
+              {t('statement.lastMonth')}
+            </Button>
+            {(fromDate || toDate) && (
+              <Button size="xs" variant="outline" onClick={() => applyMonth('')}>
+                {t('statement.allTime')}
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
           <Button size="xs" variant={detailed ? 'primary' : 'outline'} onClick={() => setDetailed((v) => !v)}>
             <ListTree className="size-3.5" /> {t('statement.detailedItems')}
           </Button>
@@ -160,7 +148,7 @@ export function CustomerStatementModal({ customerId, onClose }: CustomerStatemen
   const { t } = useTranslation('sales');
 
   return (
-    <SheetDialog isOpen={Boolean(customerId)} onClose={onClose} title={t('statement.title')} size="lg">
+    <SheetDialog isOpen={Boolean(customerId)} onClose={onClose} title={t('statement.title')} size="2xl">
       {customerId && <CustomerStatementBody key={customerId} customerId={customerId} />}
     </SheetDialog>
   );

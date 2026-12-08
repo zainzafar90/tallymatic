@@ -84,7 +84,7 @@ export function SupplierBillLinesSection({
                   }}
                 />
               </div>
-              <div className="md:col-span-1"><Input label={t('lines.qty')} type="number" min={0.01} step="any" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
+              <div className="md:col-span-1"><Input label={t('lines.qty')} type="number" min={1} step="1" inputMode="numeric" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
               <div className="md:col-span-2"><Input label={t('lines.unitCost')} value={row.unitCost} onChange={(e) => onUpdateProd(idx, { unitCost: e.target.value })} isMono /></div>
               <div className="md:col-span-1"><Input label={t('lines.batch')} placeholder={t('lines.auto')} value={row.lotCode} onChange={(e) => onUpdateProd(idx, { lotCode: e.target.value })} isMono /></div>
               <div className="md:col-span-2"><Input label={t('lines.expiryOptional')} type="date" value={row.shelfExpiryDate ?? ''} onChange={(e) => onUpdateProd(idx, { shelfExpiryDate: e.target.value })} /></div>

@@ -38,6 +38,7 @@ export async function assertActorInvoiceGuardrailsTx(
       unitPriceMinor?: string;
       unitPriceMajor?: string | number;
       discountPct?: number;
+      discountMinor?: string;
       resolvedUnitPriceMinor?: bigint;
       permittedUnitPriceMinor?: bigint;
       appliedDiscountBps?: number;
@@ -70,7 +71,9 @@ export async function assertActorInvoiceGuardrailsTx(
   }
 
   const hasDiscountOverride = params.lines.some((l) => {
-    if (l.discountPct === undefined || l.discountPct <= 0) {
+    const hasFlatDiscount = l.discountMinor !== undefined && BigInt(l.discountMinor) > 0n;
+
+    if (!hasFlatDiscount && (l.discountPct === undefined || l.discountPct <= 0)) {
       return false;
     }
 

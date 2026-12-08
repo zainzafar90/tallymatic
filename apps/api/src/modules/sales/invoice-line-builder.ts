@@ -20,6 +20,7 @@ export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
   qtyBase?: number;
   packFactor?: number;
   packCataloguePriceMinor?: MinorUnits;
+  discountMinor?: string;
   preConsumed?: PreConsumedStockLine;
 };
 
@@ -125,7 +126,8 @@ export async function prepareInvoiceLinesTx(
 
     const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, fallbackPrice);
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
-    const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined);
+    const explicitDiscountMinor = reqLine.discountMinor !== undefined ? minorStringToBigInt(reqLine.discountMinor) : undefined;
+    const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined && explicitDiscountMinor === undefined);
     const nonOverrideDiscountBps = params.customerDiscountBps > 0 ? params.customerDiscountBps : product.itemDiscountBps;
     const defaultDiscountBps = tierRate?.overrideDiscounts ? 0 : nonOverrideDiscountBps;
     const pricing = calculateDocumentLine({
@@ -134,6 +136,7 @@ export async function prepareInvoiceLinesTx(
       itemDiscountBps: suppressDiscounts ? 0 : product.itemDiscountBps,
       customerDiscountBps: suppressDiscounts ? 0 : params.customerDiscountBps,
       explicitLineDiscountBps: reqLine.discountPct !== undefined ? pctToBps(reqLine.discountPct) : undefined,
+      explicitDiscountMinor,
       taxRateBps: pctToBps(reqLine.taxRatePct ?? 0),
     });
 
@@ -181,14 +184,12 @@ export async function prepareInvoiceLinesTx(
       product, splits, customerWarrantyDaysOverride: reqLine.customerWarrantyDaysOverride,
     });
     const firstW = splitWarranties[0];
-    const warranty = firstW
-      ? { claimExpiresAt: firstW.claimExpiresAt }
-      : computeEffectiveSaleWarranty(
-          params.invoiceDate,
-          { warrantyCapPolicy: product.warrantyCapPolicy as WarrantyCapPolicy, defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays, supplierWarrantyBufferDays: product.supplierWarrantyBufferDays },
-          chosenLot ? { lotId: chosenLot.id, lotCode: chosenLot.lotCode, receivedDate: chosenLot.receivedDate, shelfExpiryDate: chosenLot.shelfExpiryDate, supplierWarrantyUntil: chosenLot.supplierWarrantyUntil } : null,
-          reqLine.customerWarrantyDaysOverride
-        );
+    const warranty = firstW ?? computeEffectiveSaleWarranty(
+      params.invoiceDate,
+      { warrantyCapPolicy: product.warrantyCapPolicy as WarrantyCapPolicy, defaultCustomerWarrantyDays: product.defaultCustomerWarrantyDays, supplierWarrantyBufferDays: product.supplierWarrantyBufferDays },
+      chosenLot ? { lotId: chosenLot.id, lotCode: chosenLot.lotCode, receivedDate: chosenLot.receivedDate, shelfExpiryDate: chosenLot.shelfExpiryDate, supplierWarrantyUntil: chosenLot.supplierWarrantyUntil } : null,
+      reqLine.customerWarrantyDaysOverride
+    );
 
     subtotalMinor += pricing.grossMinor;
     discountMinor += pricing.discountMinor;
@@ -196,13 +197,11 @@ export async function prepareInvoiceLinesTx(
     totalMinor += pricing.netTotalMinor;
     sliceTotals.set(unitId, (sliceTotals.get(unitId) ?? 0n) + pricing.netTotalMinor);
 
-    journalLines.push(
-      ...buildInvoiceLineJournalLines({
-        invoiceNumber: params.invoiceNumber, customerId: params.customerId, productId: product.id,
-        productName: product.name, businessUnitId: unitId, netTotalMinor: pricing.netTotalMinor,
-        taxableMinor: pricing.taxableMinor, taxMinor: pricing.taxMinor, cogsMinor,
-      })
-    );
+    journalLines.push(...buildInvoiceLineJournalLines({
+      invoiceNumber: params.invoiceNumber, customerId: params.customerId, productId: product.id,
+      productName: product.name, businessUnitId: unitId, netTotalMinor: pricing.netTotalMinor,
+      taxableMinor: pricing.taxableMinor, taxMinor: pricing.taxMinor, cogsMinor,
+    }));
 
     preparedLines.push({
       lineNo: index + 1, productId: product.id, businessUnitId: unitId,

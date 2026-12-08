@@ -72,7 +72,7 @@ export function QuotationPrintModal({ quoteId, onClose }: QuotationPrintModalPro
       onClose={onClose}
       title={t('quotations.print.title')}
       subtitle={t('quotations.print.subtitle')}
-      size="lg"
+      size="xl"
     >
       {quoteId && <QuotationPdfBody key={quoteId} quoteId={quoteId} />}
     </SheetDialog>

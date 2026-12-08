@@ -127,9 +127,10 @@ export function QuickReturnForm({
           </div>
           <Input
             type="number"
-            min={0.01}
+            min={1}
             max={line.returnableQty}
-            step="any"
+            step="1"
+            inputMode="numeric"
             value={qtyStr}
             onChange={(e) => onChangeQty(e.target.value)}
             isMono

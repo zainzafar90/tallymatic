@@ -70,7 +70,7 @@ export function VoucherPdfModal({
   }
 
   return (
-    <SheetDialog isOpen={isOpen} onClose={onClose} title={title} size="lg">
+    <SheetDialog isOpen={isOpen} onClose={onClose} title={title} size="xl">
       <VoucherPdfBody
         key={basePdfUrl}
         basePdfUrl={basePdfUrl}

@@ -63,7 +63,7 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
       <Input id="master-name" label={t(`masters:form.name.${entity}`)} value={form.name} onChange={(e) => onChange('name', e.target.value)} required />
 
       {(entity === 'products' || entity === 'units') && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className={entity === 'products' ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid grid-cols-2 gap-3'}>
           <Input
             id="master-code"
             label={entity === 'units' ? t('masters:form.shortCode') : t('masters:form.itemCode')}
@@ -72,12 +72,15 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
             required={entity === 'units'}
           />
           {entity === 'products' && (
-            <Select
-              label={t('masters:form.itemType')}
-              value={form.productType}
-              options={PRODUCT_TYPES.map((type) => ({ value: type, label: t(`masters:form.types.${type}`) }))}
-              onChange={(v) => onChange('productType', v as MasterFormState['productType'])}
-            />
+            <>
+              <Select
+                label={t('masters:form.itemType')}
+                value={form.productType}
+                options={PRODUCT_TYPES.map((type) => ({ value: type, label: t(`masters:form.types.${type}`) }))}
+                onChange={(v) => onChange('productType', v as MasterFormState['productType'])}
+              />
+              <Select searchable label={t('masters:form.category')} placeholder={t('masters:form.categoryPlaceholder')} value={form.categoryId} options={categoryOptions} onChange={(v) => onChange('categoryId', v)} />
+            </>
           )}
         </div>
       )}
@@ -110,20 +113,17 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
 
       {entity === 'products' && (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Input id="prod-sale" label={t('masters:form.salePrice')} value={form.creditOrSale} onChange={(e) => onChange('creditOrSale', e.target.value)} isMono />
             <Input id="prod-cost" label={t('masters:form.purchaseCost')} value={form.purchaseCost} onChange={(e) => onChange('purchaseCost', e.target.value)} isMono />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input id="prod-barcode" label={t('masters:form.barcode')} value={form.barcode} onChange={(e) => onChange('barcode', e.target.value)} isMono />
-            <Input id="prod-hs" label={t('masters:form.hsCode')} value={form.hsCode} onChange={(e) => onChange('hsCode', e.target.value)} isMono />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Select searchable label={t('masters:form.category')} placeholder={t('masters:form.categoryPlaceholder')} value={form.categoryId} options={categoryOptions} onChange={(v) => onChange('categoryId', v)} />
             <Input id="prod-low-stock" type="number" min={0} label={t('masters:form.lowStock')} value={form.lowStockThreshold} onChange={(e) => onChange('lowStockThreshold', e.target.value)} isMono />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Input id="prod-barcode" label={t('masters:form.barcode')} value={form.barcode} onChange={(e) => onChange('barcode', e.target.value)} isMono />
+            <Input id="prod-hs" label={t('masters:form.hsCode')} value={form.hsCode} onChange={(e) => onChange('hsCode', e.target.value)} isMono />
             <Select label={t('masters:form.division')} value={form.unitId} options={unitOptions} onChange={(v) => onChange('unitId', v)} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <AsyncEntityCombobox<SearchPartyHit>
                 label={t('masters:form.preferredSupplier')}
@@ -144,16 +144,16 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
                 </button>
               )}
             </div>
+            <Select label={t('masters:form.warrantyRule')} value={form.capPolicy} options={capPolicyOptions} onChange={(v) => onChange('capPolicy', v as WarrantyCapPolicy)} />
           </div>
-          <Select label={t('masters:form.warrantyRule')} value={form.capPolicy} options={capPolicyOptions} onChange={(v) => onChange('capPolicy', v as WarrantyCapPolicy)} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
             <Input id="prod-sup-w" type="number" min={0} label={t('masters:form.supplierWarranty')} value={form.supplierWarrantyDays} onChange={(e) => onChange('supplierWarrantyDays', e.target.value)} isMono />
             <Input id="prod-cus-w" type="number" min={0} label={t('masters:form.customerWarranty')} value={form.customerWarrantyDays} onChange={(e) => onChange('customerWarrantyDays', e.target.value)} isMono />
+            <label className="flex cursor-pointer items-center gap-2 pb-2 text-xs text-zinc-700 dark:text-zinc-300">
+              <input type="checkbox" checked={form.trackShelfExpiry} onChange={(e) => onChange('trackShelfExpiry', e.target.checked)} className="size-4 accent-emerald-600" />
+              <span>{t('masters:form.trackExpiry')}</span>
+            </label>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
-            <input type="checkbox" checked={form.trackShelfExpiry} onChange={(e) => onChange('trackShelfExpiry', e.target.checked)} className="size-4 accent-emerald-600" />
-            <span>{t('masters:form.trackExpiry')}</span>
-          </label>
         </>
       )}
 

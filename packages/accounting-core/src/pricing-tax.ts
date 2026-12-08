@@ -7,6 +7,7 @@ export interface LinePricingInput {
   itemDiscountBps: number;
   customerDiscountBps: number;
   explicitLineDiscountBps?: number;
+  explicitDiscountMinor?: MinorUnits;
   taxRateBps: number;
   taxInclusive?: boolean;
   commissionRateBps?: number;
@@ -40,7 +41,14 @@ export function calculateDocumentLine(input: LinePricingInput): LinePricingResul
   let appliedDiscountBps = 0;
   let discountSource: LinePricingResult['discountSource'] = 'none';
 
-  if (input.explicitLineDiscountBps !== undefined) {
+  if (input.explicitDiscountMinor !== undefined) {
+    if (input.explicitDiscountMinor < 0n || input.explicitDiscountMinor > grossMinor) {
+      throw new AccountingValidationError('Line discount must be between 0 and gross total', 'INVALID_DISCOUNT');
+    }
+
+    appliedDiscountBps = grossMinor > 0n ? Number((input.explicitDiscountMinor * 10_000n + grossMinor / 2n) / grossMinor) : 0;
+    discountSource = input.explicitDiscountMinor > 0n ? 'line_override' : 'none';
+  } else if (input.explicitLineDiscountBps !== undefined) {
     appliedDiscountBps = input.explicitLineDiscountBps;
     discountSource = appliedDiscountBps > 0 ? 'line_override' : 'none';
   } else if (input.customerDiscountBps > 0) {
@@ -51,7 +59,7 @@ export function calculateDocumentLine(input: LinePricingInput): LinePricingResul
     discountSource = 'item_default';
   }
 
-  const discountMinor = mulBps(grossMinor, appliedDiscountBps);
+  const discountMinor = input.explicitDiscountMinor !== undefined ? input.explicitDiscountMinor : mulBps(grossMinor, appliedDiscountBps);
   const afterDiscount = grossMinor - discountMinor;
 
   let taxableMinor: MinorUnits;

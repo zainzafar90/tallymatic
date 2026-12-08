@@ -128,7 +128,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
       isOpen={isOpen}
       title={t('payment.title')}
       subtitle={t('payment.subtitle')}
-      size="md"
+      size="xl"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">

@@ -40,31 +40,35 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
         <table className="w-full border-collapse text-start">
           <thead>
             <tr className="border-y border-zinc-950/15 bg-zinc-50 text-[11px] font-semibold uppercase text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="py-2 pe-2">{t('common:fields.date')}</th>
-              <th className="py-2 px-2">{t('statement.details')}</th>
-              <th className="py-2 px-2">{t('statement.voucherNo')}</th>
-              <th className="py-2 px-2 text-end">{t('common:fields.debit')}</th>
-              <th className="py-2 px-2 text-end">{t('common:fields.credit')}</th>
-              <th className="py-2 ps-2 text-end">{t('common:fields.balance')}</th>
+              <th className="whitespace-nowrap py-2 pe-3">{t('common:fields.date')}</th>
+              <th className="whitespace-nowrap px-3 py-2">{t('statement.voucherNo')}</th>
+              <th className="px-3 py-2">{t('statement.details')}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.debit')}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.credit')}</th>
+              <th className="whitespace-nowrap py-2 ps-3 text-end">{t('common:fields.balance')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             <tr>
-              <td className="py-2 pe-2 text-zinc-500">—</td>
-              <td colSpan={4} className="py-2 px-2 font-medium text-zinc-600 dark:text-zinc-400">{t('statement.broughtForward')}</td>
-              <td className="font-mono-num py-2 ps-2 text-end font-semibold"><bdi dir="ltr">{formatCurrency(data.broughtForward, '')}</bdi></td>
+              <td className="whitespace-nowrap py-2 pe-3 text-zinc-500">—</td>
+              <td className="whitespace-nowrap px-3 py-2 text-zinc-400">—</td>
+              <td className="px-3 py-2 font-medium text-zinc-600 dark:text-zinc-400">{t('statement.broughtForward')}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
+              <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
+              <td className="font-mono-num whitespace-nowrap py-2 ps-3 text-end font-semibold"><bdi dir="ltr">{formatCurrency(data.broughtForward, '')}</bdi></td>
             </tr>
             {data.rows.map((r, idx) => (
               <tr key={`${r.voucherNo}-${idx}`} className="align-top">
-                <td className="py-2 pe-2 text-zinc-600 dark:text-zinc-400">{r.date}</td>
-                <td className="py-2 px-2">
+                <td className="font-mono-num whitespace-nowrap py-2 pe-3 text-zinc-600 dark:text-zinc-400">{r.date}</td>
+                <td className="font-mono-num whitespace-nowrap px-3 py-2 text-emerald-700 dark:text-emerald-400">{r.voucherNo}</td>
+                <td className="min-w-[240px] px-3 py-2">
                   <p className="font-medium">{r.details}</p>
                   {r.items && r.items.length > 0 && (
                     <ul className="mt-1 space-y-0.5 border-s-2 border-emerald-500/30 ps-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                       {r.items.map((item, iIdx) => (
-                        <li key={`${item.productCode}-${iIdx}`} className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="truncate">{item.productName}</span>
-                          <span className="font-mono-num shrink-0 tabular-nums">
+                        <li key={`${item.productCode}-${iIdx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="break-words">{item.productName}</span>
+                          <span className="font-mono-num shrink-0 whitespace-nowrap tabular-nums">
                             {item.qty} × <bdi dir="ltr">{formatCurrency(item.unitPrice, '')}</bdi> = <bdi dir="ltr">{formatCurrency(item.lineTotal, '')}</bdi>
                           </span>
                         </li>
@@ -72,19 +76,18 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
                     </ul>
                   )}
                 </td>
-                <td className="font-mono-num py-2 px-2 text-emerald-700 dark:text-emerald-400">{r.voucherNo}</td>
-                <td className="font-mono-num py-2 px-2 text-end">{r.debit > 0 ? <bdi dir="ltr">{formatCurrency(r.debit, '')}</bdi> : ''}</td>
-                <td className="font-mono-num py-2 px-2 text-end">{r.credit > 0 ? <bdi dir="ltr">{formatCurrency(r.credit, '')}</bdi> : ''}</td>
-                <td className="font-mono-num py-2 ps-2 text-end font-semibold"><bdi dir="ltr">{formatCurrency(r.balance, '')}</bdi></td>
+                <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end">{r.debit > 0 ? <bdi dir="ltr">{formatCurrency(r.debit, '')}</bdi> : ''}</td>
+                <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end">{r.credit > 0 ? <bdi dir="ltr">{formatCurrency(r.credit, '')}</bdi> : ''}</td>
+                <td className="font-mono-num whitespace-nowrap py-2 ps-3 text-end font-semibold"><bdi dir="ltr">{formatCurrency(r.balance, '')}</bdi></td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-zinc-950/20 font-bold dark:border-white/20">
               <td colSpan={3} className="py-2.5">{t('statement.periodTotals')}</td>
-              <td className="font-mono-num py-2.5 px-2 text-end"><bdi dir="ltr">{formatCurrency(data.totalDebit, '')}</bdi></td>
-              <td className="font-mono-num py-2.5 px-2 text-end"><bdi dir="ltr">{formatCurrency(data.totalCredit, '')}</bdi></td>
-              <td className="font-mono-num py-2.5 ps-2 text-end">{formatDisplayCurrency(data.closingBalance, currencyPrefix)}</td>
+              <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatCurrency(data.totalDebit, '')}</bdi></td>
+              <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatCurrency(data.totalCredit, '')}</bdi></td>
+              <td className="font-mono-num whitespace-nowrap py-2.5 ps-3 text-end">{formatDisplayCurrency(data.closingBalance, currencyPrefix)}</td>
             </tr>
           </tfoot>
         </table>

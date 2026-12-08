@@ -174,7 +174,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
         </>
       )}
 
-        <SheetDialog isOpen={Boolean(activeRunner)} onClose={() => setActiveRunner(null)} title={activeRunner ? labels.engineName(activeRunner.engine) : t('runner.run')}>
+        <SheetDialog isOpen={Boolean(activeRunner)} onClose={() => setActiveRunner(null)} size="2xl" title={activeRunner ? labels.engineName(activeRunner.engine) : t('runner.run')}>
           {activeRunner && <ReportRunnerDrawer key={`${activeRunner.engine.id}:${activeRunner.preset}`} engine={activeRunner.engine} initialPreset={activeRunner.preset} />}
         </SheetDialog>
     </div>

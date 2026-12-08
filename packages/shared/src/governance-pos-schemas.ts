@@ -87,6 +87,8 @@ export const posCheckoutSchema = z.object({
   bankAccountCode: z.string().min(1).optional(),
   tenderedMajor: positiveMoneySchema.optional(),
   tenderedMinor: minorStringSchema.optional(),
+  discountType: z.enum(['pct', 'amount']).optional(),
+  discountValue: z.number().finite().min(0).max(100_000_000).optional(),
   clientOfflineId: z.string().trim().min(4).max(96).optional(),
   lines: z
     .array(
@@ -96,6 +98,7 @@ export const posCheckoutSchema = z.object({
         qty: minQtySchema,
         unitPriceMajor: decimalMoneySchema.optional(),
         unitPriceMinor: minorStringSchema.optional(),
+        discountPct: z.number().finite().min(0).max(100).optional(),
         taxRatePct: z.number().min(0).max(100).default(0),
       })
     )

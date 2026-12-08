@@ -65,7 +65,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
   const guard = await assertActorInvoiceGuardrailsTx(tx, {
     organizationId: input.organizationId, actorId: input.actorId,
     lines: input.lines.map((l, i) => ({
-      unitPriceMinor: l.unitPriceMinor, unitPriceMajor: l.unitPriceMajor, discountPct: l.discountPct,
+      unitPriceMinor: l.unitPriceMinor, unitPriceMajor: l.unitPriceMajor, discountPct: l.discountPct, discountMinor: l.discountMinor,
       resolvedUnitPriceMinor: prepared.preparedLines[i]?.unitPriceMinor,
       permittedUnitPriceMinor: prepared.preparedLines[i]?.catalogueUnitPriceMinor,
       appliedDiscountBps: prepared.preparedLines[i]?.discountBps,

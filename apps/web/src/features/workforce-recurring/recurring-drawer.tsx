@@ -81,7 +81,7 @@ export function RecurringDrawer({ isOpen, data, onClose }: { isOpen: boolean; da
               <div className="col-span-2">
                 <Select searchable label={t('recurringDrawer.productService')} placeholder={t('recurringDrawer.searchProduct')} value={activeProductId} onChange={setProductId} options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
               </div>
-              <Input label={t('common:fields.quantity')} type="number" min="0.01" step="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
+              <Input label={t('common:fields.quantity')} type="number" min="1" step="1" inputMode="numeric" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
             </div>
           </>
         ) : (

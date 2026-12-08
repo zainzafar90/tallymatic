@@ -8,7 +8,7 @@ export interface SheetDialogProps {
   isOpen: boolean;
   title: string;
   subtitle?: string;
-  size?: 'md' | 'lg' | 'xl';
+  size?: 'md' | 'lg' | 'xl' | '2xl' | 'full';
   onClose: () => void;
   children: ReactNode;
 }
@@ -16,7 +16,9 @@ export interface SheetDialogProps {
 const SIZE_CLASSES = {
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
-  xl: 'sm:max-w-3xl',
+  xl: 'sm:max-w-4xl',
+  '2xl': 'sm:max-w-5xl',
+  full: 'sm:max-w-6xl',
 };
 
 export function SheetDialog({
@@ -65,7 +67,7 @@ export function SheetDialog({
                 <X className="size-5 sm:size-4" />
               </button>
             </div>
-            <div className="mt-4 max-h-[75dvh] overflow-y-auto">{children}</div>
+            <div className="mt-4 max-h-[82dvh] overflow-y-auto px-0.5">{children}</div>
           </DialogPanel>
         </div>
       </div>

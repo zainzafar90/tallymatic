@@ -40,6 +40,8 @@
       "online_wallet": "JazzCash / EasyPaisa"
     },
     "amountReceived": "Amount Received",
+    "discount": "Counter Discount",
+    "subtotalDiscount": "Subtotal {{subtotal}}",
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale"
   },
@@ -52,6 +54,8 @@
     "date": "Date",
     "party": "Party",
     "warrantyValid": "Warranty valid until {{date}}",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
     "total": "TOTAL",
     "tendered": "Tendered",
     "changeDue": "Change Due",

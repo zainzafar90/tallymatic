@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, MessageCircle, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
+import { isoYearMonth, monthDateRange } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
@@ -39,10 +40,32 @@ export interface SupplierStatementModalProps {
 
 function SupplierStatementContent({ supplierId, onClose }: { supplierId: string; onClose: () => void }) {
   const { currencyPrefix } = useLocale();
-  const { t } = useTranslation(['purchases', 'common']);
+  const { t } = useTranslation(['purchases', 'sales', 'common']);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
+  const [monthValue, setMonthValue] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+
+  function applyMonth(ym: string) {
+    setMonthValue(ym);
+
+    if (!ym) {
+      setFromDate('');
+      setToDate('');
+
+      return;
+    }
+
+    const r = monthDateRange(ym);
+
+    setFromDate(r.from);
+    setToDate(r.to);
+  }
+
+  function setBound(setter: (val: string) => void, val: string) {
+    setMonthValue('');
+    setter(val);
+  }
 
   const qs = new URLSearchParams();
 
@@ -78,17 +101,25 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
     <SheetDialog
       isOpen
       onClose={onClose}
-      size="xl"
+      size="2xl"
       title={data ? t('statement.titleNamed', { name: data.supplier.name }) : t('statement.title')}
       subtitle={data ? t('statement.subtitle', { account: isolateLtr(data.supplier.accountNumber), amount: isolateLtr(formatDisplayCurrency(data.closingBalance, currencyPrefix)) }) : undefined}
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2">
-            <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+            <Input type="month" label={t('sales:statement.monthLabel')} value={monthValue} onChange={(e) => applyMonth(e.target.value)} className="w-40" />
+            <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setBound(setFromDate, e.target.value)} className="w-36" />
+            <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setBound(setToDate, e.target.value)} className="w-36" />
+            <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+              <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(0))}>{t('sales:statement.thisMonth')}</Button>
+              <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(-1))}>{t('sales:statement.lastMonth')}</Button>
+              {(fromDate || toDate) && (
+                <Button size="xs" variant="outline" onClick={() => applyMonth('')}>{t('sales:statement.allTime')}</Button>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 pb-0.5">
             <Button size="xs" variant={viewMode === 'table' ? 'dark' : 'outline'} onClick={() => setViewMode('table')}>
               <Table2 className="size-3.5" /> {t('actions.table')}
             </Button>
@@ -118,12 +149,12 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
             <table className="w-full text-start text-xs">
               <thead className="bg-zinc-50 text-[11px] font-semibold uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
                 <tr>
-                  <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-                  <th className="px-3 py-2.5 text-start">{t('statement.columns.voucher')}</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('common:fields.date')}</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('statement.columns.voucher')}</th>
                   <th className="px-3 py-2.5 text-start">{t('statement.columns.details')}</th>
-                  <th className="px-3 py-2.5 text-end">{t('statement.columns.debit')}</th>
-                  <th className="px-3 py-2.5 text-end">{t('statement.columns.credit')}</th>
-                  <th className="px-3 py-2.5 text-end">{t('common:fields.balance')}</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('statement.columns.debit')}</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('statement.columns.credit')}</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('common:fields.balance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -132,12 +163,12 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
                 )}
                 {data && (fromDate || data.broughtForward !== 0) && (
                   <tr className="bg-zinc-50/50 font-medium dark:bg-white/[2%]">
-                    <td className="px-3 py-2 font-mono-num text-zinc-500">{fromDate ? <DateText value={fromDate} /> : '—'}</td>
-                    <td className="px-3 py-2 text-zinc-500">{t('statement.bf')}</td>
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-zinc-500">{fromDate ? <DateText value={fromDate} /> : '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-zinc-500">{t('statement.bf')}</td>
                     <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">{t('statement.broughtForward')}</td>
-                    <td className="px-3 py-2 text-end text-zinc-400">—</td>
-                    <td className="px-3 py-2 text-end text-zinc-400">—</td>
-                    <td className="px-3 py-2 text-end font-mono-num font-semibold">
+                    <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end font-semibold">
                       {formatDisplayCurrency(data.broughtForward, currencyPrefix)}
                     </td>
                   </tr>
@@ -147,19 +178,19 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
                 )}
                 {(data?.rows ?? []).map((row, idx) => (
                   <tr key={`${row.voucherNo}-${idx}`}>
-                    <td className="px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.date} /></td>
-                    <td className="px-3 py-2 font-mono-num font-semibold">
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-zinc-500"><DateText value={row.date} /></td>
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 font-semibold">
                       <Badge color="zinc" className="me-1.5 px-1 py-0 text-[10px]">{row.docType}</Badge>
                       {row.voucherNo}
                     </td>
                     <td className="px-3 py-2 text-zinc-500">{row.details || row.reference || '—'}</td>
-                    <td className="px-3 py-2 text-end font-mono-num text-emerald-700 dark:text-emerald-400">
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end text-emerald-700 dark:text-emerald-400">
                       {row.debit > 0 ? formatCurrency(row.debit, '') : '—'}
                     </td>
-                    <td className="px-3 py-2 text-end font-mono-num text-rose-600 dark:text-rose-400">
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end text-rose-600 dark:text-rose-400">
                       {row.credit > 0 ? formatCurrency(row.credit, '') : '—'}
                     </td>
-                    <td className="px-3 py-2 text-end font-mono-num font-semibold">
+                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end font-semibold">
                       {formatDisplayCurrency(row.balance, currencyPrefix)}
                     </td>
                   </tr>

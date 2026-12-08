@@ -95,7 +95,7 @@ export function SupplierBillDrawer({ isOpen, data, onClose }: SupplierBillDrawer
         <Select searchable label={t('common:fields.product')} placeholder={t('billDrawer.searchProduct')} value={productId} options={productOptions} onChange={handleSelectProduct} />
 
         <div className="grid grid-cols-3 gap-3">
-          <Input id="vi-qty" type="number" min={0.01} step="any" label={t('billDrawer.qty')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
+          <Input id="vi-qty" type="number" min={1} step="1" inputMode="numeric" label={t('billDrawer.qty')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
           <Input id="vi-cost" label={t('billDrawer.unitCost')} value={unitCost} onChange={(e) => setUnitCost(e.target.value)} isMono required />
           <Input id="vi-tax" type="number" min={0} max={100} label={t('billDrawer.taxPct')} value={taxRatePct} onChange={(e) => setTaxRatePct(e.target.value)} isMono />
         </div>

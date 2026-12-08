@@ -7,7 +7,7 @@ import { Sidebar, SidebarBody, SidebarFooter, SidebarHeader, SidebarItem, Sideba
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from './locale-context';
-import { ERP_NAV_MENUS, findMenuKeyForSection, type AppSection, type NavKey } from './nav-items';
+import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
 import { useTheme } from './theme-provider';
 
@@ -60,6 +60,7 @@ export function DesktopSidebar({
     }
   }, [activeSection]);
 
+  const highlightSection = resolveNavHighlightSection(activeSection);
   const visibleMenus = ERP_NAV_MENUS.filter((m) => !m.moduleKey || modules[m.moduleKey]);
   const fiscalKey = fiscalLabelKey(fiscalMode);
 
@@ -83,7 +84,7 @@ export function DesktopSidebar({
 
               return (
                 <div key={menu.key} onMouseEnter={() => prefetchSection(target)} onFocus={() => prefetchSection(target)}>
-                  <SidebarItem isCurrent={activeSection === target} onClick={() => onSelectSection(target)}>
+                  <SidebarItem isCurrent={highlightSection === target} onClick={() => onSelectSection(target)}>
                     <Icon className="size-4 shrink-0" />
                     <span className="truncate">{t(menu.labelKey)}</span>
                   </SidebarItem>
@@ -93,7 +94,7 @@ export function DesktopSidebar({
 
             const visibleChildren = (menu.children ?? []).filter((c) => !c.moduleKey || modules[c.moduleKey]);
             const isExpanded = openMenu === menu.key;
-            const hasActiveChild = visibleChildren.some((c) => c.id === activeSection);
+            const hasActiveChild = visibleChildren.some((c) => c.id === highlightSection);
             const showGroupBadge = !isExpanded && visibleChildren.some((c) => c.showRiskBadge) && atRiskLots > 0;
             const warmChildren = () => visibleChildren.slice(0, 3).forEach((c) => prefetchSection(c.id));
 
@@ -129,7 +130,7 @@ export function DesktopSidebar({
                 {isExpanded && (
                   <div className="ms-4 space-y-0.5 border-s border-zinc-950/10 ps-2.5 py-1 dark:border-white/10">
                     {visibleChildren.map((child) => {
-                      const isCurrent = activeSection === child.id;
+                      const isCurrent = highlightSection === child.id;
 
                       return (
                         <button

@@ -110,7 +110,7 @@ export function SalesLineRow({
       )}
 
       <td className="px-2 py-2">
-        <input type="number" step="0.01" min="0.0001" value={line.qty} onKeyDown={blockEnter}
+        <input type="number" step="1" min="1" inputMode="numeric" value={line.qty} onKeyDown={blockEnter}
           onChange={(e) => onUpdateLine(index, { qty: e.target.value })} className={cellInputCls} />
       </td>
       <td className="px-2 py-2">

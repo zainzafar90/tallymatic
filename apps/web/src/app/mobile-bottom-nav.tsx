@@ -1,7 +1,7 @@
 import { FileBarChart2, LayoutDashboard, ReceiptText, Settings, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../components/ui/cn';
-import type { AppSection, NavKey } from './nav-items';
+import { resolveNavHighlightSection, type AppSection, type NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
 
 export interface MobileBottomNavProps {
@@ -12,6 +12,7 @@ export interface MobileBottomNavProps {
 
 export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: MobileBottomNavProps) {
   const { t } = useTranslation('nav');
+  const highlightSection = resolveNavHighlightSection(activeSection);
   const items: Array<{ id: AppSection; labelKey: NavKey; icon: typeof Zap; badgeCount?: number }> = [
     { id: 'khata', labelKey: 'mobile.khata', icon: Zap },
     { id: 'dashboard', labelKey: 'mobile.dashboard', icon: LayoutDashboard },
@@ -28,7 +29,7 @@ export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: 
       <div className="grid grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
-          const isCurrent = activeSection === item.id;
+          const isCurrent = highlightSection === item.id;
 
           return (
             <button

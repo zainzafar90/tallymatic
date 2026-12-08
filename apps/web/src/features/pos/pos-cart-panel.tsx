@@ -9,6 +9,7 @@ import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { SearchPartyHit } from '../masters/masters-search.api';
+import { PosCartDiscount } from './pos-cart-discount';
 
 export interface PosCartLine {
   productId: string;
@@ -19,17 +20,23 @@ export interface PosCartLine {
 
 export interface PosCartPanelProps {
   cart: PosCartLine[];
+  cartSubtotal: number;
+  cartDiscount: number;
   cartTotal: number;
   customerId: string;
   bankAccountCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
   paymentMode: string;
+  discountType: 'amount' | 'pct';
+  discountValue: string;
   tendered: string;
   simulateOffline: boolean;
   isBusy: boolean;
   onCustomerChange: (val: string) => void;
   onBankAccountChange: (val: string) => void;
   onPaymentModeChange: (val: string) => void;
+  onDiscountTypeChange: (val: 'amount' | 'pct') => void;
+  onDiscountValueChange: (val: string) => void;
   onTenderedChange: (val: string) => void;
   onChangeQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
@@ -51,17 +58,23 @@ const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
 
 export function PosCartPanel({
   cart,
+  cartSubtotal,
+  cartDiscount,
   cartTotal,
   customerId,
   bankAccountCode,
   bankAccounts,
   paymentMode,
+  discountType,
+  discountValue,
   tendered,
   simulateOffline,
   isBusy,
   onCustomerChange,
   onBankAccountChange,
   onPaymentModeChange,
+  onDiscountTypeChange,
+  onDiscountValueChange,
   onTenderedChange,
   onChangeQty,
   onRemoveItem,
@@ -143,7 +156,17 @@ export function PosCartPanel({
         </div>
       ))}
 
-      <div className="grid grid-cols-2 gap-3 pt-2">
+      <PosCartDiscount
+        currencyPrefix={currencyPrefix}
+        discountType={discountType}
+        discountValue={discountValue}
+        cartSubtotal={cartSubtotal}
+        cartDiscount={cartDiscount}
+        onTypeChange={onDiscountTypeChange}
+        onValueChange={onDiscountValueChange}
+      />
+
+      <div className="grid grid-cols-2 gap-3 pt-1">
         <Select
           label={t('cart.paymentMethod')}
           value={paymentMode}

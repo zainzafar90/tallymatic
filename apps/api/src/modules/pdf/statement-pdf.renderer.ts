@@ -77,7 +77,7 @@ export async function renderPartyStatementPdf(
           tableRows.push([
             '',
             '',
-            `  - ${it.qty}x ${it.productName} @ ${formatMoney(it.unitPrice, '')} = ${formatMoney(it.lineTotal, '')}`,
+            `  - ${it.qty}x ${it.productName} (@ ${formatMoney(it.unitPrice, '')} = ${formatMoney(it.lineTotal, '')})`,
             '',
             '',
             '',
@@ -90,12 +90,12 @@ export async function renderPartyStatementPdf(
       doc,
       y,
       [
-        { label: 'Date', width: 58 },
-        { label: 'Voucher #', width: 75 },
-        { label: 'Details', width: 185 },
-        { label: 'Debit', width: 65, align: 'right' },
-        { label: 'Credit', width: 65, align: 'right' },
-        { label: 'Balance', width: A4_CONTENT_W - 448, align: 'right' },
+        { label: 'Date', width: 54 },
+        { label: 'Voucher #', width: 88 },
+        { label: 'Details', width: 192 },
+        { label: 'Debit', width: 58, align: 'right' },
+        { label: 'Credit', width: 58, align: 'right' },
+        { label: 'Balance', width: A4_CONTENT_W - 450, align: 'right' },
       ],
       tableRows
     );

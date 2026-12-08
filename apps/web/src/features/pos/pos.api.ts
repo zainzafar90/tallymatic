@@ -6,6 +6,8 @@ export interface PosCheckoutPayload {
   paymentMode: string;
   bankAccountCode?: string;
   tenderedMajor?: string;
+  discountType?: 'pct' | 'amount';
+  discountValue?: number;
   clientOfflineId: string;
   lines: Array<{
     productId: string;
@@ -23,6 +25,8 @@ export interface PosReceiptDto {
   customerName: string;
   paymentMode: string;
   clientOfflineId: string | null;
+  subtotal: number;
+  discount: number;
   total: number;
   tendered: number;
   change: number;

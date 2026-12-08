@@ -44,7 +44,7 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
     .join(' ');
 
   return (
-    <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="@container min-w-0 overflow-hidden rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('cashflow.title')}</h3>
