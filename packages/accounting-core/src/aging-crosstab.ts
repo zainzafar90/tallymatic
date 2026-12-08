@@ -31,7 +31,7 @@ export interface MonthlyCrosstabRow {
   annualTwoMinor: bigint;
 }
 
-export interface OctalLinePricingResult {
+export interface DocumentLinePricingResult {
   grossMinor: bigint;
   appliedDiscountBps: number;
   discountSource: 'customer' | 'item' | 'none';
@@ -146,13 +146,13 @@ function roundHalfUpDiv(numerator: bigint, denominator: bigint): bigint {
 }
 
 /* Customer discount overrides item discount; tax after discount */
-export function computeOctalLinePricing(params: {
+export function computeDocumentLinePricing(params: {
   qty: number;
   unitPriceMinor: bigint;
   itemDiscountBps: number;
   customerDiscountBps: number;
   taxBps: number;
-}): OctalLinePricingResult {
+}): DocumentLinePricingResult {
   if (!Number.isFinite(params.qty) || params.qty <= 0) {
     throw new AccountingValidationError('Quantity must be strictly positive', 'INVALID_QTY');
   }

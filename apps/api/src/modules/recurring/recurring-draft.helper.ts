@@ -4,7 +4,7 @@ import { accounts, businessUnits, journalEntries, journalLines, projects, type T
 import { toMinor, type CreateRecurringTemplateInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
-import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-wave3-coa.js';
+import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export type TemplatePayload = CreateRecurringTemplateInput['payload'];

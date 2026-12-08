@@ -24,7 +24,7 @@ export function SupplierRmaQueue({
       </h3>
       {claims.length === 0 ? (
         <p className="mt-3 text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
-          No warranty claims logged yet. Open <strong>Khata & Counter</strong> and log a claim on any invoice to watch defective items move into Quarantine Claim Stock (230102) and queue here.
+          No warranty claims logged yet. Open <strong>Customer Ledger</strong> and log a claim on any invoice to watch defective items move into Quarantine Claim Stock (230102) and queue here.
         </p>
       ) : (
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">

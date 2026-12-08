@@ -69,7 +69,7 @@ export async function resolveOrgEntitlementsTx(
 
   return {
     planCode: matched?.code ?? 'starter',
-    planName: matched?.name ?? 'Starter Khata',
+    planName: matched?.name ?? 'Starter Ledger',
     billingCycle: sub.billingCycle,
     enabledAddons,
   };

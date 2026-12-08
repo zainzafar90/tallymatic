@@ -12,7 +12,7 @@ export interface SeedAccount {
   allowOverdraft?: boolean;
 }
 
-/* 6-digit COA codes matching Octal nominal export */
+/* Standard 6-digit Chart of Accounts seed for Pakistan trading businesses */
 export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
   { code: '110101', name: 'Accruals', category: 'liability', sectionCode: '1101', sectionName: 'Current Accruals' },
   { code: '110102', name: 'Manufacturing Labor & Overhead Applied', category: 'liability', sectionCode: '1101', sectionName: 'Current Accruals' },

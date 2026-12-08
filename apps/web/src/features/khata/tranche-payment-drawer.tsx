@@ -106,7 +106,7 @@ export function TranchePaymentDrawer({
               amountMajor: value.trim() || '0',
             }))
           : undefined,
-      notes: `Recorded from Khata Counter (${mode})`,
+      notes: `Recorded from Customer Ledger (${mode})`,
       idempotencyKey,
     });
   }

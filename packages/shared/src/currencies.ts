@@ -5,7 +5,7 @@ export interface CurrencyInfo {
   minorDigits: number;
 }
 
-/* ISO-4217 148-currency catalog matching Octal multi-currency parity */
+/* ISO-4217 148-currency catalog for multi-currency accounting */
 const RAW_CURRENCIES: ReadonlyArray<readonly [string, string, string, number]> = [
   ['PKR', 'Pakistani Rupee', 'Rs', 2], ['USD', 'US Dollar', '$', 2], ['EUR', 'Euro', '€', 2],
   ['GBP', 'British Pound', '£', 2], ['AED', 'UAE Dirham', 'د.إ', 2], ['SAR', 'Saudi Riyal', '﷼', 2],

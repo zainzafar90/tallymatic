@@ -16,7 +16,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
   const [webhookSecret, setWebhookSecret] = useState('');
   const [channel, setChannel] = useState<'whatsapp' | 'email' | 'sms'>('whatsapp');
   const [recipient, setRecipient] = useState('+923001234567');
-  const [body, setBody] = useState('Assalam-o-Alaikum, your live Tallymatic Khata statement is ready.');
+  const [body, setBody] = useState('Assalam-o-Alaikum, your live Tallymatic customer statement is ready.');
 
   return (
     <div className="space-y-4">

@@ -88,7 +88,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
       { id: 'sales-invoices', label: 'Invoices' },
       { id: 'sales-receipts', label: 'Receipts' },
       { id: 'sales-customers', label: 'Customers' },
-      { id: 'khata', label: 'Party Khata', moduleKey: 'divisions' },
+      { id: 'khata', label: 'Customer Ledger', moduleKey: 'divisions' },
       { id: 'pos', label: 'POS Counter', moduleKey: 'pos' },
     ],
   },
@@ -153,7 +153,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
 
 export const SECTION_LABELS: Record<AppSection, { group: string; title: string; moduleKey?: keyof SmartModulesDto }> = {
   dashboard: { group: 'Overview', title: 'Business Overview' },
-  khata: { group: 'Sales', title: 'Party Khata', moduleKey: 'divisions' },
+  khata: { group: 'Sales', title: 'Customer Ledger', moduleKey: 'divisions' },
   'sales-quotations': { group: 'Sales', title: 'Quotations' },
   'sales-orders': { group: 'Sales', title: 'Sales Orders' },
   'sales-invoices': { group: 'Sales', title: 'Invoices' },

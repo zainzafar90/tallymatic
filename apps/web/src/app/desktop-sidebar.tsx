@@ -140,7 +140,7 @@ export function DesktopSidebar({
                               : 'font-medium text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'
                           )}
                         >
-                          <span className="truncate">{child.label}</span>
+                          <span className="truncate">{child.id === 'khata' ? t.navKhata : child.label}</span>
                           {child.showRiskBadge && atRiskLots > 0 && (
                             <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[10px]">
                               {atRiskLots}

@@ -25,7 +25,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
   if (khataQuery.isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
-        Loading live Khata statement...
+        Loading live customer statement...
       </div>
     );
   }
@@ -37,7 +37,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
         <div className="max-w-sm rounded-2xl border border-zinc-950/10 bg-white p-6 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
           <p className="text-base font-semibold text-zinc-950 dark:text-white">
-            {isNotFound ? 'Khata link not found' : 'Unable to load statement'}
+            {isNotFound ? 'Statement link not found' : 'Unable to load statement'}
           </p>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             {isNotFound

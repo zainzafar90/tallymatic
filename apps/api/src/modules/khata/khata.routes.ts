@@ -14,9 +14,9 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
     createRoute({
       method: 'get',
       path: '/api/khata/overview',
-      tags: ['Khata & Multi-Division'],
+      tags: ['Customer Ledger & Multi-Division'],
       responses: {
-        200: { description: 'Complete Easy Khata party, invoice, division, and shelf-warranty summary' },
+        200: { description: 'Complete customer ledger, invoice, division, and shelf-warranty summary' },
       },
     }),
     async (c) => {
@@ -40,7 +40,7 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
     const result = await getPublicKhataByToken(adminDb, db, token);
 
     if (!result) {
-      throw new NotFoundError('Khata link not found');
+      throw new NotFoundError('Statement link not found');
     }
 
     c.header('Cache-Control', 'no-store');

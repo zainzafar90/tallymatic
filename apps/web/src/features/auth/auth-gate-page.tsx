@@ -67,7 +67,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
             <p className="text-xs/5 text-zinc-500 dark:text-zinc-400">
               {needsOnboarding
                 ? `Signed in as ${session?.user.email ?? ''}`
-                : 'Immutable double-entry ledger & multi-division Khata'}
+                : 'Immutable double-entry ledger & multi-division billing'}
             </p>
           </div>
         </div>

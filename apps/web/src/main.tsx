@@ -34,7 +34,7 @@ if (rootElement) {
               <Suspense
                 fallback={
                   <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500">
-                    Loading live Khata...
+                    Loading live statement...
                   </div>
                 }
               >

@@ -13,7 +13,7 @@ export function LiveKhataSharePanel({ liveKhataToken, onClose }: LiveKhataShareP
 
   function handleCopy() {
     navigator.clipboard?.writeText(fullUrl);
-    toast.success('Live Khata link copied to clipboard');
+    toast.success('Live statement link copied to clipboard');
   }
 
   return (
@@ -39,7 +39,7 @@ export function LiveKhataSharePanel({ liveKhataToken, onClose }: LiveKhataShareP
           className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 sm:py-2"
         >
           <ExternalLink className="size-4" />
-          Open Live Khata
+          Open Live Statement
         </a>
       </div>
     </div>

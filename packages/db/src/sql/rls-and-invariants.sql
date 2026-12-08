@@ -486,7 +486,7 @@ BEGIN
     ALTER TABLE product_uoms ADD CONSTRAINT chk_pu_pos_factor CHECK (conversion_factor > 0);
   END IF;
 
-  -- Wave 3 composite unique anchors
+  -- Manufacturing, assets, projects, and workforce composite unique anchors
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_suppliers_org_id') THEN
     ALTER TABLE suppliers ADD CONSTRAINT uq_suppliers_org_id UNIQUE (organization_id, id);
   END IF;
@@ -515,7 +515,7 @@ BEGIN
     ALTER TABLE supplier_bills ADD CONSTRAINT uq_sb_org_id UNIQUE (organization_id, id);
   END IF;
 
-  -- Wave 3 composite tenant FKs
+  -- Manufacturing, assets, projects, and workforce composite tenant FKs
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_jl_org_project') THEN
     ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_project
       FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
@@ -677,7 +677,7 @@ BEGIN
       FOREIGN KEY (organization_id, template_id) REFERENCES recurring_templates (organization_id, id) ON DELETE CASCADE;
   END IF;
 
-  -- Wave 3 CHECK constraints
+  -- Manufacturing, assets, projects, and workforce CHECK constraints
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_projects_valid') THEN
     ALTER TABLE projects ADD CONSTRAINT chk_projects_valid
       CHECK (budget_minor >= 0 AND status IN ('active', 'on_hold', 'completed', 'cancelled'));
@@ -752,7 +752,7 @@ BEGIN
   END IF;
 END $$;
 
--- Wave 3 terminal state and immutability triggers
+-- Manufacturing, assets, projects, and recurring terminal state and immutability triggers
 CREATE OR REPLACE FUNCTION guard_terminal_lc() RETURNS TRIGGER AS $$
 BEGIN
   IF OLD.status IN ('settled', 'cancelled') THEN
@@ -796,7 +796,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_entity
   ON approval_requests (organization_id, entity_type, entity_id)
   WHERE status = 'pending';
 
--- 4b. Wave 4 composite tenant FKs & CHECK invariants
+-- 4b. Sales pipeline and integrations composite tenant FKs & CHECK invariants
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_sales_orders_org_id') THEN
@@ -901,7 +901,7 @@ BEGIN
       CHECK (amount_minor > 0);
   END IF;
 
-  /* Wave 5 composite FKs & checks */
+  /* Price lists, smart settings, and supplier bill expense composite FKs & checks */
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_price_lists_org_id') THEN
     ALTER TABLE price_lists ADD CONSTRAINT uq_price_lists_org_id UNIQUE (organization_id, id);
   END IF;

@@ -1,7 +1,7 @@
 export const ACCOUNT_CATEGORIES = ['asset', 'liability', 'equity', 'income', 'expense'] as const;
 export type AccountCategory = (typeof ACCOUNT_CATEGORIES)[number];
 
-/* Octal-verified plus Tallymatic extended voucher types */
+/* Core and extended accounting voucher types */
 export const VOUCHER_TYPES = [
   'OS',
   'SQ',
@@ -132,7 +132,7 @@ export const PAYMENT_MODES = [
 ] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
-/* 18 RBAC form groups matching Octal plus differentiators */
+/* 18 RBAC resource groups across ERP and multi-division modules */
 export const RBAC_PERMISSION_GROUPS = [
   'settings',
   'bank',

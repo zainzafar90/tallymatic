@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeOctalLinePricing } from '@tallymatic/accounting-core';
+import { computeDocumentLinePricing } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -72,7 +72,7 @@ export async function createSalesPipelineDocTx(
     const tierRate = priceOverrides.get(prod.id);
     const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
     const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
-    const priced = computeOctalLinePricing({
+    const priced = computeDocumentLinePricing({
       qty: line.qty,
       unitPriceMinor,
       itemDiscountBps: pctToBps(line.itemDiscountPct),

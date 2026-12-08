@@ -19,7 +19,7 @@ import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assertAccountsAndCashGuardTx } from './cash-overdraft-guard.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
-import { ensureDefaultCoaAccountsTx } from './ensure-wave3-coa.js';
+import { ensureDefaultCoaAccountsTx } from './ensure-extended-coa.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

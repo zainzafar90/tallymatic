@@ -21,7 +21,7 @@ const MODULE_TOGGLES: ModuleToggleItem[] = [
   { key: 'manufacturing', label: 'Manufacturing & Imports', desc: 'BOM assembly jobs, landed costs, and LCs', sidebarHint: 'Inventory → Manufacturing' },
   { key: 'fixedAssets', label: 'Fixed Assets', desc: 'Asset register, depreciation, and disposals', sidebarHint: 'Accounts → Fixed Assets' },
   { key: 'fx', label: 'Foreign Currencies', desc: 'Multi-currency rates and period revaluation', sidebarHint: 'Accounts → Foreign Currencies' },
-  { key: 'divisions', label: 'Party Khata & Divisions', desc: 'Split one customer bill across shop divisions', sidebarHint: 'Sales → Party Khata' },
+  { key: 'divisions', label: 'Customer Ledger & Divisions', desc: 'Split one customer bill across shop divisions', sidebarHint: 'Sales → Customer Ledger' },
   { key: 'warranty', label: 'Stock Warranty & Claims', desc: 'Supplier shelf-warranty expiry and customer claims', sidebarHint: 'Inventory → Warranty & Claims' },
 ];
 

@@ -26,7 +26,7 @@ const REPORT_LINK_MAP: Record<string, { engineId: string; preset: string }> = {
 };
 
 const PLAN_LABELS: Record<string, string> = {
-  starter: 'Starter Khata',
+  starter: 'Starter Ledger',
   prime: 'Prime Business',
   advanced_plus: 'Advanced Plus',
   executive: 'Executive ERP',

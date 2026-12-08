@@ -10,7 +10,7 @@ export interface MobileBottomNavProps {
 
 export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: MobileBottomNavProps) {
   const items: Array<{ id: AppSection; label: string; icon: typeof Zap; badgeCount?: number }> = [
-    { id: 'khata', label: 'Khata', icon: Zap },
+    { id: 'khata', label: 'Ledger', icon: Zap },
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'sales-invoices', label: 'Invoices', icon: ReceiptText },
     { id: 'reports', label: 'Reports', icon: FileBarChart2 },

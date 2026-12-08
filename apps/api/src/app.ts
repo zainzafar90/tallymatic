@@ -24,7 +24,7 @@ import { createFxRoutes } from './modules/fx/fx.routes.js';
 import { createGovernanceExtRoutes } from './modules/governance/governance-ext.routes.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
-import { createInventoryWave2Routes } from './modules/inventory/inventory-wave2.routes.js';
+import { createWarehouseRoutes } from './modules/inventory/warehouses.routes.js';
 import { createPriceListsRoutes } from './modules/inventory/price-lists.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
@@ -178,7 +178,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createTranchesRoutes(options.db));
   app.route('/', createClaimsRoutes(options.db));
   app.route('/', createInventoryRoutes(options.db));
-  app.route('/', createInventoryWave2Routes(options.db));
+  app.route('/', createWarehouseRoutes(options.db));
   app.route('/', createPriceListsRoutes(options.db));
   app.route('/', createAccountingRoutes(options.db));
   app.route('/', createTaxRoutes(options.db));
@@ -199,7 +199,7 @@ export function createApp(options: CreateAppOptions) {
   if (!isProd) {
     app.doc('/api/openapi.json', {
       openapi: '3.1.0',
-      info: { title: 'Tallymatic ERP & Multi-Division Khata API', version: '0.1.0' },
+      info: { title: 'Tallymatic ERP & Multi-Division Ledger API', version: '0.1.0' },
     });
     app.get('/docs', apiReference({ url: '/api/openapi.json', theme: 'kepler' }));
   }

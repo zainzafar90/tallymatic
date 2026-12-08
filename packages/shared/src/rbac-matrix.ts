@@ -40,7 +40,7 @@ const GROUP_RESOURCES: ReadonlyArray<readonly [RbacPermissionGroup, ReadonlyArra
     ['sales_orders', 'Sales Orders', DOC], ['gdn', 'Delivery Challans', DOC],
     ['sales_invoices', 'Sales Invoices', DOC], ['pos_counter', 'POS Counter', ['view', 'add', 'print', 'void']],
     ['sales_credits', 'Sales Returns & Credit Notes', DOC], ['tranche_receipts', 'Customer Receipts', DOC],
-    ['customer_refunds', 'Customer Refunds', DOC], ['public_khata', 'Live Khata Share Links', ['view', 'modify']],
+    ['customer_refunds', 'Customer Refunds', DOC], ['public_khata', 'Live Customer Statement Links', ['view', 'modify']],
     ['iris_annex_h1', 'FBR Sales Return (Annex H1)', RPT], ['sales_reports', 'Sales & Receivables Reports', RPT],
   ]],
   ['inventory', [
@@ -94,7 +94,7 @@ const GROUP_RESOURCES: ReadonlyArray<readonly [RbacPermissionGroup, ReadonlyArra
     ['fleet_master', 'Vehicles & Delivery Fleet', CRUD], ['trip_logs', 'Trip & Fuel Expenses', CRUD],
   ]],
   ['sms', [
-    ['whatsapp_reminders', 'WhatsApp Khata Reminders', ['view', 'add']], ['sms_templates', 'Message Templates', CRUD],
+    ['whatsapp_reminders', 'WhatsApp Balance Reminders', ['view', 'add']], ['sms_templates', 'Message Templates', CRUD],
   ]],
   ['shopify', [
     ['shopify_sync', 'Shopify Store Sync', CRUD], ['api_keys', 'API Keys', CRUD],
