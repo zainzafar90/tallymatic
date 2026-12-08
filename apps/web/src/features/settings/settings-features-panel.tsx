@@ -81,11 +81,13 @@ export function SettingsFeaturesPanel() {
             const isEnabled = Boolean(modules[key]);
             const label = t(`features.items.${key}.label`);
             const desc = t(`features.items.${key}.desc`);
+            const switchId = `module-switch-${key}`;
 
             return (
-              <div
+              <label
                 key={key}
-                className="flex items-center justify-between gap-3 rounded-lg border border-zinc-950/10 px-3.5 py-2.5 transition-colors hover:bg-zinc-50/70 dark:border-white/10 dark:hover:bg-white/[3%]"
+                htmlFor={switchId}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-zinc-950/10 px-3.5 py-2.5 transition-colors hover:bg-zinc-50/70 dark:border-white/10 dark:hover:bg-white/[3%]"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-zinc-950 dark:text-white">{label}</p>
@@ -94,11 +96,12 @@ export function SettingsFeaturesPanel() {
                   </p>
                 </div>
                 <Switch
+                  id={switchId}
                   checked={isEnabled}
                   ariaLabel={t('features.toggleAria', { name: label })}
                   onChange={(next) => toggleModule(key, next)}
                 />
-              </div>
+              </label>
             );
           })}
         </div>

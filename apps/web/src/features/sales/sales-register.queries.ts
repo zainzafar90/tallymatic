@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   postAllocateReceiptAdvance,
@@ -28,6 +28,7 @@ export function useCustomerStatement(customerId: string | null, fromDate?: strin
     queryKey: ['customer-statement', customerId ?? '', fromDate ?? '', toDate ?? ''] as const,
     queryFn: () => fetchCustomerStatement(customerId ?? '', fromDate, toDate),
     enabled: Boolean(customerId),
+    placeholderData: keepPreviousData,
   });
 }
 

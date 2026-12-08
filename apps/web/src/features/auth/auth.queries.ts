@@ -22,6 +22,7 @@ export function useSignInMutation() {
   return useMutation({
     mutationFn: signInWithEmail,
     onSuccess: () => {
+      queryClient.clear();
       void queryClient.invalidateQueries({ queryKey: queryKeys.session });
     },
   });

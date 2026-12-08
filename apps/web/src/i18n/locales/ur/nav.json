@@ -164,8 +164,7 @@
   },
   "fiscal": {
     "live": "FBR لائیو",
-    "sandbox": "FBR ٹیسٹ موڈ",
-    "off": "FBR بند"
+    "sandbox": "FBR ٹیسٹ موڈ"
   },
   "topBar": {
     "jump": "جائیں...",

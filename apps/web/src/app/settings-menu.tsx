@@ -3,6 +3,7 @@ import { Settings } from 'lucide-react';
 import { cn } from '../components/ui/cn';
 import { useTranslation } from 'react-i18next';
 import type { AppSection, NavigateFn, NavKey, NavParams } from './nav-items';
+import { prefetchSection } from './section-loaders';
 
 interface SettingsMenuItem {
   labelKey: NavKey;
@@ -86,6 +87,8 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
       <button
         type="button"
         onClick={onToggle}
+        onMouseEnter={() => prefetchSection('settings')}
+        onFocus={() => prefetchSection('settings')}
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label={t('settingsMenu.ariaLabel')}
@@ -116,6 +119,8 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
                     key={`${col.headingKey}-${item.labelKey}`}
                     type="button"
                     role="menuitem"
+                    onMouseEnter={() => prefetchSection(item.section)}
+                    onFocus={() => prefetchSection(item.section)}
                     onClick={() => {
                       onNavigate(item.section, item.params);
                       onClose();

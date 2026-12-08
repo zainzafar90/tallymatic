@@ -164,8 +164,7 @@
   },
   "fiscal": {
     "live": "FBR: Live",
-    "sandbox": "FBR: Test Mode",
-    "off": "FBR: Off"
+    "sandbox": "FBR: Test Mode"
   },
   "topBar": {
     "jump": "Jaayein...",

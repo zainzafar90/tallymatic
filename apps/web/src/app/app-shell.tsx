@@ -14,13 +14,22 @@ import { DesktopSidebar, fiscalLabelKey } from './desktop-sidebar';
 import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
+import { prefetchCoreSections } from './section-loaders';
 import { SectionRouter } from './section-router';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
 
+const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>([
+  'khata',
+  'pos',
+  'warranty',
+  'accounting',
+  'accounting-coa',
+]);
+
 export function AppShell() {
-  const { activeSection, navParams, navSeq, navigate, clearAction } = useAppNavigation();
+  const { activeSection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
@@ -48,10 +57,28 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!hasWorkspace) {
+      return;
+    }
+
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(() => prefetchCoreSections());
+
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const timer = globalThis.setTimeout(prefetchCoreSections, 600);
+
+    return () => globalThis.clearTimeout(timer);
+  }, [hasWorkspace]);
+
   const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'Tallymatic';
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
-  const fiscalText = t(fiscalLabelKey(fiscalMode));
+  const fiscalKey = fiscalLabelKey(fiscalMode);
+  const fiscalText = fiscalKey ? t(fiscalKey) : null;
   const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
+  const needsKhataData = KHATA_DEPENDENT_SECTIONS.has(activeSection);
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
   function handleNavigate(next: AppSection, params?: NavParams) {
@@ -85,7 +112,9 @@ export function AppShell() {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white">{orgName}</p>
-              <p className="truncate text-xs text-emerald-600 dark:text-emerald-400">{fiscalText}</p>
+              {fiscalText && (
+                <p className="truncate text-xs text-emerald-600 dark:text-emerald-400">{fiscalText}</p>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
@@ -136,7 +165,11 @@ export function AppShell() {
           onOpenCommandPalette={() => setIsPaletteOpen(true)}
         />
 
-        {khataQuery.isPending && !khataQuery.data && (
+        {isNavigating && (
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />
+        )}
+
+        {needsKhataData && khataQuery.isPending && !khataQuery.data && (
           <div className="py-12 text-center text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
             {t('shell.loadingWorkspace')}
           </div>

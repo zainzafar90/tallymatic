@@ -8,6 +8,7 @@ import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from './locale-context';
 import { ERP_NAV_MENUS, findMenuKeyForSection, type AppSection, type NavKey } from './nav-items';
+import { prefetchSection } from './section-loaders';
 import { useTheme } from './theme-provider';
 
 export type { AppSection } from './nav-items';
@@ -29,8 +30,8 @@ const FISCAL_LABEL_KEYS: Record<string, NavKey> = {
   sandbox: 'fiscal.sandbox',
 };
 
-export function fiscalLabelKey(mode: string): NavKey {
-  return FISCAL_LABEL_KEYS[mode] ?? 'fiscal.off';
+export function fiscalLabelKey(mode: string): NavKey | null {
+  return FISCAL_LABEL_KEYS[mode] ?? null;
 }
 
 export function DesktopSidebar({
@@ -58,6 +59,7 @@ export function DesktopSidebar({
   }, [activeSection]);
 
   const visibleMenus = ERP_NAV_MENUS.filter((m) => !m.moduleKey || modules[m.moduleKey]);
+  const fiscalKey = fiscalLabelKey(fiscalMode);
 
   return (
     <Sidebar>
@@ -66,9 +68,11 @@ export function DesktopSidebar({
           <BrandMark className="size-8 shrink-0 shadow-xs" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>{orgName}</p>
-            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-              {t(fiscalLabelKey(fiscalMode))}
-            </p>
+            {fiscalKey && (
+              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                {t(fiscalKey)}
+              </p>
+            )}
           </div>
         </div>
       </SidebarHeader>
@@ -82,10 +86,12 @@ export function DesktopSidebar({
               const target = menu.directSection;
 
               return (
-                <SidebarItem key={menu.key} isCurrent={activeSection === target} onClick={() => onSelectSection(target)}>
-                  <Icon className="size-4 shrink-0" />
-                  <span className="truncate">{t(menu.labelKey)}</span>
-                </SidebarItem>
+                <div key={menu.key} onMouseEnter={() => prefetchSection(target)} onFocus={() => prefetchSection(target)}>
+                  <SidebarItem isCurrent={activeSection === target} onClick={() => onSelectSection(target)}>
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{t(menu.labelKey)}</span>
+                  </SidebarItem>
+                </div>
               );
             }
 
@@ -93,12 +99,15 @@ export function DesktopSidebar({
             const isExpanded = openMenu === menu.key;
             const hasActiveChild = visibleChildren.some((c) => c.id === activeSection);
             const showGroupBadge = !isExpanded && visibleChildren.some((c) => c.showRiskBadge) && atRiskLots > 0;
+            const warmChildren = () => visibleChildren.slice(0, 3).forEach((c) => prefetchSection(c.id));
 
             return (
               <div key={menu.key} className="space-y-0.5">
                 <button
                   type="button"
                   onClick={() => setOpenMenu((prev) => (prev === menu.key ? null : menu.key))}
+                  onMouseEnter={warmChildren}
+                  onFocus={warmChildren}
                   aria-expanded={isExpanded}
                   className={cn(
                     'flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm/5 font-medium transition-colors',
@@ -130,6 +139,8 @@ export function DesktopSidebar({
                         <button
                           key={`${menu.key}-${child.id}`}
                           type="button"
+                          onMouseEnter={() => prefetchSection(child.id)}
+                          onFocus={() => prefetchSection(child.id)}
                           onClick={() => onSelectSection(child.id)}
                           className={cn(
                             'flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[13px]/5 transition-colors',

@@ -104,40 +104,44 @@ export function SettingsUsersRolesPanel() {
         </div>
 
         <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+          <table className="w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
+            <thead className="bg-zinc-50 text-[11px] uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
               <tr>
-                <th className="px-4 py-2.5 text-start">{t('users.columns.member')}</th>
-                <th className="px-4 py-2.5 text-start">{t('users.columns.role')}</th>
-                <th className="px-4 py-2.5 text-start">{t('users.columns.dateLock')}</th>
-                <th className="px-4 py-2.5 text-start">{t('users.columns.billingPrivacy')}</th>
-                <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-                <th className="px-4 py-2.5 text-end">{t('users.columns.action')}</th>
+                <th className="py-2 ps-3 pe-1.5 text-start">{t('users.columns.member')}</th>
+                <th className="px-1.5 py-2 text-start">{t('users.columns.role')}</th>
+                <th className="px-1.5 py-2 text-start">{t('users.columns.dateLock')}</th>
+                <th className="px-1.5 py-2 text-start">{t('users.columns.billingPrivacy')}</th>
+                <th className="px-1.5 py-2 text-start">{t('common:fields.status')}</th>
+                <th className="py-2 ps-1.5 pe-3 text-end">{t('users.columns.action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {data.members.map((m) => (
                 <tr key={m.policyId} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                  <td className="px-4 py-2.5">
-                    <p className="font-semibold text-zinc-950 dark:text-white">{m.name}</p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{m.email}</p>
+                  <td className="py-2 ps-3 pe-1.5">
+                    <p className="max-w-[136px] truncate font-semibold text-zinc-950 dark:text-white" title={m.name}>
+                      {m.name}
+                    </p>
+                    <p className="max-w-[136px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={m.email}>
+                      {m.email}
+                    </p>
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-1.5 py-2 whitespace-nowrap">
                     <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'}>{m.roleName}</Badge>
                   </td>
-                  <td className="px-4 py-2.5 font-mono-num text-zinc-700 dark:text-zinc-300">
+                  <td className="px-1.5 py-2 font-mono-num text-zinc-700 dark:text-zinc-300">
                     {lockLabel(m)}
                   </td>
-                  <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">
+                  <td className="px-1.5 py-2 text-zinc-600 dark:text-zinc-300">
                     {controlsLabel(m)}
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-1.5 py-2 whitespace-nowrap">
                     <Badge color={m.status === 'active' ? 'emerald' : 'zinc'}>
                       {m.status === 'active' ? t('common:status.active') : t('users.suspended')}
                     </Badge>
                   </td>
-                  <td className="px-4 py-2.5 text-end">
-                    <Button size="xs" variant="outline" onClick={() => openEdit(m)}>
+                  <td className="py-2 ps-1.5 pe-3 text-end">
+                    <Button size="xs" variant="outline" className="whitespace-nowrap" onClick={() => openEdit(m)}>
                       <Pencil className="size-3" />
                       <span>{t('users.editAccess')}</span>
                     </Button>

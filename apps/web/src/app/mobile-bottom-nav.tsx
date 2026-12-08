@@ -2,6 +2,7 @@ import { FileBarChart2, LayoutDashboard, ReceiptText, Settings, Zap } from 'luci
 import { useTranslation } from 'react-i18next';
 import { cn } from '../components/ui/cn';
 import type { AppSection, NavKey } from './nav-items';
+import { prefetchSection } from './section-loaders';
 
 export interface MobileBottomNavProps {
   activeSection: AppSection;
@@ -33,6 +34,8 @@ export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: 
             <button
               key={item.id}
               type="button"
+              onTouchStart={() => prefetchSection(item.id)}
+              onMouseEnter={() => prefetchSection(item.id)}
               onClick={() => onSelectSection(item.id)}
               className={cn(
                 'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 text-xs font-semibold transition-colors',

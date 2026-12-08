@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useTranslation } from 'react-i18next';
 import { getQuickCreateColumns, type NavigateFn } from './nav-items';
+import { prefetchSection } from './section-loaders';
 
 export interface QuickCreateMenuProps {
   isOpen: boolean;
@@ -72,6 +73,8 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
                     key={item.labelKey}
                     type="button"
                     role="menuitem"
+                    onMouseEnter={() => prefetchSection(item.section)}
+                    onFocus={() => prefetchSection(item.section)}
                     onClick={() => {
                       onNavigate(item.section, item.params);
                       onClose();

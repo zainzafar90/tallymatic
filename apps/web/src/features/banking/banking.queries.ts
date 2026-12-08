@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TransitionPdcInput } from '@tallymatic/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
@@ -33,6 +33,7 @@ export function useBankAccountLedger(bankAccountId: string | null, fromDate?: st
     queryKey: [...queryKeys.banking, 'ledger', bankAccountId, fromDate ?? '', toDate ?? ''],
     queryFn: () => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate),
     enabled: Boolean(bankAccountId),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -41,6 +42,7 @@ export function useBankReconciliation(bankAccountId: string | null, asOfDate?: s
     queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate ?? ''],
     queryFn: () => fetchBankReconciliation(bankAccountId ?? '', asOfDate),
     enabled: Boolean(bankAccountId),
+    placeholderData: keepPreviousData,
   });
 }
 

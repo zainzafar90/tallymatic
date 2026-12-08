@@ -1,36 +1,39 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
 import type { AppSection, NavigateFn, NavParams } from './nav-items';
+import { LazyPages } from './section-loaders';
 
-const DashboardPage = lazy(() => import('../features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })));
-const KhataPage = lazy(() => import('../features/khata/khata-page').then((m) => ({ default: m.KhataPage })));
-const SalesInvoicesPage = lazy(() => import('../features/sales/sales-invoices-page').then((m) => ({ default: m.SalesInvoicesPage })));
-const SalesReceiptsPage = lazy(() => import('../features/sales/sales-receipts-page').then((m) => ({ default: m.SalesReceiptsPage })));
-const SalesCustomersPage = lazy(() => import('../features/sales/sales-customers-page').then((m) => ({ default: m.SalesCustomersPage })));
-const NewSalesInvoicePage = lazy(() => import('../features/sales/new-sales-invoice-page').then((m) => ({ default: m.NewSalesInvoicePage })));
-const RecordReceiptPage = lazy(() => import('../features/sales/record-receipt-page').then((m) => ({ default: m.RecordReceiptPage })));
-const SalesPipelinePage = lazy(() => import('../features/sales/sales-pipeline-page').then((m) => ({ default: m.SalesPipelinePage })));
-const PosPage = lazy(() => import('../features/pos/pos-page').then((m) => ({ default: m.PosPage })));
-const PurchasesPage = lazy(() => import('../features/purchases/purchases-page').then((m) => ({ default: m.PurchasesPage })));
-const PurchaseSuppliersPage = lazy(() => import('../features/purchases/purchase-suppliers-page').then((m) => ({ default: m.PurchaseSuppliersPage })));
-const NewSupplierBillPage = lazy(() => import('../features/purchases/new-supplier-bill-page').then((m) => ({ default: m.NewSupplierBillPage })));
-const BankingPage = lazy(() => import('../features/banking/banking-page').then((m) => ({ default: m.BankingPage })));
-const MastersPage = lazy(() => import('../features/masters/masters-page').then((m) => ({ default: m.MastersPage })));
-const PriceListsPage = lazy(() => import('../features/inventory/price-lists-page').then((m) => ({ default: m.PriceListsPage })));
-const AccountingPage = lazy(() => import('../features/accounting/accounting-page').then((m) => ({ default: m.AccountingPage })));
-const ShelfWarrantyPage = lazy(() => import('../features/shelf-warranty/shelf-warranty-page').then((m) => ({ default: m.ShelfWarrantyPage })));
-const WarehousesPage = lazy(() => import('../features/inventory/warehouses-page').then((m) => ({ default: m.WarehousesPage })));
-const ManufacturingPage = lazy(() => import('../features/manufacturing/manufacturing-page').then((m) => ({ default: m.ManufacturingPage })));
-const FixedAssetsPage = lazy(() => import('../features/fixed-assets/fixed-assets-page').then((m) => ({ default: m.FixedAssetsPage })));
-const ProjectsBudgetsPage = lazy(() => import('../features/projects-budgets/projects-budgets-page').then((m) => ({ default: m.ProjectsBudgetsPage })));
-const WorkforceRecurringPage = lazy(() => import('../features/workforce-recurring/workforce-recurring-page').then((m) => ({ default: m.WorkforceRecurringPage })));
-const TaxPage = lazy(() => import('../features/tax/tax-page').then((m) => ({ default: m.TaxPage })));
-const FxPage = lazy(() => import('../features/fx/fx-page').then((m) => ({ default: m.FxPage })));
-const GovernancePage = lazy(() => import('../features/governance/governance-page').then((m) => ({ default: m.GovernancePage })));
-const ReportsPage = lazy(() => import('../features/reports/reports-page').then((m) => ({ default: m.ReportsPage })));
-const PlatformPage = lazy(() => import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })));
-const SettingsHubPage = lazy(() => import('../features/settings/settings-hub-page').then((m) => ({ default: m.SettingsHubPage })));
+const {
+  DashboardPage,
+  KhataPage,
+  SalesInvoicesPage,
+  SalesReceiptsPage,
+  SalesCustomersPage,
+  NewSalesInvoicePage,
+  RecordReceiptPage,
+  SalesPipelinePage,
+  PosPage,
+  PurchasesPage,
+  PurchaseSuppliersPage,
+  NewSupplierBillPage,
+  BankingPage,
+  MastersPage,
+  PriceListsPage,
+  AccountingPage,
+  ShelfWarrantyPage,
+  WarehousesPage,
+  ManufacturingPage,
+  FixedAssetsPage,
+  ProjectsBudgetsPage,
+  WorkforceRecurringPage,
+  TaxPage,
+  FxPage,
+  GovernancePage,
+  ReportsPage,
+  PlatformPage,
+  SettingsHubPage,
+} = LazyPages;
 
 const BANKING_SECTION_TAB: Partial<Record<AppSection, string>> = {
   banking: 'accounts',

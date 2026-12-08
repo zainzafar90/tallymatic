@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReverseJournalInput } from '@tallymatic/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
@@ -14,6 +14,7 @@ export function useAccountingStatements(basis: AccountingBasis, unitFilter: stri
   return useQuery({
     queryKey: [...queryKeys.accounting(basis, unitFilter), fromDate ?? '', toDate ?? ''],
     queryFn: () => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined),
+    placeholderData: keepPreviousData,
   });
 }
 
