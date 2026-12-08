@@ -116,6 +116,7 @@
     "subtitle_one": "{{total}} document · Is Page ka Baqaya: {{unpaid}}",
     "subtitle_other": "{{total}} documents · Is Page ka Baqaya: {{unpaid}}",
     "batchInvoices": "Batch Invoices",
+    "returnClaim": "Return / Claim",
     "recordReceipt": "Receipt Darj Karein",
     "createNew": "Naya Banayein",
     "menu": {
@@ -388,6 +389,7 @@
     "allCredited": "Is invoice ki tamam lines pehle hi credit ho chuki hain.",
     "lineSummary": "Bill {{billed}} · Credit {{credited}} · Rate {{rate}}",
     "returnMax": "Wapsi (ziyada se ziyada {{max}})",
+    "fullQty": "Mukammal ({{qty}})",
     "reasonNotes": "Wajah / Notes",
     "reasonPlaceholder": "Maslan: customer ne beghair khola display wapas kiya",
     "postingSc": "SC post ho raha hai...",
@@ -395,6 +397,52 @@
     "toast": {
       "enterQty": "Kam az kam ek line ki wapsi miqdaar likhein",
       "posted": "Sales Credit Note {{creditNumber}} post ho gaya"
+    }
+  },
+  "quickReturn": {
+    "title": "Fori Return aur Warranty Claim",
+    "subtitle": "Customer, item ya invoice # se cheez dhundein aur 1 click mein seedha ussi bill se raqam kaat dein.",
+    "searchLabel": "Item / Invoice / Doc No. Dhundein",
+    "searchPlaceholder": "Maslan battery, SKU, invoice #, ya Doc No...",
+    "pickCustomerHint": "Return hone wali cheezein dekhne ke liye upar customer chunein ya item / invoice likhein.",
+    "loadingLines": "Bill shuda items dhunde ja rahe hain...",
+    "noMatchingLines": "Is customer ya search se koi wapsi wali cheez nahi mili.",
+    "openInv": "Baqaya: {{amount}}",
+    "alreadyPaid": "Ada Shuda Bill",
+    "warrantyDaysLeft": "{{days}}d warranty baqi",
+    "warrantyExpired": "Warranty Khatam",
+    "ratePerUnit": "Rate: {{rate}}",
+    "returnableLeft": "Wapsi Qabil: {{qty}} / {{sold}}",
+    "modes": {
+      "returnGoodTitle": "Acha Stock Wapas (Return)",
+      "returnGoodHint": "Bikne wale stock mein daalein aur seedha is bill se raqam kaatein.",
+      "warrantyTitle": "Warranty Claim (Kharab Piece)",
+      "warrantyHint": "Kharab piece quarantine mein daalein ya fori tabdeel karein."
+    },
+    "resolutions": {
+      "invoice_credit": "Bill Se Kaatein",
+      "direct_swap": "1-ki-Jagah-1 Tabdeel",
+      "partial_allowance": "Juzwi Riyayat"
+    },
+    "date": "Return / Claim Tareekh",
+    "allowanceAmount": "Riyayat ki Raqam",
+    "reasonPlaceholder": "Wajah likhein (zaroori nahi, maslan battery kharab)",
+    "surplusLabel": "Bill ada shuda hai — izafi credit ka hisaab",
+    "surplus": {
+      "unit_customer_credit": "Customer Khata Credit mein Rakhein",
+      "cross_offset_with_clearing": "Customer ke Doosre Baqaya Bills mein Kaatein",
+      "cash_refund": "Abhi Cash / Bank Wapas Karein"
+    },
+    "overrideExpired": "Manager ijazat: warranty khatam hone ke bawajood claim qubool karein",
+    "previewSwap": "Stock se {{qty}} naya piece jaari hoga aur {{invoice}} ka kharab piece quarantine hoga (bill baqaya tabdeel nahi hoga).",
+    "previewCut": "Seedha {{invoice}} se {{amount}} kaat jayega (naya baqaya: {{afterBalance}}). Baqi bills nahi chheray jayenge.",
+    "defaultClaimReason": "Customer warranty return",
+    "posting": "Post ho raha hai...",
+    "submitReturn": "Return Post Karein & Bill Kaatein",
+    "submitClaim": "Warranty Claim Darj Karein",
+    "toast": {
+      "returned": "{{creditNumber}} seedha {{invoice}} ke khilaaf post ho gaya",
+      "claimed": "Warranty Claim {{claimNumber}} seedha {{invoice}} par darj ho gaya"
     }
   },
   "batch": {

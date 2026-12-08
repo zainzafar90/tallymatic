@@ -115,7 +115,9 @@ export function SectionRouter({
           onNavigate={onNavigate}
         />
       )}
-      {activeSection === 'sales-invoices' && <SalesInvoicesPage onNavigate={onNavigate} />}
+      {activeSection === 'sales-invoices' && (
+        <SalesInvoicesPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
       {activeSection === 'sales-receipts' && <SalesReceiptsPage onNavigate={onNavigate} />}
       {activeSection === 'sales-customers' && (
         <SalesCustomersPage
@@ -144,14 +146,7 @@ export function SectionRouter({
       )}
       {activeSection === 'pos' && khataData && <PosPage data={khataData} />}
       {purchaseTab && (
-        <PurchasesPage
-          onNavigate={onNavigate}
-          initialTab={purchaseTab}
-          initialAction={navParams.action}
-          initialSupplierId={navParams.supplierId}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
-        />
+        <PurchasesPage onNavigate={onNavigate} initialTab={purchaseTab} initialAction={navParams.action} initialSupplierId={navParams.supplierId} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'purchase-suppliers' && (
         <PurchaseSuppliersPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
@@ -160,25 +155,13 @@ export function SectionRouter({
         <NewSupplierBillPage key={`${navParams.poId ?? ''}-${navSeq}`} onNavigate={onNavigate} initialPoId={navParams.poId} />
       )}
       {bankingTab && (
-        <BankingPage
-          initialAction={navParams.action}
-          initialTab={navParams.bankingTab ?? bankingTab}
-          initialBankAccountId={navParams.bankAccountId}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
-        />
+        <BankingPage initialAction={navParams.action} initialTab={navParams.bankingTab ?? bankingTab} initialBankAccountId={navParams.bankAccountId} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'masters' && (
         <MastersPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'inventory-products' && (
-        <MastersPage
-          lockedTab="products"
-          initialStockFilter={navParams.stockFilter}
-          initialAction={navParams.action}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
-        />
+        <MastersPage lockedTab="products" initialStockFilter={navParams.stockFilter} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'price-lists' && (
         <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />

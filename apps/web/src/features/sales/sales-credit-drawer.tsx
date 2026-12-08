@@ -132,18 +132,28 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                         {t('credit.lineSummary', { billed: line.qty, credited: line.creditedQty, rate: isolateLtr(formatDisplayCurrency(line.unitPrice, currencyPrefix)) })}
                       </p>
                     </div>
-                    <div className="w-28">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={maxQty}
-                        step="any"
-                        label={t('credit.returnMax', { max: maxQty })}
-                        value={qtyByLine[line.id] ?? ''}
-                        placeholder="0"
-                        onChange={(e) => setQtyByLine((prev) => ({ ...prev, [line.id]: e.target.value }))}
-                        isMono
-                      />
+                    <div className="flex items-end gap-1.5">
+                      <div className="w-28">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={maxQty}
+                          step="any"
+                          label={t('credit.returnMax', { max: maxQty })}
+                          value={qtyByLine[line.id] ?? ''}
+                          placeholder="0"
+                          onChange={(e) => setQtyByLine((prev) => ({ ...prev, [line.id]: e.target.value }))}
+                          isMono
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setQtyByLine((prev) => ({ ...prev, [line.id]: String(maxQty) }))}
+                      >
+                        {t('credit.fullQty', { qty: maxQty })}
+                      </Button>
                     </div>
                   </div>
                 );

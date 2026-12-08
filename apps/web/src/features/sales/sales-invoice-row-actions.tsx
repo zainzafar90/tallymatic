@@ -32,6 +32,7 @@ export interface SalesInvoiceRowActionsProps {
   onPrint: (tpl: PrintTemplateKind) => void;
   onRecordReceipt: () => void;
   onDuplicate: () => void;
+  onQuickReturn?: () => void;
   onIssueCredit: () => void;
   onOffsetCredit?: () => void;
   onVoid: (target: VoidDocumentTarget) => void;
@@ -43,6 +44,7 @@ export function SalesInvoiceRowActions({
   onPrint,
   onRecordReceipt,
   onDuplicate,
+  onQuickReturn,
   onIssueCredit,
   onOffsetCredit,
   onVoid,
@@ -103,6 +105,18 @@ export function SalesInvoiceRowActions({
                   className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-semibold text-emerald-700 data-focus:bg-emerald-50 dark:text-emerald-400 dark:data-focus:bg-emerald-500/10"
                 >
                   {t('invoices.recordReceipt')} <span className="inline-block rtl:rotate-180">&rarr;</span>
+                </button>
+              </MenuItem>
+            )}
+
+            {canIssueCredit && onQuickReturn && (
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={onQuickReturn}
+                  className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-semibold text-amber-700 data-focus:bg-amber-50 dark:text-amber-400 dark:data-focus:bg-amber-500/10"
+                >
+                  {t('invoices.returnClaim')}
                 </button>
               </MenuItem>
             )}

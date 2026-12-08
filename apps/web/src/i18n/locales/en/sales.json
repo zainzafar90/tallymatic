@@ -116,6 +116,7 @@
     "subtitle_one": "{{total}} document · Page Unpaid: {{unpaid}}",
     "subtitle_other": "{{total}} documents · Page Unpaid: {{unpaid}}",
     "batchInvoices": "Batch Invoices",
+    "returnClaim": "Return / Claim",
     "recordReceipt": "Record Receipt",
     "createNew": "Create New",
     "menu": {
@@ -388,6 +389,7 @@
     "allCredited": "All lines on this invoice have already been credited.",
     "lineSummary": "Billed {{billed}} · Credited {{credited}} · Rate {{rate}}",
     "returnMax": "Return (max {{max}})",
+    "fullQty": "Full ({{qty}})",
     "reasonNotes": "Reason / Notes",
     "reasonPlaceholder": "e.g. Customer returned unopened display",
     "postingSc": "Posting SC...",
@@ -395,6 +397,52 @@
     "toast": {
       "enterQty": "Enter a return quantity for at least one line",
       "posted": "Posted Sales Credit Note {{creditNumber}}"
+    }
+  },
+  "quickReturn": {
+    "title": "Quick Return & Warranty Claim",
+    "subtitle": "Find the item by customer, SKU, or invoice # and cut the amount straight off that exact bill in 1 click.",
+    "searchLabel": "Find Item / Invoice / Doc No.",
+    "searchPlaceholder": "Type battery, SKU, invoice #, or Doc No...",
+    "pickCustomerHint": "Select a customer or type an item / invoice # above to see returnable items immediately.",
+    "loadingLines": "Finding returnable items...",
+    "noMatchingLines": "No returnable items match this customer or search.",
+    "openInv": "Open: {{amount}}",
+    "alreadyPaid": "Paid Invoice",
+    "warrantyDaysLeft": "{{days}}d warranty",
+    "warrantyExpired": "Warranty Expired",
+    "ratePerUnit": "Rate: {{rate}}",
+    "returnableLeft": "Returnable: {{qty}} of {{sold}}",
+    "modes": {
+      "returnGoodTitle": "Good Stock Return",
+      "returnGoodHint": "Restock to sellable shelf and cut directly off this invoice.",
+      "warrantyTitle": "Warranty Claim (Defective)",
+      "warrantyHint": "Move faulty unit to quarantine for supplier RMA or swap."
+    },
+    "resolutions": {
+      "invoice_credit": "Cut Off Invoice",
+      "direct_swap": "1-for-1 Swap",
+      "partial_allowance": "Partial Allowance"
+    },
+    "date": "Return / Claim Date",
+    "allowanceAmount": "Allowance Amount",
+    "reasonPlaceholder": "Optional note (e.g. battery swelling)",
+    "surplusLabel": "Invoice already paid — handle extra credit",
+    "surplus": {
+      "unit_customer_credit": "Hold as Customer Ledger Credit",
+      "cross_offset_with_clearing": "Apply to Customer's Other Open Bills",
+      "cash_refund": "Refund Cash / Bank Now"
+    },
+    "overrideExpired": "Manager override: accept out-of-warranty claim",
+    "previewSwap": "Will issue {{qty}} fresh replacement unit from stock & quarantine faulty item from {{invoice}} (balance unchanged).",
+    "previewCut": "Will cut {{amount}} directly off {{invoice}} (new balance: {{afterBalance}}). Other invoices stay untouched.",
+    "defaultClaimReason": "Customer warranty return",
+    "posting": "Posting...",
+    "submitReturn": "Post Return & Cut Invoice",
+    "submitClaim": "Post Warranty Claim",
+    "toast": {
+      "returned": "Posted {{creditNumber}} directly against {{invoice}}",
+      "claimed": "Logged Warranty Claim {{claimNumber}} against {{invoice}}"
     }
   },
   "batch": {

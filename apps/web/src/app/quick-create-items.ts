@@ -22,6 +22,7 @@ const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
       { labelKey: 'quickCreate.items.newInvoice', section: 'new-invoice' },
       { labelKey: 'quickCreate.items.recordReceipt', section: 'record-receipt' },
       { labelKey: 'quickCreate.items.newQuoteOrder', section: 'sales-quotation-workbench' },
+      { labelKey: 'quickCreate.items.returnClaim', section: 'sales-invoices', params: { action: 'credit' } },
       { labelKey: 'quickCreate.items.newCustomer', section: 'sales-customers', params: { action: 'new' } },
     ],
   },

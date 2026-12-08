@@ -116,6 +116,7 @@
     "subtitle_one": "{{total}} دستاویز · اس صفحے کی بقایا رقم: {{unpaid}}",
     "subtitle_other": "{{total}} دستاویزات · اس صفحے کی بقایا رقم: {{unpaid}}",
     "batchInvoices": "بیچ انوائسز",
+    "returnClaim": "واپسی / کلیم",
     "recordReceipt": "رسید درج کریں",
     "createNew": "نیا بنائیں",
     "menu": {
@@ -388,6 +389,7 @@
     "allCredited": "اس انوائس کی تمام لائنیں پہلے ہی کریڈٹ ہو چکی ہیں۔",
     "lineSummary": "بل {{billed}} · کریڈٹ {{credited}} · ریٹ {{rate}}",
     "returnMax": "واپسی (زیادہ سے زیادہ {{max}})",
+    "fullQty": "مکمل ({{qty}})",
     "reasonNotes": "وجہ / نوٹس",
     "reasonPlaceholder": "مثلاً: کسٹمر نے بغیر کھولا ڈسپلے واپس کیا",
     "postingSc": "SC پوسٹ ہو رہا ہے...",
@@ -395,6 +397,52 @@
     "toast": {
       "enterQty": "کم از کم ایک لائن کی واپسی کی مقدار درج کریں",
       "posted": "سیلز کریڈٹ نوٹ {{creditNumber}} پوسٹ ہو گیا"
+    }
+  },
+  "quickReturn": {
+    "title": "فوری واپسی اور وارنٹی کلیم",
+    "subtitle": "کسٹمر، پروڈکٹ یا انوائس نمبر سے آئٹم تلاش کریں اور ایک کلک میں رقم براہِ راست اسی بل سے کاٹیں۔",
+    "searchLabel": "آئٹم / انوائس / دستاویز نمبر تلاش کریں",
+    "searchPlaceholder": "مثلاً بیٹری، SKU، انوائس نمبر، یا دستاویز نمبر...",
+    "pickCustomerHint": "واپس ہونے والے آئٹمز دیکھنے کے لیے اوپر کسٹمر منتخب کریں یا آئٹم / انوائس لکھیں۔",
+    "loadingLines": "قابلِ واپسی آئٹمز تلاش کیے جا رہے ہیں...",
+    "noMatchingLines": "اس کسٹمر یا تلاش کے مطابق کوئی قابلِ واپسی آئٹم نہیں ملا۔",
+    "openInv": "واجب الادا: {{amount}}",
+    "alreadyPaid": "ادا شدہ بل",
+    "warrantyDaysLeft": "{{days}} دن وارنٹی باقی",
+    "warrantyExpired": "وارنٹی ختم",
+    "ratePerUnit": "ریٹ: {{rate}}",
+    "returnableLeft": "قابلِ واپسی: {{qty}} از {{sold}}",
+    "modes": {
+      "returnGoodTitle": "اچھا اسٹاک واپس (Return)",
+      "returnGoodHint": "قابلِ فروخت اسٹاک میں شامل کریں اور براہِ راست اسی بل سے رقم کاٹیں۔",
+      "warrantyTitle": "وارنٹی کلیم (خراب پیس)",
+      "warrantyHint": "خراب پیس کوارنٹین میں منتقل کریں یا فوری تبدیل کریں۔"
+    },
+    "resolutions": {
+      "invoice_credit": "بل سے کاٹیں",
+      "direct_swap": "ایک کے بدلے ایک تبدیلی",
+      "partial_allowance": "جزوی رعایت"
+    },
+    "date": "واپسی / کلیم کی تاریخ",
+    "allowanceAmount": "رعایت کی رقم",
+    "reasonPlaceholder": "وجہ لکھیں (اختیاری، مثلاً بیٹری خراب)",
+    "surplusLabel": "بل پہلے ہی ادا شدہ ہے — اضافی کریڈٹ کا انتخاب",
+    "surplus": {
+      "unit_customer_credit": "کسٹمر کھاتہ کریڈٹ میں رکھیں",
+      "cross_offset_with_clearing": "کسٹمر کے دیگر واجب الادا بلوں میں کاٹیں",
+      "cash_refund": "ابھی کیش / بینک واپس کریں"
+    },
+    "overrideExpired": "مینیجر اجازت: وارنٹی ختم ہونے کے باوجود کلیم قبول کریں",
+    "previewSwap": "اسٹاک سے {{qty}} نیا پیس جاری ہوگا اور {{invoice}} کا خراب پیس کوارنٹین ہوگا (بل کی بقایا رقم تبدیل نہیں ہوگی)۔",
+    "previewCut": "براہِ راست {{invoice}} سے {{amount}} کٹ جائے گا (نئی بقایا رقم: {{afterBalance}})۔ دیگر بل متاثر نہیں ہوں گے۔",
+    "defaultClaimReason": "کسٹمر وارنٹی واپسی",
+    "posting": "پوسٹ ہو رہا ہے...",
+    "submitReturn": "واپسی پوسٹ کریں اور بل کاٹیں",
+    "submitClaim": "وارنٹی کلیم درج کریں",
+    "toast": {
+      "returned": "{{creditNumber}} براہِ راست {{invoice}} کے خلاف پوسٹ ہو گیا",
+      "claimed": "وارنٹی کلیم {{claimNumber}} براہِ راست {{invoice}} پر درج ہو گیا"
     }
   },
   "batch": {

@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '../../../app/api-error-message';
+import { todayPktIsoDate } from '../../../app/format-date';
+import { useLocale } from '../../../app/locale-context';
+import { invalidateLedgerQueries } from '../../../app/query-keys';
+import { useDebouncedValue } from '../../../app/use-debounced-value';
+import { AsyncEntityCombobox } from '../../../components/ui/async-entity-combobox';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { SheetDialog } from '../../../components/ui/sheet-dialog';
+import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
+import type { SearchPartyHit } from '../../masters/masters-search.api';
+import {
+  fetchReturnableLines,
+  postQuickSalesReturn,
+  postQuickWarrantyClaim,
+  type ReturnableLineDto,
+} from './quick-return.api';
+import { QuickReturnForm } from './quick-return-form';
+import { ReturnableLineList } from './returnable-line-list';
+
+export interface QuickReturnDrawerProps {
+  isOpen: boolean;
+  initialCustomerId?: string;
+  initialInvoiceId?: string;
+  onClose: () => void;
+  onPostedCredit?: (creditId: string) => void;
+}
+
+export function QuickReturnDrawer({
+  isOpen,
+  initialCustomerId = '',
+  initialInvoiceId = '',
+  onClose,
+  onPostedCredit,
+}: QuickReturnDrawerProps) {
+  const { t } = useTranslation(['sales', 'common']);
+  const { currencyPrefix } = useLocale();
+  const qc = useQueryClient();
+
+  const [customerId, setCustomerId] = useState(initialCustomerId);
+  const [search, setSearch] = useState('');
+  const [selectedLineId, setSelectedLineId] = useState('');
+  const [mode, setMode] = useState<'return_good' | 'warranty_claim'>('return_good');
+  const [resolution, setResolution] = useState<ClaimResolutionKind>('invoice_credit');
+  const [surplusMode, setSurplusMode] = useState<ClaimSurplusMode>('unit_customer_credit');
+  const [qtyStr, setQtyStr] = useState('1');
+  const [docDate, setDocDate] = useState(() => todayPktIsoDate());
+  const [approvedAmount, setApprovedAmount] = useState('');
+  const [notes, setNotes] = useState('');
+  const [overrideExpired, setOverrideExpired] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const idemRef = useRef(crypto.randomUUID());
+
+  const debouncedQ = useDebouncedValue(search, 160);
+  const enabled = isOpen && Boolean(customerId || initialInvoiceId || debouncedQ.trim().length >= 2);
+  const linesQuery = useQuery({
+    queryKey: ['returnable-lines', customerId, initialInvoiceId, debouncedQ],
+    queryFn: () => fetchReturnableLines({
+      customerId: customerId || undefined,
+      invoiceId: initialInvoiceId || undefined,
+      q: debouncedQ || undefined,
+      limit: 40,
+    }),
+    enabled,
+  });
+
+  const lines = linesQuery.data?.lines ?? [];
+  const selectedLine: ReturnableLineDto | undefined =
+    lines.find((l) => l.lineId === selectedLineId) ?? (lines.length === 1 || initialInvoiceId ? lines[0] : undefined);
+  const selectedLineKey = selectedLine?.lineId ?? '';
+  const selectedLineMax = selectedLine?.returnableQty ?? 1;
+  const selectedLineRate = selectedLine?.unitNetRate ?? 0;
+
+  useEffect(() => {
+    if (selectedLineKey) {
+      setQtyStr(String(Math.min(1, selectedLineMax)));
+      setApprovedAmount(selectedLineRate.toFixed(2));
+      idemRef.current = crypto.randomUUID();
+    }
+  }, [selectedLineKey, selectedLineMax, selectedLineRate]);
+
+  function handleSelectLine(line: ReturnableLineDto) {
+    setSelectedLineId(line.lineId);
+    setQtyStr(String(Math.min(1, line.returnableQty)));
+    setApprovedAmount(line.unitNetRate.toFixed(2));
+    idemRef.current = crypto.randomUUID();
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+
+    if (submitting || !selectedLine) {
+      return;
+    }
+
+    const qty = Number(qtyStr);
+
+    if (!Number.isFinite(qty) || qty <= 0 || qty > selectedLine.returnableQty) {
+      toast.error(t('credit.toast.enterQty'));
+
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      if (mode === 'return_good') {
+        const res = await postQuickSalesReturn({
+          invoiceId: selectedLine.invoiceId,
+          creditDate: docDate,
+          restockType: 'good_stock',
+          notes: notes.trim() || undefined,
+          lines: [{ invoiceLineId: selectedLine.lineId, productId: selectedLine.productId, qty }],
+        }, idemRef.current);
+
+        idemRef.current = crypto.randomUUID();
+        await Promise.all([invalidateLedgerQueries(qc), qc.invalidateQueries({ queryKey: ['returnable-lines'] })]);
+        toast.success(t('quickReturn.toast.returned', { creditNumber: res.credit.creditNumber, invoice: selectedLine.invoiceNumber }));
+        onClose();
+        onPostedCredit?.(res.credit.id);
+      } else {
+        const res = await postQuickWarrantyClaim({
+          customerId: selectedLine.customerId,
+          invoiceId: selectedLine.invoiceId,
+          invoiceLineId: selectedLine.lineId,
+          claimDate: docDate,
+          qty,
+          resolution,
+          approvedAmountMajor: resolution === 'partial_allowance' ? approvedAmount.trim() : undefined,
+          surplusMode,
+          managerOverrideExpired: overrideExpired,
+          reason: notes.trim() || t('quickReturn.defaultClaimReason'),
+        }, idemRef.current);
+
+        idemRef.current = crypto.randomUUID();
+        await Promise.all([invalidateLedgerQueries(qc), qc.invalidateQueries({ queryKey: ['returnable-lines'] })]);
+        toast.success(t('quickReturn.toast.claimed', { claimNumber: res.claimNumber, invoice: selectedLine.invoiceNumber }));
+        onClose();
+      }
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const actionLabel = mode === 'return_good' ? t('quickReturn.submitReturn') : t('quickReturn.submitClaim');
+
+  return (
+    <SheetDialog isOpen={isOpen} onClose={onClose} size="lg" title={t('quickReturn.title')} subtitle={t('quickReturn.subtitle')}>
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('common:fields.customer')}</label>
+            <AsyncEntityCombobox<SearchPartyHit>
+              entityType="customers"
+              value={customerId}
+              placeholder={t('header.customerPlaceholder')}
+              mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
+              onSelect={(id) => {
+                setCustomerId(id);
+                setSelectedLineId('');
+              }}
+            />
+          </div>
+
+          <Input
+            label={t('quickReturn.searchLabel')}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setSelectedLineId('');
+            }}
+            placeholder={t('quickReturn.searchPlaceholder')}
+          />
+        </div>
+
+        {!enabled ? (
+          <p className="rounded-xl border border-dashed border-zinc-950/15 py-6 text-center text-xs text-zinc-500 dark:border-white/15 dark:text-zinc-400">
+            {t('quickReturn.pickCustomerHint')}
+          </p>
+        ) : (
+          <ReturnableLineList
+            lines={lines}
+            selectedLineId={selectedLine?.lineId ?? ''}
+            currencyPrefix={currencyPrefix}
+            isLoading={linesQuery.isPending}
+            onSelect={handleSelectLine}
+          />
+        )}
+
+        {selectedLine && (
+          <QuickReturnForm
+            line={selectedLine} currencyPrefix={currencyPrefix}
+            mode={mode} resolution={resolution} surplusMode={surplusMode}
+            qtyStr={qtyStr} docDate={docDate} approvedAmount={approvedAmount}
+            notes={notes} managerOverrideExpired={overrideExpired}
+            onChangeMode={setMode} onChangeResolution={setResolution} onChangeSurplusMode={setSurplusMode}
+            onChangeQty={setQtyStr} onChangeDate={setDocDate} onChangeApprovedAmount={setApprovedAmount}
+            onChangeNotes={setNotes} onToggleOverrideExpired={setOverrideExpired}
+          />
+        )}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" size="sm" variant="primary" disabled={submitting || !selectedLine}>
+            {submitting ? t('quickReturn.posting') : actionLabel}
+          </Button>
+        </div>
+      </form>
+    </SheetDialog>
+  );
+}

@@ -43,6 +43,7 @@ import { createRecurringRoutes } from './modules/recurring/recurring.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
 import { createQuotationRoutes } from './modules/sales/quotation.routes.js';
 import { createSalesActivityRoutes } from './modules/sales/sales-activity.routes.js';
+import { createSalesReturnsRoutes } from './modules/sales/sales-returns.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
 import { createTaxRoutes } from './modules/tax/tax.routes.js';
 import { createSessionOrganizationRoutes } from './modules/tenant/session-organizations.routes.js';
@@ -171,6 +172,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createSalesRoutes(options.db));
   app.route('/', createQuotationRoutes(options.db));
+  app.route('/', createSalesReturnsRoutes(options.db));
   app.route('/', createSalesActivityRoutes(options.db));
   app.route('/', createVoidRefundRoutes(options.db));
   app.route('/', createPdfRoutes(options.db, options.adminDb));
