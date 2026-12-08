@@ -56,3 +56,41 @@ export async function isCostHiddenForActorTx(
 
   return actorRole === 'viewer' || actorRole === 'clerk';
 }
+
+export async function canActorViewCostInsightTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  actor?: CostActorContext
+): Promise<boolean> {
+  if (!actor) {
+    return false;
+  }
+
+  if (actor.hideCostAndMargin) {
+    return false;
+  }
+
+  let policy: { hideCostAndMargin: boolean; showLastPurchasePrice: boolean; isOrgAdmin: boolean } | undefined;
+
+  if (actor.actorId) {
+    [policy] = await tx
+      .select({
+        hideCostAndMargin: orgMemberPolicies.hideCostAndMargin,
+        showLastPurchasePrice: orgMemberPolicies.showLastPurchasePrice,
+        isOrgAdmin: orgMemberPolicies.isOrgAdmin,
+      })
+      .from(orgMemberPolicies)
+      .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actor.actorId)))
+      .limit(1);
+  }
+
+  if (policy?.hideCostAndMargin) {
+    return false;
+  }
+
+  if (actor.isOrgAdmin || policy?.isOrgAdmin || actor.actorRole === 'owner') {
+    return true;
+  }
+
+  return Boolean(actor.permissions?.cost_visibility?.includes('view') || policy?.showLastPurchasePrice);
+}

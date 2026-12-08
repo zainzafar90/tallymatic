@@ -20,6 +20,7 @@ export type AppSection =
   | 'dashboard'
   | 'khata'
   | 'sales-quotations'
+  | 'sales-quotation-workbench'
   | 'sales-orders'
   | 'sales-invoices'
   | 'sales-receipts'
@@ -160,7 +161,7 @@ export function normalizeAppSection(raw: string): AppSection {
 }
 
 export function findMenuKeyForSection(section: AppSection): string | null {
-  if (section === 'new-invoice' || section === 'record-receipt' || section === 'sales-pipeline') {
+  if (section === 'new-invoice' || section === 'record-receipt' || section === 'sales-pipeline' || section === 'sales-quotation-workbench') {
     return 'sales';
   }
 

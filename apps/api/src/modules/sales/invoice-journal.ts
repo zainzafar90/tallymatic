@@ -15,8 +15,10 @@ export interface InvoiceLineJournalParams {
 }
 
 export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): JournalLineInput[] {
-  const lines: JournalLineInput[] = [
-    {
+  const lines: JournalLineInput[] = [];
+
+  if (params.netTotalMinor > 0n) {
+    lines.push({
       accountCode: NOMINAL_CODES.DEBTORS,
       description: `${params.invoiceNumber} ${params.productName}`,
       debitBaseMinor: params.netTotalMinor,
@@ -25,8 +27,11 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
       partyType: 'customer',
       partyId: params.customerId,
       productId: params.productId,
-    },
-    {
+    });
+  }
+
+  if (params.taxableMinor > 0n) {
+    lines.push({
       accountCode: NOMINAL_CODES.SALES_INCOME,
       description: `${params.invoiceNumber} ${params.productName}`,
       debitBaseMinor: 0n,
@@ -35,8 +40,8 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
       partyType: 'customer',
       partyId: params.customerId,
       productId: params.productId,
-    },
-  ];
+    });
+  }
 
   if (params.taxMinor > 0n) {
     lines.push({

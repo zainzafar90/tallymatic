@@ -53,7 +53,7 @@ export function createSalesRoutes(db: TallymaticDb) {
     createRoute({ method: 'post', path: '/api/sales/quotes/{id}/convert', tags: ['Sales & Tranches'], request: { params: docIdParam }, responses: { 201: { description: 'Converted SQ quote to SO order' } } }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const data = await convertQuoteToSalesOrder(db, { organizationId: c.get('organizationId'), quoteId: id, actorId: c.get('actorId') });
+      const data = await convertQuoteToSalesOrder(db, { organizationId: c.get('organizationId'), quoteId: id, actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
     }

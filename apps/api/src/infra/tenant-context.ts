@@ -1,12 +1,9 @@
-import { and, asc, eq } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
-import { orgMemberPolicies, rolePermissions, roles, type TallymaticDb } from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+import type { TallymaticDb } from '@tallymatic/db';
 import type { TallymaticAuth } from './auth.js';
 import { loadApiConfig } from '../config/env.js';
 import { ForbiddenError, UnauthorizedError } from './errors.js';
-
-import { mapRoleCapabilities } from './tenant-rbac.helper.js';
+import { resolveActiveMembershipTx } from '../modules/tenant/session-membership.helper.js';
 
 export {
   assertActorPermission,
@@ -84,29 +81,18 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
 
       if (userId) {
         hasAuthenticatedSession = true;
-        const whereClause = activeOrgId
-          ? and(
-              eq(orgMemberPolicies.userId, userId),
-              eq(orgMemberPolicies.organizationId, activeOrgId),
-              eq(orgMemberPolicies.status, 'active')
-            )
-          : and(eq(orgMemberPolicies.userId, userId), eq(orgMemberPolicies.status, 'active'));
-        const [membership] = await options.adminDb
-          .select()
-          .from(orgMemberPolicies)
-          .where(whereClause)
-          .orderBy(asc(orgMemberPolicies.createdAt), asc(orgMemberPolicies.id))
-          .limit(1);
+        const resolvedMember = await resolveActiveMembershipTx(
+          options.adminDb,
+          userId,
+          activeOrgId,
+          session?.session?.id
+        );
 
-        if (!membership) {
+        if (!resolvedMember) {
           throw new ForbiddenError('Authenticated user has no active membership in this organization');
         }
 
-        const [roleRow] = await options.adminDb
-          .select()
-          .from(roles)
-          .where(and(eq(roles.id, membership.roleId), eq(roles.organizationId, membership.organizationId)))
-          .limit(1);
+        const { membership, actorRole, canOverrideWarranty, permissions } = resolvedMember;
         const allowlist = Array.isArray(membership.ipAllowlist) ? membership.ipAllowlist : [];
 
         if (allowlist.length > 0 && !membership.isOrgAdmin) {
@@ -124,31 +110,11 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
           }
         }
 
-        const permRows = await options.adminDb
-          .select()
-          .from(rolePermissions)
-          .where(and(eq(rolePermissions.organizationId, membership.organizationId), eq(rolePermissions.roleId, membership.roleId)));
-        const permissions: Record<string, string[]> = {};
-
-        if (permRows.length > 0) {
-          for (const pr of permRows) {
-            permissions[pr.resourceKey] = pr.actionsJson;
-          }
-        } else if (roleRow?.isSystemTemplate) {
-          for (const pr of getDefaultRolePermissions(roleRow.name)) {
-            permissions[pr.resourceKey] = pr.actions;
-          }
-        }
-
-        const caps = membership.isOrgAdmin
-          ? { actorRole: 'owner' as const, canOverrideWarranty: true }
-          : mapRoleCapabilities(roleRow?.name, permissions, roleRow?.isSystemTemplate === true);
-
         resolved = {
           organizationId: membership.organizationId,
           actorId: userId,
-          actorRole: caps.actorRole,
-          canOverrideWarranty: caps.canOverrideWarranty,
+          actorRole,
+          canOverrideWarranty,
           isOrgAdmin: membership.isOrgAdmin,
           hideCostAndMargin: membership.hideCostAndMargin,
           permissions,

@@ -1,9 +1,11 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { orderMachine, transition, type OrderDocStatus } from '@tallymatic/accounting-core';
 import {
   auditLogs,
+  businessUnits,
   customers,
   products,
+  salesOrderLines,
   salesOrders,
   withTenantTx,
   type TallymaticDb,
@@ -72,13 +74,20 @@ export async function createSalesOrder(
         }
 
         const prodIds = [...new Set(payload.lines.map((l) => l.productId))];
-        const [prodRows, priceOverrides] = await Promise.all([
+        const [prodRows, priceOverrides, unitRows] = await Promise.all([
           tx
             .select()
             .from(products)
             .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))),
           lookupCustomerPriceOverridesTx(tx, organizationId, customer.id),
+          tx.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)).limit(1),
         ]);
+        const fallbackUnitId = unitRows[0]?.id;
+
+        if (!fallbackUnitId) {
+          throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
+        }
+
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
 
         let totalMinor = 0n;
@@ -105,9 +114,11 @@ export async function createSalesOrder(
             unitPriceMinor = toMinor(line.unitPriceMajor);
           }
 
-          if (unitPriceMinor <= 0n) {
-            throw new DomainError(`Unit price must be positive for ${product.name}`, 400, 'INVALID_UNIT_PRICE');
+          if (unitPriceMinor < 0n) {
+            throw new DomainError(`Unit price cannot be negative for ${product.name}`, 400, 'INVALID_UNIT_PRICE');
           }
+
+          const lineTotalMinor = mulQtyMinor(line.qty, unitPriceMinor);
 
           guardLines.push({
             unitPriceMinor: line.unitPriceMinor,
@@ -115,34 +126,51 @@ export async function createSalesOrder(
             resolvedUnitPriceMinor: unitPriceMinor,
             permittedUnitPriceMinor: permittedPrice,
           });
-          totalMinor += mulQtyMinor(line.qty, unitPriceMinor);
+          totalMinor += lineTotalMinor;
 
-          return { lineNo: idx + 1, qtyOrdered: line.qty, qtyReceived: 0, qtyBilled: 0 };
+          return {
+            lineNo: idx + 1,
+            productId: product.id,
+            businessUnitId: product.defaultBusinessUnitId ?? fallbackUnitId,
+            qtyOrdered: line.qty,
+            qtyReceived: 0,
+            qtyBilled: 0,
+            unitPriceMinor,
+            lineTotalMinor,
+          };
         });
 
         await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, lines: guardLines });
 
         const approvedStatus = transition(orderMachine, 'draft', 'APPROVE', { lines: resolved }).to;
-        const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO');
+        const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO', payload.docDate);
         const [order] = await tx
           .insert(salesOrders)
           .values({
-            organizationId,
-            branchId: defaults.branchId,
-            docType: 'SO',
-            docNumber,
-            customerId: customer.id,
-            docDate: payload.docDate,
-            dueDate: payload.dueDate ?? null,
-            totalMinor,
-            status: approvedStatus,
-            notes: payload.notes ?? null,
+            organizationId, branchId: defaults.branchId, docType: 'SO', docNumber, customerId: customer.id,
+            docDate: payload.docDate, dueDate: payload.dueDate ?? null, totalMinor,
+            status: approvedStatus, notes: payload.notes ?? null,
           })
           .returning();
 
         if (!order) {
           throw new DomainError('Failed to create sales order', 500, 'SO_INSERT_FAILED');
         }
+
+        await tx.insert(salesOrderLines).values(
+          resolved.map((line) => ({
+            organizationId,
+            orderId: order.id,
+            lineNo: line.lineNo,
+            productId: line.productId,
+            businessUnitId: line.businessUnitId,
+            qtyOrdered: line.qtyOrdered.toFixed(4),
+            unitPriceMinor: line.unitPriceMinor,
+            discountBps: 0,
+            taxBps: 0,
+            lineTotalMinor: line.lineTotalMinor,
+          }))
+        );
 
         await tx.insert(auditLogs).values({
           organizationId,

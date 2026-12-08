@@ -1,15 +1,14 @@
-import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, customers, employees, invoiceUnitSlices,
   products, salesInvoiceLines, salesInvoices, stockLots,
   withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber, type BatchCreateInvoicesInput } from '@tallymatic/shared';
-import { runIdempotentTx } from '../../infra/idempotency.js';
+import { minorToNumber } from '@tallymatic/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
-import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
-import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
+export { batchCreateInvoices } from './batch-invoice.service.js';
 export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
 
 export interface SalesRegisterQueryOptions {
@@ -20,15 +19,28 @@ export interface SalesRegisterQueryOptions {
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
   customerId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+function calcDaysPastDue(todayIso: string, dueDate: string, docType: string, status: string, balanceDueMinor: bigint): number | null {
+  if (docType !== 'SI' || status === 'voided' || balanceDueMinor <= 0n || !dueDate) {
+    return null;
+  }
+
+  const diff = Math.floor((Date.parse(`${todayIso}T00:00:00Z`) - Date.parse(`${dueDate}T00:00:00Z`)) / 86_400_000);
+
+  return diff >= 0 ? diff : null;
 }
 
 export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string, opts?: SalesRegisterQueryOptions) {
-  const hasFilter = Boolean(opts?.q?.trim() || opts?.docType || opts?.customerId || (opts?.statusFilter && opts.statusFilter !== 'all'));
+  const hasFilter = Boolean(opts?.q?.trim() || opts?.docType || opts?.customerId || opts?.dateFrom || opts?.dateTo || (opts?.statusFilter && opts.statusFilter !== 'all'));
   const isPaginated = opts?.limit !== undefined || opts?.slim === true || hasFilter;
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const q = (opts?.q ?? '').trim();
   const slim = Boolean(opts?.slim);
+  const todayIso = todayIsoDate();
 
   return withTenantTx(db, organizationId, async (tx) => {
     const defaults = await resolveTenantDefaultsTx(tx, organizationId);
@@ -53,6 +65,14 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
 
     if (opts?.customerId) {
       invClauses.push(eq(salesInvoices.customerId, opts.customerId));
+    }
+
+    if (opts?.dateFrom) {
+      invClauses.push(gte(salesInvoices.invoiceDate, opts.dateFrom));
+    }
+
+    if (opts?.dateTo) {
+      invClauses.push(lte(salesInvoices.invoiceDate, opts.dateTo));
     }
 
     if (opts?.statusFilter === 'open') {
@@ -139,6 +159,7 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
             tax: minorToNumber(i.taxMinor), total: minorToNumber(i.totalMinor),
             paid: minorToNumber(i.paidMinor), credited: minorToNumber(i.creditedMinor),
             balanceDue: minorToNumber(i.balanceDueMinor), status: i.status,
+            daysPastDue: calcDaysPastDue(todayIso, i.dueDate, i.docType, i.status, i.balanceDueMinor),
             divisions: divsByInv.get(i.id) ?? [], lineCount: lineCountByInv.get(i.id) ?? 0,
             journalEntryId: i.journalEntryId,
           };
@@ -169,36 +190,4 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
-}
-
-export async function batchCreateInvoices(
-  db: TallymaticDb,
-  params: BatchCreateInvoicesInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
-) {
-  return withTenantTx(db, params.organizationId, async (tx) => {
-    const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId: params.organizationId,
-      scope: 'POST:/api/sales/invoices/batch',
-      idempotencyKey: params.idempotencyKey,
-      requestPayload: params.invoices,
-      statusCode: 201,
-      execute: async () => {
-        const created: Array<{ id: string; invoiceNumber: string; total: number }> = [];
-
-        for (const item of params.invoices) {
-          const { invoice } = await createCombinedInvoiceInTx(tx, {
-            ...item,
-            organizationId: params.organizationId,
-            actorId: params.actorId,
-          });
-
-          created.push({ id: invoice.id, invoiceNumber: invoice.invoiceNumber, total: minorToNumber(invoice.totalMinor) });
-        }
-
-        return { count: created.length, invoices: created };
-      },
-    });
-
-    return { ...result, replayed };
-  });
 }

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchSession,
@@ -7,6 +7,16 @@ import {
   signOutSession,
   signUpWithEmail,
 } from './auth.api';
+
+export function resetSessionScopedCache(queryClient: QueryClient, clearSession = false) {
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
+
+  if (clearSession) {
+    queryClient.setQueryData(queryKeys.session, null);
+  }
+
+  void queryClient.invalidateQueries({ queryKey: queryKeys.session, refetchType: 'active' });
+}
 
 export function useSessionQuery() {
   return useQuery({
@@ -22,8 +32,7 @@ export function useSignInMutation() {
   return useMutation({
     mutationFn: signInWithEmail,
     onSuccess: () => {
-      queryClient.clear();
-      void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      resetSessionScopedCache(queryClient);
     },
   });
 }
@@ -34,7 +43,7 @@ export function useSignUpMutation() {
   return useMutation({
     mutationFn: signUpWithEmail,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      resetSessionScopedCache(queryClient);
     },
   });
 }
@@ -45,7 +54,7 @@ export function useOnboardOrgMutation() {
   return useMutation({
     mutationFn: onboardOrganization,
     onSuccess: () => {
-      void queryClient.invalidateQueries();
+      resetSessionScopedCache(queryClient);
     },
   });
 }
@@ -56,8 +65,7 @@ export function useSignOutMutation() {
   return useMutation({
     mutationFn: signOutSession,
     onSuccess: () => {
-      queryClient.clear();
-      void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      resetSessionScopedCache(queryClient, true);
     },
   });
 }

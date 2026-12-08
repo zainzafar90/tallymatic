@@ -882,6 +882,35 @@ BEGIN
       FOREIGN KEY (organization_id, invoice_id) REFERENCES sales_invoices(organization_id, id);
   END IF;
 
+  /* Backfill legacy SQ approved rows before tightening status CHECK */
+  UPDATE sales_orders so
+     SET status = CASE
+       WHEN EXISTS (
+         SELECT 1 FROM sales_invoices si
+         WHERE si.organization_id = so.organization_id
+           AND si.source_order_id = so.id
+           AND si.status <> 'voided'
+       ) THEN 'invoiced'
+       ELSE 'in_progress'
+     END
+   WHERE so.doc_type = 'SQ' AND so.status = 'approved';
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sales_orders_doc_status') THEN
+    ALTER TABLE sales_orders
+      ADD CONSTRAINT chk_sales_orders_doc_status
+      CHECK (
+        (doc_type = 'SQ' AND status IN ('in_progress', 'ordered', 'invoiced', 'rejected', 'cancelled'))
+        OR (doc_type = 'SO' AND status IN ('in_progress', 'approved', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled', 'cancelled'))
+      );
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'chk_sol_valid' AND pg_get_constraintdef(oid) LIKE '%unit_price_minor > 0%'
+  ) THEN
+    ALTER TABLE sales_order_lines DROP CONSTRAINT chk_sol_valid;
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sol_valid') THEN
     ALTER TABLE sales_order_lines
       ADD CONSTRAINT chk_sol_valid
@@ -889,7 +918,7 @@ BEGIN
         qty_ordered > 0
         AND qty_dispatched >= 0
         AND qty_invoiced >= 0
-        AND unit_price_minor > 0
+        AND unit_price_minor >= 0
         AND discount_bps >= 0 AND discount_bps <= 10000
         AND tax_bps >= 0 AND tax_bps <= 10000
       );
@@ -1137,6 +1166,10 @@ CREATE INDEX IF NOT EXISTS idx_jl_org_entry
 CREATE INDEX IF NOT EXISTS idx_jl_org_entry_cov
   ON journal_lines (organization_id, journal_entry_id)
   INCLUDE (account_id, debit_base_minor, credit_base_minor, business_unit_id, project_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_si_active_source_order
+  ON sales_invoices (organization_id, source_order_id)
+  WHERE source_order_id IS NOT NULL AND status <> 'voided';
 
 CREATE INDEX IF NOT EXISTS idx_si_org_doc_status
   ON sales_invoices (organization_id, doc_type, status);

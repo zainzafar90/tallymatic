@@ -41,9 +41,11 @@ import { createProjectsBudgetsRoutes } from './modules/projects-budgets/projects
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
 import { createRecurringRoutes } from './modules/recurring/recurring.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
+import { createQuotationRoutes } from './modules/sales/quotation.routes.js';
 import { createSalesActivityRoutes } from './modules/sales/sales-activity.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
 import { createTaxRoutes } from './modules/tax/tax.routes.js';
+import { createSessionOrganizationRoutes } from './modules/tenant/session-organizations.routes.js';
 import { createSessionRoutes } from './modules/tenant/session.routes.js';
 import { createTranchesRoutes } from './modules/tranches/tranches.routes.js';
 import { createWorkforceRoutes } from './modules/workforce/workforce.routes.js';
@@ -159,14 +161,8 @@ export function createApp(options: CreateAppOptions) {
     }
   );
 
-  app.route(
-    '/',
-    createSessionRoutes({
-      auth,
-      adminDb: options.adminDb,
-      devFallbackSession: options.devFallbackSession,
-    })
-  );
+  app.route('/', createSessionRoutes({ auth, adminDb: options.adminDb, devFallbackSession: options.devFallbackSession }));
+  app.route('/', createSessionOrganizationRoutes({ auth, adminDb: options.adminDb, db: options.db, devFallbackSession: options.devFallbackSession }));
   app.route('/', createMastersRoutes(options.db));
   app.route('/', createEntityCrudRoutes(options.db));
   app.route('/', createPurchasesRoutes(options.db));
@@ -174,6 +170,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createBankReconciliationRoutes(options.db));
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createSalesRoutes(options.db));
+  app.route('/', createQuotationRoutes(options.db));
   app.route('/', createSalesActivityRoutes(options.db));
   app.route('/', createVoidRefundRoutes(options.db));
   app.route('/', createPdfRoutes(options.db, options.adminDb));

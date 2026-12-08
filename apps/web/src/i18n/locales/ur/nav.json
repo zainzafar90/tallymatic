@@ -60,6 +60,7 @@
     "dashboard": "کاروبار کا جائزہ",
     "khata": "کسٹمر لیجر (کھاتہ)",
     "sales-quotations": "کوٹیشنز",
+    "sales-quotation-workbench": "کوٹیشن ورک بینچ",
     "sales-orders": "سیلز آرڈرز",
     "sales-invoices": "انوائسز",
     "sales-receipts": "وصولی رسیدیں",
@@ -184,6 +185,17 @@
     "invoices": "انوائسز",
     "reports": "رپورٹس",
     "settings": "سیٹنگز"
+  },
+  "orgs": {
+    "heading": "آرگنائزیشنز",
+    "createNew": "نئی آرگنائزیشن",
+    "modalTitle": "نئی آرگنائزیشن بنائیں",
+    "nameLabel": "آرگنائزیشن کا نام",
+    "namePlaceholder": "مثلاً نوری موبائلز",
+    "divisionLabel": "بنیادی ڈویژن کا نام",
+    "createSubmit": "آرگنائزیشن بنائیں",
+    "switched": "{{name}} پر سوئچ ہو گیا",
+    "created": "آرگنائزیشن {{name}} بن گئی"
   },
   "documentTitle": "ٹیلی میٹک — ملٹی ڈویژن کسٹمر لیجر (کھاتہ) اور اکاؤنٹنگ ای آر پی"
 }

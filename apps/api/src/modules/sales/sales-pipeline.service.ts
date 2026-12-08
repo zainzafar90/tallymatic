@@ -47,6 +47,7 @@ export async function getSalesPipelineOverview(db: TallymaticDb, organizationId:
         id: o.id,
         docType: o.docType,
         docNumber: o.docNumber,
+        reference: o.reference ?? '',
         sourceQuoteId: o.sourceQuoteId,
         customerId: o.customerId,
         customerName: custById.get(o.customerId) ?? 'Customer',
@@ -54,6 +55,7 @@ export async function getSalesPipelineOverview(db: TallymaticDb, organizationId:
         dueDate: o.dueDate,
         total: minorToNumber(o.totalMinor),
         status: o.status,
+        version: o.version,
         notes: o.notes,
         lines: oLines.map((l) => ({
           id: l.id,

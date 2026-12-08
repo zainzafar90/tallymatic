@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Languages, LogOut, Moon, Sun } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
-import { BrandMark } from '../components/ui/brand-mark';
 import { cn } from '../components/ui/cn';
+import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { Sidebar, SidebarBody, SidebarFooter, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +22,7 @@ export interface DesktopSidebarProps {
   atRiskLots: number;
   modules: SmartModulesDto;
   onSelectSection: (section: AppSection) => void;
+  onOrgSwitched?: () => void;
   onSignOut?: () => void;
 }
 
@@ -43,6 +44,7 @@ export function DesktopSidebar({
   atRiskLots,
   modules,
   onSelectSection,
+  onOrgSwitched,
   onSignOut,
 }: DesktopSidebarProps) {
   const { t } = useTranslation('nav');
@@ -64,17 +66,11 @@ export function DesktopSidebar({
   return (
     <Sidebar>
       <SidebarHeader>
-        <div className="flex items-center gap-3">
-          <BrandMark className="size-8 shrink-0 shadow-xs" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>{orgName}</p>
-            {fiscalKey && (
-              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                {t(fiscalKey)}
-              </p>
-            )}
-          </div>
-        </div>
+        <OrganizationSwitcher
+          orgName={orgName}
+          subtitle={fiscalKey ? t(fiscalKey) : null}
+          onSwitched={onOrgSwitched}
+        />
       </SidebarHeader>
 
       <SidebarBody>

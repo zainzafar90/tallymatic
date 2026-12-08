@@ -11,8 +11,9 @@ import { useSmartSettings } from '../settings/smart-settings.queries';
 import { InlineReceiptPanel } from './inline-receipt-panel';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
-import { NewInvoiceLinesCard, type InvoiceDraftLine } from './new-invoice-lines-card';
 import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
+import { createEmptySalesLine, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
+import { SalesLinesEditor } from './sales-lines/sales-lines-editor';
 import { useInvoicePreview } from './sales-preview.api';
 import { useCreateFullInvoiceMutation, useCustomerStatement, useSalesInvoiceDetail, useSalesRegister } from './sales-register.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -23,9 +24,7 @@ export interface NewSalesInvoicePageProps {
   initialCopyInvoiceId?: string;
 }
 
-const EMPTY_LINE = (key: string): InvoiceDraftLine => ({
-  key, productId: '', lotId: '', businessUnitId: '', qty: '1', unitPrice: '', discountPct: '', taxRatePct: '0',
-});
+const EMPTY_LINE = (key: string): SalesDraftLine => createEmptySalesLine(key);
 
 export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopyInvoiceId }: NewSalesInvoicePageProps) {
   const { currencyPrefix } = useLocale();
@@ -40,7 +39,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const [selectedCustomer, setSelectedCustomer] = useState<SearchPartyHit | null>(null);
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
   const [hdr, setHdr] = useState(() => ({ invoiceDate: todayPktIsoDate(), dueDate: '', reference: '', salespersonId: '', notes: '' }));
-  const [lines, setLines] = useState<InvoiceDraftLine[]>([EMPTY_LINE('l-1')]);
+  const [lines, setLines] = useState<SalesDraftLine[]>([EMPTY_LINE('l-1')]);
   const [rcp, setRcp] = useState({ open: false, amount: '', bank: '', mode: 'cash' });
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [postedInvoiceId, setPostedInvoiceId] = useState<string | null>(null);
@@ -186,10 +185,17 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
         onChangeDueDate={(dueDate) => setHdr((h) => ({ ...h, dueDate }))} onChangeRef={(reference) => setHdr((h) => ({ ...h, reference }))}
         onChangeSalesperson={(salespersonId) => setHdr((h) => ({ ...h, salespersonId }))} onChangeNotes={(notes) => setHdr((h) => ({ ...h, notes }))}
       />
-      <NewInvoiceLinesCard
-        lines={lines} selectedProducts={selectedProducts} fallbackProductOptions={fallbackProductOptions}
-        businessUnits={data.businessUnits} currencyPrefix={currencyPrefix} estimatedTotal={estimatedTotal}
-        preview={preview} warnOnOversale={prefs?.warnOnOversale ?? true}
+      <SalesLinesEditor
+        kind="invoice"
+        lines={lines}
+        selectedProducts={selectedProducts}
+        fallbackProductOptions={fallbackProductOptions}
+        businessUnits={data.businessUnits}
+        currencyPrefix={currencyPrefix}
+        roundOffSales={Boolean(prefs?.roundOffSales)}
+        preview={preview}
+        warnOnOversale={prefs?.warnOnOversale ?? true}
+        canViewCost={Boolean(sessionQuery.data?.canViewCost)}
         onAddLine={() => setLines((p) => [...p, EMPTY_LINE(`l-${Date.now()}-${p.length}`)])}
         onSelectProduct={handleSelectProduct}
         onUpdateLine={(idx, patch) => setLines((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}

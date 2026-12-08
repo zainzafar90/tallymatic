@@ -40,10 +40,16 @@ export const salesOrders = pgTable(
     exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }).notNull().default('1.00000000'),
     totalMinor: bigint('total_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     status: varchar('status', { length: 24 }).notNull().default('in_progress'),
+    reference: varchar('reference', { length: 120 }),
+    version: integer('version').notNull().default(1),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('uq_sales_orders_org_doc').on(t.organizationId, t.docType, t.docNumber)]
+  (t) => [
+    uniqueIndex('uq_sales_orders_org_doc').on(t.organizationId, t.docType, t.docNumber),
+    index('idx_so_org_type_date').on(t.organizationId, t.docType, t.docDate),
+  ]
 );
 
 export const salesInvoices = pgTable(
@@ -87,6 +93,7 @@ export const salesInvoices = pgTable(
   },
   (t) => [
     index('idx_si_org_cust_date').on(t.organizationId, t.customerId, t.invoiceDate),
+    index('idx_si_org_date').on(t.organizationId, t.invoiceDate),
     uniqueIndex('uq_si_org_num').on(t.organizationId, t.branchId, t.docType, t.invoiceNumber),
   ]
 );

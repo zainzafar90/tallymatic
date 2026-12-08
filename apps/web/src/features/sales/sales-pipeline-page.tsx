@@ -10,9 +10,8 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { StatusBadge } from '../../components/ui/status-badge';
-import { QuoteOrderDrawer } from './quote-order-drawer';
+import type { NavigateFn } from '../../app/nav-items';
 import { docStatusKey } from './sales-doc-status';
 import { useSalesPipelineMutations, useSalesPipelineOverview } from './sales.queries';
 
@@ -23,6 +22,7 @@ export interface SalesPipelinePageProps {
   initialAction?: NavActionValue;
   actionSeq?: number;
   onConsumeAction?: () => void;
+  onNavigate?: NavigateFn;
 }
 
 export function SalesPipelinePage({
@@ -30,12 +30,12 @@ export function SalesPipelinePage({
   initialAction,
   actionSeq,
   onConsumeAction,
+  onNavigate,
 }: SalesPipelinePageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
   const query = useSalesPipelineOverview();
   const [tab, setTab] = useState<SalesPipelineTab>(initialTab);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     setTab(initialTab);
@@ -43,15 +43,14 @@ export function SalesPipelinePage({
 
   useEffect(() => {
     if (initialAction === 'new') {
-      setDrawerOpen(true);
       onConsumeAction?.();
+      onNavigate?.('sales-quotation-workbench', { quoteDocType: tab === 'orders' ? 'SO' : 'SQ' });
     }
-  }, [initialAction, actionSeq, onConsumeAction]);
+  }, [initialAction, actionSeq, onConsumeAction, onNavigate, tab]);
 
   const muts = useSalesPipelineMutations(
     (msg) => {
       toast.success(msg);
-      setDrawerOpen(false);
     },
     (msg) => toast.error(msg)
   );
@@ -90,7 +89,11 @@ export function SalesPipelinePage({
           </p>
         </div>
 
-        <Button size="sm" variant="primary" onClick={() => setDrawerOpen(true)}>
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={() => onNavigate?.('sales-quotation-workbench', { quoteDocType: tab === 'orders' ? 'SO' : 'SQ' })}
+        >
           <FilePlus2 className="size-3.5" /> {tab === 'quotations' ? t('pipeline.newQuotation') : t('pipeline.newOrder')}
         </Button>
       </div>
@@ -186,15 +189,6 @@ export function SalesPipelinePage({
           )}
         </div>
       )}
-
-      <SheetDialog isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('pipeline.createTitle')}>
-        <QuoteOrderDrawer
-          data={data}
-          defaultDate={todayIso}
-          isSubmitting={muts.createDoc.isPending}
-          onSubmit={(payload) => muts.createDoc.mutate(payload)}
-        />
-      </SheetDialog>
     </div>
   );
 }

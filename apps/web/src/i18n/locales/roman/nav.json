@@ -60,6 +60,7 @@
     "dashboard": "Karobar ka Jaiza",
     "khata": "Customer Ledger (Khata)",
     "sales-quotations": "Quotations",
+    "sales-quotation-workbench": "Quotation Workbench",
     "sales-orders": "Sales Orders",
     "sales-invoices": "Invoices · Bill",
     "sales-receipts": "Wasooli Raseedein",
@@ -184,6 +185,17 @@
     "invoices": "Invoices",
     "reports": "Reports",
     "settings": "Settings"
+  },
+  "orgs": {
+    "heading": "Organizations",
+    "createNew": "Nayi Organization",
+    "modalTitle": "Nayi Organization Banayein",
+    "nameLabel": "Organization Ka Naam",
+    "namePlaceholder": "maslan Noori Mobiles",
+    "divisionLabel": "Bunyadi Division Ka Naam",
+    "createSubmit": "Organization Banayein",
+    "switched": "{{name}} par switch ho gaya",
+    "created": "Organization {{name}} ban gayi"
   },
   "documentTitle": "Tallymatic — Multi-Division Customer Ledger (Khata) & Accounting ERP"
 }

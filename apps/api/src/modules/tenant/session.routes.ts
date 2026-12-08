@@ -1,22 +1,12 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { and, asc, eq } from 'drizzle-orm';
-import {
-  orgMemberPolicies,
-  organizations,
-  rolePermissions,
-  roles,
-  users,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { getDefaultRolePermissions, onboardOrganizationSchema } from '@tallymatic/shared';
+import { eq } from 'drizzle-orm';
+import { organizations, users, type TallymaticDb } from '@tallymatic/db';
+import { onboardOrganizationSchema } from '@tallymatic/shared';
 import type { TallymaticAuth } from '../../infra/auth.js';
 import { UnauthorizedError } from '../../infra/errors.js';
-import {
-  mapRoleCapabilities,
-  type ApiEnv,
-  type AuthenticatedContext,
-} from '../../infra/tenant-context.js';
+import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js';
 import { onboardUserOrganization } from './onboarding.service.js';
+import { resolveActiveMembershipTx } from './session-membership.helper.js';
 
 export interface SessionRoutesOptions {
   auth: TallymaticAuth | null;
@@ -48,22 +38,14 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           .where(eq(users.id, realUserId))
           .limit(1);
 
-        const activeOrgId = authSession.session?.activeOrganizationId ?? undefined;
-        const whereClause = activeOrgId
-          ? and(
-              eq(orgMemberPolicies.userId, realUserId),
-              eq(orgMemberPolicies.organizationId, activeOrgId),
-              eq(orgMemberPolicies.status, 'active')
-            )
-          : and(eq(orgMemberPolicies.userId, realUserId), eq(orgMemberPolicies.status, 'active'));
-        const [membership] = await options.adminDb
-          .select()
-          .from(orgMemberPolicies)
-          .where(whereClause)
-          .orderBy(asc(orgMemberPolicies.createdAt), asc(orgMemberPolicies.id))
-          .limit(1);
+        const resolvedMember = await resolveActiveMembershipTx(
+          options.adminDb,
+          realUserId,
+          authSession.session?.activeOrganizationId,
+          authSession.session?.id
+        );
 
-        if (!membership) {
+        if (!resolvedMember) {
           return c.json({
             authenticated: true,
             hasOrganization: false,
@@ -72,40 +54,15 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
             organization: null,
             actorRole: null,
             canOverrideWarranty: false,
+            canViewCost: false,
           });
         }
 
-        const [[orgRow], [roleRow], permRows] = await Promise.all([
-          options.adminDb
-            .select()
-            .from(organizations)
-            .where(eq(organizations.id, membership.organizationId))
-            .limit(1),
-          options.adminDb
-            .select({ name: roles.name, isSystemTemplate: roles.isSystemTemplate })
-            .from(roles)
-            .where(eq(roles.id, membership.roleId))
-            .limit(1),
-          options.adminDb
-            .select({ resourceKey: rolePermissions.resourceKey, actionsJson: rolePermissions.actionsJson })
-            .from(rolePermissions)
-            .where(and(eq(rolePermissions.organizationId, membership.organizationId), eq(rolePermissions.roleId, membership.roleId))),
-        ]);
-        const permissions: Record<string, string[]> = {};
-
-        if (permRows.length > 0) {
-          for (const pr of permRows) {
-            permissions[pr.resourceKey] = pr.actionsJson;
-          }
-        } else if (roleRow?.isSystemTemplate) {
-          for (const pr of getDefaultRolePermissions(roleRow.name)) {
-            permissions[pr.resourceKey] = pr.actions;
-          }
-        }
-
-        const caps = membership.isOrgAdmin
-          ? { actorRole: 'owner' as const, canOverrideWarranty: true }
-          : mapRoleCapabilities(roleRow?.name, permissions, roleRow?.isSystemTemplate === true);
+        const [orgRow] = await options.adminDb
+          .select()
+          .from(organizations)
+          .where(eq(organizations.id, resolvedMember.membership.organizationId))
+          .limit(1);
 
         return c.json({
           authenticated: true,
@@ -128,8 +85,9 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
                 businessUnitLabel: orgRow.businessUnitLabel,
               }
             : null,
-          actorRole: caps.actorRole,
-          canOverrideWarranty: caps.canOverrideWarranty,
+          actorRole: resolvedMember.actorRole,
+          canOverrideWarranty: resolvedMember.canOverrideWarranty,
+          canViewCost: resolvedMember.canViewCost,
         });
       }
 
@@ -146,6 +104,12 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
             .where(eq(users.id, options.devFallbackSession.actorId))
             .limit(1),
         ]);
+
+        const devCanViewCost =
+          !options.devFallbackSession.hideCostAndMargin &&
+          (options.devFallbackSession.isOrgAdmin === true ||
+            options.devFallbackSession.actorRole === 'owner' ||
+            Boolean(options.devFallbackSession.permissions?.cost_visibility?.includes('view')));
 
         return c.json({
           authenticated: true,
@@ -170,6 +134,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
             : null,
           actorRole: options.devFallbackSession.actorRole,
           canOverrideWarranty: options.devFallbackSession.canOverrideWarranty,
+          canViewCost: devCanViewCost,
         });
       }
 

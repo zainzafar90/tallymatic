@@ -108,7 +108,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
                 <Select
                   searchable
                   label={idx === 0 ? t('common:fields.customer') : undefined}
-                  placeholder={t('quote.searchCustomer')}
+                  placeholder={t('header.customerPlaceholder')}
                   value={row.customerId}
                   onChange={(val) => updateRow(idx, { customerId: val })}
                   options={data.customers.map((c) => ({ value: c.id, label: c.name }))}
@@ -118,7 +118,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
                 <Select
                   searchable
                   label={idx === 0 ? t('common:fields.product') : undefined}
-                  placeholder={t('quote.searchProduct')}
+                  placeholder={t('lines.productPlaceholder')}
                   value={row.productId}
                   onChange={(val) => updateRow(idx, { productId: val })}
                   options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}

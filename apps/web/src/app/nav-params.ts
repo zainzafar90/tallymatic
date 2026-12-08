@@ -10,6 +10,8 @@ export interface NavParams {
   invoiceId?: string;
   billId?: string;
   poId?: string;
+  quoteId?: string;
+  quoteDocType?: 'SQ' | 'SO';
   reportId?: string;
   fromDate?: string;
   toDate?: string;
@@ -28,6 +30,8 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'invoiceId',
   'billId',
   'poId',
+  'quoteId',
+  'quoteDocType',
   'reportId',
   'fromDate',
   'toDate',
@@ -82,6 +86,10 @@ export function parseNavSearch(search: string): { section: AppSection; params: N
     } else if (key === 'action') {
       if (VALID_ACTIONS.has(raw)) {
         params.action = raw as NavActionValue;
+      }
+    } else if (key === 'quoteDocType') {
+      if (raw === 'SQ' || raw === 'SO') {
+        params.quoteDocType = raw;
       }
     } else {
       params[key] = raw;

@@ -95,7 +95,7 @@ export async function searchMastersEntity(
 
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
-        : false;
+        : true;
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
       const clauses = [eq(products.organizationId, organizationId)];
 

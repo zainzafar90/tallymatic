@@ -60,6 +60,7 @@
     "dashboard": "Business Overview",
     "khata": "Customer Ledger",
     "sales-quotations": "Quotations",
+    "sales-quotation-workbench": "Quotation Workbench",
     "sales-orders": "Sales Orders",
     "sales-invoices": "Invoices",
     "sales-receipts": "Receipts",
@@ -184,6 +185,17 @@
     "invoices": "Invoices",
     "reports": "Reports",
     "settings": "Settings"
+  },
+  "orgs": {
+    "heading": "Organizations",
+    "createNew": "New Organization",
+    "modalTitle": "Create New Organization",
+    "nameLabel": "Organization Name",
+    "namePlaceholder": "e.g. Noori Mobiles",
+    "divisionLabel": "Primary Division Name",
+    "createSubmit": "Create Organization",
+    "switched": "Switched to {{name}}",
+    "created": "Created organization {{name}}"
   },
   "documentTitle": "Tallymatic — Multi-Division Customer Ledger & Accounting ERP"
 }

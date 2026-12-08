@@ -1,14 +1,41 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { stockAdjustmentSchema } from '@tallymatic/shared';
 import { assertActorPermission, requireRoles, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
+import { getProductCostInsight } from './product-cost-insight.query.js';
 import { getShelfWarrantyBoard } from './shelf-warranty.query.js';
 import { recordStockAdjustment } from './stock-adjustment.service.js';
+
+const prodIdParam = z.object({ id: z.string().uuid() });
 
 export function createInventoryRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/inventory/adjustments', requireRoles('owner', 'manager'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/inventory/products/{id}/cost-insight',
+      tags: ['Inventory & Shelf-Warranty'],
+      request: { params: prodIdParam },
+      responses: {
+        200: { description: 'Latest supplier bill rate and stock-on-hand weighted average cost' },
+        403: { description: 'Cost visibility restricted for actor role' },
+      },
+    }),
+    async (c) => {
+      const insight = await getProductCostInsight(db, c.get('organizationId'), c.req.valid('param').id, {
+        actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+        isOrgAdmin: c.get('isOrgAdmin'),
+        hideCostAndMargin: c.get('hideCostAndMargin'),
+        permissions: c.get('permissions'),
+      });
+
+      return c.json(insight);
+    }
+  );
 
   router.openapi(
     createRoute({

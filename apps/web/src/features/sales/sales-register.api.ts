@@ -18,6 +18,7 @@ export interface SalesRegisterInvoiceRow {
   credited: number;
   balanceDue: number;
   status: string;
+  daysPastDue?: number | null;
   divisions: string[];
   lineCount: number;
   journalEntryId: string | null;
@@ -137,6 +138,8 @@ export interface SalesRegisterParams {
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
   customerId?: string;
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesRegisterResponse> {
@@ -168,6 +171,14 @@ export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesR
 
   if (params?.customerId) {
     qs.set('customerId', params.customerId);
+  }
+
+  if (params?.dateFrom) {
+    qs.set('dateFrom', params.dateFrom);
+  }
+
+  if (params?.dateTo) {
+    qs.set('dateTo', params.dateTo);
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

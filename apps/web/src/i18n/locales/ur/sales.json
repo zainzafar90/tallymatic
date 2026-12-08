@@ -10,7 +10,6 @@
     "selectCustomerAndLine": "کسٹمر اور کم از کم ایک پروڈکٹ لائن منتخب کریں",
     "copyOf": "{{number}} کی نقل",
     "fbr": {
-      "off": "FBR: بند",
       "sandbox": "FBR: ٹیسٹ موڈ",
       "live": "FBR: لائیو"
     },
@@ -58,7 +57,22 @@
     "auto": "خودکار",
     "removeLine": "لائن ہٹائیں",
     "rateHint": "ہول سیل پرائس لسٹ خودکار لگانے کے لیے ریٹ خالی چھوڑیں۔",
+    "totalQty": "کل مقدار: {{qty}}",
     "total": "کل: {{amount}}"
+  },
+  "costInsight": {
+    "buttonLabel": "آخری خریداری ریٹ اور اوسط لاگت دیکھیں",
+    "title": "پروڈکٹ لاگت کی معلومات",
+    "loading": "لاگت لوڈ ہو رہی ہے...",
+    "unavailable": "لاگت کی تفصیل دستیاب نہیں",
+    "billNo": "آخری بل نمبر",
+    "billDate": "بل کی تاریخ",
+    "qtyPurchased": "خریداری مقدار",
+    "lastRate": "خریداری ریٹ",
+    "landedCost": "لینڈڈ لاگت",
+    "noBillsYet": "ابھی کوئی سپلائر بل نہیں · کیٹلاگ لاگت: {{cost}}",
+    "avgCostOnHand": "اوسط لاگت (موجودہ اسٹاک)",
+    "inStock": "موجودہ اسٹاک"
   },
   "inlineReceipt": {
     "title": "فوری رسید شامل کریں (نقد / بینک ادائیگی، اختیاری)",
@@ -116,14 +130,22 @@
       "creditNotes": "کریڈٹ نوٹس",
       "anyStatus": "کوئی بھی حیثیت",
       "unpaid": "غیر ادا شدہ",
-      "settled": "طے شدہ"
+      "settled": "طے شدہ",
+      "customerPlaceholder": "تمام کسٹمرز...",
+      "dateFrom": "ابتدائی تاریخ",
+      "dateTo": "آخری تاریخ",
+      "clear": "صاف کریں"
     },
     "columns": {
       "dateNumber": "تاریخ / نمبر",
+      "docNo": "دستاویز نمبر",
       "divisions": "ڈویژنز",
       "balanceDue": "بقایا رقم"
     },
-    "due": "واجب الادا"
+    "due": "واجب الادا",
+    "dueToday": "آج واجب الادا",
+    "overdueDays": "{{count}} دن تاخیر",
+    "empty": "ان فلٹرز کے مطابق کوئی انوائس نہیں ملی۔"
   },
   "rowActions": {
     "printMini": "منی سلپ پرنٹ کریں (80mm)",
@@ -271,7 +293,6 @@
     "orderProgress": "آرڈر {{ordered}} · ڈسپیچ {{dispatched}} · انوائس {{invoiced}}",
     "dispatch": "ڈسپیچ",
     "dispatchNotes": "گڈز ڈسپیچ نوٹس",
-    "createTitle": "کوٹیشن یا سیلز آرڈر بنائیں",
     "toast": {
       "docSaved": "سیلز دستاویز محفوظ ہو گئی",
       "quoteConverted": "کوٹیشن سیلز آرڈر میں تبدیل ہو گئی",
@@ -284,24 +305,59 @@
     "dispatches_one": "{{count}} ڈسپیچ نوٹ",
     "dispatches_other": "{{count}} ڈسپیچ نوٹس"
   },
-  "quote": {
-    "saveOrder": "سیلز آرڈر محفوظ کریں",
-    "saveQuotation": "کوٹیشن محفوظ کریں",
-    "documentType": "دستاویز کی قسم",
+  "quotations": {
+    "searchPlaceholder": "کوٹیشن نمبر، دستاویز نمبر یا کسٹمر تلاش کریں...",
+    "loadFailed": "کوٹیشنز لوڈ نہیں ہو سکیں",
+    "loading": "کوٹیشنز لوڈ ہو رہی ہیں...",
+    "workbenchSubtitle": "لائنیں تبدیل کریں، آخری خریداری ریٹ دیکھیں، پی ڈی ایف پرنٹ کریں یا براہِ راست انوائس منظور کریں۔",
+    "filters": {
+      "all": "سب",
+      "inProgress": "جاری",
+      "invoiced": "انوائس شدہ",
+      "ordered": "آرڈر شدہ",
+      "rejected": "مسترد"
+    },
+    "columns": {
+      "quotationNo": "کوٹیشن نمبر",
+      "docNo": "دستاویز نمبر"
+    },
+    "fields": {
+      "docDate": "کوٹیشن کی تاریخ",
+      "validUntil": "آخری میعاد",
+      "docType": "دستاویز کی قسم",
+      "docNo": "دستاویز نمبر / شہر / حوالہ",
+      "docNoPlaceholder": "مثلاً شکارپور",
+      "notesPlaceholder": "ڈیلیوری کی شرائط یا نوٹ..."
+    },
     "types": {
       "SQ": "سیلز کوٹیشن",
       "SO": "سیلز آرڈر"
     },
-    "documentDate": "دستاویز کی تاریخ",
-    "validDeliveryDate": "میعاد / ڈیلیوری کی تاریخ",
-    "searchCustomer": "کسٹمر تلاش کریں...",
-    "customerWithDiscount": "{{name}} ({{pct}}% رعایت)",
-    "customerDiscountNote": "کسٹمر رعایت ({{pct}}%) ٹیکس سے پہلے خود بخود لگ جائے گی۔",
-    "lineItems": "لائن آئٹمز ({{n}})",
-    "searchProduct": "SKU یا پروڈکٹ تلاش کریں...",
-    "estimatedTotal": "تخمینی کل",
-    "notesTerms": "نوٹس / شرائط",
-    "notesPlaceholder": "ڈیلیوری کی شرائط یا حوالہ (اختیاری)"
+    "actions": {
+      "saveAndPrint": "محفوظ اور پرنٹ",
+      "saveAndClose": "محفوظ اور بند کریں",
+      "saveOrder": "سیلز آرڈر محفوظ کریں",
+      "approveAndPost": "منظور اور انوائس پوسٹ کریں",
+      "approveToInvoice": "انوائس میں منظور کریں",
+      "reject": "مسترد کریں",
+      "reopen": "دوبارہ کھولیں",
+      "view": "دیکھیں",
+      "printInvoice": "انوائس PDF"
+    },
+    "toast": {
+      "saved": "{{docNumber}} محفوظ ہو گیا",
+      "approvedInvoice": "منظور ہو کر انوائس {{invoiceNumber}} پوسٹ ہو گئی",
+      "reject": "{{docNumber}} مسترد کر دیا گیا",
+      "reopen": "{{docNumber}} دوبارہ کھول دیا گیا",
+      "convert": "{{docNumber}} سیلز آرڈر میں تبدیل ہو گیا"
+    },
+    "print": {
+      "title": "سیلز کوٹیشن PDF",
+      "subtitle": "اسٹاک یا کھاتہ تبدیل کیے بغیر A4 یا 80mm پی ڈی ایف واٹس ایپ پر شیئر کریں۔",
+      "docLabel": "کوٹیشن",
+      "dateLine": "تاریخ: {{date}} | پارٹی: {{party}}",
+      "totalsLine": "کل مقدار: {{qty}} | کل: {{total}}"
+    }
   },
   "statement": {
     "title": "کسٹمر اسٹیٹمنٹ",

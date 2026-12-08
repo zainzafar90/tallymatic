@@ -14,6 +14,7 @@ export const SECTION_LABELS: Record<AppSection, SectionLabel> = {
   dashboard: { groupKey: 'groups.overview', titleKey: 'sections.dashboard' },
   khata: { groupKey: 'groups.sales', titleKey: 'sections.khata', moduleKey: 'divisions' },
   'sales-quotations': { groupKey: 'groups.sales', titleKey: 'sections.sales-quotations' },
+  'sales-quotation-workbench': { groupKey: 'groups.sales', titleKey: 'sections.sales-quotation-workbench' },
   'sales-orders': { groupKey: 'groups.sales', titleKey: 'sections.sales-orders' },
   'sales-invoices': { groupKey: 'groups.sales', titleKey: 'sections.sales-invoices' },
   'sales-receipts': { groupKey: 'groups.sales', titleKey: 'sections.sales-receipts' },

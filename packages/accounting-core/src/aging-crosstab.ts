@@ -157,8 +157,8 @@ export function computeDocumentLinePricing(params: {
     throw new AccountingValidationError('Quantity must be strictly positive', 'INVALID_QTY');
   }
 
-  if (params.unitPriceMinor <= 0n) {
-    throw new AccountingValidationError('Unit price must be strictly positive', 'INVALID_UNIT_PRICE');
+  if (params.unitPriceMinor < 0n) {
+    throw new AccountingValidationError('Unit price cannot be negative', 'INVALID_UNIT_PRICE');
   }
 
   if (

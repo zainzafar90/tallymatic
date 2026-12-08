@@ -1,15 +1,17 @@
-import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
+import { and, eq, gte, lte, ne } from 'drizzle-orm';
+import { quotationMachine, transition, type QuotationDocStatus } from '@tallymatic/accounting-core';
 import {
   auditLogs, claims, commissionPayouts, customers, fiscalOutboxEvents, fulfillmentNotes,
-  invoiceUnitSlices, journalEntries, receiptUnitAllocations, salesInvoiceLines, salesInvoices,
-  salesOrderLines, salesOrders, salesReceipts, withTenantTx, type TallymaticDb,
+  invoiceUnitSlices, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders,
+  withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import type { VoidDocumentInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { reverseLinkedJournalsTx, reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
-import { restoreAllocatedSlicesTx, restoreFifoConsumptionsTx, reverseInterUnitClearingsTx } from '../ledger/subledger-void-clearing.helper.js';
+import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
+import { restoreFifoConsumptionsTx } from '../ledger/subledger-void-clearing.helper.js';
+export { voidSalesReceipt } from './sales-receipt-void.service.js';
 
 export async function voidSalesInvoice(
   db: TallymaticDb,
@@ -91,10 +93,24 @@ export async function voidSalesInvoice(
             await restoreFifoConsumptionsTx(tx, input.organizationId, 'GDN', g.id);
           }
 
+          const [sourceDoc] = await tx
+            .select({ id: salesOrders.id, docType: salesOrders.docType, status: salesOrders.status, version: salesOrders.version })
+            .from(salesOrders)
+            .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, inv.sourceOrderId)))
+            .for('update');
+
           await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0' })
             .where(and(eq(salesOrderLines.organizationId, input.organizationId), eq(salesOrderLines.orderId, inv.sourceOrderId)));
-          await tx.update(salesOrders).set({ status: 'approved' })
-            .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, inv.sourceOrderId)));
+
+          if (sourceDoc?.docType === 'SQ') {
+            const nextStatus = transition(quotationMachine, sourceDoc.status as QuotationDocStatus, 'INVOICE_VOIDED', {}).to;
+
+            await tx.update(salesOrders).set({ status: nextStatus, version: sourceDoc.version + 1, updatedAt: new Date() })
+              .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, sourceDoc.id)));
+          } else if (sourceDoc) {
+            await tx.update(salesOrders).set({ status: 'approved', updatedAt: new Date() })
+              .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, sourceDoc.id)));
+          }
         }
 
         await tx.update(invoiceUnitSlices).set({ remainingAmountMinor: 0n, updatedAt: new Date() })
@@ -104,111 +120,6 @@ export async function voidSalesInvoice(
         await tx.insert(auditLogs).values({ organizationId: input.organizationId, actorId: input.actorId, eventType: 'void', entityType: 'sales_invoice', entityId: inv.id, diffJson: { invoiceNumber: inv.invoiceNumber, reversalVoucherNo: rev?.voucherNo, reason: input.reason } });
 
         return { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, reversalVoucherNo: rev?.voucherNo ?? null };
-      },
-    });
-
-    return { ...result, replayed };
-  });
-}
-
-export async function voidSalesReceipt(
-  db: TallymaticDb,
-  input: VoidDocumentInput & { organizationId: string; receiptId: string; actorId?: string; idempotencyKey?: string }
-) {
-  return withTenantTx(db, input.organizationId, async (tx) => {
-    const voidDate = input.voidDate ?? todayIsoDate();
-    const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId: input.organizationId, scope: 'void_sales_receipt', idempotencyKey: input.idempotencyKey,
-      requestPayload: { receiptId: input.receiptId, voidDate, reason: input.reason }, statusCode: 200,
-      execute: async () => {
-        const [rcpMeta] = await tx.select({ customerId: salesReceipts.customerId }).from(salesReceipts)
-          .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId))).limit(1);
-
-        if (!rcpMeta) {
-          throw new NotFoundError('Sales receipt not found');
-        }
-
-        /* Lock customer -> receipt -> invoices -> slices to eliminate deadlocks */
-        await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
-        const [rcp] = await tx.select().from(salesReceipts)
-          .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId))).for('update');
-
-        if (!rcp) {
-          throw new NotFoundError('Sales receipt not found');
-        }
-
-        if (rcp.status === 'voided') {
-          throw new StateConflictError(`Receipt ${rcp.voucherNo} is already voided`);
-        }
-
-        const [[priorRsr], [consumedByRefund]] = await Promise.all([
-          tx.select({ id: journalEntries.id }).from(journalEntries).where(and(eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.voucherType, 'RSR'), eq(journalEntries.status, 'posted'), eq(journalEntries.sourceEntityId, rcp.id))).limit(1),
-          tx.select({ id: auditLogs.id }).from(auditLogs).where(and(eq(auditLogs.organizationId, input.organizationId), eq(auditLogs.entityType, 'sales_receipt'), eq(auditLogs.entityId, rcp.id), eq(auditLogs.eventType, 'refund_consume'))).limit(1),
-        ]);
-
-        if (priorRsr || consumedByRefund) {
-          throw new StateConflictError('Cannot void a receipt that has posted or consumed customer refunds', 'RECEIPT_HAS_REFUNDS');
-        }
-
-        const allocs = await tx.select().from(receiptUnitAllocations)
-          .where(and(eq(receiptUnitAllocations.organizationId, input.organizationId), eq(receiptUnitAllocations.settlementType, 'SR'), eq(receiptUnitAllocations.settlementId, rcp.id)))
-          .orderBy(asc(receiptUnitAllocations.documentId), asc(receiptUnitAllocations.businessUnitId));
-        const byInv = new Map<string, bigint>();
-
-        for (const a of allocs) {
-          byInv.set(a.documentId, (byInv.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
-        }
-
-        const invIds = [...byInv.keys()].sort();
-        const invRows = invIds.length > 0
-          ? await tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, input.organizationId), inArray(salesInvoices.id, invIds))).orderBy(asc(salesInvoices.id)).for('update')
-          : [];
-        const creditedLines = invIds.length > 0
-          ? await tx.select({ creditedQtyBase: salesInvoiceLines.creditedQtyBase }).from(salesInvoiceLines)
-              .where(and(eq(salesInvoiceLines.organizationId, input.organizationId), inArray(salesInvoiceLines.invoiceId, invIds)))
-          : [];
-
-        if (creditedLines.some((l) => Number(l.creditedQtyBase) > 0)) {
-          throw new StateConflictError('Cannot void receipt allocated to an invoice with posted Sales Credit Notes (SC)', 'INVOICE_HAS_CREDIT_NOTES');
-        }
-
-        const sliceRows = invIds.length > 0
-          ? await tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, input.organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds))).orderBy(asc(invoiceUnitSlices.id)).for('update')
-          : [];
-
-        const rev = await reverseSubledgerJournalTx(tx, {
-          organizationId: input.organizationId, journalEntryId: rcp.journalEntryId, reversalDate: voidDate, reason: input.reason, actorId: input.actorId,
-        });
-
-        await reverseLinkedJournalsTx(tx, {
-          organizationId: input.organizationId, sourceEntityType: 'sales_receipt_allocation', sourceEntityId: rcp.id, reversalDate: voidDate, reason: input.reason, actorId: input.actorId,
-        });
-
-        await restoreAllocatedSlicesTx(tx, allocs, sliceRows);
-
-        for (const inv of invRows) {
-          if (inv.status === 'voided') {
-            continue;
-          }
-
-          const restored = byInv.get(inv.id) ?? 0n;
-          const nextPaid = inv.paidMinor > restored ? inv.paidMinor - restored : 0n;
-          const nextBal = inv.balanceDueMinor + restored;
-          const nextStatus = nextPaid > 0n || inv.creditedMinor > 0n ? 'partially_paid' : 'approved';
-
-          await tx.update(salesInvoices).set({ paidMinor: nextPaid, balanceDueMinor: nextBal, status: nextStatus }).where(eq(salesInvoices.id, inv.id));
-        }
-
-        await reverseInterUnitClearingsTx(tx, {
-          organizationId: input.organizationId, sourceEntityType: 'sales_receipt', sourceEntityId: rcp.id,
-          voidSourceType: 'sales_receipt_void', voidDate, reversalJournalId: rev?.id ?? null, voucherNo: rcp.voucherNo,
-        });
-        await tx.update(salesReceipts).set({ status: 'voided', unallocatedMinor: 0n, voidedByJournalId: rev?.id ?? null })
-          .where(and(eq(salesReceipts.id, rcp.id), eq(salesReceipts.organizationId, input.organizationId)));
-        await tx.insert(auditLogs).values({ organizationId: input.organizationId, actorId: input.actorId, eventType: 'void', entityType: 'sales_receipt', entityId: rcp.id, diffJson: { voucherNo: rcp.voucherNo, reversalVoucherNo: rev?.voucherNo, reason: input.reason } });
-
-        return { receiptId: rcp.id, voucherNo: rcp.voucherNo, reversalVoucherNo: rev?.voucherNo ?? null };
       },
     });
 

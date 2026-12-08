@@ -13,6 +13,8 @@ const {
   NewSalesInvoicePage,
   RecordReceiptPage,
   SalesPipelinePage,
+  QuotationsPage,
+  QuotationWorkbenchPage,
   PosPage,
   PurchasesPage,
   PurchaseSuppliersPage,
@@ -85,7 +87,7 @@ export function SectionRouter({
   const purchaseTab = PURCHASE_SECTION_TAB[activeSection];
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
   const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
-  const isPipeline = activeSection === 'sales-quotations' || activeSection === 'sales-orders' || activeSection === 'sales-pipeline';
+  const isPipeline = activeSection === 'sales-orders' || activeSection === 'sales-pipeline';
 
   return (
     <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">{t('shell.loadingView')}</div>}>
@@ -93,12 +95,24 @@ export function SectionRouter({
       {activeSection === 'khata' && khataData && (
         <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
+      {activeSection === 'sales-quotations' && (
+        <QuotationsPage onNavigate={onNavigate} initialAction={navParams.action} onConsumeAction={onConsumeAction} />
+      )}
+      {activeSection === 'sales-quotation-workbench' && (
+        <QuotationWorkbenchPage
+          key={`${navParams.quoteId ?? 'new'}-${navParams.quoteDocType ?? 'SQ'}-${navSeq}`}
+          onNavigate={onNavigate}
+          quoteId={navParams.quoteId}
+          initialDocType={navParams.quoteDocType}
+        />
+      )}
       {isPipeline && (
         <SalesPipelinePage
-          initialTab={activeSection === 'sales-orders' ? 'orders' : 'quotations'}
+          initialTab="orders"
           initialAction={navParams.action}
           actionSeq={navSeq}
           onConsumeAction={onConsumeAction}
+          onNavigate={onNavigate}
         />
       )}
       {activeSection === 'sales-invoices' && <SalesInvoicesPage onNavigate={onNavigate} />}

@@ -7,6 +7,7 @@ import { SidebarLayout } from '../components/ui/sidebar-layout';
 import { AuthGatePage } from '../features/auth/auth-gate-page';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
 import { useKhataOverview } from '../features/khata/khata.queries';
+import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { useSmartSettings } from '../features/settings/smart-settings.queries';
 import { CommandPalette } from './command-palette';
@@ -110,11 +111,13 @@ export function AppShell() {
         onMobileSidebarChange={setIsMobileSidebarOpen}
         mobileHeader={
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white">{orgName}</p>
-              {fiscalText && (
-                <p className="truncate text-xs text-emerald-600 dark:text-emerald-400">{fiscalText}</p>
-              )}
+            <div className="min-w-0 flex-1">
+              <OrganizationSwitcher
+                orgName={orgName}
+                subtitle={fiscalText}
+                compact
+                onSwitched={() => handleNavigate('dashboard')}
+              />
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
@@ -147,6 +150,7 @@ export function AppShell() {
             atRiskLots={atRiskLots}
             modules={modules}
             onSelectSection={(sec) => handleNavigate(sec)}
+            onOrgSwitched={() => handleNavigate('dashboard')}
             onSignOut={() => void signOutMutation.mutateAsync()}
           />
         }

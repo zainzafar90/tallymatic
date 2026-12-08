@@ -7,10 +7,7 @@ import { SectionHeader } from '../../components/ui/section-header';
 
 type SalesKey = ParseKeys<'sales'>;
 
-const FBR_OFF: { labelKey: SalesKey; color: BadgeColor } = { labelKey: 'newInvoice.fbr.off', color: 'zinc' };
-
 const FBR_PILL: Record<string, { labelKey: SalesKey; color: BadgeColor }> = {
-  off: FBR_OFF,
   sandbox: { labelKey: 'newInvoice.fbr.sandbox', color: 'amber' },
   live: { labelKey: 'newInvoice.fbr.live', color: 'emerald' },
 };
@@ -24,13 +21,13 @@ export interface NewSalesInvoiceHeaderProps {
 
 export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBack }: NewSalesInvoiceHeaderProps) {
   const { t } = useTranslation(['sales', 'common']);
-  const fbrPill = FBR_PILL[fiscalMode] ?? FBR_OFF;
+  const fbrPill = FBR_PILL[fiscalMode];
 
   return (
     <SectionHeader
       title={isDuplicate ? t('newInvoice.titleDuplicate') : t('newInvoice.title')}
       subtitle={t('newInvoice.subtitle')}
-      badge={<Badge color={fbrPill.color}>{t(fbrPill.labelKey)}</Badge>}
+      badge={fbrPill ? <Badge color={fbrPill.color}>{t(fbrPill.labelKey)}</Badge> : undefined}
       actions={(
         <div className="flex items-center gap-2">
           <Button type="button" size="xs" variant="outline" onClick={onBack}>

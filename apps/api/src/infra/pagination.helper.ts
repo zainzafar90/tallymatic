@@ -2,6 +2,8 @@ import { and, sql, type SQL } from 'drizzle-orm';
 import { z } from '@hono/zod-openapi';
 import { DomainError } from './errors.js';
 
+const isoDateQuery = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 const pageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
@@ -11,6 +13,8 @@ const pageQuerySchema = z.object({
   statusFilter: z.enum(['all', 'open', 'paid']).optional(),
   stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
   customerId: z.string().uuid().optional(),
+  dateFrom: isoDateQuery.optional(),
+  dateTo: isoDateQuery.optional(),
 });
 
 export interface ParsedPageQuery {
@@ -22,6 +26,8 @@ export interface ParsedPageQuery {
   statusFilter?: 'all' | 'open' | 'paid';
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
   customerId?: string;
+  dateFrom?: string;
+  dateTo?: string;
   isActive: boolean;
 }
 
@@ -57,6 +63,8 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     statusFilter: opt(raw.statusFilter),
     stockFilter: opt(raw.stockFilter),
     customerId: opt(raw.customerId),
+    dateFrom: opt(raw.dateFrom),
+    dateTo: opt(raw.dateTo),
   });
 
   if (!parsed.success) {
@@ -65,12 +73,14 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
 
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
-  const { docType, statusFilter, stockFilter, customerId } = parsed.data;
+  const { docType, statusFilter, stockFilter, customerId, dateFrom, dateTo } = parsed.data;
   const hasFilter =
     Boolean(docType) ||
     Boolean(statusFilter && statusFilter !== 'all') ||
     Boolean(stockFilter && stockFilter !== 'all') ||
-    Boolean(customerId);
+    Boolean(customerId) ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
   const isActive = parsed.data.limit !== undefined || slim || Boolean(q) || hasFilter;
 
   return {
@@ -82,6 +92,8 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     statusFilter,
     stockFilter,
     customerId,
+    dateFrom,
+    dateTo,
     isActive,
   };
 }

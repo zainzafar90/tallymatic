@@ -10,7 +10,6 @@
     "selectCustomerAndLine": "Customer aur kam az kam ek product line chunein",
     "copyOf": "{{number}} ki Copy",
     "fbr": {
-      "off": "FBR: Band",
       "sandbox": "FBR: Test Mode",
       "live": "FBR: Live"
     },
@@ -58,7 +57,22 @@
     "auto": "Auto",
     "removeLine": "Line hatayein",
     "rateHint": "Wholesale Price List khud lagane ke liye Rate khali chhor dein.",
+    "totalQty": "Kul Miqdar: {{qty}}",
     "total": "Total: {{amount}}"
+  },
+  "costInsight": {
+    "buttonLabel": "Aakhri khareed rate aur avg cost dekhein",
+    "title": "Product Cost Insight",
+    "loading": "Cost data load ho raha hai...",
+    "unavailable": "Cost insight dastiyab nahi",
+    "billNo": "Aakhri Bill #",
+    "billDate": "Bill Tareekh",
+    "qtyPurchased": "Khareedi Miqdar",
+    "lastRate": "Khareed Rate",
+    "landedCost": "Landed Cost",
+    "noBillsYet": "Abhi tak koi supplier bill nahi · Catalog cost: {{cost}}",
+    "avgCostOnHand": "Avg Cost (Stock on Hand)",
+    "inStock": "Mojooda Stock"
   },
   "inlineReceipt": {
     "title": "Fori Receipt Shamil Karein (Cash / Bank Payment, Zaroori Nahi)",
@@ -116,14 +130,22 @@
       "creditNotes": "Credit Notes",
       "anyStatus": "Koi Bhi Status",
       "unpaid": "Baqaya",
-      "settled": "Tay Shuda"
+      "settled": "Tay Shuda",
+      "customerPlaceholder": "Tamam customers...",
+      "dateFrom": "Shuru tareekh",
+      "dateTo": "Aakhri tareekh",
+      "clear": "Saaf Karein"
     },
     "columns": {
       "dateNumber": "Tareekh / Number",
+      "docNo": "Doc No.",
       "divisions": "Divisions",
       "balanceDue": "Baqaya Rakam"
     },
-    "due": "wasooli"
+    "due": "wasooli",
+    "dueToday": "Aaj Wasooli",
+    "overdueDays": "{{count}}d Mutaakhir",
+    "empty": "In filters ke mutabiq koi invoice nahi mili."
   },
   "rowActions": {
     "printMini": "Mini Slip Print Karein (80mm)",
@@ -271,7 +293,6 @@
     "orderProgress": "Order {{ordered}} · Dispatch {{dispatched}} · Invoice {{invoiced}}",
     "dispatch": "Dispatch",
     "dispatchNotes": "Goods Dispatch Notes",
-    "createTitle": "Quotation ya Sales Order Banayein",
     "toast": {
       "docSaved": "Sales document save ho gaya",
       "quoteConverted": "Quotation Sales Order mein tabdeel ho gayi",
@@ -284,24 +305,59 @@
     "dispatches_one": "{{count}} dispatch note",
     "dispatches_other": "{{count}} dispatch notes"
   },
-  "quote": {
-    "saveOrder": "Sales Order Save Karein",
-    "saveQuotation": "Quotation Save Karein",
-    "documentType": "Document ki Qism",
+  "quotations": {
+    "searchPlaceholder": "Quotation #, Doc No., ya customer talaash karein...",
+    "loadFailed": "Quotations load nahi ho sakein",
+    "loading": "Quotations load ho rahi hain...",
+    "workbenchSubtitle": "Lines edit karein, aakhri khareed rate check karein, PDF print karein, ya seedha Sales Invoice approve karein.",
+    "filters": {
+      "all": "Sab",
+      "inProgress": "Jaari",
+      "invoiced": "Invoice Ban Chuka",
+      "ordered": "Order Ban Chuka",
+      "rejected": "Mustarad"
+    },
+    "columns": {
+      "quotationNo": "Quotation #",
+      "docNo": "Doc No."
+    },
+    "fields": {
+      "docDate": "Quote Tareekh",
+      "validUntil": "Jaiz Tareekh",
+      "docType": "Document ki Qism",
+      "docNo": "Doc No. / Shehar / Note",
+      "docNoPlaceholder": "maslan SHIKARPUR",
+      "notesPlaceholder": "Delivery ki shara-it ya note..."
+    },
     "types": {
       "SQ": "Sales Quotation",
       "SO": "Sales Order"
     },
-    "documentDate": "Document ki Tareekh",
-    "validDeliveryDate": "Jaiz / Delivery ki Tareekh",
-    "searchCustomer": "Customer talaash karein...",
-    "customerWithDiscount": "{{name}} ({{pct}}% discount)",
-    "customerDiscountNote": "Customer discount ({{pct}}%) tax se pehle khud lag jaye ga.",
-    "lineItems": "Line Items ({{n}})",
-    "searchProduct": "SKU ya product talaash karein...",
-    "estimatedTotal": "Andaazan Total",
-    "notesTerms": "Notes / Shara-it",
-    "notesPlaceholder": "Delivery ki shara-it ya reference (zaroori nahi)"
+    "actions": {
+      "saveAndPrint": "Save & Print",
+      "saveAndClose": "Save & Close",
+      "saveOrder": "Sales Order Save Karein",
+      "approveAndPost": "Approve & Invoice Post Karein",
+      "approveToInvoice": "Invoice Banayein",
+      "reject": "Mustarad Karein",
+      "reopen": "Dobara Kholein",
+      "view": "Dekhein",
+      "printInvoice": "Invoice PDF"
+    },
+    "toast": {
+      "saved": "{{docNumber}} save ho gaya",
+      "approvedInvoice": "Approve ho kar Invoice {{invoiceNumber}} post ho gaya",
+      "reject": "{{docNumber}} mustarad ho gaya",
+      "reopen": "{{docNumber}} dobara khul gaya",
+      "convert": "{{docNumber}} Sales Order mein tabdeel ho gaya"
+    },
+    "print": {
+      "title": "Sales Quotation PDF",
+      "subtitle": "Stock ya ledger par asar daale baghair WhatsApp par A4 ya 80mm PDF bhejein.",
+      "docLabel": "Quotation",
+      "dateLine": "Tareekh: {{date}} | Party: {{party}}",
+      "totalsLine": "Kul Miqdar: {{qty}} | Total: {{total}}"
+    }
   },
   "statement": {
     "title": "Customer Statement",

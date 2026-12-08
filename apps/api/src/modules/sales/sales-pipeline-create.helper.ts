@@ -108,7 +108,8 @@ export async function createSalesPipelineDocTx(
     })),
   });
 
-  const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType);
+  const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType, payload.docDate);
+  const initialStatus = payload.docType === 'SQ' ? 'in_progress' : 'approved';
   const [doc] = await tx
     .insert(salesOrders)
     .values({
@@ -120,8 +121,9 @@ export async function createSalesPipelineDocTx(
       salespersonId: payload.salespersonId ?? null,
       docDate: payload.docDate,
       dueDate: payload.dueDate ?? payload.docDate,
+      reference: payload.reference?.trim() || null,
       totalMinor,
-      status: 'approved',
+      status: initialStatus,
       notes: payload.notes ?? null,
     })
     .returning();
@@ -150,8 +152,16 @@ export async function createSalesPipelineDocTx(
     eventType: 'create',
     entityType: payload.docType === 'SQ' ? 'sales_quotation' : 'sales_order',
     entityId: doc.id,
-    diffJson: { docNumber, totalMinor: totalMinor.toString(), lineCount: prepared.length, priceValidated: true },
+    diffJson: { docNumber, reference: doc.reference, totalMinor: totalMinor.toString(), lineCount: prepared.length, priceValidated: true },
   });
 
-  return { id: doc.id, docType: doc.docType, docNumber, total: minorToNumber(totalMinor), status: doc.status };
+  return {
+    id: doc.id,
+    docType: doc.docType,
+    docNumber,
+    reference: doc.reference ?? null,
+    total: minorToNumber(totalMinor),
+    status: doc.status,
+    version: doc.version,
+  };
 }

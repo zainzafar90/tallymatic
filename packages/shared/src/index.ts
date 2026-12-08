@@ -23,6 +23,7 @@ export * from './fixed-assets-schemas.js';
 export * from './projects-budgets-schemas.js';
 export * from './workforce-recurring-schemas.js';
 export * from './sales-pipeline-integrations-schemas.js';
+export * from './quotation-schemas.js';
 export * from './price-lists-settings-schemas.js';
 export * from './accounts-profile-schemas.js';
 export * from './void-refund-schemas.js';

@@ -21,6 +21,7 @@ export interface SessionResponse {
   } | null;
   actorRole: string | null;
   canOverrideWarranty: boolean;
+  canViewCost?: boolean;
 }
 
 export async function fetchSession(): Promise<SessionResponse | null> {

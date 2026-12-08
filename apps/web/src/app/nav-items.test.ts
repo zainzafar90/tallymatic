@@ -79,7 +79,7 @@ describe('Typed navigation params, Octal sidebar order, and Smart Settings wirin
     expect(warrantyItem(enabledItems)).toBe(true);
 
     /* Every Quick Create item must open a dedicated creation page or pass an explicit action */
-    const dedicatedCreatePages = new Set(['new-invoice', 'record-receipt', 'new-supplier-bill', 'platform']);
+    const dedicatedCreatePages = new Set(['new-invoice', 'record-receipt', 'new-supplier-bill', 'platform', 'sales-quotation-workbench']);
 
     for (const item of allItems) {
       const isCreateFlow = dedicatedCreatePages.has(item.section) || Boolean(item.params?.action);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { REPORT_LOCALES } from './report-i18n/report-catalogs.js';
-import { isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
+import { decimalMoneySchema, isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
 export const runReportSchema = z.object({
   engineId: z.string().min(2).max(64),
@@ -24,7 +24,7 @@ export const salesPipelineLineSchema = z.object({
   productId: z.string().uuid(),
   businessUnitId: z.string().uuid().optional(),
   qty: minQtySchema,
-  unitPriceMajor: positiveMoneySchema.optional(),
+  unitPriceMajor: decimalMoneySchema.optional(),
   itemDiscountPct: z.number().min(0).max(100).default(0),
   taxPct: z.number().min(0).max(100).default(0),
 });
@@ -35,6 +35,7 @@ export const createSalesPipelineDocSchema = z.object({
   salespersonId: z.string().uuid().optional(),
   docDate: isoDateSchema,
   dueDate: isoDateSchema.optional(),
+  reference: z.string().trim().max(120).optional(),
   notes: z.string().max(500).optional(),
   lines: z.array(salesPipelineLineSchema).min(1).max(50),
 });

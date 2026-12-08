@@ -9,6 +9,8 @@ const loadSalesCustomers = () => import('../features/sales/sales-customers-page'
 const loadNewSalesInvoice = () => import('../features/sales/new-sales-invoice-page');
 const loadRecordReceipt = () => import('../features/sales/record-receipt-page');
 const loadSalesPipeline = () => import('../features/sales/sales-pipeline-page');
+const loadQuotations = () => import('../features/quotations/quotations-page');
+const loadQuotationWorkbench = () => import('../features/quotations/quotation-workbench-page');
 const loadPos = () => import('../features/pos/pos-page');
 const loadPurchases = () => import('../features/purchases/purchases-page');
 const loadPurchaseSuppliers = () => import('../features/purchases/purchase-suppliers-page');
@@ -39,6 +41,8 @@ export const LazyPages = {
   NewSalesInvoicePage: lazy(() => loadNewSalesInvoice().then((m) => ({ default: m.NewSalesInvoicePage }))),
   RecordReceiptPage: lazy(() => loadRecordReceipt().then((m) => ({ default: m.RecordReceiptPage }))),
   SalesPipelinePage: lazy(() => loadSalesPipeline().then((m) => ({ default: m.SalesPipelinePage }))),
+  QuotationsPage: lazy(() => loadQuotations().then((m) => ({ default: m.QuotationsPage }))),
+  QuotationWorkbenchPage: lazy(() => loadQuotationWorkbench().then((m) => ({ default: m.QuotationWorkbenchPage }))),
   PosPage: lazy(() => loadPos().then((m) => ({ default: m.PosPage }))),
   PurchasesPage: lazy(() => loadPurchases().then((m) => ({ default: m.PurchasesPage }))),
   PurchaseSuppliersPage: lazy(() => loadPurchaseSuppliers().then((m) => ({ default: m.PurchaseSuppliersPage }))),
@@ -64,7 +68,8 @@ export const LazyPages = {
 const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   dashboard: loadDashboard,
   khata: loadKhata,
-  'sales-quotations': loadSalesPipeline,
+  'sales-quotations': loadQuotations,
+  'sales-quotation-workbench': loadQuotationWorkbench,
   'sales-orders': loadSalesPipeline,
   'sales-invoices': loadSalesInvoices,
   'sales-receipts': loadSalesReceipts,

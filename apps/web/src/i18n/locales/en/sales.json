@@ -10,7 +10,6 @@
     "selectCustomerAndLine": "Select a customer and at least one product line",
     "copyOf": "Copy of {{number}}",
     "fbr": {
-      "off": "FBR: Off",
       "sandbox": "FBR: Test Mode",
       "live": "FBR: Live"
     },
@@ -58,7 +57,22 @@
     "auto": "Auto",
     "removeLine": "Remove line",
     "rateHint": "Leave Rate blank to apply Wholesale Price List automatically.",
+    "totalQty": "Total Qty: {{qty}}",
     "total": "Total: {{amount}}"
+  },
+  "costInsight": {
+    "buttonLabel": "View last purchase cost & avg cost",
+    "title": "Product Cost Insight",
+    "loading": "Loading cost data...",
+    "unavailable": "Cost insight unavailable",
+    "billNo": "Last Bill #",
+    "billDate": "Bill Date",
+    "qtyPurchased": "Qty Purchased",
+    "lastRate": "Purchase Rate",
+    "landedCost": "Landed Cost",
+    "noBillsYet": "No supplier bills yet · Catalog cost: {{cost}}",
+    "avgCostOnHand": "Avg Cost (Stock on Hand)",
+    "inStock": "Stock on Hand"
   },
   "inlineReceipt": {
     "title": "Add Immediate Receipt (Optional Cash / Bank Payment)",
@@ -116,14 +130,22 @@
       "creditNotes": "Credit Notes",
       "anyStatus": "Any Status",
       "unpaid": "Unpaid",
-      "settled": "Settled"
+      "settled": "Settled",
+      "customerPlaceholder": "All customers...",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "clear": "Clear"
     },
     "columns": {
       "dateNumber": "Date / Number",
+      "docNo": "Doc No.",
       "divisions": "Divisions",
       "balanceDue": "Balance Due"
     },
-    "due": "due"
+    "due": "due",
+    "dueToday": "Due Today",
+    "overdueDays": "Overdue {{count}}d",
+    "empty": "No invoices match these filters."
   },
   "rowActions": {
     "printMini": "Print Mini Slip (80mm)",
@@ -271,7 +293,6 @@
     "orderProgress": "Ordered {{ordered}} · Dispatched {{dispatched}} · Invoiced {{invoiced}}",
     "dispatch": "Dispatch",
     "dispatchNotes": "Goods Dispatch Notes",
-    "createTitle": "Create Quotation or Sales Order",
     "toast": {
       "docSaved": "Sales document saved",
       "quoteConverted": "Quotation converted to Sales Order",
@@ -284,24 +305,59 @@
     "dispatches_one": "{{count}} dispatch note",
     "dispatches_other": "{{count}} dispatch notes"
   },
-  "quote": {
-    "saveOrder": "Save Sales Order",
-    "saveQuotation": "Save Quotation",
-    "documentType": "Document Type",
+  "quotations": {
+    "searchPlaceholder": "Search quotation #, Doc No., or customer...",
+    "loadFailed": "Failed to load quotations",
+    "loading": "Loading quotations...",
+    "workbenchSubtitle": "Edit lines, check last purchase rates, print PDF, or approve directly into a posted Sales Invoice.",
+    "filters": {
+      "all": "All",
+      "inProgress": "In Progress",
+      "invoiced": "Invoiced",
+      "ordered": "Ordered",
+      "rejected": "Rejected"
+    },
+    "columns": {
+      "quotationNo": "Quotation #",
+      "docNo": "Doc No."
+    },
+    "fields": {
+      "docDate": "Quote Date",
+      "validUntil": "Valid Until",
+      "docType": "Document Type",
+      "docNo": "Doc No. / City / Memo",
+      "docNoPlaceholder": "e.g. SHIKARPUR",
+      "notesPlaceholder": "Delivery terms or note..."
+    },
     "types": {
       "SQ": "Sales Quotation",
       "SO": "Sales Order"
     },
-    "documentDate": "Document Date",
-    "validDeliveryDate": "Valid / Delivery Date",
-    "searchCustomer": "Search customer...",
-    "customerWithDiscount": "{{name}} ({{pct}}% discount)",
-    "customerDiscountNote": "Customer discount ({{pct}}%) applies automatically before tax.",
-    "lineItems": "Line Items ({{n}})",
-    "searchProduct": "Search SKU or product...",
-    "estimatedTotal": "Estimated Total",
-    "notesTerms": "Notes / Terms",
-    "notesPlaceholder": "Optional delivery terms or reference"
+    "actions": {
+      "saveAndPrint": "Save & Print",
+      "saveAndClose": "Save & Close",
+      "saveOrder": "Save Sales Order",
+      "approveAndPost": "Approve & Post Invoice",
+      "approveToInvoice": "Approve to Invoice",
+      "reject": "Reject",
+      "reopen": "Reopen",
+      "view": "View",
+      "printInvoice": "Invoice PDF"
+    },
+    "toast": {
+      "saved": "Saved {{docNumber}}",
+      "approvedInvoice": "Approved & posted Invoice {{invoiceNumber}}",
+      "reject": "Rejected {{docNumber}}",
+      "reopen": "Reopened {{docNumber}}",
+      "convert": "Converted {{docNumber}} to Sales Order"
+    },
+    "print": {
+      "title": "Sales Quotation PDF",
+      "subtitle": "Share cleanly as A4 or 80mm PDF on WhatsApp without affecting stock or ledger.",
+      "docLabel": "Quotation",
+      "dateLine": "Date: {{date}} | Party: {{party}}",
+      "totalsLine": "Total Qty: {{qty}} | Total: {{total}}"
+    }
   },
   "statement": {
     "title": "Customer Statement",
