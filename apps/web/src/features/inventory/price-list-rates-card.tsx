@@ -1,7 +1,10 @@
-import { Download, Save } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Save, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import type { PriceListDto, PriceListsOverviewResponse } from './price-lists.api';
 
 export interface PriceListRatesCardProps {
@@ -14,6 +17,8 @@ export interface PriceListRatesCardProps {
   onSave: () => void;
 }
 
+const PAGE_SIZE = 50;
+
 export function PriceListRatesCard({
   active,
   products,
@@ -24,11 +29,36 @@ export function PriceListRatesCard({
   onSave,
 }: PriceListRatesCardProps) {
   const { t } = useTranslation('inventory');
-  const existingByProd = new Map(active.items.map((i) => [i.productId, i]));
+  const [search, setSearch] = useState('');
+  const [customOnly, setCustomOnly] = useState(false);
+  const [page, setPage] = useState(0);
+
+  const existingByProd = useMemo(() => new Map(active.items.map((i) => [i.productId, i])), [active.items]);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    return products.filter((prod) => {
+      if (customOnly && !existingByProd.has(prod.id) && !draftRates[prod.id]?.price) {
+        return false;
+      }
+
+      if (!q) {
+        return true;
+      }
+
+      return prod.name.toLowerCase().includes(q) || prod.code.toLowerCase().includes(q);
+    });
+  }, [products, search, customOnly, existingByProd, draftRates]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [active.id, search, customOnly]);
+
+  const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('priceLists.rates.heading', { name: active.name })}</h3>
           <p className="text-xs text-zinc-500">{t('priceLists.rates.hint')}</p>
@@ -46,6 +76,16 @@ export function PriceListRatesCard({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('priceLists.rates.searchPlaceholder')} hasLeadingIcon />
+        </div>
+        <Button size="xs" variant={customOnly ? 'dark' : 'outline'} onClick={() => setCustomOnly((v) => !v)}>
+          {t('priceLists.rates.customOnly')}
+        </Button>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-start text-xs">
           <thead>
@@ -57,7 +97,7 @@ export function PriceListRatesCard({
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {products.map((prod) => {
+            {paged.map((prod) => {
               const saved = existingByProd.get(prod.id);
               const draft = draftRates[prod.id];
               const savedPrice = saved ? String(saved.customPrice) : '';
@@ -99,6 +139,8 @@ export function PriceListRatesCard({
           </tbody>
         </table>
       </div>
+
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
     </div>
   );
 }

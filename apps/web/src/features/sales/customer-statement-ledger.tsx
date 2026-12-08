@@ -55,9 +55,23 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
               <td className="font-mono-num py-2 ps-2 text-end font-semibold"><bdi dir="ltr">{formatCurrency(data.broughtForward, '')}</bdi></td>
             </tr>
             {data.rows.map((r, idx) => (
-              <tr key={`${r.voucherNo}-${idx}`}>
+              <tr key={`${r.voucherNo}-${idx}`} className="align-top">
                 <td className="py-2 pe-2 text-zinc-600 dark:text-zinc-400">{r.date}</td>
-                <td className="py-2 px-2 font-medium">{r.details}</td>
+                <td className="py-2 px-2">
+                  <p className="font-medium">{r.details}</p>
+                  {r.items && r.items.length > 0 && (
+                    <ul className="mt-1 space-y-0.5 border-s-2 border-emerald-500/30 ps-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {r.items.map((item, iIdx) => (
+                        <li key={`${item.productCode}-${iIdx}`} className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="truncate">{item.productName}</span>
+                          <span className="font-mono-num shrink-0 tabular-nums">
+                            {item.qty} × <bdi dir="ltr">{formatCurrency(item.unitPrice, '')}</bdi> = <bdi dir="ltr">{formatCurrency(item.lineTotal, '')}</bdi>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
                 <td className="font-mono-num py-2 px-2 text-emerald-700 dark:text-emerald-400">{r.voucherNo}</td>
                 <td className="font-mono-num py-2 px-2 text-end">{r.debit > 0 ? <bdi dir="ltr">{formatCurrency(r.debit, '')}</bdi> : ''}</td>
                 <td className="font-mono-num py-2 px-2 text-end">{r.credit > 0 ? <bdi dir="ltr">{formatCurrency(r.credit, '')}</bdi> : ''}</td>

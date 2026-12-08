@@ -12,6 +12,8 @@
     "recordCount_one": "{{count}} record",
     "recordCount_other": "{{count}} records",
     "categoriesButton": "Categories ({{count}})",
+    "categoryFilterAria": "Category se filter karein",
+    "allCategories": "Tamam Categories",
     "searchPlaceholder": "Naam ya code se talash karein...",
     "marked": "{{status}} kar diya gaya",
     "saved": "{{title}} save ho gaya"

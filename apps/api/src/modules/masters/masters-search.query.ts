@@ -14,6 +14,7 @@ export interface MastersSearchInput {
   limit?: number;
   offset?: number;
   inStock?: boolean;
+  categoryId?: string;
   ids?: string[];
 }
 
@@ -105,6 +106,10 @@ export async function searchMastersEntity(
         clauses.push(tokenMatch);
       }
 
+      if (input.categoryId) {
+        clauses.push(eq(products.categoryId, input.categoryId));
+      }
+
       if (input.inStock) {
         clauses.push(sql`EXISTS (
           SELECT 1 FROM inventory_cost_layers icl
@@ -154,6 +159,7 @@ export async function searchMastersEntity(
         type: 'products' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
         items: rows.map((p) => ({
           id: p.id, code: p.code, sku: p.sku, name: p.name, productType: p.productType,
+          categoryId: p.categoryId,
           defaultBusinessUnitId: p.defaultBusinessUnitId,
           salePrice: minorToNumber(p.salePriceMinor),
           purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor),

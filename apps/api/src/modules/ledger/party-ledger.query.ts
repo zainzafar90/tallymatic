@@ -110,6 +110,7 @@ export async function queryPartyStatementFromLedgerTx(
     .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt), asc(journalEntries.voucherNo));
 
   interface GroupedVoucher {
+    journalId: string;
     date: string;
     docType: string;
     details: string;
@@ -134,6 +135,7 @@ export async function queryPartyStatementFromLedgerTx(
     const details = row.reversalOfEntryId ? (row.memo || `Reversal (${row.reference ?? row.voucherNo})`) : baseLabel;
 
     grouped.set(row.journalId, {
+      journalId: row.journalId,
       date: row.entryDate,
       docType: row.voucherType,
       details,
@@ -149,6 +151,7 @@ export async function queryPartyStatementFromLedgerTx(
   let totalDebitMinor = 0n;
   let totalCreditMinor = 0n;
   const rows: Array<{
+    journalId: string;
     date: string;
     docType: string;
     details: string;
@@ -178,6 +181,7 @@ export async function queryPartyStatementFromLedgerTx(
     totalDebitMinor += item.debitMinor;
     totalCreditMinor += item.creditMinor;
     rows.push({
+      journalId: item.journalId,
       date: item.date,
       docType: item.docType,
       details: item.details,

@@ -25,6 +25,8 @@
     "rates": {
       "heading": "{{name}} — پروڈکٹ کے مخصوص ریٹ",
       "hint": "نیچے ریٹ تبدیل کریں اور ریٹ محفوظ کریں دبائیں۔",
+      "searchPlaceholder": "نام یا کوڈ سے پروڈکٹ تلاش کریں...",
+      "customOnly": "صرف مخصوص ریٹ",
       "exportCsv": "CSV ایکسپورٹ کریں",
       "save": "ریٹ محفوظ کریں",
       "standardPlaceholder": "معیاری",

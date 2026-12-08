@@ -1,17 +1,20 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { isoDateSchema, previewSalesInvoiceSchema } from '@tallymatic/shared';
+import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { previewSalesInvoice } from './sales-invoice-preview.service.js';
 import {
   getCustomerStatement,
   listSalesReceiptsRegister,
 } from './sales-receipts-and-statement.query.js';
+import { listSalesCustomersRegister } from './sales-statement-items.helper.js';
 
 const customerIdParam = z.object({ id: z.string().uuid() });
 const stmtQuerySchema = z.object({
   fromDate: isoDateSchema.optional(),
   toDate: isoDateSchema.optional(),
+  detailed: z.enum(['0', '1', 'true', 'false']).optional(),
 }).refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, {
   message: 'fromDate must be on or before toDate',
 });
@@ -39,7 +42,25 @@ export function createSalesActivityRoutes(db: TallymaticDb) {
       tags: ['Sales & Tranches'],
       responses: { 200: { description: 'Dedicated sales receipts register' } },
     }),
-    async (c) => c.json(await listSalesReceiptsRegister(db, c.get('organizationId')))
+    async (c) => {
+      const page = parseListPageQuery(c.req.query());
+
+      return c.json(await listSalesReceiptsRegister(db, c.get('organizationId'), page.isActive ? page : undefined));
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/sales/customers',
+      tags: ['Sales & Tranches'],
+      responses: { 200: { description: 'Paginated sales customers register with open balances' } },
+    }),
+    async (c) => {
+      const page = parseListPageQuery(c.req.query());
+
+      return c.json(await listSalesCustomersRegister(db, c.get('organizationId'), page.isActive ? page : undefined));
+    }
   );
 
   router.openapi(
@@ -52,9 +73,10 @@ export function createSalesActivityRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const { fromDate, toDate } = c.req.valid('query');
+      const { fromDate, toDate, detailed } = c.req.valid('query');
+      const isDetailed = detailed === '1' || detailed === 'true';
 
-      return c.json(await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate }));
+      return c.json(await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate, detailed: isDetailed }));
     }
   );
 

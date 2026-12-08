@@ -27,7 +27,7 @@ const voucherTemplateQuery = z.object({
   download: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 const stmtQuery = z
-  .object({ fromDate: isoDateSchema.optional(), toDate: isoDateSchema.optional(), download: z.enum(['0', '1', 'true', 'false']).optional() })
+  .object({ fromDate: isoDateSchema.optional(), toDate: isoDateSchema.optional(), detailed: z.enum(['0', '1', 'true', 'false']).optional(), download: z.enum(['0', '1', 'true', 'false']).optional() })
   .refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, { message: 'fromDate must be on or before toDate' });
 
 function normalizeInvTemplate(raw: z.infer<typeof invTemplateQuery>['template']): InvoicePdfTemplate {
@@ -39,7 +39,7 @@ function normalizeInvTemplate(raw: z.infer<typeof invTemplateQuery>['template'])
 }
 const normalizeVoucherTemplate = (raw: z.infer<typeof voucherTemplateQuery>['template']): VoucherPdfTemplate =>
   raw === 'mini' || raw === 'mini80mm' ? 'mini80mm' : 'a4';
-const isDownload = (raw: string | undefined): boolean => raw === '1' || raw === 'true';
+const isTruthyFlag = (raw: string | undefined): boolean => raw === '1' || raw === 'true';
 
 function pdfResponse(bytes: Buffer, filenameBase: string, download: boolean) {
   return new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
@@ -65,7 +65,8 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       createRoute({ method: 'get', path: '/api/public/khata/{token}/statement.pdf', tags: ['Public Portal'], request: { params: tokenParam, query: stmtQuery }, responses: { 200: { description: 'Backend vector PDF statement for public Khata customer' } } }),
       async (c) => {
         const { token } = c.req.valid('param');
-        const { fromDate, toDate, download } = c.req.valid('query');
+        const { fromDate, toDate, detailed, download } = c.req.valid('query');
+        const isDet = isTruthyFlag(detailed);
         const [match] = await adminDb
           .select({ organizationId: customers.organizationId, customerId: customers.id, portalEnabled: customers.portalEnabled, status: customers.status })
           .from(customers).where(eq(customers.liveKhataToken, token)).limit(1);
@@ -74,13 +75,13 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
           throw new NotFoundError('Khata statement link not found');
         }
 
-        const stmt = await getCustomerStatement(db, match.organizationId, match.customerId, { fromDate, toDate });
-        const key = hashPdfCacheKey('stmt-c', match.organizationId, { kind: 'customer', day: toDate ? '' : todayIsoDate(), stmt });
+        const stmt = await getCustomerStatement(db, match.organizationId, match.customerId, { fromDate, toDate, detailed: isDet });
+        const key = hashPdfCacheKey('stmt-c', match.organizationId, { kind: 'customer', day: toDate ? '' : todayIsoDate(), detailed: isDet, stmt });
         const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }));
 
         return new Response(new Uint8Array(bytes), {
           status: 200,
-          headers: { ...buildPdfHeaders(`${stmt.customer.accountNumber}-statement`, isDownload(download)), 'Cache-Control': 'no-store' },
+          headers: { ...buildPdfHeaders(`${stmt.customer.accountNumber}-statement`, isTruthyFlag(download)), 'Cache-Control': 'no-store' },
         });
       }
     );
@@ -102,7 +103,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const key = hashPdfCacheKey('si', c.get('organizationId'), { tpl, d });
       const bytes = await getOrRenderCachedPdf(key, () => renderSalesInvoicePdf(d, tpl));
 
-      return pdfResponse(bytes, d.invoice.invoiceNumber, isDownload(download));
+      return pdfResponse(bytes, d.invoice.invoiceNumber, isTruthyFlag(download));
     }
   );
 
@@ -120,7 +121,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const d = await getSalesReceiptDetail(db, c.get('organizationId'), id);
       const key = hashPdfCacheKey('sr', c.get('organizationId'), { tpl, d });
 
-      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSalesReceiptPdf(d, tpl)), d.receipt.voucherNo, isDownload(download));
+      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSalesReceiptPdf(d, tpl)), d.receipt.voucherNo, isTruthyFlag(download));
     }
   );
 
@@ -128,12 +129,13 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
     createRoute({ method: 'get', path: '/api/sales/customers/{id}/statement/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: stmtQuery }, responses: { 200: { description: 'Backend vector PDF for Customer Statement' } } }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const { fromDate, toDate, download } = c.req.valid('query');
-      const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate });
-      const key = hashPdfCacheKey('stmt-c', c.get('organizationId'), { kind: 'customer', day: toDate ? '' : todayIsoDate(), stmt });
+      const { fromDate, toDate, detailed, download } = c.req.valid('query');
+      const isDet = isTruthyFlag(detailed);
+      const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate, detailed: isDet });
+      const key = hashPdfCacheKey('stmt-c', c.get('organizationId'), { kind: 'customer', day: toDate ? '' : todayIsoDate(), detailed: isDet, stmt });
       const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }));
 
-      return pdfResponse(bytes, `${stmt.customer.accountNumber}-statement`, isDownload(download));
+      return pdfResponse(bytes, `${stmt.customer.accountNumber}-statement`, isTruthyFlag(download));
     }
   );
 
@@ -158,7 +160,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const d = await getSupplierBillDetail(db, c.get('organizationId'), id);
       const key = hashPdfCacheKey('vi', c.get('organizationId'), { tpl, d });
 
-      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierBillPdf(d, tpl)), d.bill.billNumber, isDownload(download));
+      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierBillPdf(d, tpl)), d.bill.billNumber, isTruthyFlag(download));
     }
   );
 
@@ -183,7 +185,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const d = await getSupplierPaymentDetail(db, c.get('organizationId'), id);
       const key = hashPdfCacheKey('vp', c.get('organizationId'), { tpl, d });
 
-      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierPaymentPdf(d, tpl)), d.payment.voucherNo, isDownload(download));
+      return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierPaymentPdf(d, tpl)), d.payment.voucherNo, isTruthyFlag(download));
     }
   );
 
@@ -210,7 +212,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const key = hashPdfCacheKey('stmt-s', c.get('organizationId'), { kind: 'supplier', day: toDate ? '' : todayIsoDate(), stmt });
       const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('supplier', { ...stmt, party: stmt.supplier }));
 
-      return pdfResponse(bytes, `${stmt.supplier.accountNumber}-statement`, isDownload(download));
+      return pdfResponse(bytes, `${stmt.supplier.accountNumber}-statement`, isTruthyFlag(download));
     }
   );
 

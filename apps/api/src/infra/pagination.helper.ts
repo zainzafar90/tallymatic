@@ -12,6 +12,8 @@ const pageQuerySchema = z.object({
   docType: z.enum(['SI', 'SC']).optional(),
   statusFilter: z.enum(['all', 'open', 'paid']).optional(),
   stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
+  categoryId: z.string().uuid().optional(),
+  entity: z.enum(['customers', 'suppliers', 'products']).optional(),
   customerId: z.string().uuid().optional(),
   dateFrom: isoDateQuery.optional(),
   dateTo: isoDateQuery.optional(),
@@ -25,6 +27,8 @@ export interface ParsedPageQuery {
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
+  categoryId?: string;
+  entity?: 'customers' | 'suppliers' | 'products';
   customerId?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -62,6 +66,8 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     docType: opt(raw.docType),
     statusFilter: opt(raw.statusFilter),
     stockFilter: opt(raw.stockFilter),
+    categoryId: opt(raw.categoryId),
+    entity: opt(raw.entity),
     customerId: opt(raw.customerId),
     dateFrom: opt(raw.dateFrom),
     dateTo: opt(raw.dateTo),
@@ -73,11 +79,13 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
 
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
-  const { docType, statusFilter, stockFilter, customerId, dateFrom, dateTo } = parsed.data;
+  const { docType, statusFilter, stockFilter, categoryId, entity, customerId, dateFrom, dateTo } = parsed.data;
   const hasFilter =
     Boolean(docType) ||
     Boolean(statusFilter && statusFilter !== 'all') ||
     Boolean(stockFilter && stockFilter !== 'all') ||
+    Boolean(categoryId) ||
+    Boolean(entity) ||
     Boolean(customerId) ||
     Boolean(dateFrom) ||
     Boolean(dateTo);
@@ -91,6 +99,8 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     docType,
     statusFilter,
     stockFilter,
+    categoryId,
+    entity,
     customerId,
     dateFrom,
     dateTo,

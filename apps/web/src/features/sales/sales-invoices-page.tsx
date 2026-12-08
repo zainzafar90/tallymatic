@@ -22,6 +22,7 @@ import { useSalesRegister } from './sales-register.queries';
 
 export interface SalesInvoicesPageProps {
   onNavigate: NavigateFn;
+  returnsMode?: boolean;
   initialAction?: NavActionValue;
   actionSeq?: number;
   onConsumeAction?: () => void;
@@ -31,6 +32,7 @@ const PAGE_SIZE = 50;
 
 export function SalesInvoicesPage({
   onNavigate,
+  returnsMode = false,
   initialAction,
   actionSeq,
   onConsumeAction,
@@ -42,7 +44,7 @@ export function SalesInvoicesPage({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(0);
-  const [typeFilter, setTypeFilter] = useState<'all' | 'SI' | 'SC'>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'SI' | 'SC'>(returnsMode ? 'SC' : 'all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
   const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind } | null>(null);
   const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export function SalesInvoicesPage({
     setCustomerId('');
     setDateFrom('');
     setDateTo('');
-    setTypeFilter('all');
+    setTypeFilter(returnsMode ? 'SC' : 'all');
     setStatusFilter('all');
   }
 
@@ -114,9 +116,9 @@ export function SalesInvoicesPage({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title={t('invoices.title')}
+        title={returnsMode ? t('returnsPage.title') : t('invoices.title')}
         subtitle={t('invoices.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), unpaid: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
-        actions={<SalesInvoicesHeaderActions onNavigate={onNavigate} onOpenBatch={() => setBatchOpen(true)} onOpenQuickReturn={() => setQuickReturnTarget({})} />}
+        actions={<SalesInvoicesHeaderActions returnsMode={returnsMode} onNavigate={onNavigate} onOpenBatch={() => setBatchOpen(true)} onOpenQuickReturn={() => setQuickReturnTarget({})} />}
       />
 
       <SalesInvoicesFilters

@@ -32,12 +32,13 @@ function useMasterInvalidator() {
   };
 }
 
-export function useMastersOverview(params?: MastersOverviewParams) {
+export function useMastersOverview(params?: MastersOverviewParams, enabled = true) {
   return useQuery({
     queryKey: params
-      ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.stockFilter ?? '']
+      ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.stockFilter ?? '', params.categoryId ?? '', params.entity ?? '']
       : queryKeys.masters,
     queryFn: () => fetchMastersOverview(params),
+    enabled,
     placeholderData: (prev) => prev,
   });
 }

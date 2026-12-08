@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
 import type { JournalRegisterDto } from './accounting.api';
@@ -22,14 +23,18 @@ export interface JournalRegisterPanelProps {
 
 const REVERSIBLE_TYPES = new Set(['JN', 'EP', 'ER', 'TRI', 'TRO']);
 
+const PAGE_SIZE = 50;
+
 export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
   const { t } = useTranslation(['accounting', 'common']);
   const { currencyPrefix } = useLocale();
   const { reverseJournal } = useManualJournalMutations();
+  const [page, setPage] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reverseTarget, setReverseTarget] = useState<{ id: string; voucherNo: string } | null>(null);
   const [reversalDate, setReversalDate] = useState(register.today);
   const [reason, setReason] = useState('');
+  const pagedJournals = register.journals.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   async function handleConfirmReverse(e: FormEvent) {
     e.preventDefault();
@@ -73,7 +78,7 @@ export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {register.journals.map((entry) => (
+            {pagedJournals.map((entry) => (
               <tr key={entry.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
                 <td className="px-4 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
                   {entry.voucherNo}
@@ -109,6 +114,8 @@ export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
           </tbody>
         </table>
       </TableContainer>
+
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={register.journals.length} onPageChange={setPage} />
 
       <JournalDetailDrawer journalId={detailId} currencyPrefix={currencyPrefix} onClose={() => setDetailId(null)} />
 

@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import type { StockFilterValue } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { Select } from '../../components/ui/select';
 import type { MasterEntityTab } from './master-create-drawer';
 import { MASTER_TABS, STOCK_FILTER_OPTIONS } from './masters-directory-rows';
+import type { CategoryMasterDto } from './masters.types';
 
 export interface MastersFilterBarProps {
   showTabs: boolean;
@@ -12,9 +14,12 @@ export interface MastersFilterBarProps {
   activeTab: MasterEntityTab;
   isProducts: boolean;
   stockFilter: StockFilterValue;
+  categoryId: string;
+  categories: CategoryMasterDto[];
   search: string;
   onTabChange: (tab: MasterEntityTab) => void;
   onStockFilterChange: (filter: StockFilterValue) => void;
+  onCategoryChange: (categoryId: string) => void;
   onSearchChange: (value: string) => void;
 }
 
@@ -24,12 +29,16 @@ export function MastersFilterBar({
   activeTab,
   isProducts,
   stockFilter,
+  categoryId,
+  categories,
   search,
   onTabChange,
   onStockFilterChange,
+  onCategoryChange,
   onSearchChange,
 }: MastersFilterBarProps) {
   const { t } = useTranslation('masters');
+  const activeCategories = categories.filter((c) => c.status === 'active');
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -53,12 +62,27 @@ export function MastersFilterBar({
       )}
 
       {isProducts && (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           {STOCK_FILTER_OPTIONS.map((sf) => (
             <Button key={sf.id} size="xs" variant={stockFilter === sf.id ? 'dark' : 'outline'} onClick={() => onStockFilterChange(sf.id)}>
               {t(sf.labelKey)}
             </Button>
           ))}
+          {activeCategories.length > 0 && (
+            <Select
+              compact
+              searchable
+              ariaLabel={t('page.categoryFilterAria')}
+              placeholder={t('page.allCategories')}
+              value={categoryId}
+              className="w-48"
+              options={[
+                { value: '', label: t('page.allCategories') },
+                ...activeCategories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+              onChange={onCategoryChange}
+            />
+          )}
         </div>
       )}
 

@@ -7,6 +7,7 @@ export interface SearchProductHit {
   sku: string | null;
   name: string;
   productType: string;
+  categoryId?: string | null;
   defaultBusinessUnitId: string | null;
   salePrice: number;
   purchaseCost: number;
@@ -39,6 +40,7 @@ export interface MastersSearchResponse<T> {
 export interface MastersSearchExtraOpts {
   inStock?: boolean;
   ids?: string[];
+  categoryId?: string;
 }
 
 export function fetchMastersSearch<T>(
@@ -58,6 +60,10 @@ export function fetchMastersSearch<T>(
     qs.set('ids', opts.ids.join(','));
   }
 
+  if (opts?.categoryId) {
+    qs.set('categoryId', opts.categoryId);
+  }
+
   return requestJson<MastersSearchResponse<T>>(`/api/masters/search?${qs.toString()}`);
 }
 
@@ -66,13 +72,14 @@ export function useMastersSearch<T = SearchProductHit>(
   q: string,
   enabled = true,
   limit = 40,
-  opts?: MastersSearchExtraOpts
+  opts?: MastersSearchExtraOpts,
+  offset = 0
 ) {
   const idsKey = opts?.ids?.join(',') ?? '';
 
   return useQuery({
-    queryKey: ['masters-search', type, q.trim(), limit, opts?.inStock ? 1 : 0, idsKey],
-    queryFn: () => fetchMastersSearch<T>(type, q.trim(), limit, 0, opts),
+    queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, idsKey, opts?.categoryId ?? ''],
+    queryFn: () => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts),
     enabled,
     staleTime: 20_000,
     placeholderData: (prev) => prev,

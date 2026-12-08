@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Ban, CheckCircle2, FileText, Plus, RotateCcw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
+import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -23,33 +25,25 @@ export interface SalesReceiptsPageProps {
   onNavigate: NavigateFn;
 }
 
+const PAGE_SIZE = 50;
+
 export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
-  const query = useSalesReceipts();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const query = useSalesReceipts({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch });
   const [pdfReceipt, setPdfReceipt] = useState<{ id: string; voucherNo: string; customerName: string; customerPhone?: string; totalSettled: number } | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [refundTarget, setRefundTarget] = useState<ReceiptRefundTarget | null>(null);
   const [allocateTarget, setAllocateTarget] = useState<AllocateAdvanceTarget | null>(null);
 
-  const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = query.data?.receipts ?? [];
+  useEffect(() => {
+    setPage(0);
+  }, [debouncedSearch]);
 
-    if (!q) {
-      return list;
-    }
-
-    return list.filter(
-      (r) =>
-        r.voucherNo.toLowerCase().includes(q) ||
-        r.customerName.toLowerCase().includes(q) ||
-        r.reference.toLowerCase().includes(q)
-    );
-  }, [query.data, search]);
-
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return <QueryErrorState title={t('receipts.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />;
   }
 
@@ -57,11 +51,14 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
     return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('receipts.loading')}</div>;
   }
 
+  const rows = query.data?.receipts ?? [];
+  const totalReceipts = query.data?.totalReceipts ?? rows.length;
+
   return (
     <div className="space-y-5">
       <SectionHeader
         title={t('receipts.title')}
-        subtitle={t('receipts.subtitle', { count: rows.length, total: rows.length.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
+        subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
         actions={
           <Button size="xs" variant="primary" onClick={() => onNavigate('record-receipt')}>
             <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
@@ -97,8 +94,10 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
               </tr>
             ) : (
               rows.map((r) => {
-                const isVoided = (r as { status?: string }).status === 'voided';
+                const isVoided = r.status === 'voided';
                 const modeKey = paymentModeKey(r.paymentMode);
+                const visibleInvs = r.allocatedInvoices.slice(0, 3);
+                const extraInvCount = Math.max(0, r.allocatedInvoices.length - 3);
 
                 return (
                   <tr key={r.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${isVoided ? 'opacity-55' : ''}`}>
@@ -113,8 +112,9 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                     <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                       {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{modeKey ? t(modeKey) : r.paymentMode.replace('_', ' ')}</Badge>
                     </td>
-                    <td className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                      {r.allocatedInvoices.join(', ') || t('receipts.advanceCredit')}
+                    <td title={r.allocatedInvoices.join(', ')} className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                      {visibleInvs.length > 0 ? visibleInvs.join(', ') : t('receipts.advanceCredit')}
+                      {extraInvCount > 0 && <Badge color="zinc" className="ms-1 text-[10px]">+{extraInvCount}</Badge>}
                       {r.unallocated > 0 && !isVoided && (
                         <Badge color="amber" className="ms-1.5 text-[10px]">
                           {t('receipts.advance')} <span dir="ltr">{formatDisplayCurrency(r.unallocated, currencyPrefix)}</span>
@@ -128,7 +128,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                     <td className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" /></td>
                     <td className="px-4 py-3 text-end">
                       <div className="inline-flex items-center gap-1">
-                        <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: (r as { customerPhone?: string }).customerPhone, totalSettled: r.totalSettled })}>
+                        <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: r.customerPhone, totalSettled: r.totalSettled })}>
                           <FileText className="size-3.5" /> {t('receipts.pdf')}
                         </Button>
                         {!isVoided && r.unallocated > 0 && (
@@ -155,6 +155,8 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
           </tbody>
         </table>
       </div>
+
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={totalReceipts} onPageChange={setPage} />
 
       <VoucherPdfModal
         isOpen={Boolean(pdfReceipt)}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileText, Table2 } from 'lucide-react';
+import { FileText, ListTree, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -16,14 +16,49 @@ export interface CustomerStatementModalProps {
   onClose: () => void;
 }
 
+function monthRange(ym: string): { from: string; to: string } {
+  const [y, m] = ym.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y || 2026, m || 1, 0)).getUTCDate();
+
+  return {
+    from: `${ym}-01`,
+    to: `${ym}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+function isoYearMonth(offsetMonths = 0): string {
+  const now = new Date();
+  const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offsetMonths, 1));
+
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 function CustomerStatementBody({ customerId }: { customerId: string }) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
+  const [monthValue, setMonthValue] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [detailed, setDetailed] = useState(true);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
-  const query = useCustomerStatement(customerId, fromDate || undefined, toDate || undefined);
+  const query = useCustomerStatement(customerId, fromDate || undefined, toDate || undefined, detailed);
   const data = query.data;
+
+  function applyMonth(ym: string) {
+    setMonthValue(ym);
+
+    if (!ym) {
+      setFromDate('');
+      setToDate('');
+
+      return;
+    }
+
+    const r = monthRange(ym);
+
+    setFromDate(r.from);
+    setToDate(r.to);
+  }
 
   const qs = new URLSearchParams();
 
@@ -35,6 +70,10 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
     qs.set('toDate', toDate);
   }
 
+  if (detailed) {
+    qs.set('detailed', '1');
+  }
+
   const pdfUrl = `/api/sales/customers/${encodeURIComponent(customerId)}/statement/pdf${qs.toString() ? `?${qs.toString()}` : ''}`;
   const shareSummary = data
     ? t('statement.shareSummary', { name: data.customer.name, account: data.customer.accountNumber, balance: formatCurrency(data.closingBalance, currencyPrefix) })
@@ -44,18 +83,47 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-wrap items-end gap-2">
-          <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <Input
+            type="month"
+            label={t('statement.monthLabel')}
+            value={monthValue}
+            onChange={(e) => applyMonth(e.target.value)}
+            className="w-40"
+          />
+          <Input
+            type="date"
+            label={t('common:fields.from')}
+            value={fromDate}
+            onChange={(e) => {
+              setMonthValue('');
+              setFromDate(e.target.value);
+            }}
+          />
+          <Input
+            type="date"
+            label={t('common:fields.to')}
+            value={toDate}
+            onChange={(e) => {
+              setMonthValue('');
+              setToDate(e.target.value);
+            }}
+          />
+          <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(0))}>
+            {t('statement.thisMonth')}
+          </Button>
+          <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(-1))}>
+            {t('statement.lastMonth')}
+          </Button>
           {(fromDate || toDate) && (
-            <Button size="xs" variant="outline" onClick={() => {
-              setFromDate('');
-              setToDate('');
-            }}>
-              {t('common:actions.clear')}
+            <Button size="xs" variant="outline" onClick={() => applyMonth('')}>
+              {t('statement.allTime')}
             </Button>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="xs" variant={detailed ? 'primary' : 'outline'} onClick={() => setDetailed((v) => !v)}>
+            <ListTree className="size-3.5" /> {t('statement.detailedItems')}
+          </Button>
           <Button size="xs" variant={viewMode === 'table' ? 'dark' : 'outline'} onClick={() => setViewMode('table')}>
             <Table2 className="size-3.5" /> {t('statement.ledgerTable')}
           </Button>

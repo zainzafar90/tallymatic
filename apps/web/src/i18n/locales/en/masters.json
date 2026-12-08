@@ -12,6 +12,8 @@
     "recordCount_one": "{{count}} record",
     "recordCount_other": "{{count}} records",
     "categoriesButton": "Categories ({{count}})",
+    "categoryFilterAria": "Filter by product category",
+    "allCategories": "All Categories",
     "searchPlaceholder": "Filter by name or code...",
     "marked": "Marked {{status}}",
     "saved": "{{title}} saved"

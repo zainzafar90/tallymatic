@@ -7,8 +7,10 @@ import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
+import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Heading } from '../../components/ui/section-header';
+import { CustomerStatementModal } from '../sales/customer-statement-modal';
 import { InvoiceSliceCard } from './invoice-slice-card';
 import { useKhataMutations, useKhataOverview } from './khata.queries';
 import type { KhataOverviewResponse } from './khata.types';
@@ -46,6 +48,9 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   });
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
+  const [statementCustomerId, setStatementCustomerId] = useState<string | null>(null);
+  const [invMonth, setInvMonth] = useState('');
+  const [invPage, setInvPage] = useState(0);
 
   useEffect(() => {
     setPage(0);
@@ -74,6 +79,16 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     () => (activeCustomer?.invoices ?? []).filter((inv) => inv.balanceDue > 0),
     [activeCustomer]
   );
+  const filteredInvoices = useMemo(() => {
+    const all = activeCustomer?.invoices ?? [];
+
+    return invMonth ? all.filter((inv) => inv.invoiceDate.startsWith(invMonth)) : all;
+  }, [activeCustomer, invMonth]);
+  const pagedInvoices = filteredInvoices.slice(invPage * 15, (invPage + 1) * 15);
+
+  useEffect(() => {
+    setInvPage(0);
+  }, [activeCustomer?.id, invMonth]);
 
   function handleSelectCustomer(customerId: string) {
     setSelectedId(customerId);
@@ -109,14 +124,32 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
               whatsAppUrl={buildWhatsAppReminderUrl(activeCustomer, viewData.org.name, t)}
               onBackMobile={() => setIsMobileDetailOpen(false)}
               onOpenDrawer={(kind) => setDrawer(kind)}
+              onOpenStatement={() => setStatementCustomerId(activeCustomer.id)}
             />
             <div className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                {t('combinedBillsTitle')}
-              </h3>
-              {activeCustomer.invoices.map((invoice) => (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  {t('combinedBillsTitle')} ({filteredInvoices.length})
+                </h3>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="month"
+                    aria-label={t('filterBillsByMonth')}
+                    value={invMonth}
+                    onChange={(e) => setInvMonth(e.target.value)}
+                    className="h-7 w-36 text-xs"
+                  />
+                  {invMonth && (
+                    <Button size="xs" variant="outline" onClick={() => setInvMonth('')}>
+                      {t('clearMonth')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {pagedInvoices.map((invoice) => (
                 <InvoiceSliceCard key={invoice.id} invoice={invoice} businessUnits={viewData.businessUnits} />
               ))}
+              <PaginationBar page={invPage} pageSize={15} total={filteredInvoices.length} onPageChange={setInvPage} />
             </div>
             <ReceiptsClaimsFeed receipts={activeCustomer.receipts} claims={activeCustomer.claims} />
 
@@ -148,6 +181,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
           onClose={() => setDrawer('none')}
         />
       )}
+      <CustomerStatementModal customerId={statementCustomerId} onClose={() => setStatementCustomerId(null)} />
     </div>
   );
 }

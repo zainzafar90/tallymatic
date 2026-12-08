@@ -33,6 +33,7 @@ const mastersSearchQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   inStock: z.enum(['0', '1', 'true', 'false']).optional(),
+  categoryId: z.string().uuid().optional(),
   ids: z
     .string()
     .max(2200)
@@ -77,6 +78,7 @@ export function createEntityCrudRoutes(db: TallymaticDb) {
             limit: q.limit,
             offset: q.offset,
             inStock: q.inStock === '1' || q.inStock === 'true',
+            categoryId: q.categoryId,
             ids: ids && ids.length > 0 ? ids : undefined,
           },
           {

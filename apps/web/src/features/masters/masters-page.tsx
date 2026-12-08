@@ -47,6 +47,7 @@ export function MastersPage({
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
+  const [categoryId, setCategoryId] = useState('');
   const [showCategories, setShowCategories] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<EditableMasterRecord | undefined>(undefined);
@@ -61,6 +62,8 @@ export function MastersPage({
     offset: page * PAGE_SIZE,
     q: debouncedSearch,
     stockFilter: activeTab === 'products' ? stockFilter : undefined,
+    categoryId: activeTab === 'products' && categoryId ? categoryId : undefined,
+    entity: activeTab !== 'units' ? activeTab : undefined,
   });
   const toggleStatus = useToggleMasterStatusMutation();
 
@@ -71,7 +74,7 @@ export function MastersPage({
 
   useEffect(() => {
     setPage(0);
-  }, [activeTab, debouncedSearch, stockFilter]);
+  }, [activeTab, debouncedSearch, stockFilter, categoryId]);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -160,9 +163,12 @@ export function MastersPage({
         activeTab={activeTab}
         isProducts={isProducts}
         stockFilter={stockFilter}
+        categoryId={categoryId}
+        categories={data.categories ?? []}
         search={search}
         onTabChange={setTabParam}
         onStockFilterChange={setStockFilter}
+        onCategoryChange={setCategoryId}
         onSearchChange={setSearch}
       />
 

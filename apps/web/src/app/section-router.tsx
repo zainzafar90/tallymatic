@@ -116,7 +116,10 @@ export function SectionRouter({
         />
       )}
       {activeSection === 'sales-invoices' && (
-        <SalesInvoicesPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <SalesInvoicesPage key="invoices" onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+      )}
+      {activeSection === 'sales-returns' && (
+        <SalesInvoicesPage key="returns" returnsMode onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'sales-receipts' && <SalesReceiptsPage onNavigate={onNavigate} />}
       {activeSection === 'sales-customers' && (

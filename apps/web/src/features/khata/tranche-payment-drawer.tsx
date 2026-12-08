@@ -40,6 +40,7 @@ export function TranchePaymentDrawer({
 
   const isMultiInvoice = invoiceId === '';
   const targetInvoice = openInvoices.find((inv) => inv.id === invoiceId);
+  const totalOpenAmount = Math.round(openInvoices.reduce((acc, inv) => acc + inv.balanceDue, 0) * 100) / 100;
 
   const previewRows = useMemo(() => {
     const trimmed = amountInput.trim();
@@ -65,8 +66,14 @@ export function TranchePaymentDrawer({
     setInvoiceId(nextId);
     setIdempotencyKey(crypto.randomUUID());
 
-    if (nextId === '' && mode === 'manual') {
-      setMode('pro_rata');
+    if (nextId === '') {
+      if (mode === 'manual') {
+        setMode('pro_rata');
+      }
+
+      setAmountInput(totalOpenAmount > 0 ? totalOpenAmount.toFixed(2) : '');
+
+      return;
     }
 
     const matched = openInvoices.find((inv) => inv.id === nextId);
@@ -120,7 +127,11 @@ export function TranchePaymentDrawer({
       label: inv.invoiceNumber,
       description: formatDisplayCurrency(inv.balanceDue, currencyPrefix),
     })),
-    { value: '', label: t('tranche.allOpenBills'), description: t('tranche.fifo') },
+    {
+      value: '',
+      label: t('tranche.allOpenBills'),
+      description: `${formatDisplayCurrency(totalOpenAmount, currencyPrefix)} · ${t('tranche.fifo')}`,
+    },
   ];
 
   const modeOptions = isMultiInvoice

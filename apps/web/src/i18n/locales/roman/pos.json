@@ -13,6 +13,8 @@
     "goOnline": "Online Ho Jayein",
     "syncQueue": "Queue Sync Karein ({{count}})",
     "searchPlaceholder": "Barcode scan karein ya stock ke items talaash karein...",
+    "categoryAria": "Category se filter karein",
+    "allCategories": "Tamam Categories",
     "inStock": "{{stock}} stock mein",
     "toast": {
       "emptyCart": "Cart mein kam az kam ek item shamil karein",

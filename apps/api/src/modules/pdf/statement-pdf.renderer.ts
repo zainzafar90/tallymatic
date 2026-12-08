@@ -10,6 +10,7 @@ export interface PartyStatementPdfInput {
   org: OrgLetterhead;
   fromDate: string | null;
   toDate: string | null;
+  detailed?: boolean;
   party: { name: string; accountNumber: string; phone: string; termDays: number };
   broughtForward: number;
   totalDebit: number;
@@ -24,6 +25,7 @@ export interface PartyStatementPdfInput {
     debit: number;
     credit: number;
     balance: number;
+    items?: Array<{ productCode: string; productName: string; qty: number; unitPrice: number; lineTotal: number }>;
   }>;
 }
 
@@ -58,23 +60,39 @@ export async function renderPartyStatementPdf(
 
     const tableRows: string[][] = [
       ['-', '-', 'Brought Forward Balance', '-', '-', formatMoney(stmt.broughtForward, '')],
-      ...stmt.rows.map((r) => [
+    ];
+
+    for (const r of stmt.rows) {
+      tableRows.push([
         r.date,
         r.voucherNo,
         r.details,
         r.debit > 0 ? formatMoney(r.debit, '') : '-',
         r.credit > 0 ? formatMoney(r.credit, '') : '-',
         formatMoney(r.balance, ''),
-      ]),
-    ];
+      ]);
+
+      if (stmt.detailed && r.items && r.items.length > 0) {
+        for (const it of r.items) {
+          tableRows.push([
+            '',
+            '',
+            `  - ${it.qty}x ${it.productName} @ ${formatMoney(it.unitPrice, '')} = ${formatMoney(it.lineTotal, '')}`,
+            '',
+            '',
+            '',
+          ]);
+        }
+      }
+    }
 
     y = drawVectorTable(
       doc,
       y,
       [
-        { label: 'Date', width: 68 },
-        { label: 'Voucher #', width: 105 },
-        { label: 'Details', width: 145 },
+        { label: 'Date', width: 58 },
+        { label: 'Voucher #', width: 75 },
+        { label: 'Details', width: 185 },
         { label: 'Debit', width: 65, align: 'right' },
         { label: 'Credit', width: 65, align: 'right' },
         { label: 'Balance', width: A4_CONTENT_W - 448, align: 'right' },

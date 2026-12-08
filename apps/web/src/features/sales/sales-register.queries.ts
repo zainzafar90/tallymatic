@@ -6,7 +6,12 @@ import {
   postTranchePayment,
   type RecordTranchePayload,
 } from '../khata/khata.api';
-import { fetchCustomerStatement, fetchSalesReceipts } from './sales-activity.api';
+import {
+  fetchCustomerStatement,
+  fetchSalesCustomers,
+  fetchSalesReceipts,
+  type SalesReceiptsQueryParams,
+} from './sales-activity.api';
 import {
   createBatchSalesInvoices,
   createFullSalesInvoice,
@@ -16,17 +21,26 @@ import {
   type SalesRegisterParams,
 } from './sales-register.api';
 
-export function useSalesReceipts() {
+export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
   return useQuery({
-    queryKey: ['sales-receipts'] as const,
-    queryFn: fetchSalesReceipts,
+    queryKey: params ? ['sales-receipts', params.limit ?? 0, params.offset ?? 0, params.q ?? ''] : (['sales-receipts'] as const),
+    queryFn: () => fetchSalesReceipts(params),
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useCustomerStatement(customerId: string | null, fromDate?: string, toDate?: string) {
+export function useSalesCustomers(params?: SalesReceiptsQueryParams) {
   return useQuery({
-    queryKey: ['customer-statement', customerId ?? '', fromDate ?? '', toDate ?? ''] as const,
-    queryFn: () => fetchCustomerStatement(customerId ?? '', fromDate, toDate),
+    queryKey: ['sales-customers', params?.limit ?? 0, params?.offset ?? 0, params?.q ?? ''] as const,
+    queryFn: () => fetchSalesCustomers(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCustomerStatement(customerId: string | null, fromDate?: string, toDate?: string, detailed = false) {
+  return useQuery({
+    queryKey: ['customer-statement', customerId ?? '', fromDate ?? '', toDate ?? '', detailed ? 1 : 0] as const,
+    queryFn: () => fetchCustomerStatement(customerId ?? '', fromDate, toDate, detailed),
     enabled: Boolean(customerId),
     placeholderData: keepPreviousData,
   });

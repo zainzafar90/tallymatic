@@ -365,6 +365,11 @@
     "shareSummary": "Customer Statement — {{name}} ({{account}})\nAakhri Balance: {{balance}}",
     "ledgerTable": "Ledger Table",
     "vectorPdf": "Vector PDF",
+    "monthLabel": "Mahina",
+    "thisMonth": "Yeh Mahina",
+    "lastMonth": "Pichla Mahina",
+    "allTime": "Tamam Muddat",
+    "detailedItems": "Tafseel (Items)",
     "loadFailed": "Statement load nahi ho saka: {{message}}",
     "loading": "Customer ki activity load ho rahi hai...",
     "account": "A/C #{{account}}",
@@ -473,5 +478,8 @@
     "term_other": "Muddat: {{count}} din",
     "statement": "Statement",
     "receipt": "Receipt"
+  },
+  "returnsPage": {
+    "title": "Wapsi aur Claims"
   }
 }

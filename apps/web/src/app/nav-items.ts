@@ -23,6 +23,7 @@ export type AppSection =
   | 'sales-quotation-workbench'
   | 'sales-orders'
   | 'sales-invoices'
+  | 'sales-returns'
   | 'sales-receipts'
   | 'sales-customers'
   | 'new-invoice'
@@ -89,6 +90,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
       { id: 'sales-quotations', labelKey: 'items.sales-quotations' },
       { id: 'sales-orders', labelKey: 'items.sales-orders' },
       { id: 'sales-invoices', labelKey: 'items.sales-invoices' },
+      { id: 'sales-returns', labelKey: 'items.sales-returns' },
       { id: 'sales-receipts', labelKey: 'items.sales-receipts' },
       { id: 'sales-customers', labelKey: 'items.sales-customers' },
       { id: 'khata', labelKey: 'items.khata', moduleKey: 'divisions' },

@@ -365,6 +365,11 @@
     "shareSummary": "Customer Statement — {{name}} ({{account}})\nClosing Balance: {{balance}}",
     "ledgerTable": "Ledger Table",
     "vectorPdf": "Vector PDF",
+    "monthLabel": "Month",
+    "thisMonth": "This Month",
+    "lastMonth": "Last Month",
+    "allTime": "All Time",
+    "detailedItems": "Detailed (Items)",
     "loadFailed": "Failed to load statement: {{message}}",
     "loading": "Loading customer activity...",
     "account": "A/C #{{account}}",
@@ -473,5 +478,8 @@
     "term_other": "Term: {{count}} days",
     "statement": "Statement",
     "receipt": "Receipt"
+  },
+  "returnsPage": {
+    "title": "Returns & Claims"
   }
 }

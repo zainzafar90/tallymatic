@@ -18,6 +18,8 @@ export interface MastersOverviewParams {
   offset?: number;
   q?: string;
   stockFilter?: string;
+  categoryId?: string;
+  entity?: 'customers' | 'suppliers' | 'products';
 }
 
 export function fetchMastersOverview(params?: MastersOverviewParams): Promise<MastersOverviewDto> {
@@ -37,6 +39,14 @@ export function fetchMastersOverview(params?: MastersOverviewParams): Promise<Ma
 
   if (params?.stockFilter && params.stockFilter !== 'all') {
     qs.set('stockFilter', params.stockFilter);
+  }
+
+  if (params?.categoryId) {
+    qs.set('categoryId', params.categoryId);
+  }
+
+  if (params?.entity) {
+    qs.set('entity', params.entity);
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

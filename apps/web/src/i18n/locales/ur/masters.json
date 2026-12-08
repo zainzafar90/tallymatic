@@ -12,6 +12,8 @@
     "recordCount_one": "{{count}} ریکارڈ",
     "recordCount_other": "{{count}} ریکارڈز",
     "categoriesButton": "کیٹیگریز ({{count}})",
+    "categoryFilterAria": "کیٹیگری سے فلٹر کریں",
+    "allCategories": "تمام کیٹیگریز",
     "searchPlaceholder": "نام یا کوڈ سے تلاش کریں...",
     "marked": "{{status}} کر دیا گیا",
     "saved": "{{title}} محفوظ ہو گیا"

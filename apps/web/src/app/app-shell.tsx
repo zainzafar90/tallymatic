@@ -16,6 +16,7 @@ import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
 import { prefetchCoreSections } from './section-loaders';
+import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
@@ -188,14 +189,16 @@ export function AppShell() {
           </div>
         )}
 
-        <SectionRouter
-          activeSection={activeSection}
-          navParams={navParams}
-          navSeq={navSeq}
-          khataData={khataQuery.data}
-          onNavigate={handleNavigate}
-          onConsumeAction={clearAction}
-        />
+        <SectionErrorBoundary resetKey={`${activeSection}-${navSeq}`}>
+          <SectionRouter
+            activeSection={activeSection}
+            navParams={navParams}
+            navSeq={navSeq}
+            khataData={khataQuery.data}
+            onNavigate={handleNavigate}
+            onConsumeAction={clearAction}
+          />
+        </SectionErrorBoundary>
       </SidebarLayout>
 
       <CommandPalette

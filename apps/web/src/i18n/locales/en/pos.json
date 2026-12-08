@@ -13,6 +13,8 @@
     "goOnline": "Go Online",
     "syncQueue": "Sync Queue ({{count}})",
     "searchPlaceholder": "Scan barcode or search stocked items...",
+    "categoryAria": "Filter by product category",
+    "allCategories": "All Categories",
     "inStock": "{{stock}} in stock",
     "toast": {
       "emptyCart": "Add at least one item to cart",

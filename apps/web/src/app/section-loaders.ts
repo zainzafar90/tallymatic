@@ -1,6 +1,45 @@
 import { lazy } from 'react';
 import type { AppSection } from './nav-items';
 
+const RELOAD_GUARD_KEY = 'tez_chunk_reload_at';
+
+function isChunkLoadError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('ChunkLoadError')
+  );
+}
+
+type LazyComponent = Parameters<typeof lazy>[0] extends () => Promise<{ default: infer C }> ? C : never;
+
+function lazyWithRetry<T extends LazyComponent>(loader: () => Promise<{ default: T }>) {
+  return lazy<T>(async () => {
+    try {
+      return await loader();
+    } catch (firstErr) {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 150));
+
+      try {
+        return await loader();
+      } catch (secondErr) {
+        if (typeof window !== 'undefined' && isChunkLoadError(secondErr ?? firstErr)) {
+          const lastReload = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) ?? '0');
+
+          if (Date.now() - lastReload > 15_000) {
+            window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
+            window.location.reload();
+          }
+        }
+
+        throw secondErr;
+      }
+    }
+  });
+}
+
 const loadDashboard = () => import('../features/dashboard/dashboard-page');
 const loadKhata = () => import('../features/khata/khata-page');
 const loadSalesInvoices = () => import('../features/sales/sales-invoices-page');
@@ -33,36 +72,36 @@ const loadPlatform = () => import('../features/platform/platform-page');
 const loadSettingsHub = () => import('../features/settings/settings-hub-page');
 
 export const LazyPages = {
-  DashboardPage: lazy(() => loadDashboard().then((m) => ({ default: m.DashboardPage }))),
-  KhataPage: lazy(() => loadKhata().then((m) => ({ default: m.KhataPage }))),
-  SalesInvoicesPage: lazy(() => loadSalesInvoices().then((m) => ({ default: m.SalesInvoicesPage }))),
-  SalesReceiptsPage: lazy(() => loadSalesReceipts().then((m) => ({ default: m.SalesReceiptsPage }))),
-  SalesCustomersPage: lazy(() => loadSalesCustomers().then((m) => ({ default: m.SalesCustomersPage }))),
-  NewSalesInvoicePage: lazy(() => loadNewSalesInvoice().then((m) => ({ default: m.NewSalesInvoicePage }))),
-  RecordReceiptPage: lazy(() => loadRecordReceipt().then((m) => ({ default: m.RecordReceiptPage }))),
-  SalesPipelinePage: lazy(() => loadSalesPipeline().then((m) => ({ default: m.SalesPipelinePage }))),
-  QuotationsPage: lazy(() => loadQuotations().then((m) => ({ default: m.QuotationsPage }))),
-  QuotationWorkbenchPage: lazy(() => loadQuotationWorkbench().then((m) => ({ default: m.QuotationWorkbenchPage }))),
-  PosPage: lazy(() => loadPos().then((m) => ({ default: m.PosPage }))),
-  PurchasesPage: lazy(() => loadPurchases().then((m) => ({ default: m.PurchasesPage }))),
-  PurchaseSuppliersPage: lazy(() => loadPurchaseSuppliers().then((m) => ({ default: m.PurchaseSuppliersPage }))),
-  NewSupplierBillPage: lazy(() => loadNewSupplierBill().then((m) => ({ default: m.NewSupplierBillPage }))),
-  BankingPage: lazy(() => loadBanking().then((m) => ({ default: m.BankingPage }))),
-  MastersPage: lazy(() => loadMasters().then((m) => ({ default: m.MastersPage }))),
-  PriceListsPage: lazy(() => loadPriceLists().then((m) => ({ default: m.PriceListsPage }))),
-  AccountingPage: lazy(() => loadAccounting().then((m) => ({ default: m.AccountingPage }))),
-  ShelfWarrantyPage: lazy(() => loadShelfWarranty().then((m) => ({ default: m.ShelfWarrantyPage }))),
-  WarehousesPage: lazy(() => loadWarehouses().then((m) => ({ default: m.WarehousesPage }))),
-  ManufacturingPage: lazy(() => loadManufacturing().then((m) => ({ default: m.ManufacturingPage }))),
-  FixedAssetsPage: lazy(() => loadFixedAssets().then((m) => ({ default: m.FixedAssetsPage }))),
-  ProjectsBudgetsPage: lazy(() => loadProjectsBudgets().then((m) => ({ default: m.ProjectsBudgetsPage }))),
-  WorkforceRecurringPage: lazy(() => loadWorkforceRecurring().then((m) => ({ default: m.WorkforceRecurringPage }))),
-  TaxPage: lazy(() => loadTax().then((m) => ({ default: m.TaxPage }))),
-  FxPage: lazy(() => loadFx().then((m) => ({ default: m.FxPage }))),
-  GovernancePage: lazy(() => loadGovernance().then((m) => ({ default: m.GovernancePage }))),
-  ReportsPage: lazy(() => loadReports().then((m) => ({ default: m.ReportsPage }))),
-  PlatformPage: lazy(() => loadPlatform().then((m) => ({ default: m.PlatformPage }))),
-  SettingsHubPage: lazy(() => loadSettingsHub().then((m) => ({ default: m.SettingsHubPage }))),
+  DashboardPage: lazyWithRetry(() => loadDashboard().then((m) => ({ default: m.DashboardPage }))),
+  KhataPage: lazyWithRetry(() => loadKhata().then((m) => ({ default: m.KhataPage }))),
+  SalesInvoicesPage: lazyWithRetry(() => loadSalesInvoices().then((m) => ({ default: m.SalesInvoicesPage }))),
+  SalesReceiptsPage: lazyWithRetry(() => loadSalesReceipts().then((m) => ({ default: m.SalesReceiptsPage }))),
+  SalesCustomersPage: lazyWithRetry(() => loadSalesCustomers().then((m) => ({ default: m.SalesCustomersPage }))),
+  NewSalesInvoicePage: lazyWithRetry(() => loadNewSalesInvoice().then((m) => ({ default: m.NewSalesInvoicePage }))),
+  RecordReceiptPage: lazyWithRetry(() => loadRecordReceipt().then((m) => ({ default: m.RecordReceiptPage }))),
+  SalesPipelinePage: lazyWithRetry(() => loadSalesPipeline().then((m) => ({ default: m.SalesPipelinePage }))),
+  QuotationsPage: lazyWithRetry(() => loadQuotations().then((m) => ({ default: m.QuotationsPage }))),
+  QuotationWorkbenchPage: lazyWithRetry(() => loadQuotationWorkbench().then((m) => ({ default: m.QuotationWorkbenchPage }))),
+  PosPage: lazyWithRetry(() => loadPos().then((m) => ({ default: m.PosPage }))),
+  PurchasesPage: lazyWithRetry(() => loadPurchases().then((m) => ({ default: m.PurchasesPage }))),
+  PurchaseSuppliersPage: lazyWithRetry(() => loadPurchaseSuppliers().then((m) => ({ default: m.PurchaseSuppliersPage }))),
+  NewSupplierBillPage: lazyWithRetry(() => loadNewSupplierBill().then((m) => ({ default: m.NewSupplierBillPage }))),
+  BankingPage: lazyWithRetry(() => loadBanking().then((m) => ({ default: m.BankingPage }))),
+  MastersPage: lazyWithRetry(() => loadMasters().then((m) => ({ default: m.MastersPage }))),
+  PriceListsPage: lazyWithRetry(() => loadPriceLists().then((m) => ({ default: m.PriceListsPage }))),
+  AccountingPage: lazyWithRetry(() => loadAccounting().then((m) => ({ default: m.AccountingPage }))),
+  ShelfWarrantyPage: lazyWithRetry(() => loadShelfWarranty().then((m) => ({ default: m.ShelfWarrantyPage }))),
+  WarehousesPage: lazyWithRetry(() => loadWarehouses().then((m) => ({ default: m.WarehousesPage }))),
+  ManufacturingPage: lazyWithRetry(() => loadManufacturing().then((m) => ({ default: m.ManufacturingPage }))),
+  FixedAssetsPage: lazyWithRetry(() => loadFixedAssets().then((m) => ({ default: m.FixedAssetsPage }))),
+  ProjectsBudgetsPage: lazyWithRetry(() => loadProjectsBudgets().then((m) => ({ default: m.ProjectsBudgetsPage }))),
+  WorkforceRecurringPage: lazyWithRetry(() => loadWorkforceRecurring().then((m) => ({ default: m.WorkforceRecurringPage }))),
+  TaxPage: lazyWithRetry(() => loadTax().then((m) => ({ default: m.TaxPage }))),
+  FxPage: lazyWithRetry(() => loadFx().then((m) => ({ default: m.FxPage }))),
+  GovernancePage: lazyWithRetry(() => loadGovernance().then((m) => ({ default: m.GovernancePage }))),
+  ReportsPage: lazyWithRetry(() => loadReports().then((m) => ({ default: m.ReportsPage }))),
+  PlatformPage: lazyWithRetry(() => loadPlatform().then((m) => ({ default: m.PlatformPage }))),
+  SettingsHubPage: lazyWithRetry(() => loadSettingsHub().then((m) => ({ default: m.SettingsHubPage }))),
 };
 
 const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
@@ -72,6 +111,7 @@ const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   'sales-quotation-workbench': loadQuotationWorkbench,
   'sales-orders': loadSalesPipeline,
   'sales-invoices': loadSalesInvoices,
+  'sales-returns': loadSalesInvoices,
   'sales-receipts': loadSalesReceipts,
   'sales-customers': loadSalesCustomers,
   'new-invoice': loadNewSalesInvoice,

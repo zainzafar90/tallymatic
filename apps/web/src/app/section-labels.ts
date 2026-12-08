@@ -17,6 +17,7 @@ export const SECTION_LABELS: Record<AppSection, SectionLabel> = {
   'sales-quotation-workbench': { groupKey: 'groups.sales', titleKey: 'sections.sales-quotation-workbench' },
   'sales-orders': { groupKey: 'groups.sales', titleKey: 'sections.sales-orders' },
   'sales-invoices': { groupKey: 'groups.sales', titleKey: 'sections.sales-invoices' },
+  'sales-returns': { groupKey: 'groups.sales', titleKey: 'sections.sales-returns' },
   'sales-receipts': { groupKey: 'groups.sales', titleKey: 'sections.sales-receipts' },
   'sales-customers': { groupKey: 'groups.sales', titleKey: 'sections.sales-customers' },
   'new-invoice': { groupKey: 'groups.sales', titleKey: 'sections.new-invoice' },

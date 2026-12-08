@@ -25,6 +25,8 @@
     "rates": {
       "heading": "{{name}} — Custom Product Rates",
       "hint": "Edit rates below and click Save Rates.",
+      "searchPlaceholder": "Filter products by name or code...",
+      "customOnly": "Custom rates only",
       "exportCsv": "Export CSV",
       "save": "Save Rates",
       "standardPlaceholder": "Standard",

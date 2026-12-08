@@ -13,6 +13,8 @@
     "goOnline": "آن لائن ہوں",
     "syncQueue": "قطار سنک کریں ({{count}})",
     "searchPlaceholder": "بار کوڈ اسکین کریں یا اسٹاک کی اشیا تلاش کریں...",
+    "categoryAria": "کیٹیگری سے فلٹر کریں",
+    "allCategories": "تمام کیٹیگریز",
     "inStock": "{{stock}} اسٹاک میں",
     "toast": {
       "emptyCart": "کارٹ میں کم از کم ایک آئٹم شامل کریں",

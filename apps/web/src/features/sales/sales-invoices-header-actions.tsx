@@ -5,6 +5,7 @@ import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 
 export interface SalesInvoicesHeaderActionsProps {
+  returnsMode?: boolean;
   onNavigate: NavigateFn;
   onOpenBatch: () => void;
   onOpenQuickReturn: () => void;
@@ -12,12 +13,12 @@ export interface SalesInvoicesHeaderActionsProps {
 
 const MENU_ITEM_CLASS = 'block w-full cursor-pointer rounded-lg px-3 py-2 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10';
 
-export function SalesInvoicesHeaderActions({ onNavigate, onOpenBatch, onOpenQuickReturn }: SalesInvoicesHeaderActionsProps) {
+export function SalesInvoicesHeaderActions({ returnsMode, onNavigate, onOpenBatch, onOpenQuickReturn }: SalesInvoicesHeaderActionsProps) {
   const { t } = useTranslation('sales');
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button size="xs" variant="outline" onClick={onOpenQuickReturn}>
+      <Button size="xs" variant={returnsMode ? 'primary' : 'outline'} onClick={onOpenQuickReturn}>
         <RotateCcw className="size-3.5" /> {t('invoices.returnClaim')}
       </Button>
       <Button size="xs" variant="outline" onClick={onOpenBatch}>

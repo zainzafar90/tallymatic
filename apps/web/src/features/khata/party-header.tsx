@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeft, ExternalLink, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeft, ExternalLink, FileText, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -13,6 +13,7 @@ export interface PartyHeaderProps {
   whatsAppUrl: string;
   onBackMobile: () => void;
   onOpenDrawer: (kind: Exclude<KhataDrawerKind, 'none'>) => void;
+  onOpenStatement: () => void;
 }
 
 export function PartyHeader({
@@ -20,6 +21,7 @@ export function PartyHeader({
   whatsAppUrl,
   onBackMobile,
   onOpenDrawer,
+  onOpenStatement,
 }: PartyHeaderProps) {
   const { t } = useTranslation('ledger');
   const { currencyPrefix } = useLocale();
@@ -70,6 +72,10 @@ export function PartyHeader({
         <Button size="sm" variant="dark" onClick={() => onOpenDrawer('sale')} className="hidden lg:inline-flex">
           <Plus className="size-3.5" />
           {t('newBill')}
+        </Button>
+        <Button size="sm" variant="outline" onClick={onOpenStatement}>
+          <FileText className="size-3.5" />
+          {t('monthlyLedger')}
         </Button>
 
         <div className="ms-auto">

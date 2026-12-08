@@ -365,6 +365,11 @@
     "shareSummary": "کسٹمر اسٹیٹمنٹ — {{name}} ({{account}})\nاختتامی بیلنس: {{balance}}",
     "ledgerTable": "لیجر ٹیبل",
     "vectorPdf": "ویکٹر PDF",
+    "monthLabel": "مہینہ",
+    "thisMonth": "اس ماہ",
+    "lastMonth": "پچھلا ماہ",
+    "allTime": "مکمل مدت",
+    "detailedItems": "تفصیلی (اشیا)",
     "loadFailed": "اسٹیٹمنٹ لوڈ نہیں ہو سکی: {{message}}",
     "loading": "کسٹمر کی سرگرمی لوڈ ہو رہی ہے...",
     "account": "اکاؤنٹ نمبر {{account}}",
@@ -473,5 +478,8 @@
     "term_other": "مدت: {{count}} دن",
     "statement": "اسٹیٹمنٹ",
     "receipt": "رسید"
+  },
+  "returnsPage": {
+    "title": "واپسی اور کلیمز"
   }
 }

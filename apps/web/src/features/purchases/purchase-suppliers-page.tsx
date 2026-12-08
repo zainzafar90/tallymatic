@@ -7,6 +7,7 @@ import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { MasterCreateDrawer } from '../masters/master-create-drawer';
@@ -23,6 +24,8 @@ export interface PurchaseSuppliersPageProps {
   onConsumeAction?: () => void;
 }
 
+const PAGE_SIZE = 50;
+
 export function PurchaseSuppliersPage({
   onNavigate,
   initialAction,
@@ -31,9 +34,10 @@ export function PurchaseSuppliersPage({
 }: PurchaseSuppliersPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'common']);
-  const purchQuery = usePurchasesOverview();
-  const mastersQuery = useMastersOverview();
+  const purchQuery = usePurchasesOverview({ limit: 1, slim: true });
+  const mastersQuery = useMastersOverview({ entity: 'suppliers', limit: 500 });
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [statementId, setStatementId] = useState<string | null>(null);
   const [paySupplierId, setPaySupplierId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -62,11 +66,16 @@ export function PurchaseSuppliersPage({
 
     return list.filter(
       (s) =>
-        s.businessName.toLowerCase().includes(q) ||
-        s.accountNumber.toLowerCase().includes(q) ||
+        (s.businessName ?? '').toLowerCase().includes(q) ||
+        (s.accountNumber ?? '').toLowerCase().includes(q) ||
         (s.phone ?? '').toLowerCase().includes(q)
     );
   }, [purchQuery.data, search]);
+  const pagedSuppliers = suppliers.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(0);
+  }, [search]);
 
   if (purchQuery.isError && !purchQuery.data) {
     return (
@@ -125,7 +134,7 @@ export function PurchaseSuppliersPage({
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {suppliers.map((s) => {
+            {pagedSuppliers.map((s) => {
               const masterRec = masterById.get(s.id);
 
               return (
@@ -175,6 +184,8 @@ export function PurchaseSuppliersPage({
           </tbody>
         </table>
       </div>
+
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={suppliers.length} onPageChange={setPage} />
 
       <SupplierStatementModal supplierId={statementId} onClose={() => setStatementId(null)} />
       {paySupplierId && purchQuery.data && (

@@ -25,6 +25,8 @@
     "rates": {
       "heading": "{{name}} — Custom Product Rates",
       "hint": "Neeche rates edit karein aur Rates Save Karein dabayein.",
+      "searchPlaceholder": "Naam ya code se product talash karein...",
+      "customOnly": "Sirf custom rates",
       "exportCsv": "CSV Export Karein",
       "save": "Rates Save Karein",
       "standardPlaceholder": "Standard",

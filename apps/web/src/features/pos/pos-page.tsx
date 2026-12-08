@@ -1,22 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import { invalidateLedgerQueries } from '../../app/query-keys';
-import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
-import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import type { SearchProductHit } from '../masters/masters-search.api';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
-import { PosCatalogGrid } from './pos-catalog-grid';
+import { PosCatalogPanel } from './pos-catalog-panel';
 import { loadOfflinePosQueue, saveOfflinePosQueue, type QueuedPosOrder } from './pos-offline-queue';
 import { PosReceiptPreview } from './pos-receipt-preview';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -30,7 +28,6 @@ export function PosPage({ data }: PosPageProps) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const banksQuery = useActiveBankAccounts();
-  const [search, setSearch] = useState('');
   const [cart, setCart] = useState<PosCartLine[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [bankAccountCode, setBankAccountCode] = useState('');
@@ -48,9 +45,7 @@ export function PosPage({ data }: PosPageProps) {
 
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = bankAccountCode || bankAccounts[0]?.code || '';
-  const debouncedSearch = useDebouncedValue(search, 150);
-  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedSearch, true, 40, { inStock: true });
-  const catalog = catalogQuery.data?.items ?? [];
+  const cartQtyById = useMemo(() => new Map(cart.map((item) => [item.productId, item.qty])), [cart]);
   const cartTotal =
     cart.reduce((sum, item) => {
       const net = Math.round(item.unitPrice * item.qty * 100);
@@ -183,10 +178,7 @@ export function PosPage({ data }: PosPageProps) {
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-7">
-          <Input placeholder={t('page.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <PosCatalogGrid catalog={catalog} currencyPrefix={currencyPrefix} onAdd={addToCart} />
-        </div>
+        <PosCatalogPanel cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onAdd={addToCart} />
 
         <div className="space-y-4 lg:col-span-5">
           <PosCartPanel
