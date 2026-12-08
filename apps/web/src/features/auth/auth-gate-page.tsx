@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, LockKeyhole } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import type { SessionResponse } from './auth.api';
@@ -60,9 +60,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
     <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-12 dark:bg-zinc-950">
       <div className="w-full max-w-md rounded-2xl border border-zinc-950/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-900">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-sm font-bold text-white dark:bg-white dark:text-zinc-950">
-            {needsOnboarding ? <Building2 className="size-5" /> : <LockKeyhole className="size-5" />}
-          </div>
+          <BrandMark className="size-10 shrink-0" />
           <div>
             <h1 className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
               {needsOnboarding ? t('onboarding.title') : t('title')}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <style>
+    .bg { fill: #09090b; }
+    .fg { fill: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #fafafa; }
+      .fg { fill: #09090b; }
+    }
+  </style>
+  <rect class="bg" width="512" height="512" rx="112"/>
+  <rect class="fg" x="112" y="120" width="288" height="84" rx="42"/>
+  <rect class="fg" x="214" y="120" width="84" height="272" rx="42"/>
+  <circle cx="362" cy="350" r="42" fill="#10b981"/>
+</svg>

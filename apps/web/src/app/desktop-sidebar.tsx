@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Languages, LogOut, Moon, Sun } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
+import { BrandMark } from '../components/ui/brand-mark';
 import { cn } from '../components/ui/cn';
 import { Sidebar, SidebarBody, SidebarFooter, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
@@ -62,9 +63,7 @@ export function DesktopSidebar({
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-zinc-950 text-xs font-bold text-white shadow-xs dark:bg-white dark:text-zinc-950">
-            T
-          </div>
+          <BrandMark className="size-8 shrink-0 shadow-xs" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>{orgName}</p>
             <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">

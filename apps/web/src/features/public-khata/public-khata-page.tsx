@@ -7,6 +7,7 @@ import { ApiHttpError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { queryKeys } from '../../app/query-keys';
 import { Badge } from '../../components/ui/badge';
+import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Divider } from '../../components/ui/divider';
 import { PublicInvoiceCard } from './public-invoice-card';
@@ -68,9 +69,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-zinc-950 text-xs font-bold text-white dark:bg-white dark:text-zinc-950">
-                T
-              </div>
+              <BrandMark className="size-8 shrink-0" />
               <p className="truncate text-base font-semibold text-zinc-950 dark:text-white">{shopName}</p>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
