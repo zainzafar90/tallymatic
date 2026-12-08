@@ -15,7 +15,6 @@ export interface DashboardAgingRingProps {
   onViewReport: () => void;
 }
 
-/* Chronological urgency ramp: emerald (Not Yet Due) -> rose (>28d overdue) */
 const BUCKET_KEYS: Record<string, ParseKeys<'dashboard'>> = {
   future: 'aging.buckets.future',
   current: 'aging.buckets.current',
@@ -26,14 +25,14 @@ const BUCKET_KEYS: Record<string, ParseKeys<'dashboard'>> = {
   older: 'aging.buckets.older',
 };
 
-const SLICE_COLORS = [
-  '#059669',
-  '#0d9488',
-  '#0284c7',
-  '#eab308',
-  '#d97706',
-  '#ea580c',
-  '#be123c',
+const BUCKET_BAR_CLASSES = [
+  'bg-emerald-600 dark:bg-emerald-500',
+  'bg-teal-500 dark:bg-teal-400',
+  'bg-amber-400 dark:bg-amber-400',
+  'bg-amber-500 dark:bg-amber-500',
+  'bg-orange-500 dark:bg-orange-400',
+  'bg-orange-600 dark:bg-orange-500',
+  'bg-rose-600 dark:bg-rose-500',
 ];
 
 export function DashboardAgingRing({
@@ -46,42 +45,28 @@ export function DashboardAgingRing({
 }: DashboardAgingRingProps) {
   const { t } = useTranslation('dashboard');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const radius = 56;
-  const circumference = 2 * Math.PI * radius;
-  const safeTotal = total > 0 ? total : 1;
+  const openCount = buckets.reduce((acc, b) => acc + b.count, 0);
 
-  let offset = 0;
-  const segments = buckets.map((bucket, idx) => {
-    const share = total > 0 ? bucket.amount / safeTotal : 0;
-    const len = share * circumference;
-    const seg = { bucket, idx, len, offset, color: SLICE_COLORS[idx % SLICE_COLORS.length] ?? '#64748b' };
-
-    offset += len;
-
-    return seg;
-  });
-
-  const active = hoveredIdx !== null ? segments[hoveredIdx] : null;
   const bucketLabel = (bucket: AgingChartBucket): string => {
     const key = BUCKET_KEYS[bucket.key];
 
     return key ? t(key) : bucket.label;
   };
-  const centerLabel = active ? bucketLabel(active.bucket) : t('aging.totalOpen');
-  const centerAmount = active ? active.bucket.amount : total;
-  const centerSub = active ? t('aging.docs', { count: active.bucket.count }) : t('aging.openCount', { count: buckets.reduce((a, b) => a + b.count, 0) });
+
+  const activeBucket = hoveredIdx !== null ? buckets[hoveredIdx] : null;
+  const activePct = activeBucket && total > 0 ? Math.round((activeBucket.amount / total) * 1000) / 10 : null;
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="@container flex flex-col rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
+          <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
         </div>
         <button
           type="button"
           onClick={onViewReport}
-          className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
         >
           <span>{t('aging.report')}</span>
           <ArrowRight className="size-3 rtl:rotate-180" />
@@ -89,73 +74,112 @@ export function DashboardAgingRing({
       </div>
 
       {total <= 0 ? (
-        <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-950/10 py-10 text-center dark:border-white/10">
+        <div className="mt-5 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-950/10 py-10 text-center dark:border-white/10">
           <CheckCircle2 className="size-7 text-emerald-600 dark:text-emerald-400" />
           <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('aging.allSettled')}</p>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('aging.allSettledHint')}</p>
         </div>
       ) : (
-        <div className="mt-4 flex flex-col items-center gap-4">
-          <div className="relative flex size-40 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 140 140" className="size-40 -rotate-90" role="img" aria-label={title}>
-              <circle cx="70" cy="70" r={radius} fill="none" stroke="currentColor" strokeWidth="12" className="text-zinc-100 dark:text-white/5" />
-              {segments.map((seg) => {
-                if (seg.len <= 0) {
+        <div className="mt-4 flex flex-1 flex-col justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  {activeBucket ? bucketLabel(activeBucket) : t('aging.totalOpen')}
+                </p>
+                <p className="font-mono-num mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+                  {formatDisplayCurrency(activeBucket ? activeBucket.amount : total, currencyPrefix)}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {activePct !== null && (
+                  <span className="font-mono-num rounded-md bg-zinc-950/[5%] px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+                    {t('aging.sharePct', { pct: activePct })}
+                  </span>
+                )}
+                <span className="font-mono-num rounded-md border border-zinc-950/10 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-white/10 dark:text-zinc-300">
+                  {activeBucket
+                    ? t('aging.docs', { count: activeBucket.count })
+                    : t('aging.openCount', { count: openCount })}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="mt-3 flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100 p-0.5 dark:bg-white/5"
+              role="img"
+              aria-label={title}
+            >
+              {buckets.map((bucket, idx) => {
+                if (bucket.amount <= 0) {
                   return null;
                 }
 
-                const isDimmed = hoveredIdx !== null && hoveredIdx !== seg.idx;
+                const pct = Math.max(2, (bucket.amount / total) * 100);
+                const isDimmed = hoveredIdx !== null && hoveredIdx !== idx;
+                const barCls = BUCKET_BAR_CLASSES[idx % BUCKET_BAR_CLASSES.length] ?? 'bg-zinc-500';
 
                 return (
-                  <circle
-                    key={seg.bucket.key}
-                    cx="70"
-                    cy="70"
-                    r={radius}
-                    fill="none"
-                    stroke={seg.color}
-                    strokeWidth={hoveredIdx === seg.idx ? 15 : 12}
-                    strokeDasharray={`${Math.max(seg.len - 1.5, 0)} ${circumference}`}
-                    strokeDashoffset={-seg.offset}
-                    opacity={isDimmed ? 0.3 : 1}
-                    className="cursor-pointer transition-all duration-150"
-                    onMouseEnter={() => setHoveredIdx(seg.idx)}
+                  <button
+                    key={bucket.key}
+                    type="button"
+                    aria-label={`${bucketLabel(bucket)} ${formatDisplayCurrency(bucket.amount, currencyPrefix)}`}
+                    onClick={onViewReport}
+                    onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
+                    style={{ width: `${pct}%` }}
+                    className={cn(
+                      'h-full cursor-pointer rounded-full transition-opacity',
+                      barCls,
+                      isDimmed ? 'opacity-25' : 'opacity-100'
+                    )}
                   />
                 );
               })}
-            </svg>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{centerLabel}</span>
-              <span className="font-mono-num mt-0.5 text-sm font-bold text-zinc-950 dark:text-white">{formatDisplayCurrency(centerAmount, currencyPrefix)}</span>
-              <span className="text-[10px] text-zinc-500 dark:text-zinc-400">{centerSub}</span>
             </div>
           </div>
 
-          <div className="w-full min-w-0 flex-1 space-y-1.5">
-            {segments.map((seg) => {
-              const pct = total > 0 ? Math.min(100, (seg.bucket.amount / total) * 100) : 0;
-              const isActive = hoveredIdx === seg.idx;
+          <div className="space-y-1">
+            {buckets.map((bucket, idx) => {
+              const pct = total > 0 ? Math.min(100, (bucket.amount / total) * 100) : 0;
+              const isActive = hoveredIdx === idx;
+              const hasBalance = bucket.amount > 0;
+              const barCls = BUCKET_BAR_CLASSES[idx % BUCKET_BAR_CLASSES.length] ?? 'bg-zinc-500';
+              let shareText = '—';
+
+              if (pct >= 1) {
+                shareText = `${Math.round(pct)}%`;
+              } else if (pct > 0) {
+                shareText = '<1%';
+              }
 
               return (
-                <div
-                  key={seg.bucket.key}
-                  onMouseEnter={() => setHoveredIdx(seg.idx)}
+                <button
+                  key={bucket.key}
+                  type="button"
+                  onClick={onViewReport}
+                  onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
                   className={cn(
-                    'flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs transition-colors',
-                    isActive ? 'bg-zinc-950/5 dark:bg-white/10' : 'hover:bg-zinc-950/[3%] dark:hover:bg-white/5'
+                    'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs',
+                    isActive ? 'bg-zinc-950/[5%] dark:bg-white/10' : 'hover:bg-zinc-950/[3%] dark:hover:bg-white/5',
+                    !hasBalance && 'opacity-45'
                   )}
                 >
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: seg.color }} />
-                  <span className="w-24 shrink-0 truncate font-medium text-zinc-700 dark:text-zinc-300">{bucketLabel(seg.bucket)}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10">
-                    <div className="h-full rounded-full transition-all duration-150" style={{ width: `${pct}%`, backgroundColor: seg.color }} />
-                  </div>
-                  <span className="font-mono-num w-24 shrink-0 text-end font-semibold text-zinc-900 dark:text-zinc-100">
-                    <bdi dir="ltr">{formatCurrency(seg.bucket.amount, '')}</bdi>
+                  <span className={cn('size-2 shrink-0 rounded-full', barCls)} />
+                  <span className="w-24 shrink-0 truncate text-start font-medium text-zinc-700 dark:text-zinc-300">
+                    {bucketLabel(bucket)}
                   </span>
-                </div>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10">
+                    <div className={cn('h-full rounded-full', barCls)} style={{ width: `${pct}%` }} />
+                  </div>
+                  <span className="font-mono-num hidden w-9 shrink-0 text-end text-[11px] tabular-nums text-zinc-500 @sm:inline dark:text-zinc-400">
+                    {shareText}
+                  </span>
+                  <span className="font-mono-num w-24 shrink-0 text-end font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                    <bdi dir="ltr">{formatCurrency(bucket.amount, '')}</bdi>
+                  </span>
+                </button>
               );
             })}
           </div>

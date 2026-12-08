@@ -1,5 +1,6 @@
 import type { JournalEntryRecord } from '@tallymatic/accounting-core';
 import { minorToNumber } from '@tallymatic/shared';
+import { buildRecentMonthKeys, monthShortLabel } from './dashboard-pnl-series.helper.js';
 
 export type DashboardPeriod = 'week' | 'last_week' | 'month' | 'last_month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
 
@@ -50,8 +51,6 @@ export function computeDashboardPeriodRange(
   return quarters[period] ?? { fromDate: `${fyStartYear}-07-01`, toDate: `${fyStartYear + 1}-06-30` };
 }
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 export function buildMonthlyCashFlowSeries(params: {
   todayIso: string;
   monthsCount: number;
@@ -59,17 +58,7 @@ export function buildMonthlyCashFlowSeries(params: {
   bankAccountCodes: Set<string>;
   excludedEntryIds?: Set<string>;
 }) {
-  const count = Math.min(Math.max(params.monthsCount, 3), 24);
-  const year = Number(params.todayIso.slice(0, 4));
-  const month = Number(params.todayIso.slice(5, 7));
-  const keys: string[] = [];
-
-  for (let i = count - 1; i >= 0; i--) {
-    const dt = new Date(Date.UTC(year, month - 1 - i, 1));
-    const ym = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-
-    keys.push(ym);
-  }
+  const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);
 
   const map = new Map<string, { cashIn: bigint; cashOut: bigint }>(keys.map((k) => [k, { cashIn: 0n, cashOut: 0n }]));
 
@@ -104,9 +93,8 @@ export function buildMonthlyCashFlowSeries(params: {
 
   return keys.map((ym) => {
     const b = map.get(ym) ?? { cashIn: 0n, cashOut: 0n };
-    const mIdx = Number(ym.slice(5, 7)) - 1;
 
-    return { month: ym, label: MONTH_SHORT[mIdx] ?? ym, cashIn: minorToNumber(b.cashIn), cashOut: minorToNumber(b.cashOut), net: minorToNumber(b.cashIn - b.cashOut) };
+    return { month: ym, label: monthShortLabel(ym), cashIn: minorToNumber(b.cashIn), cashOut: minorToNumber(b.cashOut), net: minorToNumber(b.cashIn - b.cashOut) };
   });
 }
 

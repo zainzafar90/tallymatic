@@ -19,6 +19,7 @@ import {
   queryDashboardCountsSqlTx,
   queryDashboardUnitReceivablesSqlTx,
 } from './dashboard-sql.helper.js';
+import { queryMonthlySalesReturnsSqlTx } from './dashboard-trend-sql.helper.js';
 
 const EMPTY_AGING_BUCKETS = { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
 
@@ -52,7 +53,7 @@ export async function getExecutiveDashboard(
 
       const [
         [org], ledger, arData, apData, pdcAgg, stockData,
-        unitRows, unitReceivables, cashByUnit, counts,
+        unitRows, unitReceivables, cashByUnit, counts, salesReturnsSeries,
       ] = await Promise.all([
         tx.select({ name: organizations.name, baseCurrency: organizations.baseCurrency, fiscalMode: organizations.fiscalMode }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         loadDashboardLedgerTx(tx, { organizationId, acctRows, today, period, periodRange, monthsCount, hideCost, canViewBanks, staleMonthsOut }),
@@ -70,15 +71,28 @@ export async function getExecutiveDashboard(
         queryDashboardUnitReceivablesSqlTx(tx, organizationId),
         queryDashboardDivisionCashSqlTx(tx, organizationId),
         queryDashboardCountsSqlTx(tx, organizationId),
+        queryMonthlySalesReturnsSqlTx(tx, { organizationId, todayIso: today, monthsCount }),
       ]);
 
-      const { tb, periodPnl, cashFlowSeries } = ledger;
+      const { tb, periodPnl, cashFlowSeries, pnlSeries } = ledger;
       const tbByCode = new Map(tb.rows.map((r) => [r.accountCode, r.netDebitMinor - r.netCreditMinor]));
       const activeBanks = acctRows.filter((a) => a.isBankOrCash && a.status === 'active');
       const bankBalances = activeBanks.map((a) => ({ code: a.code, name: a.name, balance: minorToNumber(tbByCode.get(a.code) ?? 0n) }));
       const totalCashAndBankMinor = activeBanks.reduce((acc, a) => acc + (tbByCode.get(a.code) ?? 0n), 0n);
       const pdcrMinor = BigInt(pdcAgg.find((p) => p.direction === 'PDCR')?.total ?? '0');
       const pdcpMinor = BigInt(pdcAgg.find((p) => p.direction === 'PDCP')?.total ?? '0');
+      const expenseBreakdown = hideCost
+        ? []
+        : periodPnl.lines
+            .filter((l) => l.category === 'expense' && l.amountMinor > 0n)
+            .sort((a, b) => (b.amountMinor > a.amountMinor ? 1 : Number(b.amountMinor < a.amountMinor) * -1))
+            .slice(0, 6)
+            .map((l) => ({
+              accountCode: l.accountCode,
+              accountName: l.accountName,
+              isCogs: l.accountCode.startsWith('51'),
+              amount: minorToNumber(l.amountMinor),
+            }));
 
       return {
         today, roleView, period, periodRange,
@@ -93,6 +107,9 @@ export async function getExecutiveDashboard(
           netCreditorsGl: hideCost ? 0 : minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
           stockValuation: hideCost ? 0 : minorToNumber(stockData.stockValuationMinor),
           revenue: minorToNumber(periodPnl.revenueMinor),
+          costOfSales: hideCost ? 0 : minorToNumber(periodPnl.costOfSalesMinor),
+          operatingExpenses: hideCost ? 0 : minorToNumber(periodPnl.operatingExpensesMinor),
+          grossProfit: hideCost ? 0 : minorToNumber(periodPnl.grossProfitMinor),
           expenses: hideCost ? 0 : minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
           netProfit: hideCost ? 0 : minorToNumber(periodPnl.netProfitMinor),
           trialBalanceBalanced: tb.isBalanced,
@@ -106,6 +123,9 @@ export async function getExecutiveDashboard(
         },
         stockHealth: stockData.stockHealth,
         cashFlowSeries,
+        pnlSeries,
+        salesReturnsSeries,
+        expenseBreakdown,
         agingChart: {
           receivables: arData.chart,
           payables: hideCost || !apData ? [] : apData.chart,

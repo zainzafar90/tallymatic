@@ -41,6 +41,33 @@ export interface TopPartyRow {
   balanceDue: number;
 }
 
+export interface PnlSeriesPoint {
+  month: string;
+  label: string;
+  revenue: number;
+  costOfSales: number;
+  operatingExpenses: number;
+  expenses: number;
+  netProfit: number;
+}
+
+export interface SalesReturnsPoint {
+  month: string;
+  label: string;
+  grossSales: number;
+  returns: number;
+  netSales: number;
+  invoiceCount: number;
+  returnCount: number;
+}
+
+export interface ExpenseBreakdownItem {
+  accountCode: string;
+  accountName: string;
+  isCogs: boolean;
+  amount: number;
+}
+
 export interface DashboardOverviewResponse {
   today: string;
   period: string;
@@ -56,6 +83,9 @@ export interface DashboardOverviewResponse {
     netCreditorsGl: number;
     stockValuation: number;
     revenue: number;
+    costOfSales?: number;
+    operatingExpenses?: number;
+    grossProfit?: number;
     expenses: number;
     netProfit: number;
     trialBalanceBalanced: boolean;
@@ -69,6 +99,9 @@ export interface DashboardOverviewResponse {
   };
   stockHealth: StockHealthSummary;
   cashFlowSeries: CashFlowPoint[];
+  pnlSeries?: PnlSeriesPoint[];
+  salesReturnsSeries?: SalesReturnsPoint[];
+  expenseBreakdown?: ExpenseBreakdownItem[];
   aging: { receivables: AgingSummary; payables: AgingSummary };
   agingChart: { receivables: AgingChartBucket[]; payables: AgingChartBucket[] };
   bankBalances: Array<{ code: string; name: string; balance: number }>;

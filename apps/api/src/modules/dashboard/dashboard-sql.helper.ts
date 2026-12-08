@@ -16,9 +16,14 @@ import {
   deriveProfitAndLossFromTb,
   type SqlTbAccountMeta,
 } from '../ledger/ledger-sql-aggregate.helper.js';
+import {
+  buildMonthlyPnlSeries,
+  buildRecentMonthKeys,
+  monthShortLabel,
+  type DashboardPnlSeriesPoint,
+} from './dashboard-pnl-series.helper.js';
 import { buildMonthlyCashFlowSeries, type DashboardPeriod } from './dashboard-series.helper.js';
-
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { queryMonthlyPnlSeriesSqlTx } from './dashboard-trend-sql.helper.js';
 
 export interface DashboardCashFlowPoint {
   month: string;
@@ -32,19 +37,10 @@ export async function queryMonthlyBankCashflowSqlTx(
   tx: TallymaticTx,
   params: { organizationId: string; todayIso: string; monthsCount: number; activeBankIds: string[] }
 ): Promise<DashboardCashFlowPoint[]> {
-  const count = Math.min(Math.max(params.monthsCount, 3), 24);
-  const year = Number(params.todayIso.slice(0, 4));
-  const month = Number(params.todayIso.slice(5, 7));
-  const keys: string[] = [];
-
-  for (let i = count - 1; i >= 0; i -= 1) {
-    const dt = new Date(Date.UTC(year, month - 1 - i, 1));
-
-    keys.push(`${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`);
-  }
+  const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);
 
   if (params.activeBankIds.length === 0) {
-    return keys.map((ym) => ({ month: ym, label: MONTH_SHORT[Number(ym.slice(5, 7)) - 1] ?? ym, cashIn: 0, cashOut: 0, net: 0 }));
+    return keys.map((ym) => ({ month: ym, label: monthShortLabel(ym), cashIn: 0, cashOut: 0, net: 0 }));
   }
 
   const minDate = `${keys[0]}-01`;
@@ -81,7 +77,7 @@ export async function queryMonthlyBankCashflowSqlTx(
     const b = map.get(ym) ?? { cashIn: 0n, cashOut: 0n };
 
     return {
-      month: ym, label: MONTH_SHORT[Number(ym.slice(5, 7)) - 1] ?? ym,
+      month: ym, label: monthShortLabel(ym),
       cashIn: minorToNumber(b.cashIn), cashOut: minorToNumber(b.cashOut), net: minorToNumber(b.cashIn - b.cashOut),
     };
   });
@@ -100,7 +96,12 @@ export async function loadDashboardLedgerTx(
     canViewBanks: boolean;
     staleMonthsOut?: Set<string>;
   }
-): Promise<{ tb: TrialBalanceReport; periodPnl: ProfitAndLossReport; cashFlowSeries: DashboardCashFlowPoint[] }> {
+): Promise<{
+  tb: TrialBalanceReport;
+  periodPnl: ProfitAndLossReport;
+  cashFlowSeries: DashboardCashFlowPoint[];
+  pnlSeries: DashboardPnlSeriesPoint[];
+}> {
   const activeBankIds = params.acctRows.filter((a) => a.isBankOrCash && a.status === 'active').map((a) => a.id);
 
   if (!params.hideCost) {
@@ -129,10 +130,18 @@ export async function loadDashboardLedgerTx(
       }
     }
 
+    const pnlSeries = await queryMonthlyPnlSeriesSqlTx(tx, {
+      organizationId: params.organizationId,
+      todayIso: params.today,
+      monthsCount: params.monthsCount,
+      acctRows: params.acctRows,
+      validSnapshotMonths: new Set(allHybrid.usedSnapshotMonths),
+    });
+
     const tb = buildTrialBalanceFromTotals(params.acctRows, allHybrid.totalsByAcctId);
     const periodTb = periodHybrid ? buildTrialBalanceFromTotals(params.acctRows, periodHybrid.totalsByAcctId) : tb;
 
-    return { tb, periodPnl: deriveProfitAndLossFromTb(periodTb), cashFlowSeries };
+    return { tb, periodPnl: deriveProfitAndLossFromTb(periodTb), cashFlowSeries, pnlSeries };
   }
 
   const [entryRows, lineRows] = await Promise.all([
@@ -149,8 +158,20 @@ export async function loadDashboardLedgerTx(
   const cashFlowSeries = params.canViewBanks
     ? buildMonthlyCashFlowSeries({ todayIso: params.today, monthsCount: params.monthsCount, entries: visibleEntries, bankAccountCodes: activeBankCodes, excludedEntryIds: excludedIds })
     : [];
+  const incomeCodes = new Set(params.acctRows.filter((a) => a.category === 'income').map((a) => a.code));
+  const cogsCodes = new Set(params.acctRows.filter((a) => a.category === 'expense' && a.code.startsWith('51')).map((a) => a.code));
+  const opexCodes = new Set(params.acctRows.filter((a) => a.category === 'expense' && !a.code.startsWith('51')).map((a) => a.code));
+  const pnlSeries = buildMonthlyPnlSeries({
+    todayIso: params.today,
+    monthsCount: params.monthsCount,
+    entries: visibleEntries,
+    incomeCodes,
+    cogsCodes,
+    opexCodes,
+    hideCost: true,
+  });
 
-  return { tb, periodPnl, cashFlowSeries };
+  return { tb, periodPnl, cashFlowSeries, pnlSeries };
 }
 
 export async function queryDashboardUnitReceivablesSqlTx(tx: TallymaticTx, organizationId: string): Promise<Map<string, bigint>> {

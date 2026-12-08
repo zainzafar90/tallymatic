@@ -15,7 +15,9 @@ import { DashboardAgingRing } from './dashboard-aging-ring';
 import { DashboardBankStockCol } from './dashboard-bank-stock-col';
 import { DashboardCashflowChart } from './dashboard-cashflow-chart';
 import { DashboardPartyCard } from './dashboard-party-card';
+import { DashboardPnlTrendChart } from './dashboard-pnl-trend-chart';
 import { DashboardProfitLossCard } from './dashboard-profit-loss-card';
+import { DashboardSalesReturnsChart } from './dashboard-sales-returns-chart';
 import type { DashboardPeriod } from './dashboard.api';
 import { useDashboardOverview } from './dashboard.queries';
 
@@ -151,10 +153,23 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
         <DashboardProfitLossCard
           kpis={d.kpis}
+          expenseBreakdown={d.expenseBreakdown ?? []}
           unitSummary={d.unitSummary}
           showDivisions={showDivisions}
           currencyPrefix={currencyPrefix}
           onOpenReport={() => onNavigate('reports', { reportId: 'profit_and_loss' })}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <DashboardPnlTrendChart
+          series={d.pnlSeries ?? []}
+          currencyPrefix={currencyPrefix}
+        />
+        <DashboardSalesReturnsChart
+          series={d.salesReturnsSeries ?? []}
+          currencyPrefix={currencyPrefix}
+          onViewInvoices={() => onNavigate('sales-invoices')}
         />
       </div>
 
@@ -164,6 +179,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           actionLabel={t('topCustomers.action')}
           emptyText={t('topCustomers.empty')}
           docKind="invoice"
+          totalOpenBalance={d.aging.receivables.total}
           currencyPrefix={currencyPrefix}
           rows={d.topCustomers}
           onAction={() => onNavigate('sales-customers')}
@@ -174,6 +190,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           actionLabel={t('topSuppliers.action')}
           emptyText={t('topSuppliers.empty')}
           docKind="bill"
+          totalOpenBalance={d.aging.payables.total}
           currencyPrefix={currencyPrefix}
           rows={d.topSuppliers}
           onAction={() => onNavigate('purchase-suppliers')}

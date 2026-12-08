@@ -37,6 +37,8 @@
     "salesRevenue": "Sales Revenue",
     "costAndExpenses": "Cost of Goods & Expenses",
     "netProfit": "Net Profit",
+    "netMargin": "{{pct}}% net margin",
+    "costDrivers": "Cost Drivers",
     "divisionCashbox": "Division Cashbox"
   },
   "topCustomers": {
@@ -49,6 +51,7 @@
     "action": "All Suppliers",
     "empty": "No open supplier bills."
   },
+  "topShare": "Top {{count}} = {{pct}}%",
   "openInvoices_one": "{{count}} open invoice",
   "openInvoices_other": "{{count}} open invoices",
   "openBills_one": "{{count}} open bill",
@@ -59,6 +62,7 @@
     "docs_one": "{{count}} doc",
     "docs_other": "{{count}} docs",
     "openCount": "{{count}} open",
+    "sharePct": "{{pct}}% of open",
     "allSettled": "All documents settled",
     "allSettledHint": "Zero overdue open balance across all age buckets.",
     "buckets": {
@@ -79,6 +83,22 @@
     "monthsShort": "{{months}}M",
     "ariaLabel": "Monthly Cash Flow Chart"
   },
+  "pnlTrend": {
+    "title": "Revenue, Cost & Net Profit",
+    "revenue": "Revenue",
+    "expenses": "Cost & Exp",
+    "netProfit": "Net Profit",
+    "margin": "{{pct}}% margin",
+    "ariaLabel": "Monthly Revenue and Profit Trend Chart"
+  },
+  "salesReturns": {
+    "title": "Gross Sales vs Customer Returns",
+    "netSales": "Net Sales",
+    "returns": "Returns",
+    "returnRate": "{{pct}}% return rate",
+    "viewInvoices": "Invoices",
+    "ariaLabel": "Monthly Sales vs Returns Chart"
+  },
   "bank": {
     "title": "Bank & Cash Balances",
     "banking": "Banking"
@@ -86,6 +106,7 @@
   "stock": {
     "title": "Products",
     "value": "Value",
+    "skusCount": "{{count}} SKUs",
     "inStock": "In Stock",
     "lowStock": "Low Stock",
     "outOfStock": "Out of Stock",

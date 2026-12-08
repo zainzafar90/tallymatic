@@ -37,6 +37,8 @@
     "salesRevenue": "Sales ki Aamdani",
     "costAndExpenses": "Maal ki Laagat aur Akhrajaat",
     "netProfit": "Khalis Nafa",
+    "netMargin": "{{pct}}% net margin",
+    "costDrivers": "Akhrajaat ki Tafseel",
     "divisionCashbox": "Division Cashbox"
   },
   "topCustomers": {
@@ -49,6 +51,7 @@
     "action": "Tamam Suppliers",
     "empty": "Suppliers ka koi bill baqi nahi."
   },
+  "topShare": "Top {{count}} = {{pct}}%",
   "openInvoices_one": "{{count}} invoice khula hai",
   "openInvoices_other": "{{count}} invoices khule hain",
   "openBills_one": "{{count}} bill khula hai",
@@ -59,6 +62,7 @@
     "docs_one": "{{count}} document",
     "docs_other": "{{count}} documents",
     "openCount": "{{count}} khule",
+    "sharePct": "kul ka {{pct}}%",
     "allSettled": "Tamam documents tay ho gaye",
     "allSettledHint": "Kisi bhi muddat mein koi overdue balance baqi nahi.",
     "buckets": {
@@ -79,6 +83,22 @@
     "monthsShort": "{{months}}M",
     "ariaLabel": "Mahana Cash Flow Chart"
   },
+  "pnlTrend": {
+    "title": "Aamdani, Laagat aur Khalis Nafa",
+    "revenue": "Aamdani",
+    "expenses": "Laagat aur Kharch",
+    "netProfit": "Khalis Nafa",
+    "margin": "{{pct}}% margin",
+    "ariaLabel": "Mahana Nafa aur Nuqsan Trend Chart"
+  },
+  "salesReturns": {
+    "title": "Kul Sales banam Customer Wapsi",
+    "netSales": "Khalis Sales",
+    "returns": "Wapsi",
+    "returnRate": "{{pct}}% wapsi",
+    "viewInvoices": "Invoices",
+    "ariaLabel": "Mahana Sales aur Returns Chart"
+  },
   "bank": {
     "title": "Bank aur Cash Balance",
     "banking": "Banking"
@@ -86,6 +106,7 @@
   "stock": {
     "title": "Products",
     "value": "Qeemat",
+    "skusCount": "{{count}} SKUs",
     "inStock": "Stock Mein",
     "lowStock": "Kam Stock",
     "outOfStock": "Stock Khatam",

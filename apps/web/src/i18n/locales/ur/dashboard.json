@@ -37,6 +37,8 @@
     "salesRevenue": "سیلز کی آمدنی",
     "costAndExpenses": "مال کی لاگت اور اخراجات",
     "netProfit": "خالص منافع",
+    "netMargin": "{{pct}}% خالص منافع",
+    "costDrivers": "اخراجات کی تفصیل",
     "divisionCashbox": "ڈویژن کیش باکس"
   },
   "topCustomers": {
@@ -49,6 +51,7 @@
     "action": "تمام سپلائرز",
     "empty": "سپلائرز کا کوئی بل بقایا نہیں۔"
   },
+  "topShare": "سرفہرست {{count}} = {{pct}}%",
   "openInvoices_one": "{{count}} انوائس کھلی ہے",
   "openInvoices_other": "{{count}} انوائسز کھلی ہیں",
   "openBills_one": "{{count}} بل کھلا ہے",
@@ -59,6 +62,7 @@
     "docs_one": "{{count}} دستاویز",
     "docs_other": "{{count}} دستاویزات",
     "openCount": "{{count}} کھلے",
+    "sharePct": "کل کا {{pct}}%",
     "allSettled": "تمام دستاویزات طے ہو چکی ہیں",
     "allSettledHint": "کسی بھی مدت میں کوئی مدت گزرا بقایا نہیں۔",
     "buckets": {
@@ -79,6 +83,22 @@
     "monthsShort": "{{months}} ماہ",
     "ariaLabel": "ماہانہ کیش فلو چارٹ"
   },
+  "pnlTrend": {
+    "title": "آمدنی، لاگت اور خالص منافع",
+    "revenue": "آمدنی",
+    "expenses": "لاگت اور اخراجات",
+    "netProfit": "خالص منافع",
+    "margin": "{{pct}}% مارجن",
+    "ariaLabel": "ماہانہ آمدنی اور منافع چارٹ"
+  },
+  "salesReturns": {
+    "title": "کل سیلز بمقابلہ واپسی",
+    "netSales": "خالص سیلز",
+    "returns": "واپسی",
+    "returnRate": "{{pct}}% واپسی",
+    "viewInvoices": "انوائسز",
+    "ariaLabel": "ماہانہ سیلز اور واپسی چارٹ"
+  },
   "bank": {
     "title": "بینک اور کیش بیلنس",
     "banking": "بینکنگ"
@@ -86,6 +106,7 @@
   "stock": {
     "title": "پروڈکٹس",
     "value": "مالیت",
+    "skusCount": "{{count}} آئیٹمز",
     "inStock": "اسٹاک میں",
     "lowStock": "کم اسٹاک",
     "outOfStock": "اسٹاک ختم",
