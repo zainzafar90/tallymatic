@@ -1,29 +1,50 @@
 import { z } from 'zod';
 import { createCombinedInvoiceSchema, positiveMoneySchema } from './schemas.js';
 
+const smartModulesBaseShape = {
+  divisions: z.boolean(),
+  warranty: z.boolean(),
+  priceLists: z.boolean(),
+  chequePrinting: z.boolean(),
+  workforce: z.boolean(),
+  pos: z.boolean(),
+  projects: z.boolean(),
+  manufacturing: z.boolean(),
+  fixedAssets: z.boolean(),
+  fx: z.boolean(),
+};
+
+const smartPreferencesBaseShape = {
+  defaultInvoiceTemplate: z.enum(['mini', 'urdu', 'a4_en']),
+  warnOnOversale: z.boolean(),
+  roundOffSales: z.boolean(),
+  dateFormat: z.enum(['dd/mm/yyyy', 'yyyy-mm-dd']),
+};
+
 export const smartModulesSchema = z.object({
-  divisions: z.boolean().default(true),
-  warranty: z.boolean().default(true),
-  priceLists: z.boolean().default(true),
-  chequePrinting: z.boolean().default(true),
-  workforce: z.boolean().default(true),
-  pos: z.boolean().default(false),
-  projects: z.boolean().default(false),
-  manufacturing: z.boolean().default(false),
-  fixedAssets: z.boolean().default(false),
-  fx: z.boolean().default(false),
+  divisions: smartModulesBaseShape.divisions.default(true),
+  warranty: smartModulesBaseShape.warranty.default(true),
+  priceLists: smartModulesBaseShape.priceLists.default(true),
+  chequePrinting: smartModulesBaseShape.chequePrinting.default(true),
+  workforce: smartModulesBaseShape.workforce.default(true),
+  pos: smartModulesBaseShape.pos.default(false),
+  projects: smartModulesBaseShape.projects.default(false),
+  manufacturing: smartModulesBaseShape.manufacturing.default(false),
+  fixedAssets: smartModulesBaseShape.fixedAssets.default(false),
+  fx: smartModulesBaseShape.fx.default(false),
 });
 
 export const smartPreferencesSchema = z.object({
-  defaultInvoiceTemplate: z.enum(['mini', 'urdu', 'a4_en']).default('mini'),
-  warnOnOversale: z.boolean().default(true),
-  roundOffSales: z.boolean().default(false),
-  dateFormat: z.enum(['dd/mm/yyyy', 'yyyy-mm-dd']).default('dd/mm/yyyy'),
+  defaultInvoiceTemplate: smartPreferencesBaseShape.defaultInvoiceTemplate.default('mini'),
+  warnOnOversale: smartPreferencesBaseShape.warnOnOversale.default(true),
+  roundOffSales: smartPreferencesBaseShape.roundOffSales.default(false),
+  dateFormat: smartPreferencesBaseShape.dateFormat.default('dd/mm/yyyy'),
 });
 
+/* Patch schema MUST NOT carry .default() or omitted keys wipe previously toggled flags */
 export const updateSmartSettingsSchema = z.object({
-  modules: smartModulesSchema.partial().optional(),
-  preferences: smartPreferencesSchema.partial().optional(),
+  modules: z.object(smartModulesBaseShape).partial().optional(),
+  preferences: z.object(smartPreferencesBaseShape).partial().optional(),
   favouriteReports: z.array(z.string().min(1).max(160)).max(80).optional(),
 });
 

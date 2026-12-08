@@ -41,23 +41,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 5 — Smart Settings, Price Lis
     const putSmart = await app.request('/api/settings/smart', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        modules: { pos: true, projects: true },
-        preferences: { defaultInvoiceTemplate: 'urdu' },
-      }),
+      body: JSON.stringify({ modules: { pos: true, projects: true }, preferences: { defaultInvoiceTemplate: 'urdu' } }),
     });
     expect(putSmart.status).toBe(200);
     const s1 = (await putSmart.json()) as {
-      ok: boolean;
       settings: { modules: { pos: boolean; projects: boolean }; preferences: { defaultInvoiceTemplate: string } };
     };
-    expect(s1.settings.modules.pos).toBe(true);
-    expect(s1.settings.modules.projects).toBe(true);
+    expect(s1.settings.modules).toMatchObject({ pos: true, projects: true });
     expect(s1.settings.preferences.defaultInvoiceTemplate).toBe('urdu');
 
-    const favRes = await app.request('/api/settings/smart/favourites/toggle', {
-      method: 'POST',
+    /* Second partial PUT must preserve previously toggled flags instead of resetting Zod defaults */
+    const putSmart2 = await app.request('/api/settings/smart', {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modules: { chequePrinting: false }, preferences: { roundOffSales: true } }),
+    });
+    expect(putSmart2.status).toBe(200);
+    const s2 = (await putSmart2.json()) as {
+      settings: { modules: { pos: boolean; projects: boolean; chequePrinting: boolean }; preferences: { defaultInvoiceTemplate: string; roundOffSales: boolean } };
+    };
+    expect(s2.settings.modules).toMatchObject({ pos: true, projects: true, chequePrinting: false });
+    expect(s2.settings.preferences).toMatchObject({ defaultInvoiceTemplate: 'urdu', roundOffSales: true });
+
+    const favRes = await app.request('/api/settings/smart/favourites/toggle', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reportKey: 'sales_register:Daily Cash Sales' }),
     });
     expect(favRes.status).toBe(200);

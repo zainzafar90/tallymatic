@@ -60,8 +60,8 @@ export function useUpdateSmartSettingsMutation() {
 
   return useMutation({
     mutationFn: (payload: SmartPatch) => enqueueSmartSave(payload),
-    onMutate: async (payload) => {
-      await qc.cancelQueries({ queryKey: SMART_SETTINGS_KEY });
+    onMutate: (payload) => {
+      void qc.cancelQueries({ queryKey: SMART_SETTINGS_KEY });
       const previous = qc.getQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY);
 
       qc.setQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY, (curr) => mergeSmartPatch(curr, payload));
