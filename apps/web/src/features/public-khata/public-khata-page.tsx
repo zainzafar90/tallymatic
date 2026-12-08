@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileText, Languages, ShieldCheck } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatApiError } from '../../app/api-error-message';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { ApiHttpError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { queryKeys } from '../../app/query-keys';
@@ -16,7 +18,9 @@ export interface PublicKhataPageProps {
 }
 
 export function PublicKhataPage({ token }: PublicKhataPageProps) {
-  const { t, cycleLocale } = useLocale();
+  const { t } = useTranslation(['ledger', 'common']);
+  const { t: tCommon } = useTranslation('common');
+  const { currencyPrefix, shortLabel, cycleLocale } = useLocale();
   const khataQuery = useQuery({
     queryKey: queryKeys.publicKhata(token),
     queryFn: () => fetchPublicKhata(token),
@@ -25,7 +29,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
   if (khataQuery.isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
-        Loading live customer statement...
+        {t('public.loading')}
       </div>
     );
   }
@@ -37,17 +41,17 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
         <div className="max-w-sm rounded-2xl border border-zinc-950/10 bg-white p-6 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
           <p className="text-base font-semibold text-zinc-950 dark:text-white">
-            {isNotFound ? 'Statement link not found' : 'Unable to load statement'}
+            {isNotFound ? t('public.notFoundTitle') : t('public.loadFailedTitle')}
           </p>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             {isNotFound
-              ? 'This live statement link may have expired or been rotated by the shop.'
-              : ((khataQuery.error as Error | null)?.message ?? 'Network error while fetching statement.')}
+              ? t('public.notFoundBody')
+              : (formatApiError(khataQuery.error, tCommon) ?? t('public.networkError'))}
           </p>
           {!isNotFound && (
             <div className="mt-4">
               <Button size="xs" variant="outline" onClick={() => void khataQuery.refetch()}>
-                {t.retryLabel}
+                {t('common:actions.retry')}
               </Button>
             </div>
           )}
@@ -71,7 +75,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <Badge color="emerald">
-                <ShieldCheck className="size-3.5" /> Verified Live Statement
+                <ShieldCheck className="size-3.5" /> {t('public.verified')}
               </Badge>
               <span className="text-xs text-zinc-500 dark:text-zinc-400">{party.accountNumber}</span>
             </div>
@@ -80,7 +84,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
           <div className="flex items-center gap-2 print:hidden">
             <Button variant="outline" size="xs" onClick={cycleLocale} className="w-20">
               <Languages className="size-3.5 shrink-0" />
-              <span>{t.shortLabel}</span>
+              <span>{shortLabel}</span>
             </Button>
             <a
               href={`/api/public/khata/${encodeURIComponent(token)}/export.csv`}
@@ -104,7 +108,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
         <section className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Customer Account
+              {t('public.customerAccount')}
             </p>
             <h1 className="mt-0.5 text-xl font-semibold text-zinc-950 dark:text-white">{party.businessName}</h1>
             <p dir="ltr" className="inline-block text-sm text-zinc-500 dark:text-zinc-400">
@@ -114,10 +118,10 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
 
           <div className="text-end">
             <p className="flex h-6 items-center justify-end text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              {t.openKhataBalance}
+              {t('openLedgerBalance')}
             </p>
             <p className="font-mono-num flex h-10 items-center justify-end text-3xl font-semibold text-emerald-600 dark:text-emerald-400">
-              {formatCurrency(party.openReceivable, t.currencyPrefix)}
+              {formatDisplayCurrency(party.openReceivable, currencyPrefix)}
             </p>
           </div>
         </section>
@@ -134,7 +138,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
                   {unit.unitName}
                 </div>
                 <p className="font-mono-num mt-1 text-base font-semibold text-zinc-950 dark:text-white">
-                  {formatCurrency(unit.remaining, t.currencyPrefix)}
+                  {formatDisplayCurrency(unit.remaining, currencyPrefix)}
                 </p>
               </div>
             ))}
@@ -143,19 +147,19 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
 
         <section className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            {t.combinedBillsTitle}
+            {t('combinedBillsTitle')}
           </h2>
           {party.invoices.map((inv) => (
-            <PublicInvoiceCard key={inv.id} invoice={inv} currencyPrefix={t.currencyPrefix} />
+            <PublicInvoiceCard key={inv.id} invoice={inv} currencyPrefix={currencyPrefix} />
           ))}
         </section>
 
         <section className="space-y-2.5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            {t.trancheReceiptsTitle} ({party.receipts.length})
+            {t('trancheReceiptsTitle')} ({party.receipts.length})
           </h2>
           {party.receipts.length === 0 ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">No payments recorded yet.</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('public.noPayments')}</p>
           ) : (
             party.receipts.map((rec) => (
               <div
@@ -166,8 +170,8 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
                   <span dir="ltr" className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
                     {rec.voucherNo}
                   </span>
-                  <span className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
-                    +{formatCurrency(rec.totalSettled, t.currencyPrefix)}
+                  <span dir="ltr" className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
+                    +{formatDisplayCurrency(rec.totalSettled, currencyPrefix)}
                   </span>
                   <span dir="ltr" className="font-mono-num text-zinc-500 dark:text-zinc-400">
                     {rec.paymentDate}

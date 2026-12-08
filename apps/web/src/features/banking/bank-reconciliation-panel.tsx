@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import { TableContainer } from '../../components/ui/table-container';
+import { BankReconciliationTable } from './bank-reconciliation-table';
 import { useBankReconciliation, useBankingMutations } from './banking.queries';
 import type { BankBalanceDto } from './banking.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface BankReconciliationPanelProps {
   bankAccounts: BankBalanceDto[];
@@ -24,6 +26,7 @@ export function BankReconciliationPanel({
   today,
   currencyPrefix,
 }: BankReconciliationPanelProps) {
+  const { t } = useTranslation(['banking', 'common']);
   const [bankId, setBankId] = useState(initialBankId || bankAccounts[0]?.id || '');
   const [statementDate, setStatementDate] = useState(today);
   const [statementBalance, setStatementBalance] = useState('');
@@ -59,7 +62,7 @@ export function BankReconciliationPanel({
     e.preventDefault();
 
     if (!bankId || !statementBalance) {
-      toast.error('Enter your closing bank statement balance');
+      toast.error(t('banking:reconcile.enterBalance'));
 
       return;
     }
@@ -72,11 +75,11 @@ export function BankReconciliationPanel({
         reconciledLineIds: selectedIds,
       });
 
-      toast.success(`Reconciled ${res.reconciliation.matchedCount} entry(ies)`);
+      toast.success(t('banking:reconcile.reconciled', { count: res.reconciliation.matchedCount }));
       setSelectedIds([]);
       setStatementBalance('');
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -87,7 +90,7 @@ export function BankReconciliationPanel({
         className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-950/10 bg-white p-4 sm:grid-cols-4 dark:border-white/10 dark:bg-zinc-900"
       >
         <Select
-          label="Bank / Cash Account"
+          label={t('banking:reconcile.bankAccount')}
           value={bankId}
           options={bankAccounts.map((b) => ({ value: b.id, label: b.name }))}
           onChange={(val) => {
@@ -95,10 +98,10 @@ export function BankReconciliationPanel({
             setSelectedIds([]);
           }}
         />
-        <Input id="rec-date" type="date" label="Statement Date" value={statementDate} onChange={(e) => setStatementDate(e.target.value)} required />
+        <Input id="rec-date" type="date" label={t('banking:reconcile.statementDate')} value={statementDate} onChange={(e) => setStatementDate(e.target.value)} required />
         <Input
           id="rec-bal"
-          label="Bank Statement Ending Balance"
+          label={t('banking:reconcile.statementEnding')}
           value={statementBalance}
           onChange={(e) => setStatementBalance(e.target.value)}
           placeholder="0.00"
@@ -108,7 +111,7 @@ export function BankReconciliationPanel({
         <div className="flex items-end">
           <Button type="submit" className="w-full" disabled={saveReconciliation.isPending || !bankId}>
             <CheckCircle2 className="size-4" />
-            <span>{saveReconciliation.isPending ? 'Saving...' : 'Save Reconciliation'}</span>
+            <span>{saveReconciliation.isPending ? t('common:states.saving') : t('banking:reconcile.save')}</span>
           </Button>
         </div>
       </form>
@@ -117,85 +120,39 @@ export function BankReconciliationPanel({
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: 'Book Balance', val: ws.bookBalance, cls: 'text-zinc-950 dark:text-white' },
-              { label: 'Cleared Balance', val: clearedBalance, cls: 'text-emerald-600 dark:text-emerald-400' },
-              { label: 'Statement Balance', val: parsedStatement, cls: 'text-zinc-950 dark:text-white' },
-              { label: 'Difference', val: difference, cls: Math.abs(difference) < 0.01 ? 'text-emerald-600' : 'text-amber-600' },
+              { label: t('banking:reconcile.bookBalance'), val: ws.bookBalance, cls: 'text-zinc-950 dark:text-white' },
+              { label: t('banking:reconcile.clearedBalance'), val: clearedBalance, cls: 'text-emerald-600 dark:text-emerald-400' },
+              { label: t('banking:reconcile.statementBalance'), val: parsedStatement, cls: 'text-zinc-950 dark:text-white' },
+              { label: t('banking:reconcile.difference'), val: difference, cls: Math.abs(difference) < 0.01 ? 'text-emerald-600' : 'text-amber-600' },
             ].map((k) => (
               <div key={k.label} className="rounded-xl border border-zinc-950/10 bg-white p-3 dark:border-white/10 dark:bg-zinc-900">
                 <p className="text-xs text-zinc-500">{k.label}</p>
-                <p className={`mt-1 font-mono-num text-base font-bold ${k.cls}`}>{formatCurrency(k.val, currencyPrefix)}</p>
+                <p className={`mt-1 font-mono-num text-base font-bold ${k.cls}`}>{formatDisplayCurrency(k.val, currencyPrefix)}</p>
               </div>
             ))}
           </div>
 
-          <TableContainer>
-            <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-              <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-                <tr>
-                  <th className="w-10 px-3 py-2.5 text-center">
-                    <input
-                      type="checkbox"
-                      checked={ws.unreconciledLines.length > 0 && selectedIds.length === ws.unreconciledLines.length}
-                      onChange={toggleAll}
-                      className="size-4 accent-emerald-600"
-                    />
-                  </th>
-                  <th className="px-3 py-2.5 text-start">Date</th>
-                  <th className="px-3 py-2.5 text-start">Type / Number</th>
-                  <th className="px-3 py-2.5 text-start">Description</th>
-                  <th className="px-3 py-2.5 text-end">Money In</th>
-                  <th className="px-3 py-2.5 text-end">Money Out</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-                {ws.unreconciledLines.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
-                      All entries up to {statementDate} are already reconciled.
-                    </td>
-                  </tr>
-                ) : (
-                  ws.unreconciledLines.map((line) => (
-                    <tr key={line.id} className="hover:bg-zinc-50 dark:hover:bg-white/5">
-                      <td className="px-3 py-2 text-center">
-                        <input
-                          type="checkbox"
-                          checked={selectedSet.has(line.id)}
-                          onChange={() => toggleLine(line.id)}
-                          className="size-4 accent-emerald-600"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500"><DateText value={line.entryDate} /></td>
-                      <td className="px-3 py-2 font-medium text-zinc-900 dark:text-zinc-100">
-                        {line.typeLabel} <span className="font-mono-num text-zinc-400">{line.voucherNo}</span>
-                      </td>
-                      <td className="max-w-xs truncate px-3 py-2 text-zinc-600 dark:text-zinc-300">{line.description}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-emerald-600">
-                        {line.moneyIn > 0 ? formatCurrency(line.moneyIn, currencyPrefix) : '—'}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-rose-600">
-                        {line.moneyOut > 0 ? formatCurrency(line.moneyOut, currencyPrefix) : '—'}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </TableContainer>
+          <BankReconciliationTable
+            lines={ws.unreconciledLines}
+            selectedIds={selectedIds}
+            statementDate={statementDate}
+            currencyPrefix={currencyPrefix}
+            onToggleLine={toggleLine}
+            onToggleAll={toggleAll}
+          />
 
           {ws.history.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Past Reconciliations</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{t('banking:reconcile.history')}</h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {ws.history.slice(0, 6).map((h) => (
                   <div key={h.id} className="flex items-center justify-between rounded-lg border border-zinc-950/10 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-zinc-900">
                     <div>
                       <p className="font-mono-num font-semibold text-zinc-900 dark:text-white"><DateText value={h.statementDate} /></p>
-                      <p className="text-zinc-500">{h.matchedCount} matched · Stmt {formatCurrency(h.statementBalance, currencyPrefix)}</p>
+                      <p className="text-zinc-500">{t('banking:reconcile.historyRow', { count: h.matchedCount, balance: formatDisplayCurrency(h.statementBalance, currencyPrefix) })}</p>
                     </div>
                     <Badge color={Math.abs(h.difference) < 0.01 ? 'emerald' : 'amber'}>
-                      {Math.abs(h.difference) < 0.01 ? 'Balanced' : `Diff ${h.difference}`}
+                      {Math.abs(h.difference) < 0.01 ? t('banking:reconcile.balanced') : t('banking:reconcile.diff', { amount: h.difference })}
                     </Badge>
                   </div>
                 ))}

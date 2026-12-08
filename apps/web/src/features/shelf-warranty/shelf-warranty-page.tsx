@@ -1,28 +1,29 @@
 import { AlertTriangle, Clock, PackageX } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { LotWarrantyTable } from './lot-warranty-table';
 import { useSettleSupplierRma, useShelfWarranty } from './shelf-warranty.queries';
 import { SupplierRmaQueue } from './supplier-rma-queue';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface ShelfWarrantyPageProps {
   today: string;
 }
 
 export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation(['warranty', 'common']);
   const shelfQuery = useShelfWarranty();
   const settleMutation = useSettleSupplierRma();
 
   if (shelfQuery.isError && !shelfQuery.data) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        <span>Failed to load shelf-warranty board: {(shelfQuery.error as Error).message}</span>
+        <span>{t('page.loadFailed', { message: apiErrorMessage(shelfQuery.error) })}</span>
         <Button size="xs" variant="outline" onClick={() => void shelfQuery.refetch()}>
-          {t.retryLabel}
+          {t('common:actions.retry')}
         </Button>
       </div>
     );
@@ -31,7 +32,7 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   if (shelfQuery.isPending || !shelfQuery.data) {
     return (
       <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        Loading stock lots...
+        {t('page.loading')}
       </div>
     );
   }
@@ -45,21 +46,21 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Stock Warranty & Supplier Claims"
-        subtitle="Warns before sitting stock loses supplier warranty coverage and automatically protects customer warranty dates at sale."
+        title={t('page.title')}
+        subtitle={t('page.subtitle')}
         actions={
           <>
             <Badge color="rose">
               <AlertTriangle className="size-3.5" />
-              Expired: {expiredCount}
+              {t('page.badges.expired', { count: expiredCount })}
             </Badge>
             <Badge color="amber">
               <Clock className="size-3.5" />
-              Critical ≤7d: {criticalCount}
+              {t('page.badges.critical', { count: criticalCount })}
             </Badge>
             <Badge color="zinc">
               <PackageX className="size-3.5" />
-              Quarantine: {quarantineQty} units
+              {t('page.badges.quarantine', { count: quarantineQty })}
             </Badge>
           </>
         }
@@ -73,8 +74,8 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
         isSettling={settleMutation.isPending}
         onSettleRma={(payload) =>
           settleMutation.mutate(payload, {
-            onSuccess: (res) => toast.success(`${t.toastRmaSettled}: ${res.claimNumber}`),
-            onError: (err: Error) => toast.error(err.message),
+            onSuccess: (res) => toast.success(t('toast.rmaSettled', { claimNumber: res.claimNumber })),
+            onError: (err: Error) => toast.error(apiErrorMessage(err)),
           })
         }
       />

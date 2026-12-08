@@ -1,0 +1,41 @@
+{
+  "page": {
+    "loading": "Multi-currency FX desk load ho raha hai...",
+    "loadFailed": "FX overview load nahi ho saka.",
+    "title": "Multi-Currency aur FX Revaluation",
+    "subtitle": "Base Currency {{base}} · Durust 8dp integer conversion aur period-end FXR nafa/nuqsan posting",
+    "setRate": "Spot Rate Set karein",
+    "runReval": "FX Revaluation Chalayein",
+    "ratesTitle": "Active Spot Exchange Rates",
+    "voucher": "Voucher",
+    "pair": "Jori",
+    "effective": "Nafiz",
+    "rate": "Rate",
+    "noRates": "Abhi koi custom FX spot rate set nahi hua.",
+    "revalTitle": "Period-End FX Revaluations (FXR)",
+    "foreignBal": "Foreign Bal",
+    "closingRate": "Closing Rate",
+    "gainLoss": "Nafa / Nuqsan",
+    "noReval": "Abhi koi FX revaluation post nahi hui.",
+    "badge_one": "{{count}} ISO-4217 Currency",
+    "badge_other": "{{count}} ISO-4217 Currencies"
+  },
+  "drawer": {
+    "rateTitle": "Spot Exchange Rate Set karein",
+    "revalTitle": "Period-End FX Revaluation (FXR) Chalayein",
+    "subtitle": "148 ISO-4217 currencies · Base {{base}}",
+    "currency": "Foreign Currency",
+    "currencySearch": "Currency talaash karein (USD, AED, SAR...)",
+    "account": "Foreign Currency Account",
+    "accountSearch": "Monetary account talaash karein...",
+    "accountOption": "{{code}} {{name}} (Base: {{balance}})",
+    "foreignBalance": "Foreign Balance ({{currency}})",
+    "rateLabel": "Rate (1 {{currency}} = ? {{base}})",
+    "notes": "Revaluation Notes",
+    "notesPlaceholder": "Mahine ke aakhir ka SBP closing rate",
+    "saveRate": "Spot Rate Save karein",
+    "postFxr": "FXR Journal Post karein",
+    "rateSaved": "{{currency}}/{{base}} rate {{rate}} save ho gaya",
+    "posted": "FX revaluation {{voucherNo}} post ho gayi"
+  }
+}

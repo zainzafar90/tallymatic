@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -6,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { FixedAssetsOverviewDto } from './fixed-assets.api';
 import { useFixedAssetsMutations } from './fixed-assets.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type FixedAssetDrawerKind = 'register' | 'depreciation';
 
@@ -18,6 +20,7 @@ export function FixedAssetDrawer({
   data: FixedAssetsOverviewDto;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(['fixed-assets', 'common']);
   const [assetCode, setAssetCode] = useState('FA-EQP-01');
   const [name, setName] = useState('Laser Reballing Workstation');
   const [costMajor, setCostMajor] = useState('250000');
@@ -46,16 +49,16 @@ export function FixedAssetDrawer({
           fundingAccountCode: fundingCode,
           capitalizeInLedger: true,
         });
-        toast.success(`Registered fixed asset ${assetCode}`);
+        toast.success(t('drawer.toast.registered', { assetCode }));
       } else if (kind === 'depreciation') {
         const res = await runDepreciation.mutateAsync({ periodYm, runDate: data.today });
 
-        toast.success(`Posted ${res.processedCount} depreciation voucher(s) for ${periodYm}`);
+        toast.success(t('drawer.toast.depreciationPosted', { count: res.processedCount, period: periodYm }));
       }
 
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
@@ -63,36 +66,36 @@ export function FixedAssetDrawer({
     <SheetDialog
       isOpen={kind !== null}
       onClose={onClose}
-      title={kind === 'register' ? 'Register Fixed Asset' : 'Run Monthly Depreciation (DEP)'}
-      subtitle="SLM & WDV integer schedules with strict salvage floor"
+      title={kind === 'register' ? t('drawer.titles.register') : t('drawer.titles.depreciation')}
+      subtitle={t('drawer.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         {kind === 'register' ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Asset Code" value={assetCode} onChange={(e) => setAssetCode(e.target.value)} required />
-              <Input label="Asset Name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input label={t('drawer.assetCode')} value={assetCode} onChange={(e) => setAssetCode(e.target.value)} required />
+              <Input label={t('drawer.assetName')} value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <Input label="Cost (PKR)" isMono value={costMajor} onChange={(e) => setCostMajor(e.target.value)} required />
-              <Input label="Salvage (PKR)" isMono value={salvageMajor} onChange={(e) => setSalvageMajor(e.target.value)} required />
-              <Input label="Life (Months)" type="number" value={lifeMonths} onChange={(e) => setLifeMonths(e.target.value)} required />
+              <Input label={t('drawer.cost')} isMono value={costMajor} onChange={(e) => setCostMajor(e.target.value)} required />
+              <Input label={t('drawer.salvage')} isMono value={salvageMajor} onChange={(e) => setSalvageMajor(e.target.value)} required />
+              <Input label={t('drawer.lifeMonths')} type="number" value={lifeMonths} onChange={(e) => setLifeMonths(e.target.value)} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Select
-                label="Method"
+                label={t('drawer.method')}
                 value={method}
                 onChange={setMethod}
                 options={[
-                  { value: 'slm', label: 'Straight-Line (SLM)' },
-                  { value: 'wdv', label: 'Written-Down Value (WDV)' },
+                  { value: 'slm', label: t('drawer.methods.slm') },
+                  { value: 'wdv', label: t('drawer.methods.wdv') },
                 ]}
               />
               {method === 'wdv' ? (
-                <Input label="Annual WDV %" type="number" value={wdvRatePct} onChange={(e) => setWdvRatePct(e.target.value)} required />
+                <Input label={t('drawer.annualWdv')} type="number" value={wdvRatePct} onChange={(e) => setWdvRatePct(e.target.value)} required />
               ) : (
                 <Select
-                  label="Funding Account"
+                  label={t('drawer.fundingAccount')}
                   value={fundingCode}
                   onChange={setFundingCode}
                   options={data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} ${b.name}` }))}
@@ -101,14 +104,14 @@ export function FixedAssetDrawer({
             </div>
           </>
         ) : (
-          <Input label="Depreciation Period (YYYY-MM)" isMono value={periodYm} onChange={(e) => setPeriodYm(e.target.value)} required />
+          <Input label={t('drawer.period')} isMono value={periodYm} onChange={(e) => setPeriodYm(e.target.value)} required />
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common:actions.cancel')}
           </Button>
           <Button type="submit" disabled={register.isPending || runDepreciation.isPending}>
-            {kind === 'register' ? 'Capitalize Asset' : 'Post DEP Run'}
+            {kind === 'register' ? t('drawer.capitalize') : t('drawer.postRun')}
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -11,21 +12,23 @@ export interface WorkforceTargetsPanelProps {
 }
 
 export function WorkforceTargetsPanel({ targets, payouts, onPayCommission }: WorkforceTargetsPanelProps) {
+  const { t } = useTranslation(['workforce', 'common']);
+
   return (
     <div className="space-y-4">
       <TableContainer>
         <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
           <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
             <tr>
-              <th className="px-4 py-2.5 text-start">Employee</th>
-              <th className="px-4 py-2.5 text-end">Target</th>
-              <th className="px-4 py-2.5 text-end">Actual</th>
-              <th className="px-4 py-2.5 text-end">Progress</th>
+              <th className="px-4 py-2.5 text-start">{t('targets.employee')}</th>
+              <th className="px-4 py-2.5 text-end">{t('targets.target')}</th>
+              <th className="px-4 py-2.5 text-end">{t('targets.actual')}</th>
+              <th className="px-4 py-2.5 text-end">{t('targets.progress')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {targets.length === 0 ? (
-              <tr><td colSpan={4} className="px-4 py-6 text-center text-zinc-500">No sales targets configured yet.</td></tr>
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-zinc-500">{t('targets.empty')}</td></tr>
             ) : (
               targets.map((tgt) => (
                 <tr key={tgt.id}>
@@ -45,10 +48,10 @@ export function WorkforceTargetsPanel({ targets, payouts, onPayCommission }: Wor
           <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
             <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
               <tr>
-                <th className="px-4 py-2.5 text-start">Voucher</th>
-                <th className="px-4 py-2.5 text-start">Employee</th>
-                <th className="px-4 py-2.5 text-end">Commission</th>
-                <th className="px-4 py-2.5 text-end">Status</th>
+                <th className="px-4 py-2.5 text-start">{t('targets.voucher')}</th>
+                <th className="px-4 py-2.5 text-start">{t('targets.employee')}</th>
+                <th className="px-4 py-2.5 text-end">{t('targets.commission')}</th>
+                <th className="px-4 py-2.5 text-end">{t('common:fields.status')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -59,9 +62,9 @@ export function WorkforceTargetsPanel({ targets, payouts, onPayCommission }: Wor
                   <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatCurrency(p.commission)}</td>
                   <td className="px-4 py-2.5 text-end">
                     {p.status === 'accrued' ? (
-                      <Button size="xs" variant="outline" onClick={() => onPayCommission(p.id)}>Pay</Button>
+                      <Button size="xs" variant="outline" onClick={() => onPayCommission(p.id)}>{t('targets.pay')}</Button>
                     ) : (
-                      <Badge color="emerald">Paid</Badge>
+                      <Badge color="emerald">{t('common:status.paid')}</Badge>
                     )}
                   </td>
                 </tr>

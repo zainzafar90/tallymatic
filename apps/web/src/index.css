@@ -19,6 +19,19 @@
   }
 }
 
+/* Unlayered so Nastaliq line-height beats leading utilities */
+html[lang="ur"] {
+  --urdu-leading: 1.85;
+}
+
+html[lang="ur"] body :where(p, span, a, button, label, legend, li, dt, dd, th, td, h1, h2, h3, h4, input, select, textarea, [role="menuitem"], [role="option"], [role="tab"]) {
+  line-height: var(--urdu-leading);
+}
+
+html[lang="ur"] body .truncate {
+  padding-block: 0.1em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

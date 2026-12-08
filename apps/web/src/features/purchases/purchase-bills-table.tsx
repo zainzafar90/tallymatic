@@ -1,5 +1,6 @@
 import { Ban, FileText } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -25,25 +26,27 @@ export function PurchaseBillsTable({
   onOpenPdf,
   onOpenVoid,
 }: PurchaseBillsTableProps) {
+  const { t } = useTranslation(['purchases', 'common']);
+
   return (
     <TableContainer>
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-4 py-3 text-start">Bill #</th>
-            <th className="px-4 py-3 text-start">Supplier</th>
-            <th className="px-4 py-3 text-start">Date</th>
-            <th className="px-4 py-3 text-end">Total</th>
-            <th className="px-4 py-3 text-end">Balance Due</th>
-            <th className="px-4 py-3 text-start">Status</th>
-            <th className="px-4 py-3 text-end">Actions</th>
+            <th className="px-4 py-3 text-start">{t('bills.columns.number')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.date')}</th>
+            <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
+            <th className="px-4 py-3 text-end">{t('bills.columns.balanceDue')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+            <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
           {bills.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                No supplier bills posted yet.
+                {t('bills.empty')}
               </td>
             </tr>
           ) : (
@@ -55,8 +58,8 @@ export function PurchaseBillsTable({
                   <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">{bill.billNumber}</td>
                   <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{bill.supplierName}</td>
                   <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>
-                  <td className="px-4 py-3 text-end font-mono-num">{formatCurrency(bill.total, currencyPrefix)}</td>
-                  <td className="px-4 py-3 text-end font-mono-num font-semibold text-rose-600 dark:text-rose-400">{formatCurrency(bill.balanceDue, currencyPrefix)}</td>
+                  <td className="px-4 py-3 text-end font-mono-num">{formatDisplayCurrency(bill.total, currencyPrefix)}</td>
+                  <td className="px-4 py-3 text-end font-mono-num font-semibold text-rose-600 dark:text-rose-400">{formatDisplayCurrency(bill.balanceDue, currencyPrefix)}</td>
                   <td className="px-4 py-3"><StatusBadge status={bill.status} /></td>
                   <td className="px-4 py-3 text-end">
                     <div className="inline-flex items-center gap-1.5">
@@ -65,23 +68,28 @@ export function PurchaseBillsTable({
                         variant="outline"
                         onClick={() =>
                           onOpenPdf({
-                            title: `Supplier Bill PDF — ${bill.billNumber}`,
+                            title: t('bills.pdfTitle', { number: bill.billNumber }),
                             url: `/api/purchases/bills/${encodeURIComponent(bill.id)}/pdf`,
                             filename: bill.billNumber,
                             supportsThermal: true,
                             sharePhone: sup?.phone ?? undefined,
-                            summary: `Supplier Bill ${bill.billNumber} · ${bill.supplierName} · Total: ${formatCurrency(bill.total, currencyPrefix)} · Due: ${formatCurrency(bill.balanceDue, currencyPrefix)}`,
+                            summary: t('bills.summary', {
+                              number: bill.billNumber,
+                              supplier: bill.supplierName,
+                              total: formatDisplayCurrency(bill.total, currencyPrefix),
+                              due: formatDisplayCurrency(bill.balanceDue, currencyPrefix),
+                            }),
                           })
                         }
                       >
-                        <FileText className="size-3.5" /> PDF
+                        <FileText className="size-3.5" /> {t('actions.pdf')}
                       </Button>
                       <Button
                         size="xs"
                         variant="outline"
                         onClick={() =>
                           onOpenPdf({
-                            title: `Supplier Statement — ${bill.supplierName}`,
+                            title: t('bills.statementTitle', { supplier: bill.supplierName }),
                             url: `/api/purchases/suppliers/${encodeURIComponent(bill.supplierId)}/statement/pdf`,
                             filename: `${sup?.accountNumber ?? 'supplier'}-statement`,
                             supportsThermal: false,
@@ -89,7 +97,7 @@ export function PurchaseBillsTable({
                           })
                         }
                       >
-                        Statement
+                        {t('actions.statement')}
                       </Button>
                       {bill.docType === 'VI' && bill.status === 'approved' && bill.paid === 0 && (
                         <Button
@@ -97,14 +105,14 @@ export function PurchaseBillsTable({
                           variant="dangerOutline"
                           onClick={() =>
                             onOpenVoid({
-                              title: `Void Bill ${bill.billNumber}`,
+                              title: t('bills.voidTitle', { number: bill.billNumber }),
                               endpoint: `/api/purchases/bills/${encodeURIComponent(bill.id)}/void`,
                               voucherNo: bill.billNumber,
                               defaultDate: today,
                             })
                           }
                         >
-                          <Ban className="size-3" /> Void
+                          <Ban className="size-3" /> {t('common:actions.void')}
                         </Button>
                       )}
                     </div>

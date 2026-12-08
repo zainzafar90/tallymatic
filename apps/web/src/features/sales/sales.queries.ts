@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   convertOrderToInvoiceApi,
@@ -8,6 +9,7 @@ import {
   dispatchSalesOrderApi,
   fetchSalesPipelineOverview,
 } from './sales.api';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export function useSalesPipelineOverview() {
   return useQuery({
@@ -17,6 +19,7 @@ export function useSalesPipelineOverview() {
 }
 
 export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: (msg: string) => void) {
+  const { t } = useTranslation('sales');
   const qc = useQueryClient();
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
@@ -28,43 +31,43 @@ export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: 
       mutationFn: createSalesPipelineDocApi,
       onSuccess: () => {
         refresh();
-        onDone('Sales document saved');
+        onDone(t('pipeline.toast.docSaved'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     convertQuote: useMutation({
       mutationFn: convertQuoteToOrderApi,
       onSuccess: () => {
         refresh();
-        onDone('Quotation converted to Sales Order');
+        onDone(t('pipeline.toast.quoteConverted'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     dispatchOrder: useMutation({
       mutationFn: (p: { orderId: string; docDate: string; warehouseId?: string }) =>
         dispatchSalesOrderApi(p.orderId, { docDate: p.docDate, warehouseId: p.warehouseId }),
       onSuccess: () => {
         refresh();
-        onDone('GDN Dispatch Note issued');
+        onDone(t('pipeline.toast.dispatchIssued'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     invoiceOrder: useMutation({
       mutationFn: (p: { orderId: string; invoiceDate: string }) =>
         convertOrderToInvoiceApi(p.orderId, { invoiceDate: p.invoiceDate }),
       onSuccess: () => {
         refresh();
-        onDone('Sales Order invoiced and posted to GL');
+        onDone(t('pipeline.toast.orderInvoiced'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     createCredit: useMutation({
       mutationFn: createSalesCreditApi,
       onSuccess: () => {
         refresh();
-        onDone('Sales Credit Note posted');
+        onDone(t('pipeline.toast.creditPosted'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
   };
 }

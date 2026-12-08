@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -12,7 +13,8 @@ export interface InvoiceSliceCardProps {
 }
 
 export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
   const [expanded, setExpanded] = useState(invoice.balanceDue > 0);
 
   return (
@@ -37,13 +39,13 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
         </div>
         <div className="font-mono-num text-xs">
           <span className="text-zinc-500 dark:text-zinc-400">
-            {formatCurrency(invoice.total, t.currencyPrefix)}
+            {formatDisplayCurrency(invoice.total, currencyPrefix)}
           </span>
           {invoice.balanceDue > 0 && (
             <>
               {' · '}
               <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                Due {formatCurrency(invoice.balanceDue, t.currencyPrefix)}
+                {t('invoice.due', { amount: formatDisplayCurrency(invoice.balanceDue, currencyPrefix) })}
               </span>
             </>
           )}
@@ -71,7 +73,7 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
                         {slice.businessUnitName}
                       </span>
                       <span className="font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Left {slice.remaining.toLocaleString()}
+                        {t('invoice.left', { amount: slice.remaining.toLocaleString() })}
                       </span>
                     </div>
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
@@ -100,10 +102,10 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
                 </div>
                 <div className="flex items-center gap-2">
                   {line.claimExpiresAt && (
-                    <Badge color="emerald">Claim until {line.claimExpiresAt}</Badge>
+                    <Badge color="emerald">{t('invoice.claimUntil', { date: line.claimExpiresAt })}</Badge>
                   )}
                   <span className="font-mono-num font-medium text-zinc-900 dark:text-zinc-100">
-                    {formatCurrency(line.lineTotal, t.currencyPrefix)}
+                    {formatDisplayCurrency(line.lineTotal, currencyPrefix)}
                   </span>
                 </div>
               </div>

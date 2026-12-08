@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Building2, LockKeyhole } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import type { SessionResponse } from './auth.api';
 import { useOnboardOrgMutation, useSignInMutation, useSignOutMutation, useSignUpMutation } from './auth.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface AuthGatePageProps {
   session: SessionResponse | null;
 }
 
 export function AuthGatePage({ session }: AuthGatePageProps) {
+  const { t } = useTranslation(['auth', 'common']);
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,13 +35,13 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
     try {
       if (mode === 'sign-in') {
         await signInMutation.mutateAsync({ email, password });
-        toast.success('Signed in');
+        toast.success(t('toast.signedIn'));
       } else {
         await signUpMutation.mutateAsync({ name, email, password });
-        toast.success('Account created');
+        toast.success(t('toast.accountCreated'));
       }
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
@@ -47,9 +50,9 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
 
     try {
       await onboardMutation.mutateAsync({ name: orgName, businessUnitLabel: unitLabel });
-      toast.success('Business workspace created and ready to use');
+      toast.success(t('toast.workspaceCreated'));
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
@@ -62,12 +65,12 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
           </div>
           <div>
             <h1 className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
-              {needsOnboarding ? 'Create Your Business' : 'Tallymatic ERP'}
+              {needsOnboarding ? t('onboarding.title') : t('title')}
             </h1>
             <p className="text-xs/5 text-zinc-500 dark:text-zinc-400">
               {needsOnboarding
-                ? `Signed in as ${session?.user.email ?? ''}`
-                : 'Immutable double-entry ledger & multi-division billing'}
+                ? t('onboarding.signedInAs', { email: `\u2066${session?.user.email ?? ''}\u2069` })
+                : t('tagline')}
             </p>
           </div>
         </div>
@@ -76,26 +79,26 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
           <form onSubmit={(e) => void handleOnboardSubmit(e)} className="mt-6 space-y-4">
             <Input
               id="org-name"
-              label="Business Name"
-              placeholder="e.g., Al-Noor Solar & Electronics"
+              label={t('onboarding.businessName')}
+              placeholder={t('onboarding.businessNamePlaceholder')}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
               required
             />
             <Input
               id="unit-label"
-              label="Business Unit Label"
-              placeholder="Division, Department, or Segment"
+              label={t('onboarding.unitLabel')}
+              placeholder={t('onboarding.unitLabelPlaceholder')}
               value={unitLabel}
               onChange={(e) => setUnitLabel(e.target.value)}
               required
             />
             <div className="flex items-center justify-between gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => void signOutMutation.mutateAsync()}>
-                Sign Out
+                {t('actions.signOut')}
               </Button>
               <Button type="submit" disabled={isBusy}>
-                {onboardMutation.isPending ? 'Setting up workspace...' : 'Launch Workspace'}
+                {onboardMutation.isPending ? t('onboarding.launching') : t('onboarding.launch')}
               </Button>
             </div>
           </form>
@@ -104,8 +107,8 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
             {mode === 'sign-up' && (
               <Input
                 id="auth-name"
-                label="Full Name"
-                placeholder="Zain Zafar"
+                label={t('fields.fullName')}
+                placeholder={t('fields.fullNamePlaceholder')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -114,8 +117,8 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
             <Input
               id="auth-email"
               type="email"
-              label="Email"
-              placeholder="owner@shop.pk"
+              label={t('common:fields.email')}
+              placeholder={t('fields.emailPlaceholder')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -123,8 +126,8 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
             <Input
               id="auth-password"
               type="password"
-              label="Password"
-              placeholder="At least 8 characters"
+              label={t('fields.password')}
+              placeholder={t('fields.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength={8}
@@ -132,7 +135,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
             />
 
             <Button type="submit" className="w-full" disabled={isBusy}>
-              {mode === 'sign-in' ? 'Sign In' : 'Create Account'}
+              {mode === 'sign-in' ? t('actions.signIn') : t('actions.createAccount')}
             </Button>
 
             <div className="pt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
@@ -141,7 +144,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
                 onClick={() => setMode((prev) => (prev === 'sign-in' ? 'sign-up' : 'sign-in'))}
                 className="cursor-pointer font-medium text-zinc-900 underline underline-offset-4 dark:text-white"
               >
-                {mode === 'sign-in' ? 'Need a new account? Sign up' : 'Already have an account? Sign in'}
+                {mode === 'sign-in' ? t('toggle.toSignUp') : t('toggle.toSignIn')}
               </button>
             </div>
           </form>

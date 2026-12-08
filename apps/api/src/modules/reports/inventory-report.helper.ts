@@ -131,6 +131,7 @@ export async function runInventoryVariantTx(
   return {
     engineId: req.engineId,
     title: req.engineId === 'serial_trace' ? 'Serial & Lot Traceability' : `FIFO & Landed Stock Valuation (As of ${asOfDate})`,
+    titleParams: { asOf: asOfDate },
     presetName: req.presetName ?? 'Stock Valuation (By Location)',
     basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
     columns: [

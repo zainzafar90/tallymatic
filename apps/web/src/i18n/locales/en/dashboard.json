@@ -1,0 +1,94 @@
+{
+  "loading": "Loading business overview...",
+  "loadFailed": "Failed to load dashboard",
+  "overview": "Business Overview",
+  "asOf": "As of",
+  "warrantyExpiring_one": "{{count}} warranty expiring",
+  "warrantyExpiring_other": "{{count}} warranties expiring",
+  "pendingCheques_one": "{{count}} pending cheque",
+  "pendingCheques_other": "{{count}} pending cheques",
+  "booksBalanced": "Books Balanced",
+  "checkTrialBalance": "Check Trial Balance",
+  "periodAria": "Dashboard reporting period",
+  "periods": {
+    "fy": "This Financial Year",
+    "month": "This Month",
+    "lastMonth": "Last Month",
+    "week": "This Week",
+    "lastWeek": "Last Week",
+    "q1": "Quarter 1",
+    "q2": "Quarter 2",
+    "q3": "Quarter 3",
+    "q4": "Quarter 4",
+    "all": "All Time"
+  },
+  "receivable": {
+    "title": "Money to Receive (Customers)",
+    "advancesHeld": "Customer Advances Held: {{amount}}",
+    "netBalance": "Net Customer Balance: {{amount}}"
+  },
+  "payable": {
+    "title": "Money to Pay (Suppliers)",
+    "netBalance": "Net Supplier Balance: {{amount}}"
+  },
+  "profitLoss": {
+    "title": "Profit & Loss",
+    "reports": "Reports",
+    "salesRevenue": "Sales Revenue",
+    "costAndExpenses": "Cost of Goods & Expenses",
+    "netProfit": "Net Profit",
+    "divisionCashbox": "Division Cashbox"
+  },
+  "topCustomers": {
+    "title": "Top Open Customers",
+    "action": "All Customers",
+    "empty": "No open customer balances."
+  },
+  "topSuppliers": {
+    "title": "Top Open Suppliers",
+    "action": "All Suppliers",
+    "empty": "No open supplier bills."
+  },
+  "openInvoices_one": "{{count}} open invoice",
+  "openInvoices_other": "{{count}} open invoices",
+  "openBills_one": "{{count}} open bill",
+  "openBills_other": "{{count}} open bills",
+  "aging": {
+    "report": "Report",
+    "totalOpen": "Total Open",
+    "docs_one": "{{count}} doc",
+    "docs_other": "{{count}} docs",
+    "openCount": "{{count}} open",
+    "allSettled": "All documents settled",
+    "allSettledHint": "Zero overdue open balance across all age buckets.",
+    "buckets": {
+      "future": "Not Yet Due",
+      "current": "Due Today",
+      "d1_7": "1–7 Days",
+      "d8_14": "8–14 Days",
+      "d15_21": "15–21 Days",
+      "d22_28": "22–28 Days",
+      "older": "Older (>28d)"
+    }
+  },
+  "cashflow": {
+    "title": "Cash Flow (Bank & Cash)",
+    "in": "In",
+    "out": "Out",
+    "net": "Net",
+    "monthsShort": "{{months}}M",
+    "ariaLabel": "Monthly Cash Flow Chart"
+  },
+  "bank": {
+    "title": "Bank & Cash Balances",
+    "banking": "Banking"
+  },
+  "stock": {
+    "title": "Products",
+    "value": "Value",
+    "inStock": "In Stock",
+    "lowStock": "Low Stock",
+    "outOfStock": "Out of Stock",
+    "oversold": "Oversold"
+  }
+}

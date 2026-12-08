@@ -166,7 +166,7 @@ export async function getBankAccountLedger(
       let openingMinor = 0n;
       let runningMinor = 0n;
       const rows: Array<{
-        id: string; entryDate: string; typeLabel: string; voucherNo: string;
+        id: string; entryDate: string; voucherType: string; typeLabel: string; voucherNo: string;
         reference: string; description: string; moneyIn: number; moneyOut: number; runningBalance: number;
       }> = [];
 
@@ -185,7 +185,8 @@ export async function getBankAccountLedger(
 
         runningMinor += net;
         rows.push({
-          id: l.id, entryDate: l.entryDate, typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
+          id: l.id, entryDate: l.entryDate, voucherType: l.voucherType,
+          typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
           voucherNo: l.voucherNo, reference: l.reference ?? '', description: l.description || l.memo || '',
           moneyIn: minorToNumber(l.debitBaseMinor), moneyOut: minorToNumber(l.creditBaseMinor),
           runningBalance: minorToNumber(runningMinor),

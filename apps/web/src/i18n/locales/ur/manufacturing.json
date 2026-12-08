@@ -1,0 +1,98 @@
+{
+  "page": {
+    "title": "مینوفیکچرنگ، امپورٹ لاگت اور لیٹر آف کریڈٹ",
+    "subtitle": "ریسیپی سے تیار مال بنائیں، کسٹمز اور فریٹ کی لاگت تقسیم کریں، اور امپورٹ لیٹر آف کریڈٹ سنبھالیں۔",
+    "loading": "مینوفیکچرنگ اور امپورٹس ورک اسپیس لوڈ ہو رہا ہے...",
+    "loadFailed": "مینوفیکچرنگ اور امپورٹس کا ڈیٹا لوڈ نہیں ہو سکا۔",
+    "badge": "{{recipes}} · {{builds}}",
+    "actions": {
+      "newRecipe": "نئی ریسیپی",
+      "runAssembly": "اسمبلی چلائیں",
+      "addImportCost": "امپورٹ لاگت شامل کریں",
+      "openLc": "لیٹر آف کریڈٹ کھولیں"
+    },
+    "kpi": {
+      "recipes": "فعال پروڈکٹ ریسیپیاں",
+      "runs": "مکمل اسمبلی رنز",
+      "landed": "کیپیٹلائز شدہ لینڈڈ کاسٹ",
+      "exposure": "کھلا LC ایکسپوژر"
+    },
+    "assembly": {
+      "heading": "اسمبلی پروڈکشن جابز (ASM)",
+      "empty": "ابھی تک کوئی اسمبلی رن پوسٹ نہیں ہوا۔",
+      "columns": {
+        "job": "جاب",
+        "finishedSku": "تیار SKU",
+        "qty": "مقدار",
+        "unitCost": "فی یونٹ لاگت"
+      }
+    },
+    "lc": {
+      "heading": "امپورٹ لیٹر آف کریڈٹ (LC)",
+      "empty": "ابھی تک کوئی لیٹر آف کریڈٹ نہیں کھلا۔",
+      "settle": "طے کریں",
+      "columns": {
+        "lcNumber": "LC نمبر",
+        "baseAmount": "بنیادی رقم"
+      }
+    },
+    "toast": {
+      "lcSettled": "LC {{lcNumber}} طے ہو گیا"
+    },
+    "recipes_one": "{{count}} ریسیپی",
+    "recipes_other": "{{count}} ریسیپیاں",
+    "builds_one": "{{count}} تیاری",
+    "builds_other": "{{count}} تیاریاں"
+  },
+  "bom": {
+    "titleBom": "بل آف میٹریلز (BOM) بنائیں",
+    "titleAssembly": "اسمبلی پروڈکشن (ASM) چلائیں",
+    "subtitle": "کثیر سطحی FIFO پرزہ جات کا استعمال اور لاگو لیبر اور اوور ہیڈ",
+    "code": "BOM کوڈ",
+    "recipeName": "ریسیپی کا نام",
+    "finishedGood": "تیار مال",
+    "finishedGoodPlaceholder": "تیار مال تلاش کریں...",
+    "component": "پرزہ SKU",
+    "componentPlaceholder": "پرزہ SKU تلاش کریں...",
+    "qtyPerBatch": "مقدار / بیچ",
+    "labor": "لیبر (PKR)",
+    "overhead": "اوور ہیڈ (PKR)",
+    "recipe": "BOM ریسیپی",
+    "recipePlaceholder": "ریسیپی تلاش کریں...",
+    "qtyToProduce": "تیار کرنے کی مقدار",
+    "saveBom": "BOM محفوظ کریں",
+    "postAsm": "ASM جاب پوسٹ کریں",
+    "toast": {
+      "created": "BOM {{code}} بن گیا",
+      "posted": "اسمبلی جاب {{jobNumber}} پوسٹ ہو گئی"
+    }
+  },
+  "landed": {
+    "titleLanded": "لینڈڈ کاسٹ (LND) تقسیم کریں",
+    "titleLc": "امپورٹ لیٹر آف کریڈٹ (LC) کھولیں",
+    "subtitleLanded": "موجود اسٹاک پر کیپیٹلائز ہوتا ہے اور فروخت شدہ مقدار پر COGS کی درستگی",
+    "subtitleLc": "مارجن ڈپازٹ، FX سیٹلمنٹ اور بینک چارجز کا حساب رکھتا ہے",
+    "reference": "بل آف لیڈنگ / حوالہ",
+    "totalCharges": "کل فریٹ/کسٹمز (PKR)",
+    "targetLayer": "ہدف لاگت پرت",
+    "targetLayerPlaceholder": "پروڈکٹ یا لاٹ تلاش کریں...",
+    "layerOption": "{{product}} · {{lot}} (باقی {{remaining}}/{{received}})",
+    "basis": "تقسیم کی بنیاد",
+    "byValue": "پرت کی قدر کے تناسب سے",
+    "byQty": "مقدار کے تناسب سے",
+    "lcNumber": "LC نمبر",
+    "foreignSupplier": "غیر ملکی سپلائر",
+    "supplierPlaceholder": "سپلائر تلاش کریں...",
+    "currency": "کرنسی",
+    "lcAmount": "LC رقم",
+    "spotRate": "اسپاٹ ریٹ",
+    "marginDeposit": "مارجن ڈپازٹ (PKR)",
+    "maturityDate": "میچورٹی کی تاریخ",
+    "postLanded": "LND واؤچر پوسٹ کریں",
+    "openLc": "LC کھولیں",
+    "toast": {
+      "landedPosted": "لینڈڈ کاسٹ {{voucherNo}} پوسٹ ہو گئی",
+      "lcOpened": "LC {{lcNumber}} کھل گیا"
+    }
+  }
+}

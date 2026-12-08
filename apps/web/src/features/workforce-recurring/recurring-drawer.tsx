@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -7,15 +8,13 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useMastersOverview } from '../masters/masters.queries';
 import type { RecurringOverviewDto } from './workforce-recurring.api';
 import { useWorkforceRecurringMutations } from './workforce-recurring.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
-const TEMPLATE_TYPES = [
-  { value: 'EP', label: 'Recurring Expense Payment' },
-  { value: 'ER', label: 'Recurring Other Receipt' },
-  { value: 'SI', label: 'Recurring Sales Invoice' },
-  { value: 'JN', label: 'Recurring Journal Entry' },
-];
+const TEMPLATE_TYPES = ['EP', 'ER', 'SI', 'JN'] as const;
+const PATTERNS = ['daily', 'weekly', 'monthly', 'ordinal', 'yearly'] as const;
 
 export function RecurringDrawer({ isOpen, data, onClose }: { isOpen: boolean; data: RecurringOverviewDto; onClose: () => void }) {
+  const { t } = useTranslation(['workforce', 'common']);
   const mastersQuery = useMastersOverview();
   const [templateType, setTemplateType] = useState<'EP' | 'ER' | 'SI' | 'JN'>('EP');
   const [name, setName] = useState('Monthly Shop Rent');
@@ -53,65 +52,59 @@ export function RecurringDrawer({ isOpen, data, onClose }: { isOpen: boolean; da
         nextRunDate,
         payload,
       });
-      toast.success(`Scheduled recurring entry "${name}"`);
+      toast.success(t('recurringDrawer.toast.scheduled', { name }));
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
   return (
-    <SheetDialog isOpen={isOpen} onClose={onClose} title="New Recurring Transaction" subtitle="Automatically post regular rent, retainers, receipts, or invoices on schedule.">
+    <SheetDialog isOpen={isOpen} onClose={onClose} title={t('recurringDrawer.title')} subtitle={t('recurringDrawer.subtitle')}>
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-        <Select label="Transaction Type" value={templateType} onChange={(v) => setTemplateType(v as 'EP' | 'ER' | 'SI' | 'JN')} options={TEMPLATE_TYPES} />
-        <Input label="Template Name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <Select label={t('recurringDrawer.transactionType')} value={templateType} onChange={(v) => setTemplateType(v as 'EP' | 'ER' | 'SI' | 'JN')} options={TEMPLATE_TYPES.map((type) => ({ value: type, label: t(`templateTypesLong.${type}`) }))} />
+        <Input label={t('recurringDrawer.templateName')} value={name} onChange={(e) => setName(e.target.value)} required />
         <div className="grid grid-cols-2 gap-3">
           <Select
-            label="Frequency"
+            label={t('recurringDrawer.frequency')}
             value={pattern}
             onChange={setPattern}
-            options={[
-              { value: 'daily', label: 'Daily' },
-              { value: 'weekly', label: 'Weekly' },
-              { value: 'monthly', label: 'Monthly' },
-              { value: 'ordinal', label: 'Nth Weekday (e.g. Last Friday)' },
-              { value: 'yearly', label: 'Yearly' },
-            ]}
+            options={PATTERNS.map((value) => ({ value, label: t(`patterns.${value}`) }))}
           />
-          <Input label="First / Next Run Date" type="date" value={nextRunDate} onChange={(e) => setNextRunDate(e.target.value)} required />
+          <Input label={t('recurringDrawer.nextRunDate')} type="date" value={nextRunDate} onChange={(e) => setNextRunDate(e.target.value)} required />
         </div>
 
         {templateType === 'SI' ? (
           <>
-            <Select searchable label="Customer" placeholder="Search customer..." value={activeCustomerId} onChange={setCustomerId} options={customers.map((c) => ({ value: c.id, label: c.businessName }))} />
+            <Select searchable label={t('common:fields.customer')} placeholder={t('recurringDrawer.searchCustomer')} value={activeCustomerId} onChange={setCustomerId} options={customers.map((c) => ({ value: c.id, label: c.businessName }))} />
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <Select searchable label="Product / Service" placeholder="Search SKU or product..." value={activeProductId} onChange={setProductId} options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
+                <Select searchable label={t('recurringDrawer.productService')} placeholder={t('recurringDrawer.searchProduct')} value={activeProductId} onChange={setProductId} options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
               </div>
-              <Input label="Qty" type="number" min="0.01" step="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
+              <Input label={t('common:fields.quantity')} type="number" min="0.01" step="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
             </div>
           </>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Amount (PKR)" isMono value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} required />
+              <Input label={t('recurringDrawer.amount')} isMono value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} required />
               <Select
-                label="Posting Behavior"
+                label={t('recurringDrawer.postingBehavior')}
                 value={processAsDraft}
                 onChange={setProcessAsDraft}
-                options={[{ value: 'false', label: 'Auto-Post to Books' }, { value: 'true', label: 'Save as Draft' }]}
+                options={[{ value: 'false', label: t('recurringDrawer.autoPost') }, { value: 'true', label: t('recurringDrawer.saveDraft') }]}
               />
             </div>
             <Select
               searchable
-              label={templateType === 'ER' ? 'Income / Offset Account' : 'Expense / Offset Account'}
-              placeholder="Search account..."
+              label={templateType === 'ER' ? t('recurringDrawer.incomeAccount') : t('recurringDrawer.expenseAccount')}
+              placeholder={t('recurringDrawer.searchAccount')}
               value={offsetCode}
               onChange={setOffsetCode}
               options={data.expenseAccounts.map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` }))}
             />
             <Select
-              label={templateType === 'JN' ? 'Counter Account' : 'Bank / Cash Account'}
+              label={templateType === 'JN' ? t('recurringDrawer.counterAccount') : t('recurringDrawer.bankAccount')}
               value={bankCode}
               onChange={setBankCode}
               options={data.bankAccounts.map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` }))}
@@ -120,8 +113,8 @@ export function RecurringDrawer({ isOpen, data, onClose }: { isOpen: boolean; da
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={createTemplate.isPending}>Save Schedule</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" disabled={createTemplate.isPending}>{t('recurringDrawer.save')}</Button>
         </div>
       </form>
     </SheetDialog>

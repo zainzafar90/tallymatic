@@ -1,0 +1,64 @@
+{
+  "page": {
+    "title": "Point of Sale Counter",
+    "subtitle": "Fast counter checkout with automatic stock cost, warranty dates, and offline backup.",
+    "taxRateLabel": "Counter tax rate",
+    "tax": {
+      "none": "Tax 0%",
+      "sales": "Sales Tax 18%",
+      "reduced": "Tax 5%"
+    },
+    "online": "Online",
+    "offlineMode": "Offline Mode",
+    "goOnline": "Go Online",
+    "syncQueue": "Sync Queue ({{count}})",
+    "searchPlaceholder": "Scan barcode or search stocked items...",
+    "inStock": "{{stock}} in stock",
+    "toast": {
+      "emptyCart": "Add at least one item to cart",
+      "queued": "Queued offline — will sync automatically when back online",
+      "settled": "Counter Sale {{invoiceNumber}} settled ({{receiptNo}})",
+      "synced_one": "Synced {{count}} offline sale",
+      "synced_other": "Synced {{count}} offline sales"
+    }
+  },
+  "cart": {
+    "heading": "Counter Cart ({{count}})",
+    "customer": "Customer (Optional)",
+    "walkInPlaceholder": "Walk-In Customer...",
+    "resetWalkIn": "Reset to Walk-In",
+    "tillAccount": "Till / Bank Account",
+    "decrease": "Decrease {{name}}",
+    "increase": "Increase {{name}}",
+    "removeItem": "Remove item",
+    "paymentMethod": "Payment Method",
+    "payment": {
+      "cash": "Cash Till",
+      "card": "Card / POS",
+      "online_wallet": "JazzCash / EasyPaisa"
+    },
+    "amountReceived": "Amount Received",
+    "queueOffline": "Queue Offline Sale",
+    "completeSale": "Complete Sale"
+  },
+  "receipt": {
+    "thermalTitle": "80mm Thermal POS Receipt",
+    "building": "Building...",
+    "pdfButton": "80mm PDF",
+    "invoice": "Invoice",
+    "receipt": "Receipt",
+    "date": "Date",
+    "party": "Party",
+    "warrantyValid": "Warranty valid until {{date}}",
+    "total": "TOTAL",
+    "tendered": "Tendered",
+    "changeDue": "Change Due",
+    "error": {
+      "thermalFailed": "Thermal PDF failed ({{status}})",
+      "invalidPdf": "Server did not return a valid PDF"
+    },
+    "toast": {
+      "downloaded": "Downloaded 80mm thermal PDF for {{invoiceNumber}}"
+    }
+  }
+}

@@ -75,6 +75,7 @@ export async function getBankReconciliationWorkspace(
           unreconciledLines.push({
             id: l.id,
             entryDate: l.entryDate,
+            voucherType: l.voucherType,
             typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
             voucherNo: l.voucherNo,
             reference: l.reference ?? '',

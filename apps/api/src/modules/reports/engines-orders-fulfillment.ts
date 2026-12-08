@@ -102,6 +102,7 @@ export async function runOrdersAndFulfillmentEngine(
     generatedAt: new Date().toISOString(),
     emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
     nextStepHint: rows.length === 0 ? 'Dispatch a Sales Order (GDN) or receive a Purchase Order (GRN).' : undefined,
+    hintCode: rows.length === 0 ? 'fulfillment_setup' : undefined,
     columns: [
       { key: 'type', label: 'Type', type: 'string' },
       { key: 'docNumber', label: 'Note #', type: 'string' },

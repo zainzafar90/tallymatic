@@ -1,0 +1,51 @@
+{
+  "page": {
+    "title": "Stock Warranty & Supplier Claims",
+    "subtitle": "Warns before sitting stock loses supplier warranty coverage and automatically protects customer warranty dates at sale.",
+    "loading": "Loading stock lots...",
+    "loadFailed": "Failed to load shelf-warranty board: {{message}}",
+    "badges": {
+      "expired": "Expired: {{count}}",
+      "critical": "Critical ≤7d: {{count}}",
+      "quarantine_one": "Quarantine: {{count}} unit",
+      "quarantine_other": "Quarantine: {{count}} units"
+    }
+  },
+  "toast": {
+    "rmaSettled": "Settled supplier claim: {{claimNumber}}"
+  },
+  "lots": {
+    "columns": {
+      "lot": "Lot / Stamp",
+      "productDivision": "Product & Division",
+      "qtyValue": "Qty / Value",
+      "shelfWarranty": "Supplier Shelf-Warranty",
+      "ifSoldToday": "If Sold Today"
+    },
+    "received": "{{unit}} · Recv {{date}}",
+    "physicalExpiry": " · Phys Exp {{date}}",
+    "deadlineExpired": "EXPIRED ({{days}}d ago)",
+    "deadlineLeft": "{{days}}d left ({{date}})",
+    "noneConfigured": "None configured",
+    "validUntil": "Valid until {{date}}",
+    "noWarranty": "No Warranty (Clearance)",
+    "units_one": "{{count}} unit",
+    "units_other": "{{count}} units"
+  },
+  "rma": {
+    "heading": "Customer Warranty Claims & Supplier Recovery ({{count}})",
+    "empty": "No warranty claims logged yet. Open <b>Customer Ledger</b> and log a claim on any invoice to watch defective items move into Quarantine Claim Stock (230102) and queue here.",
+    "replaced": "Supplier Replaced Stock",
+    "creditNote": "Supplier Credit Note",
+    "writeOff": "Write Off Loss",
+    "closed": "Closed",
+    "status": {
+      "openWithSupplier": "Open with supplier",
+      "unrecoverable": "Unrecoverable",
+      "supplierReplacement": "Supplier replacement",
+      "supplierCredit": "Supplier credit",
+      "writtenOff": "Written off",
+      "customerLogged": "Customer logged"
+    }
+  }
+}

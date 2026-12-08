@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -6,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { WorkforceOverviewDto } from './workforce-recurring.api';
 import { useWorkforceRecurringMutations } from './workforce-recurring.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type WorkforceDrawerKind = 'employee' | 'target' | 'accrue';
 
@@ -18,6 +20,7 @@ export function WorkforceDrawer({
   data: WorkforceOverviewDto;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(['workforce', 'common']);
   const [code, setCode] = useState('EMP-01');
   const [name, setName] = useState('Bilal Ahmed');
   const [ratePct, setRatePct] = useState('3.5');
@@ -35,28 +38,28 @@ export function WorkforceDrawer({
 
       if (kind === 'employee') {
         await createEmployee.mutateAsync({ code, name, commissionEligible: true, commissionRatePct: Number(ratePct) });
-        toast.success(`Added salesperson ${name}`);
+        toast.success(t('drawer.toast.employeeAdded', { name }));
       } else if (kind === 'target') {
         await createTarget.mutateAsync({ employeeId: targetEmp, periodType: 'monthly', startDate, endDate, revenueTargetMajor: targetMajor, countTarget: 20 });
-        toast.success('Created sales target');
+        toast.success(t('drawer.toast.targetCreated'));
       } else if (kind === 'accrue') {
         const res = await accrueCommission.mutateAsync({ employeeId: targetEmp, periodStart: startDate, periodEnd: endDate, accrualDate: data.today });
 
-        toast.success(`Accrued commission ${res.payout.voucherNo}`);
+        toast.success(t('drawer.toast.commissionAccrued', { voucherNo: res.payout.voucherNo }));
       }
 
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
-  let title = 'Accrue Sales Commission';
+  let title = t('drawer.titles.accrue');
 
   if (kind === 'employee') {
-    title = 'Add Salesperson / Employee';
+    title = t('drawer.titles.employee');
   } else if (kind === 'target') {
-    title = 'Set Sales Target';
+    title = t('drawer.titles.target');
   }
 
   return (
@@ -64,40 +67,40 @@ export function WorkforceDrawer({
       isOpen={kind !== null}
       onClose={onClose}
       title={title}
-      subtitle="Tracks target attainment and posts balanced commission accrual journals"
+      subtitle={t('drawer.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         {kind === 'employee' ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Employee Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-              <Input label="Commission Rate %" type="number" step="0.1" value={ratePct} onChange={(e) => setRatePct(e.target.value)} required />
+              <Input label={t('drawer.employeeCode')} value={code} onChange={(e) => setCode(e.target.value)} required />
+              <Input label={t('drawer.commissionRate')} type="number" step="0.1" value={ratePct} onChange={(e) => setRatePct(e.target.value)} required />
             </div>
-            <Input label="Full Name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input label={t('drawer.fullName')} value={name} onChange={(e) => setName(e.target.value)} required />
           </>
         ) : (
           <>
             <Select
-              label="Salesperson"
+              label={t('drawer.salesperson')}
               value={employeeId || data.employees[0]?.id || ''}
               onChange={setEmployeeId}
               options={data.employees.map((e) => ({ value: e.id, label: `${e.code} — ${e.name} (${e.commissionRatePct}%)` }))}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Period Start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
-              <Input label="Period End" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+              <Input label={t('drawer.periodStart')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+              <Input label={t('drawer.periodEnd')} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
             </div>
             {kind === 'target' && (
-              <Input label="Revenue Target (PKR)" isMono value={targetMajor} onChange={(e) => setTargetMajor(e.target.value)} required />
+              <Input label={t('drawer.revenueTarget')} isMono value={targetMajor} onChange={(e) => setTargetMajor(e.target.value)} required />
             )}
           </>
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common:actions.cancel')}
           </Button>
           <Button type="submit" disabled={createEmployee.isPending || createTarget.isPending || accrueCommission.isPending}>
-            Save
+            {t('common:actions.save')}
           </Button>
         </div>
       </form>

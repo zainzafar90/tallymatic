@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import type { TopPartyRow } from './dashboard.api';
 
@@ -7,7 +8,7 @@ export interface DashboardPartyCardProps {
   title: string;
   actionLabel: string;
   emptyText: string;
-  docNoun: string;
+  docKind: 'invoice' | 'bill';
   currencyPrefix: string;
   rows: TopPartyRow[];
   onAction: () => void;
@@ -18,12 +19,14 @@ export function DashboardPartyCard({
   title,
   actionLabel,
   emptyText,
-  docNoun,
+  docKind,
   currencyPrefix,
   rows,
   onAction,
   onSelectParty,
 }: DashboardPartyCardProps) {
+  const { t } = useTranslation('dashboard');
+
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex items-center justify-between">
@@ -46,11 +49,11 @@ export function DashboardPartyCard({
               <div className="min-w-0">
                 <p className="truncate font-medium text-zinc-900 dark:text-white">{row.name}</p>
                 <p className="text-[11px] text-zinc-500">
-                  {row.openCount} open {docNoun}(s)
+                  {docKind === 'invoice' ? t('openInvoices', { count: row.openCount }) : t('openBills', { count: row.openCount })}
                 </p>
               </div>
               <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
-                {formatCurrency(row.balanceDue, currencyPrefix)}
+                {formatDisplayCurrency(row.balanceDue, currencyPrefix)}
               </span>
             </button>
           ))

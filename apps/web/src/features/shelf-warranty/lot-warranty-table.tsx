@@ -1,4 +1,6 @@
-import { formatCurrency } from '../../app/format-currency';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge, type BadgeColor } from '../../components/ui/badge';
 import { TableContainer } from '../../components/ui/table-container';
@@ -17,28 +19,29 @@ const SEVERITY_COLOR: Record<LotSeverity, BadgeColor> = {
   healthy: 'emerald',
 };
 
-function formatDeadlineLabel(lot: ShelfWarrantyLotItem): string {
+function formatDeadlineLabel(lot: ShelfWarrantyLotItem, t: TFunction<'warranty'>): string {
   if (lot.severity === 'expired') {
-    return `EXPIRED (${Math.abs(lot.supplierDaysRemaining ?? 0)}d ago)`;
+    return t('lots.deadlineExpired', { days: Math.abs(lot.supplierDaysRemaining ?? 0) });
   }
 
-  return `${lot.supplierDaysRemaining}d left (${lot.supplierWarrantyUntil})`;
+  return t('lots.deadlineLeft', { days: lot.supplierDaysRemaining, date: lot.supplierWarrantyUntil });
 }
 
 export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['warranty', 'common']);
 
   return (
     <TableContainer>
       <table className="w-full text-start text-sm">
         <thead className="border-b border-zinc-950/10 bg-zinc-50 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
           <tr>
-            <th className="whitespace-nowrap px-4 py-3">Lot / Stamp</th>
-            <th className="whitespace-nowrap px-4 py-3">Product & Division</th>
-            <th className="whitespace-nowrap px-4 py-3">Supplier</th>
-            <th className="whitespace-nowrap px-4 py-3 text-end">Qty / Value</th>
-            <th className="whitespace-nowrap px-4 py-3">Supplier Shelf-Warranty</th>
-            <th className="whitespace-nowrap px-4 py-3">If Sold Today</th>
+            <th className="whitespace-nowrap px-4 py-3">{t('lots.columns.lot')}</th>
+            <th className="whitespace-nowrap px-4 py-3">{t('lots.columns.productDivision')}</th>
+            <th className="whitespace-nowrap px-4 py-3">{t('common:fields.supplier')}</th>
+            <th className="whitespace-nowrap px-4 py-3 text-end">{t('lots.columns.qtyValue')}</th>
+            <th className="whitespace-nowrap px-4 py-3">{t('lots.columns.shelfWarranty')}</th>
+            <th className="whitespace-nowrap px-4 py-3">{t('lots.columns.ifSoldToday')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -50,34 +53,34 @@ export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
               <td className="px-4 py-3.5">
                 <p className="font-semibold text-zinc-950 dark:text-white">{lot.productName}</p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {lot.businessUnitName} · Recv {lot.receivedDate}
-                  {lot.shelfExpiryDate ? ` · Phys Exp ${lot.shelfExpiryDate}` : ''}
+                  {t('lots.received', { unit: lot.businessUnitName, date: lot.receivedDate })}
+                  {lot.shelfExpiryDate ? t('lots.physicalExpiry', { date: lot.shelfExpiryDate }) : ''}
                 </p>
               </td>
               <td className="px-4 py-3.5 text-xs text-zinc-600 dark:text-zinc-300">{lot.supplierName}</td>
               <td className="px-4 py-3.5 text-end font-mono-num text-xs">
-                <p className="font-semibold text-zinc-950 dark:text-white">{lot.qtyRemaining} units</p>
+                <p className="font-semibold text-zinc-950 dark:text-white">{t('lots.units', { count: lot.qtyRemaining })}</p>
                 <p className="text-zinc-500 dark:text-zinc-400">
-                  {formatCurrency(lot.stockValue, t.currencyPrefix)}
+                  {formatDisplayCurrency(lot.stockValue, currencyPrefix)}
                 </p>
               </td>
               <td className="px-4 py-3.5">
                 {lot.supplierWarrantyUntil ? (
                   <Badge color={SEVERITY_COLOR[lot.severity]} className="font-mono-num">
-                    {formatDeadlineLabel(lot)}
+                    {formatDeadlineLabel(lot, t)}
                   </Badge>
                 ) : (
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400">None configured</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('lots.noneConfigured')}</span>
                 )}
               </td>
               <td className="px-4 py-3.5 text-xs whitespace-normal">
                 {lot.ifSoldTodayClaimExpiresAt ? (
                   <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                    Valid until {lot.ifSoldTodayClaimExpiresAt}
+                    {t('lots.validUntil', { date: lot.ifSoldTodayClaimExpiresAt })}
                   </span>
                 ) : (
                   <span className="font-semibold text-rose-600 dark:text-rose-400">
-                    No Warranty (Clearance)
+                    {t('lots.noWarranty')}
                   </span>
                 )}
                 {lot.ifSoldTodayWarning && (

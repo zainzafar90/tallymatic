@@ -1,4 +1,5 @@
-import { requestJson } from '../../app/http-client';
+import type { ReportLocale } from '@tallymatic/shared';
+import { ApiHttpError, fetchWithNetworkError, requestJson, serverErrorMessage } from '../../app/http-client';
 import type { ReportRunResult, ReportsCatalogResponse } from './reports.types';
 
 export interface RunReportPayload {
@@ -21,8 +22,8 @@ export function runReportEngineApi(payload: RunReportPayload): Promise<{ ok: boo
   return requestJson('/api/reports/run', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function downloadReportExport(payload: RunReportPayload & { format: 'xlsx' | 'csv' | 'pdf' }): Promise<void> {
-  const res = await fetch('/api/reports/export', {
+export async function downloadReportExport(payload: RunReportPayload & { format: 'xlsx' | 'csv' | 'pdf'; locale: ReportLocale }): Promise<void> {
+  const res = await fetchWithNetworkError('/api/reports/export', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -30,7 +31,11 @@ export async function downloadReportExport(payload: RunReportPayload & { format:
   });
 
   if (!res.ok) {
-    throw new Error(`Export failed (${res.status})`);
+    const serverMessage = serverErrorMessage(await res.text());
+
+    throw serverMessage
+      ? new ApiHttpError(serverMessage, res.status)
+      : new ApiHttpError(`Export failed (${res.status})`, res.status, { code: 'httpStatus', params: { status: res.status } });
   }
 
   const blob = await res.blob();

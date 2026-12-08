@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
 import type { AppSection, NavigateFn, NavParams } from './nav-items';
 
@@ -76,6 +77,7 @@ export function SectionRouter({
   onNavigate,
   onConsumeAction,
 }: SectionRouterProps) {
+  const { t } = useTranslation('nav');
   const bankingTab = BANKING_SECTION_TAB[activeSection];
   const purchaseTab = PURCHASE_SECTION_TAB[activeSection];
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
@@ -83,7 +85,7 @@ export function SectionRouter({
   const isPipeline = activeSection === 'sales-quotations' || activeSection === 'sales-orders' || activeSection === 'sales-pipeline';
 
   return (
-    <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">Loading view...</div>}>
+    <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">{t('shell.loadingView')}</div>}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
       {activeSection === 'khata' && khataData && (
         <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />

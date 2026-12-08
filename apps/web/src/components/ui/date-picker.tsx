@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { CalendarDays, X } from 'lucide-react';
 import { formatDisplayDate } from '../../app/format-date';
@@ -26,13 +27,15 @@ export function DatePicker({
   label,
   ariaLabel,
   value,
-  placeholder = 'Pick a date',
+  placeholder,
   required = false,
   disabled = false,
   compact = false,
   className,
   onChange,
 }: DatePickerProps) {
+  const { t } = useTranslation('ui');
+  const resolvedPlaceholder = placeholder ?? t('datePicker.placeholder');
   const fallbackId = useId();
   const controlId = id ?? fallbackId;
   const smartQuery = useSmartSettings();
@@ -62,7 +65,7 @@ export function DatePicker({
             <PopoverButton
               id={controlId}
               disabled={disabled}
-              aria-label={ariaLabel ?? label ?? placeholder}
+              aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
               className={cn(
                 'group flex w-full cursor-pointer items-center gap-2 rounded-lg border border-zinc-950/10 bg-white text-start shadow-2xs transition-colors hover:border-zinc-950/20 focus:outline-none data-focus:border-zinc-950 data-open:border-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:hover:border-white/20 dark:data-focus:border-white/40 dark:data-open:border-white/40',
                 triggerSize,
@@ -81,7 +84,7 @@ export function DatePicker({
                 </span>
               ) : (
                 <span className="min-w-0 flex-1 truncate text-zinc-400 dark:text-zinc-500">
-                  {placeholder}
+                  {resolvedPlaceholder}
                 </span>
               )}
             </PopoverButton>
@@ -89,7 +92,7 @@ export function DatePicker({
             {!required && !disabled && selected && (
               <button
                 type="button"
-                aria-label="Clear date"
+                aria-label={t('datePicker.clearDate')}
                 onClick={(e) => {
                   e.stopPropagation();
                   onChange('');
@@ -106,7 +109,7 @@ export function DatePicker({
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
             className="z-[80] origin-top rounded-xl bg-white/95 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
           >
-            <Suspense fallback={<div className="h-[312px] w-[276px] p-3 text-xs text-zinc-400">Loading calendar...</div>}>
+            <Suspense fallback={<div className="h-[312px] w-[276px] p-3 text-xs text-zinc-400">{t('datePicker.loadingCalendar')}</div>}>
               <LazyCalendar
                 selected={selected}
                 allowClear={!required}

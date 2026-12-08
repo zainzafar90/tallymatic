@@ -1,0 +1,220 @@
+{
+  "actions": {
+    "newPurchaseOrder": "Naya Purchase Order",
+    "newSupplierBill": "Naya Supplier Bill",
+    "paySupplier": "Supplier ko Adaigi",
+    "purchaseReturn": "Purchase Return",
+    "convertToBill": "Bill Banayein",
+    "pdf": "PDF",
+    "paymentPdf": "Adaigi PDF",
+    "statement": "Statement",
+    "newSupplier": "Naya Supplier",
+    "newBillVi": "Naya Bill (VI)",
+    "addLine": "Line Add Karein",
+    "approvePostBill": "Manzoor Karke Bill Post Karein",
+    "postBillStockLot": "Bill aur Stock Lot Post Karein",
+    "postPurchaseReturn": "Purchase Return Post Karein",
+    "postPayment": "Adaigi Post Karein",
+    "createPurchaseOrder": "Purchase Order Banayein",
+    "creatingPo": "PO ban raha hai...",
+    "officialPdf": "Official PDF",
+    "table": "Table",
+    "whatsapp": "WhatsApp",
+    "pay": "Adaigi"
+  },
+  "page": {
+    "loading": "Purchases load ho rahi hain...",
+    "loadFailed": "Supplier payables load nahi ho sakin",
+    "more": "Mazeed",
+    "documentPdf": "Document PDF",
+    "payable": "Qabil-e-Adaigi",
+    "unpaidBills_one": "{{count}} unpaid bill",
+    "unpaidBills_other": "{{count}} unpaid bills",
+    "openOrders_one": "{{count}} open order",
+    "openOrders_other": "{{count}} open orders",
+    "titles": {
+      "orders": "Purchase Orders",
+      "bills": "Supplier Bills",
+      "payments": "Supplier Adaigiyan"
+    },
+    "tabs": {
+      "orders": "Purchase Orders ({{total}})",
+      "bills": "Bills ({{total}})",
+      "payments": "Adaigiyan ({{total}})"
+    }
+  },
+  "bills": {
+    "columns": {
+      "number": "Bill #",
+      "balanceDue": "Baqaya Raqam"
+    },
+    "empty": "Abhi tak koi supplier bill post nahi hua.",
+    "pdfTitle": "Supplier Bill PDF — {{number}}",
+    "summary": "Supplier Bill {{number}} · {{supplier}} · Total: {{total}} · Baqaya: {{due}}",
+    "statementTitle": "Supplier Statement — {{supplier}}",
+    "voidTitle": "Bill {{number}} Void Karein"
+  },
+  "orders": {
+    "columns": {
+      "number": "Order #",
+      "orderDate": "Order ki Tareekh",
+      "orderedBilled": "Order / Bill Shuda",
+      "action": "Amal"
+    },
+    "empty": "Abhi tak koi purchase order nahi bana."
+  },
+  "payments": {
+    "columns": {
+      "voucher": "Voucher #",
+      "cashBank": "Cash / Bank",
+      "wht": "WHT",
+      "totalSettled": "Kul Adaigi"
+    },
+    "empty": "Abhi tak koi supplier adaigi darj nahi hui.",
+    "pdfTitle": "Supplier Adaigi PDF — {{number}}",
+    "summary": "Supplier Adaigi {{number}} · {{supplier}} · Adaigi: {{settled}}",
+    "voidTitle": "Adaigi {{number}} Void Karein"
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "loading": "Suppliers load ho rahe hain...",
+    "loadFailed": "Suppliers load nahi ho sake",
+    "subtitle_one": "{{count}} supplier · Kul Payables: {{amount}}",
+    "subtitle_other": "{{count}} suppliers · Kul Payables: {{amount}}",
+    "searchPlaceholder": "Supplier ka naam, A/C # ya phone talaash karein...",
+    "columns": {
+      "accountNo": "A/C #",
+      "payableBalance": "Payable Balance"
+    },
+    "terms": "Muddat: {{days}} din · Shelf Warranty: {{warranty}} din"
+  },
+  "order": {
+    "title": "Naya Purchase Order (PO)",
+    "subtitle": "3-way Order / Wasool / Bill tracking ke liye manzoor shuda PO banayein.",
+    "orderDate": "Order ki Tareekh",
+    "expectedDelivery": "Mutawaqqa Delivery",
+    "memoPlaceholder": "Ikhtiyari memo...",
+    "orderLines": "Order Lines",
+    "productAria": "PO Product {{number}}",
+    "unitCost": "Unit Cost",
+    "validation": "Supplier aur kam az kam aik product line chunein jis mein qty aur cost musbat ho",
+    "created": "Purchase Order {{number}} ban gaya"
+  },
+  "newBill": {
+    "title": "Naya Supplier Bill",
+    "subtitle": "Stock ki kharidari (batch warranty aur expiry ke saath) aur seedhe akhrajaat aik mutawazin bill par darj karein.",
+    "back": "Supplier Bills",
+    "loading": "Supplier bill workspace load ho raha hai...",
+    "searchSupplier": "Supplier talaash karein...",
+    "linkedPo": "Mansalik Purchase Order",
+    "searchPo": "PO talaash karein...",
+    "directBill": "Koi nahi (Seedha Bill)",
+    "billDate": "Bill ki Tareekh",
+    "dueDate": "Akhri Tareekh (Ikhtiyari)",
+    "supplierInvoice": "Supplier Invoice #",
+    "refPlaceholder": "Ikhtiyari hawala",
+    "overbilling": "Order shuda PO qty se zyada ka bill allow karein (Manager ki manzoori zaroori)",
+    "paymentPanel": "Foran Supplier Adaigi Shamil Karein (Ikhtiyari Cash / Bank Adaigi)",
+    "validation": "Kam az kam aik product ya expense line shamil karein",
+    "postedWithPayment": "{{number}} post ho gaya + Foran Adaigi",
+    "posted": "Supplier Bill {{number}} post ho gaya"
+  },
+  "lines": {
+    "productsTitle": "Products aur Stock Batches",
+    "addProduct": "Product Add Karein",
+    "searchProduct": "SKU ya product talaash karein...",
+    "selectItem": "Stock item chunein...",
+    "qty": "Qty",
+    "unitCost": "Unit Cost",
+    "batch": "Batch #",
+    "auto": "Auto",
+    "expiryOptional": "Expiry (Ikh.)",
+    "warrantyDays": "Warr(din)",
+    "taxPct": "Tax%",
+    "expensesTitle": "Akhrajaat ki Tafseel (Freight, Utilities aur Seedhe Overheads)",
+    "addExpense": "Expense Line Add Karein",
+    "expenseHint": "Ikhtiyari — freight, kiraya ya overhead seedha is bill par post karne ke liye Expense Line Add Karein par click karein.",
+    "expenseAccount": "Expense Account",
+    "searchExpenseAccount": "Expense account talaash karein...",
+    "descriptionPlaceholder": "misaal: Air Freight / Bijli",
+    "totals": "Products: {{products}} · Akhrajaat: {{expenses}}",
+    "billTotal": "Bill ka Total: {{total}}"
+  },
+  "billDrawer": {
+    "title": "Supplier Bill Darj Karein (VI)",
+    "subtitle": "Stock + Trade Creditors post karta hai aur Dual-Clock Stock Lot + FIFO layer banata hai",
+    "searchProduct": "SKU ya product talaash karein...",
+    "searchSupplier": "Supplier talaash karein...",
+    "qty": "Qty",
+    "unitCost": "Unit Cost",
+    "taxPct": "Tax %",
+    "lotCode": "Lot / Batch Code",
+    "auto": "Auto",
+    "warranty": "Supplier Warr. (din)",
+    "shelfExpiry": "Shelf Expiry",
+    "posted": "Supplier Bill {{number}} Dual-Clock Stock Lot ke saath post ho gaya"
+  },
+  "credit": {
+    "reason": "Wajah",
+    "title": "Purchase Return / Supplier Credit",
+    "subtitle": "Supplier ko stock wapas karein aur apna payable balance khud-ba-khud kam karein.",
+    "linkBill": "Supplier Bill se Jorein (Ikhtiyari)",
+    "searchBill": "Supplier bill talaash karein...",
+    "generalReturn": "Aam Return (Kisi Bill se Mansalik Nahi)",
+    "billOption": "{{number}} · Balance {{balance}}",
+    "productReturned": "Wapas Kiya Gaya Product",
+    "returnDate": "Return ki Tareekh",
+    "qtyReturned": "Wapas Qty",
+    "taxPct": "Tax %",
+    "reasonPlaceholder": "misaal: Kharab maal supplier ko wapas kiya",
+    "posted": "Purchase Return {{number}} post ho gaya"
+  },
+  "payment": {
+    "title": "Supplier ko Adaigi",
+    "subtitle": "Cash, bank transfer ya cheque adaigi darj karein, ikhtiyari withholding tax ke saath.",
+    "searchSupplier": "Supplier talaash karein...",
+    "paymentDate": "Adaigi ki Tareekh",
+    "method": "Adaigi ka Tareeqa",
+    "methods": {
+      "bank_transfer": "Bank Transfer / IBFT",
+      "cash": "Cash",
+      "cheque": "Cheque"
+    },
+    "whtRate": "Withholding Tax Rate (Auto-Hisaab)",
+    "wht": {
+      "none": "Koi Withholding Tax Nahi (0%)",
+      "goodsFiler": "Maal — Filer (4.5%)",
+      "goodsNonFiler": "Maal — Non-Filer (5.5%)",
+      "servicesFiler": "Khidmat — Filer (9%)"
+    },
+    "cashBankPayout": "Cash / Bank Adaigi",
+    "taxWithheld": "Roka Gaya Tax",
+    "formula": "Adaigi + Roka Gaya Tax = Kul Adaigi",
+    "payFrom": "Adaigi ka Account",
+    "allocation": "Division Taqseem",
+    "alloc": {
+      "pro_rata": "Hisse ke Hisaab se Taqseem (Baqaya ke Mutabiq)",
+      "priority_waterfall": "Division ki Tarjeeh ke Mutabiq"
+    },
+    "referenceLabel": "Hawala / Cheque # (Ikhtiyari)",
+    "referencePlaceholder": "misaal: IBFT-88412",
+    "posted": "Supplier Adaigi {{number}} post ho gayi"
+  },
+  "statement": {
+    "title": "Supplier Statement",
+    "titleNamed": "Supplier Statement — {{name}}",
+    "subtitle": "A/C {{account}} · Akhri Payable: {{amount}}",
+    "share": "Supplier Statement · {{name}} ({{account}}) · Akhri Payable: {{amount}}",
+    "loadFailed": "Supplier statement load nahi ho saka",
+    "loadingLines": "Ledger lines load ho rahi hain...",
+    "broughtForward": "Pichla Balance (Aagay Laya Gaya)",
+    "bf": "B/F",
+    "empty": "Is muddat mein koi supplier len-den nahi hua.",
+    "columns": {
+      "voucher": "Voucher",
+      "details": "Tafseel",
+      "debit": "Debit (Adaigi/VC)",
+      "credit": "Credit (Bill)"
+    }
+  }
+}

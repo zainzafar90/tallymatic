@@ -1,0 +1,64 @@
+{
+  "loading": "Loading tasks and approvals...",
+  "loadFailed": "Could not load the Task Center. Please refresh and try again.",
+  "title": "Task Center",
+  "subtitle": "Track daily team follow-ups, tax filing reminders, and pending manager approvals.",
+  "openTasks_one": "{{count}} Open Task",
+  "openTasks_other": "{{count}} Open Tasks",
+  "manageUsers": "Manage Users & Roles",
+  "tabs": {
+    "tasks": "Tasks ({{count}})",
+    "approvals": "Pending Approvals ({{count}})"
+  },
+  "tasks": {
+    "status": {
+      "open": "Open",
+      "inProgress": "In Progress",
+      "done": "Done"
+    },
+    "toast": {
+      "added": "Task added",
+      "statusChanged": "Task marked as {{status}}",
+      "removed": "Task removed"
+    },
+    "form": {
+      "title": "Task Title",
+      "titlePlaceholder": "e.g. Follow up on cheque clearance",
+      "notes": "Notes (Optional)",
+      "notesPlaceholder": "Extra details...",
+      "assignTo": "Assign To",
+      "unassigned": "Unassigned"
+    },
+    "columns": {
+      "task": "Task",
+      "assignedTo": "Assigned To"
+    },
+    "empty": "No tasks yet. Add your first shop follow-up or filing reminder above.",
+    "start": "Start",
+    "markDone": "Mark Done",
+    "deleteAria": "Delete {{title}}"
+  },
+  "approvals": {
+    "item": "Item",
+    "requestedBy": "Requested By",
+    "decision": "Decision",
+    "empty": "No pending approvals right now.",
+    "notePlaceholder": "Optional note...",
+    "approve": "Approve",
+    "reject": "Reject",
+    "awaitingManager": "Awaiting Manager",
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "entities": {
+      "org_member_policy": "Member Access Policy",
+      "task": "Task"
+    },
+    "toast": {
+      "approved": "Request approved",
+      "rejected": "Request rejected"
+    }
+  }
+}

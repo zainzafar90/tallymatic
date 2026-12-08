@@ -1,7 +1,10 @@
 import { Sparkles } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { Trans, useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
+import { claimResolutionKey } from './claim-resolution-key';
 import type { CustomerClaimSummary, ReceiptView } from './khata.types';
 
 export interface ReceiptsClaimsFeedProps {
@@ -9,24 +12,25 @@ export interface ReceiptsClaimsFeedProps {
   claims: CustomerClaimSummary[];
 }
 
-const ALLOC_LABELS: Record<string, string> = {
-  pro_rata: 'Split Proportionally',
-  priority_waterfall: 'Priority Waterfall',
-  manual: 'Manual Split',
+const ALLOC_KEYS: Record<string, ParseKeys<'ledger'>> = {
+  pro_rata: 'allocation.pro_rata',
+  priority_waterfall: 'allocation.priority_waterfall',
+  manual: 'allocation.manual',
 };
 
 export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          {t.trancheReceiptsTitle} ({receipts.length})
+          {t('trancheReceiptsTitle')} ({receipts.length})
         </h4>
         <div className="mt-3 space-y-2.5">
           {receipts.length === 0 ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">No installments recorded yet.</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('receipts.empty')}</p>
           ) : (
             receipts.map((receipt) => (
               <div
@@ -35,9 +39,9 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
-                    {receipt.voucherNo} · +{formatCurrency(receipt.totalSettled, t.currencyPrefix)}
+                    {receipt.voucherNo} · +{formatDisplayCurrency(receipt.totalSettled, currencyPrefix)}
                   </span>
-                  <Badge color="zinc">{ALLOC_LABELS[receipt.allocationMode] ?? receipt.allocationMode}</Badge>
+                  <Badge color="zinc">{t(ALLOC_KEYS[receipt.allocationMode] ?? 'allocation.manual')}</Badge>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {receipt.allocations.map((alloc) => (
@@ -57,12 +61,17 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
 
       <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          {t.claimsClearingTitle} ({claims.length})
+          {t('claimsClearingTitle')} ({claims.length})
         </h4>
         <div className="mt-3 space-y-2.5">
           {claims.length === 0 ? (
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              No warranty claims logged for this customer yet. Use <strong>{t.logClaim}</strong> to record a defective return or swap.
+              <Trans
+                t={t}
+                i18nKey="receipts.noClaims"
+                values={{ action: t('logClaim') }}
+                components={{ bold: <strong /> }}
+              />
             </p>
           ) : (
             claims.map((claim) => (
@@ -72,12 +81,12 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-num font-semibold text-rose-700 dark:text-rose-300">
-                    {claim.claimNumber} · {claim.resolution.replace('_', ' ')}
+                    {claim.claimNumber} · {t(claimResolutionKey(claim.resolution))}
                   </span>
                   <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
                     {claim.approvedAmount > 0
-                      ? formatCurrency(claim.approvedAmount, t.currencyPrefix)
-                      : 'Direct Swap'}
+                      ? formatDisplayCurrency(claim.approvedAmount, currencyPrefix)
+                      : '—'}
                   </span>
                 </div>
                 <p className="mt-1 text-zinc-800 dark:text-zinc-200">
@@ -86,10 +95,11 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
                 {claim.interUnitClearings.length > 0 && (
                   <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     <Sparkles className="size-3.5 shrink-0" />
-                    Auto Clearing:{' '}
-                    {claim.interUnitClearings
-                      .map((item) => `${item.fromUnitName} → ${item.toUnitName} ${formatCurrency(item.amount, t.currencyPrefix)}`)
-                      .join(' · ')}
+                    {t('receipts.autoClearing', {
+                      items: claim.interUnitClearings
+                        .map((item) => `${item.fromUnitName} → ${item.toUnitName} ${formatDisplayCurrency(item.amount, currencyPrefix)}`)
+                        .join(' · '),
+                    })}
                   </div>
                 )}
               </div>

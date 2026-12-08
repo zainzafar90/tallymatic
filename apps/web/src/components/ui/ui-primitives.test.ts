@@ -1,23 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import { i18n } from '../../i18n';
 import { filterComboboxOptions } from './combobox-filter';
 import { buildYearOptions, parseIsoDate, toIsoDate } from './date-picker-utils';
 import { describeMoneyDisplay } from './money';
 import { resolveStatusBadge } from './status-badge';
 
+const tCommon = i18n.getFixedT('en', 'common');
+const tUi = i18n.getFixedT('en', 'ui');
+
 describe('Shared design system primitives', () => {
   it('formats party and signed money states with neutral zero and customer advance labels', () => {
     expect(describeMoneyDisplay(0, 'PKR', 'party').tone).toBe('neutral');
-    expect(describeMoneyDisplay(4500, 'PKR', 'party')).toMatchObject({ tone: 'positive', suffix: 'Due' });
-    expect(describeMoneyDisplay(-4710.4, 'PKR', 'party')).toMatchObject({ tone: 'credit', suffix: 'Advance' });
+    const due = describeMoneyDisplay(4500, 'PKR', 'party');
+    const advance = describeMoneyDisplay(-4710.4, 'PKR', 'party');
+
+    expect(due.tone).toBe('positive');
+    expect(due.suffixKey && tUi(due.suffixKey)).toBe('Due');
+    expect(advance.tone).toBe('credit');
+    expect(advance.suffixKey && tUi(advance.suffixKey)).toBe('Advance');
     expect(describeMoneyDisplay(-250, 'PKR', 'signed').tone).toBe('negative');
   });
 
   it('maps raw database status enums into human-readable badges', () => {
-    expect(resolveStatusBadge('partially_paid')).toEqual({ label: 'Partial', color: 'amber' });
-    expect(resolveStatusBadge('approved')).toEqual({ label: 'Open', color: 'amber' });
-    expect(resolveStatusBadge('voided')).toEqual({ label: 'Voided', color: 'rose' });
-    expect(resolveStatusBadge('critical_7d')).toEqual({ label: 'Critical ≤7d', color: 'rose' });
-    expect(resolveStatusBadge('quarantine_claim')).toEqual({ label: 'Quarantine', color: 'rose' });
+    expect(resolveStatusBadge('partially_paid', tCommon)).toEqual({ label: 'Partial', color: 'amber' });
+    expect(resolveStatusBadge('approved', tCommon)).toEqual({ label: 'Open', color: 'amber' });
+    expect(resolveStatusBadge('voided', tCommon)).toEqual({ label: 'Voided', color: 'rose' });
+    expect(resolveStatusBadge('critical_7d', tCommon)).toEqual({ label: 'Critical ≤7d', color: 'rose' });
+    expect(resolveStatusBadge('quarantine_claim', tCommon)).toEqual({ label: 'Quarantine', color: 'rose' });
+    expect(resolveStatusBadge('some_new_state', tCommon)).toEqual({ label: 'Some New State', color: 'zinc' });
+    expect(resolveStatusBadge('', tCommon)).toEqual({ label: 'Unknown', color: 'zinc' });
   });
 
   it('filters and caps large 3,500-SKU catalogs for instant combobox rendering', () => {

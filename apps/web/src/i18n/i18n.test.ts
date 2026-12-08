@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { ERP_NAV_MENUS, getQuickCreateColumns, SECTION_LABELS } from '../app/nav-items';
+import { SETTINGS_COLUMNS } from '../app/settings-menu';
+import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
+import { formatLocaleDate, formatLocaleMoney, formatLocaleNumber, getCurrencyPrefix } from './format';
+import { APP_LOCALES, i18n, LOCALE_META, LOCALE_RESOURCES, nextLocaleInCycle, type AppLocale } from './index';
+
+type Tree = { [key: string]: string | Tree };
+
+function flatten(tree: Tree, prefix = ''): Map<string, string> {
+  const out = new Map<string, string>();
+
+  for (const [key, value] of Object.entries(tree)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+
+    if (typeof value === 'string') {
+      out.set(path, value);
+    } else {
+      flatten(value, path).forEach((v, k) => out.set(k, v));
+    }
+  }
+
+  return out;
+}
+
+function placeholders(value: string): string[] {
+  return [...value.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1] ?? '').sort();
+}
+
+function catalog(locale: AppLocale): Map<string, string> {
+  const out = new Map<string, string>();
+
+  for (const [ns, tree] of Object.entries(LOCALE_RESOURCES[locale])) {
+    flatten(tree as Tree).forEach((v, k) => out.set(`${ns}:${k}`, v));
+  }
+
+  return out;
+}
+
+const EN = catalog('en');
+
+describe('i18n catalog parity', () => {
+  it('loads identical namespace sets for every locale', () => {
+    const enNs = Object.keys(LOCALE_RESOURCES.en).sort();
+
+    for (const locale of APP_LOCALES) {
+      expect(Object.keys(LOCALE_RESOURCES[locale]).sort()).toEqual(enNs);
+    }
+  });
+
+  it.each(['roman', 'ur'] as const)('%s has exact deep key parity with en', (locale) => {
+    const other = catalog(locale);
+
+    expect([...other.keys()].filter((k) => !EN.has(k))).toEqual([]);
+    expect([...EN.keys()].filter((k) => !other.has(k))).toEqual([]);
+  });
+
+  it.each(APP_LOCALES)('%s has no empty or whitespace-only values', (locale) => {
+    const empty = [...catalog(locale)].filter(([, v]) => v.trim().length === 0).map(([k]) => k);
+
+    expect(empty).toEqual([]);
+  });
+
+  it.each(['roman', 'ur'] as const)('%s keeps every {{placeholder}} identical to en', (locale) => {
+    const other = catalog(locale);
+    const mismatched = [...EN].filter(([k, v]) => placeholders(v).join() !== placeholders(other.get(k) ?? '').join());
+
+    expect(mismatched.map(([k]) => k)).toEqual([]);
+  });
+});
+
+describe('Customer Ledger naming', () => {
+  it('never says khata in English copy', () => {
+    expect([...EN].filter(([, v]) => /khata/i.test(v)).map(([k]) => k)).toEqual([]);
+  });
+
+  it('labels the ledger per locale', () => {
+    const expected: Record<AppLocale, string> = {
+      en: 'Customer Ledger',
+      roman: 'Customer Ledger (Khata)',
+      ur: 'کسٹمر لیجر (کھاتہ)',
+    };
+
+    for (const locale of APP_LOCALES) {
+      const t = i18n.getFixedT(LOCALE_META[locale].i18nCode, 'nav');
+
+      expect(t('items.khata')).toBe(expected[locale]);
+      expect(t('sections.khata')).toBe(expected[locale]);
+      expect(i18n.getFixedT(LOCALE_META[locale].i18nCode, 'ledger')('title')).toBe(expected[locale]);
+    }
+  });
+});
+
+describe('navigation keys resolve in every locale', () => {
+  const navKeys = [
+    ...ERP_NAV_MENUS.flatMap((m) => [m.labelKey, ...(m.children ?? []).map((c) => c.labelKey)]),
+    ...Object.values(SECTION_LABELS).flatMap((s) => [s.groupKey, s.titleKey]),
+    ...getQuickCreateColumns(FALLBACK_SMART_SETTINGS.modules).flatMap((c) => [c.headingKey, ...c.items.map((i) => i.labelKey)]),
+    ...SETTINGS_COLUMNS.flatMap((c) => [c.headingKey, ...c.items.map((i) => i.labelKey)]),
+  ];
+
+  it.each(APP_LOCALES)('%s resolves every nav, section, quick-create, and settings key', (locale) => {
+    const nav = LOCALE_RESOURCES[locale].nav as Tree;
+    const flat = flatten(nav);
+
+    expect(navKeys.length).toBeGreaterThan(80);
+    expect(navKeys.filter((key) => !flat.get(key))).toEqual([]);
+  });
+});
+
+describe('locale behaviour and formatting', () => {
+  it('cycles en -> roman -> ur -> en and flags RTL only for ur', () => {
+    expect(nextLocaleInCycle('en')).toBe('roman');
+    expect(nextLocaleInCycle('roman')).toBe('ur');
+    expect(nextLocaleInCycle('ur')).toBe('en');
+    expect(APP_LOCALES.filter((l) => LOCALE_META[l].isRtl)).toEqual(['ur']);
+  });
+
+  it('uses localized PKR prefixes and keeps foreign codes', () => {
+    expect(getCurrencyPrefix('en')).toBe('PKR');
+    expect(getCurrencyPrefix('roman')).toBe('Rs.');
+    expect(getCurrencyPrefix('ur')).toBe('روپے');
+    expect(getCurrencyPrefix('ur', 'USD')).toBe('USD');
+    expect(formatLocaleMoney(1250.5, 'en')).toBe('PKR 1,250.50');
+    expect(formatLocaleMoney(-1250.5, 'roman')).toBe('Rs. -1,250.50');
+  });
+
+  it('keeps Western digits for numbers and dates in every locale', () => {
+    for (const locale of APP_LOCALES) {
+      expect(formatLocaleNumber(1234567.891, locale)).toMatch(/^1,234,567\.89$/);
+      expect(formatLocaleDate('2026-12-08', locale)).toMatch(/2026/);
+      expect(formatLocaleDate('2026-12-08', locale)).toMatch(/\b8\b/);
+    }
+
+    expect(formatLocaleDate(null, 'en')).toBe('—');
+  });
+
+});

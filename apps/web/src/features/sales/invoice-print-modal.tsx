@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { ParseKeys } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
@@ -13,29 +15,41 @@ export interface InvoicePrintModalProps {
   onClose: () => void;
 }
 
-const TEMPLATES: Array<{ id: PrintTemplateKind; apiTemplate: string; label: string; costOnly?: boolean }> = [
-  { id: 'a4_en', apiTemplate: 'a4', label: 'A4 English' },
-  { id: 'mini', apiTemplate: 'mini80mm', label: '80mm Thermal' },
-  { id: 'urdu', apiTemplate: 'urdu', label: 'Bilingual / Urdu' },
-  { id: 'delivery_note', apiTemplate: 'delivery_note', label: 'Delivery Note' },
-  { id: 'journal_fifo', apiTemplate: 'journal_fifo', label: 'Journal & FIFO', costOnly: true },
+type SalesKey = ParseKeys<'sales'>;
+
+const TEMPLATES: Array<{ id: PrintTemplateKind; apiTemplate: string; labelKey: SalesKey; costOnly?: boolean }> = [
+  { id: 'a4_en', apiTemplate: 'a4', labelKey: 'print.templates.a4En' },
+  { id: 'mini', apiTemplate: 'mini80mm', labelKey: 'print.templates.mini' },
+  { id: 'urdu', apiTemplate: 'urdu', labelKey: 'print.templates.urdu' },
+  { id: 'delivery_note', apiTemplate: 'delivery_note', labelKey: 'print.templates.deliveryNote' },
+  { id: 'journal_fifo', apiTemplate: 'journal_fifo', labelKey: 'print.templates.journalFifo', costOnly: true },
 ];
 
 function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; initialTemplate: PrintTemplateKind }) {
+  const { t } = useTranslation('sales');
   const [template, setTemplate] = useState<PrintTemplateKind>(initialTemplate);
   const detailQuery = useSalesInvoiceDetail(invoiceId);
   const data = detailQuery.data;
   const hideCost = Boolean((data as { hideCostAndMargin?: boolean } | undefined)?.hideCostAndMargin);
-  const availableTemplates = TEMPLATES.filter((t) => !t.costOnly || !hideCost);
-  const activeTpl = availableTemplates.find((t) => t.id === template) ?? availableTemplates[0];
+  const availableTemplates = TEMPLATES.filter((tpl) => !tpl.costOnly || !hideCost);
+  const activeTpl = availableTemplates.find((tpl) => tpl.id === template) ?? availableTemplates[0];
   const apiTpl = activeTpl ? activeTpl.apiTemplate : 'a4';
   const pdfUrl = `/api/sales/invoices/${encodeURIComponent(invoiceId)}/pdf?template=${apiTpl}`;
   const summary = data
     ? [
-        `${data.org.name} — ${data.invoice.docType === 'SC' ? 'Credit Note' : 'Invoice'} ${data.invoice.invoiceNumber}`,
-        `Date: ${data.invoice.invoiceDate} | Party: ${data.customer.name}`,
-        `Total: ${formatCurrency(data.invoice.total, data.org.currency)} | Balance Due: ${formatCurrency(data.invoice.balanceDue, data.org.currency)}`,
-        data.customer.liveKhataToken ? `Live Statement: ${window.location.origin}/khata/${encodeURIComponent(data.customer.liveKhataToken)}` : '',
+        t('print.summary.header', {
+          org: data.org.name,
+          docLabel: data.invoice.docType === 'SC' ? t('print.creditNote') : t('print.invoice'),
+          number: data.invoice.invoiceNumber,
+        }),
+        t('print.summary.dateParty', { date: data.invoice.invoiceDate, party: data.customer.name }),
+        t('print.summary.totals', {
+          total: formatCurrency(data.invoice.total, data.org.currency),
+          balance: formatCurrency(data.invoice.balanceDue, data.org.currency),
+        }),
+        data.customer.liveKhataToken
+          ? t('print.summary.liveStatement', { url: `${window.location.origin}/khata/${encodeURIComponent(data.customer.liveKhataToken)}` })
+          : '',
       ]
         .filter(Boolean)
         .join('\n')
@@ -51,7 +65,7 @@ function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; ini
             variant={activeTpl?.id === tpl.id ? 'dark' : 'outline'}
             onClick={() => setTemplate(tpl.id)}
           >
-            {tpl.label}
+            {t(tpl.labelKey)}
           </Button>
         ))}
       </div>
@@ -67,12 +81,14 @@ function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; ini
 }
 
 export function InvoicePrintModal({ invoiceId, initialTemplate = 'a4_en', onClose }: InvoicePrintModalProps) {
+  const { t } = useTranslation('sales');
+
   return (
     <SheetDialog
       isOpen={Boolean(invoiceId)}
       onClose={onClose}
-      title="PDF Voucher Preview"
-      subtitle="Server-generated vector PDF with your live Company Profile letterhead and FBR fiscal metadata."
+      title={t('print.title')}
+      subtitle={t('print.subtitle')}
       size="lg"
     >
       {invoiceId && <InvoicePdfBody key={`${invoiceId}-${initialTemplate}`} invoiceId={invoiceId} initialTemplate={initialTemplate} />}

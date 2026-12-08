@@ -22,6 +22,27 @@ export interface AsyncEntityComboboxProps<T extends { id: string }> {
   onSelect: (value: string, item?: T) => void;
 }
 
+export function buildAsyncOptions<T extends { id: string }>(
+  items: T[],
+  value: string,
+  pinned: T | null,
+  fallbackOption: ComboboxOption | undefined,
+  mapOption: (item: T) => ComboboxOption,
+): ComboboxOption[] {
+  const opts = items.map(mapOption);
+
+  if (!value || opts.some((o) => o.value === value)) {
+    return opts;
+  }
+
+  const pinnedOption = pinned ? mapOption(pinned) : null;
+  const keep = pinnedOption?.value === value ? pinnedOption : null;
+  const fallback = fallbackOption?.value === value ? fallbackOption : null;
+  const selected = keep ?? fallback;
+
+  return selected ? [selected, ...opts] : opts;
+}
+
 export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>({
   id,
   label,
@@ -29,7 +50,7 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   entityType,
   value,
   fallbackOption,
-  placeholder = 'Type to search...',
+  placeholder,
   compact = false,
   disabled = false,
   className,
@@ -39,23 +60,13 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   const [searchText, setSearchText] = useState('');
   const debounced = useDebouncedValue(searchText, 160);
   const query = useMastersSearch<T>(entityType, debounced, true, 40);
-  const [pinned, setPinned] = useState<ComboboxOption | null>(null);
+  const [pinned, setPinned] = useState<T | null>(null);
 
   const { options, itemById } = useMemo(() => {
     const items = query.data?.items ?? [];
     const byId = new Map<string, T>(items.map((it) => [it.id, it]));
-    const opts = items.map(mapOption);
-    const hasSelected = Boolean(value) && opts.some((o) => o.value === value);
 
-    if (value && !hasSelected) {
-      const keep = (pinned?.value === value ? pinned : null) ?? (fallbackOption?.value === value ? fallbackOption : null);
-
-      if (keep) {
-        opts.unshift(keep);
-      }
-    }
-
-    return { options: opts, itemById: byId };
+    return { options: buildAsyncOptions(items, value, pinned, fallbackOption, mapOption), itemById: byId };
   }, [query.data, mapOption, value, pinned, fallbackOption]);
 
   return (
@@ -77,7 +88,7 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
         const hit = itemById.get(nextId);
 
         if (hit) {
-          setPinned(mapOption(hit));
+          setPinned(hit);
         }
 
         onSelect(nextId, hit);

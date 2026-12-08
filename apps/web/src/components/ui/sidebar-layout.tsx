@@ -1,4 +1,5 @@
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
+import { useTranslation } from 'react-i18next';
 import { Menu, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -19,6 +20,8 @@ export function SidebarLayout({
   mobileBottomNav,
   children,
 }: SidebarLayoutProps) {
+  const { t } = useTranslation('ui');
+
   return (
     <div className="relative isolate flex min-h-dvh w-full bg-white max-lg:flex-col lg:bg-zinc-100 dark:bg-zinc-900 dark:lg:bg-zinc-950">
       <div className="fixed inset-y-0 start-0 w-64 max-lg:hidden">{sidebar}</div>
@@ -42,7 +45,7 @@ export function SidebarLayout({
                 <button
                   type="button"
                   onClick={() => onMobileSidebarChange(false)}
-                  aria-label="Close navigation"
+                  aria-label={t('nav.close')}
                   className="relative rounded-lg p-2 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2" />
@@ -59,7 +62,7 @@ export function SidebarLayout({
         <button
           type="button"
           onClick={() => onMobileSidebarChange(true)}
-          aria-label="Open navigation"
+          aria-label={t('nav.open')}
           className="relative shrink-0 rounded-lg p-2 text-zinc-700 hover:bg-zinc-950/5 dark:text-zinc-300 dark:hover:bg-white/10"
         >
           <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2" />

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, MessageCircle, Table2 } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
@@ -37,7 +38,8 @@ export interface SupplierStatementModalProps {
 }
 
 function SupplierStatementContent({ supplierId, onClose }: { supplierId: string; onClose: () => void }) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['purchases', 'common']);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -64,7 +66,11 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
   const waUrl = data?.supplier.phone
     ? buildWhatsAppShareUrl(
         data.supplier.phone,
-        `Supplier Statement · ${data.supplier.name} (${data.supplier.accountNumber}) · Closing Payable: ${formatCurrency(data.closingBalance, t.currencyPrefix)}`
+        t('statement.share', {
+          name: data.supplier.name,
+          account: data.supplier.accountNumber,
+          amount: formatCurrency(data.closingBalance, currencyPrefix),
+        })
       )
     : null;
 
@@ -73,32 +79,32 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
       isOpen
       onClose={onClose}
       size="xl"
-      title={data ? `Supplier Statement — ${data.supplier.name}` : 'Supplier Statement'}
-      subtitle={data ? `A/C ${data.supplier.accountNumber} · Closing Payable: ${formatCurrency(data.closingBalance, t.currencyPrefix)}` : undefined}
+      title={data ? t('statement.titleNamed', { name: data.supplier.name }) : t('statement.title')}
+      subtitle={data ? t('statement.subtitle', { account: isolateLtr(data.supplier.accountNumber), amount: isolateLtr(formatDisplayCurrency(data.closingBalance, currencyPrefix)) }) : undefined}
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2">
-            <Input type="date" label="From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <Input type="date" label="To" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+            <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </div>
           <div className="flex items-center gap-1.5">
             <Button size="xs" variant={viewMode === 'table' ? 'dark' : 'outline'} onClick={() => setViewMode('table')}>
-              <Table2 className="size-3.5" /> Table
+              <Table2 className="size-3.5" /> {t('actions.table')}
             </Button>
             <Button size="xs" variant={viewMode === 'pdf' ? 'dark' : 'outline'} onClick={() => setViewMode('pdf')}>
-              <FileText className="size-3.5" /> Official PDF
+              <FileText className="size-3.5" /> {t('actions.officialPdf')}
             </Button>
             {waUrl && (
               <a href={waUrl} target="_blank" rel="noreferrer">
-                <Button size="xs" variant="outline"><MessageCircle className="size-3.5 text-emerald-600" /> WhatsApp</Button>
+                <Button size="xs" variant="outline"><MessageCircle className="size-3.5 text-emerald-600" /> {t('actions.whatsapp')}</Button>
               </a>
             )}
           </div>
         </div>
 
         {stmtQuery.isError && (
-          <QueryErrorState title="Failed to load supplier statement" error={stmtQuery.error} onRetry={() => void stmtQuery.refetch()} />
+          <QueryErrorState title={t('statement.loadFailed')} error={stmtQuery.error} onRetry={() => void stmtQuery.refetch()} />
         )}
 
         {viewMode === 'pdf' ? (
@@ -112,32 +118,32 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
             <table className="w-full text-start text-xs">
               <thead className="bg-zinc-50 text-[11px] font-semibold uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
                 <tr>
-                  <th className="px-3 py-2.5 text-start">Date</th>
-                  <th className="px-3 py-2.5 text-start">Voucher</th>
-                  <th className="px-3 py-2.5 text-start">Details</th>
-                  <th className="px-3 py-2.5 text-end">Debit (Paid/VC)</th>
-                  <th className="px-3 py-2.5 text-end">Credit (Bill)</th>
-                  <th className="px-3 py-2.5 text-end">Balance</th>
+                  <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
+                  <th className="px-3 py-2.5 text-start">{t('statement.columns.voucher')}</th>
+                  <th className="px-3 py-2.5 text-start">{t('statement.columns.details')}</th>
+                  <th className="px-3 py-2.5 text-end">{t('statement.columns.debit')}</th>
+                  <th className="px-3 py-2.5 text-end">{t('statement.columns.credit')}</th>
+                  <th className="px-3 py-2.5 text-end">{t('common:fields.balance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
                 {stmtQuery.isPending && !data && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-zinc-500">Loading ledger lines...</td></tr>
+                  <tr><td colSpan={6} className="px-3 py-6 text-center text-zinc-500">{t('statement.loadingLines')}</td></tr>
                 )}
                 {data && (fromDate || data.broughtForward !== 0) && (
                   <tr className="bg-zinc-50/50 font-medium dark:bg-white/[2%]">
                     <td className="px-3 py-2 font-mono-num text-zinc-500">{fromDate ? <DateText value={fromDate} /> : '—'}</td>
-                    <td className="px-3 py-2 text-zinc-500">B/F</td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">Balance Brought Forward</td>
+                    <td className="px-3 py-2 text-zinc-500">{t('statement.bf')}</td>
+                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">{t('statement.broughtForward')}</td>
                     <td className="px-3 py-2 text-end text-zinc-400">—</td>
                     <td className="px-3 py-2 text-end text-zinc-400">—</td>
                     <td className="px-3 py-2 text-end font-mono-num font-semibold">
-                      {formatCurrency(data.broughtForward, t.currencyPrefix)}
+                      {formatDisplayCurrency(data.broughtForward, currencyPrefix)}
                     </td>
                   </tr>
                 )}
                 {(!stmtQuery.isPending || data) && (data?.rows ?? []).length === 0 && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-zinc-500">No supplier transactions in this period.</td></tr>
+                  <tr><td colSpan={6} className="px-3 py-6 text-center text-zinc-500">{t('statement.empty')}</td></tr>
                 )}
                 {(data?.rows ?? []).map((row, idx) => (
                   <tr key={`${row.voucherNo}-${idx}`}>
@@ -154,7 +160,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
                       {row.credit > 0 ? formatCurrency(row.credit, '') : '—'}
                     </td>
                     <td className="px-3 py-2 text-end font-mono-num font-semibold">
-                      {formatCurrency(row.balance, t.currencyPrefix)}
+                      {formatDisplayCurrency(row.balance, currencyPrefix)}
                     </td>
                   </tr>
                 ))}

@@ -77,6 +77,7 @@ export interface BankLedgerDto {
   rows: Array<{
     id: string;
     entryDate: string;
+    voucherType: string;
     typeLabel: string;
     voucherNo: string;
     reference: string;
@@ -95,6 +96,7 @@ export interface BankReconciliationWorkspaceDto {
   unreconciledLines: Array<{
     id: string;
     entryDate: string;
+    voucherType: string;
     typeLabel: string;
     voucherNo: string;
     reference: string;

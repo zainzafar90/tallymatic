@@ -147,6 +147,7 @@ export async function runAnalyticsAndAuditEngine(
   return {
     engineId: req.engineId,
     title: `Analytical 12-Month Pivot (${targetYear} · ${effectiveDataset})`,
+    titleParams: { year: String(targetYear), dataset: effectiveDataset },
     presetName: req.presetName ?? 'Sales Data',
     basis: req.basis,
     generatedAt: new Date().toISOString(),

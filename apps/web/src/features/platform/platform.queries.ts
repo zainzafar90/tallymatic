@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   configureIntegrationApi,
@@ -8,6 +9,7 @@ import {
   toggleAddonApi,
   updatePlanApi,
 } from './platform.api';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export function usePlatformOverview() {
   return useQuery({
@@ -20,6 +22,7 @@ export function usePlatformMutations(
   onDone: (msg: string, keepDrawerOpen?: boolean) => void,
   onErr: (msg: string) => void
 ) {
+  const { t } = useTranslation('platform');
   const qc = useQueryClient();
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: queryKeys.platformOverview });
@@ -32,33 +35,33 @@ export function usePlatformMutations(
       mutationFn: updatePlanApi,
       onSuccess: () => {
         refresh();
-        onDone('Subscription plan updated');
+        onDone(t('toast.planUpdated'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     toggleAddon: useMutation({
       mutationFn: toggleAddonApi,
       onSuccess: () => {
         refresh();
-        onDone('Add-on entitlement updated');
+        onDone(t('toast.addonUpdated'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     saveIntegration: useMutation({
       mutationFn: configureIntegrationApi,
       onSuccess: () => {
         refresh();
-        onDone('Integration saved');
+        onDone(t('toast.integrationSaved'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     sendMessage: useMutation({
       mutationFn: queueMessageApi,
       onSuccess: () => {
         refresh();
-        onDone('Notification dispatched');
+        onDone(t('toast.messageSent'));
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     importData: useMutation({
       mutationFn: runOctalImportApi,
@@ -66,12 +69,12 @@ export function usePlatformMutations(
         refresh();
         onDone(
           res.import.dryRun
-            ? `Dry-run validated: ${res.import.importedRows}/${res.import.totalRows} ready`
-            : `Imported ${res.import.importedRows} rows`,
+            ? t('toast.dryRun', { imported: res.import.importedRows, total: res.import.totalRows })
+            : t('toast.imported', { count: res.import.importedRows }),
           res.import.dryRun
         );
       },
-      onError: (e: Error) => onErr(e.message),
+      onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
   };
 }

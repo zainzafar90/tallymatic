@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Ban, CheckCircle2, FileText, Plus, RotateCcw, Search } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
@@ -15,6 +16,7 @@ import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { ReceiptAllocateDrawer, type AllocateAdvanceTarget } from './receipt-allocate-drawer';
 import { ReceiptRefundDialog, type ReceiptRefundTarget } from './receipt-refund-dialog';
+import { paymentModeKey } from './sales-payment-modes';
 import { useSalesReceipts } from './sales-register.queries';
 
 export interface SalesReceiptsPageProps {
@@ -22,7 +24,8 @@ export interface SalesReceiptsPageProps {
 }
 
 export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['sales', 'common']);
   const query = useSalesReceipts();
   const [search, setSearch] = useState('');
   const [pdfReceipt, setPdfReceipt] = useState<{ id: string; voucherNo: string; customerName: string; customerPhone?: string; totalSettled: number } | null>(null);
@@ -47,54 +50,55 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   }, [query.data, search]);
 
   if (query.isError) {
-    return <QueryErrorState title="Failed to load customer receipts" error={query.error} onRetry={() => void query.refetch()} />;
+    return <QueryErrorState title={t('receipts.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />;
   }
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">Loading customer receipts...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('receipts.loading')}</div>;
   }
 
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Customer Receipts"
-        subtitle={`${rows.length} receipt(s) · Total Collected: ${formatCurrency(query.data?.totalCollected ?? 0, t.currencyPrefix)}`}
+        title={t('receipts.title')}
+        subtitle={t('receipts.subtitle', { count: rows.length, total: rows.length.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
         actions={
           <Button size="xs" variant="primary" onClick={() => onNavigate('record-receipt')}>
-            <Plus className="size-3.5" /> Record Receipt
+            <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
           </Button>
         }
       />
 
       <div className="relative max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search receipt #, customer, or reference..." hasLeadingIcon />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('receipts.searchPlaceholder')} hasLeadingIcon />
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
         <table className="w-full text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="px-4 py-3 text-start">Date / Receipt #</th>
-              <th className="px-4 py-3 text-start">Customer</th>
-              <th className="px-4 py-3 text-start">Account &amp; Method</th>
-              <th className="px-4 py-3 text-start">Invoices Settled</th>
-              <th className="px-4 py-3 text-end">Received</th>
-              <th className="px-4 py-3 text-end">Tax Withheld</th>
-              <th className="px-4 py-3 text-end">Total Settled</th>
-              <th className="px-4 py-3 text-end">Actions</th>
+              <th className="px-4 py-3 text-start">{t('receipts.columns.dateReceipt')}</th>
+              <th className="px-4 py-3 text-start">{t('common:fields.customer')}</th>
+              <th className="px-4 py-3 text-start">{t('receipts.columns.accountMethod')}</th>
+              <th className="px-4 py-3 text-start">{t('receipts.columns.invoicesSettled')}</th>
+              <th className="px-4 py-3 text-end">{t('receipts.columns.received')}</th>
+              <th className="px-4 py-3 text-end">{t('receipts.columns.taxWithheld')}</th>
+              <th className="px-4 py-3 text-end">{t('receipts.columns.totalSettled')}</th>
+              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">
-                  No customer receipts found.
+                  {t('receipts.empty')}
                 </td>
               </tr>
             ) : (
               rows.map((r) => {
                 const isVoided = (r as { status?: string }).status === 'voided';
+                const modeKey = paymentModeKey(r.paymentMode);
 
                 return (
                   <tr key={r.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${isVoided ? 'opacity-55' : ''}`}>
@@ -107,39 +111,39 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                     </td>
                     <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{r.customerName}</td>
                     <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                      {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{r.paymentMode.replace('_', ' ')}</Badge>
+                      {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{modeKey ? t(modeKey) : r.paymentMode.replace('_', ' ')}</Badge>
                     </td>
                     <td className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                      {r.allocatedInvoices.join(', ') || 'Advance Credit'}
+                      {r.allocatedInvoices.join(', ') || t('receipts.advanceCredit')}
                       {r.unallocated > 0 && !isVoided && (
                         <Badge color="amber" className="ms-1.5 text-[10px]">
-                          Advance: {formatCurrency(r.unallocated, t.currencyPrefix)}
+                          {t('receipts.advance')} <span dir="ltr">{formatDisplayCurrency(r.unallocated, currencyPrefix)}</span>
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-end"><Money amount={r.cashAmount} prefix={t.currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
+                    <td className="px-4 py-3 text-end"><Money amount={r.cashAmount} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
                     <td className="font-mono-num px-4 py-3 text-end text-zinc-500 dark:text-zinc-400">
                       {r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : '—'}
                     </td>
-                    <td className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={t.currencyPrefix} mode="signed" /></td>
+                    <td className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" /></td>
                     <td className="px-4 py-3 text-end">
                       <div className="inline-flex items-center gap-1">
                         <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: (r as { customerPhone?: string }).customerPhone, totalSettled: r.totalSettled })}>
-                          <FileText className="size-3.5" /> PDF
+                          <FileText className="size-3.5" /> {t('receipts.pdf')}
                         </Button>
                         {!isVoided && r.unallocated > 0 && (
                           <Button size="xs" variant="outline" onClick={() => setAllocateTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, unallocated: r.unallocated, defaultDate: r.receiptDate })}>
-                            <CheckCircle2 className="size-3" /> Apply
+                            <CheckCircle2 className="size-3" /> {t('receipts.apply')}
                           </Button>
                         )}
                         {!isVoided && r.unallocated > 0 && (
                           <Button size="xs" variant="outline" onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}>
-                            <RotateCcw className="size-3" /> Refund
+                            <RotateCcw className="size-3" /> {t('receipts.refund')}
                           </Button>
                         )}
                         {!isVoided && (
-                          <Button size="xs" variant="dangerOutline" onClick={() => setVoidTarget({ title: `Void Receipt ${r.voucherNo}`, endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}>
-                            <Ban className="size-3" /> Void
+                          <Button size="xs" variant="dangerOutline" onClick={() => setVoidTarget({ title: t('receipts.voidTitle', { voucherNo: r.voucherNo }), endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}>
+                            <Ban className="size-3" /> {t('common:actions.void')}
                           </Button>
                         )}
                       </div>
@@ -154,14 +158,14 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
 
       <VoucherPdfModal
         isOpen={Boolean(pdfReceipt)}
-        title={pdfReceipt ? `Receipt PDF — ${pdfReceipt.voucherNo}` : 'Receipt PDF'}
+        title={pdfReceipt ? t('receipts.pdfTitleWithNo', { voucherNo: pdfReceipt.voucherNo }) : t('receipts.pdfTitle')}
         basePdfUrl={pdfReceipt ? `/api/sales/receipts/${encodeURIComponent(pdfReceipt.id)}/pdf` : null}
         filename={pdfReceipt?.voucherNo ?? 'customer-receipt'}
         sharePhone={pdfReceipt?.customerPhone}
-        shareSummary={pdfReceipt ? `Receipt ${pdfReceipt.voucherNo} · ${pdfReceipt.customerName} · Settled: ${formatCurrency(pdfReceipt.totalSettled, t.currencyPrefix)}` : undefined}
+        shareSummary={pdfReceipt ? t('receipts.shareSummary', { voucherNo: pdfReceipt.voucherNo, customer: pdfReceipt.customerName, settled: formatCurrency(pdfReceipt.totalSettled, currencyPrefix) }) : undefined}
         onClose={() => setPdfReceipt(null)}
       />
-      <ReceiptAllocateDrawer key={allocateTarget?.receiptId ?? 'alloc'} target={allocateTarget} currencyPrefix={t.currencyPrefix} onClose={() => setAllocateTarget(null)} />
+      <ReceiptAllocateDrawer key={allocateTarget?.receiptId ?? 'alloc'} target={allocateTarget} currencyPrefix={currencyPrefix} onClose={() => setAllocateTarget(null)} />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void'} target={voidTarget} onClose={() => setVoidTarget(null)} />
       <ReceiptRefundDialog key={refundTarget?.receiptId ?? 'rsr'} target={refundTarget} onClose={() => setRefundTarget(null)} />
     </div>

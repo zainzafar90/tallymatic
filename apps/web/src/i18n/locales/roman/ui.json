@@ -1,0 +1,78 @@
+{
+  "combobox": {
+    "placeholder": "Talaash ke liye likhein...",
+    "toggleOptions": "Options kholein/band karein",
+    "noMatches": "“{{query}}” ke liye kuch nahi mila",
+    "showingLimit": "{{total}} mein se {{shown}} dikh rahe hain — mehdood karne ke liye likhein"
+  },
+  "select": {
+    "placeholder": "Muntakhib karein..."
+  },
+  "datePicker": {
+    "placeholder": "Tareekh chunein",
+    "clearDate": "Tareekh hatayein",
+    "loadingCalendar": "Calendar load ho raha hai..."
+  },
+  "calendar": {
+    "previousMonth": "Pichla mahina",
+    "nextMonth": "Agla mahina",
+    "monthLabel": "Calendar ka mahina",
+    "yearLabel": "Calendar ka saal",
+    "today": "Aaj ({{day}}/{{month}})",
+    "dayToday": "Aaj, {{date}}",
+    "daySelected": "{{date}}, muntakhib",
+    "dayTodaySelected": "Aaj, {{date}}, muntakhib",
+    "weekNumber": "Hafta {{number}}",
+    "weekNumberHeader": "Hafte ka number",
+    "navigation": "Calendar navigation"
+  },
+  "pagination": {
+    "showing": "<b>{{total}}</b> mein se <b>{{start}}–{{end}}</b> dikh rahe hain",
+    "page": "Safha {{page}} / {{pages}}",
+    "previous": "Pichla",
+    "next": "Agla"
+  },
+  "money": {
+    "due": "Baqaya",
+    "advance": "Advance"
+  },
+  "sheet": {
+    "closeDialog": "Dialog band karein"
+  },
+  "nav": {
+    "open": "Menu kholein",
+    "close": "Menu band karein"
+  },
+  "actionMenu": {
+    "more": "Mazeed"
+  },
+  "voidDocument": {
+    "subtitle": "{{voucherNo}} ke liye General Ledger mein na-qabil-e-tabdeel ulta indraaj hoga aur sub-ledger balances bahal ho jayenge.",
+    "dateLabel": "Void / Ulti Entry ki Tareekh",
+    "reasonLabel": "Audit ki Wajah",
+    "reasonPlaceholder": "maslan ghalat party ya dohri entry",
+    "reasonTooShort": "Barae meherbani audit ki mukhtasar wajah likhein (kam az kam 3 huroof)",
+    "voiding": "Void ho raha hai...",
+    "confirm": "{{voucherNo}} Void ki tasdeeq karein",
+    "success": "{{voucherNo}} void ho gaya",
+    "successWithReversal": "{{voucherNo}} void ho gaya (Ulti Entry {{reversalNo}})"
+  },
+  "pdf": {
+    "copySummary": "Khulasa copy karein",
+    "whatsApp": "WhatsApp",
+    "openPrint": "PDF kholein / Print karein",
+    "download": "PDF download karein",
+    "generating": "Server par vector PDF ban rahi hai...",
+    "noUrl": "PDF ka URL nahi diya gaya",
+    "failed": "PDF nahi ban saki ({{status}})",
+    "notPdf": "Server ne PDF document wapis nahi kiya",
+    "networkError": "PDF load karte waqt network ki kharabi",
+    "downloaded": "{{filename}}.pdf download ho gayi",
+    "summaryCopied": "Voucher ka khulasa copy ho gaya",
+    "clipboardUnavailable": "Clipboard copy mumkin nahi"
+  },
+  "voucher": {
+    "a4": "A4 Vector PDF",
+    "thermal": "80mm Thermal Roll"
+  }
+}

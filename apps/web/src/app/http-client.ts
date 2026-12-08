@@ -1,10 +1,39 @@
+export type ApiClientErrorCode = 'emptyResponse' | 'invalidJson' | 'httpStatus' | 'networkError';
+
+export interface ApiClientErrorInfo {
+  code: ApiClientErrorCode;
+  params: { status: number };
+}
+
 export class ApiHttpError extends Error {
   readonly status: number;
 
-  constructor(message: string, status: number) {
+  readonly code?: ApiClientErrorCode;
+
+  readonly params?: { status: number };
+
+  constructor(message: string, status: number, info?: ApiClientErrorInfo) {
     super(message);
     this.name = 'ApiHttpError';
     this.status = status;
+    this.code = info?.code;
+    this.params = info?.params;
+  }
+}
+
+function clientError(code: ApiClientErrorCode, status: number): ApiClientErrorInfo {
+  return { code, params: { status } };
+}
+
+export async function fetchWithNetworkError(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+
+    throw new ApiHttpError(err instanceof Error ? err.message : 'Network error', 0, clientError('networkError', 0));
   }
 }
 
@@ -13,7 +42,7 @@ interface ErrorPayload {
   message?: string;
 }
 
-function extractApiError(parsed: ErrorPayload, status: number): string {
+function extractApiError(parsed: ErrorPayload): string | null {
   if (typeof parsed.error === 'string' && parsed.error.trim().length > 0) {
     return parsed.error;
   }
@@ -34,7 +63,17 @@ function extractApiError(parsed: ErrorPayload, status: number): string {
     return parsed.message;
   }
 
-  return `Request failed (${status})`;
+  return null;
+}
+
+export function serverErrorMessage(text: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+
+    return parsed && typeof parsed === 'object' ? extractApiError(parsed as ErrorPayload) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -44,7 +83,7 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(path, {
+  const response = await fetchWithNetworkError(path, {
     credentials: 'include',
     ...init,
     headers,
@@ -54,7 +93,11 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
 
   if (!text) {
     if (!response.ok) {
-      throw new ApiHttpError(`API error (${response.status}): empty response`, response.status);
+      throw new ApiHttpError(
+        `API error (${response.status}): empty response`,
+        response.status,
+        clientError('emptyResponse', response.status),
+      );
     }
 
     return {} as T;
@@ -65,11 +108,25 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
   try {
     parsed = JSON.parse(text) as T & ErrorPayload;
   } catch {
-    throw new ApiHttpError(`API returned non-JSON (${response.status})`, response.status);
+    throw new ApiHttpError(
+      `API returned non-JSON (${response.status})`,
+      response.status,
+      clientError('invalidJson', response.status),
+    );
   }
 
   if (!response.ok) {
-    throw new ApiHttpError(extractApiError(parsed, response.status), response.status);
+    const serverMessage = extractApiError(parsed);
+
+    if (serverMessage) {
+      throw new ApiHttpError(serverMessage, response.status);
+    }
+
+    throw new ApiHttpError(
+      `Request failed (${response.status})`,
+      response.status,
+      clientError('httpStatus', response.status),
+    );
   }
 
   return parsed;

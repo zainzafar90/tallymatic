@@ -31,7 +31,7 @@ export function Input({
         label={label}
         ariaLabel={props['aria-label']}
         value={strVal}
-        placeholder={placeholder ?? 'Pick a date'}
+        placeholder={placeholder}
         required={required}
         disabled={disabled}
         className={className}

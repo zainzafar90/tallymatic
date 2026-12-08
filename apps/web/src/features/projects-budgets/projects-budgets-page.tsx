@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FolderKanban, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -9,17 +10,18 @@ import { ProjectBudgetDrawer, type ProjectBudgetDrawerKind } from './project-bud
 import { useProjectsBudgetsOverview } from './projects-budgets.queries';
 
 export function ProjectsBudgetsPage() {
+  const { t } = useTranslation(['projects', 'common']);
   const [drawerKind, setDrawerKind] = useState<ProjectBudgetDrawerKind | null>(null);
   const query = useProjectsBudgetsOverview();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading Projects & Budgets...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
   }
 
   if (query.isError || !query.data) {
     return (
       <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load Projects & Budgets.
+        {t('loadFailed')}
       </div>
     );
   }
@@ -29,44 +31,44 @@ export function ProjectsBudgetsPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Projects & Fiscal Budgets"
-        subtitle={`Live project P&L tagging and budget vs actual variance (${data.currentFiscalYear})`}
+        title={t('title')}
+        subtitle={t('subtitle', { fiscalYear: data.currentFiscalYear })}
         badge={
           <Badge color="emerald">
-            <FolderKanban className="size-3.5" /> {data.projects.length} Projects · {data.budgets.length} Budgets
+            <FolderKanban className="size-3.5" /> {t('counts.projects', { count: data.projects.length })} · {t('counts.budgets', { count: data.budgets.length })}
           </Badge>
         }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setDrawerKind('project')}>
-              <Plus className="size-4" /> New Project
+              <Plus className="size-4" /> {t('newProject')}
             </Button>
             <Button size="sm" onClick={() => setDrawerKind('budget')}>
-              <Plus className="size-4" /> New Budget
+              <Plus className="size-4" /> {t('newBudget')}
             </Button>
           </div>
         }
       />
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Project Profitability & Budget Utilization</h3>
+        <h3 className="text-sm font-semibold">{t('profitability.title')}</h3>
         <TableContainer>
           <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
             <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
               <tr>
-                <th className="px-4 py-2.5 text-start">Project</th>
-                <th className="px-4 py-2.5 text-end">Budget</th>
-                <th className="px-4 py-2.5 text-end">Revenue</th>
-                <th className="px-4 py-2.5 text-end">Expenses</th>
-                <th className="px-4 py-2.5 text-end">Net P&L</th>
-                <th className="px-4 py-2.5 text-end">Used %</th>
+                <th className="px-4 py-2.5 text-start">{t('profitability.project')}</th>
+                <th className="px-4 py-2.5 text-end">{t('budget')}</th>
+                <th className="px-4 py-2.5 text-end">{t('profitability.revenue')}</th>
+                <th className="px-4 py-2.5 text-end">{t('profitability.expenses')}</th>
+                <th className="px-4 py-2.5 text-end">{t('profitability.netPnl')}</th>
+                <th className="px-4 py-2.5 text-end">{t('profitability.usedPct')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {data.projects.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-5 text-center text-zinc-500">
-                    No tracked projects created yet.
+                    {t('profitability.empty')}
                   </td>
                 </tr>
               ) : (
@@ -90,10 +92,10 @@ export function ProjectsBudgetsPage() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold">Fiscal Budget vs Actual Variance</h3>
+        <h3 className="text-sm font-semibold">{t('variance.title')}</h3>
         {data.budgets.length === 0 ? (
           <div className="rounded-xl border border-zinc-950/10 p-6 text-center text-xs text-zinc-500 dark:border-white/10">
-            No fiscal budgets configured yet.
+            {t('variance.empty')}
           </div>
         ) : (
           data.budgets.map((b) => (
@@ -106,11 +108,11 @@ export function ProjectsBudgetsPage() {
                 <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
                   <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
                     <tr>
-                      <th className="px-4 py-2 text-start">Account</th>
-                      <th className="px-4 py-2 text-end">Budget</th>
-                      <th className="px-4 py-2 text-end">Actual</th>
-                      <th className="px-4 py-2 text-end">Variance</th>
-                      <th className="px-4 py-2 text-end">Status</th>
+                      <th className="px-4 py-2 text-start">{t('common:fields.account')}</th>
+                      <th className="px-4 py-2 text-end">{t('budget')}</th>
+                      <th className="px-4 py-2 text-end">{t('variance.actual')}</th>
+                      <th className="px-4 py-2 text-end">{t('variance.variance')}</th>
+                      <th className="px-4 py-2 text-end">{t('common:fields.status')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -121,7 +123,7 @@ export function ProjectsBudgetsPage() {
                         <td className="px-4 py-2 text-end font-mono-num">{formatCurrency(r.actual)}</td>
                         <td className="px-4 py-2 text-end font-mono-num font-semibold">{formatCurrency(r.variance)}</td>
                         <td className="px-4 py-2 text-end">
-                          <Badge color={r.favorable ? 'emerald' : 'rose'}>{r.favorable ? 'Favorable' : 'Over/Short'}</Badge>
+                          <Badge color={r.favorable ? 'emerald' : 'rose'}>{r.favorable ? t('variance.favorable') : t('variance.overShort')}</Badge>
                         </td>
                       </tr>
                     ))}

@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { useSessionQuery } from '../auth/auth.queries';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
@@ -15,8 +12,10 @@ import { InlineReceiptPanel } from './inline-receipt-panel';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { NewInvoiceLinesCard, type InvoiceDraftLine } from './new-invoice-lines-card';
+import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
 import { useInvoicePreview } from './sales-preview.api';
 import { useCreateFullInvoiceMutation, useCustomerStatement, useSalesInvoiceDetail, useSalesRegister } from './sales-register.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface NewSalesInvoicePageProps {
   onNavigate: NavigateFn;
@@ -24,15 +23,13 @@ export interface NewSalesInvoicePageProps {
   initialCopyInvoiceId?: string;
 }
 
-const FBR_PILL: Record<string, { label: string; color: 'zinc' | 'amber' | 'emerald' }> = {
-  off: { label: 'FBR: Off', color: 'zinc' }, sandbox: { label: 'FBR: Test Mode', color: 'amber' }, live: { label: 'FBR: Live', color: 'emerald' },
-};
 const EMPTY_LINE = (key: string): InvoiceDraftLine => ({
   key, productId: '', lotId: '', businessUnitId: '', qty: '1', unitPrice: '', discountPct: '', taxRatePct: '0',
 });
 
 export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopyInvoiceId }: NewSalesInvoicePageProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('sales');
   const regQuery = useSalesRegister({ limit: 1, slim: true });
   const smartQuery = useSmartSettings();
   const sessionQuery = useSessionQuery();
@@ -58,7 +55,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
 
     prefilledRef.current = true;
     setCustomerId(copyQuery.data.customer.id);
-    setHdr((h) => ({ ...h, reference: `Copy of ${copyQuery.data.invoice.invoiceNumber}`, notes: copyQuery.data.invoice.notes || '' }));
+    setHdr((h) => ({ ...h, reference: t('newInvoice.copyOf', { number: copyQuery.data.invoice.invoiceNumber }), notes: copyQuery.data.invoice.notes || '' }));
 
     if (copyQuery.data.lines.length > 0) {
       setLines(copyQuery.data.lines.map((l, idx) => ({
@@ -71,7 +68,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
         .then((res) => setSelectedProducts((prev) => new Map([...prev, ...res.items.map((it) => [it.id, it] as const)])))
         .catch(() => undefined);
     }
-  }, [copyQuery.data]);
+  }, [copyQuery.data, t]);
 
   const fallbackProductOptions = useMemo(
     () => new Map((copyQuery.data?.lines ?? []).map((l) => [l.productId, { value: l.productId, label: `${l.productCode} · ${l.productName}` }])),
@@ -91,11 +88,11 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   });
 
   if (regQuery.isError && !regQuery.data) {
-    return <QueryErrorState title="Failed to load invoice workspace" error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
+    return <QueryErrorState title={t('newInvoice.loadFailed')} error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
   }
 
   if (regQuery.isPending || !regQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading invoice workspace...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('newInvoice.loading')}</div>;
   }
 
   const data = regQuery.data;
@@ -103,7 +100,6 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const defaultTpl = (prefs?.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
   const activeReceiptBank = rcp.bank || data.bankAccounts?.[0]?.code || '230901';
   const preview = previewQuery.data;
-  const fbrPill = FBR_PILL[sessionQuery.data?.organization?.fiscalMode ?? 'off'] ?? { label: 'FBR: Off', color: 'zinc' as const };
   const fallbackCust = selectedCustomer ? { creditLimit: selectedCustomer.creditLimit ?? 0 } : null;
   const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
 
@@ -121,7 +117,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     const validLines = lines.filter((l) => l.productId && Number(l.qty) > 0);
 
     if (!customerId || validLines.length === 0) {
-      toast.error('Select a customer and at least one product line');
+      toast.error(t('newInvoice.selectCustomerAndLine'));
 
       return;
     }
@@ -147,10 +143,10 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
       });
 
       idemKeyRef.current = crypto.randomUUID();
-      toast.success(paidNow ? `Posted ${res.invoiceNumber} + Immediate Receipt` : `Posted Sales Invoice ${res.invoiceNumber}`);
+      toast.success(paidNow ? t('newInvoice.toast.postedWithReceipt', { invoiceNumber: res.invoiceNumber }) : t('newInvoice.toast.posted', { invoiceNumber: res.invoiceNumber }));
       setPostedInvoiceId(res.invoiceId);
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -176,28 +172,23 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-      <SectionHeader
-        title={initialCopyInvoiceId ? 'Duplicate Sales Invoice' : 'New Sales Invoice'}
-        subtitle="Fast entry with automatic Wholesale Price List rates and optional immediate receipt."
-        badge={<Badge color={fbrPill.color}>{fbrPill.label}</Badge>}
-        actions={(
-          <div className="flex items-center gap-2">
-            <Button type="button" size="xs" variant="outline" onClick={() => onNavigate('sales-invoices')}><ArrowLeft className="size-3.5 rtl:rotate-180" /> Invoices</Button>
-            <Button type="submit" size="xs" variant="primary" disabled={createMut.isPending}>{createMut.isPending ? 'Posting...' : 'Approve & Post'}</Button>
-          </div>
-        )}
+      <NewSalesInvoiceHeader
+        isDuplicate={Boolean(initialCopyInvoiceId)}
+        fiscalMode={sessionQuery.data?.organization?.fiscalMode ?? 'off'}
+        isPosting={createMut.isPending}
+        onBack={() => onNavigate('sales-invoices')}
       />
       <InvoiceHeaderCard
         salespeople={data.salespeople} activeCustomerId={customerId} selectedCustomer={customerSummary}
         customerFallback={customerFallback} invoiceDate={hdr.invoiceDate} dueDate={hdr.dueDate} reference={hdr.reference}
-        salespersonId={hdr.salespersonId} notes={hdr.notes} currencyPrefix={t.currencyPrefix}
+        salespersonId={hdr.salespersonId} notes={hdr.notes} currencyPrefix={currencyPrefix}
         onChangeCustomer={handleCustomerChange} onChangeDate={(invoiceDate) => setHdr((h) => ({ ...h, invoiceDate }))}
         onChangeDueDate={(dueDate) => setHdr((h) => ({ ...h, dueDate }))} onChangeRef={(reference) => setHdr((h) => ({ ...h, reference }))}
         onChangeSalesperson={(salespersonId) => setHdr((h) => ({ ...h, salespersonId }))} onChangeNotes={(notes) => setHdr((h) => ({ ...h, notes }))}
       />
       <NewInvoiceLinesCard
         lines={lines} selectedProducts={selectedProducts} fallbackProductOptions={fallbackProductOptions}
-        businessUnits={data.businessUnits} currencyPrefix={t.currencyPrefix} estimatedTotal={estimatedTotal}
+        businessUnits={data.businessUnits} currencyPrefix={currencyPrefix} estimatedTotal={estimatedTotal}
         preview={preview} warnOnOversale={prefs?.warnOnOversale ?? true}
         onAddLine={() => setLines((p) => [...p, EMPTY_LINE(`l-${Date.now()}-${p.length}`)])}
         onSelectProduct={handleSelectProduct}
@@ -205,12 +196,12 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
         onRemoveLine={(idx) => setLines((p) => p.filter((_, i) => i !== idx))}
       />
       {preview?.creditLimitExceeded && (
-        <CreditLimitBanner projectedExposure={preview.projectedExposure} creditLimit={preview.creditLimit} currencyPrefix={t.currencyPrefix} override={overrideCreditLimit} onChangeOverride={setOverrideCreditLimit} />
+        <CreditLimitBanner projectedExposure={preview.projectedExposure} creditLimit={preview.creditLimit} currencyPrefix={currencyPrefix} override={overrideCreditLimit} onChangeOverride={setOverrideCreditLimit} />
       )}
       <InlineReceiptPanel
         isOpen={rcp.open} onToggle={() => setRcp((r) => ({ ...r, open: !r.open }))} bankAccounts={data.bankAccounts ?? []}
         activeBank={activeReceiptBank} mode={rcp.mode} amount={rcp.amount} estimatedTotal={estimatedTotal}
-        currencyPrefix={t.currencyPrefix} onChangeBank={(bank) => setRcp((r) => ({ ...r, bank }))}
+        currencyPrefix={currencyPrefix} onChangeBank={(bank) => setRcp((r) => ({ ...r, bank }))}
         onChangeMode={(mode) => setRcp((r) => ({ ...r, mode }))} onChangeAmount={(amount) => setRcp((r) => ({ ...r, amount }))}
       />
       <InvoicePrintModal invoiceId={postedInvoiceId} initialTemplate={defaultTpl} onClose={handleClosePrint} />

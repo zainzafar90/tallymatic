@@ -1,4 +1,4 @@
-import type { RunReportInput } from '@tallymatic/shared';
+import type { ReportHintCode, ReportTitleParams, RunReportInput } from '@tallymatic/shared';
 import type { SheetColumn } from './ooxml-xlsx.js';
 
 export interface ReportExecutionResult {
@@ -9,6 +9,8 @@ export interface ReportExecutionResult {
   generatedAt: string;
   emptyReason: 'ok' | 'empty_period' | 'missing_prerequisite';
   nextStepHint?: string;
+  hintCode?: ReportHintCode;
+  titleParams?: ReportTitleParams;
   columns: SheetColumn[];
   rows: Array<Record<string, string | number | null>>;
   totals: Record<string, string | number>;

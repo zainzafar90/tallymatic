@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Factory, Plus, Ship } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
@@ -9,21 +10,23 @@ import { TableContainer } from '../../components/ui/table-container';
 import { BomAssemblyDrawer, type BomDrawerKind } from './bom-assembly-drawer';
 import { LandedCostLcDrawer, type ImportDrawerKind } from './landed-cost-lc-drawer';
 import { useManufacturingMutations, useManufacturingOverview } from './manufacturing.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export function ManufacturingPage() {
+  const { t } = useTranslation(['manufacturing', 'common']);
   const [bomKind, setBomKind] = useState<BomDrawerKind | null>(null);
   const [importKind, setImportKind] = useState<ImportDrawerKind | null>(null);
   const query = useManufacturingOverview();
   const { settleLc } = useManufacturingMutations();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading Manufacturing & Imports workspace...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('page.loading')}</div>;
   }
 
   if (query.isError || !query.data) {
     return (
       <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Failed to load Manufacturing & Imports data.
+        {t('page.loadFailed')}
       </div>
     );
   }
@@ -34,35 +37,38 @@ export function ManufacturingPage() {
     try {
       const res = await settleLc.mutateAsync({ id, body: { settledDate: data.today, settlementRate: rate } });
 
-      toast.success(`Settled LC ${res.lc.lcNumber}`);
+      toast.success(t('page.toast.lcSettled', { lcNumber: res.lc.lcNumber }));
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Manufacturing, Import Costs & Letters of Credit"
-        subtitle="Build finished goods from recipes, allocate customs and freight costs, and manage import letters of credit."
+        title={t('page.title')}
+        subtitle={t('page.subtitle')}
         badge={
           <Badge color="emerald">
-            <Factory className="size-3.5" /> {data.summary.bomCount} Recipes · {data.summary.assemblyJobCount} Builds
+            <Factory className="size-3.5" /> {t('page.badge', {
+              recipes: t('page.recipes', { count: data.summary.bomCount }),
+              builds: t('page.builds', { count: data.summary.assemblyJobCount }),
+            })}
           </Badge>
         }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setBomKind('bom')}>
-              <Plus className="size-4" /> New Recipe
+              <Plus className="size-4" /> {t('page.actions.newRecipe')}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setBomKind('assembly')}>
-              <Factory className="size-4" /> Run Assembly
+              <Factory className="size-4" /> {t('page.actions.runAssembly')}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setImportKind('landed')}>
-              <Ship className="size-4" /> Add Import Cost
+              <Ship className="size-4" /> {t('page.actions.addImportCost')}
             </Button>
             <Button size="sm" onClick={() => setImportKind('lc')}>
-              <Plus className="size-4" /> Open Letter of Credit
+              <Plus className="size-4" /> {t('page.actions.openLc')}
             </Button>
           </div>
         }
@@ -70,41 +76,41 @@ export function ManufacturingPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Active Product Recipes</div>
+          <div className="text-xs text-zinc-500">{t('page.kpi.recipes')}</div>
           <div className="mt-1 font-mono-num text-xl font-bold">{data.summary.bomCount}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Completed Assembly Runs</div>
+          <div className="text-xs text-zinc-500">{t('page.kpi.runs')}</div>
           <div className="mt-1 font-mono-num text-xl font-bold">{data.summary.assemblyJobCount}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Landed Cost Capitalized</div>
+          <div className="text-xs text-zinc-500">{t('page.kpi.landed')}</div>
           <div className="mt-1 font-mono-num text-xl font-bold">{formatCurrency(data.summary.totalLandedCharges)}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">Open LC Exposure</div>
+          <div className="text-xs text-zinc-500">{t('page.kpi.exposure')}</div>
           <div className="mt-1 font-mono-num text-xl font-bold">{formatCurrency(data.summary.openLcExposureBase)}</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Assembly Production Jobs (ASM)</h3>
+          <h3 className="text-sm font-semibold">{t('page.assembly.heading')}</h3>
           <TableContainer>
             <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
               <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
                 <tr>
-                  <th className="px-3 py-2 text-start">Job</th>
-                  <th className="px-3 py-2 text-start">Finished SKU</th>
-                  <th className="px-3 py-2 text-end">Qty</th>
-                  <th className="px-3 py-2 text-end">Unit Cost</th>
+                  <th className="px-3 py-2 text-start">{t('page.assembly.columns.job')}</th>
+                  <th className="px-3 py-2 text-start">{t('page.assembly.columns.finishedSku')}</th>
+                  <th className="px-3 py-2 text-end">{t('page.assembly.columns.qty')}</th>
+                  <th className="px-3 py-2 text-end">{t('page.assembly.columns.unitCost')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
                 {data.assemblyJobs.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-3 py-5 text-center text-zinc-500">
-                      No assembly runs posted yet.
+                      {t('page.assembly.empty')}
                     </td>
                   </tr>
                 ) : (
@@ -123,22 +129,22 @@ export function ManufacturingPage() {
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Import Letters of Credit (LC)</h3>
+          <h3 className="text-sm font-semibold">{t('page.lc.heading')}</h3>
           <TableContainer>
             <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
               <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
                 <tr>
-                  <th className="px-3 py-2 text-start">LC #</th>
-                  <th className="px-3 py-2 text-start">Supplier</th>
-                  <th className="px-3 py-2 text-end">Base Amount</th>
-                  <th className="px-3 py-2 text-end">Status</th>
+                  <th className="px-3 py-2 text-start">{t('page.lc.columns.lcNumber')}</th>
+                  <th className="px-3 py-2 text-start">{t('common:fields.supplier')}</th>
+                  <th className="px-3 py-2 text-end">{t('page.lc.columns.baseAmount')}</th>
+                  <th className="px-3 py-2 text-end">{t('common:fields.status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
                 {data.lettersOfCredit.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-3 py-5 text-center text-zinc-500">
-                      No Letters of Credit opened yet.
+                      {t('page.lc.empty')}
                     </td>
                   </tr>
                 ) : (
@@ -150,10 +156,10 @@ export function ManufacturingPage() {
                       <td className="px-3 py-2 text-end">
                         {lc.status !== 'settled' && lc.status !== 'cancelled' ? (
                           <Button size="sm" variant="outline" onClick={() => void quickSettleLc(lc.id, lc.exchangeRate)}>
-                            Settle
+                            {t('page.lc.settle')}
                           </Button>
                         ) : (
-                          <Badge color={lc.status === 'settled' ? 'emerald' : 'zinc'}>{lc.status}</Badge>
+                          <Badge color={lc.status === 'settled' ? 'emerald' : 'zinc'}>{lc.status === 'settled' ? t('common:status.settled') : t('common:status.cancelled')}</Badge>
                         )}
                       </td>
                     </tr>

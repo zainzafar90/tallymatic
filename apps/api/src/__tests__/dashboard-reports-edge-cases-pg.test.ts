@@ -121,6 +121,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Dashboard & Report Engines', () => {
     };
 
     expect(bsJson.report.totals.balanced).toBe('Yes');
+    const pivotJson = (await bankPivot.json()) as { report: { title: string; titleParams?: { year: string; dataset: string } } };
+
+    expect(pivotJson.report.titleParams?.dataset).toBe('bank');
+    expect(pivotJson.report.title).toContain('Analytical 12-Month Pivot');
     expect(Math.abs(bsJson.report.totals.assets - bsJson.report.totals.liabilitiesAndEquity)).toBeLessThan(0.01);
   });
 });

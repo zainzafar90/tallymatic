@@ -1,5 +1,7 @@
 import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
@@ -34,6 +36,12 @@ export interface PosCartPanelProps {
   onCheckout: () => void;
 }
 
+export const PAYMENT_MODE_KEYS: Record<string, ParseKeys<'pos'>> = {
+  cash: 'cart.payment.cash',
+  card: 'cart.payment.card',
+  online_wallet: 'cart.payment.online_wallet',
+};
+
 const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
   value: c.id,
   label: c.businessName,
@@ -59,24 +67,25 @@ export function PosCartPanel({
   onRemoveItem,
   onCheckout,
 }: PosCartPanelProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('pos');
 
   return (
     <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-white">
-          <ShoppingCart className="size-4" /> Counter Cart ({cart.length})
+          <ShoppingCart className="size-4" /> {t('cart.heading', { count: cart.length })}
         </h3>
-        <span className="font-mono-num text-base font-bold">{formatCurrency(cartTotal, t.currencyPrefix)}</span>
+        <span className="font-mono-num text-base font-bold" dir="ltr">{formatDisplayCurrency(cartTotal, currencyPrefix)}</span>
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="relative">
           <AsyncEntityCombobox<SearchPartyHit>
-            label="Customer (Optional)"
+            label={t('cart.customer')}
             entityType="customers"
             value={customerId}
-            placeholder="Walk-In Customer..."
+            placeholder={t('cart.walkInPlaceholder')}
             mapOption={mapCustomerOption}
             onSelect={(val) => onCustomerChange(val)}
           />
@@ -86,13 +95,13 @@ export function PosCartPanel({
               onClick={() => onCustomerChange('')}
               className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
             >
-              <X className="size-3" /> Reset to Walk-In
+              <X className="size-3" /> {t('cart.resetWalkIn')}
             </button>
           )}
         </div>
         {bankAccounts.length > 0 && (
           <Select
-            label="Till / Bank Account"
+            label={t('cart.tillAccount')}
             value={bankAccountCode}
             onChange={onBankAccountChange}
             options={bankAccounts.map((b) => ({ value: b.code, label: b.name }))}
@@ -106,7 +115,7 @@ export function PosCartPanel({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              aria-label={`Decrease ${item.name}`}
+              aria-label={t('cart.decrease', { name: item.name })}
               onClick={() => onChangeQty(item.productId, -1)}
               className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
             >
@@ -115,16 +124,16 @@ export function PosCartPanel({
             <span className="font-mono-num w-6 text-center font-semibold">{item.qty}</span>
             <button
               type="button"
-              aria-label={`Increase ${item.name}`}
+              aria-label={t('cart.increase', { name: item.name })}
               onClick={() => onChangeQty(item.productId, 1)}
               className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
             >
               <Plus className="size-3" />
             </button>
-            <span className="font-mono-num ms-1 w-20 text-end">{formatCurrency(item.unitPrice * item.qty, t.currencyPrefix)}</span>
+            <span className="font-mono-num ms-1 w-20 text-end" dir="ltr">{formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}</span>
             <button
               type="button"
-              aria-label="Remove item"
+              aria-label={t('cart.removeItem')}
               onClick={() => onRemoveItem(item.productId)}
               className="cursor-pointer text-zinc-400 hover:text-rose-500"
             >
@@ -136,17 +145,17 @@ export function PosCartPanel({
 
       <div className="grid grid-cols-2 gap-3 pt-2">
         <Select
-          label="Payment Method"
+          label={t('cart.paymentMethod')}
           value={paymentMode}
           onChange={onPaymentModeChange}
           options={[
-            { value: 'cash', label: 'Cash Till' },
-            { value: 'card', label: 'Card / POS' },
-            { value: 'online_wallet', label: 'JazzCash / EasyPaisa' },
+            { value: 'cash', label: t('cart.payment.cash') },
+            { value: 'card', label: t('cart.payment.card') },
+            { value: 'online_wallet', label: t('cart.payment.online_wallet') },
           ]}
         />
         <Input
-          label="Amount Received"
+          label={t('cart.amountReceived')}
           isMono
           value={tendered}
           onChange={(e) => onTenderedChange(e.target.value)}
@@ -155,7 +164,13 @@ export function PosCartPanel({
       </div>
 
       <Button className="w-full" disabled={isBusy || cart.length === 0} onClick={onCheckout}>
-        {simulateOffline ? 'Queue Offline Sale' : `Complete Sale · ${formatCurrency(cartTotal, t.currencyPrefix)}`}
+        {simulateOffline ? (
+          t('cart.queueOffline')
+        ) : (
+          <>
+            {t('cart.completeSale')} · <span dir="ltr">{formatDisplayCurrency(cartTotal, currencyPrefix)}</span>
+          </>
+        )}
       </Button>
     </div>
   );

@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
-import { ActionMenu } from '../../components/ui/action-menu';
-import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
 import { BankAccountLedgerDrawer } from './bank-account-ledger-drawer';
@@ -11,11 +9,11 @@ import { BankAccountsGrid } from './bank-accounts-grid';
 import { BankActivityTable } from './bank-activity-table';
 import { BankReconciliationPanel } from './bank-reconciliation-panel';
 import { BankingActionDrawer, type BankingDrawerMode } from './banking-action-drawer';
+import { BankingPageHeader } from './banking-page-header';
 import { BankingPdcPanel } from './banking-pdc-panel';
+import { VALID_VIEWS, VIEW_TYPE_FILTER, type BankingViewMode } from './banking-view-config';
 import { ChequeBooksPanel } from './cheque-books-panel';
 import { useBankActivity, useBankingOverview } from './banking.queries';
-
-export type BankingViewMode = 'accounts' | 'payments' | 'receipts' | 'transfers' | 'contra' | 'reconcile' | 'cheques' | 'books';
 
 export interface BankingPageProps {
   initialAction?: NavActionValue;
@@ -24,24 +22,6 @@ export interface BankingPageProps {
   actionSeq?: number;
   onConsumeAction?: () => void;
 }
-
-const VALID_VIEWS = new Set<string>(['accounts', 'payments', 'receipts', 'transfers', 'contra', 'reconcile', 'cheques', 'books']);
-const VIEW_TITLES: Record<BankingViewMode, string> = {
-  accounts: 'Account Balances',
-  payments: 'Other Payments',
-  receipts: 'Other Receipts',
-  transfers: 'Transfers',
-  contra: 'Contra Payments',
-  reconcile: 'Bank Reconciliation',
-  cheques: 'Post-Dated Cheques',
-  books: 'Cheque Books',
-};
-const VIEW_TYPE_FILTER: Partial<Record<BankingViewMode, string[]>> = {
-  payments: ['EP', 'VP', 'RSR'],
-  receipts: ['ER', 'SR', 'RVP'],
-  transfers: ['TRI', 'TRO', 'TR'],
-  contra: ['CN', 'CONTRA'],
-};
 
 export function BankingPage({
   initialAction,
@@ -58,7 +38,8 @@ export function BankingPage({
   const [ledgerBankId, setLedgerBankId] = useState<string | null>(null);
   const [reconcileBankId, setReconcileBankId] = useState<string | undefined>(initialBankAccountId);
 
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('banking');
   const bankingQuery = useBankingOverview();
   const activityQuery = useBankActivity();
 
@@ -81,11 +62,11 @@ export function BankingPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading bank &amp; cash accounts...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('page.loading')}</div>;
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {
-    return <QueryErrorState title="Failed to load bank & cash accounts" error={bankingQuery.error} onRetry={() => void bankingQuery.refetch()} />;
+    return <QueryErrorState title={t('page.loadFailed')} error={bankingQuery.error} onRetry={() => void bankingQuery.refetch()} />;
   }
 
   const data = bankingQuery.data;
@@ -113,17 +94,6 @@ export function BankingPage({
     }
   }
 
-  const primaryLabels: Record<BankingViewMode, string> = {
-    accounts: 'New Account',
-    payments: 'New Payment',
-    receipts: 'New Receipt',
-    transfers: 'New Transfer',
-    contra: 'New Contra',
-    reconcile: 'New Account',
-    cheques: 'Add Cheque',
-    books: 'New Account',
-  };
-
   function openNewBank() {
     setEditingBank(null);
     setAccountDrawerOpen(true);
@@ -141,64 +111,40 @@ export function BankingPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{VIEW_TITLES[view]}</h1>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            {data.bankAccounts.length} bank &amp; cash account(s) · {data.summary.pendingPdcCount} pending cheque(s)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <ActionMenu
-            label="Record Entry"
-            items={[
-              { label: 'Other Payment / Expense', icon: <Receipt className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('expense') },
-              { label: 'Other Receipt', icon: <ArrowDownLeft className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('receipt') },
-              { label: 'Bank / Cash Transfer', icon: <ArrowLeftRight className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('transfer') },
-              { label: 'Contra (Party Offset)', icon: <Scale className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('contra') },
-              { label: 'Post-Dated Cheque', icon: <FileCheck2 className="size-3.5 text-zinc-400" />, onClick: () => setDrawerMode('pdc') },
-              { label: 'Add Bank / Cash Account', icon: <Plus className="size-3.5 text-zinc-400" />, disabled: !data.bankSectionId, onClick: openNewBank },
-            ]}
-          />
-          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={view === 'accounts' && !data.bankSectionId}>
-            <Plus className="size-3.5" /> {primaryLabels[view]}
-          </Button>
-        </div>
-      </div>
-
-      {(view === 'cheques' || view === 'books') && (
-        <div className="flex flex-wrap gap-1.5">
-          <Button size="xs" variant={view === 'cheques' ? 'dark' : 'outline'} onClick={() => setView('cheques')}>Post-Dated Cheques ({data.summary.pendingPdcCount})</Button>
-          <Button size="xs" variant={view === 'books' ? 'dark' : 'outline'} onClick={() => setView('books')}>Cheque Books</Button>
-        </div>
-      )}
+      <BankingPageHeader
+        view={view}
+        data={data}
+        onOpenDrawer={setDrawerMode}
+        onNewBank={openNewBank}
+        onPrimary={handlePrimaryAction}
+        onChangeView={setView}
+      />
 
       {view === 'accounts' && (
         <div className="space-y-5">
           <BankAccountsGrid
             accounts={data.bankAccounts}
-            currencyPrefix={t.currencyPrefix}
+            currencyPrefix={currencyPrefix}
             onEdit={openEditBank}
             onViewLedger={(acct) => setLedgerBankId(acct.id)}
             onReconcile={handleReconcileAccount}
           />
-          <BankActivityTable rows={allRows} currencyPrefix={t.currencyPrefix} />
+          <BankActivityTable rows={allRows} currencyPrefix={currencyPrefix} />
         </div>
       )}
 
       {(view === 'payments' || view === 'receipts' || view === 'transfers' || view === 'contra') && (
-        <BankActivityTable rows={visibleRows} currencyPrefix={t.currencyPrefix} />
+        <BankActivityTable rows={visibleRows} currencyPrefix={currencyPrefix} />
       )}
 
-      {view === 'cheques' && <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={t.currencyPrefix} />}
+      {view === 'cheques' && <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={currencyPrefix} />}
       {view === 'reconcile' && (
-        <BankReconciliationPanel bankAccounts={data.bankAccounts} initialBankId={reconcileBankId} today={data.today} currencyPrefix={t.currencyPrefix} />
+        <BankReconciliationPanel bankAccounts={data.bankAccounts} initialBankId={reconcileBankId} today={data.today} currencyPrefix={currencyPrefix} />
       )}
       {view === 'books' && <ChequeBooksPanel bankAccounts={data.bankAccounts} />}
 
       {drawerMode && <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />}
-      <BankAccountLedgerDrawer bankAccountId={ledgerBankId} currencyPrefix={t.currencyPrefix} onClose={() => setLedgerBankId(null)} />
+      <BankAccountLedgerDrawer bankAccountId={ledgerBankId} currencyPrefix={currencyPrefix} onClose={() => setLedgerBankId(null)} />
       {accountDrawerOpen && bankSections.length > 0 && (
         <AccountFormDrawer
           isOpen isBankOnly sections={bankSections} defaultSectionId={data.bankSectionId ?? undefined}

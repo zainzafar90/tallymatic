@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Banknote, FileText, Pencil, Plus, Search } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
@@ -28,7 +29,8 @@ export function PurchaseSuppliersPage({
   actionSeq,
   onConsumeAction,
 }: PurchaseSuppliersPageProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['purchases', 'common']);
   const purchQuery = usePurchasesOverview();
   const mastersQuery = useMastersOverview();
   const [search, setSearch] = useState('');
@@ -69,7 +71,7 @@ export function PurchaseSuppliersPage({
   if (purchQuery.isError && !purchQuery.data) {
     return (
       <QueryErrorState
-        title="Failed to load suppliers"
+        title={t('suppliers.loadFailed')}
         error={purchQuery.error}
         onRetry={() => void purchQuery.refetch()}
       />
@@ -77,7 +79,7 @@ export function PurchaseSuppliersPage({
   }
 
   if (purchQuery.isPending && !purchQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading suppliers...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('suppliers.loading')}</div>;
   }
 
   const totalPayables = suppliers.reduce((acc, s) => acc + s.balanceDue, 0);
@@ -85,12 +87,12 @@ export function PurchaseSuppliersPage({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Suppliers"
-        subtitle={`${suppliers.length} supplier(s) · Net Payables: ${formatCurrency(totalPayables, t.currencyPrefix)}`}
+        title={t('suppliers.title')}
+        subtitle={t('suppliers.subtitle', { count: suppliers.length, amount: formatDisplayCurrency(totalPayables, currencyPrefix) })}
         actions={
           <div className="flex items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>
-              New Bill (VI)
+              {t('actions.newBillVi')}
             </Button>
             <Button
               size="xs"
@@ -100,7 +102,7 @@ export function PurchaseSuppliersPage({
                 setDrawerOpen(true);
               }}
             >
-              <Plus className="size-3.5" /> New Supplier
+              <Plus className="size-3.5" /> {t('actions.newSupplier')}
             </Button>
           </div>
         }
@@ -108,18 +110,18 @@ export function PurchaseSuppliersPage({
 
       <div className="relative max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search supplier name, A/C #, or phone..." hasLeadingIcon />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('suppliers.searchPlaceholder')} hasLeadingIcon />
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
         <table className="w-full text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="px-4 py-3 text-start">A/C #</th>
-              <th className="px-4 py-3 text-start">Supplier</th>
-              <th className="px-4 py-3 text-start">Phone</th>
-              <th className="px-4 py-3 text-end">Payable Balance</th>
-              <th className="px-4 py-3 text-end">Actions</th>
+              <th className="px-4 py-3 text-start">{t('suppliers.columns.accountNo')}</th>
+              <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
+              <th className="px-4 py-3 text-start">{t('common:fields.phone')}</th>
+              <th className="px-4 py-3 text-end">{t('suppliers.columns.payableBalance')}</th>
+              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -138,12 +140,12 @@ export function PurchaseSuppliersPage({
                       {s.businessName}
                     </button>
                     <p className="text-[11px] text-zinc-500">
-                      Term: {s.termDays}d · Shelf Warranty: {s.defaultSupplierWarrantyDays ?? 0}d
+                      {t('suppliers.terms', { days: s.termDays, warranty: s.defaultSupplierWarrantyDays ?? 0 })}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{s.phone || '—'}</td>
                   <td className="px-4 py-3 text-end">
-                    <Money amount={s.balanceDue} prefix={t.currencyPrefix} mode="signed" />
+                    <Money amount={s.balanceDue} prefix={currencyPrefix} mode="signed" />
                   </td>
                   <td className="px-4 py-3 text-end">
                     <div className="inline-flex items-center gap-1.5">
@@ -156,14 +158,14 @@ export function PurchaseSuppliersPage({
                             setDrawerOpen(true);
                           }}
                         >
-                          <Pencil className="size-3" /> Edit
+                          <Pencil className="size-3" /> {t('common:actions.edit')}
                         </Button>
                       )}
                       <Button size="xs" variant="outline" onClick={() => setStatementId(s.id)}>
-                        <FileText className="size-3" /> Statement
+                        <FileText className="size-3" /> {t('actions.statement')}
                       </Button>
                       <Button size="xs" variant="outline" onClick={() => setPaySupplierId(s.id)}>
-                        <Banknote className="size-3" /> Pay
+                        <Banknote className="size-3" /> {t('actions.pay')}
                       </Button>
                     </div>
                   </td>

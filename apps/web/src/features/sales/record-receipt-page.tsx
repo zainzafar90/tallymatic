@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
-import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
-import type { ComboboxOption } from '../../components/ui/combobox';
-import { Input } from '../../components/ui/input';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import { Select } from '../../components/ui/select';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useKhataOverview } from '../khata/khata.queries';
 import type { TrancheMode } from '../khata/khata.types';
-import type { SearchPartyHit } from '../masters/masters-search.api';
 import { ReceiptAllocationsTable } from './receipt-allocations-table';
+import { ReceiptFormCard } from './receipt-form-card';
 import { useRecordReceiptMutation } from './sales-register.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface RecordReceiptPageProps {
   onNavigate: NavigateFn;
@@ -25,12 +23,10 @@ export interface RecordReceiptPageProps {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
-  value: c.id, label: c.businessName, description: c.accountNumber, keywords: `${c.accountNumber} ${c.phone}`,
-});
 
 export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoiceId }: RecordReceiptPageProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['sales', 'common']);
   const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
   const safeCustomerId = UUID_RE.test(customerId) ? customerId : undefined;
   const khataQuery = useKhataOverview(true, { limit: 1, slim: true, customerId: safeCustomerId });
@@ -72,11 +68,11 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
       void banksQuery.refetch();
     };
 
-    return <QueryErrorState title="Failed to load customer receipt accounts" error={khataQuery.error ?? banksQuery.error} onRetry={retry} />;
+    return <QueryErrorState title={t('record.loadFailed')} error={khataQuery.error ?? banksQuery.error} onRetry={retry} />;
   }
 
   if (khataQuery.isPending || !data || banksQuery.isPending || !banksQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">Loading customer receivables...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('record.loading')}</div>;
   }
 
   const activeDate = paymentDate || data.today;
@@ -88,7 +84,7 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
 
   function handleAutoAllocate() {
     if (openInvoices.length === 0) {
-      toast.info('No open invoices to allocate');
+      toast.info(t('record.toast.noOpenInvoices'));
 
       return;
     }
@@ -113,7 +109,7 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
     }
 
     setAllocations(next);
-    toast.success(`Allocated ${formatCurrency(Object.values(next).reduce((s, v) => s + Number(v), 0), t.currencyPrefix)}`);
+    toast.success(t('record.toast.allocated', { amount: isolateLtr(formatDisplayCurrency(Object.values(next).reduce((s, v) => s + Number(v), 0), currencyPrefix)) }));
   }
 
   function handleChangeAllocation(invId: string, val: string) {
@@ -147,7 +143,7 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
     }
 
     if (!activeCustId || cashNum <= 0) {
-      toast.error('Enter a valid positive amount received');
+      toast.error(t('record.toast.invalidAmount'));
 
       return;
     }
@@ -166,53 +162,45 @@ export function RecordReceiptPage({ onNavigate, initialCustomerId, initialInvoic
       });
 
       idemKeyRef.current = crypto.randomUUID();
-      toast.success(`Posted Customer Receipt ${res.voucherNo}`);
+      toast.success(t('record.toast.posted', { voucherNo: res.voucherNo }));
       onNavigate('sales-receipts');
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
       <SectionHeader
-        title="Record Customer Receipt"
-        subtitle="Collect cash, bank transfer, or withholding tax and apply across one or multiple open invoices."
+        title={t('record.title')}
+        subtitle={t('record.subtitle')}
         actions={
           <div className="flex items-center gap-2">
             <Button type="button" size="xs" variant="outline" onClick={() => onNavigate('sales-invoices')}>
-              <ArrowLeft className="size-3.5 rtl:rotate-180" /> Invoices
+              <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newInvoice.backToInvoices')}
             </Button>
             <Button type="button" size="xs" variant="outline" onClick={handleAutoAllocate}>
-              <Sparkles className="size-3.5" /> Auto Allocate
+              <Sparkles className="size-3.5" /> {t('record.autoAllocate')}
             </Button>
             <Button type="submit" size="xs" variant="primary" disabled={receiptMut.isPending || !activeBankCode}>
-              {receiptMut.isPending ? 'Posting...' : 'Post Receipt'}
+              {receiptMut.isPending ? t('common:states.posting') : t('record.postReceipt')}
             </Button>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-3 dark:border-white/10 dark:bg-zinc-900/60">
-        <AsyncEntityCombobox<SearchPartyHit>
-          label="Customer" entityType="customers" value={activeCustId}
-          fallbackOption={activeCustomer ? { value: activeCustomer.id, label: activeCustomer.businessName, description: activeCustomer.accountNumber } : undefined}
-          placeholder="Type to search customer..." mapOption={mapCustomerOption} onSelect={handleSelectCustomer}
-        />
-        <Input type="date" label="Receipt Date" value={activeDate} onChange={(e) => setPaymentDate(e.target.value)} required />
-        <Select label="Deposit To Account" value={activeBankCode} options={bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))} onChange={setBankAccountCode} />
-        <Input label="Amount Received (Cash / Bank)" value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} placeholder="0.00" isMono required />
-        <Input label="Tax Withheld by Customer" value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
-        <Select label="Payment Method" value={paymentMode} options={[{ value: 'cash', label: 'Cash' }, { value: 'bank_transfer', label: 'Bank Transfer / IBFT' }, { value: 'cheque', label: 'Cheque' }]} onChange={setPaymentMode} />
-        <Select label="Division Split Method" value={allocationMode} options={[{ value: 'pro_rata', label: 'Split Proportionally (By Balance Owed)' }, { value: 'priority_waterfall', label: 'By Division Priority Order' }]} onChange={(m) => setAllocationMode(m as TrancheMode)} />
-        <div className="md:col-span-2">
-          <Input label="Reference / Slip #" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Optional cheque or bank deposit slip number..." />
-        </div>
-      </div>
+      <ReceiptFormCard
+        activeCustId={activeCustId} activeDate={activeDate} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
+        customerFallback={activeCustomer ? { value: activeCustomer.id, label: activeCustomer.businessName, description: activeCustomer.accountNumber } : undefined}
+        amountMajor={amountMajor} whtMajor={whtMajor} paymentMode={paymentMode} allocationMode={allocationMode} reference={reference}
+        onSelectCustomer={handleSelectCustomer} onChangeDate={setPaymentDate} onChangeBank={setBankAccountCode}
+        onChangeAmount={setAmountMajor} onChangeWht={setWhtMajor} onChangeMode={setPaymentMode}
+        onChangeAllocationMode={setAllocationMode} onChangeReference={setReference}
+      />
 
       <ReceiptAllocationsTable
         customer={activeCustomer} openInvoices={openInvoices} allocations={allocations}
-        totalReceipt={totalReceipt} cashAmount={cashNum} whtAmount={whtNum} currencyPrefix={t.currencyPrefix}
+        totalReceipt={totalReceipt} cashAmount={cashNum} whtAmount={whtNum} currencyPrefix={currencyPrefix}
         onChangeAllocation={handleChangeAllocation} onPayFullInvoice={handlePayFull}
       />
     </form>

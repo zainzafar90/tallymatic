@@ -1,4 +1,5 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../components/ui/cn';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import {
@@ -7,6 +8,7 @@ import {
   type AppSection,
   type NavigateFn,
   type NavParams,
+  type SectionLabel,
 } from './nav-items';
 
 export interface CommandPaletteProps {
@@ -26,33 +28,32 @@ interface PaletteEntry {
 
 /* Zero animation on keyboard-invoked palette per emil-design-eng */
 export function CommandPalette({ isOpen, modules, onClose, onNavigate }: CommandPaletteProps) {
+  const { t } = useTranslation('nav');
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
   const allEntries = useMemo<PaletteEntry[]>(() => {
     const createItems: PaletteEntry[] = getQuickCreateColumns(modules).flatMap((col) =>
       col.items.map((item) => ({
-        key: `create-${item.label}`,
+        key: `create-${item.labelKey}`,
         section: item.section,
         params: item.params,
-        label: item.label,
-        badge: 'Create',
+        label: t(item.labelKey),
+        badge: t('palette.badgeCreate'),
       }))
     );
 
-    const navItems: PaletteEntry[] = (
-      Object.entries(SECTION_LABELS) as Array<[AppSection, { group: string; title: string; moduleKey?: keyof SmartModulesDto }]>
-    )
+    const navItems: PaletteEntry[] = (Object.entries(SECTION_LABELS) as Array<[AppSection, SectionLabel]>)
       .filter(([, meta]) => !meta.moduleKey || modules[meta.moduleKey])
       .map(([section, meta]) => ({
         key: `nav-${section}`,
         section,
-        label: `${meta.group} — ${meta.title}`,
-        badge: 'Go to',
+        label: t('palette.entry', { group: t(meta.groupKey), title: t(meta.titleKey) }),
+        badge: t('palette.badgeGoTo'),
       }));
 
     return [...createItems, ...navItems];
-  }, [modules]);
+  }, [modules, t]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -99,7 +100,7 @@ export function CommandPalette({ isOpen, modules, onClose, onNavigate }: Command
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Quick Jump Command Palette"
+      aria-label={t('palette.ariaLabel')}
       className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/40 pt-20 dark:bg-black/65"
       onClick={onClose}
     >
@@ -115,12 +116,12 @@ export function CommandPalette({ isOpen, modules, onClose, onNavigate }: Command
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Type to jump or create (↑↓ Enter)..."
+          placeholder={t('palette.placeholder')}
           className="mb-2 w-full rounded-lg border border-zinc-950/10 bg-zinc-50 px-3 py-2 text-sm text-zinc-950 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950 dark:text-white"
         />
         <div role="listbox" className="max-h-[52vh] space-y-0.5 overflow-y-auto text-sm">
           {filtered.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-zinc-500">No matching screens or actions.</p>
+            <p className="px-3 py-4 text-center text-xs text-zinc-500">{t('palette.empty')}</p>
           ) : (
             filtered.map((entry, idx) => {
               const isHighlighted = idx === safeIndex;

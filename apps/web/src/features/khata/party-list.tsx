@@ -1,5 +1,6 @@
 import { ChevronRight, Search } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { cn } from '../../components/ui/cn';
 import { Input } from '../../components/ui/input';
@@ -20,7 +21,8 @@ export function PartyList({
   onSearchChange,
   onSelectCustomer,
 }: PartyListProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
 
   return (
     <aside className="space-y-2.5 lg:col-span-4">
@@ -30,7 +32,7 @@ export function PartyList({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={t.searchParties}
+          placeholder={t('searchParties')}
           hasLeadingIcon
         />
       </div>
@@ -72,7 +74,7 @@ export function PartyList({
                         : 'text-zinc-500 dark:text-zinc-400'
                     )}
                   >
-                    {formatCurrency(customer.openReceivable, t.currencyPrefix)}
+                    {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
                   </p>
                   <ChevronRight className="size-4 text-zinc-400 lg:hidden rtl:rotate-180" />
                 </div>

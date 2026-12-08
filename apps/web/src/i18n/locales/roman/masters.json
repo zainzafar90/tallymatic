@@ -1,0 +1,125 @@
+{
+  "directory": "Directory",
+  "tabs": {
+    "customers": "Customers",
+    "suppliers": "Suppliers",
+    "products": "Products",
+    "units": "Divisions"
+  },
+  "page": {
+    "loading": "Directory load ho rahi hai...",
+    "loadFailed": "Master directory load nahi ho saki",
+    "recordCount_one": "{{count}} record",
+    "recordCount_other": "{{count}} records",
+    "categoriesButton": "Categories ({{count}})",
+    "searchPlaceholder": "Naam ya code se talash karein...",
+    "marked": "{{status}} kar diya gaya",
+    "saved": "{{title}} save ho gaya"
+  },
+  "addButton": {
+    "customers": "Customer Shamil Karein",
+    "suppliers": "Supplier Shamil Karein",
+    "products": "Product Shamil Karein",
+    "units": "Division Shamil Karein"
+  },
+  "stock": {
+    "all": "Tamam Stock",
+    "in_stock": "Stock Mein",
+    "low_stock": "Kam Stock",
+    "out_of_stock": "Stock Khatam",
+    "oversold": "Zyada Bik Gaya"
+  },
+  "table": {
+    "category": "Category",
+    "salePrice": "Farokht Qeemat",
+    "qtyOnHand": "Maujood Miqdar",
+    "details": "Tafseel",
+    "action": "Amal",
+    "empty": "Koi mutabiq record nahi mila.",
+    "archive": "Archive Karein",
+    "activate": "Active Karein"
+  },
+  "details": {
+    "customer": "Limit {{limit}} · {{days}} din",
+    "supplier": "Shelf warranty {{warranty}} din · {{days}} din",
+    "product": "{{unit}} · Stock: {{stock}} · Sale {{price}}",
+    "productWithCategory": "{{category}} · {{unit}} · Stock: {{stock}} · Sale {{price}}",
+    "unit": "Rank #{{rank}} · {{account}}",
+    "general": "General",
+    "cashbox": "Cashbox",
+    "sharedTill": "Shared Till"
+  },
+  "categories": {
+    "title": "Product Categories ({{count}})",
+    "placeholder": "Nayi category (maslan Batteries)",
+    "toggleTitle": "Category archive ya dobara active karne ke liye click karein",
+    "archivedName": "{{name}} (archived)",
+    "added": "Category \"{{name}}\" shamil ho gayi",
+    "marked": "Category \"{{name}}\" ko {{status}} kar diya gaya"
+  },
+  "titles": {
+    "create": {
+      "customers": "Customer Shamil Karein",
+      "suppliers": "Supplier Shamil Karein",
+      "products": "Product Shamil Karein",
+      "units": "Business Unit Shamil Karein"
+    },
+    "edit": {
+      "customers": "Customer Edit Karein",
+      "suppliers": "Supplier Edit Karein",
+      "products": "Product Edit Karein",
+      "units": "Business Unit Edit Karein"
+    }
+  },
+  "form": {
+    "name": {
+      "customers": "Karobar / Customer Ka Naam",
+      "suppliers": "Karobar / Supplier Ka Naam",
+      "products": "Product Ka Naam",
+      "units": "Division Ka Naam"
+    },
+    "shortCode": "Short Code (maslan SOL, BAT)",
+    "itemCode": "Item Code (Zaroori Nahi)",
+    "itemType": "Item Ki Qisam",
+    "types": {
+      "stock": "Stock Item",
+      "service": "Service (Stock Nahi)",
+      "assembly": "Assemble Kiya Hua Product"
+    },
+    "phone": "Phone / WhatsApp",
+    "email": "Email Address",
+    "address": "Dukaan / Billing Ka Pata",
+    "ntn": "NTN",
+    "strn": "STRN / Tax #",
+    "terms": "Udhaar Ki Muddat (din)",
+    "creditLimit": "Udhaar Ki Hadd (PKR)",
+    "defaultDiscount": "Default Discount %",
+    "defaultSupplierWarranty": "Default Supplier Warranty (din)",
+    "salePrice": "Farokht Qeemat (PKR)",
+    "purchaseCost": "Kharid Lagat (PKR)",
+    "barcode": "Barcode (Zaroori Nahi)",
+    "hsCode": "HS / Tariff Code (Zaroori Nahi)",
+    "category": "Category",
+    "categoryPlaceholder": "Category talash karein...",
+    "uncategorized": "Baghair Category",
+    "lowStock": "Kam Stock Alert Miqdar",
+    "division": "Business Division",
+    "preferredSupplier": "Pasandeeda Supplier",
+    "supplierPlaceholder": "Koi Nahi (talash ke liye likhein)...",
+    "clearSupplier": "Supplier Hatayein",
+    "warrantyRule": "Warranty Ka Usool",
+    "capPolicy": {
+      "capped_by_supplier": "Supplier Warranty Tak Mehdood",
+      "sale_relative": "Farokht Ki Tareekh Se Muqarrar Din",
+      "lot_fixed": "Batch Ki Muqarrar Expiry",
+      "none": "Warranty Track Nahi Hogi"
+    },
+    "supplierWarranty": "Supplier Warranty (din)",
+    "customerWarranty": "Customer Warranty (din)",
+    "trackExpiry": "Shelf Expiry Ki Tareekhein Track Karein (pehle expire hone wale batch pehle bechein)",
+    "priority": "Adaigi Ki Tarjeeh Ka Number",
+    "colorHex": "Tag Ka Color Hex",
+    "defaultCash": "Default Cash Account",
+    "sharedCashbox": "Dukaan Ka Mushtarka Cashbox"
+  }
+}

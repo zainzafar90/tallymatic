@@ -1,5 +1,6 @@
 import { BookOpen, CheckCircle2, Pencil } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import type { BankBalanceDto } from './banking.types';
@@ -31,12 +32,25 @@ export function BankAccountsGrid({
   onViewLedger,
   onReconcile,
 }: BankAccountsGridProps) {
+  const { t } = useTranslation('banking');
+
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {accounts.map((acct) => {
-        const defaultLabel = acct.code === '230901' ? 'Cash Register' : 'Bank Account';
-        const bankDetail = acct.bankAccountNo ? `${acct.bankName} · ${acct.bankAccountNo}` : (acct.bankName ?? '');
-        const subtitle = acct.bankName ? bankDetail : defaultLabel;
+        const defaultLabel = acct.code === '230901' ? t('accounts.cashRegister') : t('accounts.bankAccount');
+        const subtitle = acct.bankName ? (
+          <>
+            {acct.bankName}
+            {acct.bankAccountNo && (
+              <>
+                {' · '}
+                <span dir="ltr">{acct.bankAccountNo}</span>
+              </>
+            )}
+          </>
+        ) : (
+          defaultLabel
+        );
 
         return (
           <div
@@ -51,7 +65,7 @@ export function BankAccountsGrid({
                 </div>
                 <button
                   type="button"
-                  aria-label={`Edit ${acct.name}`}
+                  aria-label={t('accounts.editAria', { name: acct.name })}
                   onClick={() => onEdit(acct)}
                   className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-950/5 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:hover:bg-white/10 dark:hover:text-white"
                 >
@@ -59,27 +73,27 @@ export function BankAccountsGrid({
                 </button>
               </div>
               <p className={`mt-3 font-mono-num text-xl font-bold ${balanceToneClass(acct.balance)}`}>
-                {formatCurrency(acct.balance, currencyPrefix)}
+                {formatDisplayCurrency(acct.balance, currencyPrefix)}
               </p>
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-950/5 pt-2.5 dark:border-white/10">
               <div className="flex items-center gap-1.5">
                 <span className="font-mono-num text-[11px] text-zinc-400">{acct.code}</span>
                 <Badge color={acct.allowOverdraft ? 'amber' : 'zinc'}>
-                  {acct.allowOverdraft ? 'Overdraft Allowed' : 'No Overdraft'}
+                  {acct.allowOverdraft ? t('accounts.overdraftAllowed') : t('accounts.noOverdraft')}
                 </Badge>
               </div>
               <div className="flex items-center gap-1">
                 {onViewLedger && (
                   <Button size="xs" variant="ghost" onClick={() => onViewLedger(acct)}>
                     <BookOpen className="size-3" />
-                    <span>Statement</span>
+                    <span>{t('accounts.statement')}</span>
                   </Button>
                 )}
                 {onReconcile && (
                   <Button size="xs" variant="outline" onClick={() => onReconcile(acct)}>
                     <CheckCircle2 className="size-3" />
-                    <span>Reconcile</span>
+                    <span>{t('accounts.reconcile')}</span>
                   </Button>
                 )}
               </div>

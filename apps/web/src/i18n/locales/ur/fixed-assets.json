@@ -1,0 +1,57 @@
+{
+  "loading": "فکسڈ اثاثہ جات رجسٹر لوڈ ہو رہا ہے...",
+  "loadFailed": "فکسڈ اثاثہ جات کا ڈیٹا لوڈ نہیں ہو سکا۔",
+  "title": "فکسڈ اثاثہ جات اور فرسودگی",
+  "subtitle": "کاروباری سازوسامان ٹریک کریں، ماہانہ فرسودگی چلائیں (سیدھی لکیر یا گھٹتا ہوا بیلنس) اور اثاثے کی فروخت درج کریں۔",
+  "activeAssets_one": "{{count}} فعال اثاثہ",
+  "activeAssets_other": "{{count}} فعال اثاثے",
+  "runDepreciation": "فرسودگی چلائیں",
+  "registerAsset": "اثاثہ رجسٹر کریں",
+  "summary": {
+    "grossCost": "اثاثے کی کل لاگت",
+    "accumulatedDep": "جمع شدہ فرسودگی",
+    "bookValue": "موجودہ بک ویلیو"
+  },
+  "columns": {
+    "asset": "اثاثہ",
+    "method": "طریقہ",
+    "cost": "لاگت",
+    "accumulatedDep": "جمع فرسودگی",
+    "nbv": "NBV",
+    "statusAction": "حالت / عمل"
+  },
+  "empty": "ابھی تک کوئی فکسڈ اثاثہ رجسٹر نہیں ہوا۔",
+  "acquired": "خریداری",
+  "dispose": "نکال دیں",
+  "disposed": "نکالا گیا",
+  "toast": {
+    "disposed": "{{assetCode}} نکال دیا گیا"
+  },
+  "drawer": {
+    "titles": {
+      "register": "فکسڈ اثاثہ رجسٹر کریں",
+      "depreciation": "ماہانہ فرسودگی چلائیں (DEP)"
+    },
+    "subtitle": "SLM اور WDV انٹیجر شیڈولز، سالویج کی سخت حد کے ساتھ",
+    "assetCode": "اثاثہ کوڈ",
+    "assetName": "اثاثے کا نام",
+    "cost": "لاگت (PKR)",
+    "salvage": "سالویج (PKR)",
+    "lifeMonths": "عمر (مہینے)",
+    "method": "طریقہ",
+    "methods": {
+      "slm": "سیدھی لکیر (SLM)",
+      "wdv": "گھٹتی ہوئی قدر (WDV)"
+    },
+    "annualWdv": "سالانہ WDV %",
+    "fundingAccount": "فنڈنگ اکاؤنٹ",
+    "period": "فرسودگی کی مدت (YYYY-MM)",
+    "capitalize": "اثاثہ کیپٹلائز کریں",
+    "postRun": "DEP رن پوسٹ کریں",
+    "toast": {
+      "registered": "فکسڈ اثاثہ {{assetCode}} رجسٹر ہو گیا",
+      "depreciationPosted_one": "{{period}} کے لیے {{count}} فرسودگی واؤچر پوسٹ ہوا",
+      "depreciationPosted_other": "{{period}} کے لیے {{count}} فرسودگی واؤچرز پوسٹ ہوئے"
+    }
+  }
+}

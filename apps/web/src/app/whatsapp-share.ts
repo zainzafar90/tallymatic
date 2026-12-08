@@ -1,3 +1,5 @@
+import { stripBidiControls } from './format-currency';
+
 export function normalizePakistanPhone(raw: string | null | undefined): string {
   if (!raw) {
     return '';
@@ -22,7 +24,7 @@ export function normalizePakistanPhone(raw: string | null | undefined): string {
 
 export function buildWhatsAppShareUrl(phone: string | null | undefined, message: string): string {
   const normalized = normalizePakistanPhone(phone);
-  const encoded = encodeURIComponent(message);
+  const encoded = encodeURIComponent(stripBidiControls(message));
 
   return normalized ? `https://wa.me/${normalized}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }

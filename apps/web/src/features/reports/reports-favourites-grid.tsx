@@ -1,5 +1,7 @@
 import { Play, Star } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
+import { useReportLabels } from './report-labels';
 import type { ReportEngineItem } from './reports.types';
 
 export interface ReportsFavouritesGridProps {
@@ -15,6 +17,8 @@ export function ReportsFavouritesGrid({
   onRun,
   onToggleStar,
 }: ReportsFavouritesGridProps) {
+  const { t } = useTranslation('reports');
+  const labels = useReportLabels();
   const byId = new Map(engines.map((e) => [e.id, e]));
   const items = favouriteKeys
     .map((key) => {
@@ -30,7 +34,7 @@ export function ReportsFavouritesGrid({
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-zinc-950/15 bg-zinc-50/60 p-8 text-center text-sm text-zinc-500 dark:border-white/15 dark:bg-white/[2%] dark:text-zinc-400">
-        No favourite reports pinned yet. Switch to General or Analytical Reports and click the star next to any report to pin it here.
+        {t('favourites.empty')}
       </div>
     );
   }
@@ -51,21 +55,21 @@ export function ReportsFavouritesGrid({
               {idx + 1}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-zinc-950 dark:text-white">{item.preset}</p>
-              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{item.engine.name}</p>
+              <p className="truncate text-sm font-medium text-zinc-950 dark:text-white">{labels.presetLabel(item.engine.id, item.preset)}</p>
+              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{labels.engineName(item.engine)}</p>
             </div>
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5">
             {item.engine.supportsCashBasis && (
               <Badge color="sky" className="hidden text-[10px] sm:inline-flex">
-                Accrual/Cash
+                {t('favourites.accrualCash')}
               </Badge>
             )}
             <button
               type="button"
               onClick={() => onToggleStar(item.key)}
-              aria-label={`Remove ${item.preset} from favourites`}
+              aria-label={t('favourites.remove', { preset: labels.presetLabel(item.engine.id, item.preset) })}
               className="cursor-pointer rounded-md p-1.5 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/10"
             >
               <Star className="size-4 fill-amber-400" />
@@ -73,7 +77,7 @@ export function ReportsFavouritesGrid({
             <button
               type="button"
               onClick={() => onRun(item.engine, item.preset)}
-              aria-label={`Run ${item.preset}`}
+              aria-label={t('favourites.run', { preset: labels.presetLabel(item.engine.id, item.preset) })}
               className="cursor-pointer rounded-md border border-zinc-950/10 p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/10"
             >
               <Play className="size-3.5" />

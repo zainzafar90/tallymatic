@@ -1,59 +1,60 @@
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import type { AppSection } from './nav-items';
+import type { NavKey } from './section-labels';
 import type { NavParams } from './nav-params';
 
 export interface QuickCreateItem {
-  label: string;
+  labelKey: NavKey;
   section: AppSection;
   params?: NavParams;
   moduleKey?: keyof SmartModulesDto;
 }
 
 export interface QuickCreateColumn {
-  heading: string;
+  headingKey: NavKey;
   items: QuickCreateItem[];
 }
 
 const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
   {
-    heading: 'Sales',
+    headingKey: 'quickCreate.headings.sales',
     items: [
-      { label: 'New Sales Invoice', section: 'new-invoice' },
-      { label: 'Record Customer Receipt', section: 'record-receipt' },
-      { label: 'New Quotation / Order', section: 'sales-pipeline', params: { action: 'new' } },
-      { label: 'New Customer', section: 'sales-customers', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.newInvoice', section: 'new-invoice' },
+      { labelKey: 'quickCreate.items.recordReceipt', section: 'record-receipt' },
+      { labelKey: 'quickCreate.items.newQuoteOrder', section: 'sales-pipeline', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.newCustomer', section: 'sales-customers', params: { action: 'new' } },
     ],
   },
   {
-    heading: 'Purchases',
+    headingKey: 'quickCreate.headings.purchases',
     items: [
-      { label: 'New Supplier Bill', section: 'new-supplier-bill' },
-      { label: 'Pay Supplier', section: 'purchases', params: { action: 'pay' } },
-      { label: 'New Supplier', section: 'purchase-suppliers', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.newSupplierBill', section: 'new-supplier-bill' },
+      { labelKey: 'quickCreate.items.paySupplier', section: 'purchases', params: { action: 'pay' } },
+      { labelKey: 'quickCreate.items.newSupplier', section: 'purchase-suppliers', params: { action: 'new' } },
     ],
   },
   {
-    heading: 'Inventory',
+    headingKey: 'quickCreate.headings.inventory',
     items: [
-      { label: 'New Product', section: 'inventory-products', params: { action: 'new' } },
-      { label: 'New Price List', section: 'price-lists', params: { action: 'new' }, moduleKey: 'priceLists' },
-      { label: 'Transfer Stock', section: 'warehouses', params: { action: 'new' } },
-      { label: 'Log Warranty Claim', section: 'khata', params: { action: 'new' }, moduleKey: 'warranty' },
+      { labelKey: 'quickCreate.items.newProduct', section: 'inventory-products', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.newPriceList', section: 'price-lists', params: { action: 'new' }, moduleKey: 'priceLists' },
+      { labelKey: 'quickCreate.items.transferStock', section: 'warehouses', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.logWarrantyClaim', section: 'khata', params: { action: 'new' }, moduleKey: 'warranty' },
     ],
   },
   {
-    heading: 'Accounts',
+    headingKey: 'quickCreate.headings.accounts',
     items: [
-      { label: 'Manual Journal Entry', section: 'accounting', params: { action: 'new' } },
-      { label: 'New Bank / Cash Account', section: 'banking', params: { action: 'new' } },
-      { label: 'Import Spreadsheet (CSV)', section: 'platform' },
+      { labelKey: 'quickCreate.items.manualJournal', section: 'accounting', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.newBankAccount', section: 'banking', params: { action: 'new' } },
+      { labelKey: 'quickCreate.items.importCsv', section: 'platform' },
     ],
   },
 ];
 
 export function getQuickCreateColumns(modules: SmartModulesDto): QuickCreateColumn[] {
   return QUICK_CREATE_COLUMNS.map((col) => ({
-    heading: col.heading,
+    headingKey: col.headingKey,
     items: col.items.filter((item) => !item.moduleKey || modules[item.moduleKey]),
   })).filter((col) => col.items.length > 0);
 }

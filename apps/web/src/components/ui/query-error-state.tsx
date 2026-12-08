@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
+import { formatApiError } from '../../app/api-error-message';
 import { Button } from './button';
 
 export interface QueryErrorStateProps {
@@ -8,7 +10,8 @@ export interface QueryErrorStateProps {
 }
 
 export function QueryErrorState({ title, error, onRetry }: QueryErrorStateProps) {
-  const detail = error instanceof Error ? error.message : null;
+  const { t } = useTranslation('common');
+  const detail = formatApiError(error, t);
 
   return (
     <div
@@ -21,7 +24,7 @@ export function QueryErrorState({ title, error, onRetry }: QueryErrorStateProps)
       </div>
       {onRetry && (
         <Button size="xs" variant="outline" onClick={onRetry}>
-          Retry
+          {t('actions.retry')}
         </Button>
       )}
     </div>

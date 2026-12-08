@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
+import { useLocale } from '../../app/locale-context';
+import { LOCALE_META } from '../../i18n';
 import { todayPktIsoDate } from '../../app/format-date';
+import { buildCalendarLabels } from './calendar-labels';
 import { cn } from './cn';
-import { buildYearOptions, MONTH_OPTIONS, parseIsoDate, toIsoDate } from './date-picker-utils';
+import { buildMonthOptions, buildYearOptions, parseIsoDate, toIsoDate } from './date-picker-utils';
 import { Select } from './select';
 
 export interface CalendarProps {
@@ -19,6 +23,11 @@ export function Calendar({
   allowClear = false,
   className,
 }: CalendarProps) {
+  const { t } = useTranslation(['ui', 'common']);
+  const { locale, isRtl } = useLocale();
+  const { intlTag, htmlLang } = LOCALE_META[locale];
+  const labels = useMemo(() => buildCalendarLabels(t, intlTag), [t, intlTag]);
+  const monthOptions = useMemo(() => buildMonthOptions(intlTag), [intlTag]);
   const todayDate = useMemo(() => parseIsoDate(todayPktIsoDate()) ?? new Date(), []);
   const [month, setMonth] = useState<Date>(() => selected ?? todayDate);
   const activeYear = month.getFullYear();
@@ -34,27 +43,27 @@ export function Calendar({
       <div className="mb-3 flex items-center justify-between gap-1.5">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={t('calendar.previousMonth')}
           onClick={() => stepMonth(-1)}
           className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/10 bg-white text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
         >
-          <ChevronLeft className="size-3.5" />
+          <ChevronLeft className="size-3.5 rtl:rotate-180" />
         </button>
 
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <Select
             compact
             inline
-            ariaLabel="Calendar month"
+            ariaLabel={t('calendar.monthLabel')}
             value={String(activeMonth)}
-            options={MONTH_OPTIONS}
+            options={monthOptions}
             className="min-w-0 flex-1"
             onChange={(next) => setMonth(new Date(activeYear, Number(next), 1, 12, 0, 0, 0))}
           />
           <Select
             compact
             inline
-            ariaLabel="Calendar year"
+            ariaLabel={t('calendar.yearLabel')}
             value={String(activeYear)}
             options={yearOptions}
             className="w-[76px] shrink-0"
@@ -64,11 +73,11 @@ export function Calendar({
 
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={t('calendar.nextMonth')}
           onClick={() => stepMonth(1)}
           className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/10 bg-white text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
         >
-          <ChevronRight className="size-3.5" />
+          <ChevronRight className="size-3.5 rtl:rotate-180" />
         </button>
       </div>
 
@@ -78,6 +87,12 @@ export function Calendar({
         month={month}
         today={todayDate}
         showOutsideDays
+        dir={isRtl ? 'rtl' : 'ltr'}
+        lang={htmlLang}
+        labels={labels}
+        formatters={{
+          formatWeekdayName: (day) => new Intl.DateTimeFormat(intlTag, { weekday: 'short' }).format(day),
+        }}
         hideNavigation
         onMonthChange={setMonth}
         onSelect={(day) => {
@@ -117,7 +132,7 @@ export function Calendar({
           }}
           className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
         >
-          Today ({toIsoDate(todayDate).slice(8, 10)}/{toIsoDate(todayDate).slice(5, 7)})
+          {t('calendar.today', { day: toIsoDate(todayDate).slice(8, 10), month: toIsoDate(todayDate).slice(5, 7) })}
         </button>
         {allowClear && selected && (
           <button
@@ -125,7 +140,7 @@ export function Calendar({
             onClick={() => onSelect(undefined)}
             className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
           >
-            Clear
+            {t('common:actions.clear')}
           </button>
         )}
       </div>

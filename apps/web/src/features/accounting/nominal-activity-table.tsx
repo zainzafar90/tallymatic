@@ -1,4 +1,5 @@
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { TableContainer } from '../../components/ui/table-container';
 import type { NominalActivityRowItem } from './accounting.types';
@@ -8,25 +9,26 @@ export interface NominalActivityTableProps {
 }
 
 export function NominalActivityTable({ rows }: NominalActivityTableProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation(['accounting', 'common']);
+  const { currencyPrefix } = useLocale();
 
   return (
     <TableContainer>
       <div className="border-b border-zinc-950/10 bg-zinc-50 px-4 py-3 dark:border-white/10 dark:bg-white/[3%]">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Account Activity (Latest Ledger Entries)
+          {t('activity.title')}
         </h3>
       </div>
       <table className="w-full text-start text-xs">
         <thead className="border-b border-zinc-950/10 text-zinc-500 dark:border-white/10 dark:text-zinc-400">
           <tr>
-            <th className="whitespace-nowrap px-4 py-2.5">Date</th>
-            <th className="whitespace-nowrap px-4 py-2.5">Voucher</th>
-            <th className="whitespace-nowrap px-4 py-2.5">Account</th>
-            <th className="whitespace-nowrap px-4 py-2.5">Business Unit</th>
-            <th className="whitespace-nowrap px-4 py-2.5">Description</th>
-            <th className="whitespace-nowrap px-4 py-2.5 text-end">Debit</th>
-            <th className="whitespace-nowrap px-4 py-2.5 text-end">Credit</th>
+            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.date')}</th>
+            <th className="whitespace-nowrap px-4 py-2.5">{t('activity.voucher')}</th>
+            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.account')}</th>
+            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.businessUnit')}</th>
+            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.description')}</th>
+            <th className="whitespace-nowrap px-4 py-2.5 text-end">{t('common:fields.debit')}</th>
+            <th className="whitespace-nowrap px-4 py-2.5 text-end">{t('common:fields.credit')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -46,10 +48,10 @@ export function NominalActivityTable({ rows }: NominalActivityTableProps) {
               <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">{row.businessUnitName}</td>
               <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{row.description}</td>
               <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
-                {row.debit > 0 ? formatCurrency(row.debit, t.currencyPrefix) : '—'}
+                {row.debit > 0 ? formatDisplayCurrency(row.debit, currencyPrefix) : '—'}
               </td>
               <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
-                {row.credit > 0 ? formatCurrency(row.credit, t.currencyPrefix) : '—'}
+                {row.credit > 0 ? formatDisplayCurrency(row.credit, currencyPrefix) : '—'}
               </td>
             </tr>
           ))}

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   allocateLumpSumAcrossInvoices,
   allocateTranche,
@@ -145,12 +146,22 @@ export function previewMultiInvoiceTranche(
   }));
 }
 
-export function buildWhatsAppReminderUrl(customer: CustomerKhataView, orgName: string): string {
+export function buildWhatsAppReminderUrl(
+  customer: CustomerKhataView,
+  orgName: string,
+  t: TFunction<'ledger'>
+): string {
   const breakdown = customer.openByUnit
     .map((unit) => `• ${unit.unitName}: ${formatPkr(unit.remaining)}`)
     .join('\n');
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://khata.tallymatic.app';
-  const message = `Assalam-o-Alaikum ${customer.businessName},\nYour current Khata balance with ${orgName} is ${formatPkr(customer.openReceivable)}.\n${breakdown}\nLive Khata Statement: ${origin}/khata/${customer.liveKhataToken}`;
+  const message = t('whatsapp.message', {
+    name: customer.businessName,
+    org: orgName,
+    amount: formatPkr(customer.openReceivable),
+    breakdown,
+    url: `${origin}/khata/${customer.liveKhataToken}`,
+  });
   const phoneDigits = customer.phone.replace(/[^\d]/g, '');
 
   return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;

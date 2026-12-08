@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowLeft, ExternalLink, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
@@ -20,7 +21,8 @@ export function PartyHeader({
   onBackMobile,
   onOpenDrawer,
 }: PartyHeaderProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -31,7 +33,7 @@ export function PartyHeader({
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-600 dark:text-zinc-300"
         >
           <ArrowLeft className="size-4 rtl:rotate-180" />
-          {t.backToParties}
+          {t('backToParties')}
         </button>
       </div>
 
@@ -44,15 +46,18 @@ export function PartyHeader({
             <span className="font-mono-num text-xs text-zinc-500">{customer.accountNumber}</span>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            {customer.phone} · Billed {formatCurrency(customer.totalBilled, t.currencyPrefix)} · Paid{' '}
-            {formatCurrency(customer.totalCollected, t.currencyPrefix)}
+            {t('header.billedPaid', {
+              phone: customer.phone,
+              billed: formatDisplayCurrency(customer.totalBilled, currencyPrefix),
+              paid: formatDisplayCurrency(customer.totalCollected, currencyPrefix),
+            })}
           </p>
         </div>
 
         <div className="text-end">
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{t.openKhataBalance}</p>
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{t('openLedgerBalance')}</p>
           <p className="font-mono-num text-xl font-semibold text-emerald-600 dark:text-emerald-400">
-            {formatCurrency(customer.openReceivable, t.currencyPrefix)}
+            {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
           </p>
         </div>
       </div>
@@ -60,20 +65,20 @@ export function PartyHeader({
       <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-zinc-950/5 pt-3.5 dark:border-white/5">
         <Button size="sm" variant="primary" onClick={() => onOpenDrawer('tranche')} className="hidden lg:inline-flex">
           <ArrowDownLeft className="size-3.5" />
-          {t.gotPayment}
+          {t('gotPayment')}
         </Button>
         <Button size="sm" variant="dark" onClick={() => onOpenDrawer('sale')} className="hidden lg:inline-flex">
           <Plus className="size-3.5" />
-          {t.newBill}
+          {t('newBill')}
         </Button>
 
         <div className="ms-auto">
           <ActionMenu
-            label="More"
+            label={t('header.more')}
             items={[
-              { label: t.logClaim, icon: <ShieldAlert className="size-3.5 text-rose-500" />, onClick: () => onOpenDrawer('claim') },
-              { label: t.whatsAppReminder, icon: <MessageCircle className="size-3.5 text-emerald-500" />, href: whatsAppUrl },
-              { label: t.liveKhataLink, icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share') },
+              { label: t('logClaim'), icon: <ShieldAlert className="size-3.5 text-rose-500" />, onClick: () => onOpenDrawer('claim') },
+              { label: t('whatsAppReminder'), icon: <MessageCircle className="size-3.5 text-emerald-500" />, href: whatsAppUrl },
+              { label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share') },
             ]}
           />
         </div>

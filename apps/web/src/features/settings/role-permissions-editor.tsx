@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Save } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
 import type { GovernanceOverviewDto } from '../governance/governance.api';
 import { useGovernanceMutations } from '../governance/governance.queries';
-import { ACTION_LABELS, GROUP_TITLES } from './role-labels';
+import { ACTION_KEYS, GROUP_KEYS, resourceLabelKey } from './role-labels';
+import { RoleListCard } from './role-list-card';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface RolePermissionsEditorProps {
   data: GovernanceOverviewDto;
 }
 
 export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
+  const { t } = useTranslation(['settings', 'common']);
   const [selectedRoleId, setSelectedRoleId] = useState(data.roles[0]?.id ?? '');
   const [selectedGroup, setSelectedGroup] = useState('sales');
-  const [newRoleName, setNewRoleName] = useState('');
   const [draftMap, setDraftMap] = useState<Map<string, Set<string>>>(new Map());
   const { createRole, deleteRole, saveRolePermissions } = useGovernanceMutations();
 
@@ -41,6 +42,12 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
     [data.permissionCatalog, selectedGroup]
   );
 
+  function actionLabel(action: string): string {
+    const key = ACTION_KEYS[action];
+
+    return key ? t(key) : action;
+  }
+
   function toggleAction(resourceKey: string, action: string) {
     setDraftMap((prev) => {
       const next = new Map(prev);
@@ -58,25 +65,38 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
     });
   }
 
-  async function handleAddRole(e: FormEvent) {
-    e.preventDefault();
+  function scopeLabel(scope: { resourceKey: string; label: string }): string {
+    const key = resourceLabelKey(scope.resourceKey);
 
+    return key ? t(key) : scope.label;
+  }
+
+  function groupLabel(group: string): string {
+    const key = GROUP_KEYS[group];
+
+    return key ? t(key) : group;
+  }
+
+  async function handleAddRole(name: string): Promise<boolean> {
     try {
-      await createRole.mutateAsync({ name: newRoleName.trim() });
-      toast.success(`Created role "${newRoleName.trim()}"`);
-      setNewRoleName('');
+      await createRole.mutateAsync({ name });
+      toast.success(t('roles.created', { name }));
+
+      return true;
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
+
+      return false;
     }
   }
 
   async function handleDeleteRole(roleId: string, roleName: string) {
     try {
       await deleteRole.mutateAsync(roleId);
-      toast.success(`Deleted role "${roleName}"`);
+      toast.success(t('roles.deleted', { name: roleName }));
       setSelectedRoleId(data.roles[0]?.id ?? '');
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -93,78 +113,34 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
 
     try {
       await saveRolePermissions.mutateAsync({ roleId: selectedRole.id, permissions: payload });
-      toast.success(`Saved ${GROUP_TITLES[selectedGroup] ?? selectedGroup} permissions for ${selectedRole.name}`);
+      toast.success(t('roles.saved', { group: groupLabel(selectedGroup), role: selectedRole.name }));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-      <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Staff Roles</p>
-        <div className="space-y-1.5">
-          {data.roles.map((r) => {
-            const active = selectedRole?.id === r.id;
-
-            return (
-              <div
-                key={r.id}
-                className={
-                  active
-                    ? 'flex items-center justify-between gap-2 rounded-lg bg-zinc-950 px-3 py-2 text-xs text-white dark:bg-white dark:text-zinc-950'
-                    : 'flex items-center justify-between gap-2 rounded-lg border border-zinc-950/10 px-3 py-2 text-xs text-zinc-800 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-white/5'
-                }
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelectedRoleId(r.id)}
-                  className="min-w-0 flex-1 cursor-pointer text-start"
-                >
-                  <p className="truncate font-semibold">{r.name}</p>
-                  <p className={active ? 'truncate text-[11px] opacity-75' : 'truncate text-[11px] text-zinc-500'}>
-                    {r.description ?? 'Custom role'}
-                  </p>
-                </button>
-                {r.isSystemTemplate ? (
-                  <Badge color={active ? 'emerald' : 'zinc'}>Built-in</Badge>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Delete ${r.name}`}
-                    onClick={() => void handleDeleteRole(r.id, r.name)}
-                    className="cursor-pointer rounded p-1 opacity-70 hover:opacity-100"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <form onSubmit={(e) => void handleAddRole(e)} className="flex items-end gap-2 border-t border-zinc-950/10 pt-3 dark:border-white/10">
-          <div className="flex-1">
-            <Input id="new-role-name" label="New Custom Role" value={newRoleName} onChange={(e) => setNewRoleName(e.target.value)} placeholder="e.g. Counter Cashier" required />
-          </div>
-          <Button type="submit" size="sm" disabled={createRole.isPending}>
-            <Plus className="size-4" />
-            <span>Add</span>
-          </Button>
-        </form>
-      </div>
+      <RoleListCard
+        roles={data.roles}
+        selectedId={selectedRole?.id}
+        isAdding={createRole.isPending}
+        onSelect={setSelectedRoleId}
+        onDelete={(id, name) => void handleDeleteRole(id, name)}
+        onAdd={handleAddRole}
+      />
 
       <div className="space-y-4 rounded-xl border border-zinc-950/10 bg-white p-4 lg:col-span-2 dark:border-white/10 dark:bg-zinc-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm font-semibold text-zinc-950 dark:text-white">
-              Permissions for {selectedRole?.name ?? 'Role'}
+              {t('roles.permissionsFor', { name: selectedRole?.name ?? t('roles.fallbackName') })}
             </p>
-            <p className="text-xs text-zinc-500">Pick a section below, check allowed actions, and click Save.</p>
+            <p className="text-xs text-zinc-500">{t('roles.hint')}</p>
           </div>
           <Button size="sm" onClick={() => void handleSavePermissions()} disabled={saveRolePermissions.isPending || !selectedRole}>
             <Save className="size-3.5" />
-            <span>{saveRolePermissions.isPending ? 'Saving...' : 'Save Section'}</span>
+            <span>{saveRolePermissions.isPending ? t('common:states.saving') : t('roles.saveSection')}</span>
           </Button>
         </div>
 
@@ -180,7 +156,7 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
                   : 'cursor-pointer rounded-full border border-zinc-950/10 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5'
               }
             >
-              {GROUP_TITLES[grp] ?? grp}
+              {groupLabel(grp)}
             </button>
           ))}
         </div>
@@ -191,7 +167,7 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
 
             return (
               <div key={scope.resourceKey} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{scope.label}</span>
+                <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{scopeLabel(scope)}</span>
                 <div className="flex flex-wrap items-center gap-2">
                   {scope.actions.map((action) => (
                     <label key={action} className="flex cursor-pointer items-center gap-1 rounded-md border border-zinc-950/10 px-2 py-1 text-[11px] dark:border-white/10">
@@ -201,7 +177,7 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
                         onChange={() => toggleAction(scope.resourceKey, action)}
                         className="size-3.5 accent-emerald-600"
                       />
-                      <span className="text-zinc-700 dark:text-zinc-300">{ACTION_LABELS[action] ?? action}</span>
+                      <span className="text-zinc-700 dark:text-zinc-300">{actionLabel(action)}</span>
                     </label>
                   ))}
                 </div>

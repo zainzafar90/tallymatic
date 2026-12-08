@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import type { ParseKeys } from 'i18next';
 import type { PaymentMode, TrancheAllocationMode } from '@tallymatic/shared';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
@@ -10,6 +12,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useRecordSupplierPaymentMutation } from './purchases.queries';
 import type { PurchasesOverviewDto } from './purchases.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface SupplierPaymentDrawerProps {
   isOpen: boolean;
@@ -18,16 +21,24 @@ export interface SupplierPaymentDrawerProps {
   onClose: () => void;
 }
 
-const MODE_OPTIONS: Array<{ value: TrancheAllocationMode; label: string }> = [
-  { value: 'pro_rata', label: 'Split Proportionally (By Balance Owed)' },
-  { value: 'priority_waterfall', label: 'By Division Priority Order' },
+type PurchasesKey = ParseKeys<'purchases'>;
+
+const MODE_OPTIONS: Array<{ value: TrancheAllocationMode; labelKey: PurchasesKey }> = [
+  { value: 'pro_rata', labelKey: 'payment.alloc.pro_rata' },
+  { value: 'priority_waterfall', labelKey: 'payment.alloc.priority_waterfall' },
 ];
 
-const WHT_PRESETS = [
-  { value: '0', label: 'No Withholding Tax (0%)' },
-  { value: '4.5', label: 'Goods — Filer (4.5%)' },
-  { value: '5.5', label: 'Goods — Non-Filer (5.5%)' },
-  { value: '9', label: 'Services — Filer (9%)' },
+const PAYMENT_METHODS: Array<{ value: PaymentMode; labelKey: PurchasesKey }> = [
+  { value: 'bank_transfer', labelKey: 'payment.methods.bank_transfer' },
+  { value: 'cash', labelKey: 'payment.methods.cash' },
+  { value: 'cheque', labelKey: 'payment.methods.cheque' },
+];
+
+const WHT_PRESETS: Array<{ value: string; labelKey: PurchasesKey }> = [
+  { value: '0', labelKey: 'payment.wht.none' },
+  { value: '4.5', labelKey: 'payment.wht.goodsFiler' },
+  { value: '5.5', labelKey: 'payment.wht.goodsNonFiler' },
+  { value: '9', labelKey: 'payment.wht.servicesFiler' },
 ];
 
 export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose }: SupplierPaymentDrawerProps) {
@@ -49,14 +60,15 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
   const [reference, setReference] = useState('');
 
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['purchases', 'common']);
   const payMutation = useRecordSupplierPaymentMutation();
 
   const totalSettled = (Number(cashMajor) || 0) + (Number(whtMajor) || 0);
   const supplierOptions = data.suppliers.map((s) => ({
     value: s.id,
     label: s.businessName,
-    description: formatCurrency(s.balanceDue, t.currencyPrefix),
+    description: formatDisplayCurrency(s.balanceDue, currencyPrefix),
     keywords: `${s.accountNumber} ${s.phone ?? ''}`,
   }));
   const bankOptions = data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }));
@@ -104,59 +116,59 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         reference: reference.trim() || undefined,
       });
 
-      toast.success(`Posted Supplier Payment ${res.payment.voucherNo}`);
+      toast.success(t('payment.posted', { number: res.payment.voucherNo }));
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
   return (
     <SheetDialog
       isOpen={isOpen}
-      title="Pay Supplier"
-      subtitle="Record cash, bank transfer, or cheque payment with optional withholding tax."
+      title={t('payment.title')}
+      subtitle={t('payment.subtitle')}
       size="md"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Combobox label="Supplier" value={supplierId} placeholder="Search supplier..." options={supplierOptions} onChange={handleSelectSupplier} />
+        <Combobox label={t('common:fields.supplier')} value={supplierId} placeholder={t('payment.searchSupplier')} options={supplierOptions} onChange={handleSelectSupplier} />
 
         <div className="grid grid-cols-2 gap-3">
-          <Input id="vp-date" type="date" label="Payment Date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} required />
+          <Input id="vp-date" type="date" label={t('payment.paymentDate')} value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} required />
           <Select
-            label="Payment Method"
+            label={t('payment.method')}
             value={paymentMode}
-            options={[{ value: 'bank_transfer', label: 'Bank Transfer / IBFT' }, { value: 'cash', label: 'Cash' }, { value: 'cheque', label: 'Cheque' }]}
+            options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: t(m.labelKey) }))}
             onChange={(v) => setPaymentMode(v as PaymentMode)}
           />
         </div>
 
-        <Select label="Withholding Tax Rate (Auto-Calc)" value={whtPreset} options={WHT_PRESETS} onChange={handlePresetChange} />
+        <Select label={t('payment.whtRate')} value={whtPreset} options={WHT_PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey) }))} onChange={handlePresetChange} />
 
         <div className="grid grid-cols-2 gap-3">
-          <Input id="vp-cash" label="Cash / Bank Payout" value={cashMajor} onChange={(e) => setCashMajor(e.target.value)} isMono required />
-          <Input id="vp-wht" label="Tax Withheld" value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
+          <Input id="vp-cash" label={t('payment.cashBankPayout')} value={cashMajor} onChange={(e) => setCashMajor(e.target.value)} isMono required />
+          <Input id="vp-wht" label={t('payment.taxWithheld')} value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
         </div>
 
         <div className="flex items-center justify-between rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/5">
-          <span className="text-zinc-600 dark:text-zinc-300">Payout + Tax Withheld = Total Settled</span>
+          <span className="text-zinc-600 dark:text-zinc-300">{t('payment.formula')}</span>
           <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
-            {formatCurrency(totalSettled, t.currencyPrefix)}
+            {formatDisplayCurrency(totalSettled, currencyPrefix)}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Select label="Pay From Account" value={bankCode} options={bankOptions} onChange={setBankCode} />
-          <Select label="Division Allocation" value={allocationMode} options={MODE_OPTIONS} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
+          <Select label={t('payment.payFrom')} value={bankCode} options={bankOptions} onChange={setBankCode} />
+          <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
         </div>
 
-        <Input id="vp-ref" label="Reference / Cheque # (Optional)" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. IBFT-88412" />
+        <Input id="vp-ref" label={t('payment.referenceLabel')} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('payment.referencePlaceholder')} />
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" variant="primary" disabled={payMutation.isPending || !supplierId}>
-            {payMutation.isPending ? 'Posting...' : 'Post Payment'}
+            {payMutation.isPending ? t('common:states.posting') : t('actions.postPayment')}
           </Button>
         </div>
       </form>

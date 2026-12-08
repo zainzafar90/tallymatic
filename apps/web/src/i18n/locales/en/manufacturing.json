@@ -1,0 +1,98 @@
+{
+  "page": {
+    "title": "Manufacturing, Import Costs & Letters of Credit",
+    "subtitle": "Build finished goods from recipes, allocate customs and freight costs, and manage import letters of credit.",
+    "loading": "Loading Manufacturing & Imports workspace...",
+    "loadFailed": "Failed to load Manufacturing & Imports data.",
+    "badge": "{{recipes}} · {{builds}}",
+    "actions": {
+      "newRecipe": "New Recipe",
+      "runAssembly": "Run Assembly",
+      "addImportCost": "Add Import Cost",
+      "openLc": "Open Letter of Credit"
+    },
+    "kpi": {
+      "recipes": "Active Product Recipes",
+      "runs": "Completed Assembly Runs",
+      "landed": "Landed Cost Capitalized",
+      "exposure": "Open LC Exposure"
+    },
+    "assembly": {
+      "heading": "Assembly Production Jobs (ASM)",
+      "empty": "No assembly runs posted yet.",
+      "columns": {
+        "job": "Job",
+        "finishedSku": "Finished SKU",
+        "qty": "Qty",
+        "unitCost": "Unit Cost"
+      }
+    },
+    "lc": {
+      "heading": "Import Letters of Credit (LC)",
+      "empty": "No Letters of Credit opened yet.",
+      "settle": "Settle",
+      "columns": {
+        "lcNumber": "LC #",
+        "baseAmount": "Base Amount"
+      }
+    },
+    "toast": {
+      "lcSettled": "Settled LC {{lcNumber}}"
+    },
+    "recipes_one": "{{count}} Recipe",
+    "recipes_other": "{{count}} Recipes",
+    "builds_one": "{{count}} Build",
+    "builds_other": "{{count}} Builds"
+  },
+  "bom": {
+    "titleBom": "Create Bill of Materials (BOM)",
+    "titleAssembly": "Run Assembly Production (ASM)",
+    "subtitle": "Multi-level FIFO component consumption + applied labor & overhead",
+    "code": "BOM Code",
+    "recipeName": "Recipe Name",
+    "finishedGood": "Finished Good",
+    "finishedGoodPlaceholder": "Search finished good...",
+    "component": "Component SKU",
+    "componentPlaceholder": "Search component SKU...",
+    "qtyPerBatch": "Qty / Batch",
+    "labor": "Labor (PKR)",
+    "overhead": "Overhead (PKR)",
+    "recipe": "BOM Recipe",
+    "recipePlaceholder": "Search recipe...",
+    "qtyToProduce": "Qty to Produce",
+    "saveBom": "Save BOM",
+    "postAsm": "Post ASM Job",
+    "toast": {
+      "created": "Created BOM {{code}}",
+      "posted": "Posted Assembly Job {{jobNumber}}"
+    }
+  },
+  "landed": {
+    "titleLanded": "Allocate Landed Costs (LND)",
+    "titleLc": "Open Import Letter of Credit (LC)",
+    "subtitleLanded": "Capitalizes onto on-hand stock + COGS catch-up on sold qty",
+    "subtitleLc": "Tracks margin deposit, FX settlement, and bank charges",
+    "reference": "Bill of Lading / Ref",
+    "totalCharges": "Total Freight/Customs (PKR)",
+    "targetLayer": "Target Cost Layer",
+    "targetLayerPlaceholder": "Search product or lot...",
+    "layerOption": "{{product}} · {{lot}} (Rem {{remaining}}/{{received}})",
+    "basis": "Allocation Basis",
+    "byValue": "Pro-rata by Layer Value",
+    "byQty": "Pro-rata by Quantity",
+    "lcNumber": "LC Number",
+    "foreignSupplier": "Foreign Supplier",
+    "supplierPlaceholder": "Search supplier...",
+    "currency": "Currency",
+    "lcAmount": "LC Amount",
+    "spotRate": "Spot Rate",
+    "marginDeposit": "Margin Deposit (PKR)",
+    "maturityDate": "Maturity Date",
+    "postLanded": "Post LND Voucher",
+    "openLc": "Open LC",
+    "toast": {
+      "landedPosted": "Posted Landed Cost {{voucherNo}}",
+      "lcOpened": "Opened LC {{lcNumber}}"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "page": {
+    "loading": "Loading multi-currency FX desk...",
+    "loadFailed": "Failed to load FX overview.",
+    "title": "Multi-Currency & FX Revaluation",
+    "subtitle": "Base Currency {{base}} · Exact 8dp integer conversion and period-end FXR gain/loss posting",
+    "setRate": "Set Spot Rate",
+    "runReval": "Run FX Revaluation",
+    "ratesTitle": "Active Spot Exchange Rates",
+    "voucher": "Voucher",
+    "pair": "Pair",
+    "effective": "Effective",
+    "rate": "Rate",
+    "noRates": "No custom FX spot rates set yet.",
+    "revalTitle": "Period-End FX Revaluations (FXR)",
+    "foreignBal": "Foreign Bal",
+    "closingRate": "Closing Rate",
+    "gainLoss": "Gain / Loss",
+    "noReval": "No FX revaluations posted yet.",
+    "badge_one": "{{count}} ISO-4217 Currency",
+    "badge_other": "{{count}} ISO-4217 Currencies"
+  },
+  "drawer": {
+    "rateTitle": "Set Spot Exchange Rate",
+    "revalTitle": "Run Period-End FX Revaluation (FXR)",
+    "subtitle": "148 ISO-4217 currencies · Base {{base}}",
+    "currency": "Foreign Currency",
+    "currencySearch": "Search currency (USD, AED, SAR...)",
+    "account": "Foreign Currency Account",
+    "accountSearch": "Search monetary account...",
+    "accountOption": "{{code}} {{name}} (Base: {{balance}})",
+    "foreignBalance": "Foreign Balance ({{currency}})",
+    "rateLabel": "Rate (1 {{currency}} = ? {{base}})",
+    "notes": "Revaluation Notes",
+    "notesPlaceholder": "Month-end SBP closing rate",
+    "saveRate": "Save Spot Rate",
+    "postFxr": "Post FXR Journal",
+    "rateSaved": "Saved {{currency}}/{{base}} rate {{rate}}",
+    "posted": "Posted FX revaluation {{voucherNo}}"
+  }
+}

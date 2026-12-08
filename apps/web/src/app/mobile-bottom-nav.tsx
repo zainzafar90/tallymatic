@@ -1,6 +1,7 @@
 import { FileBarChart2, LayoutDashboard, ReceiptText, Settings, Zap } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../components/ui/cn';
-import type { AppSection } from './nav-items';
+import type { AppSection, NavKey } from './nav-items';
 
 export interface MobileBottomNavProps {
   activeSection: AppSection;
@@ -9,17 +10,18 @@ export interface MobileBottomNavProps {
 }
 
 export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: MobileBottomNavProps) {
-  const items: Array<{ id: AppSection; label: string; icon: typeof Zap; badgeCount?: number }> = [
-    { id: 'khata', label: 'Ledger', icon: Zap },
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'sales-invoices', label: 'Invoices', icon: ReceiptText },
-    { id: 'reports', label: 'Reports', icon: FileBarChart2 },
-    { id: 'settings', label: 'Settings', icon: Settings, badgeCount: atRiskLots > 0 ? atRiskLots : undefined },
+  const { t } = useTranslation('nav');
+  const items: Array<{ id: AppSection; labelKey: NavKey; icon: typeof Zap; badgeCount?: number }> = [
+    { id: 'khata', labelKey: 'mobile.khata', icon: Zap },
+    { id: 'dashboard', labelKey: 'mobile.dashboard', icon: LayoutDashboard },
+    { id: 'sales-invoices', labelKey: 'mobile.invoices', icon: ReceiptText },
+    { id: 'reports', labelKey: 'mobile.reports', icon: FileBarChart2 },
+    { id: 'settings', labelKey: 'mobile.settings', icon: Settings, badgeCount: atRiskLots > 0 ? atRiskLots : undefined },
   ];
 
   return (
     <nav
-      aria-label="Mobile Navigation"
+      aria-label={t('shell.mobileNav')}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-950/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95"
     >
       <div className="grid grid-cols-5">
@@ -45,7 +47,7 @@ export function MobileBottomNav({ activeSection, atRiskLots, onSelectSection }: 
                   </span>
                 ) : null}
               </span>
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.labelKey)}</span>
             </button>
           );
         })}

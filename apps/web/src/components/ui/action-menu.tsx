@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { cn } from './cn';
 
@@ -18,7 +19,8 @@ export interface ActionMenuProps {
   size?: 'xs' | 'sm';
 }
 
-export function ActionMenu({ label = 'More', items, align = 'end', size = 'sm' }: ActionMenuProps) {
+export function ActionMenu({ label, items, align = 'end', size = 'sm' }: ActionMenuProps) {
+  const { t } = useTranslation('ui');
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -62,7 +64,7 @@ export function ActionMenu({ label = 'More', items, align = 'end', size = 'sm' }
           heightCls
         )}
       >
-        <span>{label}</span>
+        <span>{label ?? t('actionMenu.more')}</span>
         <ChevronDown className="size-3.5 text-zinc-400" />
       </button>
 

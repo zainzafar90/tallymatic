@@ -1,5 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import type { ParseKeys } from 'i18next';
 import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
@@ -7,6 +9,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { WarehousesOverviewDto } from './warehouses.api';
 import { useWarehouseMutations } from './warehouses.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type InventoryExtraDrawerKind = 'adjustment' | 'product_uom';
 
@@ -16,13 +19,14 @@ export interface StockAdjustmentDrawerProps {
   onClose: () => void;
 }
 
-const OFFSET_ACCOUNTS = [
-  { value: '', label: 'Default Stock Adjustment Account' },
-  { value: '310201', label: 'Opening Equity / Reserves (310201)' },
-  { value: '710101', label: 'Shop Expense / Shrinkage (710101)' },
+const OFFSET_ACCOUNTS: Array<{ value: string; labelKey: ParseKeys<'inventory'> }> = [
+  { value: '', labelKey: 'drawers.adjustment.offsetDefault' },
+  { value: '310201', labelKey: 'drawers.adjustment.offsetEquity' },
+  { value: '710101', labelKey: 'drawers.adjustment.offsetShrinkage' },
 ];
 
 export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDrawerProps) {
+  const { t } = useTranslation(['inventory', 'common']);
   const defaultWh = data.warehouses.find((w) => w.isDefault) ?? data.warehouses[0];
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [date, setDate] = useState(data.today);
@@ -65,18 +69,18 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
           reference: reference.trim() || undefined,
         });
 
-        toast.success(`Posted stock adjustment ${res.voucherNo}`);
+        toast.success(t('drawers.adjustment.toast.posted', { voucherNo: res.voucherNo }));
       } else if (kind === 'product_uom') {
         await upsertProductUom.mutateAsync({
           productId,
           payload: { uomId, conversionFactor: Number(factor), salePriceMajor: packPrice.trim() || undefined },
         });
-        toast.success('Saved product pack size');
+        toast.success(t('drawers.packSize.toast.saved'));
       }
 
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -84,59 +88,64 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
     <SheetDialog
       isOpen={kind !== null}
       onClose={onClose}
-      title={kind === 'adjustment' ? 'Stock Adjustment (In / Out)' : 'Configure Product Pack Size'}
-      subtitle={kind === 'adjustment' ? 'Add opening stock or write off damaged items with automatic ledger balancing.' : 'Set box or carton pack conversion factor for a product.'}
+      title={kind === 'adjustment' ? t('drawers.adjustment.title') : t('drawers.packSize.title')}
+      subtitle={kind === 'adjustment' ? t('drawers.adjustment.subtitle') : t('drawers.packSize.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-        <Combobox label="Product" value={productId} onChange={setProductId} options={productOptions} placeholder="Search product code or name..." />
+        <Combobox label={t('common:fields.product')} value={productId} onChange={setProductId} options={productOptions} placeholder={t('drawers.adjustment.productPlaceholder')} />
 
         {kind === 'adjustment' && (
           <>
             <div className="grid grid-cols-2 gap-3">
               <Select
-                label="Adjustment Type"
+                label={t('drawers.adjustment.type')}
                 value={direction}
                 onChange={(v) => setDirection(v as 'in' | 'out')}
                 options={[
-                  { value: 'in', label: 'Stock In (Opening / Found)' },
-                  { value: 'out', label: 'Stock Out (Damaged / Shrinkage)' },
+                  { value: 'in', label: t('drawers.adjustment.typeIn') },
+                  { value: 'out', label: t('drawers.adjustment.typeOut') },
                 ]}
               />
-              <Input label="Date" type="date" isMono value={date} onChange={(e) => setDate(e.target.value)} required />
+              <Input label={t('common:fields.date')} type="date" isMono value={date} onChange={(e) => setDate(e.target.value)} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Select label="Warehouse" value={warehouseId} onChange={setWarehouseId} options={warehouseOptions} />
-              <Select label="Offset Account" value={offsetAccountCode} onChange={setOffsetAccountCode} options={OFFSET_ACCOUNTS} />
+              <Select label={t('common:fields.warehouse')} value={warehouseId} onChange={setWarehouseId} options={warehouseOptions} />
+              <Select
+                label={t('drawers.adjustment.offsetAccount')}
+                value={offsetAccountCode}
+                onChange={setOffsetAccountCode}
+                options={OFFSET_ACCOUNTS.map((a) => ({ value: a.value, label: t(a.labelKey) }))}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Quantity" type="number" step="0.01" min="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
+              <Input label={t('common:fields.quantity')} type="number" step="0.01" min="0.01" isMono value={qty} onChange={(e) => setQty(e.target.value)} required />
               {direction === 'in' && (
-                <Input label="Unit Cost (PKR)" isMono value={unitCost} onChange={(e) => setUnitCost(e.target.value)} required />
+                <Input label={t('drawers.adjustment.unitCost')} isMono value={unitCost} onChange={(e) => setUnitCost(e.target.value)} required />
               )}
             </div>
             {direction === 'in' && (
               <div className="grid grid-cols-2 gap-3">
-                <Input label="Batch / Lot Code (Optional)" value={lotCode} onChange={(e) => setLotCode(e.target.value)} placeholder="OS-LOT-01" />
-                <Input label="Supplier Warranty (days)" type="number" min={0} isMono value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value)} />
+                <Input label={t('drawers.adjustment.lotCode')} value={lotCode} onChange={(e) => setLotCode(e.target.value)} placeholder="OS-LOT-01" />
+                <Input label={t('drawers.adjustment.warrantyDays')} type="number" min={0} isMono value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value)} />
               </div>
             )}
-            <Input label="Reference / Reason" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Physical stock count adjustment" />
+            <Input label={t('drawers.adjustment.reference')} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('drawers.adjustment.referencePlaceholder')} />
           </>
         )}
 
         {kind === 'product_uom' && (
           <>
-            <Select label="Unit of Measure" value={uomId} onChange={setUomId} options={data.uoms.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))} />
+            <Select label={t('drawers.packSize.uom')} value={uomId} onChange={setUomId} options={data.uoms.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))} />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Units per Pack" type="number" min="0.01" step="0.01" isMono value={factor} onChange={(e) => setFactor(e.target.value)} required />
-              <Input label="Pack Sale Price (Optional)" isMono value={packPrice} onChange={(e) => setPackPrice(e.target.value)} placeholder="e.g. 12000" />
+              <Input label={t('drawers.packSize.unitsPerPack')} type="number" min="0.01" step="0.01" isMono value={factor} onChange={(e) => setFactor(e.target.value)} required />
+              <Input label={t('drawers.packSize.packPrice')} isMono value={packPrice} onChange={(e) => setPackPrice(e.target.value)} placeholder={t('drawers.packSize.packPricePlaceholder')} />
             </div>
           </>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={adjustStock.isPending || upsertProductUom.isPending}>Save</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" disabled={adjustStock.isPending || upsertProductUom.isPending}>{t('common:actions.save')}</Button>
         </div>
       </form>
     </SheetDialog>

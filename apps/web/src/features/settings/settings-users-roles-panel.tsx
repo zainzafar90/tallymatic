@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pencil, ShieldCheck, UserPlus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { TableContainer } from '../../components/ui/table-container';
@@ -8,58 +10,67 @@ import { useGovernanceOverview } from '../governance/governance.queries';
 import { MemberAccessDrawer } from './member-access-drawer';
 import { RolePermissionsEditor } from './role-permissions-editor';
 
-function formatLockLabel(m: GovernanceMemberDto): string {
-  if (m.lockMode === 'fixed_date' && m.fixedLockDate) {
-    return `Locked up to ${m.fixedLockDate}`;
-  }
+type SettingsKey = ParseKeys<'settings'>;
 
-  if (m.lockMode === 'rolling_days') {
-    return `Last ${m.rollingUnlockDays} days only`;
-  }
-
-  return 'No Date Lock';
-}
-
-function summarizeControls(m: GovernanceMemberDto): string {
-  const flags: string[] = [];
+function controlKeys(m: GovernanceMemberDto): SettingsKey[] {
+  const keys: SettingsKey[] = [];
 
   if (m.hideCostAndMargin) {
-    flags.push('Costs Hidden');
+    keys.push('users.controls.costsHidden');
   }
 
   if (m.fixedSaleRate) {
-    flags.push('Prices Locked');
+    keys.push('users.controls.pricesLocked');
   }
 
   if (m.fixedDiscount) {
-    flags.push('Discounts Locked');
+    keys.push('users.controls.discountsLocked');
   }
 
   if (m.restrictAboveCreditLimit) {
-    flags.push('Strict Credit Limit');
+    keys.push('users.controls.strictCredit');
   }
 
-  return flags.length > 0 ? flags.join(' · ') : 'Full Billing Access';
+  return keys;
 }
 
 export function SettingsUsersRolesPanel() {
+  const { t } = useTranslation(['settings', 'common']);
   const query = useGovernanceOverview();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<GovernanceMemberDto | null>(null);
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading team members and roles...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('users.loading')}</div>;
   }
 
   if (query.isError || !query.data) {
     return (
       <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-        Only business owners and managers can manage team members and role permissions.
+        {t('users.restricted')}
       </div>
     );
   }
 
   const data = query.data;
+
+  function lockLabel(m: GovernanceMemberDto): string {
+    if (m.lockMode === 'fixed_date' && m.fixedLockDate) {
+      return t('users.lock.fixed', { date: m.fixedLockDate });
+    }
+
+    if (m.lockMode === 'rolling_days') {
+      return t('users.lock.rolling', { count: m.rollingUnlockDays });
+    }
+
+    return t('users.lock.none');
+  }
+
+  function controlsLabel(m: GovernanceMemberDto): string {
+    const keys = controlKeys(m);
+
+    return keys.length > 0 ? keys.map((k) => t(k)).join(' · ') : t('users.controls.full');
+  }
 
   function openAdd() {
     setEditingMember(null);
@@ -79,16 +90,16 @@ export function SettingsUsersRolesPanel() {
             <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
             <div>
               <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-                Team Members ({data.members.length})
+                {t('users.title', { count: data.members.length })}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Control who can sign in, which accounting dates they can edit, and whether costs or prices are locked.
+                {t('users.subtitle')}
               </p>
             </div>
           </div>
           <Button size="sm" onClick={openAdd}>
             <UserPlus className="size-4" />
-            <span>Add Team Member</span>
+            <span>{t('users.add')}</span>
           </Button>
         </div>
 
@@ -96,12 +107,12 @@ export function SettingsUsersRolesPanel() {
           <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
             <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
               <tr>
-                <th className="px-4 py-2.5 text-start">Member</th>
-                <th className="px-4 py-2.5 text-start">Role</th>
-                <th className="px-4 py-2.5 text-start">Accounting Date Lock</th>
-                <th className="px-4 py-2.5 text-start">Billing &amp; Privacy</th>
-                <th className="px-4 py-2.5 text-start">Status</th>
-                <th className="px-4 py-2.5 text-end">Action</th>
+                <th className="px-4 py-2.5 text-start">{t('users.columns.member')}</th>
+                <th className="px-4 py-2.5 text-start">{t('users.columns.role')}</th>
+                <th className="px-4 py-2.5 text-start">{t('users.columns.dateLock')}</th>
+                <th className="px-4 py-2.5 text-start">{t('users.columns.billingPrivacy')}</th>
+                <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
+                <th className="px-4 py-2.5 text-end">{t('users.columns.action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -115,20 +126,20 @@ export function SettingsUsersRolesPanel() {
                     <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'}>{m.roleName}</Badge>
                   </td>
                   <td className="px-4 py-2.5 font-mono-num text-zinc-700 dark:text-zinc-300">
-                    {formatLockLabel(m)}
+                    {lockLabel(m)}
                   </td>
                   <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">
-                    {summarizeControls(m)}
+                    {controlsLabel(m)}
                   </td>
                   <td className="px-4 py-2.5">
                     <Badge color={m.status === 'active' ? 'emerald' : 'zinc'}>
-                      {m.status === 'active' ? 'Active' : 'Suspended'}
+                      {m.status === 'active' ? t('common:status.active') : t('users.suspended')}
                     </Badge>
                   </td>
                   <td className="px-4 py-2.5 text-end">
                     <Button size="xs" variant="outline" onClick={() => openEdit(m)}>
                       <Pencil className="size-3" />
-                      <span>Edit Access</span>
+                      <span>{t('users.editAccess')}</span>
                     </Button>
                   </td>
                 </tr>

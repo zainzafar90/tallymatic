@@ -8,7 +8,7 @@ import {
   salesReceipts,
   type TallymaticTx,
 } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { generatedValueField, minorToNumber, type GeneratedValueCode } from '@tallymatic/shared';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
@@ -31,11 +31,15 @@ export async function runBusinessUnitSettlementReportTx(
   const unitNameById = new Map(unitRows.map((u) => [u.id, `${u.code} · ${u.name}`]));
 
   if (variant === 'division_clearing') {
+    const shopCashbox: GeneratedValueCode = 'shop_cashbox';
+    const divisionCells = (column: string, unitId: string | null) => (unitId
+      ? { [column]: unitNameById.get(unitId) ?? 'Division' }
+      : { [column]: 'Shop Cashbox', [generatedValueField(column)]: shopCashbox });
     const rows = clearingRows.map((c) => ({
       date: c.entryDate,
       reason: c.reason,
-      fromDivision: c.fromUnitId ? (unitNameById.get(c.fromUnitId) ?? 'Division') : 'Shop Cashbox',
-      toDivision: c.toUnitId ? (unitNameById.get(c.toUnitId) ?? 'Division') : 'Shop Cashbox',
+      ...divisionCells('fromDivision', c.fromUnitId),
+      ...divisionCells('toDivision', c.toUnitId),
       amount: minorToNumber(c.amountMinor),
       notes: c.notes ?? '',
     }));

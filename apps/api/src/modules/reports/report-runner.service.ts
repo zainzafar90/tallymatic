@@ -14,6 +14,7 @@ import { runTaxAndWhtEngine } from './engines-tax-wht.js';
 import { runTreasuryAndBudgetEngine } from './engines-treasury.js';
 import { buildStrictXlsxBuffer, serializeSafeCsv } from './ooxml-xlsx.js';
 import { isReportEngineEntitled, resolveOrgEntitlementsTx } from './report-entitlements.js';
+import { localizeReport } from './report-localize.helper.js';
 import { renderReportPdfBuffer } from './report-pdf.renderer.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -188,19 +189,22 @@ export async function exportReportFile(
   db: TallymaticDb,
   input: ExportReportInput & { organizationId: string } & ReportActorMeta
 ): Promise<{ filename: string; contentType: string; body: Buffer }> {
-  const result = await executeReportEngine(db, input);
+  const locale = input.locale ?? 'en';
+  const result = localizeReport(await executeReportEngine(db, input), locale);
   const safeBase = result.engineId.replace(/[^a-z0-9_-]/gi, '_');
 
   if (input.format === 'csv') {
+    const bom = locale === 'en' ? '' : '\uFEFF';
+
     return {
       filename: `${safeBase}.csv`,
       contentType: 'text/csv; charset=utf-8',
-      body: Buffer.from(serializeSafeCsv(result.columns, result.rows), 'utf8'),
+      body: Buffer.from(`${bom}${serializeSafeCsv(result.columns, result.rows)}`, 'utf8'),
     };
   }
 
   if (input.format === 'pdf') {
-    return { filename: `${safeBase}.pdf`, contentType: 'application/pdf', body: await renderReportPdfBuffer(result) };
+    return { filename: `${safeBase}.pdf`, contentType: 'application/pdf', body: await renderReportPdfBuffer(result, locale) };
   }
 
   return {

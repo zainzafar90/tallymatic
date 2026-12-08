@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -6,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { ProjectsBudgetsOverviewDto } from './projects-budgets.api';
 import { useProjectsBudgetsMutations } from './projects-budgets.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type ProjectBudgetDrawerKind = 'project' | 'budget';
 
@@ -18,11 +20,12 @@ export function ProjectBudgetDrawer({
   data: ProjectsBudgetsOverviewDto;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(['projects', 'common']);
   const yearNum = Number(data.today.slice(0, 4));
   const [code, setCode] = useState(`PRJ-${yearNum}-01`);
   const [name, setName] = useState('Hall Road Showroom Expansion');
   const [budgetMajor, setBudgetMajor] = useState('500000');
-  const [budgetName, setBudgetName] = useState(`${data.currentFiscalYear} Annual Plan`);
+  const [budgetName, setBudgetName] = useState(t('drawer.defaultBudgetName', { fiscalYear: data.currentFiscalYear }));
   const [startDate, setStartDate] = useState(`${yearNum}-07-01`);
   const [endDate, setEndDate] = useState(`${yearNum + 1}-06-30`);
   const [accountCode, setAccountCode] = useState(data.pnlAccounts[0]?.code ?? '410101');
@@ -35,7 +38,7 @@ export function ProjectBudgetDrawer({
     try {
       if (kind === 'project') {
         await createProject.mutateAsync({ code, name, budgetMajor, startDate: data.today });
-        toast.success(`Created project ${code}`);
+        toast.success(t('drawer.toast.projectCreated', { code }));
       } else if (kind === 'budget') {
         await createBudget.mutateAsync({
           name: budgetName,
@@ -44,12 +47,12 @@ export function ProjectBudgetDrawer({
           endDate,
           lines: [{ accountCode, annualBudgetMajor: lineBudgetMajor }],
         });
-        toast.success(`Created budget ${budgetName}`);
+        toast.success(t('drawer.toast.budgetCreated', { name: budgetName }));
       }
 
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
@@ -57,42 +60,42 @@ export function ProjectBudgetDrawer({
     <SheetDialog
       isOpen={kind !== null}
       onClose={onClose}
-      title={kind === 'project' ? 'New Tracked Project' : 'New Fiscal Budget'}
-      subtitle="Live P&L tagging and budget vs actual variance tracking"
+      title={kind === 'project' ? t('drawer.titles.project') : t('drawer.titles.budget')}
+      subtitle={t('drawer.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         {kind === 'project' ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Project Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-              <Input label="Budget Cap (PKR)" isMono value={budgetMajor} onChange={(e) => setBudgetMajor(e.target.value)} required />
+              <Input label={t('drawer.projectCode')} value={code} onChange={(e) => setCode(e.target.value)} required />
+              <Input label={t('drawer.budgetCap')} isMono value={budgetMajor} onChange={(e) => setBudgetMajor(e.target.value)} required />
             </div>
-            <Input label="Project Name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input label={t('drawer.projectName')} value={name} onChange={(e) => setName(e.target.value)} required />
           </>
         ) : (
           <>
-            <Input label="Budget Name" value={budgetName} onChange={(e) => setBudgetName(e.target.value)} required />
+            <Input label={t('drawer.budgetName')} value={budgetName} onChange={(e) => setBudgetName(e.target.value)} required />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Start Date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
-              <Input label="End Date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+              <Input label={t('drawer.startDate')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+              <Input label={t('drawer.endDate')} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
             </div>
             <Select
               searchable
-              label="Income or Expense Account"
-              placeholder="Search account..."
+              label={t('drawer.account')}
+              placeholder={t('drawer.searchAccount')}
               value={accountCode}
               onChange={setAccountCode}
               options={data.pnlAccounts.map((a) => ({ value: a.code, label: `${a.code} — ${a.name} (${a.category})` }))}
             />
-            <Input label="Target Budget (PKR)" isMono value={lineBudgetMajor} onChange={(e) => setLineBudgetMajor(e.target.value)} required />
+            <Input label={t('drawer.targetBudget')} isMono value={lineBudgetMajor} onChange={(e) => setLineBudgetMajor(e.target.value)} required />
           </>
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common:actions.cancel')}
           </Button>
           <Button type="submit" disabled={createProject.isPending || createBudget.isPending}>
-            {kind === 'project' ? 'Create Project' : 'Save Budget'}
+            {kind === 'project' ? t('drawer.createProject') : t('drawer.saveBudget')}
           </Button>
         </div>
       </form>

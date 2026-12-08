@@ -1,0 +1,73 @@
+import { Printer } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Select } from '../../components/ui/select';
+import { Switch } from '../../components/ui/switch';
+import type { SmartPreferencesDto } from './smart-settings.api';
+
+export interface SettingsPrintDefaultsCardProps {
+  prefs: SmartPreferencesDto;
+  onSave: <K extends keyof SmartPreferencesDto>(key: K, value: SmartPreferencesDto[K]) => void;
+}
+
+export function SettingsPrintDefaultsCard({ prefs, onSave }: SettingsPrintDefaultsCardProps) {
+  const { t } = useTranslation('settings');
+
+  return (
+    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="mb-4 flex items-center gap-2">
+        <Printer className="size-4 text-emerald-600 dark:text-emerald-400" />
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('features.defaults.title')}</h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('features.defaults.subtitle')}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Select
+          label={t('features.defaults.invoiceTemplate')}
+          value={prefs.defaultInvoiceTemplate}
+          options={[
+            { value: 'mini', label: t('features.defaults.templates.mini.label'), description: t('features.defaults.templates.mini.description') },
+            { value: 'urdu', label: t('features.defaults.templates.urdu.label'), description: t('features.defaults.templates.urdu.description') },
+            { value: 'a4_en', label: t('features.defaults.templates.a4En.label'), description: t('features.defaults.templates.a4En.description') },
+          ]}
+          onChange={(val) => onSave('defaultInvoiceTemplate', val as SmartPreferencesDto['defaultInvoiceTemplate'])}
+        />
+        <Select
+          label={t('features.defaults.dateFormat')}
+          value={prefs.dateFormat}
+          options={[
+            { value: 'dd/mm/yyyy', label: t('features.defaults.dateFormats.ddmmyyyy') },
+            { value: 'yyyy-mm-dd', label: t('features.defaults.dateFormats.yyyymmdd') },
+          ]}
+          onChange={(val) => onSave('dateFormat', val as SmartPreferencesDto['dateFormat'])}
+        />
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-zinc-950/10 pt-4 sm:grid-cols-2 dark:border-white/10">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-950/10 px-3.5 py-2.5 dark:border-white/10">
+          <div>
+            <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('features.defaults.warnOversale.label')}</p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('features.defaults.warnOversale.desc')}</p>
+          </div>
+          <Switch
+            checked={Boolean(prefs.warnOnOversale)}
+            ariaLabel={t('features.toggleAria', { name: t('features.defaults.warnOversale.label') })}
+            onChange={(next) => onSave('warnOnOversale', next)}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-950/10 px-3.5 py-2.5 dark:border-white/10">
+          <div>
+            <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('features.defaults.roundOff.label')}</p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('features.defaults.roundOff.desc')}</p>
+          </div>
+          <Switch
+            checked={Boolean(prefs.roundOffSales)}
+            ariaLabel={t('features.toggleAria', { name: t('features.defaults.roundOff.label') })}
+            onChange={(next) => onSave('roundOffSales', next)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

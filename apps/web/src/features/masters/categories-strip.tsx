@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Tag } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useCreateCategoryMutation, useUpdateCategoryMutation } from './masters.queries';
 import type { CategoryMasterDto } from './masters.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface CategoriesStripProps {
   categories: CategoryMasterDto[];
 }
 
 export function CategoriesStrip({ categories }: CategoriesStripProps) {
+  const { t } = useTranslation(['masters', 'common']);
   const [name, setName] = useState('');
   const createMut = useCreateCategoryMutation();
   const updateMut = useUpdateCategoryMutation();
@@ -27,9 +30,9 @@ export function CategoriesStrip({ categories }: CategoriesStripProps) {
     try {
       await createMut.mutateAsync({ name: trimmed });
       setName('');
-      toast.success(`Category "${trimmed}" added`);
+      toast.success(t('masters:categories.added', { name: trimmed }));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -38,9 +41,9 @@ export function CategoriesStrip({ categories }: CategoriesStripProps) {
 
     try {
       await updateMut.mutateAsync({ id: cat.id, payload: { status: next } });
-      toast.success(`Category "${cat.name}" marked ${next}`);
+      toast.success(t('masters:categories.marked', { name: cat.name, status: t(`common:status.${next}`) }));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -50,18 +53,18 @@ export function CategoriesStrip({ categories }: CategoriesStripProps) {
         <div className="flex items-center gap-2">
           <Tag className="size-4 text-zinc-500" />
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
-            Product Categories ({categories.length})
+            {t('masters:categories.title', { count: categories.length })}
           </h3>
         </div>
         <form onSubmit={(e) => void handleAdd(e)} className="flex items-center gap-2">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="New category (e.g. Batteries)"
+            placeholder={t('masters:categories.placeholder')}
             className="w-56"
           />
           <Button type="submit" size="xs" variant="outline" disabled={createMut.isPending || name.trim().length < 2}>
-            <Plus className="size-3.5" /> Add
+            <Plus className="size-3.5" /> {t('common:actions.add')}
           </Button>
         </form>
       </div>
@@ -72,12 +75,11 @@ export function CategoriesStrip({ categories }: CategoriesStripProps) {
               key={cat.id}
               type="button"
               onClick={() => void handleToggle(cat)}
-              title="Click to archive or reactivate category"
+              title={t('masters:categories.toggleTitle')}
               className="cursor-pointer"
             >
               <Badge color={cat.status === 'active' ? 'emerald' : 'zinc'}>
-                {cat.name}
-                {cat.status !== 'active' ? ' (archived)' : ''}
+                {cat.status !== 'active' ? t('masters:categories.archivedName', { name: cat.name }) : cat.name}
               </Badge>
             </button>
           ))}

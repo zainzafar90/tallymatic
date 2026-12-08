@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ArrowRightLeft, Boxes, PackagePlus, Printer, SlidersHorizontal, Warehouse } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import type { ParseKeys } from 'i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { ActionMenu } from '../../components/ui/action-menu';
@@ -13,6 +15,7 @@ import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-ad
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
 import { WarehousesLocationsPanel } from './warehouses-locations-panel';
 import { useStockAdjustments, useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type WarehousesViewTab = 'warehouses' | 'adjustments' | 'barcodes';
 
@@ -23,15 +26,15 @@ export interface WarehousesPageProps {
   onConsumeAction?: () => void;
 }
 
-const VIEW_TITLES: Record<WarehousesViewTab, string> = {
-  warehouses: 'Warehouses',
-  adjustments: 'Stock Adjustments',
-  barcodes: 'Print Barcodes',
+const VIEW_TITLES: Record<WarehousesViewTab, ParseKeys<'inventory'>> = {
+  warehouses: 'warehouses.titles.warehouses',
+  adjustments: 'warehouses.titles.adjustments',
+  barcodes: 'warehouses.titles.barcodes',
 };
-const PRIMARY_LABELS: Record<WarehousesViewTab, string> = {
-  warehouses: 'Transfer Stock',
-  adjustments: 'New Adjustment',
-  barcodes: 'Print Labels (PDF)',
+const PRIMARY_LABELS: Record<WarehousesViewTab, ParseKeys<'inventory'>> = {
+  warehouses: 'warehouses.primary.warehouses',
+  adjustments: 'warehouses.primary.adjustments',
+  barcodes: 'warehouses.primary.barcodes',
 };
 
 export function WarehousesPage({
@@ -44,7 +47,8 @@ export function WarehousesPage({
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
   const [extraKind, setExtraKind] = useState<InventoryExtraDrawerKind | null>(null);
   const [labelsPdfOpen, setLabelsPdfOpen] = useState(false);
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('inventory');
   const query = useWarehousesOverview();
   const adjQuery = useStockAdjustments();
   const { updateWarehouse } = useWarehouseMutations();
@@ -61,11 +65,11 @@ export function WarehousesPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading stock locations...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('warehouses.loading')}</div>;
   }
 
   if (query.isError || !query.data) {
-    return <QueryErrorState title="Failed to load warehouses" error={query.error} onRetry={() => void query.refetch()} />;
+    return <QueryErrorState title={t('warehouses.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />;
   }
 
   const data = query.data;
@@ -73,9 +77,9 @@ export function WarehousesPage({
   async function handleSetDefault(id: string) {
     try {
       await updateWarehouse.mutateAsync({ id, payload: { isDefault: true } });
-      toast.success('Updated default warehouse');
+      toast.success(t('warehouses.toast.defaultUpdated'));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -84,9 +88,9 @@ export function WarehousesPage({
 
     try {
       await updateWarehouse.mutateAsync({ id, payload: { status: next } });
-      toast.success(`Warehouse marked ${next}`);
+      toast.success(next === 'active' ? t('warehouses.toast.markedActive') : t('warehouses.toast.markedInactive'));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -104,26 +108,30 @@ export function WarehousesPage({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{VIEW_TITLES[tab]}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{t(VIEW_TITLES[tab])}</h1>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            {data.warehouses.length} location(s) · {adjQuery.data?.adjustments.length ?? 0} adjustment(s) · {data.labels.length} label(s)
+            {t('warehouses.summary', {
+              locations: t('warehouses.locationCount', { count: data.warehouses.length }),
+              adjustments: t('warehouses.adjustmentCount', { count: adjQuery.data?.adjustments.length ?? 0 }),
+              labels: t('warehouses.labelCount', { count: data.labels.length }),
+            })}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <ActionMenu
-            label="More"
+            label={t('warehouses.more')}
             items={[
-              { label: 'Stock Adjustment', icon: <SlidersHorizontal className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('adjustment') },
-              { label: 'Transfer Stock', icon: <ArrowRightLeft className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('transfer') },
-              { label: 'New Warehouse', icon: <Warehouse className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('warehouse') },
-              { label: 'Pack Size Conversion', icon: <Boxes className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('product_uom') },
-              { label: 'Add Unit (UOM)', icon: <PackagePlus className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('uom') },
+              { label: t('warehouses.menu.stockAdjustment'), icon: <SlidersHorizontal className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('adjustment') },
+              { label: t('warehouses.menu.transferStock'), icon: <ArrowRightLeft className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('transfer') },
+              { label: t('warehouses.menu.newWarehouse'), icon: <Warehouse className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('warehouse') },
+              { label: t('warehouses.menu.packSize'), icon: <Boxes className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('product_uom') },
+              { label: t('warehouses.menu.addUom'), icon: <PackagePlus className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('uom') },
             ]}
           />
           <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={tab === 'barcodes' && data.labels.length === 0}>
             {tab === 'barcodes' ? <Printer className="size-3.5" /> : <SlidersHorizontal className="size-3.5" />}
-            <span>{PRIMARY_LABELS[tab]}</span>
+            <span>{t(PRIMARY_LABELS[tab])}</span>
           </Button>
         </div>
       </div>
@@ -132,7 +140,7 @@ export function WarehousesPage({
         <WarehousesLocationsPanel
           warehouses={data.warehouses}
           transfers={data.transfers}
-          currencyPrefix={t.currencyPrefix}
+          currencyPrefix={currencyPrefix}
           isUpdating={updateWarehouse.isPending}
           onSetDefault={(id) => void handleSetDefault(id)}
           onToggleStatus={(id, status) => void handleToggleWarehouse(id, status)}
@@ -140,24 +148,24 @@ export function WarehousesPage({
       )}
 
       {tab === 'adjustments' && (
-        <InventoryExtrasPanels adjustments={adjQuery.data?.adjustments ?? []} productUoms={data.productUoms} currencyPrefix={t.currencyPrefix} />
+        <InventoryExtrasPanels adjustments={adjQuery.data?.adjustments ?? []} productUoms={data.productUoms} currencyPrefix={currencyPrefix} />
       )}
 
       {tab === 'barcodes' && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.labels.length === 0 ? (
             <p className="col-span-full rounded-xl border border-zinc-950/10 bg-white py-10 text-center text-xs text-zinc-500 dark:border-white/10 dark:bg-zinc-900/60">
-              No active stock lots available for barcode labels.
+              {t('warehouses.barcodes.empty')}
             </p>
           ) : (
             data.labels.slice(0, 24).map((lbl) => (
               <div key={lbl.lotId} className="rounded-xl border border-dashed border-zinc-950/20 bg-white p-3.5 font-mono-num text-xs dark:border-white/20 dark:bg-zinc-900/60">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-zinc-950 dark:text-white">{lbl.productCode}</span>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(lbl.salePrice, t.currencyPrefix)}</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatDisplayCurrency(lbl.salePrice, currencyPrefix)}</span>
                 </div>
                 <p className="mt-1 truncate font-sans text-xs font-medium text-zinc-800 dark:text-zinc-200">{lbl.productName}</p>
-                <p className="mt-1 text-[11px] text-zinc-500">Batch: {lbl.lotCode} · {lbl.warehouseName} ({lbl.qtyRemaining} units)</p>
+                <p className="mt-1 text-[11px] text-zinc-500">{t('warehouses.barcodes.batch', { lot: lbl.lotCode, warehouse: lbl.warehouseName, count: lbl.qtyRemaining })}</p>
               </div>
             ))
           )}
@@ -168,7 +176,7 @@ export function WarehousesPage({
       {extraKind && <StockAdjustmentDrawer key={extraKind} kind={extraKind} data={data} onClose={() => setExtraKind(null)} />}
       <VoucherPdfModal
         isOpen={labelsPdfOpen}
-        title="Printable Shelf & Warranty Labels"
+        title={t('warehouses.barcodes.pdfTitle')}
         basePdfUrl="/api/inventory/labels/pdf"
         filename="shelf-labels"
         supportsThermal={false}

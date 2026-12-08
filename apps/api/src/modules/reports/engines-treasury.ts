@@ -58,6 +58,7 @@ export async function runTreasuryAndBudgetEngine(
         generatedAt: new Date().toISOString(),
         emptyReason: 'missing_prerequisite',
         nextStepHint: 'Create a fiscal budget in Projects & Budgets before running Budget Variance.',
+        hintCode: 'budget_setup',
         columns: [{ key: 'account', label: 'Account', type: 'string' }],
         rows: [],
         totals: {},
@@ -94,6 +95,7 @@ export async function runTreasuryAndBudgetEngine(
     return {
       engineId: req.engineId,
       title: `Budget vs Actual — ${activeBudget.name}`,
+      titleParams: { budget: activeBudget.name },
       presetName: req.presetName ?? 'Budget Income Statement',
       basis: req.basis,
       generatedAt: new Date().toISOString(),

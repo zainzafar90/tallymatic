@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { requestJson } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
@@ -9,6 +10,7 @@ import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { PurchasesOverviewDto } from './purchases.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 interface PoLineDraft {
   key: string;
@@ -24,6 +26,7 @@ export interface PurchaseOrderDrawerProps {
 }
 
 export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDrawerProps) {
+  const { t } = useTranslation(['purchases', 'common']);
   const qc = useQueryClient();
   const [supplierId, setSupplierId] = useState(data.suppliers[0]?.id ?? '');
   const [orderDate, setOrderDate] = useState(data.today);
@@ -47,7 +50,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
       .map((l) => ({ productId: l.productId, qty: Number(l.qty), unitCostMajor: l.unitCostMajor.trim() }));
 
     if (!supplierId || validLines.length === 0) {
-      toast.error('Select a supplier and at least one product line with positive qty & cost');
+      toast.error(t('order.validation'));
 
       return;
     }
@@ -69,49 +72,49 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
 
       idemKeyRef.current = crypto.randomUUID();
       await invalidateLedgerQueries(qc);
-      toast.success(`Created Purchase Order ${res.purchaseOrder.poNumber}`);
+      toast.success(t('order.created', { number: res.purchaseOrder.poNumber }));
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <SheetDialog isOpen={isOpen} onClose={onClose} size="lg" title="New Purchase Order (PO)" subtitle="Create an approved PO for 3-way Ordered / Received / Billed tracking.">
+    <SheetDialog isOpen={isOpen} onClose={onClose} size="lg" title={t('order.title')} subtitle={t('order.subtitle')}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-3">
             <Combobox
-              label="Supplier"
+              label={t('common:fields.supplier')}
               value={supplierId}
               options={data.suppliers.map((s) => ({ value: s.id, label: s.businessName, description: s.accountNumber }))}
               onChange={setSupplierId}
             />
           </div>
-          <Input type="date" label="Order Date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} required />
-          <Input type="date" label="Expected Delivery" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
-          <Input label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional memo..." />
+          <Input type="date" label={t('order.orderDate')} value={orderDate} onChange={(e) => setOrderDate(e.target.value)} required />
+          <Input type="date" label={t('order.expectedDelivery')} value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
+          <Input label={t('common:fields.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('order.memoPlaceholder')} />
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Order Lines</span>
+            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">{t('order.orderLines')}</span>
             <Button
               type="button"
               size="xs"
               variant="outline"
               onClick={() => setLines((prev) => [...prev, { key: `po-${Date.now()}`, productId: '', qty: '1', unitCostMajor: '' }])}
             >
-              <Plus className="size-3" /> Add Line
+              <Plus className="size-3" /> {t('actions.addLine')}
             </Button>
           </div>
           {lines.map((line, idx) => (
             <div key={line.key} className="grid grid-cols-12 items-end gap-2">
               <div className="col-span-6">
                 <Combobox
-                  ariaLabel={`PO Product ${idx + 1}`}
+                  ariaLabel={t('order.productAria', { number: idx + 1 })}
                   value={line.productId}
                   compact
                   options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, description: String(p.purchaseCost) }))}
@@ -128,7 +131,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                 <Input type="number" min="0.01" step="any" value={line.qty} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))} isMono />
               </div>
               <div className="col-span-3">
-                <Input placeholder="Unit Cost" value={line.unitCostMajor} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))} isMono />
+                <Input placeholder={t('order.unitCost')} value={line.unitCostMajor} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))} isMono />
               </div>
               <div className="col-span-1 text-end">
                 <Button type="button" size="xs" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>
@@ -140,9 +143,9 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" size="sm" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" size="sm" variant="primary" disabled={submitting}>
-            {submitting ? 'Creating PO...' : 'Create Purchase Order'}
+            {submitting ? t('actions.creatingPo') : t('actions.createPurchaseOrder')}
           </Button>
         </div>
       </form>

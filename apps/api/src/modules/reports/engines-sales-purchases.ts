@@ -157,6 +157,7 @@ export async function runSalesAndPurchasesEngine(
     return {
       engineId: req.engineId,
       title: isAr ? `Aged Debtors Summary (As of ${asOfDate})` : `Aged Creditors Summary (As of ${asOfDate})`,
+      titleParams: { asOf: asOfDate },
       presetName: req.presetName ?? (isAr ? 'Aged Debtors Summary' : 'Aged Creditors Summary'),
       basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
       columns: [
@@ -194,7 +195,7 @@ export async function runSalesAndPurchasesEngine(
   }
 
   return {
-    engineId: req.engineId, title: `Party Balances Statement (As of ${asOfDate})`,
+    engineId: req.engineId, title: `Party Balances Statement (As of ${asOfDate})`, titleParams: { asOf: asOfDate },
     presetName: req.presetName ?? 'Combined Account Balances Summary', basis: req.basis,
     generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
     columns: [

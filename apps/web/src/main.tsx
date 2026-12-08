@@ -3,7 +3,9 @@ import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from './app/app-shell';
 import { LocaleProvider } from './app/locale-context';
+import { LoadingStatementFallback } from './app/loading-statement-fallback';
 import { ThemeProvider } from './app/theme-provider';
+import { applyDocumentLocale, i18n, localeFromI18nCode } from './i18n';
 import './index.css';
 
 const PublicKhataPage = lazy(() =>
@@ -25,19 +27,15 @@ const publicToken = publicMatch?.[1] ? decodeURIComponent(publicMatch[1]) : null
 const rootElement = document.getElementById('root');
 
 if (rootElement) {
+  applyDocumentLocale(localeFromI18nCode(i18n.language));
+
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <ThemeProvider>
         <LocaleProvider>
           <QueryClientProvider client={queryClient}>
             {publicToken ? (
-              <Suspense
-                fallback={
-                  <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500">
-                    Loading live statement...
-                  </div>
-                }
-              >
+              <Suspense fallback={<LoadingStatementFallback />}>
                 <PublicKhataPage token={publicToken} />
               </Suspense>
             ) : (

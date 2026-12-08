@@ -4,6 +4,7 @@ import {
   ListboxOption,
   ListboxOptions,
 } from '@headlessui/react';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from './cn';
 import { Combobox } from './combobox';
@@ -38,7 +39,7 @@ export function Select({
   ariaLabel,
   value,
   options,
-  placeholder = 'Select...',
+  placeholder,
   compact = false,
   inline = false,
   searchable,
@@ -46,6 +47,8 @@ export function Select({
   className,
   onChange,
 }: SelectProps) {
+  const { t } = useTranslation('ui');
+  const resolvedPlaceholder = placeholder ?? t('select.placeholder');
   const useSearch = searchable === true || (searchable !== false && !inline && options.length > AUTO_SEARCH_THRESHOLD);
 
   if (useSearch) {
@@ -56,7 +59,7 @@ export function Select({
         ariaLabel={ariaLabel}
         value={value}
         options={options}
-        placeholder={placeholder === 'Select...' ? 'Type to search...' : placeholder}
+        placeholder={placeholder}
         compact={compact}
         disabled={disabled}
         className={className}
@@ -75,7 +78,7 @@ export function Select({
       <div className={cn('relative', className)}>
         <ListboxButton
           id={id}
-          aria-label={ariaLabel ?? label ?? placeholder}
+          aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
           className={cn(
             'group relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-950/10 bg-white text-start text-zinc-950 shadow-2xs transition-colors hover:border-zinc-950/20 focus:outline-none data-focus:border-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20 dark:data-focus:border-white/40',
             triggerSize
@@ -92,7 +95,7 @@ export function Select({
                 )}
               </>
             ) : (
-              <span className="truncate text-zinc-400">{placeholder}</span>
+              <span className="truncate text-zinc-400">{resolvedPlaceholder}</span>
             )}
           </span>
           <span

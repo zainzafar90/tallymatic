@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Landmark, Plus } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
@@ -15,20 +16,21 @@ export interface SettingsBankAccountsPanelProps {
 }
 
 export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPanelProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('settings');
   const bankingQuery = useBankingOverview();
   const [formOpen, setFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<EditableAccountSeed | null>(null);
   const [ledgerBankId, setLedgerBankId] = useState<string | null>(null);
 
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading bank and cash accounts...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('bank.loading')}</div>;
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {
     return (
       <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Could not load bank and cash accounts.
+        {t('bank.loadFailed')}
       </div>
     );
   }
@@ -36,7 +38,7 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
   const data = bankingQuery.data;
   const totalBalance = data.bankAccounts.reduce((sum, acct) => sum + acct.balance, 0);
   const bankSections = data.bankSectionId
-    ? [{ id: data.bankSectionId, code: '2309', name: 'Cash & Bank', category: 'asset' }]
+    ? [{ id: data.bankSectionId, code: '2309', name: t('bank.sectionName'), category: 'asset' }]
     : [];
 
   function openAddBank() {
@@ -71,28 +73,28 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
           </div>
           <div>
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-              Bank Accounts &amp; Cash Registers ({data.bankAccounts.length})
+              {t('bank.title', { count: data.bankAccounts.length })}
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Combined balance: <strong className="font-mono-num text-zinc-900 dark:text-white">{formatCurrency(totalBalance, t.currencyPrefix)}</strong> · Used across receipts, supplier payments, transfers, and counter tills.
+              {t('bank.combined')} <strong className="font-mono-num text-zinc-900 dark:text-white">{formatDisplayCurrency(totalBalance, currencyPrefix)}</strong> · {t('bank.usedAcross')}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => onNavigate('banking')}>
-            <span>Open Banking &amp; Reconciliation</span>
-            <ArrowRight className="size-3.5" />
+            <span>{t('bank.openBanking')}</span>
+            <ArrowRight className="size-3.5 rtl:rotate-180" />
           </Button>
           <Button size="sm" onClick={openAddBank}>
             <Plus className="size-4" />
-            <span>Add Bank / Cash Account</span>
+            <span>{t('bank.add')}</span>
           </Button>
         </div>
       </div>
 
       <BankAccountsGrid
         accounts={data.bankAccounts}
-        currencyPrefix={t.currencyPrefix}
+        currencyPrefix={currencyPrefix}
         onEdit={openEditBank}
         onViewLedger={(acct) => setLedgerBankId(acct.id)}
         onReconcile={(acct) => onNavigate('banking', { bankingTab: 'reconcile', bankAccountId: acct.id })}
@@ -115,7 +117,7 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
 
       <BankAccountLedgerDrawer
         bankAccountId={ledgerBankId}
-        currencyPrefix={t.currencyPrefix}
+        currencyPrefix={currencyPrefix}
         onClose={() => setLedgerBankId(null)}
       />
     </div>

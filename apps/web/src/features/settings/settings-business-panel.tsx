@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Layers, Pencil, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { MasterCreateDrawer } from '../masters/master-create-drawer';
@@ -9,6 +10,7 @@ import { BranchesCard } from './branches-card';
 import { CompanyProfileCard } from './company-profile-card';
 
 export function SettingsBusinessPanel() {
+  const { t } = useTranslation('settings');
   const mastersQuery = useMastersOverview();
   const [unitDrawerOpen, setUnitDrawerOpen] = useState(false);
   const [editingUnit, setEditingUnit] = useState<EditableMasterRecord | undefined>(undefined);
@@ -31,16 +33,16 @@ export function SettingsBusinessPanel() {
             <Layers className="size-4 text-emerald-600 dark:text-emerald-400" />
             <div>
               <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-                Business Divisions ({units.length})
+                {t('business.divisions.title', { count: units.length })}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Track separate shop counters or product departments on one customer bill without duplicate accounts.
+                {t('business.divisions.subtitle')}
               </p>
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={openAddUnit} disabled={!mastersQuery.data}>
             <Plus className="size-3.5" />
-            <span>Add Division</span>
+            <span>{t('business.divisions.add')}</span>
           </Button>
         </div>
 
@@ -54,11 +56,11 @@ export function SettingsBusinessPanel() {
                 <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: u.colorHex }} />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-zinc-950 dark:text-white">{u.name}</p>
-                  <p className="font-mono-num text-[11px] text-zinc-500">{u.code} · Priority {u.priorityRank}</p>
+                  <p className="font-mono-num text-[11px] text-zinc-500">{t('business.divisions.priority', { code: u.code, rank: u.priorityRank })}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
-                {u.isDefault && <Badge color="emerald">Default</Badge>}
+                {u.isDefault && <Badge color="emerald">{t('business.default')}</Badge>}
                 <Button
                   size="xs"
                   variant="ghost"

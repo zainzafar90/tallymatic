@@ -1,4 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import type { SettleRmaPayload } from './shelf-warranty.api';
@@ -11,20 +13,37 @@ export interface SupplierRmaQueueProps {
   onSettleRma: (payload: SettleRmaPayload) => void;
 }
 
+const RMA_STATUS_KEYS: Record<string, ParseKeys<'warranty'>> = {
+  open_with_supplier: 'rma.status.openWithSupplier',
+  unrecoverable: 'rma.status.unrecoverable',
+  supplier_replacement: 'rma.status.supplierReplacement',
+  supplier_credit: 'rma.status.supplierCredit',
+  written_off: 'rma.status.writtenOff',
+  customer_logged: 'rma.status.customerLogged',
+};
+
 export function SupplierRmaQueue({
   claims,
   today,
   isSettling,
   onSettleRma,
 }: SupplierRmaQueueProps) {
+  const { t } = useTranslation('warranty');
+
+  function rmaStatusLabel(status: string): string {
+    const key = RMA_STATUS_KEYS[status];
+
+    return key ? t(key) : status.replace(/_/g, ' ');
+  }
+
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-        Customer Warranty Claims &amp; Supplier Recovery ({claims.length})
+        {t('rma.heading', { count: claims.length })}
       </h3>
       {claims.length === 0 ? (
         <p className="mt-3 text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
-          No warranty claims logged yet. Open <strong>Customer Ledger</strong> and log a claim on any invoice to watch defective items move into Quarantine Claim Stock (230102) and queue here.
+          <Trans t={t} i18nKey="rma.empty" components={{ b: <strong /> }} />
         </p>
       ) : (
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -38,7 +57,7 @@ export function SupplierRmaQueue({
                   <Badge color="zinc">
                     {claim.productName} ({claim.businessUnitName})
                   </Badge>
-                  <Badge color="amber">{claim.supplierRmaStatus.replace(/_/g, ' ')}</Badge>
+                  <Badge color="amber">{rmaStatusLabel(claim.supplierRmaStatus)}</Badge>
                 </div>
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{claim.eligibilitySummary}</p>
               </div>
@@ -53,7 +72,7 @@ export function SupplierRmaQueue({
                       onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_replacement' })
                     }
                   >
-                    Supplier Replaced Stock
+                    {t('rma.replaced')}
                   </Button>
                   <Button
                     variant="outline"
@@ -63,7 +82,7 @@ export function SupplierRmaQueue({
                       onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_credit' })
                     }
                   >
-                    Supplier Credit Note
+                    {t('rma.creditNote')}
                   </Button>
                   <Button
                     variant="dangerOutline"
@@ -73,12 +92,12 @@ export function SupplierRmaQueue({
                       onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'written_off' })
                     }
                   >
-                    Write Off Loss
+                    {t('rma.writeOff')}
                   </Button>
                 </div>
               ) : (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="size-4" /> Closed
+                  <CheckCircle2 className="size-4" /> {t('rma.closed')}
                 </span>
               )}
             </div>

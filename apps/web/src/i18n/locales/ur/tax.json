@@ -1,0 +1,73 @@
+{
+  "page": {
+    "loading": "ٹیکس اور IRIS ورک اسپیس لوڈ ہو رہا ہے...",
+    "loadFailed": "ٹیکس کمپلائنس کا جائزہ لوڈ نہیں ہو سکا۔",
+    "title": "ٹیکس ریٹس اور FBR فائلنگ",
+    "subtitle": "سیلز ٹیکس، فرتھر ٹیکس، وِد ہولڈنگ ٹیکس کی ادائیگیاں اور FBR اینیکس H1 / J ریٹرن ایکسپورٹ سنبھالیں۔",
+    "fbrBadge": "FBR ڈیجیٹل انوائسنگ: {{mode}}",
+    "testMode": "ٹیسٹ موڈ",
+    "payWht": "FBR کو وِد ہولڈنگ ٹیکس ادا کریں",
+    "addRate": "ٹیکس ریٹ شامل کریں",
+    "cards": {
+      "collected": "وصول شدہ سیلز ٹیکس",
+      "credit": "خریداری ٹیکس کریڈٹ",
+      "netPayable": "قابل ادا خالص سیلز ٹیکس",
+      "whtPayable": "قابل ادا وِد ہولڈنگ ٹیکس"
+    },
+    "ratesTitle": "ترتیب شدہ ٹیکس ریٹس",
+    "columns": {
+      "rate": "شرح %",
+      "nonFiler": "نان فائلر +"
+    },
+    "emptyRates": "ابھی کوئی حسب ضرورت ٹیکس ریٹ ترتیب نہیں دیا گیا۔ GST، ADT، FED یا WHT سلیبز بنانے کے لیے “ٹیکس ریٹ شامل کریں” پر کلک کریں۔",
+    "archive": "آرکائیو کریں",
+    "activate": "فعال کریں",
+    "rateActivated": "ٹیکس ریٹ فعال ہو گیا",
+    "rateArchived": "ٹیکس ریٹ آرکائیو ہو گیا",
+    "fiscalModes": {
+      "live": "لائیو",
+      "off": "بند",
+      "unknown": "نامعلوم"
+    }
+  },
+  "annex": {
+    "h1Tab": "IRIS اینیکس H1 (سیلز/اسٹاک)",
+    "jTab": "IRIS اینیکس J (خریداری اور WHT)",
+    "export": "اینیکس {{annex}} CSV ایکسپورٹ کریں",
+    "hsCode": "HS کوڈ",
+    "purchased": "خریدا گیا",
+    "sold": "فروخت",
+    "closing": "اختتامی",
+    "taxableSales": "قابل ٹیکس فروخت",
+    "outputGst": "آؤٹ پٹ GST",
+    "ntn": "NTN",
+    "bills": "بلز",
+    "taxablePurchases": "قابل ٹیکس خریداری",
+    "inputGst": "ان پٹ GST",
+    "whtWithheld": "روکا گیا WHT",
+    "filer": "فائلر",
+    "nonFiler": "نان فائلر"
+  },
+  "drawer": {
+    "rateTitle": "علاقائی ٹیکس ریٹ ترتیب دیں",
+    "remitTitle": "روکا گیا WHT FBR کو ادا کریں",
+    "subtitle": "FBR کے مطابق GST / ADT / FED / WHT شیڈولز",
+    "taxType": "ٹیکس کی قسم",
+    "gst": "جنرل سیلز ٹیکس (GST)",
+    "adt": "اضافی / فرتھر ٹیکس (ADT)",
+    "fed": "فیڈرل ایکسائز ڈیوٹی (FED)",
+    "wht": "وِد ہولڈنگ ٹیکس (WHT)",
+    "descPlaceholder": "معیاری سیلز ٹیکس 18%",
+    "region": "علاقہ",
+    "baseRate": "بنیادی شرح %",
+    "nonFilerFurther": "نان فائلر اضافی %",
+    "bankAccount": "بینک / نقد اکاؤنٹ",
+    "amountPkr": "رقم (PKR)",
+    "taxPeriod": "ٹیکس مدت",
+    "cpr": "FBR CPR نمبر",
+    "saveRate": "ٹیکس ریٹ محفوظ کریں",
+    "postRemit": "FBR ادائیگی پوسٹ کریں",
+    "rateSaved": "ٹیکس ریٹ {{code}} محفوظ ہو گیا",
+    "remitted": "FBR WHT ادائیگی {{voucherNo}} پوسٹ ہو گئی"
+  }
+}

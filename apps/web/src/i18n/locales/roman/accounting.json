@@ -1,0 +1,156 @@
+{
+  "page": {
+    "loadFailed": "General ledger load nahi ho saka: {{message}}",
+    "loading": "General ledger load ho raha hai...",
+    "refreshFailed": "Refresh nahi ho saka: {{message}}",
+    "title": "General Ledger, Trial Balance aur Chart of Accounts",
+    "subtitle": "{{accounts}} · {{lines}}",
+    "booksBalanced": "Books Balanced hain",
+    "ledgerTab": "Ledger aur Trial Balance",
+    "coaTab": "Chart of Accounts",
+    "accrual": "Accrual",
+    "cash": "Cash",
+    "fromAria": "Ledger shuru ki tareekh",
+    "fromPlaceholder": "Shuru ki tareekh",
+    "toAria": "Ledger aakhri tareekh",
+    "toPlaceholder": "Aakhri tareekh",
+    "divisionAria": "Division se filter karein",
+    "allDivisions": "Tamam Divisions",
+    "divisionOnly": "Sirf {{name}}",
+    "manualJournal": "Manual Journal",
+    "accounts_one": "{{count}} account",
+    "accounts_other": "{{count}} accounts",
+    "lines_one": "{{count}} posted ledger line",
+    "lines_other": "{{count}} posted ledger lines"
+  },
+  "types": {
+    "asset": "Asset",
+    "liability": "Liability",
+    "equity": "Equity",
+    "income": "Income",
+    "expense": "Kharcha"
+  },
+  "tabs": {
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "equity": "Equity",
+    "income": "Income",
+    "expenses": "Akhrajaat"
+  },
+  "clearing": {
+    "title": "Inter-Division Clearing Hisaab ({{count}})",
+    "reasons": {
+      "voidReversal": "Void reversal",
+      "sharedTillSupplierPayout": "Shared till se supplier ko adaigi",
+      "supplierCreditCrossOffset": "Supplier credit cross-offset",
+      "receiptRefundClearing": "Receipt refund clearing",
+      "contraCrossUnitOffset": "Contra cross-unit offset",
+      "sharedTillCollection": "Shared till ki wasooli",
+      "creditOffsetReclass": "Credit offset reclass",
+      "lateClaimCrossOffset": "Late claim cross-offset"
+    }
+  },
+  "coa": {
+    "loadFailed": "Chart of Accounts load nahi ho saka: {{message}}",
+    "loading": "Chart of Accounts load ho raha hai...",
+    "searchAria": "Chart of accounts mein talaash karein",
+    "searchPlaceholder": "Code ya naam talaash karein...",
+    "newAccount": "Naya Account",
+    "empty": "Filter se koi account match nahi hua.",
+    "columns": {
+      "accountSection": "Account aur Section",
+      "typeFlags": "Type / Flags",
+      "liveBalance": "Live Balance"
+    },
+    "bankCash": "Bank / Cash",
+    "control": "Control",
+    "inactive": "Inactive"
+  },
+  "settlement": {
+    "title": "Business Division Cashbox aur Settlement",
+    "priority": "Priority #{{rank}}",
+    "cashCollected": "Wasool shuda Cash",
+    "openReceivables": "Open Receivables",
+    "grossProfit": "Gross Profit",
+    "sharedTillOwes": "Shared Till ka Division par Baqaya"
+  },
+  "journal": {
+    "registerTitle": "Posted Journal Entries (Lines dekhne ke liye View dabayein)",
+    "entryNo": "Entry #",
+    "view": "Dekhein",
+    "reverse": "Reverse",
+    "reverseTitle": "Journal Reverse — {{voucherNo}}",
+    "reverseTitleBare": "Journal Reverse",
+    "reverseSubtitle": "Ulti balancing entry banti hai taake audit trail mehfooz rahe.",
+    "reversalDate": "Reversal ki Tareekh",
+    "reason": "Reversal ki Wajah",
+    "reasonPlaceholder": "misaal: Ghalat expense account mein post hua",
+    "reversing": "Reverse ho raha hai...",
+    "confirmReversal": "Reversal Confirm karein",
+    "reversed": "Reversing entry {{voucherNo}} post ho gayi",
+    "detailTitle": "Journal Entry — {{voucherNo}}",
+    "detailTitleBare": "Journal Entry ki Tafseel",
+    "detailLoading": "Journal lines load ho rahi hain...",
+    "ref": "Ref: {{reference}}",
+    "totals": "Totals",
+    "detailDivisionColumn": "Division"
+  },
+  "manual": {
+    "title": "Manual Journal Voucher (JN) Post karein",
+    "subtitle": "Sakht atomic double-entry — debit aur credit paisay tak barabar hone chahiye",
+    "entryDate": "Entry ki Tareekh",
+    "memo": "Narration / Memo",
+    "memoPlaceholder": "misaal: Accrued kiraya adjustment",
+    "accountSearch": "Account code ya naam talaash karein...",
+    "removeLine": "Line hatayein",
+    "addLine": "Line Shamil karein",
+    "drTotal": "Dr {{amount}}",
+    "crTotal": "Cr {{amount}}",
+    "balanced": "Balanced",
+    "outOfBalance": "Balance Nahi",
+    "post": "Journal Voucher Post karein",
+    "posted": "Balanced Journal Voucher {{voucherNo}} post ho gaya"
+  },
+  "activity": {
+    "title": "Account Activity (Aakhri Ledger Entries)",
+    "voucher": "Voucher"
+  },
+  "profitLoss": {
+    "title": "Profit & Loss ({{basis}})",
+    "netRevenue": "Net Revenue",
+    "cogs": "Cost of Goods Sold",
+    "grossProfit": "Gross Profit",
+    "opex": "Operating Expenses",
+    "netProfit": "Net Profit"
+  },
+  "trial": {
+    "title": "Trial Balance ({{basis}})",
+    "totals": "{{debit}} Dr / {{credit}} Cr"
+  },
+  "form": {
+    "addBank": "Bank / Cash Account Shamil karein",
+    "addAccount": "Chart of Accounts mein Account Shamil karein",
+    "editTitle": "Account Edit · {{code}}",
+    "createSubmit": "Account Banayein",
+    "editSubtitle": "Account ki tafseel, bank info ya overdraft policy update karein.",
+    "createSubtitle": "Aap ki books mein naya account banta hai. Opening balance khud-ba-khud Opening Reserves se balance ho jata hai.",
+    "code": "Account Code",
+    "codePlaceholder": "misaal: 230905",
+    "name": "Account ka Naam",
+    "namePlaceholder": "misaal: Meezan Bank Main",
+    "section": "Account Section (Category)",
+    "enableBank": "Bank / Cash Payment Account ke tor par faal karein",
+    "bankName": "Bank / Idara",
+    "bankPlaceholder": "Meezan Bank / HBL / JazzCash",
+    "accountNo": "Account Number",
+    "ibanLabel": "IBAN (Ikhtiyari)",
+    "overdraft": "Overdraft ki Ijazat (Manfi Balance)",
+    "overdraftHelp": "Asli cashbox ke liye band rakhein taake woh cash kharch na ho jo aap ke paas nahi.",
+    "openingBalance": "Opening Balance (PKR, Ikhtiyari)",
+    "openingDate": "Opening ki Tareekh",
+    "status": "Account ki Halat",
+    "inactiveOption": "Inactive (PKR 0.00 Balance zaroori hai)",
+    "updated": "Account {{code}} update ho gaya",
+    "created": "Account {{code}} · {{name}} ban gaya"
+  }
+}

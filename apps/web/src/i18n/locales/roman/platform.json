@@ -1,0 +1,125 @@
+{
+  "page": {
+    "loading": "SaaS platform aur integrations load ho rahe hain...",
+    "loadFailed": "Platform controls load nahi ho sake.",
+    "title": "Data Import, Integrations aur Plan",
+    "subtitle": "Apna subscription plan manage karein, CSV spreadsheets (accounts, customers, suppliers, products, opening balances) ek saath import karein, aur Shopify, WhatsApp ya online payments connect karein.",
+    "connectors": "Connectors aur Messaging",
+    "importer": "Migration Importer (CSV)"
+  },
+  "dialogs": {
+    "import": "Data Migration Importer (CSV)",
+    "integration": "Integrations aur Outbound Messaging"
+  },
+  "plan": {
+    "title": "Maujooda Subscription Plan",
+    "hint": "Tay karta hai ke kaun si advanced reports aur business features khuli hain.",
+    "custom": "Custom / Unlocked",
+    "perMonth": "{{price}}/mahina",
+    "limits": "{{users}} · {{locations}}",
+    "current": "Maujooda Plan",
+    "switch": "Tier Badlein",
+    "addons": {
+      "analytical": "Tehlili 12-Mahine ke Pivots",
+      "shopify": "Shopify Store Webhook Sync",
+      "whatsapp": "WhatsApp / SMS Reminders",
+      "onlinePayments": "Online Payment Links",
+      "fbrLive": "FBR PRAL Digital Invoicing"
+    },
+    "users_one": "{{count}} user",
+    "users_other": "{{count}} users",
+    "locations_one": "{{count}} location",
+    "locations_other": "{{count}} locations"
+  },
+  "integrations": {
+    "title": "Connected Integrations",
+    "empty": "Abhi tak koi connector set nahi hua.",
+    "hmacReady": "HMAC Tayyar"
+  },
+  "history": {
+    "title": "CSV Import ki Tareekh",
+    "empty": "Abhi tak koi migration import nahi hua.",
+    "rows_one": "{{imported}}/{{count}} row",
+    "rows_other": "{{imported}}/{{count}} rows"
+  },
+  "portal": {
+    "title": "Portal Payments aur Messages",
+    "empty": "Abhi tak koi portal notification ya message nahi."
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "configured": "Configured",
+    "pending": "Pending",
+    "imported": "Imported",
+    "validated": "Validated",
+    "dryRun": "Dry Run",
+    "failed": "Nakaam",
+    "queued": "Queue mein",
+    "sent": "Bheja gaya",
+    "delivered": "Pahunch gaya"
+  },
+  "toast": {
+    "planUpdated": "Subscription plan update ho gaya",
+    "addonUpdated": "Add-on ka haq update ho gaya",
+    "integrationSaved": "Integration save ho gayi",
+    "messageSent": "Notification bhej di gayi",
+    "dryRun": "Dry-run check ho gaya: {{imported}}/{{total}} tayyar",
+    "imported_one": "{{count}} row import ho gayi",
+    "imported_other": "{{count}} rows import ho gayin"
+  },
+  "integration": {
+    "configure": "Connector Set karein",
+    "send": "Notification Bhejein",
+    "provider": "Provider",
+    "providers": {
+      "shopify": "Shopify Store Sync (HMAC Webhook → SO)",
+      "whatsapp": "WhatsApp Business Cloud API",
+      "emailSmtp": "Email SMTP / Resend",
+      "sms": "SMS Gateway (Pakistan Local)",
+      "onlinePayments": "Online Payments (JazzCash / EasyPaisa / Stripe)"
+    },
+    "displayName": "Display Naam",
+    "secret": "Webhook / API Secret (AES-256 Encrypted)",
+    "secretPlaceholder": "Ikhtiyari 8+ harf ka secret",
+    "saveEnable": "Connector Save aur Enable karein",
+    "channel": "Channel",
+    "channels": {
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "sms": "SMS"
+    },
+    "recipient": "Wusool karne wala",
+    "message": "Paigham",
+    "defaultMessage": "Assalam-o-Alaikum, aap ka live Tallymatic customer statement tayyar hai.",
+    "dispatch": "Paigham Bhejein"
+  },
+  "octal": {
+    "datasets": {
+      "customers": "Customers Directory (CSV)",
+      "suppliers": "Suppliers Directory (CSV)",
+      "coa": "Chart of Accounts (CSV)",
+      "productsOpeningStock": "Products aur Opening Stock (Multi-Lot FIFO)",
+      "priceLists": "Wholesale Price Lists (CSV)",
+      "customerOpeningBalances": "Customer Opening Balances (AR Invoices)",
+      "supplierOpeningBalances": "Supplier Opening Balances (AP Bills)",
+      "openingBalances": "Dusre Opening Trial Balances (Non-Control JN)"
+    },
+    "datasetType": "Dataset ki Qism",
+    "cutoverDate": "Cutover ki Tareekh",
+    "loadedFile": "Load ki hui file: {{name}}",
+    "uploadHint": ".csv export upload karein (10,000 rows tak) ya neeche paste karein",
+    "chooseFile": "CSV File Chunein",
+    "csvContent": "CSV Content (Header Row zaroori hai)",
+    "summary": {
+      "dryRun_one": "Dry-Run Nateeja: {{imported}}/{{count}} row tayyar · {{skipped}} nazarandaz",
+      "dryRun_other": "Dry-Run Nateeja: {{imported}}/{{count}} rows tayyar · {{skipped}} nazarandaz",
+      "import_one": "Import Khulasa: {{imported}}/{{count}} row tayyar · {{skipped}} nazarandaz",
+      "import_other": "Import Khulasa: {{imported}}/{{count}} rows tayyar · {{skipped}} nazarandaz"
+    },
+    "rowError": "Row {{row}}: {{reason}}",
+    "validate": "Dry-Run Validate karein",
+    "importing": "Import ho raha hai...",
+    "commit": "Import Commit karein"
+  }
+}

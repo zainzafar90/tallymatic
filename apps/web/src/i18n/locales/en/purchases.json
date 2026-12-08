@@ -1,0 +1,220 @@
+{
+  "actions": {
+    "newPurchaseOrder": "New Purchase Order",
+    "newSupplierBill": "New Supplier Bill",
+    "paySupplier": "Pay Supplier",
+    "purchaseReturn": "Purchase Return",
+    "convertToBill": "Convert to Bill",
+    "pdf": "PDF",
+    "paymentPdf": "Payment PDF",
+    "statement": "Statement",
+    "newSupplier": "New Supplier",
+    "newBillVi": "New Bill (VI)",
+    "addLine": "Add Line",
+    "approvePostBill": "Approve & Post Bill",
+    "postBillStockLot": "Post Bill & Stock Lot",
+    "postPurchaseReturn": "Post Purchase Return",
+    "postPayment": "Post Payment",
+    "createPurchaseOrder": "Create Purchase Order",
+    "creatingPo": "Creating PO...",
+    "officialPdf": "Official PDF",
+    "table": "Table",
+    "whatsapp": "WhatsApp",
+    "pay": "Pay"
+  },
+  "page": {
+    "loading": "Loading purchases...",
+    "loadFailed": "Failed to load supplier payables",
+    "more": "More",
+    "documentPdf": "Document PDF",
+    "payable": "Payable",
+    "unpaidBills_one": "{{count}} unpaid bill",
+    "unpaidBills_other": "{{count}} unpaid bills",
+    "openOrders_one": "{{count}} open order",
+    "openOrders_other": "{{count}} open orders",
+    "titles": {
+      "orders": "Purchase Orders",
+      "bills": "Supplier Bills",
+      "payments": "Supplier Payments"
+    },
+    "tabs": {
+      "orders": "Purchase Orders ({{total}})",
+      "bills": "Bills ({{total}})",
+      "payments": "Payments ({{total}})"
+    }
+  },
+  "bills": {
+    "columns": {
+      "number": "Bill #",
+      "balanceDue": "Balance Due"
+    },
+    "empty": "No supplier bills posted yet.",
+    "pdfTitle": "Supplier Bill PDF — {{number}}",
+    "summary": "Supplier Bill {{number}} · {{supplier}} · Total: {{total}} · Due: {{due}}",
+    "statementTitle": "Supplier Statement — {{supplier}}",
+    "voidTitle": "Void Bill {{number}}"
+  },
+  "orders": {
+    "columns": {
+      "number": "Order #",
+      "orderDate": "Order Date",
+      "orderedBilled": "Ordered / Billed",
+      "action": "Action"
+    },
+    "empty": "No purchase orders created yet."
+  },
+  "payments": {
+    "columns": {
+      "voucher": "Voucher #",
+      "cashBank": "Cash / Bank",
+      "wht": "WHT",
+      "totalSettled": "Total Settled"
+    },
+    "empty": "No supplier payments recorded yet.",
+    "pdfTitle": "Supplier Payment PDF — {{number}}",
+    "summary": "Supplier Payment {{number}} · {{supplier}} · Settled: {{settled}}",
+    "voidTitle": "Void Payment {{number}}"
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "loading": "Loading suppliers...",
+    "loadFailed": "Failed to load suppliers",
+    "subtitle_one": "{{count}} supplier · Net Payables: {{amount}}",
+    "subtitle_other": "{{count}} suppliers · Net Payables: {{amount}}",
+    "searchPlaceholder": "Search supplier name, A/C #, or phone...",
+    "columns": {
+      "accountNo": "A/C #",
+      "payableBalance": "Payable Balance"
+    },
+    "terms": "Term: {{days}}d · Shelf Warranty: {{warranty}}d"
+  },
+  "order": {
+    "title": "New Purchase Order (PO)",
+    "subtitle": "Create an approved PO for 3-way Ordered / Received / Billed tracking.",
+    "orderDate": "Order Date",
+    "expectedDelivery": "Expected Delivery",
+    "memoPlaceholder": "Optional memo...",
+    "orderLines": "Order Lines",
+    "productAria": "PO Product {{number}}",
+    "unitCost": "Unit Cost",
+    "validation": "Select a supplier and at least one product line with positive qty & cost",
+    "created": "Created Purchase Order {{number}}"
+  },
+  "newBill": {
+    "title": "New Supplier Bill",
+    "subtitle": "Record stock purchases (with batch warranty and expiry) and direct expenses on one balanced bill.",
+    "back": "Supplier Bills",
+    "loading": "Loading supplier bill workspace...",
+    "searchSupplier": "Search supplier...",
+    "linkedPo": "Linked Purchase Order",
+    "searchPo": "Search PO...",
+    "directBill": "None (Direct Bill)",
+    "billDate": "Bill Date",
+    "dueDate": "Due Date (Optional)",
+    "supplierInvoice": "Supplier Invoice #",
+    "refPlaceholder": "Optional ref",
+    "overbilling": "Allow billing more than ordered PO quantity (Manager approval required)",
+    "paymentPanel": "Add Immediate Supplier Payment (Optional Cash / Bank Payout)",
+    "validation": "Add at least one product or expense line",
+    "postedWithPayment": "Posted {{number}} + Immediate Payment",
+    "posted": "Posted Supplier Bill {{number}}"
+  },
+  "lines": {
+    "productsTitle": "Products & Stock Batches",
+    "addProduct": "Add Product",
+    "searchProduct": "Search SKU or product...",
+    "selectItem": "Select stock item...",
+    "qty": "Qty",
+    "unitCost": "Unit Cost",
+    "batch": "Batch #",
+    "auto": "Auto",
+    "expiryOptional": "Expiry (Opt)",
+    "warrantyDays": "Warr(d)",
+    "taxPct": "Tax%",
+    "expensesTitle": "Expenses Details (Freight, Utilities & Direct Overheads)",
+    "addExpense": "Add Expense Line",
+    "expenseHint": "Optional — click Add Expense Line to post freight, rent, or overhead directly on this bill.",
+    "expenseAccount": "Expense Account",
+    "searchExpenseAccount": "Search expense account...",
+    "descriptionPlaceholder": "e.g. Air Freight / Electricity",
+    "totals": "Products: {{products}} · Expenses: {{expenses}}",
+    "billTotal": "Bill Total: {{total}}"
+  },
+  "billDrawer": {
+    "title": "Record Supplier Bill (VI)",
+    "subtitle": "Posts Stock + Trade Creditors and creates a Dual-Clock Stock Lot + FIFO layer",
+    "searchProduct": "Search SKU or product...",
+    "searchSupplier": "Search supplier...",
+    "qty": "Qty",
+    "unitCost": "Unit Cost",
+    "taxPct": "Tax %",
+    "lotCode": "Lot / Batch Code",
+    "auto": "Auto",
+    "warranty": "Supplier Warr. (d)",
+    "shelfExpiry": "Shelf Expiry",
+    "posted": "Posted Supplier Bill {{number}} with Dual-Clock Stock Lot"
+  },
+  "credit": {
+    "reason": "Reason",
+    "title": "Purchase Return / Supplier Credit",
+    "subtitle": "Return stock to a supplier and reduce your payable balance automatically.",
+    "linkBill": "Link to Supplier Bill (Optional)",
+    "searchBill": "Search supplier bill...",
+    "generalReturn": "General Return (Not Linked to a Bill)",
+    "billOption": "{{number}} · Balance {{balance}}",
+    "productReturned": "Product Returned",
+    "returnDate": "Return Date",
+    "qtyReturned": "Qty Returned",
+    "taxPct": "Tax %",
+    "reasonPlaceholder": "e.g. Damaged shipment returned to supplier",
+    "posted": "Posted Purchase Return {{number}}"
+  },
+  "payment": {
+    "title": "Pay Supplier",
+    "subtitle": "Record cash, bank transfer, or cheque payment with optional withholding tax.",
+    "searchSupplier": "Search supplier...",
+    "paymentDate": "Payment Date",
+    "method": "Payment Method",
+    "methods": {
+      "bank_transfer": "Bank Transfer / IBFT",
+      "cash": "Cash",
+      "cheque": "Cheque"
+    },
+    "whtRate": "Withholding Tax Rate (Auto-Calc)",
+    "wht": {
+      "none": "No Withholding Tax (0%)",
+      "goodsFiler": "Goods — Filer (4.5%)",
+      "goodsNonFiler": "Goods — Non-Filer (5.5%)",
+      "servicesFiler": "Services — Filer (9%)"
+    },
+    "cashBankPayout": "Cash / Bank Payout",
+    "taxWithheld": "Tax Withheld",
+    "formula": "Payout + Tax Withheld = Total Settled",
+    "payFrom": "Pay From Account",
+    "allocation": "Division Allocation",
+    "alloc": {
+      "pro_rata": "Split Proportionally (By Balance Owed)",
+      "priority_waterfall": "By Division Priority Order"
+    },
+    "referenceLabel": "Reference / Cheque # (Optional)",
+    "referencePlaceholder": "e.g. IBFT-88412",
+    "posted": "Posted Supplier Payment {{number}}"
+  },
+  "statement": {
+    "title": "Supplier Statement",
+    "titleNamed": "Supplier Statement — {{name}}",
+    "subtitle": "A/C {{account}} · Closing Payable: {{amount}}",
+    "share": "Supplier Statement · {{name}} ({{account}}) · Closing Payable: {{amount}}",
+    "loadFailed": "Failed to load supplier statement",
+    "loadingLines": "Loading ledger lines...",
+    "broughtForward": "Balance Brought Forward",
+    "bf": "B/F",
+    "empty": "No supplier transactions in this period.",
+    "columns": {
+      "voucher": "Voucher",
+      "details": "Details",
+      "debit": "Debit (Paid/VC)",
+      "credit": "Credit (Bill)"
+    }
+  }
+}

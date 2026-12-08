@@ -1,11 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { categoryLabel } from './accounting-labels';
 import type { AccountSectionDto } from './accounts.api';
 import { useAccountMutations } from './accounts.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface EditableAccountSeed {
   id: string;
@@ -43,6 +46,7 @@ export function AccountFormDrawer({
   editing,
   onClose,
 }: AccountFormDrawerProps) {
+  const { t } = useTranslation(['accounting', 'common']);
   const isEdit = Boolean(editing);
   const mutations = useAccountMutations();
   const idemKeyRef = useRef(crypto.randomUUID());
@@ -74,10 +78,10 @@ export function AccountFormDrawer({
       setIsBankOrCash(false);
     }
   }
-  const createTitle = isBankOnly ? 'Add Bank / Cash Account' : 'Add Account to Chart of Accounts';
-  const drawerTitle = isEdit ? `Edit Account · ${editing?.code}` : createTitle;
-  const submitIdleLabel = isEdit ? 'Save Changes' : 'Create Account';
-  const submitLabel = isBusy ? 'Saving...' : submitIdleLabel;
+  const createTitle = isBankOnly ? t('form.addBank') : t('form.addAccount');
+  const drawerTitle = isEdit ? t('form.editTitle', { code: editing?.code }) : createTitle;
+  const submitIdleLabel = isEdit ? t('common:actions.saveChanges') : t('form.createSubmit');
+  const submitLabel = isBusy ? t('common:states.saving') : submitIdleLabel;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -99,7 +103,7 @@ export function AccountFormDrawer({
             status: editing.isSystemAccount ? undefined : status,
           },
         });
-        toast.success(`Updated account ${editing.code}`);
+        toast.success(t('form.updated', { code: editing.code }));
       } else {
         const cleanedOpening = openingBalance.replace(/,/g, '').trim();
 
@@ -119,12 +123,12 @@ export function AccountFormDrawer({
           idempotencyKey: idemKeyRef.current,
         });
         idemKeyRef.current = crypto.randomUUID();
-        toast.success(`Created account ${code.trim()} · ${name.trim()}`);
+        toast.success(t('form.created', { code: code.trim(), name: name.trim() }));
       }
 
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -133,19 +137,19 @@ export function AccountFormDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={drawerTitle}
-      subtitle={isEdit ? 'Update account details, bank info, or overdraft policy.' : 'Creates a new account in your books. Any opening balance is balanced automatically against Opening Reserves.'}
+      subtitle={isEdit ? t('form.editSubtitle') : t('form.createSubtitle')}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Input label="Account Code" value={code} onChange={(e) => setCode(e.target.value)} disabled={isEdit} placeholder="e.g. 230905" required />
-          <Input label="Account Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Meezan Bank Main" required />
+          <Input label={t('form.code')} value={code} onChange={(e) => setCode(e.target.value)} disabled={isEdit} placeholder={t('form.codePlaceholder')} required />
+          <Input label={t('form.name')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePlaceholder')} required />
         </div>
 
         {!isEdit && !isBankOnly && (
           <Select
-            label="Account Section (Category)"
+            label={t('form.section')}
             value={sectionId}
-            options={sections.map((s) => ({ value: s.id, label: `${s.code} · ${s.name}`, description: s.category.toUpperCase() }))}
+            options={sections.map((s) => ({ value: s.id, label: `${s.code} · ${s.name}`, description: categoryLabel(t, s.category) }))}
             onChange={handleSectionChange}
           />
         )}
@@ -153,21 +157,21 @@ export function AccountFormDrawer({
         {!isEdit && !isBankOnly && selectedSection?.category === 'asset' && selectedSection.code !== '2309' && (
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
             <input type="checkbox" checked={isBankOrCash} onChange={(e) => setIsBankOrCash(e.target.checked)} className="size-4 accent-emerald-600" />
-            <span>Enable as Bank / Cash Payment Account</span>
+            <span>{t('form.enableBank')}</span>
           </label>
         )}
 
         {showBankFields && (
           <div className="space-y-3 rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/[3%]">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Input label="Bank / Institution" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Meezan Bank / HBL / JazzCash" />
-              <Input label="Account Number" value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} placeholder="0281-0104455123" />
+              <Input label={t('form.bankName')} value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={t('form.bankPlaceholder')} />
+              <Input label={t('form.accountNo')} value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} placeholder="0281-0104455123" />
             </div>
-            <Input label="IBAN (Optional)" value={iban} onChange={(e) => setIban(e.target.value)} placeholder="PK36MEZN0002810104455123" />
+            <Input label={t('form.ibanLabel')} value={iban} onChange={(e) => setIban(e.target.value)} placeholder="PK36MEZN0002810104455123" />
             <label className="flex cursor-pointer items-center justify-between gap-3 pt-1">
               <div>
-                <p className="text-xs font-semibold text-zinc-900 dark:text-white">Allow Overdraft (Negative Balance)</p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Leave off for physical cashboxes to prevent spending cash you do not hold.</p>
+                <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('form.overdraft')}</p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('form.overdraftHelp')}</p>
               </div>
               <input type="checkbox" checked={allowOverdraft} onChange={(e) => setAllowOverdraft(e.target.checked)} className="size-4 shrink-0 accent-emerald-600" />
             </label>
@@ -176,22 +180,22 @@ export function AccountFormDrawer({
 
         {!isEdit && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Opening Balance (PKR, Optional)" inputMode="decimal" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} placeholder="0.00" />
-            <Input label="Opening Date" type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
+            <Input label={t('form.openingBalance')} inputMode="decimal" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} placeholder="0.00" />
+            <Input label={t('form.openingDate')} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
           </div>
         )}
 
         {isEdit && editing && !editing.isSystemAccount && (
           <Select
-            label="Account Status"
+            label={t('form.status')}
             value={status}
-            options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive (Requires PKR 0.00 Balance)' }]}
+            options={[{ value: 'active', label: t('common:status.active') }, { value: 'inactive', label: t('form.inactiveOption') }]}
             onChange={(val) => setStatus(val as 'active' | 'inactive')}
           />
         )}
 
         <div className="flex items-center justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" variant="primary" size="sm" disabled={isBusy}>
             {submitLabel}
           </Button>

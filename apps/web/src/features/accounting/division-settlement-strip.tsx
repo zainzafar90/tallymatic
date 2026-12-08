@@ -1,5 +1,6 @@
 import { Layers } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import type { BusinessUnitSummary } from '../khata/khata.types';
@@ -9,14 +10,15 @@ export interface DivisionSettlementStripProps {
 }
 
 export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStripProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation('accounting');
+  const { currencyPrefix } = useLocale();
 
   return (
     <div>
       <div className="mb-3 flex items-center gap-2">
         <Layers className="size-4 text-zinc-400" />
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Business Division Cashbox &amp; Settlement
+          {t('settlement.title')}
         </h3>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -31,32 +33,32 @@ export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStr
                 <span className="font-semibold text-zinc-950 dark:text-white">{unit.name}</span>
               </div>
               <Badge color="zinc" className="font-mono-num">
-                Priority #{unit.priorityRank}
+                {t('settlement.priority', { rank: unit.priorityRank })}
               </Badge>
             </div>
             <div className="mt-3.5 grid grid-cols-2 gap-y-2.5 text-xs">
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">Cash Collected</p>
+                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.cashCollected')}</p>
                 <p className="font-mono-num mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(unit.cashCollected, t.currencyPrefix)}
+                  {formatDisplayCurrency(unit.cashCollected, currencyPrefix)}
                 </p>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">Open Receivables</p>
+                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.openReceivables')}</p>
                 <p className="font-mono-num mt-0.5 font-semibold text-zinc-950 dark:text-white">
-                  {formatCurrency(unit.openReceivable, t.currencyPrefix)}
+                  {formatDisplayCurrency(unit.openReceivable, currencyPrefix)}
                 </p>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">Gross Profit</p>
+                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.grossProfit')}</p>
                 <p className="font-mono-num mt-0.5 font-semibold text-zinc-950 dark:text-white">
-                  {formatCurrency(unit.grossProfit, t.currencyPrefix)}
+                  {formatDisplayCurrency(unit.grossProfit, currencyPrefix)}
                 </p>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">Shared Till Owes Division</p>
+                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.sharedTillOwes')}</p>
                 <p className="font-mono-num mt-0.5 font-semibold text-amber-600 dark:text-amber-400">
-                  {formatCurrency(unit.interUnitDue, t.currencyPrefix)}
+                  {formatDisplayCurrency(unit.interUnitDue, currencyPrefix)}
                 </p>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { Ban, FileText } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -33,25 +34,27 @@ export function PurchasePaymentsTable({
   onOpenPdf,
   onOpenVoid,
 }: PurchasePaymentsTableProps) {
+  const { t } = useTranslation(['purchases', 'common']);
+
   return (
     <TableContainer>
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-4 py-3 text-start">Voucher #</th>
-            <th className="px-4 py-3 text-start">Supplier</th>
-            <th className="px-4 py-3 text-start">Date</th>
-            <th className="px-4 py-3 text-end">Cash / Bank</th>
-            <th className="px-4 py-3 text-end">WHT</th>
-            <th className="px-4 py-3 text-end">Total Settled</th>
-            <th className="px-4 py-3 text-end">Actions</th>
+            <th className="px-4 py-3 text-start">{t('payments.columns.voucher')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.date')}</th>
+            <th className="px-4 py-3 text-end">{t('payments.columns.cashBank')}</th>
+            <th className="px-4 py-3 text-end">{t('payments.columns.wht')}</th>
+            <th className="px-4 py-3 text-end">{t('payments.columns.totalSettled')}</th>
+            <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
           {payments.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                No supplier payments recorded yet.
+                {t('payments.empty')}
               </td>
             </tr>
           ) : (
@@ -66,12 +69,12 @@ export function PurchasePaymentsTable({
                   </td>
                   <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{pay.supplierName}</td>
                   <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={pay.paymentDate} /></td>
-                  <td className="px-4 py-3 text-end font-mono-num">{formatCurrency(pay.cashAmount, currencyPrefix)}</td>
+                  <td className="px-4 py-3 text-end font-mono-num">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</td>
                   <td className="px-4 py-3 text-end font-mono-num text-zinc-500 dark:text-zinc-400">
                     {pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—'}
                   </td>
                   <td className="px-4 py-3 text-end font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">
-                    {formatCurrency(pay.totalSettled, currencyPrefix)}
+                    {formatDisplayCurrency(pay.totalSettled, currencyPrefix)}
                   </td>
                   <td className="px-4 py-3 text-end">
                     <div className="inline-flex items-center gap-1.5">
@@ -80,16 +83,20 @@ export function PurchasePaymentsTable({
                         variant="outline"
                         onClick={() =>
                           onOpenPdf({
-                            title: `Supplier Payment PDF — ${pay.voucherNo}`,
+                            title: t('payments.pdfTitle', { number: pay.voucherNo }),
                             url: `/api/purchases/payments/${encodeURIComponent(pay.id)}/pdf`,
                             filename: pay.voucherNo,
                             supportsThermal: true,
                             sharePhone: sup?.phone ?? undefined,
-                            summary: `Supplier Payment ${pay.voucherNo} · ${pay.supplierName} · Settled: ${formatCurrency(pay.totalSettled, currencyPrefix)}`,
+                            summary: t('payments.summary', {
+                              number: pay.voucherNo,
+                              supplier: pay.supplierName,
+                              settled: formatDisplayCurrency(pay.totalSettled, currencyPrefix),
+                            }),
                           })
                         }
                       >
-                        <FileText className="size-3.5" /> Payment PDF
+                        <FileText className="size-3.5" /> {t('actions.paymentPdf')}
                       </Button>
                       {!isVoided && (
                         <Button
@@ -97,14 +104,14 @@ export function PurchasePaymentsTable({
                           variant="dangerOutline"
                           onClick={() =>
                             onOpenVoid({
-                              title: `Void Payment ${pay.voucherNo}`,
+                              title: t('payments.voidTitle', { number: pay.voucherNo }),
                               endpoint: `/api/purchases/payments/${encodeURIComponent(pay.id)}/void`,
                               voucherNo: pay.voucherNo,
                               defaultDate: today,
                             })
                           }
                         >
-                          <Ban className="size-3" /> Void
+                          <Ban className="size-3" /> {t('common:actions.void')}
                         </Button>
                       )}
                     </div>

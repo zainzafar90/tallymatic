@@ -93,7 +93,7 @@ export function buildPdfHeaders(filenameBase: string, download: boolean): Record
 
 export function renderPdfBuffer(
   options: PDFKit.PDFDocumentOptions,
-  draw: (doc: PdfDoc) => void
+  draw: (doc: PdfDoc) => void | Promise<void>
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ compress: true, ...options });
@@ -114,12 +114,15 @@ export function renderPdfBuffer(
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    try {
-      draw(doc);
-      doc.end();
-    } catch (err) {
-      reject(err);
-    }
+    const drawThenEnd = async () => {
+      await draw(doc);
+
+      if (!doc.destroyed) {
+        doc.end();
+      }
+    };
+
+    drawThenEnd().catch(reject);
   });
 }
 

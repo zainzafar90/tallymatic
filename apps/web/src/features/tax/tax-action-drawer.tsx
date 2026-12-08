@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -6,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { TaxOverviewDto } from './tax.api';
 import { useTaxMutations } from './tax.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type TaxActionKind = 'rate' | 'wht_remit';
 
@@ -16,6 +18,7 @@ export interface TaxActionDrawerProps {
 }
 
 export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
+  const { t } = useTranslation(['tax', 'common']);
   const [taxType, setTaxType] = useState('GST');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -42,7 +45,7 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
           appliesToNonFiler: Number(additionalRatePct || 0) > 0,
           regionCode: regionCode || undefined,
         });
-        toast.success(`Saved tax rate ${code.toUpperCase()}`);
+        toast.success(t('drawer.rateSaved', { code: code.toUpperCase() }));
       } else if (kind === 'wht_remit') {
         const res = await remitWht.mutateAsync({
           paymentDate: data.today,
@@ -52,12 +55,12 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
           cprNumber,
         });
 
-        toast.success(`Posted FBR WHT remittance ${res.payment.voucherNo}`);
+        toast.success(t('drawer.remitted', { voucherNo: res.payment.voucherNo }));
       }
 
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
@@ -65,31 +68,31 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
     <SheetDialog
       isOpen={kind !== null}
       onClose={onClose}
-      title={kind === 'rate' ? 'Configure Regional Tax Rate' : 'Remit Withheld WHT to FBR'}
-      subtitle="FBR-compliant GST / ADT / FED / WHT schedules"
+      title={kind === 'rate' ? t('drawer.rateTitle') : t('drawer.remitTitle')}
+      subtitle={t('drawer.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         {kind === 'rate' && (
           <>
             <Select
-              label="Tax Type"
+              label={t('drawer.taxType')}
               value={taxType}
               onChange={setTaxType}
               options={[
-                { value: 'GST', label: 'General Sales Tax (GST)' },
-                { value: 'ADT', label: 'Additional / Further Tax (ADT)' },
-                { value: 'FED', label: 'Federal Excise Duty (FED)' },
-                { value: 'WHT', label: 'Withholding Tax (WHT)' },
+                { value: 'GST', label: t('drawer.gst') },
+                { value: 'ADT', label: t('drawer.adt') },
+                { value: 'FED', label: t('drawer.fed') },
+                { value: 'WHT', label: t('drawer.wht') },
               ]}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="GST18" required />
-              <Input label="Region" value={regionCode} onChange={(e) => setRegionCode(e.target.value)} placeholder="PUNJAB" />
+              <Input label={t('common:fields.code')} value={code} onChange={(e) => setCode(e.target.value)} placeholder="GST18" required />
+              <Input label={t('drawer.region')} value={regionCode} onChange={(e) => setRegionCode(e.target.value)} placeholder="PUNJAB" />
             </div>
-            <Input label="Description" value={name} onChange={(e) => setName(e.target.value)} placeholder="Standard Sales Tax 18%" required />
+            <Input label={t('common:fields.description')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('drawer.descPlaceholder')} required />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Base Rate %" isMono type="number" step="0.01" value={ratePct} onChange={(e) => setRatePct(e.target.value)} required />
-              <Input label="Non-Filer Further %" isMono type="number" step="0.01" value={additionalRatePct} onChange={(e) => setAdditionalRatePct(e.target.value)} />
+              <Input label={t('drawer.baseRate')} isMono type="number" step="0.01" value={ratePct} onChange={(e) => setRatePct(e.target.value)} required />
+              <Input label={t('drawer.nonFilerFurther')} isMono type="number" step="0.01" value={additionalRatePct} onChange={(e) => setAdditionalRatePct(e.target.value)} />
             </div>
           </>
         )}
@@ -97,25 +100,25 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
         {kind === 'wht_remit' && (
           <>
             <Select
-              label="Bank / Cash Account"
+              label={t('drawer.bankAccount')}
               value={bankCode}
               onChange={setBankCode}
               options={data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} ${b.name}` }))}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Amount (PKR)" isMono value={amount} onChange={(e) => setAmount(e.target.value)} required />
-              <Input label="Tax Period" value={taxPeriod} onChange={(e) => setTaxPeriod(e.target.value)} placeholder="2026-12" required />
+              <Input label={t('drawer.amountPkr')} isMono value={amount} onChange={(e) => setAmount(e.target.value)} required />
+              <Input label={t('drawer.taxPeriod')} value={taxPeriod} onChange={(e) => setTaxPeriod(e.target.value)} placeholder="2026-12" required />
             </div>
-            <Input label="FBR CPR Number" value={cprNumber} onChange={(e) => setCprNumber(e.target.value)} placeholder="IT-20261206-0001" required />
+            <Input label={t('drawer.cpr')} value={cprNumber} onChange={(e) => setCprNumber(e.target.value)} placeholder="IT-20261206-0001" required />
           </>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common:actions.cancel')}
           </Button>
           <Button type="submit" disabled={createRate.isPending || remitWht.isPending}>
-            {kind === 'rate' ? 'Save Tax Rate' : 'Post FBR Remittance'}
+            {kind === 'rate' ? t('drawer.saveRate') : t('drawer.postRemit')}
           </Button>
         </div>
       </form>

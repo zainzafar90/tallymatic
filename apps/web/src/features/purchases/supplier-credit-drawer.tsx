@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { invalidateLedgerQueries } from '../../app/query-keys';
@@ -11,6 +12,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { PurchasesOverviewDto } from './purchases.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface SupplierCreditDrawerProps {
   isOpen: boolean;
@@ -19,7 +21,8 @@ export interface SupplierCreditDrawerProps {
 }
 
 export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDrawerProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['purchases', 'common']);
   const qc = useQueryClient();
   const [supplierId, setSupplierId] = useState(data.suppliers[0]?.id ?? '');
   const [billId, setBillId] = useState('');
@@ -59,20 +62,20 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
 
       idemKeyRef.current = crypto.randomUUID();
       await invalidateLedgerQueries(qc);
-      toast.success(`Posted Purchase Return ${res.credit.voucherNo}`);
+      toast.success(t('credit.posted', { number: res.credit.voucherNo }));
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <SheetDialog isOpen={isOpen} onClose={onClose} size="md" title="Purchase Return / Supplier Credit" subtitle="Return stock to a supplier and reduce your payable balance automatically.">
+    <SheetDialog isOpen={isOpen} onClose={onClose} size="md" title={t('credit.title')} subtitle={t('credit.subtitle')}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <Combobox
-          label="Supplier"
+          label={t('common:fields.supplier')}
           value={supplierId}
           options={data.suppliers.map((s) => ({ value: s.id, label: s.businessName, description: s.accountNumber }))}
           onChange={(id) => {
@@ -82,31 +85,31 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
         />
         <Select
           searchable
-          label="Link to Supplier Bill (Optional)"
-          placeholder="Search supplier bill..."
+          label={t('credit.linkBill')}
+          placeholder={t('credit.searchBill')}
           value={billId}
           onChange={setBillId}
           options={[
-            { value: '', label: 'General Return (Not Linked to a Bill)' },
-            ...supplierBills.map((b) => ({ value: b.id, label: `${b.billNumber} · Balance ${formatCurrency(b.balanceDue, t.currencyPrefix)}` })),
+            { value: '', label: t('credit.generalReturn') },
+            ...supplierBills.map((b) => ({ value: b.id, label: t('credit.billOption', { number: b.billNumber, balance: formatDisplayCurrency(b.balanceDue, currencyPrefix) }) })),
           ]}
         />
         <Combobox
-          label="Product Returned"
+          label={t('credit.productReturned')}
           value={productId}
           options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
           onChange={setProductId}
         />
         <div className="grid grid-cols-3 gap-3">
-          <Input type="date" label="Return Date" value={creditDate} onChange={(e) => setCreditDate(e.target.value)} required />
-          <Input type="number" min="0.01" step="any" label="Qty Returned" value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
-          <Input type="number" min="0" max="100" step="any" label="Tax %" value={taxRatePct} onChange={(e) => setTaxRatePct(e.target.value)} isMono />
+          <Input type="date" label={t('credit.returnDate')} value={creditDate} onChange={(e) => setCreditDate(e.target.value)} required />
+          <Input type="number" min="0.01" step="any" label={t('credit.qtyReturned')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
+          <Input type="number" min="0" max="100" step="any" label={t('credit.taxPct')} value={taxRatePct} onChange={(e) => setTaxRatePct(e.target.value)} isMono />
         </div>
-        <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Damaged shipment returned to supplier" required />
+        <Input label={t('credit.reason')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('credit.reasonPlaceholder')} required />
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" size="sm" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" size="sm" variant="primary" disabled={submitting}>
-            {submitting ? 'Posting...' : 'Post Purchase Return'}
+            {submitting ? t('common:states.posting') : t('actions.postPurchaseReturn')}
           </Button>
         </div>
       </form>

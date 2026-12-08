@@ -1,0 +1,98 @@
+{
+  "page": {
+    "title": "Manufacturing, Import Costs aur Letters of Credit",
+    "subtitle": "Recipes se tayyar maal banayein, customs aur freight ka kharcha taqseem karein, aur import letters of credit sambhalein.",
+    "loading": "Manufacturing aur Imports workspace load ho raha hai...",
+    "loadFailed": "Manufacturing aur Imports ka data load nahi ho saka.",
+    "badge": "{{recipes}} · {{builds}}",
+    "actions": {
+      "newRecipe": "Nayi Recipe",
+      "runAssembly": "Assembly Chalayein",
+      "addImportCost": "Import Cost Shamil Karein",
+      "openLc": "Letter of Credit Kholein"
+    },
+    "kpi": {
+      "recipes": "Active Product Recipes",
+      "runs": "Mukammal Assembly Runs",
+      "landed": "Landed Cost Capitalize",
+      "exposure": "Open LC Exposure"
+    },
+    "assembly": {
+      "heading": "Assembly Production Jobs (ASM)",
+      "empty": "Abhi tak koi assembly run post nahi hua.",
+      "columns": {
+        "job": "Job",
+        "finishedSku": "Tayyar SKU",
+        "qty": "Miqdaar",
+        "unitCost": "Unit Cost"
+      }
+    },
+    "lc": {
+      "heading": "Import Letters of Credit (LC)",
+      "empty": "Abhi tak koi Letter of Credit nahi khula.",
+      "settle": "Settle Karein",
+      "columns": {
+        "lcNumber": "LC #",
+        "baseAmount": "Base Raqam"
+      }
+    },
+    "toast": {
+      "lcSettled": "LC {{lcNumber}} settle ho gaya"
+    },
+    "recipes_one": "{{count}} Recipe",
+    "recipes_other": "{{count}} Recipes",
+    "builds_one": "{{count}} Build",
+    "builds_other": "{{count}} Builds"
+  },
+  "bom": {
+    "titleBom": "Bill of Materials (BOM) Banayein",
+    "titleAssembly": "Assembly Production (ASM) Chalayein",
+    "subtitle": "Multi-level FIFO component istemal aur laagu labor aur overhead",
+    "code": "BOM Code",
+    "recipeName": "Recipe Ka Naam",
+    "finishedGood": "Tayyar Maal",
+    "finishedGoodPlaceholder": "Tayyar maal talaash karein...",
+    "component": "Component SKU",
+    "componentPlaceholder": "Component SKU talaash karein...",
+    "qtyPerBatch": "Miqdaar / Batch",
+    "labor": "Labor (PKR)",
+    "overhead": "Overhead (PKR)",
+    "recipe": "BOM Recipe",
+    "recipePlaceholder": "Recipe talaash karein...",
+    "qtyToProduce": "Banane Ki Miqdaar",
+    "saveBom": "BOM Save Karein",
+    "postAsm": "ASM Job Post Karein",
+    "toast": {
+      "created": "BOM {{code}} ban gaya",
+      "posted": "Assembly Job {{jobNumber}} post ho gayi"
+    }
+  },
+  "landed": {
+    "titleLanded": "Landed Costs (LND) Taqseem Karein",
+    "titleLc": "Import Letter of Credit (LC) Kholein",
+    "subtitleLanded": "Maujood stock par capitalize hota hai aur bike hue maal par COGS catch-up",
+    "subtitleLc": "Margin deposit, FX settlement aur bank charges ka hisaab rakhta hai",
+    "reference": "Bill of Lading / Ref",
+    "totalCharges": "Kul Freight/Customs (PKR)",
+    "targetLayer": "Target Cost Layer",
+    "targetLayerPlaceholder": "Product ya lot talaash karein...",
+    "layerOption": "{{product}} · {{lot}} (Baaqi {{remaining}}/{{received}})",
+    "basis": "Taqseem Ki Buniyad",
+    "byValue": "Layer Value Ke Hisaab Se",
+    "byQty": "Miqdaar Ke Hisaab Se",
+    "lcNumber": "LC Number",
+    "foreignSupplier": "Bairooni Supplier",
+    "supplierPlaceholder": "Supplier talaash karein...",
+    "currency": "Currency",
+    "lcAmount": "LC Raqam",
+    "spotRate": "Spot Rate",
+    "marginDeposit": "Margin Deposit (PKR)",
+    "maturityDate": "Maturity Ki Tareekh",
+    "postLanded": "LND Voucher Post Karein",
+    "openLc": "LC Kholein",
+    "toast": {
+      "landedPosted": "Landed Cost {{voucherNo}} post ho gaya",
+      "lcOpened": "LC {{lcNumber}} khul gaya"
+    }
+  }
+}

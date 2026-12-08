@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { useLocale } from '../../app/locale-context';
+import { useTranslation } from 'react-i18next';
 import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
@@ -9,19 +9,15 @@ import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Heading } from '../../components/ui/section-header';
-import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { CombinedSaleDrawer } from './combined-sale-drawer';
 import { InvoiceSliceCard } from './invoice-slice-card';
 import { useKhataMutations, useKhataOverview } from './khata.queries';
 import type { KhataOverviewResponse } from './khata.types';
 import { KhataSummaryStrip } from './khata-summary-strip';
-import { LiveKhataSharePanel } from './live-khata-share-panel';
+import { KhataDrawers } from './khata-drawers';
 import { PartyHeader, type KhataDrawerKind } from './party-header';
 import { PartyList } from './party-list';
 import { ReceiptsClaimsFeed } from './receipts-claims-feed';
-import { TranchePaymentDrawer } from './tranche-payment-drawer';
 import { buildWhatsAppReminderUrl } from './tranche-preview';
-import { WarrantyClaimDrawer } from './warranty-claim-drawer';
 
 export interface KhataPageProps {
   data: KhataOverviewResponse;
@@ -34,7 +30,7 @@ const PAGE_SIZE = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: KhataPageProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation('ledger');
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
   const [selectedId, setSelectedId] = useUrlParam('party', '');
   const [page, setPage] = useState(0);
@@ -88,7 +84,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   return (
     <div className="space-y-6">
       <div className={cn(isMobileDetailOpen && 'max-lg:hidden')}>
-        <Heading>{t.navKhata}</Heading>
+        <Heading>{t('title')}</Heading>
         <div className="mt-5">
           <KhataSummaryStrip summary={viewData.summary} />
         </div>
@@ -110,13 +106,13 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
           <section className={cn('space-y-4 pb-16 lg:col-span-8 lg:pb-0', !isMobileDetailOpen && 'max-lg:hidden')}>
             <PartyHeader
               customer={activeCustomer}
-              whatsAppUrl={buildWhatsAppReminderUrl(activeCustomer, viewData.org.name)}
+              whatsAppUrl={buildWhatsAppReminderUrl(activeCustomer, viewData.org.name, t)}
               onBackMobile={() => setIsMobileDetailOpen(false)}
               onOpenDrawer={(kind) => setDrawer(kind)}
             />
             <div className="space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                {t.combinedBillsTitle}
+                {t('combinedBillsTitle')}
               </h3>
               {activeCustomer.invoices.map((invoice) => (
                 <InvoiceSliceCard key={invoice.id} invoice={invoice} businessUnits={viewData.businessUnits} />
@@ -124,16 +120,16 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
             </div>
             <ReceiptsClaimsFeed receipts={activeCustomer.receipts} claims={activeCustomer.claims} />
 
-            {/* Mobile Easy Khata pinned 2-button thumb bar above bottom tabs */}
+            {/* Pinned mobile thumb bar above bottom tabs */}
             <div className="fixed inset-x-0 bottom-14 z-20 border-t border-zinc-950/10 bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95">
               <div className="grid grid-cols-2 gap-2.5">
                 <Button variant="primary" onClick={() => setDrawer('tranche')} className="w-full">
                   <ArrowDownLeft className="size-4" />
-                  <span className="truncate">{t.gotPayment}</span>
+                  <span className="truncate">{t('gotPayment')}</span>
                 </Button>
                 <Button variant="dark" onClick={() => setDrawer('sale')} className="w-full">
                   <Plus className="size-4" />
-                  <span className="truncate">{t.newBill}</span>
+                  <span className="truncate">{t('newBill')}</span>
                 </Button>
               </div>
             </div>
@@ -142,72 +138,15 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
       </div>
 
       {activeCustomer && (
-        <>
-          <SheetDialog
-            isOpen={drawer === 'tranche'}
-            title={t.gotPayment}
-            subtitle={`${activeCustomer.businessName} · Multi-Division Split`}
-            onClose={() => setDrawer('none')}
-          >
-            <TranchePaymentDrawer
-              key={`tranche-${activeCustomer.id}`}
-              customerId={activeCustomer.id}
-              openInvoices={openInvoices}
-              today={data.today}
-              isSubmitting={trancheMutation.isPending}
-              onCancel={() => setDrawer('none')}
-              onSubmit={(payload) => trancheMutation.mutate(payload)}
-            />
-          </SheetDialog>
-
-          <SheetDialog
-            isOpen={drawer === 'sale'}
-            title={t.newBill}
-            subtitle={`${activeCustomer.businessName} · Auto FIFO & Dual-Clock Lots`}
-            size="xl"
-            onClose={() => setDrawer('none')}
-          >
-            <CombinedSaleDrawer
-              key={`sale-${activeCustomer.id}`}
-              customerId={activeCustomer.id}
-              today={viewData.today}
-              businessUnits={viewData.businessUnits}
-              isSubmitting={saleMutation.isPending}
-              onCancel={() => setDrawer('none')}
-              onSubmit={(payload) => saleMutation.mutate(payload)}
-            />
-          </SheetDialog>
-
-          <SheetDialog
-            isOpen={drawer === 'claim'}
-            title={t.logClaim}
-            subtitle={`${activeCustomer.businessName} · Quarantine Stock & Division Clearing`}
-            onClose={() => setDrawer('none')}
-          >
-            <WarrantyClaimDrawer
-              key={`claim-${activeCustomer.id}`}
-              customerId={activeCustomer.id}
-              invoices={activeCustomer.invoices}
-              today={data.today}
-              isSubmitting={claimMutation.isPending}
-              onCancel={() => setDrawer('none')}
-              onSubmit={(payload) => claimMutation.mutate(payload)}
-            />
-          </SheetDialog>
-
-          <SheetDialog
-            isOpen={drawer === 'share'}
-            title={t.liveKhataLink}
-            subtitle={activeCustomer.businessName}
-            size="md"
-            onClose={() => setDrawer('none')}
-          >
-            <LiveKhataSharePanel
-              liveKhataToken={activeCustomer.liveKhataToken}
-              onClose={() => setDrawer('none')}
-            />
-          </SheetDialog>
-        </>
+        <KhataDrawers
+          drawer={drawer}
+          customer={activeCustomer}
+          today={viewData.today}
+          businessUnits={viewData.businessUnits}
+          openInvoices={openInvoices}
+          mutations={{ trancheMutation, saleMutation, claimMutation }}
+          onClose={() => setDrawer('none')}
+        />
       )}
     </div>
   );

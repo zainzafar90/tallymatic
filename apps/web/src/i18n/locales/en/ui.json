@@ -1,0 +1,78 @@
+{
+  "combobox": {
+    "placeholder": "Type to search...",
+    "toggleOptions": "Toggle options",
+    "noMatches": "No matches for “{{query}}”",
+    "showingLimit": "Showing {{shown}} of {{total}} — type to narrow"
+  },
+  "select": {
+    "placeholder": "Select..."
+  },
+  "datePicker": {
+    "placeholder": "Pick a date",
+    "clearDate": "Clear date",
+    "loadingCalendar": "Loading calendar..."
+  },
+  "calendar": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "monthLabel": "Calendar month",
+    "yearLabel": "Calendar year",
+    "today": "Today ({{day}}/{{month}})",
+    "dayToday": "Today, {{date}}",
+    "daySelected": "{{date}}, selected",
+    "dayTodaySelected": "Today, {{date}}, selected",
+    "weekNumber": "Week {{number}}",
+    "weekNumberHeader": "Week number",
+    "navigation": "Calendar navigation"
+  },
+  "pagination": {
+    "showing": "Showing <b>{{start}}–{{end}}</b> of <b>{{total}}</b>",
+    "page": "Page {{page}} / {{pages}}",
+    "previous": "Prev",
+    "next": "Next"
+  },
+  "money": {
+    "due": "Due",
+    "advance": "Advance"
+  },
+  "sheet": {
+    "closeDialog": "Close dialog"
+  },
+  "nav": {
+    "open": "Open navigation",
+    "close": "Close navigation"
+  },
+  "actionMenu": {
+    "more": "More"
+  },
+  "voidDocument": {
+    "subtitle": "Posts an immutable reversing General Ledger entry for {{voucherNo}} and restores sub-ledger balances.",
+    "dateLabel": "Void / Reversal Date",
+    "reasonLabel": "Audit Reason",
+    "reasonPlaceholder": "e.g. Wrong party or duplicate entry",
+    "reasonTooShort": "Please enter a brief audit reason (min 3 characters)",
+    "voiding": "Voiding...",
+    "confirm": "Confirm Void {{voucherNo}}",
+    "success": "Voided {{voucherNo}}",
+    "successWithReversal": "Voided {{voucherNo}} (Reversal {{reversalNo}})"
+  },
+  "pdf": {
+    "copySummary": "Copy Summary",
+    "whatsApp": "WhatsApp",
+    "openPrint": "Open / Print PDF",
+    "download": "Download PDF",
+    "generating": "Generating vector PDF on server...",
+    "noUrl": "No PDF URL specified",
+    "failed": "PDF generation failed ({{status}})",
+    "notPdf": "Server did not return a PDF document",
+    "networkError": "Network error while loading the PDF",
+    "downloaded": "Downloaded {{filename}}.pdf",
+    "summaryCopied": "Voucher summary copied",
+    "clipboardUnavailable": "Clipboard copy unavailable"
+  },
+  "voucher": {
+    "a4": "A4 Vector PDF",
+    "thermal": "80mm Thermal Roll"
+  }
+}

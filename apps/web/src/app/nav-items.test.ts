@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { i18n } from '../i18n';
 import { FALLBACK_SMART_SETTINGS, type SmartModulesDto } from '../features/settings/smart-settings.api';
 import { buildNavSearch, parseNavSearch } from './nav-params';
 import { ERP_NAV_MENUS, findMenuKeyForSection, getQuickCreateColumns } from './nav-items';
@@ -25,7 +26,9 @@ describe('Typed navigation params, Octal sidebar order, and Smart Settings wirin
   });
 
   it('matches Octal top-level menu order and wires every SmartModules toggle to a sidebar item', () => {
-    expect(ERP_NAV_MENUS.map((m) => m.label)).toEqual([
+    const tEn = i18n.getFixedT('en', 'nav');
+
+    expect(ERP_NAV_MENUS.map((m) => tEn(m.labelKey))).toEqual([
       'Dashboard',
       'Sales',
       'Purchases',
@@ -57,7 +60,7 @@ describe('Typed navigation params, Octal sidebar order, and Smart Settings wirin
     }
   });
 
-  it('places Party Khata under Sales and filters Quick Create by Smart Settings modules', () => {
+  it('places Customer Ledger under Sales and filters Quick Create by Smart Settings modules', () => {
     expect(findMenuKeyForSection('khata')).toBe('sales');
     expect(findMenuKeyForSection('purchase-orders')).toBe('purchases');
     expect(findMenuKeyForSection('inventory-adjustments')).toBe('inventory');
@@ -69,7 +72,11 @@ describe('Typed navigation params, Octal sidebar order, and Smart Settings wirin
     const allItems = cols.flatMap((c) => c.items);
 
     expect(allItems.some((i) => i.section === 'price-lists')).toBe(false);
-    expect(allItems.some((i) => i.section === 'warranty')).toBe(false);
+    const warrantyItem = (items: typeof allItems) => items.some((i) => i.labelKey === 'quickCreate.items.logWarrantyClaim');
+    const enabledItems = getQuickCreateColumns({ ...FALLBACK_SMART_SETTINGS.modules, warranty: true }).flatMap((c) => c.items);
+
+    expect(warrantyItem(allItems)).toBe(false);
+    expect(warrantyItem(enabledItems)).toBe(true);
 
     /* Every Quick Create item must open a dedicated creation page or pass an explicit action */
     const dedicatedCreatePages = new Set(['new-invoice', 'record-receipt', 'new-supplier-bill', 'platform']);
@@ -77,7 +84,7 @@ describe('Typed navigation params, Octal sidebar order, and Smart Settings wirin
     for (const item of allItems) {
       const isCreateFlow = dedicatedCreatePages.has(item.section) || Boolean(item.params?.action);
 
-      expect(isCreateFlow, `${item.label} must launch a creation flow`).toBe(true);
+      expect(isCreateFlow, `${item.labelKey} must launch a creation flow`).toBe(true);
     }
   });
 });

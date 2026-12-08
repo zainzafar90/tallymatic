@@ -10,8 +10,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
+import { SECTION_LABELS, type NavKey } from './section-labels';
 
 export type { NavActionValue, NavigateFn, NavParams, StockFilterValue } from './nav-params';
+export { SECTION_LABELS, type NavKey, type SectionLabel } from './section-labels';
 export { getQuickCreateColumns, type QuickCreateColumn, type QuickCreateItem } from './quick-create-items';
 
 export type AppSection =
@@ -62,14 +64,14 @@ export type AppSection =
 
 export interface ErpSubItem {
   id: AppSection;
-  label: string;
+  labelKey: NavKey;
   moduleKey?: keyof SmartModulesDto;
   showRiskBadge?: boolean;
 }
 
 export interface ErpMenuGroup {
   key: string;
-  label: string;
+  labelKey: NavKey;
   icon: LucideIcon;
   directSection?: AppSection;
   moduleKey?: keyof SmartModulesDto;
@@ -77,126 +79,79 @@ export interface ErpMenuGroup {
 }
 
 export const ERP_NAV_MENUS: ErpMenuGroup[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, directSection: 'dashboard' },
+  { key: 'dashboard', labelKey: 'menus.dashboard', icon: LayoutDashboard, directSection: 'dashboard' },
   {
     key: 'sales',
-    label: 'Sales',
+    labelKey: 'menus.sales',
     icon: ReceiptText,
     children: [
-      { id: 'sales-quotations', label: 'Quotations' },
-      { id: 'sales-orders', label: 'Orders' },
-      { id: 'sales-invoices', label: 'Invoices' },
-      { id: 'sales-receipts', label: 'Receipts' },
-      { id: 'sales-customers', label: 'Customers' },
-      { id: 'khata', label: 'Customer Ledger', moduleKey: 'divisions' },
-      { id: 'pos', label: 'POS Counter', moduleKey: 'pos' },
+      { id: 'sales-quotations', labelKey: 'items.sales-quotations' },
+      { id: 'sales-orders', labelKey: 'items.sales-orders' },
+      { id: 'sales-invoices', labelKey: 'items.sales-invoices' },
+      { id: 'sales-receipts', labelKey: 'items.sales-receipts' },
+      { id: 'sales-customers', labelKey: 'items.sales-customers' },
+      { id: 'khata', labelKey: 'items.khata', moduleKey: 'divisions' },
+      { id: 'pos', labelKey: 'items.pos', moduleKey: 'pos' },
     ],
   },
   {
     key: 'purchases',
-    label: 'Purchases',
+    labelKey: 'menus.purchases',
     icon: ShoppingBag,
     children: [
-      { id: 'purchase-orders', label: 'Purchase Orders' },
-      { id: 'purchases', label: 'Bills' },
-      { id: 'purchase-payments', label: 'Payments' },
-      { id: 'purchase-suppliers', label: 'Suppliers' },
+      { id: 'purchase-orders', labelKey: 'items.purchase-orders' },
+      { id: 'purchases', labelKey: 'items.purchases' },
+      { id: 'purchase-payments', labelKey: 'items.purchase-payments' },
+      { id: 'purchase-suppliers', labelKey: 'items.purchase-suppliers' },
     ],
   },
   {
     key: 'inventory',
-    label: 'Inventory',
+    labelKey: 'menus.inventory',
     icon: Package,
     children: [
-      { id: 'inventory-products', label: 'Products' },
-      { id: 'price-lists', label: 'Price Lists', moduleKey: 'priceLists' },
-      { id: 'inventory-adjustments', label: 'Stock Adjustment' },
-      { id: 'inventory-barcodes', label: 'Print Barcodes' },
-      { id: 'warehouses', label: 'Warehouses' },
-      { id: 'warranty', label: 'Warranty & Claims', moduleKey: 'warranty', showRiskBadge: true },
-      { id: 'manufacturing', label: 'Manufacturing', moduleKey: 'manufacturing' },
+      { id: 'inventory-products', labelKey: 'items.inventory-products' },
+      { id: 'price-lists', labelKey: 'items.price-lists', moduleKey: 'priceLists' },
+      { id: 'inventory-adjustments', labelKey: 'items.inventory-adjustments' },
+      { id: 'inventory-barcodes', labelKey: 'items.inventory-barcodes' },
+      { id: 'warehouses', labelKey: 'items.warehouses' },
+      { id: 'warranty', labelKey: 'items.warranty', moduleKey: 'warranty', showRiskBadge: true },
+      { id: 'manufacturing', labelKey: 'items.manufacturing', moduleKey: 'manufacturing' },
     ],
   },
   {
     key: 'accounts',
-    label: 'Accounts',
+    labelKey: 'menus.accounts',
     icon: Landmark,
     children: [
-      { id: 'banking', label: 'Account Balances' },
-      { id: 'banking-payments', label: 'Other Payments' },
-      { id: 'banking-receipts', label: 'Other Receipts' },
-      { id: 'banking-transfers', label: 'Transfers' },
-      { id: 'banking-contra', label: 'Contra Payments' },
-      { id: 'banking-reconcile', label: 'Reconcile' },
-      { id: 'banking-cheques', label: 'Cheques & PDCs', moduleKey: 'chequePrinting' },
-      { id: 'accounting', label: 'General Ledger' },
-      { id: 'tax', label: 'Tax & FBR Filing' },
-      { id: 'fixed-assets', label: 'Fixed Assets', moduleKey: 'fixedAssets' },
-      { id: 'fx', label: 'Foreign Currencies', moduleKey: 'fx' },
-      { id: 'projects-budgets', label: 'Projects & Budgets', moduleKey: 'projects' },
+      { id: 'banking', labelKey: 'items.banking' },
+      { id: 'banking-payments', labelKey: 'items.banking-payments' },
+      { id: 'banking-receipts', labelKey: 'items.banking-receipts' },
+      { id: 'banking-transfers', labelKey: 'items.banking-transfers' },
+      { id: 'banking-contra', labelKey: 'items.banking-contra' },
+      { id: 'banking-reconcile', labelKey: 'items.banking-reconcile' },
+      { id: 'banking-cheques', labelKey: 'items.banking-cheques', moduleKey: 'chequePrinting' },
+      { id: 'accounting', labelKey: 'items.accounting' },
+      { id: 'tax', labelKey: 'items.tax' },
+      { id: 'fixed-assets', labelKey: 'items.fixed-assets', moduleKey: 'fixedAssets' },
+      { id: 'fx', labelKey: 'items.fx', moduleKey: 'fx' },
+      { id: 'projects-budgets', labelKey: 'items.projects-budgets', moduleKey: 'projects' },
     ],
   },
   {
     key: 'workforce',
-    label: 'Workforce',
+    labelKey: 'menus.workforce',
     icon: Briefcase,
     moduleKey: 'workforce',
     children: [
-      { id: 'workforce-employees', label: 'Employees' },
-      { id: 'workforce-targets', label: 'Sales Targets' },
-      { id: 'workforce-recurring', label: 'Recurring Entries' },
+      { id: 'workforce-employees', labelKey: 'items.workforce-employees' },
+      { id: 'workforce-targets', labelKey: 'items.workforce-targets' },
+      { id: 'workforce-recurring', labelKey: 'items.workforce-recurring' },
     ],
   },
-  { key: 'tasks', label: 'Task Center', icon: CheckSquare, directSection: 'governance' },
-  { key: 'reports', label: 'Reports Center', icon: FileBarChart2, directSection: 'reports' },
+  { key: 'tasks', labelKey: 'menus.tasks', icon: CheckSquare, directSection: 'governance' },
+  { key: 'reports', labelKey: 'menus.reports', icon: FileBarChart2, directSection: 'reports' },
 ];
-
-export const SECTION_LABELS: Record<AppSection, { group: string; title: string; moduleKey?: keyof SmartModulesDto }> = {
-  dashboard: { group: 'Overview', title: 'Business Overview' },
-  khata: { group: 'Sales', title: 'Customer Ledger', moduleKey: 'divisions' },
-  'sales-quotations': { group: 'Sales', title: 'Quotations' },
-  'sales-orders': { group: 'Sales', title: 'Sales Orders' },
-  'sales-invoices': { group: 'Sales', title: 'Invoices' },
-  'sales-receipts': { group: 'Sales', title: 'Receipts' },
-  'sales-customers': { group: 'Sales', title: 'Customers' },
-  'new-invoice': { group: 'Sales', title: 'New Sales Invoice' },
-  'record-receipt': { group: 'Sales', title: 'Record Customer Receipt' },
-  'sales-pipeline': { group: 'Sales', title: 'Quotations & Orders' },
-  pos: { group: 'Sales', title: 'POS Counter', moduleKey: 'pos' },
-  'purchase-orders': { group: 'Purchases', title: 'Purchase Orders' },
-  purchases: { group: 'Purchases', title: 'Supplier Bills' },
-  'purchase-payments': { group: 'Purchases', title: 'Supplier Payments' },
-  'purchase-suppliers': { group: 'Purchases', title: 'Suppliers' },
-  'new-supplier-bill': { group: 'Purchases', title: 'New Supplier Bill' },
-  banking: { group: 'Accounts', title: 'Account Balances' },
-  'banking-payments': { group: 'Accounts', title: 'Other Payments' },
-  'banking-receipts': { group: 'Accounts', title: 'Other Receipts' },
-  'banking-transfers': { group: 'Accounts', title: 'Transfers' },
-  'banking-contra': { group: 'Accounts', title: 'Contra Payments' },
-  'banking-reconcile': { group: 'Accounts', title: 'Bank Reconciliation' },
-  'banking-cheques': { group: 'Accounts', title: 'Cheques & PDCs', moduleKey: 'chequePrinting' },
-  masters: { group: 'Directory', title: 'Customers, Suppliers & Products' },
-  'inventory-products': { group: 'Inventory', title: 'Products' },
-  'inventory-adjustments': { group: 'Inventory', title: 'Stock Adjustment' },
-  'inventory-barcodes': { group: 'Inventory', title: 'Print Barcodes' },
-  'price-lists': { group: 'Inventory', title: 'Price Lists', moduleKey: 'priceLists' },
-  warranty: { group: 'Inventory', title: 'Warranty & Claims', moduleKey: 'warranty' },
-  warehouses: { group: 'Inventory', title: 'Warehouses' },
-  manufacturing: { group: 'Inventory', title: 'Manufacturing', moduleKey: 'manufacturing' },
-  'fixed-assets': { group: 'Accounts', title: 'Fixed Assets', moduleKey: 'fixedAssets' },
-  'projects-budgets': { group: 'Accounts', title: 'Projects & Budgets', moduleKey: 'projects' },
-  'workforce-employees': { group: 'Workforce', title: 'Employees', moduleKey: 'workforce' },
-  'workforce-targets': { group: 'Workforce', title: 'Sales Targets', moduleKey: 'workforce' },
-  'workforce-recurring': { group: 'Workforce', title: 'Recurring Entries', moduleKey: 'workforce' },
-  accounting: { group: 'Accounts', title: 'General Ledger & Journals' },
-  'accounting-coa': { group: 'Settings', title: 'Chart of Accounts' },
-  tax: { group: 'Accounts', title: 'Tax & FBR Filing' },
-  fx: { group: 'Accounts', title: 'Foreign Currencies', moduleKey: 'fx' },
-  governance: { group: 'Task Center', title: 'Task Center' },
-  reports: { group: 'Reports Center', title: 'Reports Center' },
-  platform: { group: 'Settings', title: 'Import Data & Plan' },
-  settings: { group: 'Settings', title: 'Workspace Settings' },
-};
 
 const VALID_SECTIONS = new Set<string>(Object.keys(SECTION_LABELS));
 

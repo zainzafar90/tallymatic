@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
@@ -25,6 +27,7 @@ export interface SaleLineRowProps {
 }
 
 type SearchLot = SearchProductHit['lots'][number];
+type LedgerT = TFunction<'ledger'>;
 
 function daysUntil(targetIso: string | null, todayIso: string): number | null {
   if (!targetIso) {
@@ -34,21 +37,21 @@ function daysUntil(targetIso: string | null, todayIso: string): number | null {
   return Math.round((Date.parse(`${targetIso}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000);
 }
 
-function formatLotHint(lot: SearchLot, today: string): string {
+function formatLotHint(lot: SearchLot, today: string, t: LedgerT): string {
   const days = daysUntil(lot.supplierWarrantyUntil, today);
 
   if (days === null) {
-    return `${lot.qtyRemaining}u · No warranty`;
+    return t('line.hint.noWarranty', { qty: lot.qtyRemaining });
   }
 
   if (days < 0) {
-    return `${lot.qtyRemaining}u · EXPIRED`;
+    return t('line.hint.expired', { qty: lot.qtyRemaining });
   }
 
-  return `${lot.qtyRemaining}u · ${days}d left`;
+  return t('line.hint.daysLeft', { qty: lot.qtyRemaining, days });
 }
 
-function buildLotWarning(lot: SearchLot | undefined, today: string): string | null {
+function buildLotWarning(lot: SearchLot | undefined, today: string, t: LedgerT): string | null {
   if (!lot) {
     return null;
   }
@@ -56,35 +59,37 @@ function buildLotWarning(lot: SearchLot | undefined, today: string): string | nu
   const days = daysUntil(lot.supplierWarrantyUntil, today);
 
   if (days !== null && days < 0) {
-    return `Lot ${lot.lotCode} sat past its supplier shelf-warranty (${lot.supplierWarrantyUntil}). Line will stamp as NO-CLAIM clearance.`;
+    return t('line.warning.expired', { lot: lot.lotCode, date: lot.supplierWarrantyUntil });
   }
 
   if (days !== null && days <= 7) {
-    return `Lot ${lot.lotCode} has only ${days}d supplier shelf-warranty left (${lot.supplierWarrantyUntil}). Customer claim window will auto-cap.`;
+    return t('line.warning.expiring', { lot: lot.lotCode, days, date: lot.supplierWarrantyUntil });
   }
 
   return null;
 }
 
-const mapProductOption = (item: SearchProductHit): ComboboxOption => ({
+const mapProductOption = (item: SearchProductHit, t: LedgerT): ComboboxOption => ({
   value: item.id,
   label: item.name,
-  description: `${item.stockOnHand}u`,
+  description: t('line.stockUnits', { qty: item.stockOnHand }),
   keywords: `${item.code} ${item.name}`,
 });
 
 export function SaleLineRow({
   line, today, selectedProduct, businessUnits, onProductChange, onUpdateLine,
 }: SaleLineRowProps) {
+  const { t } = useTranslation('ledger');
+  const mapOption = useCallback((item: SearchProductHit) => mapProductOption(item, t), [t]);
   /* Local text drafts let operators backspace to empty before typing */
   const [qtyDraft, setQtyDraft] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState<string | null>(null);
 
   const lot = selectedProduct?.lots.find((item) => item.id === line.lotId);
   const unit = businessUnits.find((item) => item.id === selectedProduct?.defaultBusinessUnitId);
-  const warning = buildLotWarning(lot, today);
+  const warning = buildLotWarning(lot, today, t);
   const lotOptions = (selectedProduct?.lots ?? []).map((item) => ({
-    value: item.id, label: item.lotCode, description: formatLotHint(item, today),
+    value: item.id, label: item.lotCode, description: formatLotHint(item, today, t),
   }));
 
   return (
@@ -92,11 +97,11 @@ export function SaleLineRow({
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
         <div className="sm:col-span-4">
           <AsyncEntityCombobox<SearchProductHit>
-            label={`Product (${unit?.name ?? 'Division'})`}
+            label={t('line.product', { unit: unit?.name ?? t('line.defaultUnit') })}
             entityType="products"
             value={line.productId}
-            placeholder="Type to search product..."
-            mapOption={mapProductOption}
+            placeholder={t('line.productPlaceholder')}
+            mapOption={mapOption}
             onSelect={(val, hit) => {
               setRateDraft(null);
               onProductChange(line.key, val, hit);
@@ -106,8 +111,8 @@ export function SaleLineRow({
         <div className="sm:col-span-4">
           <Select
             searchable
-            label="Lot / Shelf-Warranty"
-            placeholder="Search batch or lot..."
+            label={t('line.lot')}
+            placeholder={t('line.lotPlaceholder')}
             value={line.lotId}
             options={lotOptions}
             onChange={(val) => onUpdateLine(line.key, { lotId: val })}
@@ -115,7 +120,7 @@ export function SaleLineRow({
         </div>
         <div className="grid grid-cols-2 gap-2 sm:col-span-4">
           <Input
-            label="Qty" type="number" min="1" isMono value={qtyDraft ?? String(line.qty)}
+            label={t('line.qty')} type="number" min="1" isMono value={qtyDraft ?? String(line.qty)}
             onChange={(e) => {
               const raw = e.target.value;
 
@@ -135,7 +140,7 @@ export function SaleLineRow({
             }}
           />
           <Input
-            label="Rate" type="number" min="0" isMono value={rateDraft ?? String(line.unitPriceMajor)}
+            label={t('line.rate')} type="number" min="0" isMono value={rateDraft ?? String(line.unitPriceMajor)}
             onChange={(e) => {
               const raw = e.target.value;
 

@@ -179,7 +179,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('No-Key-Update Party Locks & Banking/
     expect((await app.request(`/api/banking/accounts/${bankId}/reconciliation`)).status).toBe(403);
 
     const actMask = (await (await app.request('/api/banking/activity')).json()) as { rows: Array<{ voucherType: string }> };
-    const ldgMask = (await (await app.request(`/api/banking/accounts/${bankId}/ledger`)).json()) as { closingBalance: number; rows: Array<{ typeLabel: string }> };
+    const ldgMask = (await (await app.request(`/api/banking/accounts/${bankId}/ledger`)).json()) as { closingBalance: number; rows: Array<{ typeLabel: string; voucherType: string }> };
     const ovMask = (await (await app.request('/api/banking/overview')).json()) as {
       summary: { totalCashAndBank: number; openPayablePdcs: number };
       bankAccounts: Array<{ id: string; balance: number }>;
@@ -195,6 +195,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('No-Key-Update Party Locks & Banking/
 
     expect(actMask.rows.some((r) => r.voucherType === 'VP' || r.voucherType === 'VPW')).toBe(false);
     expect(ldgMask.rows.some((r) => r.typeLabel === 'Supplier Payment')).toBe(false);
+    expect(ldgMask.rows.every((r) => r.voucherType.length > 0)).toBe(true);
     expect(ldgMask.closingBalance).toBe(115000);
     expect(ovMask.bankAccounts.find((a) => a.id === bankId)?.balance).toBe(115000);
     expect(ovMask.pdcs.every((p) => p.direction === 'PDCR')).toBe(true);

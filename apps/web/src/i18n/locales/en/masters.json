@@ -1,0 +1,125 @@
+{
+  "directory": "Directory",
+  "tabs": {
+    "customers": "Customers",
+    "suppliers": "Suppliers",
+    "products": "Products",
+    "units": "Divisions"
+  },
+  "page": {
+    "loading": "Loading directory...",
+    "loadFailed": "Failed to load master directory",
+    "recordCount_one": "{{count}} record",
+    "recordCount_other": "{{count}} records",
+    "categoriesButton": "Categories ({{count}})",
+    "searchPlaceholder": "Filter by name or code...",
+    "marked": "Marked {{status}}",
+    "saved": "{{title}} saved"
+  },
+  "addButton": {
+    "customers": "Add Customer",
+    "suppliers": "Add Supplier",
+    "products": "Add Product",
+    "units": "Add Division"
+  },
+  "stock": {
+    "all": "All Stock",
+    "in_stock": "In Stock",
+    "low_stock": "Low Stock",
+    "out_of_stock": "Out of Stock",
+    "oversold": "Oversold"
+  },
+  "table": {
+    "category": "Category",
+    "salePrice": "Sale Price",
+    "qtyOnHand": "Qty on Hand",
+    "details": "Details",
+    "action": "Action",
+    "empty": "No matching records found.",
+    "archive": "Archive",
+    "activate": "Activate"
+  },
+  "details": {
+    "customer": "Limit {{limit}} · {{days}}d",
+    "supplier": "Shelf warranty {{warranty}}d · {{days}}d",
+    "product": "{{unit}} · Stock: {{stock}} · Sale {{price}}",
+    "productWithCategory": "{{category}} · {{unit}} · Stock: {{stock}} · Sale {{price}}",
+    "unit": "Rank #{{rank}} · {{account}}",
+    "general": "General",
+    "cashbox": "Cashbox",
+    "sharedTill": "Shared Till"
+  },
+  "categories": {
+    "title": "Product Categories ({{count}})",
+    "placeholder": "New category (e.g. Batteries)",
+    "toggleTitle": "Click to archive or reactivate category",
+    "archivedName": "{{name}} (archived)",
+    "added": "Category \"{{name}}\" added",
+    "marked": "Category \"{{name}}\" marked {{status}}"
+  },
+  "titles": {
+    "create": {
+      "customers": "Add Customer",
+      "suppliers": "Add Supplier",
+      "products": "Add Product",
+      "units": "Add Business Unit"
+    },
+    "edit": {
+      "customers": "Edit Customer",
+      "suppliers": "Edit Supplier",
+      "products": "Edit Product",
+      "units": "Edit Business Unit"
+    }
+  },
+  "form": {
+    "name": {
+      "customers": "Business / Customer Name",
+      "suppliers": "Business / Supplier Name",
+      "products": "Product Name",
+      "units": "Division Name"
+    },
+    "shortCode": "Short Code (e.g. SOL, BAT)",
+    "itemCode": "Item Code (Optional)",
+    "itemType": "Item Type",
+    "types": {
+      "stock": "Stock Item",
+      "service": "Service (No Stock)",
+      "assembly": "Assembled Product"
+    },
+    "phone": "Phone / WhatsApp",
+    "email": "Email Address",
+    "address": "Shop / Billing Address",
+    "ntn": "NTN",
+    "strn": "STRN / Tax #",
+    "terms": "Credit Terms (days)",
+    "creditLimit": "Credit Limit (PKR)",
+    "defaultDiscount": "Default Discount %",
+    "defaultSupplierWarranty": "Default Supplier Warranty (days)",
+    "salePrice": "Sale Price (PKR)",
+    "purchaseCost": "Purchase Cost (PKR)",
+    "barcode": "Barcode (Optional)",
+    "hsCode": "HS / Tariff Code (Optional)",
+    "category": "Category",
+    "categoryPlaceholder": "Search category...",
+    "uncategorized": "Uncategorized",
+    "lowStock": "Low Stock Alert Qty",
+    "division": "Business Division",
+    "preferredSupplier": "Preferred Supplier",
+    "supplierPlaceholder": "None (type to search)...",
+    "clearSupplier": "Clear supplier",
+    "warrantyRule": "Warranty Rule",
+    "capPolicy": {
+      "capped_by_supplier": "Capped by Supplier Warranty",
+      "sale_relative": "Fixed Days From Sale Date",
+      "lot_fixed": "Batch Fixed Expiry",
+      "none": "No Warranty Tracking"
+    },
+    "supplierWarranty": "Supplier Warranty (days)",
+    "customerWarranty": "Customer Warranty (days)",
+    "trackExpiry": "Track Shelf Expiry Dates (sell oldest expiring batches first)",
+    "priority": "Payment Priority Order",
+    "colorHex": "Tag Color Hex",
+    "defaultCash": "Default Cash Account",
+    "sharedCashbox": "Shared Shop Cashbox"
+  }
+}

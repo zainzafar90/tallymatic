@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
@@ -10,29 +11,30 @@ export interface IntegrationDrawerProps {
 }
 
 export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessage }: IntegrationDrawerProps) {
+  const { t } = useTranslation('platform');
   const [mode, setMode] = useState<'integration' | 'message'>('integration');
   const [provider, setProvider] = useState('shopify');
   const [displayName, setDisplayName] = useState('Shopify Storefront');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [channel, setChannel] = useState<'whatsapp' | 'email' | 'sms'>('whatsapp');
   const [recipient, setRecipient] = useState('+923001234567');
-  const [body, setBody] = useState('Assalam-o-Alaikum, your live Tallymatic customer statement is ready.');
+  const [body, setBody] = useState(() => t('integration.defaultMessage'));
 
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
         <Button size="xs" variant={mode === 'integration' ? 'dark' : 'outline'} onClick={() => setMode('integration')}>
-          Configure Connector
+          {t('integration.configure')}
         </Button>
         <Button size="xs" variant={mode === 'message' ? 'dark' : 'outline'} onClick={() => setMode('message')}>
-          Send Notification
+          {t('integration.send')}
         </Button>
       </div>
 
       {mode === 'integration' ? (
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider</label>
+            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.provider')}</label>
             <Select
               value={provider}
               onChange={(val) => {
@@ -40,21 +42,21 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
                 setDisplayName(`${val.replace('_', ' ').toUpperCase()} Connector`);
               }}
               options={[
-                { value: 'shopify', label: 'Shopify Store Sync (HMAC Webhook → SO)' },
-                { value: 'whatsapp', label: 'WhatsApp Business Cloud API' },
-                { value: 'email_smtp', label: 'Email SMTP / Resend' },
-                { value: 'sms', label: 'SMS Gateway (Pakistan Local)' },
-                { value: 'online_payments', label: 'Online Payments (JazzCash / EasyPaisa / Stripe)' },
+                { value: 'shopify', label: t('integration.providers.shopify') },
+                { value: 'whatsapp', label: t('integration.providers.whatsapp') },
+                { value: 'email_smtp', label: t('integration.providers.emailSmtp') },
+                { value: 'sms', label: t('integration.providers.sms') },
+                { value: 'online_payments', label: t('integration.providers.onlinePayments') },
               ]}
             />
           </div>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Display Name</label>
+            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.displayName')}</label>
             <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" />
           </div>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Webhook / API Secret (AES-256 Encrypted)</label>
-            <Input type="password" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} placeholder="Optional 8+ char secret" className="mt-1" />
+            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.secret')}</label>
+            <Input type="password" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} placeholder={t('integration.secretPlaceholder')} className="mt-1" />
           </div>
           <Button
             variant="primary"
@@ -70,29 +72,29 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
               })
             }
           >
-            Save &amp; Enable Connector
+            {t('integration.saveEnable')}
           </Button>
         </div>
       ) : (
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Channel</label>
+            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.channel')}</label>
             <Select
               value={channel}
               onChange={(v) => setChannel(v as 'whatsapp' | 'email' | 'sms')}
               options={[
-                { value: 'whatsapp', label: 'WhatsApp' },
-                { value: 'email', label: 'Email' },
-                { value: 'sms', label: 'SMS' },
+                { value: 'whatsapp', label: t('integration.channels.whatsapp') },
+                { value: 'email', label: t('integration.channels.email') },
+                { value: 'sms', label: t('integration.channels.sms') },
               ]}
             />
           </div>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Recipient</label>
-            <Input value={recipient} onChange={(e) => setRecipient(e.target.value)} className="mt-1" />
+            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.recipient')}</label>
+            <Input dir="ltr" value={recipient} onChange={(e) => setRecipient(e.target.value)} className="mt-1" />
           </div>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Message</label>
+            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.message')}</label>
             <textarea
               rows={3}
               value={body}
@@ -106,7 +108,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
             className="w-full"
             onClick={() => onSendMessage({ channel, recipient, body })}
           >
-            Dispatch Message
+            {t('integration.dispatch')}
           </Button>
         </div>
       )}

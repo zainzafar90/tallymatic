@@ -1,0 +1,373 @@
+{
+  "newInvoice": {
+    "title": "New Sales Invoice",
+    "titleDuplicate": "Duplicate Sales Invoice",
+    "subtitle": "Fast entry with automatic Wholesale Price List rates and optional immediate receipt.",
+    "backToInvoices": "Invoices",
+    "approvePost": "Approve & Post",
+    "loadFailed": "Failed to load invoice workspace",
+    "loading": "Loading invoice workspace...",
+    "selectCustomerAndLine": "Select a customer and at least one product line",
+    "copyOf": "Copy of {{number}}",
+    "fbr": {
+      "off": "FBR: Off",
+      "sandbox": "FBR: Test Mode",
+      "live": "FBR: Live"
+    },
+    "toast": {
+      "postedWithReceipt": "Posted {{invoiceNumber}} + Immediate Receipt",
+      "posted": "Posted Sales Invoice {{invoiceNumber}}"
+    }
+  },
+  "header": {
+    "customerPlaceholder": "Type to search customer...",
+    "termDays": "Term {{days}}d",
+    "balance": "Balance:",
+    "limit": "Limit:",
+    "invoiceDate": "Invoice Date",
+    "dueDateOptional": "Due Date (Optional)",
+    "refOrder": "Ref / Order #",
+    "salesperson": "Salesperson",
+    "invoiceNotes": "Invoice Notes",
+    "notesPlaceholder": "Shown on printed invoice...",
+    "creditBanner": "Projected exposure ({{exposure}}) exceeds credit limit ({{limit}}). Collect cash below or authorize a manager override.",
+    "managerOverride": "Manager Override"
+  },
+  "lines": {
+    "title": "Products & Services",
+    "showAdvanced": "Batch & Division",
+    "hideAdvanced": "Hide Batch / Division",
+    "addLine": "Add Line",
+    "columns": {
+      "batchLot": "Batch / Lot",
+      "division": "Division",
+      "qty": "Qty",
+      "discPct": "Disc %",
+      "taxPct": "Tax %",
+      "net": "Net"
+    },
+    "productAria": "Product line {{n}}",
+    "lotAria": "Batch or lot line {{n}}",
+    "divisionAria": "Division line {{n}}",
+    "productPlaceholder": "Type SKU or product...",
+    "stockQty": "Q: {{qty}}",
+    "priceListApplied": "Wholesale Price List rate applied ({{price}})",
+    "oversold": "Only {{stock}} in stock (oversale warning)",
+    "autoFifo": "Auto FIFO",
+    "defaultDivision": "Default",
+    "auto": "Auto",
+    "removeLine": "Remove line",
+    "rateHint": "Leave Rate blank to apply Wholesale Price List automatically.",
+    "total": "Total: {{amount}}"
+  },
+  "inlineReceipt": {
+    "title": "Add Immediate Receipt (Optional Cash / Bank Payment)",
+    "paying": "Paying",
+    "receiving": "Receiving",
+    "payFromAccount": "Pay From Account",
+    "depositAccount": "Deposit Account",
+    "mode": "Mode",
+    "modes": {
+      "cash": "Cash",
+      "bankTransfer": "Bank Transfer / IBFT",
+      "cheque": "Cheque"
+    },
+    "amountPaidNow": "Amount Paid Now",
+    "amountReceivedNow": "Amount Received Now",
+    "payFull": "Pay Full"
+  },
+  "print": {
+    "title": "PDF Voucher Preview",
+    "subtitle": "Server-generated vector PDF with your live Company Profile letterhead and FBR fiscal metadata.",
+    "invoice": "Invoice",
+    "creditNote": "Credit Note",
+    "templates": {
+      "a4En": "A4 English",
+      "mini": "80mm Thermal",
+      "urdu": "Bilingual / Urdu",
+      "deliveryNote": "Delivery Note",
+      "journalFifo": "Journal & FIFO"
+    },
+    "summary": {
+      "header": "{{org}} — {{docLabel}} {{number}}",
+      "dateParty": "Date: {{date}} | Party: {{party}}",
+      "totals": "Total: {{total}} | Balance Due: {{balance}}",
+      "liveStatement": "Live Statement: {{url}}"
+    }
+  },
+  "invoices": {
+    "loadFailed": "Failed to load sales invoices",
+    "loading": "Loading sales invoices...",
+    "title": "Sales Invoices & Credit Notes",
+    "subtitle_one": "{{total}} document · Page Unpaid: {{unpaid}}",
+    "subtitle_other": "{{total}} documents · Page Unpaid: {{unpaid}}",
+    "batchInvoices": "Batch Invoices",
+    "recordReceipt": "Record Receipt",
+    "createNew": "Create New",
+    "menu": {
+      "newInvoice": "New Sales Invoice",
+      "batchInvoices": "Batch Sales Invoices",
+      "quoteOrder": "Quotation / Sales Order"
+    },
+    "searchPlaceholder": "Search invoice # or customer...",
+    "filters": {
+      "all": "All",
+      "invoices": "Invoices",
+      "creditNotes": "Credit Notes",
+      "anyStatus": "Any Status",
+      "unpaid": "Unpaid",
+      "settled": "Settled"
+    },
+    "columns": {
+      "dateNumber": "Date / Number",
+      "divisions": "Divisions",
+      "balanceDue": "Balance Due"
+    },
+    "due": "due"
+  },
+  "rowActions": {
+    "printMini": "Print Mini Slip (80mm)",
+    "printUrdu": "Print Urdu Invoice",
+    "printA4": "Print A4 English",
+    "costBreakdown": "Accounting & Stock Cost Breakdown",
+    "duplicate": "Duplicate Invoice",
+    "issueCredit": "Issue Credit Note",
+    "applyCredit": "Apply Credit to Invoice",
+    "voidTitle": "Void Invoice {{number}}",
+    "voidInvoice": "Void Invoice"
+  },
+  "record": {
+    "loadFailed": "Failed to load customer receipt accounts",
+    "loading": "Loading customer receivables...",
+    "title": "Record Customer Receipt",
+    "subtitle": "Collect cash, bank transfer, or withholding tax and apply across one or multiple open invoices.",
+    "autoAllocate": "Auto Allocate",
+    "postReceipt": "Post Receipt",
+    "toast": {
+      "noOpenInvoices": "No open invoices to allocate",
+      "allocated": "Allocated {{amount}}",
+      "invalidAmount": "Enter a valid positive amount received",
+      "posted": "Posted Customer Receipt {{voucherNo}}"
+    },
+    "form": {
+      "receiptDate": "Receipt Date",
+      "depositTo": "Deposit To Account",
+      "amountReceived": "Amount Received (Cash / Bank)",
+      "taxWithheld": "Tax Withheld by Customer",
+      "paymentMethod": "Payment Method",
+      "splitMethod": "Division Split Method",
+      "proRata": "Split Proportionally (By Balance Owed)",
+      "priorityOrder": "By Division Priority Order",
+      "referenceSlip": "Reference / Slip #",
+      "referencePlaceholder": "Optional cheque or bank deposit slip number..."
+    }
+  },
+  "paymentModes": {
+    "cash": "Cash",
+    "bank_transfer": "Bank Transfer",
+    "cheque": "Cheque",
+    "pdc": "PDC",
+    "card": "Card",
+    "online_wallet": "Online Wallet",
+    "contra": "Contra"
+  },
+  "receipts": {
+    "loadFailed": "Failed to load customer receipts",
+    "loading": "Loading customer receipts...",
+    "title": "Customer Receipts",
+    "subtitle_one": "{{total}} receipt · Total Collected: {{collected}}",
+    "subtitle_other": "{{total}} receipts · Total Collected: {{collected}}",
+    "searchPlaceholder": "Search receipt #, customer, or reference...",
+    "columns": {
+      "dateReceipt": "Date / Receipt #",
+      "accountMethod": "Account & Method",
+      "invoicesSettled": "Invoices Settled",
+      "received": "Received",
+      "taxWithheld": "Tax Withheld",
+      "totalSettled": "Total Settled"
+    },
+    "empty": "No customer receipts found.",
+    "advanceCredit": "Advance Credit",
+    "advance": "Advance:",
+    "pdf": "PDF",
+    "apply": "Apply",
+    "refund": "Refund",
+    "voidTitle": "Void Receipt {{voucherNo}}",
+    "pdfTitle": "Receipt PDF",
+    "pdfTitleWithNo": "Receipt PDF — {{voucherNo}}",
+    "shareSummary": "Receipt {{voucherNo}} · {{customer}} · Settled: {{settled}}"
+  },
+  "allocations": {
+    "title": "Outstanding Invoices ({{n}})",
+    "empty": "No open invoices — posting this receipt will save the payment as customer advance credit.",
+    "columns": {
+      "invoiceNo": "Invoice #",
+      "applyAmount": "Apply Amount",
+      "quick": "Quick"
+    },
+    "received": "Received",
+    "applied": "Applied:",
+    "advanceCredit": "Advance Credit:"
+  },
+  "allocate": {
+    "title": "Apply Receipt Advance",
+    "titleWithNo": "Apply Advance — {{voucherNo}}",
+    "subtitle": "{{customer}} · Unallocated advance: {{amount}}",
+    "allocationDate": "Allocation Date",
+    "hint": "Applies the remaining advance to this customer's oldest open invoices automatically.",
+    "applying": "Applying...",
+    "applyToOpen": "Apply to Open Invoices",
+    "creditTitle": "Apply Credit Note",
+    "creditTitleWithNo": "Apply Credit Note — {{creditNumber}}",
+    "creditSubtitle": "{{customer}} · Available credit: {{amount}}",
+    "noOpenInvoices": "This customer has no open unpaid invoices to apply credit against.",
+    "targetInvoice": "Target Open Invoice",
+    "searchInvoice": "Search invoice...",
+    "invoiceOption": "{{number}} — Balance {{balance}}",
+    "offsetDate": "Offset Date",
+    "amountBlankMax": "Amount (Blank = Max)",
+    "autoMax": "Auto max",
+    "applyCredit": "Apply Credit",
+    "toast": {
+      "applied": "Applied {{amount}} to open invoices",
+      "creditApplied": "Applied {{amount}} credit to invoice"
+    }
+  },
+  "refund": {
+    "title": "Refund Receipt (RSR) — {{voucherNo}}",
+    "subtitle": "Returns excess credit on {{customer}}'s ledger (230201) via cash or bank payout.",
+    "loadAccountsFailed": "Could not load active bank/cash accounts.",
+    "refundDate": "Refund Date",
+    "refundAmount": "Refund Amount (PKR)",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. Returned excess customer advance",
+    "refunding": "Refunding...",
+    "postRefund": "Post RSR Refund",
+    "toast": {
+      "selectAccount": "Select a bank or cash payout account first.",
+      "positiveAmount": "Enter a positive refund amount.",
+      "reasonRequired": "Please enter a refund reason (at least 3 characters).",
+      "posted": "Posted Customer Receipt Refund {{voucherNo}}"
+    }
+  },
+  "pipeline": {
+    "loadingQuotations": "Loading quotations...",
+    "loadingOrders": "Loading orders...",
+    "loadFailed": "Failed to load sales quotes and orders",
+    "quotations": "Quotations",
+    "salesOrders": "Sales Orders",
+    "quotationCount_one": "{{count}} quotation",
+    "quotationCount_other": "{{count}} quotations",
+    "orderCount": "{{orders}} · {{dispatches}}",
+    "newQuotation": "New Quotation",
+    "newOrder": "New Order",
+    "quotationsTab": "Quotations ({{n}})",
+    "ordersTab": "Sales Orders ({{n}})",
+    "noQuotations": "No quotations yet.",
+    "noOrders": "No sales orders yet.",
+    "lineCount_one": "{{count}} line",
+    "lineCount_other": "{{count}} lines",
+    "convertToOrder": "Convert to Order",
+    "orderProgress": "Ordered {{ordered}} · Dispatched {{dispatched}} · Invoiced {{invoiced}}",
+    "dispatch": "Dispatch",
+    "dispatchNotes": "Goods Dispatch Notes",
+    "createTitle": "Create Quotation or Sales Order",
+    "toast": {
+      "docSaved": "Sales document saved",
+      "quoteConverted": "Quotation converted to Sales Order",
+      "dispatchIssued": "GDN Dispatch Note issued",
+      "orderInvoiced": "Sales Order invoiced and posted to GL",
+      "creditPosted": "Sales Credit Note posted"
+    },
+    "orders_one": "{{count}} order",
+    "orders_other": "{{count}} orders",
+    "dispatches_one": "{{count}} dispatch note",
+    "dispatches_other": "{{count}} dispatch notes"
+  },
+  "quote": {
+    "saveOrder": "Save Sales Order",
+    "saveQuotation": "Save Quotation",
+    "documentType": "Document Type",
+    "types": {
+      "SQ": "Sales Quotation",
+      "SO": "Sales Order"
+    },
+    "documentDate": "Document Date",
+    "validDeliveryDate": "Valid / Delivery Date",
+    "searchCustomer": "Search customer...",
+    "customerWithDiscount": "{{name}} ({{pct}}% discount)",
+    "customerDiscountNote": "Customer discount ({{pct}}%) applies automatically before tax.",
+    "lineItems": "Line Items ({{n}})",
+    "searchProduct": "Search SKU or product...",
+    "estimatedTotal": "Estimated Total",
+    "notesTerms": "Notes / Terms",
+    "notesPlaceholder": "Optional delivery terms or reference"
+  },
+  "statement": {
+    "title": "Customer Statement",
+    "shareSummary": "Customer Statement — {{name}} ({{account}})\nClosing Balance: {{balance}}",
+    "ledgerTable": "Ledger Table",
+    "vectorPdf": "Vector PDF",
+    "loadFailed": "Failed to load statement: {{message}}",
+    "loading": "Loading customer activity...",
+    "account": "A/C #{{account}}",
+    "closingBalance": "Closing Balance",
+    "details": "Details",
+    "voucherNo": "Voucher #",
+    "broughtForward": "Brought Forward",
+    "periodTotals": "Period Totals"
+  },
+  "credit": {
+    "title": "Issue Sales Credit Note (SC)",
+    "titleWithNo": "Sales Credit Note (SC) — {{number}}",
+    "subtitle": "Return goods to sellable stock or quarantine and credit the customer's 230201 ledger.",
+    "loadFailed": "Could not load invoice lines",
+    "loading": "Loading invoice lines...",
+    "creditDate": "Credit Date",
+    "restockDestination": "Restock Destination",
+    "restock": {
+      "good_stock": "Good Sellable Stock (Main Warehouse)",
+      "quarantine_claim": "Damaged / Warranty Quarantine"
+    },
+    "allCredited": "All lines on this invoice have already been credited.",
+    "lineSummary": "Billed {{billed}} · Credited {{credited}} · Rate {{rate}}",
+    "returnMax": "Return (max {{max}})",
+    "reasonNotes": "Reason / Notes",
+    "reasonPlaceholder": "e.g. Customer returned unopened display",
+    "postingSc": "Posting SC...",
+    "postCreditNote": "Post Credit Note (SC)",
+    "toast": {
+      "enterQty": "Enter a return quantity for at least one line",
+      "posted": "Posted Sales Credit Note {{creditNumber}}"
+    }
+  },
+  "batch": {
+    "subtitle": "Post multiple customer invoices in one click — all succeed or roll back together.",
+    "addRow": "Add Invoice Row",
+    "removeRow": "Remove row",
+    "postInvoices_one": "Post {{count}} Invoice",
+    "postInvoices_other": "Post {{count}} Invoices",
+    "toast": {
+      "addRow": "Add at least one valid invoice row",
+      "posted_one": "Posted {{count}} batch sales invoice",
+      "posted_other": "Posted {{count}} batch sales invoices"
+    }
+  },
+  "customers": {
+    "loadFailed": "Failed to load customers",
+    "loading": "Loading customers...",
+    "title": "Customers",
+    "subtitle_one": "{{total}} customer · Net Balance: {{balance}}",
+    "subtitle_other": "{{total}} customers · Net Balance: {{balance}}",
+    "newCustomer": "New Customer",
+    "searchPlaceholder": "Search customer name, A/C #, or phone...",
+    "columns": {
+      "accountNo": "A/C #",
+      "creditLimit": "Credit Limit"
+    },
+    "term_one": "Term: {{count}} day",
+    "term_other": "Term: {{count}} days",
+    "statement": "Statement",
+    "receipt": "Receipt"
+  }
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './button';
 import { PdfDocumentViewer } from './pdf-document-viewer';
 import { SheetDialog } from './sheet-dialog';
@@ -27,6 +28,7 @@ function VoucherPdfBody({
   sharePhone?: string;
   shareSummary?: string;
 }) {
+  const { t } = useTranslation('ui');
   const [template, setTemplate] = useState<'a4' | 'mini80mm'>('a4');
   const separator = basePdfUrl.includes('?') ? '&' : '?';
   const pdfUrl = supportsThermal ? `${basePdfUrl}${separator}template=${template}` : basePdfUrl;
@@ -36,10 +38,10 @@ function VoucherPdfBody({
       {supportsThermal && (
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="xs" variant={template === 'a4' ? 'dark' : 'outline'} onClick={() => setTemplate('a4')}>
-            A4 Vector PDF
+            {t('voucher.a4')}
           </Button>
           <Button size="xs" variant={template === 'mini80mm' ? 'dark' : 'outline'} onClick={() => setTemplate('mini80mm')}>
-            80mm Thermal Roll
+            {t('voucher.thermal')}
           </Button>
         </div>
       )}

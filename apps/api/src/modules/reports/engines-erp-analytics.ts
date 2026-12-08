@@ -130,6 +130,7 @@ export async function runErpAndAnalyticsEngine(
       generatedAt: new Date().toISOString(),
       emptyReason: rows.length === 0 ? 'missing_prerequisite' : 'ok',
       nextStepHint: rows.length === 0 ? 'Create a project in Projects & Budgets first.' : undefined,
+      hintCode: rows.length === 0 ? 'projects_setup' : undefined,
       columns: [
         { key: 'code', label: 'Code', type: 'string' },
         { key: 'project', label: 'Project', type: 'string' },

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -10,6 +11,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { JournalRegisterDto } from './accounting.api';
 import { useManualJournalMutations } from './accounting.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 interface DraftLine {
   accountCode: string;
@@ -34,7 +36,8 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
     { accountCode: secondCode, debit: '', credit: '' },
   ]);
 
-  const { t } = useLocale();
+  const { t } = useTranslation(['accounting', 'common']);
+  const { currencyPrefix } = useLocale();
   const { postJournal } = useManualJournalMutations();
 
   const totalDr = lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0);
@@ -72,27 +75,27 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
         })),
       });
 
-      toast.success(`Posted balanced Journal Voucher ${res.journal.voucherNo}`);
+      toast.success(t('manual.posted', { voucherNo: res.journal.voucherNo }));
       setMemo('');
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
   return (
     <SheetDialog
       isOpen={isOpen}
-      title="Post Manual Journal Voucher (JN)"
-      subtitle="Strict atomic double-entry — debits must equal credits to the paisa"
+      title={t('manual.title')}
+      subtitle={t('manual.subtitle')}
       size="lg"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Input id="jv-date" type="date" label="Entry Date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required />
+          <Input id="jv-date" type="date" label={t('manual.entryDate')} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required />
           <div className="sm:col-span-2">
-            <Input id="jv-memo" label="Narration / Memo" placeholder="e.g., Accrued rent adjustment" value={memo} onChange={(e) => setMemo(e.target.value)} required />
+            <Input id="jv-memo" label={t('manual.memo')} placeholder={t('manual.memoPlaceholder')} value={memo} onChange={(e) => setMemo(e.target.value)} required />
           </div>
         </div>
 
@@ -102,8 +105,8 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
               <div className="col-span-6">
                 <Select
                   searchable
-                  label={idx === 0 ? 'Account' : undefined}
-                  placeholder="Search account code or name..."
+                  label={idx === 0 ? t('common:fields.account') : undefined}
+                  placeholder={t('manual.accountSearch')}
                   value={line.accountCode}
                   options={accountOptions}
                   onChange={(v) => updateLine(idx, { accountCode: v })}
@@ -111,7 +114,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
               </div>
               <div className="col-span-2">
                 <Input
-                  label={idx === 0 ? 'Debit' : undefined}
+                  label={idx === 0 ? t('common:fields.debit') : undefined}
                   placeholder="0.00"
                   value={line.debit}
                   onChange={(e) => updateLine(idx, { debit: e.target.value, credit: e.target.value ? '' : line.credit })}
@@ -120,7 +123,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
               </div>
               <div className="col-span-3">
                 <Input
-                  label={idx === 0 ? 'Credit' : undefined}
+                  label={idx === 0 ? t('common:fields.credit') : undefined}
                   placeholder="0.00"
                   value={line.credit}
                   onChange={(e) => updateLine(idx, { credit: e.target.value, debit: e.target.value ? '' : line.debit })}
@@ -132,7 +135,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
                   type="button"
                   onClick={() => removeLine(idx)}
                   disabled={lines.length <= 2}
-                  aria-label="Remove line"
+                  aria-label={t('manual.removeLine')}
                   className="cursor-pointer rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-rose-600 disabled:opacity-30 dark:hover:bg-white/10"
                 >
                   <Trash2 className="size-4" />
@@ -144,23 +147,23 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/5">
           <Button type="button" size="xs" variant="outline" onClick={addLine}>
-            <Plus className="size-3.5" /> Add Line
+            <Plus className="size-3.5" /> {t('manual.addLine')}
           </Button>
           <div className="flex items-center gap-3 font-mono-num">
-            <span>Dr {formatCurrency(totalDr, t.currencyPrefix)}</span>
-            <span>Cr {formatCurrency(totalCr, t.currencyPrefix)}</span>
+            <span>{t('manual.drTotal', { amount: formatDisplayCurrency(totalDr, currencyPrefix) })}</span>
+            <span>{t('manual.crTotal', { amount: formatDisplayCurrency(totalCr, currencyPrefix) })}</span>
             <Badge color={isBalanced ? 'emerald' : 'rose'}>
-              {isBalanced ? 'Balanced' : 'Out of Balance'}
+              {isBalanced ? t('manual.balanced') : t('manual.outOfBalance')}
             </Badge>
           </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common:actions.cancel')}
           </Button>
           <Button type="submit" disabled={!isBalanced || postJournal.isPending}>
-            {postJournal.isPending ? 'Posting...' : 'Post Journal Voucher'}
+            {postJournal.isPending ? t('common:states.posting') : t('manual.post')}
           </Button>
         </div>
       </form>

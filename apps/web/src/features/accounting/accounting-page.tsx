@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, FilePlus2 } from 'lucide-react';
-import { useLocale } from '../../app/locale-context';
+import { useTranslation } from 'react-i18next';
 import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
@@ -19,6 +19,7 @@ import { ManualJournalDrawer } from './manual-journal-drawer';
 import { NominalActivityTable } from './nominal-activity-table';
 import { ProfitLossPanel } from './profit-loss-panel';
 import { TrialBalanceTable } from './trial-balance-table';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface AccountingPageProps {
   businessUnits: BusinessUnitSummary[];
@@ -29,7 +30,7 @@ export interface AccountingPageProps {
 }
 
 export function AccountingPage({ businessUnits, initialView, initialAction, actionSeq, onConsumeAction }: AccountingPageProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation(['accounting', 'common']);
   const [rawBasis, setBasisParam] = useUrlParam('basis', 'accrual');
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
   const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
@@ -56,9 +57,9 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
   if (statementsQuery.isError && !statementsQuery.data) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        <span>Failed to load general ledger: {(statementsQuery.error as Error).message}</span>
+        <span>{t('page.loadFailed', { message: apiErrorMessage(statementsQuery.error) })}</span>
         <Button size="xs" variant="outline" onClick={() => void statementsQuery.refetch()}>
-          {t.retryLabel}
+          {t('common:actions.retry')}
         </Button>
       </div>
     );
@@ -67,7 +68,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
   if (statementsQuery.isPending || !statementsQuery.data) {
     return (
       <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        Loading general ledger...
+        {t('page.loading')}
       </div>
     );
   }
@@ -78,20 +79,23 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
     <div className="space-y-6">
       {statementsQuery.isError && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-300">
-          <span>Refresh failed: {(statementsQuery.error as Error).message}</span>
+          <span>{t('page.refreshFailed', { message: apiErrorMessage(statementsQuery.error) })}</span>
           <Button size="xs" variant="outline" onClick={() => void statementsQuery.refetch()}>
-            {t.retryLabel}
+            {t('common:actions.retry')}
           </Button>
         </div>
       )}
 
       <SectionHeader
-        title="General Ledger, Trial Balance & Chart of Accounts"
-        subtitle={`${data.coaCount} accounts · ${data.nominalActivityCount} posted ledger lines`}
+        title={t('page.title')}
+        subtitle={t('page.subtitle', {
+          accounts: t('page.accounts', { count: data.coaCount }),
+          lines: t('page.lines', { count: data.nominalActivityCount }),
+        })}
         badge={
           data.trialBalance.isBalanced ? (
             <Badge color="emerald">
-              <CheckCircle2 className="size-3.5" /> Books Balanced
+              <CheckCircle2 className="size-3.5" /> {t('page.booksBalanced')}
             </Badge>
           ) : null
         }
@@ -99,45 +103,45 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
           <>
             <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
               <Button size="xs" variant={view !== 'coa' ? 'dark' : 'ghost'} onClick={() => setView('ledger')}>
-                Ledger &amp; Trial Balance
+                {t('page.ledgerTab')}
               </Button>
               <Button size="xs" variant={view === 'coa' ? 'dark' : 'ghost'} onClick={() => setView('coa')}>
-                Chart of Accounts
+                {t('page.coaTab')}
               </Button>
             </div>
             {view !== 'coa' && (
               <>
                 <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
                   <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'ghost'} onClick={() => setBasisParam('accrual')}>
-                    Accrual
+                    {t('page.accrual')}
                   </Button>
                   <Button size="xs" variant={basis === 'cash' ? 'dark' : 'ghost'} onClick={() => setBasisParam('cash')}>
-                    Cash
+                    {t('page.cash')}
                   </Button>
                 </div>
                 <DatePicker
                   compact
-                  ariaLabel="Ledger from date"
-                  placeholder="From date"
+                  ariaLabel={t('page.fromAria')}
+                  placeholder={t('page.fromPlaceholder')}
                   value={fromDate}
                   onChange={setFromDate}
                   className="w-[144px]"
                 />
                 <DatePicker
                   compact
-                  ariaLabel="Ledger to date"
-                  placeholder="To date"
+                  ariaLabel={t('page.toAria')}
+                  placeholder={t('page.toPlaceholder')}
                   value={toDate}
                   onChange={setToDate}
                   className="w-[144px]"
                 />
                 <Select
                   compact
-                  ariaLabel="Filter by division"
+                  ariaLabel={t('page.divisionAria')}
                   value={unitFilter}
                   options={[
-                    { value: '', label: 'All Divisions' },
-                    ...businessUnits.map((unit) => ({ value: unit.id, label: `${unit.name} Only` })),
+                    { value: '', label: t('page.allDivisions') },
+                    ...businessUnits.map((unit) => ({ value: unit.id, label: t('page.divisionOnly', { name: unit.name }) })),
                   ]}
                   onChange={setUnitFilter}
                   className="min-w-36"
@@ -147,7 +151,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
             {registerQuery.data && (
               <Button size="sm" variant="primary" onClick={() => setIsJvOpen(true)}>
                 <FilePlus2 className="size-4" />
-                <span>Manual Journal</span>
+                <span>{t('page.manualJournal')}</span>
               </Button>
             )}
           </>

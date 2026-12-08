@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -6,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useCreateSupplierBillMutation } from './purchases.queries';
 import type { PurchasesOverviewDto } from './purchases.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface SupplierBillDrawerProps {
   isOpen: boolean;
@@ -14,6 +16,7 @@ export interface SupplierBillDrawerProps {
 }
 
 export function SupplierBillDrawer({ isOpen, data, onClose }: SupplierBillDrawerProps) {
+  const { t } = useTranslation(['purchases', 'common']);
   const firstProduct = data.products[0];
   const [supplierId, setSupplierId] = useState(data.suppliers[0]?.id ?? '');
   const [productId, setProductId] = useState(firstProduct?.id ?? '');
@@ -71,44 +74,44 @@ export function SupplierBillDrawer({ isOpen, data, onClose }: SupplierBillDrawer
         ],
       });
 
-      toast.success(`Posted Supplier Bill ${res.bill.billNumber} with Dual-Clock Stock Lot`);
+      toast.success(t('billDrawer.posted', { number: res.bill.billNumber }));
       setLotCode('');
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
   return (
     <SheetDialog
       isOpen={isOpen}
-      title="Record Supplier Bill (VI)"
-      subtitle="Posts Stock + Trade Creditors and creates a Dual-Clock Stock Lot + FIFO layer"
+      title={t('billDrawer.title')}
+      subtitle={t('billDrawer.subtitle')}
       size="md"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Select searchable label="Supplier" placeholder="Search supplier..." value={supplierId} options={supplierOptions} onChange={setSupplierId} />
-        <Select searchable label="Product" placeholder="Search SKU or product..." value={productId} options={productOptions} onChange={handleSelectProduct} />
+        <Select searchable label={t('common:fields.supplier')} placeholder={t('billDrawer.searchSupplier')} value={supplierId} options={supplierOptions} onChange={setSupplierId} />
+        <Select searchable label={t('common:fields.product')} placeholder={t('billDrawer.searchProduct')} value={productId} options={productOptions} onChange={handleSelectProduct} />
 
         <div className="grid grid-cols-3 gap-3">
-          <Input id="vi-qty" type="number" min={0.01} step="any" label="Qty" value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
-          <Input id="vi-cost" label="Unit Cost" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} isMono required />
-          <Input id="vi-tax" type="number" min={0} max={100} label="Tax %" value={taxRatePct} onChange={(e) => setTaxRatePct(e.target.value)} isMono />
+          <Input id="vi-qty" type="number" min={0.01} step="any" label={t('billDrawer.qty')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />
+          <Input id="vi-cost" label={t('billDrawer.unitCost')} value={unitCost} onChange={(e) => setUnitCost(e.target.value)} isMono required />
+          <Input id="vi-tax" type="number" min={0} max={100} label={t('billDrawer.taxPct')} value={taxRatePct} onChange={(e) => setTaxRatePct(e.target.value)} isMono />
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          <Input id="vi-lot" label="Lot / Batch Code" placeholder="Auto" value={lotCode} onChange={(e) => setLotCode(e.target.value)} isMono />
-          <Input id="vi-warr" type="number" min={0} label="Supplier Warr. (d)" value={supplierWarrantyDays} onChange={(e) => setSupplierWarrantyDays(e.target.value)} isMono />
-          <Input id="vi-exp" type="date" label="Shelf Expiry" value={shelfExpiryDate} onChange={(e) => setShelfExpiryDate(e.target.value)} />
+          <Input id="vi-lot" label={t('billDrawer.lotCode')} placeholder={t('billDrawer.auto')} value={lotCode} onChange={(e) => setLotCode(e.target.value)} isMono />
+          <Input id="vi-warr" type="number" min={0} label={t('billDrawer.warranty')} value={supplierWarrantyDays} onChange={(e) => setSupplierWarrantyDays(e.target.value)} isMono />
+          <Input id="vi-exp" type="date" label={t('billDrawer.shelfExpiry')} value={shelfExpiryDate} onChange={(e) => setShelfExpiryDate(e.target.value)} />
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common:actions.cancel')}
           </Button>
           <Button type="submit" disabled={createBill.isPending || !supplierId || !productId}>
-            {createBill.isPending ? 'Posting...' : 'Post Bill & Stock Lot'}
+            {createBill.isPending ? t('common:states.posting') : t('actions.postBillStockLot')}
           </Button>
         </div>
       </form>

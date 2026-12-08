@@ -1,0 +1,473 @@
+{
+  "hub": {
+    "title": "Settings",
+    "groups": {
+      "general": "General",
+      "usersAccess": "Users aur Access",
+      "accountingTax": "Accounting aur Tax"
+    },
+    "tabs": {
+      "features": "Smart Settings",
+      "business": "Karobar ki Maloomat",
+      "bankAccounts": "Bank aur Cash Accounts",
+      "importPlan": "Data Import aur Plan",
+      "usersRoles": "Users aur Roles",
+      "activity": "Activity aur Lock Log"
+    },
+    "links": {
+      "accounting": "Journals aur Chart of Accounts",
+      "tax": "Taxes aur Saal ka Akhir"
+    }
+  },
+  "features": {
+    "loading": "Smart settings load ho rahi hain...",
+    "toggleAria": "{{name}} on/off karein",
+    "modules": {
+      "title": "Modules aur Sidebar ki Visibility",
+      "subtitle": "Tabdeeli foran aap ke sidebar par lagu hoti hai. Jo cheez istemal nahi karte usay off kar dein.",
+      "synced": "Sync ho gaya"
+    },
+    "items": {
+      "workforce": {
+        "label": "Workforce",
+        "desc": "Mulazmeen, sales targets aur recurring schedules",
+        "hint": "Workforce menu"
+      },
+      "priceLists": {
+        "label": "Price Lists",
+        "desc": "Har customer ke liye alag wholesale rate sheets",
+        "hint": "Inventory → Price Lists"
+      },
+      "chequePrinting": {
+        "label": "Cheque Printing aur PDCs",
+        "desc": "Post-dated cheques aur cheque book registers",
+        "hint": "Accounts → Cheques aur PDCs"
+      },
+      "pos": {
+        "label": "POS Invoices aur Counter",
+        "desc": "Cash drawer ke saath tez barcode walk-in counter",
+        "hint": "Sales → POS Counter"
+      },
+      "projects": {
+        "label": "Projects aur Budgets",
+        "desc": "Project ka munafa track karna aur mahana budgets",
+        "hint": "Accounts → Projects aur Budgets"
+      },
+      "manufacturing": {
+        "label": "Manufacturing aur Imports",
+        "desc": "BOM assembly jobs, landed costs aur LCs",
+        "hint": "Inventory → Manufacturing"
+      },
+      "fixedAssets": {
+        "label": "Fixed Assets",
+        "desc": "Asset register, depreciation aur disposals",
+        "hint": "Accounts → Fixed Assets"
+      },
+      "fx": {
+        "label": "Foreign Currencies",
+        "desc": "Multi-currency rates aur period revaluation",
+        "hint": "Accounts → Foreign Currencies"
+      },
+      "divisions": {
+        "label": "Customer Ledger (Khata) aur Divisions",
+        "desc": "Ek customer bill ko dukaan ke divisions mein taqseem karein",
+        "hint": "Sales → Customer Ledger (Khata)"
+      },
+      "warranty": {
+        "label": "Stock Warranty aur Claims",
+        "desc": "Supplier shelf-warranty ki expiry aur customer claims",
+        "hint": "Inventory → Warranty aur Claims"
+      }
+    },
+    "defaults": {
+      "title": "Sales aur Print Defaults",
+      "subtitle": "Default invoice layout, date format aur checkout ke hifazati intezamat.",
+      "invoiceTemplate": "Default Invoice Template",
+      "templates": {
+        "mini": {
+          "label": "Mini Slip (80mm)",
+          "description": "Chhoti raseed"
+        },
+        "urdu": {
+          "label": "Urdu Invoice (RTL)",
+          "description": "Dukaan ke liye Urdu print"
+        },
+        "a4En": {
+          "label": "A4 English",
+          "description": "Rasmi A4 layout"
+        }
+      },
+      "dateFormat": "Tareekh dikhane ka Format",
+      "dateFormats": {
+        "ddmmyyyy": "DD/MM/YYYY (Pakistan / UK)",
+        "yyyymmdd": "YYYY-MM-DD (ISO Standard)"
+      },
+      "warnOversale": {
+        "label": "Zyada Sale par Warning",
+        "desc": "Maujooda stock se zyada bechne par alert"
+      },
+      "roundOff": {
+        "label": "Sales Round Off",
+        "desc": "Invoice total ko qareebi poore rupay tak round karein"
+      }
+    }
+  },
+  "business": {
+    "default": "Default",
+    "divisions": {
+      "title": "Business Divisions ({{count}})",
+      "subtitle": "Alag dukaan counters ya product departments ko ek customer bill par track karein, duplicate accounts ke baghair.",
+      "add": "Division shamil karein",
+      "priority": "{{code}} · Tarjeeh {{rank}}"
+    }
+  },
+  "company": {
+    "title": "Company Profile, Letterhead aur FBR Fiscal Mode",
+    "subtitle": "Har PDF invoice, raseed aur statement par print hota hai; live FBR fiscal status ko control karta hai.",
+    "fiscalBadge": {
+      "off": "FBR: Off",
+      "sandbox": "FBR: Test Mode",
+      "live": "FBR: Live"
+    },
+    "displayName": "Karobar ka Display Naam",
+    "legalName": "Registered Qanooni Naam",
+    "legalNamePlaceholder": "Pvt Ltd / Traders",
+    "strn": "STRN / Sales Tax #",
+    "email": "Karobari Email",
+    "address": "Dukaan / Office ka Pata",
+    "addressPlaceholder": "Dukaan #, Hall Road, Lahore",
+    "fiscalMode": "FBR Digital Invoicing Mode",
+    "fiscalOptions": {
+      "off": "Off (Aam Accounting)",
+      "sandbox": "Test Mode (FBR Testing)",
+      "live": "Live (FBR Digital Invoicing)"
+    },
+    "posId": "FBR POS / Device ID",
+    "save": "Company Profile Save karein",
+    "saved": "Company profile aur fiscal settings save ho gayin",
+    "loadFailed": "Company profile load nahi ho saka: {{message}}",
+    "loading": "Company profile load ho raha hai..."
+  },
+  "branches": {
+    "title": "Dukaan ki Branches ({{count}})",
+    "hint": "Branch code invoice aur bill numbers ke shuru mein lagte hain",
+    "name": "Branch ka Naam",
+    "namePlaceholder": "Hall Road Main Branch",
+    "add": "Branch Shamil karein",
+    "empty": "Abhi tak koi branch set nahi ki gayi.",
+    "renameAria": "{{name}} ka naam badlein",
+    "setDefault": "Default banayein",
+    "archive": "Archive karein",
+    "activate": "Active karein",
+    "added": "Branch shamil ho gayi",
+    "updated": "Branch update ho gayi"
+  },
+  "bank": {
+    "loading": "Bank aur cash accounts load ho rahe hain...",
+    "loadFailed": "Bank aur cash accounts load nahi ho sake.",
+    "sectionName": "Cash aur Bank",
+    "title": "Bank Accounts aur Cash Registers ({{count}})",
+    "combined": "Kul balance:",
+    "usedAcross": "Wasooli, supplier payments, transfers aur counter tills mein istemal hota hai.",
+    "openBanking": "Banking aur Reconciliation kholein",
+    "add": "Bank / Cash Account shamil karein"
+  },
+  "activity": {
+    "title": "Activity ki Tareekh",
+    "subtitle": "Har post hone wali invoice, badli hui permission, reconcile hua bank ya save ki gayi setting hamesha ke liye log hoti hai.",
+    "recordType": "Record ki Qism",
+    "action": "Amal",
+    "fromDate": "Shuru ki Tareekh",
+    "toDate": "Akhri Tareekh",
+    "restricted": "Sirf karobar ke malik aur managers adaare ki activity history dekh sakte hain.",
+    "columns": {
+      "dateTime": "Tareekh aur Waqt",
+      "user": "User",
+      "action": "Amal",
+      "record": "Record",
+      "details": "Tafseel"
+    },
+    "loading": "Activity history load ho rahi hai...",
+    "empty": "Koi mutabiq activity record nahi mila.",
+    "view": "Dekhein",
+    "hide": "Chhupayein",
+    "entities": {
+      "all": "Tamam Records",
+      "salesInvoice": "Sales Invoices",
+      "supplierBill": "Supplier Bills",
+      "bankReconciliation": "Bank Reconciliations",
+      "orgMemberPolicy": "Team Member Access",
+      "role": "Staff Roles",
+      "task": "Tasks",
+      "account": "Accounts"
+    },
+    "events": {
+      "all": "Tamam Amal",
+      "post": "Post hua",
+      "create": "Banaya gaya",
+      "update": "Update hua",
+      "void": "Void hua",
+      "reconcile": "Reconcile hua",
+      "delete": "Delete hua"
+    }
+  },
+  "users": {
+    "loading": "Team members aur roles load ho rahe hain...",
+    "restricted": "Sirf karobar ke malik aur managers team members aur role permissions manage kar sakte hain.",
+    "title": "Team Members ({{count}})",
+    "subtitle": "Tay karein kaun sign in kar sakta hai, kin accounting tareekhon mein tabdeeli kar sakta hai, aur costs ya prices lock hain ya nahi.",
+    "add": "Team Member Shamil karein",
+    "columns": {
+      "member": "Member",
+      "role": "Role",
+      "dateLock": "Accounting Date Lock",
+      "billingPrivacy": "Billing aur Privacy",
+      "action": "Amal"
+    },
+    "editAccess": "Access Edit karein",
+    "suspended": "Muattal",
+    "lock": {
+      "fixed": "{{date}} tak lock",
+      "none": "Koi Date Lock nahi",
+      "rolling_one": "Sirf pichhla {{count}} din",
+      "rolling_other": "Sirf pichhle {{count}} din"
+    },
+    "controls": {
+      "costsHidden": "Costs Chhupi hui",
+      "pricesLocked": "Prices Lock",
+      "discountsLocked": "Discounts Lock",
+      "strictCredit": "Sakht Credit Limit",
+      "full": "Mukammal Billing Access"
+    }
+  },
+  "roles": {
+    "title": "Staff Roles",
+    "customRole": "Custom role",
+    "builtIn": "Built-in",
+    "deleteAria": "{{name}} Delete karein",
+    "newRole": "Naya Custom Role",
+    "newRolePlaceholder": "maslan Counter Cashier",
+    "created": "Role \"{{name}}\" ban gaya",
+    "deleted": "Role \"{{name}}\" delete ho gaya",
+    "saved": "{{role}} ke liye {{group}} permissions save ho gayin",
+    "permissionsFor": "{{name}} ki Permissions",
+    "fallbackName": "Role",
+    "hint": "Neeche se section chunein, ijazat wale amal tick karein aur Save dabayein.",
+    "saveSection": "Section Save karein",
+    "groups": {
+      "sales": "Sales aur Billing",
+      "purchases": "Purchases aur Suppliers",
+      "bank": "Banks, Cash aur Cheques",
+      "inventory": "Inventory aur Warehouses",
+      "businessUnits": "Business Divisions",
+      "claimsRma": "Warranty aur Claims",
+      "settings": "Company aur Settings",
+      "workforce": "Sales Team",
+      "tasks": "Tasks aur Recurring",
+      "projects": "Projects",
+      "budget": "Budgets",
+      "fixedAssets": "Fixed Assets",
+      "assembly": "Manufacturing",
+      "landedCost": "Import Costs",
+      "letterOfCredit": "Letters of Credit",
+      "shopify": "Reports, Accounting aur Extras",
+      "sms": "Messaging",
+      "vehicles": "Gaarian (Fleet)"
+    },
+    "actions": {
+      "view": "Dekhna",
+      "add": "Shamil karna",
+      "modify": "Tabdeel karna",
+      "delete": "Delete karna",
+      "print": "Print",
+      "export": "Export",
+      "import": "Import",
+      "approve": "Manzoor karna",
+      "finish": "Mukammal karna",
+      "void": "Void"
+    },
+    "resources": {
+      "org_profile": "Company Profile",
+      "branches": "Branches aur Counters",
+      "fiscal_mode": "FBR Digital Invoicing Mode",
+      "tax_regions": "Tax Regions",
+      "tax_rates": "Sales aur Withholding Tax Rates",
+      "coa_nominals": "Chart of Accounts",
+      "currencies_fx": "Currencies aur Exchange Rates",
+      "fx_revaluation": "Currency Revaluation",
+      "roles_rbac": "Roles aur Permissions",
+      "user_policies": "User Lock Dates aur Controls",
+      "approvals_config": "Approval Requests",
+      "audit_log": "Activity History",
+      "custom_fields": "Custom Fields aur Columns",
+      "backups": "Data Backups",
+      "bank_accounts": "Bank aur Cash Accounts",
+      "bank_transfers": "Bank Transfers",
+      "expense_vouchers": "Business Expenses",
+      "other_receipts": "Other Receipts",
+      "pdc_receivable": "Customer Post-Dated Cheques",
+      "pdc_payable": "Supplier Post-Dated Cheques",
+      "contra_payments": "Customer–Supplier Offset",
+      "bank_reconciliation": "Bank Reconciliation",
+      "cheque_books": "Cheque Books",
+      "bank_reports": "Banking Reports",
+      "suppliers": "Suppliers Directory",
+      "purchase_orders": "Purchase Orders",
+      "grn": "Goods Received Notes",
+      "supplier_bills": "Supplier Bills",
+      "po_overbilling": "Purchase Order par Zyada Billing ki Ijazat",
+      "supplier_credits": "Purchase Returns",
+      "supplier_payments": "Supplier Payments",
+      "wht_remittances": "FBR Withholding Tax Deposits",
+      "iris_annex_j": "FBR Purchases Return (Annex J)",
+      "purchase_reports": "Supplier aur Payables Reports",
+      "customers": "Customers Directory",
+      "sales_quotations": "Sales Quotations",
+      "sales_orders": "Sales Orders",
+      "gdn": "Delivery Challans",
+      "sales_invoices": "Sales Invoices",
+      "pos_counter": "POS Counter",
+      "sales_credits": "Sales Returns aur Credit Notes",
+      "tranche_receipts": "Customer Receipts",
+      "customer_refunds": "Customer Refunds",
+      "public_khata": "Live Customer Statement Links",
+      "iris_annex_h1": "FBR Sales Return (Annex H1)",
+      "sales_reports": "Sales aur Receivables Reports",
+      "products": "Products Catalog",
+      "categories": "Product Categories",
+      "warehouses": "Warehouses aur Godowns",
+      "uoms": "Units of Measure",
+      "product_uoms": "Product Pack aur Box Sizes",
+      "opening_stock": "Opening Stock",
+      "stock_adjust_in": "Stock Additions",
+      "stock_adjust_out": "Stock Removals aur Write-Offs",
+      "stock_transfers": "Warehouse Transfers",
+      "stock_lots": "Stock Batches aur Expiry",
+      "barcode_labels": "Barcode aur Shelf Labels",
+      "inventory_reports": "Inventory aur Valuation Reports",
+      "divisions": "Business Divisions",
+      "division_cashboxes": "Division Cashboxes",
+      "tranche_rules": "Payment Split Rules",
+      "clearing_entries": "Division Adjustments",
+      "division_pnl": "Division Profit aur Cash",
+      "division_aging": "Division Receivables Aging",
+      "warranty_policies": "Stock Warranty Policies",
+      "shelf_alerts": "Warranty Expiry Alerts",
+      "customer_claims": "Customer Warranty Claims",
+      "warranty_override": "Expired Warranty Override",
+      "quarantine_stock": "Defective Claim Stock",
+      "supplier_rma": "Supplier Claim Recovery",
+      "lc_register": "Import Letters of Credit",
+      "lc_margins": "L/C Margin Deposits",
+      "lc_reports": "L/C Statements",
+      "landed_cost_vouchers": "Import Freight aur Customs",
+      "landed_cost_reports": "Import Cost Breakdown",
+      "boms": "Product Recipes (BOM)",
+      "assembly_jobs": "Production Runs",
+      "assembly_costing": "Production Costing",
+      "wastage_logs": "Wastage aur Scrap",
+      "asset_register": "Fixed Assets Register",
+      "depreciation_runs": "Monthly Depreciation",
+      "asset_disposals": "Asset Sales aur Disposals",
+      "asset_reports": "Fixed Asset Reports",
+      "project_master": "Projects Directory",
+      "project_expenses": "Project Expenses",
+      "project_pnl": "Project Profit aur Cash Flow",
+      "budget_plans": "Annual Budgets",
+      "budget_variance": "Budget vs Actual",
+      "employees": "Staff aur Salespersons",
+      "sales_targets": "Sales Targets",
+      "commissions": "Commission Payouts",
+      "workforce_reports": "Sales Team Reports",
+      "task_center": "Task Center",
+      "task_assign": "Assign Team Tasks",
+      "recurring_templates": "Scheduled Recurring Bills",
+      "missed_recurrence": "Pending Scheduled Bills",
+      "fleet_master": "Vehicles aur Delivery Fleet",
+      "trip_logs": "Trip aur Fuel Expenses",
+      "whatsapp_reminders": "WhatsApp Balance Reminders",
+      "sms_templates": "Message Templates",
+      "shopify_sync": "Shopify Store Sync",
+      "api_keys": "API Keys",
+      "manual_journals": "Manual Journal Entries",
+      "journal_reversals": "Journal Reversals",
+      "trial_balance": "Trial Balance aur Profit aur Loss",
+      "cash_accounting": "Cash Basis Statements",
+      "analytical_reports": "12-Month Trend Reports",
+      "general_reports": "All Business Reports",
+      "excel_exports": "Excel aur CSV Exports",
+      "pdf_letterheads": "PDF Letterheads",
+      "attachments": "Bill Photos aur PDFs",
+      "data_migration": "CSV Data Importer",
+      "saas_billing": "Workspace Plan aur Add-ons",
+      "two_factor_auth": "Two-Factor Login",
+      "ip_allowlist": "IP Access Restriction",
+      "portal_access": "Customer Portal Access",
+      "stock_revaluation": "Stock Valuation Reports",
+      "gl_daybook": "Journal Day Book",
+      "combined_statements": "Combined Party Statements",
+      "period_closing": "Financial Year Closing",
+      "credit_limit_override": "Credit Limit Override",
+      "price_override": "Manual Sale Price Override",
+      "cost_visibility": "View Cost aur Profit Margins",
+      "tax_return_export": "Monthly Tax Return Pack"
+    }
+  },
+  "member": {
+    "titleEdit": "Access Edit — {{name}}",
+    "titleAdd": "Team Member Shamil karein",
+    "subtitleAdd": "Role, accounting lock date aur billing controls tay karein.",
+    "fullName": "Poora Naam",
+    "fullNamePlaceholder": "maslan Bilal Ahmed",
+    "email": "Email Address",
+    "password": "Shuruati Sign-In Password (kam az kam 8 harf, khali chhorein to khud ban jayega)",
+    "passwordPlaceholder": "Staff ke sign-in ke liye password likhein...",
+    "assignedRole": "Muqarrar Role",
+    "saveAccess": "Access Save karein",
+    "addMember": "Member Shamil karein",
+    "updated": "{{name}} ka access update ho gaya",
+    "addedTemp": "{{name}} shamil ho gaya. Temp password: {{password}}",
+    "added": "{{name}} aap ki team mein shamil ho gaya",
+    "lock": {
+      "title": "Accounting Date Lock",
+      "rule": "Lock ka Usool",
+      "none": {
+        "label": "Koi Date Lock nahi",
+        "description": "Kisi bhi khuli tareekh par entry post kar sakta hai"
+      },
+      "fixed": {
+        "label": "Muqarrar Tareekh se Pehle Lock",
+        "description": "Chuni hui tareekh ya usse pehle ki entries band"
+      },
+      "rolling": {
+        "label": "Sirf Pichhle N Din ki Ijazat",
+        "description": "Staff sirf haal ke dinon mein tabdeeli kar sakta hai"
+      },
+      "dateLabel": "Is Tareekh ya Pehle ki Entries Lock karein",
+      "daysLabel": "Pichhle (Din) mein Tabdeeli ki Ijazat"
+    },
+    "controls": {
+      "title": "Billing aur Privacy Controls",
+      "hideCost": {
+        "title": "Khareed Costs aur Munafa Margin Chhupayein",
+        "desc": "Cost prices, stock values aur profit reports chhupa deta hai"
+      },
+      "lockPrice": {
+        "title": "Item Sale Prices Lock karein",
+        "desc": "Staff ko mehfooz product ya price-list rates hi istemal karne honge"
+      },
+      "lockDiscount": {
+        "title": "Manual Discounts Lock karein",
+        "desc": "Sales invoices par apni marzi ka discount likhne se rokta hai"
+      },
+      "strictCredit": {
+        "title": "Customer Credit Limits Lagu karein",
+        "desc": "Customer ki credit limit override karne se rokta hai"
+      },
+      "active": {
+        "title": "Account Active",
+        "desc": "Is member ka login access muattal karne ke liye off karein"
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import type { ParseKeys } from 'i18next';
 import { AlertTriangle } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -21,6 +23,12 @@ export interface CombinedSaleDrawerProps {
   onSubmit: (payload: CreateCombinedInvoicePayload) => void;
 }
 
+const FISCAL_KEYS: Record<string, ParseKeys<'ledger'>> = {
+  live: 'sale.fiscal.live',
+  sandbox: 'sale.fiscal.sandbox',
+  off: 'sale.fiscal.off',
+};
+
 interface CounterDraftLine extends SaleDraftLine {
   isManualPrice: boolean;
 }
@@ -28,10 +36,10 @@ interface CounterDraftLine extends SaleDraftLine {
 export function CombinedSaleDrawer({
   customerId, today, businessUnits, isSubmitting, onCancel, onSubmit,
 }: CombinedSaleDrawerProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation(['ledger', 'common']);
+  const { currencyPrefix } = useLocale();
   const sessionQuery = useSessionQuery();
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
-  const fiscalLabels: Record<string, string> = { live: 'FBR Fiscal Mode: LIVE', sandbox: 'FBR Fiscal Mode: SANDBOX', off: 'FBR Fiscal Mode: Off' };
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [taxRatePct, setTaxRatePct] = useState('0');
@@ -107,11 +115,11 @@ export function CombinedSaleDrawer({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Badge color={fiscalMode === 'off' ? 'zinc' : 'amber'}>{fiscalLabels[fiscalMode] ?? 'FBR Fiscal Mode: Off'}</Badge>
+        <Badge color={fiscalMode === 'off' ? 'zinc' : 'amber'}>{t(FISCAL_KEYS[fiscalMode] ?? 'sale.fiscal.off')}</Badge>
         <div className="w-40">
           <Select
             value={taxRatePct}
-            options={[{ value: '0', label: 'Tax: 0% Exempt' }, { value: '18', label: 'GST: 18%' }, { value: '5', label: 'Tax: 5%' }]}
+            options={[{ value: '0', label: t('sale.tax.exempt') }, { value: '18', label: t('sale.tax.gst18') }, { value: '5', label: t('sale.tax.tax5') }]}
             onChange={setTaxRatePct}
           />
         </div>
@@ -135,7 +143,7 @@ export function CombinedSaleDrawer({
               />
               {!line.isManualPrice && prevLine?.priceSource === 'price_list' && (
                 <p className="px-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                  Wholesale Price List rate applied ({formatCurrency(prevLine.unitPrice, t.currencyPrefix)})
+                  {t('sale.priceListApplied', { rate: formatDisplayCurrency(prevLine.unitPrice, currencyPrefix) })}
                 </p>
               )}
             </div>
@@ -147,27 +155,27 @@ export function CombinedSaleDrawer({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="size-3.5 shrink-0" />
-            Credit limit ({formatCurrency(preview.creditLimit, t.currencyPrefix)}) exceeded
+            {t('sale.creditLimitExceeded', { limit: formatDisplayCurrency(preview.creditLimit, currencyPrefix) })}
           </span>
           <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
             <input type="checkbox" checked={overrideCreditLimit} onChange={(e) => setOverrideCreditLimit(e.target.checked)} className="size-3.5" />
-            <span>Manager Override</span>
+            <span>{t('sale.managerOverride')}</span>
           </label>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <button type="button" onClick={handleAddLine} className="cursor-pointer text-sm font-semibold text-emerald-600 hover:underline dark:text-emerald-400">
-          + Add Another Division Item
+          {t('sale.addItem')}
         </button>
 
         <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
           <span className="font-mono-num text-center text-base font-semibold text-zinc-950 sm:me-2 sm:text-sm dark:text-white">
-            Total: {formatCurrency(displayTotal, t.currencyPrefix)}
+            {t('sale.total', { amount: formatDisplayCurrency(displayTotal, currencyPrefix) })}
           </span>
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button variant="outline" onClick={onCancel}>{t('common:actions.cancel')}</Button>
           <Button variant="primary" disabled={isSubmitting || !lines.some((l) => l.productId)} onClick={handleConfirm}>
-            {isSubmitting ? 'Posting...' : 'Post Combined Invoice'}
+            {isSubmitting ? t('common:states.posting') : t('sale.post')}
           </Button>
         </div>
       </div>

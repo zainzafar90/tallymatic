@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
+import { useLocale } from '../../app/locale-context';
 import { cn } from '../../components/ui/cn';
+import { LOCALE_META } from '../../i18n/locale-meta';
 import type { CashFlowPoint } from './dashboard.api';
 
 export interface DashboardCashflowChartProps {
@@ -28,12 +31,25 @@ function formatCompactAxis(val: number): string {
   return String(Math.round(val));
 }
 
+function formatMonthLabel(yearMonth: string, intlTag: string, fallback: string): string {
+  const [year, month] = yearMonth.split('-').map(Number);
+
+  if (!year || !month) {
+    return fallback;
+  }
+
+  return new Intl.DateTimeFormat(intlTag, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
 export function DashboardCashflowChart({
   series,
   months,
   currencyPrefix,
   onChangeMonths,
 }: DashboardCashflowChartProps) {
+  const { t } = useTranslation('dashboard');
+  const { locale } = useLocale();
+  const intlTag = LOCALE_META[locale].intlTag;
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const rawMax = Math.max(0, ...series.flatMap((p) => [p.cashIn, p.cashOut]));
   const maxVal = rawMax > 0 ? rawMax : 1;
@@ -55,30 +71,30 @@ export function DashboardCashflowChart({
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Cash Flow (Bank &amp; Cash)</h3>
+          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('cashflow.title')}</h3>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-xs">
             {active ? (
               <>
-                <span className="font-semibold text-zinc-900 dark:text-white">{active.month}</span>
+                <span className="font-semibold text-zinc-900 dark:text-white">{formatMonthLabel(active.month, intlTag, active.label)}</span>
                 <span className="font-mono-num text-emerald-700 dark:text-emerald-400">
-                  In {formatCurrency(active.cashIn, currencyPrefix)}
+                  {t('cashflow.in')} {formatDisplayCurrency(active.cashIn, currencyPrefix)}
                 </span>
                 <span className="font-mono-num text-rose-700 dark:text-rose-400">
-                  Out {formatCurrency(active.cashOut, currencyPrefix)}
+                  {t('cashflow.out')} {formatDisplayCurrency(active.cashOut, currencyPrefix)}
                 </span>
                 <span className="font-mono-num text-zinc-600 dark:text-zinc-300">
-                  Net {formatCurrency(active.net, currencyPrefix)}
+                  {t('cashflow.net')} {formatDisplayCurrency(active.net, currencyPrefix)}
                 </span>
               </>
             ) : (
               <>
                 <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
                   <span className="size-2 rounded-full bg-emerald-600" />
-                  In {formatCurrency(totalIn, currencyPrefix)}
+                  {t('cashflow.in')} {formatDisplayCurrency(totalIn, currencyPrefix)}
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
                   <span className="size-2 rounded-full bg-rose-500" />
-                  Out {formatCurrency(totalOut, currencyPrefix)}
+                  {t('cashflow.out')} {formatDisplayCurrency(totalOut, currencyPrefix)}
                 </span>
               </>
             )}
@@ -98,14 +114,14 @@ export function DashboardCashflowChart({
                   : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
               )}
             >
-              {m}M
+              {t('cashflow.monthsShort', { months: m })}
             </button>
           ))}
         </div>
       </div>
 
       <div className="mt-4 overflow-x-auto">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-48 w-full min-w-[340px]" role="img" aria-label="Monthly Cash Flow Chart">
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-48 w-full min-w-[340px]" role="img" aria-label={t('cashflow.ariaLabel')}>
           {[0, 0.5, 1].map((step) => {
             const y = padTop + chartH * (1 - step);
             const tickVal = rawMax * step;
@@ -189,7 +205,7 @@ export function DashboardCashflowChart({
                   textAnchor="middle"
                   className="fill-zinc-500 text-[10px] font-medium dark:fill-zinc-400"
                 >
-                  {pt.label}
+                  {formatMonthLabel(pt.month, intlTag, pt.label)}
                 </text>
               </g>
             );

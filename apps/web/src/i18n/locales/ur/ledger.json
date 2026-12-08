@@ -1,0 +1,182 @@
+{
+  "title": "کسٹمر لیجر (کھاتہ)",
+  "youWillGet": "لینا ہے (بقایا)",
+  "cashCollected": "وصول شدہ کیش",
+  "atRiskLots": "شیلف وارنٹی الرٹس",
+  "openRmas": "سپلائر کلیمز",
+  "searchParties": "کسٹمر لیجر تلاش کریں...",
+  "gotPayment": "وصولی (قسط)",
+  "newBill": "نیا مشترکہ بل",
+  "logClaim": "کلیم / واپسی",
+  "whatsAppReminder": "واٹس ایپ",
+  "liveStatementLink": "لائیو اسٹیٹمنٹ (کھاتہ)",
+  "openLedgerBalance": "کل بقایا رقم (کھاتہ)",
+  "backToParties": "تمام پارٹیز",
+  "combinedBillsTitle": "مشترکہ بل اور ڈویژن حساب",
+  "trancheReceiptsTitle": "وصولی رسیدیں",
+  "claimsClearingTitle": "وارنٹی کلیم اور کلیئرنگ",
+  "toast": {
+    "tranchePosted": "وصولی رسید پوسٹ ہو گئی: {{voucherNo}}",
+    "invoicePosted": "نیا بل پوسٹ ہو گیا: {{invoiceNumber}}",
+    "claimLogged": "وارنٹی کلیم درج ہو گیا: {{claimNumber}}"
+  },
+  "summary": {
+    "lots_one": "{{count}} لاٹ",
+    "lots_other": "{{count}} لاٹس"
+  },
+  "header": {
+    "more": "مزید",
+    "billedPaid": "{{phone}} · بل {{billed}} · وصول {{paid}}"
+  },
+  "drawer": {
+    "trancheSubtitle": "{{name}} · کثیر ڈویژن تقسیم",
+    "saleSubtitle": "{{name}} · خودکار FIFO اور ڈوئل کلاک لاٹس",
+    "claimSubtitle": "{{name}} · کوارنٹین اسٹاک اور ڈویژن کلیئرنگ"
+  },
+  "share": {
+    "description": "کسٹمر اپنا لائیو حساب، مشترکہ انوائسز، وارنٹی کی تاریخیں اور وصولی رسیدیں کسی بھی فون براؤزر میں دیکھ سکتا ہے — ایپ انسٹال کرنے کی ضرورت نہیں۔",
+    "copied": "لائیو اسٹیٹمنٹ لنک کاپی ہو گیا",
+    "openStatement": "لائیو اسٹیٹمنٹ کھولیں"
+  },
+  "whatsapp": {
+    "message": "السلام علیکم {{name}}،\n{{org}} کے ساتھ آپ کا موجودہ کھاتہ بقایا {{amount}} ہے۔\n{{breakdown}}\nلائیو کھاتہ اسٹیٹمنٹ: {{url}}"
+  },
+  "sale": {
+    "fiscal": {
+      "live": "FBR فسکل موڈ: لائیو",
+      "sandbox": "FBR فسکل موڈ: سینڈ باکس",
+      "off": "FBR فسکل موڈ: بند"
+    },
+    "tax": {
+      "exempt": "ٹیکس: 0% مستثنیٰ",
+      "gst18": "GST: 18%",
+      "tax5": "ٹیکس: 5%"
+    },
+    "priceListApplied": "ہول سیل پرائس لسٹ کا ریٹ لاگو ہو گیا ({{rate}})",
+    "creditLimitExceeded": "کریڈٹ حد ({{limit}}) سے تجاوز ہو گیا",
+    "managerOverride": "مینیجر اوور رائیڈ",
+    "addItem": "+ ایک اور ڈویژن آئٹم شامل کریں",
+    "total": "کل: {{amount}}",
+    "post": "مشترکہ انوائس پوسٹ کریں"
+  },
+  "line": {
+    "product": "پروڈکٹ ({{unit}})",
+    "defaultUnit": "ڈویژن",
+    "productPlaceholder": "پروڈکٹ تلاش کرنے کے لیے لکھیں...",
+    "lot": "لاٹ / شیلف وارنٹی",
+    "lotPlaceholder": "بیچ یا لاٹ تلاش کریں...",
+    "qty": "مقدار",
+    "rate": "ریٹ",
+    "stockUnits": "{{qty}} یونٹ",
+    "hint": {
+      "noWarranty": "{{qty}} یونٹ · وارنٹی نہیں",
+      "expired": "{{qty}} یونٹ · میعاد ختم",
+      "daysLeft": "{{qty}} یونٹ · {{days}} دن باقی"
+    },
+    "warning": {
+      "expired": "لاٹ {{lot}} کی سپلائر شیلف وارنٹی ({{date}}) ختم ہو چکی ہے۔ یہ لائن بغیر کلیم کلیئرنس کے طور پر درج ہو گی۔",
+      "expiring": "لاٹ {{lot}} کی سپلائر شیلف وارنٹی صرف {{days}} دن باقی ہے ({{date}})۔ کسٹمر کلیم کی مدت خودکار طور پر کم ہو جائے گی۔"
+    }
+  },
+  "invoice": {
+    "due": "بقایا {{amount}}",
+    "left": "باقی {{amount}}",
+    "claimUntil": "کلیم {{date}} تک"
+  },
+  "receipts": {
+    "empty": "ابھی تک کوئی قسط درج نہیں ہوئی۔",
+    "noClaims": "اس کسٹمر کا ابھی تک کوئی وارنٹی کلیم درج نہیں ہوا۔ خراب مال کی واپسی یا تبدیلی درج کرنے کے لیے <bold>{{action}}</bold> استعمال کریں۔",
+    "autoClearing": "خودکار کلیئرنگ: {{items}}"
+  },
+  "allocation": {
+    "pro_rata": "متناسب تقسیم",
+    "priority_waterfall": "ترجیحی ترتیب",
+    "manual": "دستی تقسیم"
+  },
+  "allocationHint": {
+    "pro_rata": "بقایا کے حساب سے",
+    "priority_waterfall": "ایک ایک کر کے",
+    "manual": "اپنی مرضی"
+  },
+  "resolution": {
+    "direct_swap": "براہِ راست تبدیلی",
+    "invoice_credit": "انوائس کریڈٹ",
+    "partial_allowance": "جزوی رعایت",
+    "cash_refund": "نقد واپسی",
+    "supplier_replacement": "سپلائر تبدیلی",
+    "supplier_credit": "سپلائر کریڈٹ",
+    "written_off": "رائٹ آف",
+    "unknown": "دیگر"
+  },
+  "resolutionHint": {
+    "direct_swap": "اسٹاک ← کوارنٹین",
+    "invoice_credit": "حصہ کم کریں",
+    "partial_allowance": "کریڈٹ"
+  },
+  "surplus": {
+    "cross_offset_with_clearing": "کراس آف سیٹ + خودکار کلیئرنگ",
+    "unit_customer_credit": "یونٹ کسٹمر کریڈٹ کے طور پر رکھیں",
+    "cash_refund": "ڈویژن سے کیش واپس کریں"
+  },
+  "tranche": {
+    "badge": "درست پیسہ حساب · صفر نقصان",
+    "targetInvoice": "مطلوبہ انوائس",
+    "searchInvoice": "انوائس تلاش کریں...",
+    "allOpenBills": "تمام کھلے بل",
+    "fifo": "FIFO",
+    "cashReceived": "وصول شدہ کیش ({{currency}})",
+    "allocationMode": "تقسیم کا طریقہ",
+    "preview": "لائیو ڈویژن تقسیم کا جائزہ ({{mode}})",
+    "left": "باقی: {{amount}}",
+    "confirm": "تصدیق کریں اور رسید پوسٹ کریں"
+  },
+  "claim": {
+    "noInvoices": "اس کسٹمر کے ابھی تک کوئی بل نہیں ہیں جن پر وارنٹی کلیم درج کیا جا سکے۔",
+    "noInvoicesHint": "ایسا کسٹمر منتخب کریں جس کی انوائس موجود ہو، یا پہلے کوئی آئٹم بل کریں۔",
+    "invoiceItem": "انوائس اور آئٹم",
+    "searchInvoiceItem": "انوائس یا آئٹم تلاش کریں...",
+    "resolutionType": "حل کا طریقہ",
+    "approvedCredit": "منظور شدہ کریڈٹ ({{currency}})",
+    "lateOverCredit": "تاخیر سے اضافی کریڈٹ کا اصول",
+    "lotInfo": "لاٹ: <bold>{{lot}}</bold> · کسٹمر کلیم تک: <bold>{{claimUntil}}</bold> · سپلائر: <bold>{{supplier}}</bold>",
+    "na": "دستیاب نہیں",
+    "noWarranty": "وارنٹی نہیں",
+    "none": "کوئی نہیں",
+    "managerOverride": "مینیجر اوور رائیڈ",
+    "defectNote": "خرابی / معائنہ نوٹ",
+    "defectPlaceholder": "خرابی یا وارنٹی معائنے کا نوٹ لکھیں...",
+    "defaultReason": "ٹچ کام نہیں کر رہا / ڈسپلے پینل وارنٹی میں خراب",
+    "post": "کلیم پوسٹ کریں"
+  },
+  "public": {
+    "loading": "لائیو کسٹمر اسٹیٹمنٹ لوڈ ہو رہی ہے...",
+    "notFoundTitle": "اسٹیٹمنٹ لنک نہیں ملا",
+    "loadFailedTitle": "اسٹیٹمنٹ لوڈ نہیں ہو سکی",
+    "notFoundBody": "ہو سکتا ہے یہ لائیو اسٹیٹمنٹ لنک ختم ہو گیا ہو یا دکان نے بدل دیا ہو۔",
+    "networkError": "اسٹیٹمنٹ لانے میں نیٹ ورک کا مسئلہ۔",
+    "verified": "تصدیق شدہ لائیو اسٹیٹمنٹ",
+    "customerAccount": "کسٹمر اکاؤنٹ",
+    "noPayments": "ابھی تک کوئی وصولی درج نہیں ہوئی۔",
+    "open": "بقایا {{amount}}",
+    "status": {
+      "paid": "ادا شدہ",
+      "partially_paid": "جزوی",
+      "approved": "کھلا",
+      "draft": "ڈرافٹ",
+      "voided": "منسوخ",
+      "unknown": "نامعلوم"
+    },
+    "proof": {
+      "title": "آن لائن ادائیگی کی؟ ٹرانسفر ریفرنس جمع کروائیں",
+      "bank": "بینک / راست",
+      "card": "کارڈ",
+      "reference": "TID / ریف #",
+      "amount": "رقم",
+      "notify": "دکان کو اطلاع دیں",
+      "sending": "بھیجا جا رہا ہے...",
+      "submitted": "ادائیگی کا ثبوت تصدیق کے لیے دکان کے لیجر کو بھیج دیا گیا۔",
+      "failed": "جمع کروانا ناکام رہا ({{status}})",
+      "networkError": "نیٹ ورک کا مسئلہ۔ دوبارہ کوشش کریں۔"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Languages, Moon, Sun } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
 import { QueryErrorState } from '../components/ui/query-error-state';
 import { SidebarLayout } from '../components/ui/sidebar-layout';
@@ -9,7 +10,7 @@ import { useKhataOverview } from '../features/khata/khata.queries';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { useSmartSettings } from '../features/settings/smart-settings.queries';
 import { CommandPalette } from './command-palette';
-import { DesktopSidebar } from './desktop-sidebar';
+import { DesktopSidebar, fiscalLabelKey } from './desktop-sidebar';
 import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
@@ -23,7 +24,8 @@ export function AppShell() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
-  const { t, cycleLocale } = useLocale();
+  const { t } = useTranslation('nav');
+  const { shortLabel, cycleLocale } = useLocale();
   const { isDark, toggleTheme } = useTheme();
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
@@ -48,8 +50,7 @@ export function AppShell() {
 
   const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'Tallymatic';
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
-  const fiscalLabels: Record<string, string> = { live: 'FBR: Live', sandbox: 'FBR: Test Mode', off: 'FBR: Off' };
-  const fiscalText = fiscalLabels[fiscalMode] ?? 'FBR: Off';
+  const fiscalText = t(fiscalLabelKey(fiscalMode));
   const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
@@ -61,7 +62,7 @@ export function AppShell() {
   if (sessionQuery.isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
-        Verifying session...
+        {t('shell.verifyingSession')}
       </div>
     );
   }
@@ -90,15 +91,16 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={cycleLocale}
+                aria-label={t('shell.switchLanguage', { current: shortLabel })}
                 className="inline-flex h-8 w-20 items-center justify-center gap-1 rounded-lg border border-zinc-950/10 bg-zinc-50 px-2 text-xs font-semibold text-zinc-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
               >
                 <Languages className="size-3.5 shrink-0" />
-                <span>{t.shortLabel}</span>
+                <span>{shortLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label="Toggle theme"
+                aria-label={t('shell.toggleTheme')}
                 className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-950/10 bg-zinc-50 text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
               >
                 {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
@@ -136,13 +138,13 @@ export function AppShell() {
 
         {khataQuery.isPending && !khataQuery.data && (
           <div className="py-12 text-center text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
-            Loading your workspace...
+            {t('shell.loadingWorkspace')}
           </div>
         )}
         {khataQuery.isError && (
           <div className="mb-4">
             <QueryErrorState
-              title="API unreachable"
+              title={t('shell.apiUnreachable')}
               error={khataQuery.error}
               onRetry={() => void khataQuery.refetch()}
             />

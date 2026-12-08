@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CloudOff, Plus, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { useDebouncedValue } from '../../app/use-debounced-value';
@@ -16,15 +16,18 @@ import type { KhataOverviewResponse } from '../khata/khata.types';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
+import { PosCatalogGrid } from './pos-catalog-grid';
 import { loadOfflinePosQueue, saveOfflinePosQueue, type QueuedPosOrder } from './pos-offline-queue';
 import { PosReceiptPreview } from './pos-receipt-preview';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface PosPageProps {
   data: KhataOverviewResponse;
 }
 
 export function PosPage({ data }: PosPageProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const banksQuery = useActiveBankAccounts();
   const [search, setSearch] = useState('');
@@ -71,7 +74,7 @@ export function PosPage({ data }: PosPageProps) {
 
   async function handleCheckout() {
     if (cart.length === 0) {
-      toast.error('Add at least one item to cart');
+      toast.error(t('page.toast.emptyCart'));
 
       return;
     }
@@ -87,7 +90,7 @@ export function PosPage({ data }: PosPageProps) {
       setQueue((prev) => [...prev, { clientOfflineId, queuedAt: new Date().toISOString(), payload, summaryTotal: cartTotal }]);
       setCart([]);
       setTendered('');
-      toast.success('Queued offline — will sync automatically when back online');
+      toast.success(t('page.toast.queued'));
 
       return;
     }
@@ -101,9 +104,9 @@ export function PosPage({ data }: PosPageProps) {
       setCart([]);
       setTendered('');
       invalidateLedgerQueries(qc);
-      toast.success(`Counter Sale ${res.receipt.invoiceNumber} settled (${res.receipt.receiptVoucherNo})`);
+      toast.success(t('page.toast.settled', { invoiceNumber: res.receipt.invoiceNumber, receiptNo: res.receipt.receiptVoucherNo }));
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     } finally {
       setIsBusy(false);
     }
@@ -134,28 +137,32 @@ export function PosPage({ data }: PosPageProps) {
 
     if (synced > 0) {
       invalidateLedgerQueries(qc);
-      toast.success(`Synced ${synced} offline sale(s)`);
+      toast.success(t('page.toast.synced', { count: synced }));
     }
   }
 
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Point of Sale Counter"
-        subtitle="Fast counter checkout with automatic stock cost, warranty dates, and offline backup."
+        title={t('page.title')}
+        subtitle={t('page.subtitle')}
         badge={
           <div className="flex items-center gap-2">
             <Select
               compact
-              ariaLabel="Counter tax rate"
+              ariaLabel={t('page.taxRateLabel')}
               value={String(taxRatePct)}
-              options={[{ value: '0', label: 'Tax 0%' }, { value: '18', label: 'Sales Tax 18%' }, { value: '5', label: 'Tax 5%' }]}
+              options={[
+                { value: '0', label: t('page.tax.none') },
+                { value: '18', label: t('page.tax.sales') },
+                { value: '5', label: t('page.tax.reduced') },
+              ]}
               className="w-[138px]"
               onChange={(next) => setTaxRatePct(Number(next) || 0)}
             />
             <Badge color={simulateOffline ? 'amber' : 'emerald'}>
               {simulateOffline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-              {simulateOffline ? 'Offline Mode' : 'Online'}
+              {simulateOffline ? t('page.offlineMode') : t('page.online')}
             </Badge>
           </div>
         }
@@ -163,12 +170,12 @@ export function PosPage({ data }: PosPageProps) {
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setSimulateOffline((v) => !v)}>
               <CloudOff className="size-4" />
-              <span>{simulateOffline ? 'Go Online' : 'Offline Mode'}</span>
+              <span>{simulateOffline ? t('page.goOnline') : t('page.offlineMode')}</span>
             </Button>
             {queue.length > 0 && (
               <Button size="sm" disabled={isBusy} onClick={() => void handleSyncQueue()}>
                 <RefreshCw className="size-4" />
-                <span>Sync Queue ({queue.length})</span>
+                <span>{t('page.syncQueue', { count: queue.length })}</span>
               </Button>
             )}
           </div>
@@ -177,28 +184,8 @@ export function PosPage({ data }: PosPageProps) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-7">
-          <Input placeholder="Scan barcode or search stocked items..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {catalog.map((prod) => (
-              <button
-                key={prod.id}
-                type="button"
-                onClick={() => addToCart(prod)}
-                className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-950/10 bg-white p-3.5 text-start hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-900/60"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{prod.name}</p>
-                  <p className="font-mono-num text-xs text-zinc-500">{prod.code} · {prod.stockOnHand} in stock</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(prod.salePrice, t.currencyPrefix)}
-                  </span>
-                  <Plus className="size-4 text-zinc-400" />
-                </div>
-              </button>
-            ))}
-          </div>
+          <Input placeholder={t('page.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <PosCatalogGrid catalog={catalog} currencyPrefix={currencyPrefix} onAdd={addToCart} />
         </div>
 
         <div className="space-y-4 lg:col-span-5">

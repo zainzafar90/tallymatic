@@ -1,0 +1,73 @@
+{
+  "page": {
+    "loading": "Tax aur IRIS workspace load ho raha hai...",
+    "loadFailed": "Tax compliance overview load nahi ho saka.",
+    "title": "Tax Rates aur FBR Filing",
+    "subtitle": "Sales Tax, Further Tax, Withholding Tax ki adaigi aur FBR Annex H1 / J return export sambhalein.",
+    "fbrBadge": "FBR Digital Invoicing: {{mode}}",
+    "testMode": "Test Mode",
+    "payWht": "FBR ko Withholding Tax ada karein",
+    "addRate": "Tax Rate Shamil karein",
+    "cards": {
+      "collected": "Wasool shuda Sales Tax",
+      "credit": "Purchase Tax Credit",
+      "netPayable": "Qabil-e-Adaigi Net Sales Tax",
+      "whtPayable": "Qabil-e-Adaigi Withholding Tax"
+    },
+    "ratesTitle": "Configure shuda Tax Rates",
+    "columns": {
+      "rate": "Rate %",
+      "nonFiler": "Non-Filer +"
+    },
+    "emptyRates": "Abhi koi custom tax rate configure nahi hua. GST, ADT, FED ya WHT slabs banane ke liye “Tax Rate Shamil karein” dabayein.",
+    "archive": "Archive karein",
+    "activate": "Faal karein",
+    "rateActivated": "Tax rate faal ho gaya",
+    "rateArchived": "Tax rate archive ho gaya",
+    "fiscalModes": {
+      "live": "LIVE",
+      "off": "BAND",
+      "unknown": "Maloom Nahi"
+    }
+  },
+  "annex": {
+    "h1Tab": "IRIS Annex H1 (Sales/Stock)",
+    "jTab": "IRIS Annex J (Purchases aur WHT)",
+    "export": "Annex {{annex}} CSV Export karein",
+    "hsCode": "HS Code",
+    "purchased": "Khareeda",
+    "sold": "Becha",
+    "closing": "Closing",
+    "taxableSales": "Taxable Sales",
+    "outputGst": "Output GST",
+    "ntn": "NTN",
+    "bills": "Bills",
+    "taxablePurchases": "Taxable Purchases",
+    "inputGst": "Input GST",
+    "whtWithheld": "Kata hua WHT",
+    "filer": "Filer",
+    "nonFiler": "Non-Filer"
+  },
+  "drawer": {
+    "rateTitle": "Regional Tax Rate Configure karein",
+    "remitTitle": "Kata hua WHT FBR ko ada karein",
+    "subtitle": "FBR ke mutabiq GST / ADT / FED / WHT schedules",
+    "taxType": "Tax ki Qism",
+    "gst": "General Sales Tax (GST)",
+    "adt": "Additional / Further Tax (ADT)",
+    "fed": "Federal Excise Duty (FED)",
+    "wht": "Withholding Tax (WHT)",
+    "descPlaceholder": "Standard Sales Tax 18%",
+    "region": "Region",
+    "baseRate": "Base Rate %",
+    "nonFilerFurther": "Non-Filer Further %",
+    "bankAccount": "Bank / Cash Account",
+    "amountPkr": "Raqam (PKR)",
+    "taxPeriod": "Tax Period",
+    "cpr": "FBR CPR Number",
+    "saveRate": "Tax Rate Save karein",
+    "postRemit": "FBR Adaigi Post karein",
+    "rateSaved": "Tax rate {{code}} save ho gaya",
+    "remitted": "FBR WHT adaigi {{voucherNo}} post ho gayi"
+  }
+}

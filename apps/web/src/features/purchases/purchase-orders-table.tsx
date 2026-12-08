@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -13,25 +14,27 @@ export interface PurchaseOrdersTableProps {
 }
 
 export function PurchaseOrdersTable({ orders, currencyPrefix, onConvertToBill }: PurchaseOrdersTableProps) {
+  const { t } = useTranslation(['purchases', 'common']);
+
   return (
     <TableContainer>
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-4 py-3 text-start">Order #</th>
-            <th className="px-4 py-3 text-start">Supplier</th>
-            <th className="px-4 py-3 text-start">Order Date</th>
-            <th className="px-4 py-3 text-end">Ordered / Billed</th>
-            <th className="px-4 py-3 text-end">Total</th>
-            <th className="px-4 py-3 text-start">Status</th>
-            <th className="px-4 py-3 text-end">Action</th>
+            <th className="px-4 py-3 text-start">{t('orders.columns.number')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
+            <th className="px-4 py-3 text-start">{t('orders.columns.orderDate')}</th>
+            <th className="px-4 py-3 text-end">{t('orders.columns.orderedBilled')}</th>
+            <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
+            <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+            <th className="px-4 py-3 text-end">{t('orders.columns.action')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
           {orders.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                No purchase orders created yet.
+                {t('orders.empty')}
               </td>
             </tr>
           ) : (
@@ -46,15 +49,15 @@ export function PurchaseOrdersTable({ orders, currencyPrefix, onConvertToBill }:
                   <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{po.supplierName}</td>
                   <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={po.orderDate} /></td>
                   <td className="px-4 py-3 text-end font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
-                    {billedQty} / {orderedQty}
+                    <span dir="ltr">{billedQty} / {orderedQty}</span>
                   </td>
-                  <td className="px-4 py-3 text-end font-mono-num font-semibold">{formatCurrency(po.total, currencyPrefix)}</td>
+                  <td className="px-4 py-3 text-end font-mono-num font-semibold">{formatDisplayCurrency(po.total, currencyPrefix)}</td>
                   <td className="px-4 py-3"><StatusBadge status={po.status} /></td>
                   <td className="px-4 py-3 text-end">
                     {canBill && onConvertToBill && (
                       <Button size="xs" variant="outline" onClick={() => onConvertToBill(po)}>
-                        <span>Convert to Bill</span>
-                        <ArrowRight className="size-3" />
+                        <span>{t('actions.convertToBill')}</span>
+                        <ArrowRight className="size-3 rtl:rotate-180" />
                       </Button>
                     )}
                   </td>

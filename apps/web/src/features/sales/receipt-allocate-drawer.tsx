@@ -1,11 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useAllocateReceiptAdvanceMutation, useOffsetSalesCreditMutation } from './sales-register.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface AllocateAdvanceTarget {
   receiptId: string;
@@ -24,6 +26,7 @@ export function ReceiptAllocateDrawer({
   currencyPrefix: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(['sales', 'common']);
   const [allocationDate, setAllocationDate] = useState(target?.defaultDate ?? '');
   const [allocationMode, setAllocationMode] = useState<'pro_rata' | 'priority_waterfall'>('pro_rata');
   const allocMut = useAllocateReceiptAdvanceMutation();
@@ -47,39 +50,39 @@ export function ReceiptAllocateDrawer({
       });
 
       idemKeyRef.current = crypto.randomUUID();
-      toast.success(`Applied ${formatCurrency(res.allocation.appliedAmount, currencyPrefix)} to open invoices`);
+      toast.success(t('allocate.toast.applied', { amount: isolateLtr(formatDisplayCurrency(res.allocation.appliedAmount, currencyPrefix)) }));
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
   return (
     <SheetDialog
       isOpen={Boolean(target)}
-      title={target ? `Apply Advance — ${target.voucherNo}` : 'Apply Receipt Advance'}
-      subtitle={target ? `${target.customerName} · Unallocated advance: ${formatCurrency(target.unallocated, currencyPrefix)}` : undefined}
+      title={target ? t('allocate.titleWithNo', { voucherNo: target.voucherNo }) : t('allocate.title')}
+      subtitle={target ? t('allocate.subtitle', { customer: target.customerName, amount: isolateLtr(formatDisplayCurrency(target.unallocated, currencyPrefix)) }) : undefined}
       size="md"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Input type="date" label="Allocation Date" value={allocationDate} onChange={(e) => setAllocationDate(e.target.value)} required />
+        <Input type="date" label={t('allocate.allocationDate')} value={allocationDate} onChange={(e) => setAllocationDate(e.target.value)} required />
         <Select
-          label="Division Split Method"
+          label={t('record.form.splitMethod')}
           value={allocationMode}
           onChange={(v) => setAllocationMode(v as 'pro_rata' | 'priority_waterfall')}
           options={[
-            { value: 'pro_rata', label: 'Split Proportionally (By Balance Owed)' },
-            { value: 'priority_waterfall', label: 'By Division Priority Order' },
+            { value: 'pro_rata', label: t('record.form.proRata') },
+            { value: 'priority_waterfall', label: t('record.form.priorityOrder') },
           ]}
         />
         <p className="text-xs text-zinc-500">
-          Applies the remaining advance to this customer&apos;s oldest open invoices automatically.
+          {t('allocate.hint')}
         </p>
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" disabled={allocMut.isPending}>
-            {allocMut.isPending ? 'Applying...' : 'Apply to Open Invoices'}
+            {allocMut.isPending ? t('allocate.applying') : t('allocate.applyToOpen')}
           </Button>
         </div>
       </form>
@@ -107,6 +110,7 @@ export function CreditOffsetDrawer({
   currencyPrefix: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(['sales', 'common']);
   const [targetInvoiceId, setTargetInvoiceId] = useState(openInvoices[0]?.id ?? '');
   const [offsetDate, setOffsetDate] = useState(target?.defaultDate ?? '');
   const [amountMajor, setAmountMajor] = useState('');
@@ -134,45 +138,45 @@ export function CreditOffsetDrawer({
       });
 
       idemKeyRef.current = crypto.randomUUID();
-      toast.success(`Applied ${formatCurrency(res.offset.appliedAmount, currencyPrefix)} credit to invoice`);
+      toast.success(t('allocate.toast.creditApplied', { amount: isolateLtr(formatDisplayCurrency(res.offset.appliedAmount, currencyPrefix)) }));
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
   return (
     <SheetDialog
       isOpen={Boolean(target)}
-      title={target ? `Apply Credit Note — ${target.creditNumber}` : 'Apply Credit Note'}
-      subtitle={target ? `${target.customerName} · Available credit: ${formatCurrency(target.availableCredit, currencyPrefix)}` : undefined}
+      title={target ? t('allocate.creditTitleWithNo', { creditNumber: target.creditNumber }) : t('allocate.creditTitle')}
+      subtitle={target ? t('allocate.creditSubtitle', { customer: target.customerName, amount: isolateLtr(formatDisplayCurrency(target.availableCredit, currencyPrefix)) }) : undefined}
       size="md"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {openInvoices.length === 0 ? (
-          <p className="text-xs text-zinc-500">This customer has no open unpaid invoices to apply credit against.</p>
+          <p className="text-xs text-zinc-500">{t('allocate.noOpenInvoices')}</p>
         ) : (
           <>
             <Select
               searchable
-              label="Target Open Invoice"
-              placeholder="Search invoice..."
+              label={t('allocate.targetInvoice')}
+              placeholder={t('allocate.searchInvoice')}
               value={activeInvoiceId}
               onChange={setTargetInvoiceId}
               options={openInvoices.map((inv) => ({
                 value: inv.id,
-                label: `${inv.invoiceNumber} — Balance ${formatCurrency(inv.balanceDue, currencyPrefix)}`,
+                label: t('allocate.invoiceOption', { number: inv.invoiceNumber, balance: formatDisplayCurrency(inv.balanceDue, currencyPrefix) }),
               }))}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Input type="date" label="Offset Date" value={offsetDate} onChange={(e) => setOffsetDate(e.target.value)} required />
-              <Input label="Amount (Blank = Max)" value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} placeholder="Auto max" isMono />
+              <Input type="date" label={t('allocate.offsetDate')} value={offsetDate} onChange={(e) => setOffsetDate(e.target.value)} required />
+              <Input label={t('allocate.amountBlankMax')} value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} placeholder={t('allocate.autoMax')} isMono />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
               <Button type="submit" disabled={offsetMut.isPending}>
-                {offsetMut.isPending ? 'Applying...' : 'Apply Credit'}
+                {offsetMut.isPending ? t('allocate.applying') : t('allocate.applyCredit')}
               </Button>
             </div>
           </>

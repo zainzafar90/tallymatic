@@ -76,9 +76,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Bank Reconciliation, Ledger, Members
     const wsRes = await app.request(`/api/banking/accounts/${bankId}/reconciliation?statementDate=${today}`);
 
     expect(wsRes.status).toBe(200);
-    const ws = (await wsRes.json()) as { unreconciledLines: Array<{ id: string }> };
+    const ws = (await wsRes.json()) as { unreconciledLines: Array<{ id: string; voucherType: string }> };
 
     expect(ws.unreconciledLines.length).toBeGreaterThan(0);
+    expect(ws.unreconciledLines.every((l) => l.voucherType.length > 0)).toBe(true);
     const targetLineId = ws.unreconciledLines[0]?.id ?? '';
 
     const recRes = await send(app, 'POST', '/api/banking/reconciliations', {

@@ -1,0 +1,78 @@
+{
+  "combobox": {
+    "placeholder": "تلاش کے لیے لکھیں...",
+    "toggleOptions": "آپشنز کھولیں/بند کریں",
+    "noMatches": "“{{query}}” کے لیے کچھ نہیں ملا",
+    "showingLimit": "{{total}} میں سے {{shown}} دکھائے جا رہے ہیں — محدود کرنے کے لیے لکھیں"
+  },
+  "select": {
+    "placeholder": "منتخب کریں..."
+  },
+  "datePicker": {
+    "placeholder": "تاریخ منتخب کریں",
+    "clearDate": "تاریخ ہٹائیں",
+    "loadingCalendar": "کیلنڈر لوڈ ہو رہا ہے..."
+  },
+  "calendar": {
+    "previousMonth": "پچھلا مہینہ",
+    "nextMonth": "اگلا مہینہ",
+    "monthLabel": "کیلنڈر کا مہینہ",
+    "yearLabel": "کیلنڈر کا سال",
+    "today": "آج ({{day}}/{{month}})",
+    "dayToday": "آج، {{date}}",
+    "daySelected": "{{date}}، منتخب",
+    "dayTodaySelected": "آج، {{date}}، منتخب",
+    "weekNumber": "ہفتہ {{number}}",
+    "weekNumberHeader": "ہفتے کا نمبر",
+    "navigation": "کیلنڈر نیویگیشن"
+  },
+  "pagination": {
+    "showing": "<b>{{total}}</b> میں سے <b>{{start}}–{{end}}</b> دکھائے جا رہے ہیں",
+    "page": "صفحہ {{page}} / {{pages}}",
+    "previous": "پچھلا",
+    "next": "اگلا"
+  },
+  "money": {
+    "due": "واجب الادا",
+    "advance": "ایڈوانس"
+  },
+  "sheet": {
+    "closeDialog": "ڈائیلاگ بند کریں"
+  },
+  "nav": {
+    "open": "مینو کھولیں",
+    "close": "مینو بند کریں"
+  },
+  "actionMenu": {
+    "more": "مزید"
+  },
+  "voidDocument": {
+    "subtitle": "{{voucherNo}} کے لیے جنرل لیجر میں ناقابلِ تبدیل الٹا اندراج ہوگا اور سب لیجر بیلنس بحال ہو جائیں گے۔",
+    "dateLabel": "منسوخی / الٹے اندراج کی تاریخ",
+    "reasonLabel": "آڈٹ کی وجہ",
+    "reasonPlaceholder": "مثلاً غلط پارٹی یا دہرا اندراج",
+    "reasonTooShort": "براہِ کرم آڈٹ کی مختصر وجہ لکھیں (کم از کم 3 حروف)",
+    "voiding": "منسوخ ہو رہا ہے...",
+    "confirm": "{{voucherNo}} کی منسوخی کی تصدیق کریں",
+    "success": "{{voucherNo}} منسوخ ہو گیا",
+    "successWithReversal": "{{voucherNo}} منسوخ ہو گیا (الٹا اندراج {{reversalNo}})"
+  },
+  "pdf": {
+    "copySummary": "خلاصہ کاپی کریں",
+    "whatsApp": "واٹس ایپ",
+    "openPrint": "PDF کھولیں / پرنٹ کریں",
+    "download": "PDF ڈاؤن لوڈ کریں",
+    "generating": "سرور پر ویکٹر PDF بن رہی ہے...",
+    "noUrl": "PDF کا URL نہیں دیا گیا",
+    "failed": "PDF نہیں بن سکی ({{status}})",
+    "notPdf": "سرور نے PDF دستاویز واپس نہیں کی",
+    "networkError": "PDF لوڈ کرتے وقت نیٹ ورک کی خرابی",
+    "downloaded": "{{filename}}.pdf ڈاؤن لوڈ ہو گئی",
+    "summaryCopied": "واؤچر کا خلاصہ کاپی ہو گیا",
+    "clipboardUnavailable": "کلپ بورڈ کاپی دستیاب نہیں"
+  },
+  "voucher": {
+    "a4": "A4 ویکٹر PDF",
+    "thermal": "80mm تھرمل رول"
+  }
+}

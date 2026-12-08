@@ -1,0 +1,41 @@
+{
+  "page": {
+    "loading": "ملٹی کرنسی FX ڈیسک لوڈ ہو رہا ہے...",
+    "loadFailed": "FX کا جائزہ لوڈ نہیں ہو سکا۔",
+    "title": "ملٹی کرنسی اور FX ری ویلیوایشن",
+    "subtitle": "بیس کرنسی {{base}} · درست 8dp انٹیجر کنورژن اور مدت کے اختتام پر FXR نفع/نقصان پوسٹنگ",
+    "setRate": "اسپاٹ ریٹ مقرر کریں",
+    "runReval": "FX ری ویلیوایشن چلائیں",
+    "ratesTitle": "فعال اسپاٹ ایکسچینج ریٹس",
+    "voucher": "واؤچر",
+    "pair": "جوڑی",
+    "effective": "مؤثر",
+    "rate": "ریٹ",
+    "noRates": "ابھی کوئی حسب ضرورت FX اسپاٹ ریٹ مقرر نہیں ہوا۔",
+    "revalTitle": "مدت کے اختتام کی FX ری ویلیوایشنز (FXR)",
+    "foreignBal": "غیر ملکی بیلنس",
+    "closingRate": "اختتامی ریٹ",
+    "gainLoss": "نفع / نقصان",
+    "noReval": "ابھی کوئی FX ری ویلیوایشن پوسٹ نہیں ہوئی۔",
+    "badge_one": "{{count}} ISO-4217 کرنسی",
+    "badge_other": "{{count}} ISO-4217 کرنسیاں"
+  },
+  "drawer": {
+    "rateTitle": "اسپاٹ ایکسچینج ریٹ مقرر کریں",
+    "revalTitle": "مدت کے اختتام کی FX ری ویلیوایشن (FXR) چلائیں",
+    "subtitle": "148 ISO-4217 کرنسیاں · بیس {{base}}",
+    "currency": "غیر ملکی کرنسی",
+    "currencySearch": "کرنسی تلاش کریں (USD, AED, SAR...)",
+    "account": "غیر ملکی کرنسی اکاؤنٹ",
+    "accountSearch": "مالیاتی اکاؤنٹ تلاش کریں...",
+    "accountOption": "{{code}} {{name}} (بیس: {{balance}})",
+    "foreignBalance": "غیر ملکی بیلنس ({{currency}})",
+    "rateLabel": "ریٹ (1 {{currency}} = ؟ {{base}})",
+    "notes": "ری ویلیوایشن نوٹس",
+    "notesPlaceholder": "ماہ کے آخر کا SBP اختتامی ریٹ",
+    "saveRate": "اسپاٹ ریٹ محفوظ کریں",
+    "postFxr": "FXR جرنل پوسٹ کریں",
+    "rateSaved": "{{currency}}/{{base}} ریٹ {{rate}} محفوظ ہو گیا",
+    "posted": "FX ری ویلیوایشن {{voucherNo}} پوسٹ ہو گئی"
+  }
+}

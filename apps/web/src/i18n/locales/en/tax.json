@@ -1,0 +1,73 @@
+{
+  "page": {
+    "loading": "Loading tax & IRIS workspace...",
+    "loadFailed": "Failed to load tax compliance overview.",
+    "title": "Tax Rates & FBR Filing",
+    "subtitle": "Manage Sales Tax, Further Tax, Withholding Tax remittances, and FBR Annex H1 / J return exports.",
+    "fbrBadge": "FBR Digital Invoicing: {{mode}}",
+    "testMode": "Test Mode",
+    "payWht": "Pay Withholding Tax to FBR",
+    "addRate": "Add Tax Rate",
+    "cards": {
+      "collected": "Sales Tax Collected",
+      "credit": "Purchase Tax Credit",
+      "netPayable": "Net Sales Tax Payable",
+      "whtPayable": "Withholding Tax Payable"
+    },
+    "ratesTitle": "Configured Tax Rates",
+    "columns": {
+      "rate": "Rate %",
+      "nonFiler": "Non-Filer +"
+    },
+    "emptyRates": "No custom tax rates configured yet. Click “Add Tax Rate” to define GST, ADT, FED, or WHT slabs.",
+    "archive": "Archive",
+    "activate": "Activate",
+    "rateActivated": "Tax rate marked active",
+    "rateArchived": "Tax rate marked inactive",
+    "fiscalModes": {
+      "live": "LIVE",
+      "off": "OFF",
+      "unknown": "N/A"
+    }
+  },
+  "annex": {
+    "h1Tab": "IRIS Annex H1 (Sales/Stock)",
+    "jTab": "IRIS Annex J (Purchases & WHT)",
+    "export": "Export Annex {{annex}} CSV",
+    "hsCode": "HS Code",
+    "purchased": "Purchased",
+    "sold": "Sold",
+    "closing": "Closing",
+    "taxableSales": "Taxable Sales",
+    "outputGst": "Output GST",
+    "ntn": "NTN",
+    "bills": "Bills",
+    "taxablePurchases": "Taxable Purchases",
+    "inputGst": "Input GST",
+    "whtWithheld": "WHT Withheld",
+    "filer": "Filer",
+    "nonFiler": "Non-Filer"
+  },
+  "drawer": {
+    "rateTitle": "Configure Regional Tax Rate",
+    "remitTitle": "Remit Withheld WHT to FBR",
+    "subtitle": "FBR-compliant GST / ADT / FED / WHT schedules",
+    "taxType": "Tax Type",
+    "gst": "General Sales Tax (GST)",
+    "adt": "Additional / Further Tax (ADT)",
+    "fed": "Federal Excise Duty (FED)",
+    "wht": "Withholding Tax (WHT)",
+    "descPlaceholder": "Standard Sales Tax 18%",
+    "region": "Region",
+    "baseRate": "Base Rate %",
+    "nonFilerFurther": "Non-Filer Further %",
+    "bankAccount": "Bank / Cash Account",
+    "amountPkr": "Amount (PKR)",
+    "taxPeriod": "Tax Period",
+    "cpr": "FBR CPR Number",
+    "saveRate": "Save Tax Rate",
+    "postRemit": "Post FBR Remittance",
+    "rateSaved": "Saved tax rate {{code}}",
+    "remitted": "Posted FBR WHT remittance {{voucherNo}}"
+  }
+}

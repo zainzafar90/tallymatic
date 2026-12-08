@@ -1,0 +1,51 @@
+{
+  "page": {
+    "title": "Stock Warranty aur Supplier Claims",
+    "subtitle": "Shelf par pare stock ki supplier warranty khatam hone se pehle khabardar karta hai aur sale par customer ki warranty tareekhein khud mehfooz karta hai.",
+    "loading": "Stock lots load ho rahe hain...",
+    "loadFailed": "Shelf-warranty board load nahi ho saka: {{message}}",
+    "badges": {
+      "expired": "Expire: {{count}}",
+      "critical": "Critical ≤7 din: {{count}}",
+      "quarantine_one": "Quarantine: {{count}} unit",
+      "quarantine_other": "Quarantine: {{count}} units"
+    }
+  },
+  "toast": {
+    "rmaSettled": "Supplier RMA settle ho gaya: {{claimNumber}}"
+  },
+  "lots": {
+    "columns": {
+      "lot": "Lot / Stamp",
+      "productDivision": "Product aur Division",
+      "qtyValue": "Miqdaar / Qeemat",
+      "shelfWarranty": "Supplier Shelf-Warranty",
+      "ifSoldToday": "Aaj Bikne Par"
+    },
+    "received": "{{unit}} · Wasool: {{date}}",
+    "physicalExpiry": " · Asal Expiry {{date}}",
+    "deadlineExpired": "EXPIRE ({{days}} din pehle)",
+    "deadlineLeft": "{{days}} din baaqi ({{date}})",
+    "noneConfigured": "Muqarrar nahi",
+    "validUntil": "{{date}} tak valid",
+    "noWarranty": "Warranty Nahi (Clearance)",
+    "units_one": "{{count}} unit",
+    "units_other": "{{count}} units"
+  },
+  "rma": {
+    "heading": "Customer Warranty Claims aur Supplier Recovery ({{count}})",
+    "empty": "Abhi tak koi warranty claim log nahi hua. <b>Customer Ledger (Khata)</b> kholein aur kisi bhi invoice par claim log karein, kharab maal Quarantine Claim Stock (230102) mein chala jayega aur yahan queue mein nazar aayega.",
+    "replaced": "Supplier Ne Maal Badal Diya",
+    "creditNote": "Supplier Credit Note",
+    "writeOff": "Nuqsan Write Off Karein",
+    "closed": "Band",
+    "status": {
+      "openWithSupplier": "Supplier ke paas open",
+      "unrecoverable": "Wasool nahi ho sakta",
+      "supplierReplacement": "Supplier ne badal diya",
+      "supplierCredit": "Supplier credit",
+      "writtenOff": "Write off",
+      "customerLogged": "Customer ne log kiya"
+    }
+  }
+}

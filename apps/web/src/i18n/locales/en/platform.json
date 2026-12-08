@@ -1,0 +1,125 @@
+{
+  "page": {
+    "loading": "Loading SaaS platform & integrations...",
+    "loadFailed": "Failed to load platform controls.",
+    "title": "Data Import, Integrations & Plan",
+    "subtitle": "Manage your subscription plan, bulk-import CSV spreadsheets (accounts, customers, suppliers, products, opening balances), and connect Shopify, WhatsApp, or online payments.",
+    "connectors": "Connectors & Messaging",
+    "importer": "Migration Importer (CSV)"
+  },
+  "dialogs": {
+    "import": "Data Migration Importer (CSV)",
+    "integration": "Integrations & Outbound Messaging"
+  },
+  "plan": {
+    "title": "Active Subscription Plan",
+    "hint": "Controls which advanced reports and business features are unlocked.",
+    "custom": "Custom / Unlocked",
+    "perMonth": "{{price}}/mo",
+    "limits": "{{users}} · {{locations}}",
+    "current": "Current Plan",
+    "switch": "Switch Tier",
+    "addons": {
+      "analytical": "Analytical 12-Month Pivots",
+      "shopify": "Shopify Store Webhook Sync",
+      "whatsapp": "WhatsApp / SMS Reminders",
+      "onlinePayments": "Online Payment Links",
+      "fbrLive": "FBR PRAL Digital Invoicing"
+    },
+    "users_one": "{{count}} user",
+    "users_other": "{{count}} users",
+    "locations_one": "{{count}} location",
+    "locations_other": "{{count}} locations"
+  },
+  "integrations": {
+    "title": "Connected Integrations",
+    "empty": "No connectors configured yet.",
+    "hmacReady": "HMAC Ready"
+  },
+  "history": {
+    "title": "CSV Import History",
+    "empty": "No migration imports run yet.",
+    "rows_one": "{{imported}}/{{count}} row",
+    "rows_other": "{{imported}}/{{count}} rows"
+  },
+  "portal": {
+    "title": "Portal Payments & Messages",
+    "empty": "No portal notifications or messages yet."
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "configured": "Configured",
+    "pending": "Pending",
+    "imported": "Imported",
+    "validated": "Validated",
+    "dryRun": "Dry Run",
+    "failed": "Failed",
+    "queued": "Queued",
+    "sent": "Sent",
+    "delivered": "Delivered"
+  },
+  "toast": {
+    "planUpdated": "Subscription plan updated",
+    "addonUpdated": "Add-on entitlement updated",
+    "integrationSaved": "Integration saved",
+    "messageSent": "Notification dispatched",
+    "dryRun": "Dry-run validated: {{imported}}/{{total}} ready",
+    "imported_one": "Imported {{count}} row",
+    "imported_other": "Imported {{count}} rows"
+  },
+  "integration": {
+    "configure": "Configure Connector",
+    "send": "Send Notification",
+    "provider": "Provider",
+    "providers": {
+      "shopify": "Shopify Store Sync (HMAC Webhook → SO)",
+      "whatsapp": "WhatsApp Business Cloud API",
+      "emailSmtp": "Email SMTP / Resend",
+      "sms": "SMS Gateway (Pakistan Local)",
+      "onlinePayments": "Online Payments (JazzCash / EasyPaisa / Stripe)"
+    },
+    "displayName": "Display Name",
+    "secret": "Webhook / API Secret (AES-256 Encrypted)",
+    "secretPlaceholder": "Optional 8+ char secret",
+    "saveEnable": "Save & Enable Connector",
+    "channel": "Channel",
+    "channels": {
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "sms": "SMS"
+    },
+    "recipient": "Recipient",
+    "message": "Message",
+    "defaultMessage": "Assalam-o-Alaikum, your live Tallymatic customer statement is ready.",
+    "dispatch": "Dispatch Message"
+  },
+  "octal": {
+    "datasets": {
+      "customers": "Customers Directory (CSV)",
+      "suppliers": "Suppliers Directory (CSV)",
+      "coa": "Chart of Accounts (CSV)",
+      "productsOpeningStock": "Products & Opening Stock (Multi-Lot FIFO)",
+      "priceLists": "Wholesale Price Lists (CSV)",
+      "customerOpeningBalances": "Customer Opening Balances (AR Invoices)",
+      "supplierOpeningBalances": "Supplier Opening Balances (AP Bills)",
+      "openingBalances": "Other Opening Trial Balances (Non-Control JN)"
+    },
+    "datasetType": "Dataset Type",
+    "cutoverDate": "Cutover Date",
+    "loadedFile": "Loaded file: {{name}}",
+    "uploadHint": "Upload a .csv export (up to 10,000 rows) or paste below",
+    "chooseFile": "Choose CSV File",
+    "csvContent": "CSV Content (Header Row Required)",
+    "summary": {
+      "dryRun_one": "Dry-Run Result: {{imported}}/{{count}} row ready · {{skipped}} skipped",
+      "dryRun_other": "Dry-Run Result: {{imported}}/{{count}} rows ready · {{skipped}} skipped",
+      "import_one": "Import Summary: {{imported}}/{{count}} row ready · {{skipped}} skipped",
+      "import_other": "Import Summary: {{imported}}/{{count}} rows ready · {{skipped}} skipped"
+    },
+    "rowError": "Row {{row}}: {{reason}}",
+    "validate": "Validate Dry-Run",
+    "importing": "Importing...",
+    "commit": "Commit Import"
+  }
+}

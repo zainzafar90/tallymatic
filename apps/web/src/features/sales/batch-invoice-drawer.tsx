@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { todayPktIsoDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
@@ -8,6 +9,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { SalesRegisterResponse } from './sales-register.api';
 import { useBatchInvoicesMutation } from './sales-register.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 interface BatchRow {
   key: string;
@@ -24,6 +26,7 @@ export interface BatchInvoiceDrawerProps {
 }
 
 export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawerProps) {
+  const { t } = useTranslation(['sales', 'common']);
   const firstCust = data.customers[0]?.id ?? '';
   const firstProd = data.products[0];
   const [invoiceDate, setInvoiceDate] = useState(() => todayPktIsoDate());
@@ -50,7 +53,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
     const valid = rows.filter((r) => r.customerId && r.productId && Number(r.qty) > 0);
 
     if (valid.length === 0) {
-      toast.error('Add at least one valid invoice row');
+      toast.error(t('batch.toast.addRow'));
 
       return;
     }
@@ -73,28 +76,28 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
       });
 
       idemKeyRef.current = crypto.randomUUID();
-      toast.success(`Posted ${res.count} batch sales invoice(s)`);
+      toast.success(t('batch.toast.posted', { count: res.count }));
       onClose();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
   return (
     <SheetDialog
       isOpen={isOpen}
-      title="Batch Sales Invoices"
-      subtitle="Post multiple customer invoices in one click — all succeed or roll back together."
+      title={t('invoices.menu.batchInvoices')}
+      subtitle={t('batch.subtitle')}
       size="lg"
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="w-48">
-            <Input type="date" label="Invoice Date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} required />
+            <Input type="date" label={t('header.invoiceDate')} value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} required />
           </div>
           <Button type="button" size="xs" variant="outline" onClick={addRow}>
-            <Plus className="size-3.5" /> Add Invoice Row
+            <Plus className="size-3.5" /> {t('batch.addRow')}
           </Button>
         </div>
 
@@ -104,8 +107,8 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
               <div className="sm:col-span-4">
                 <Select
                   searchable
-                  label={idx === 0 ? 'Customer' : undefined}
-                  placeholder="Search customer..."
+                  label={idx === 0 ? t('common:fields.customer') : undefined}
+                  placeholder={t('quote.searchCustomer')}
                   value={row.customerId}
                   onChange={(val) => updateRow(idx, { customerId: val })}
                   options={data.customers.map((c) => ({ value: c.id, label: c.name }))}
@@ -114,22 +117,22 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
               <div className="sm:col-span-4">
                 <Select
                   searchable
-                  label={idx === 0 ? 'Product' : undefined}
-                  placeholder="Search SKU or product..."
+                  label={idx === 0 ? t('common:fields.product') : undefined}
+                  placeholder={t('quote.searchProduct')}
                   value={row.productId}
                   onChange={(val) => updateRow(idx, { productId: val })}
                   options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
                 />
               </div>
               <div className="sm:col-span-1">
-                <Input label={idx === 0 ? 'Qty' : undefined} type="number" min="0.01" step="0.01" value={row.qty} onChange={(e) => updateRow(idx, { qty: e.target.value })} isMono required />
+                <Input label={idx === 0 ? t('lines.columns.qty') : undefined} type="number" min="0.01" step="0.01" value={row.qty} onChange={(e) => updateRow(idx, { qty: e.target.value })} isMono required />
               </div>
               <div className="sm:col-span-2">
-                <Input label={idx === 0 ? 'Rate' : undefined} value={row.unitPrice} onChange={(e) => updateRow(idx, { unitPrice: e.target.value })} placeholder="Auto" isMono />
+                <Input label={idx === 0 ? t('common:fields.rate') : undefined} value={row.unitPrice} onChange={(e) => updateRow(idx, { unitPrice: e.target.value })} placeholder={t('lines.auto')} isMono />
               </div>
               <div className="flex items-end justify-end sm:col-span-1">
                 {rows.length > 1 && (
-                  <Button type="button" size="xs" variant="ghost" aria-label="Remove row" onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}>
+                  <Button type="button" size="xs" variant="ghost" aria-label={t('batch.removeRow')} onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}>
                     <Trash2 className="size-3.5 text-rose-500" />
                   </Button>
                 )}
@@ -139,9 +142,9 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" disabled={batchMut.isPending}>
-            {batchMut.isPending ? 'Posting...' : `Post ${rows.length} Invoice(s)`}
+            {batchMut.isPending ? t('common:states.posting') : t('batch.postInvoices', { count: rows.length })}
           </Button>
         </div>
       </form>

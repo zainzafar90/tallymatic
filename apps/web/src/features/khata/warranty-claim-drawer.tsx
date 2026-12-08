@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { formatCurrency } from '../../app/format-currency';
+import { Trans, useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -24,7 +25,8 @@ export function WarrantyClaimDrawer({
   onCancel,
   onSubmit,
 }: WarrantyClaimDrawerProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation(['ledger', 'common']);
+  const { currencyPrefix } = useLocale();
   const firstInvoice = invoices[0];
   const firstLine = firstInvoice?.lines[0];
 
@@ -33,7 +35,7 @@ export function WarrantyClaimDrawer({
   const [resolution, setResolution] = useState<ClaimResolutionKind>('invoice_credit');
   const [surplusMode, setSurplusMode] = useState<ClaimSurplusMode>('cross_offset_with_clearing');
   const [amountInput, setAmountInput] = useState<string>(firstLine ? firstLine.unitPrice.toFixed(2) : '');
-  const [reason, setReason] = useState<string>('Touch dead / defective display panel under warranty');
+  const [reason, setReason] = useState<string>(() => t('claim.defaultReason'));
   const [isOverrideExpired, setIsOverrideExpired] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
 
@@ -95,8 +97,8 @@ export function WarrantyClaimDrawer({
   if (!targetInvoice || !targetLine) {
     return (
       <div className="space-y-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        <p>This customer has no billed invoices yet to log a warranty claim against.</p>
-        <p className="text-xs">Select a customer with an existing invoice, or bill an item first.</p>
+        <p>{t('claim.noInvoices')}</p>
+        <p className="text-xs">{t('claim.noInvoicesHint')}</p>
       </div>
     );
   }
@@ -105,20 +107,20 @@ export function WarrantyClaimDrawer({
     inv.lines.map((line) => ({
       value: `${inv.id}::${line.id}`,
       label: `${inv.invoiceNumber} · ${line.productName}`,
-      description: formatCurrency(line.unitPrice, t.currencyPrefix),
+      description: formatDisplayCurrency(line.unitPrice, currencyPrefix),
     }))
   );
 
   const resolutionOptions = [
-    { value: 'invoice_credit', label: 'Invoice Credit', description: 'Deduct slice' },
-    { value: 'direct_swap', label: 'Direct Swap', description: 'Stock → Quar.' },
-    { value: 'partial_allowance', label: 'Partial Allowance', description: 'Credit' },
+    { value: 'invoice_credit', label: t('resolution.invoice_credit'), description: t('resolutionHint.invoice_credit') },
+    { value: 'direct_swap', label: t('resolution.direct_swap'), description: t('resolutionHint.direct_swap') },
+    { value: 'partial_allowance', label: t('resolution.partial_allowance'), description: t('resolutionHint.partial_allowance') },
   ];
 
   const surplusOptions = [
-    { value: 'cross_offset_with_clearing', label: 'Cross-Offset + Auto Clearing' },
-    { value: 'unit_customer_credit', label: 'Keep as Unit Customer Credit' },
-    { value: 'cash_refund', label: 'Refund Cash From Division' },
+    { value: 'cross_offset_with_clearing', label: t('surplus.cross_offset_with_clearing') },
+    { value: 'unit_customer_credit', label: t('surplus.unit_customer_credit') },
+    { value: 'cash_refund', label: t('surplus.cash_refund') },
   ];
 
   return (
@@ -126,15 +128,15 @@ export function WarrantyClaimDrawer({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
           searchable
-          label="Invoice & Item"
-          placeholder="Search invoice or item..."
+          label={t('claim.invoiceItem')}
+          placeholder={t('claim.searchInvoiceItem')}
           value={`${targetInvoice.id}::${targetLine.id}`}
           options={itemOptions}
           onChange={handleTargetChange}
         />
 
         <Select
-          label="Resolution Type"
+          label={t('claim.resolutionType')}
           value={resolution}
           options={resolutionOptions}
           onChange={handleResolutionChange}
@@ -143,7 +145,7 @@ export function WarrantyClaimDrawer({
         {resolution !== 'direct_swap' && (
           <>
             <Input
-              label={`Approved Credit (${t.currencyPrefix})`}
+              label={t('claim.approvedCredit', { currency: currencyPrefix })}
               type="number"
               isMono
               value={amountInput}
@@ -153,7 +155,7 @@ export function WarrantyClaimDrawer({
               }}
             />
             <Select
-              label="Late Over-Credit Rule"
+              label={t('claim.lateOverCredit')}
               value={surplusMode}
               options={surplusOptions}
               onChange={handleSurplusModeChange}
@@ -164,9 +166,16 @@ export function WarrantyClaimDrawer({
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[4%]">
         <span className="text-zinc-600 dark:text-zinc-300">
-          Lot: <strong>{targetLine.lotCode ?? 'N/A'}</strong> · Customer Claim Until:{' '}
-          <strong>{targetLine.claimExpiresAt ?? 'NO WARRANTY'}</strong> · Supplier:{' '}
-          <strong>{targetLine.lotSupplierWarrantyUntil ?? 'None'}</strong>
+          <Trans
+            t={t}
+            i18nKey="claim.lotInfo"
+            values={{
+              lot: targetLine.lotCode ?? t('claim.na'),
+              claimUntil: targetLine.claimExpiresAt ?? t('claim.noWarranty'),
+              supplier: targetLine.lotSupplierWarrantyUntil ?? t('claim.none'),
+            }}
+            components={{ bold: <strong /> }}
+          />
         </span>
         <label className="inline-flex items-center gap-2 font-medium text-rose-700 dark:text-rose-400">
           <input
@@ -175,24 +184,24 @@ export function WarrantyClaimDrawer({
             onChange={(e) => setIsOverrideExpired(e.target.checked)}
             className="size-5 rounded sm:size-4"
           />
-          Manager Override
+          {t('claim.managerOverride')}
         </label>
       </div>
 
       <Input
-        label="Defect / Inspection Note"
+        label={t('claim.defectNote')}
         type="text"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Describe defect or warranty inspection note..."
+        placeholder={t('claim.defectPlaceholder')}
       />
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onCancel}>
-          Cancel
+          {t('common:actions.cancel')}
         </Button>
         <Button variant="danger" disabled={isSubmitting} onClick={handleConfirm}>
-          {isSubmitting ? 'Posting...' : 'Post Claim'}
+          {isSubmitting ? t('common:states.posting') : t('claim.post')}
         </Button>
       </div>
     </div>

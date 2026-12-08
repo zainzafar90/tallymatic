@@ -1,0 +1,136 @@
+{
+  "loading": "Loading workforce...",
+  "loadFailed": "Failed to load Workforce & Recurring Transactions.",
+  "tabs": {
+    "employees": "Employees",
+    "targets": "Sales Targets & Commissions",
+    "recurring": "Recurring Entries"
+  },
+  "primary": {
+    "employees": "Add Employee",
+    "targets": "Set Target",
+    "recurring": "New Schedule"
+  },
+  "summary": {
+    "employees_one": "{{count}} employee",
+    "employees_other": "{{count}} employees",
+    "targets_one": "{{count}} target",
+    "targets_other": "{{count}} targets",
+    "dueSchedules_one": "{{count}} due schedule",
+    "dueSchedules_other": "{{count}} due schedules"
+  },
+  "menu": {
+    "more": "More",
+    "addEmployee": "Add Employee",
+    "setTarget": "Set Sales Target",
+    "accrueCommission": "Accrue Commission",
+    "newSchedule": "New Recurring Schedule",
+    "runDue": "Run Due Schedules Now"
+  },
+  "toast": {
+    "dueRunPosted_one": "Posted {{count}} due recurring transaction",
+    "dueRunPosted_other": "Posted {{count}} due recurring transactions",
+    "commissionPaid": "Paid commission {{voucherNo}}",
+    "schedulePaused": "Schedule paused",
+    "scheduleResumed": "Schedule resumed",
+    "entryPosted": "Posted recurring entry {{voucherNo}}"
+  },
+  "status": {
+    "paused": "Paused"
+  },
+  "templateTypesShort": {
+    "EP": "Expense",
+    "ER": "Receipt",
+    "SI": "Invoice",
+    "JN": "Journal"
+  },
+  "templateTypesLong": {
+    "EP": "Recurring Expense Payment",
+    "ER": "Recurring Other Receipt",
+    "SI": "Recurring Sales Invoice",
+    "JN": "Recurring Journal Entry"
+  },
+  "patterns": {
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "ordinal": "Nth Weekday (e.g. Last Friday)",
+    "yearly": "Yearly"
+  },
+  "recurringTable": {
+    "schedule": "Schedule",
+    "nextRun": "Next Run",
+    "empty": "No recurring schedules created yet.",
+    "run": "Run",
+    "pause": "Pause",
+    "resume": "Resume"
+  },
+  "drawer": {
+    "titles": {
+      "accrue": "Accrue Sales Commission",
+      "employee": "Add Salesperson / Employee",
+      "target": "Set Sales Target"
+    },
+    "subtitle": "Tracks target attainment and posts balanced commission accrual journals",
+    "employeeCode": "Employee Code",
+    "commissionRate": "Commission Rate %",
+    "fullName": "Full Name",
+    "salesperson": "Salesperson",
+    "periodStart": "Period Start",
+    "periodEnd": "Period End",
+    "revenueTarget": "Revenue Target (PKR)",
+    "toast": {
+      "employeeAdded": "Added salesperson {{name}}",
+      "targetCreated": "Created sales target",
+      "commissionAccrued": "Accrued commission {{voucherNo}}"
+    }
+  },
+  "recurringDrawer": {
+    "title": "New Recurring Transaction",
+    "subtitle": "Automatically post regular rent, retainers, receipts, or invoices on schedule.",
+    "transactionType": "Transaction Type",
+    "templateName": "Template Name",
+    "frequency": "Frequency",
+    "nextRunDate": "First / Next Run Date",
+    "searchCustomer": "Search customer...",
+    "productService": "Product / Service",
+    "searchProduct": "Search SKU or product...",
+    "amount": "Amount (PKR)",
+    "postingBehavior": "Posting Behavior",
+    "autoPost": "Auto-Post to Books",
+    "saveDraft": "Save as Draft",
+    "incomeAccount": "Income / Offset Account",
+    "expenseAccount": "Expense / Offset Account",
+    "searchAccount": "Search account...",
+    "counterAccount": "Counter Account",
+    "bankAccount": "Bank / Cash Account",
+    "save": "Save Schedule",
+    "toast": {
+      "scheduled": "Scheduled recurring entry \"{{name}}\""
+    }
+  },
+  "salespersons": {
+    "title_one": "Salespersons & Commission Rates ({{count}})",
+    "title_other": "Salespersons & Commission Rates ({{count}})",
+    "commissionPct": "Commission %",
+    "empty": "No salespersons registered yet.",
+    "archive": "Archive",
+    "activate": "Activate",
+    "editTitle": "Edit Salesperson",
+    "toast": {
+      "updated": "Updated salesperson {{name}}",
+      "activated": "{{name}} marked active",
+      "archived": "{{name}} marked inactive"
+    }
+  },
+  "targets": {
+    "employee": "Employee",
+    "target": "Target",
+    "actual": "Actual",
+    "progress": "Progress",
+    "empty": "No sales targets configured yet.",
+    "voucher": "Voucher",
+    "commission": "Commission",
+    "pay": "Pay"
+  }
+}

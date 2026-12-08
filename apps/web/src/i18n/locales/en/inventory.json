@@ -1,0 +1,191 @@
+{
+  "priceLists": {
+    "title": "Wholesale Price Lists",
+    "subtitle": "Create tiered rate sheets for wholesale dealers. Assigned customers automatically get custom prices on Sales Invoices.",
+    "loadFailed": "Failed to load wholesale price lists",
+    "loading": "Loading wholesale price lists...",
+    "create": {
+      "heading": "Create New Price List",
+      "name": "Name",
+      "namePlaceholder": "e.g. Whole Sale AME",
+      "description": "Description",
+      "descriptionPlaceholder": "Optional tier notes",
+      "submit": "Create Price List"
+    },
+    "empty": "No price lists yet. Create your first wholesale rate sheet above.",
+    "selectPrompt": "Select or create a price list to manage product custom rates and assigned wholesale customers.",
+    "assignedHeading": "Assigned Wholesale Customers",
+    "toast": {
+      "created": "Created Price List \"{{name}}\"",
+      "enterRate": "Enter a strictly positive custom rate for at least one product",
+      "saved_one": "Saved {{count}} custom rate",
+      "saved_other": "Saved {{count}} custom rates",
+      "customersUpdated": "Updated assigned customers"
+    },
+    "rates": {
+      "heading": "{{name}} — Custom Product Rates",
+      "hint": "Edit rates below and click Save Rates.",
+      "exportCsv": "Export CSV",
+      "save": "Save Rates",
+      "standardPlaceholder": "Standard",
+      "columns": {
+        "product": "Product",
+        "standardPrice": "Standard Price",
+        "customRate": "Custom Rate",
+        "overrideDiscounts": "Override Discounts"
+      }
+    },
+    "summary": "{{rates}} · {{customers}}",
+    "rateCount_one": "{{count}} rate",
+    "rateCount_other": "{{count}} rates",
+    "customerCount_one": "{{count}} customer",
+    "customerCount_other": "{{count}} customers"
+  },
+  "warehouses": {
+    "loading": "Loading stock locations...",
+    "loadFailed": "Failed to load warehouses",
+    "titles": {
+      "warehouses": "Warehouses",
+      "adjustments": "Stock Adjustments",
+      "barcodes": "Print Barcodes"
+    },
+    "primary": {
+      "warehouses": "Transfer Stock",
+      "adjustments": "New Adjustment",
+      "barcodes": "Print Labels (PDF)"
+    },
+    "summary": "{{locations}} · {{adjustments}} · {{labels}}",
+    "more": "More",
+    "menu": {
+      "stockAdjustment": "Stock Adjustment",
+      "transferStock": "Transfer Stock",
+      "newWarehouse": "New Warehouse",
+      "packSize": "Pack Size Conversion",
+      "addUom": "Add Unit (UOM)"
+    },
+    "toast": {
+      "defaultUpdated": "Updated default warehouse",
+      "markedActive": "Warehouse marked active",
+      "markedInactive": "Warehouse marked inactive"
+    },
+    "locations": {
+      "default": "Default",
+      "units": "units",
+      "setDefault": "Set Default",
+      "archive": "Archive",
+      "activate": "Activate",
+      "empty": "No warehouse transfers recorded yet.",
+      "columns": {
+        "ref": "Ref",
+        "date": "Date",
+        "product": "Product",
+        "route": "Route",
+        "qty": "Qty",
+        "value": "Value"
+      }
+    },
+    "barcodes": {
+      "empty": "No active stock lots available for barcode labels.",
+      "pdfTitle": "Printable Shelf & Warranty Labels",
+      "batch_one": "Batch: {{lot}} · {{warehouse}} ({{count}} unit)",
+      "batch_other": "Batch: {{lot}} · {{warehouse}} ({{count}} units)"
+    },
+    "locationCount_one": "{{count}} location",
+    "locationCount_other": "{{count}} locations",
+    "adjustmentCount_one": "{{count}} adjustment",
+    "adjustmentCount_other": "{{count}} adjustments",
+    "labelCount_one": "{{count}} label",
+    "labelCount_other": "{{count}} labels"
+  },
+  "adjustments": {
+    "history": "Stock Adjustments History ({{count}})",
+    "empty": "No stock adjustments posted yet.",
+    "stockIn": "Stock In",
+    "stockOut": "Stock Out",
+    "hidden": "Hidden",
+    "columns": {
+      "ref": "Ref",
+      "date": "Date",
+      "itemType": "Item / Type",
+      "value": "Value"
+    },
+    "packSizes": "Product Pack Sizes ({{count}})",
+    "packEmpty": "No carton or box pack conversions added yet.",
+    "packAuto": "Auto",
+    "packColumns": {
+      "product": "Product",
+      "packUnit": "Pack Unit",
+      "unitsPerPack": "Units / Pack",
+      "packPrice": "Pack Price"
+    }
+  },
+  "drawers": {
+    "subtitle": "Preserves Dual-Clock lot expiry & FIFO cost layers",
+    "adjustment": {
+      "title": "Stock Adjustment (In / Out)",
+      "subtitle": "Add opening stock or write off damaged items with automatic ledger balancing.",
+      "productPlaceholder": "Search product code or name...",
+      "type": "Adjustment Type",
+      "typeIn": "Stock In (Opening / Found)",
+      "typeOut": "Stock Out (Damaged / Shrinkage)",
+      "offsetAccount": "Offset Account",
+      "offsetDefault": "Default Stock Adjustment Account",
+      "offsetEquity": "Opening Equity / Reserves (310201)",
+      "offsetShrinkage": "Shop Expense / Shrinkage (710101)",
+      "unitCost": "Unit Cost (PKR)",
+      "lotCode": "Batch / Lot Code (Optional)",
+      "warrantyDays": "Supplier Warranty (days)",
+      "reference": "Reference / Reason",
+      "referencePlaceholder": "Physical stock count adjustment",
+      "toast": {
+        "posted": "Posted stock adjustment {{voucherNo}}"
+      }
+    },
+    "packSize": {
+      "title": "Configure Product Pack Size",
+      "subtitle": "Set box or carton pack conversion factor for a product.",
+      "uom": "Unit of Measure",
+      "unitsPerPack": "Units per Pack",
+      "packPrice": "Pack Sale Price (Optional)",
+      "packPricePlaceholder": "e.g. 12000",
+      "toast": {
+        "saved": "Saved product pack size"
+      }
+    },
+    "warehouse": {
+      "title": "New Warehouse Location",
+      "type": "Type",
+      "name": "Warehouse Name",
+      "namePlaceholder": "Hall Road Counter",
+      "types": {
+        "standard": "Standard Godown",
+        "posCounter": "POS Counter",
+        "inTransit": "In-Transit",
+        "quarantine": "Warranty Quarantine"
+      },
+      "toast": {
+        "added": "Added warehouse {{name}}"
+      }
+    },
+    "transfer": {
+      "title": "Transfer Stock Between Warehouses",
+      "from": "From Warehouse",
+      "to": "To Warehouse",
+      "productPlaceholder": "Search SKU or product...",
+      "uom": "UOM",
+      "baseUnit": "Base Unit (PCS)",
+      "notesPlaceholder": "Restock counter shelf",
+      "toast": {
+        "transferred_one": "Transferred {{count}} unit ({{number}})",
+        "transferred_other": "Transferred {{count}} units ({{number}})"
+      }
+    },
+    "uom": {
+      "title": "Add Unit of Measure",
+      "namePlaceholder": "Box of 12",
+      "toast": {
+        "added": "Added UOM {{code}}"
+      }
+    }
+  }
+}

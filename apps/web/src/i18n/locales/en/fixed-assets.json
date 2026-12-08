@@ -1,0 +1,57 @@
+{
+  "loading": "Loading Fixed Assets register...",
+  "loadFailed": "Failed to load Fixed Assets data.",
+  "title": "Fixed Assets & Depreciation",
+  "subtitle": "Track business equipment, run monthly depreciation (Straight-Line or Reducing Balance), and record asset sales.",
+  "activeAssets_one": "{{count}} Active Asset",
+  "activeAssets_other": "{{count}} Active Assets",
+  "runDepreciation": "Run Depreciation",
+  "registerAsset": "Register Asset",
+  "summary": {
+    "grossCost": "Gross Asset Cost",
+    "accumulatedDep": "Accumulated Depreciation",
+    "bookValue": "Current Book Value"
+  },
+  "columns": {
+    "asset": "Asset",
+    "method": "Method",
+    "cost": "Cost",
+    "accumulatedDep": "Accum Dep",
+    "nbv": "NBV",
+    "statusAction": "Status / Action"
+  },
+  "empty": "No fixed assets registered yet.",
+  "acquired": "Acq",
+  "dispose": "Dispose",
+  "disposed": "Disposed",
+  "toast": {
+    "disposed": "Disposed {{assetCode}}"
+  },
+  "drawer": {
+    "titles": {
+      "register": "Register Fixed Asset",
+      "depreciation": "Run Monthly Depreciation (DEP)"
+    },
+    "subtitle": "SLM & WDV integer schedules with strict salvage floor",
+    "assetCode": "Asset Code",
+    "assetName": "Asset Name",
+    "cost": "Cost (PKR)",
+    "salvage": "Salvage (PKR)",
+    "lifeMonths": "Life (Months)",
+    "method": "Method",
+    "methods": {
+      "slm": "Straight-Line (SLM)",
+      "wdv": "Written-Down Value (WDV)"
+    },
+    "annualWdv": "Annual WDV %",
+    "fundingAccount": "Funding Account",
+    "period": "Depreciation Period (YYYY-MM)",
+    "capitalize": "Capitalize Asset",
+    "postRun": "Post DEP Run",
+    "toast": {
+      "registered": "Registered fixed asset {{assetCode}}",
+      "depreciationPosted_one": "Posted {{count}} depreciation voucher for {{period}}",
+      "depreciationPosted_other": "Posted {{count}} depreciation vouchers for {{period}}"
+    }
+  }
+}

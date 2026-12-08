@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocale } from '../../app/locale-context';
+import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchKhataOverview,
@@ -8,6 +8,7 @@ import {
   postTranchePayment,
   postWarrantyClaim,
 } from './khata.api';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
   return useQuery({
@@ -27,33 +28,33 @@ interface MutationCallbacks {
 
 export function useKhataMutations({ onSuccessMessage, onErrorMessage }: MutationCallbacks) {
   const queryClient = useQueryClient();
-  const { t } = useLocale();
+  const { t } = useTranslation('ledger');
 
   const trancheMutation = useMutation({
     mutationFn: postTranchePayment,
     onSuccess: (res) => {
-      onSuccessMessage(`${t.toastTranchePosted}: ${res.voucherNo}`);
+      onSuccessMessage(t('toast.tranchePosted', { voucherNo: res.voucherNo }));
       invalidateLedgerQueries(queryClient);
     },
-    onError: (err: Error) => onErrorMessage(err.message),
+    onError: (err: Error) => onErrorMessage(apiErrorMessage(err)),
   });
 
   const saleMutation = useMutation({
     mutationFn: postCombinedInvoice,
     onSuccess: (res) => {
-      onSuccessMessage(`${t.toastInvoicePosted}: ${res.invoiceNumber}`);
+      onSuccessMessage(t('toast.invoicePosted', { invoiceNumber: res.invoiceNumber }));
       invalidateLedgerQueries(queryClient);
     },
-    onError: (err: Error) => onErrorMessage(err.message),
+    onError: (err: Error) => onErrorMessage(apiErrorMessage(err)),
   });
 
   const claimMutation = useMutation({
     mutationFn: postWarrantyClaim,
     onSuccess: (res) => {
-      onSuccessMessage(`${t.toastClaimLogged}: ${res.claimNumber}`);
+      onSuccessMessage(t('toast.claimLogged', { claimNumber: res.claimNumber }));
       invalidateLedgerQueries(queryClient);
     },
-    onError: (err: Error) => onErrorMessage(err.message),
+    onError: (err: Error) => onErrorMessage(apiErrorMessage(err)),
   });
 
   return { trancheMutation, saleMutation, claimMutation };

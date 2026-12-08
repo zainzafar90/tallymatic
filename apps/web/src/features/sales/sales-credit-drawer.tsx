@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { todayPktIsoDate } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
@@ -12,6 +13,7 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useSalesInvoiceDetail } from './sales-register.queries';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface SalesCreditDrawerProps {
   invoiceId: string | null;
@@ -20,7 +22,8 @@ export interface SalesCreditDrawerProps {
 }
 
 export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditDrawerProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['sales', 'common']);
   const qc = useQueryClient();
   const detailQuery = useSalesInvoiceDetail(invoiceId);
   const [creditDate, setCreditDate] = useState(() => todayPktIsoDate());
@@ -53,7 +56,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
       .filter((l) => Number.isFinite(l.qty) && l.qty > 0);
 
     if (lines.length === 0) {
-      toast.error('Enter a return quantity for at least one line');
+      toast.error(t('credit.toast.enterQty'));
 
       return;
     }
@@ -75,11 +78,11 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
 
       idemKeyRef.current = crypto.randomUUID();
       await invalidateLedgerQueries(qc);
-      toast.success(`Posted Sales Credit Note ${res.credit.creditNumber}`);
+      toast.success(t('credit.toast.posted', { creditNumber: res.credit.creditNumber }));
       onClose();
       onPosted?.(res.credit.id);
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -90,25 +93,25 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
       isOpen={Boolean(invoiceId)}
       onClose={onClose}
       size="lg"
-      title={detail ? `Sales Credit Note (SC) — ${detail.invoice.invoiceNumber}` : 'Issue Sales Credit Note (SC)'}
-      subtitle="Return goods to sellable stock or quarantine and credit the customer's 230201 ledger."
+      title={detail ? t('credit.titleWithNo', { number: detail.invoice.invoiceNumber }) : t('credit.title')}
+      subtitle={t('credit.subtitle')}
     >
       {detailQuery.isError && (
-        <QueryErrorState title="Could not load invoice lines" error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
+        <QueryErrorState title={t('credit.loadFailed')} error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
       )}
       {detailQuery.isPending && !detail && (
-        <div className="py-8 text-center text-sm text-zinc-500">Loading invoice lines...</div>
+        <div className="py-8 text-center text-sm text-zinc-500">{t('credit.loading')}</div>
       )}
       {detail && (
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input type="date" label="Credit Date" value={creditDate} onChange={(e) => setCreditDate(e.target.value)} required />
+            <Input type="date" label={t('credit.creditDate')} value={creditDate} onChange={(e) => setCreditDate(e.target.value)} required />
             <Select
-              label="Restock Destination"
+              label={t('credit.restockDestination')}
               value={restockType}
               options={[
-                { value: 'good_stock', label: 'Good Sellable Stock (Main Warehouse)' },
-                { value: 'quarantine_claim', label: 'Damaged / Warranty Quarantine' },
+                { value: 'good_stock', label: t('credit.restock.good_stock') },
+                { value: 'quarantine_claim', label: t('credit.restock.quarantine_claim') },
               ]}
               onChange={(v) => setRestockType(v as 'good_stock' | 'quarantine_claim')}
             />
@@ -116,7 +119,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
 
           <div className="divide-y divide-zinc-950/10 rounded-xl border border-zinc-950/10 dark:divide-white/10 dark:border-white/10">
             {returnableLines.length === 0 ? (
-              <p className="p-4 text-center text-xs text-zinc-500">All lines on this invoice have already been credited.</p>
+              <p className="p-4 text-center text-xs text-zinc-500">{t('credit.allCredited')}</p>
             ) : (
               returnableLines.map((line) => {
                 const maxQty = Math.max(0, line.qty - line.creditedQty);
@@ -126,7 +129,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-zinc-950 dark:text-white">{line.productCode} · {line.productName}</p>
                       <p className="text-zinc-500">
-                        Billed {line.qty} · Credited {line.creditedQty} · Rate {formatCurrency(line.unitPrice, t.currencyPrefix)}
+                        {t('credit.lineSummary', { billed: line.qty, credited: line.creditedQty, rate: isolateLtr(formatDisplayCurrency(line.unitPrice, currencyPrefix)) })}
                       </p>
                     </div>
                     <div className="w-28">
@@ -135,7 +138,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                         min={0}
                         max={maxQty}
                         step="any"
-                        label={`Return (max ${maxQty})`}
+                        label={t('credit.returnMax', { max: maxQty })}
                         value={qtyByLine[line.id] ?? ''}
                         placeholder="0"
                         onChange={(e) => setQtyByLine((prev) => ({ ...prev, [line.id]: e.target.value }))}
@@ -148,12 +151,12 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
             )}
           </div>
 
-          <Input label="Reason / Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Customer returned unopened display" />
+          <Input label={t('credit.reasonNotes')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('credit.reasonPlaceholder')} />
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" size="sm" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
             <Button type="submit" size="sm" variant="primary" disabled={submitting || returnableLines.length === 0}>
-              {submitting ? 'Posting SC...' : 'Post Credit Note (SC)'}
+              {submitting ? t('credit.postingSc') : t('credit.postCreditNote')}
             </Button>
           </div>
         </form>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckSquare, ShieldCheck } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -14,17 +15,18 @@ export interface GovernancePageProps {
 }
 
 export function GovernancePage({ onNavigate }: GovernancePageProps) {
+  const { t } = useTranslation('governance');
   const [subTab, setSubTab] = useState<TaskTab>('tasks');
   const query = useTasksWorkspace();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">Loading tasks and approvals...</div>;
+    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
   }
 
   if (query.isError || !query.data) {
     return (
       <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        Could not load the Task Center. Please refresh and try again.
+        {t('loadFailed')}
       </div>
     );
   }
@@ -36,11 +38,11 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Task Center"
-        subtitle="Track daily team follow-ups, tax filing reminders, and pending manager approvals."
+        title={t('title')}
+        subtitle={t('subtitle')}
         badge={
           <Badge color="emerald">
-            <CheckSquare className="size-3.5" /> {openCount} Open Tasks
+            <CheckSquare className="size-3.5" /> {t('openTasks', { count: openCount })}
           </Badge>
         }
         actions={
@@ -51,7 +53,7 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
               onClick={() => onNavigate('settings', { settingsTab: 'users-roles' })}
             >
               <ShieldCheck className="size-4" />
-              <span>Manage Users &amp; Roles</span>
+              <span>{t('manageUsers')}</span>
             </Button>
           ) : undefined
         }
@@ -67,7 +69,7 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
               : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
           }
         >
-          Tasks ({data.tasks.length})
+          {t('tabs.tasks', { count: data.tasks.length })}
         </button>
         <button
           type="button"
@@ -78,7 +80,7 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
               : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
           }
         >
-          Pending Approvals ({pendingApprovals})
+          {t('tabs.approvals', { count: pendingApprovals })}
         </button>
       </div>
 

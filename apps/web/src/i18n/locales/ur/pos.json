@@ -1,0 +1,64 @@
+{
+  "page": {
+    "title": "پوائنٹ آف سیل کاؤنٹر",
+    "subtitle": "تیز کاؤنٹر چیک آؤٹ، خودکار اسٹاک لاگت، وارنٹی تاریخوں اور آف لائن بیک اپ کے ساتھ۔",
+    "taxRateLabel": "کاؤنٹر ٹیکس ریٹ",
+    "tax": {
+      "none": "ٹیکس 0%",
+      "sales": "سیلز ٹیکس 18%",
+      "reduced": "ٹیکس 5%"
+    },
+    "online": "آن لائن",
+    "offlineMode": "آف لائن موڈ",
+    "goOnline": "آن لائن ہوں",
+    "syncQueue": "قطار سنک کریں ({{count}})",
+    "searchPlaceholder": "بار کوڈ اسکین کریں یا اسٹاک کی اشیا تلاش کریں...",
+    "inStock": "{{stock}} اسٹاک میں",
+    "toast": {
+      "emptyCart": "کارٹ میں کم از کم ایک آئٹم شامل کریں",
+      "queued": "آف لائن قطار میں چلا گیا — آن لائن ہوتے ہی خود سنک ہو جائے گا",
+      "settled": "کاؤنٹر سیل {{invoiceNumber}} مکمل ({{receiptNo}})",
+      "synced_one": "{{count}} آف لائن سیل سنک ہو گئی",
+      "synced_other": "{{count}} آف لائن سیلز سنک ہو گئیں"
+    }
+  },
+  "cart": {
+    "heading": "کاؤنٹر کارٹ ({{count}})",
+    "customer": "کسٹمر (اختیاری)",
+    "walkInPlaceholder": "واک اِن کسٹمر...",
+    "resetWalkIn": "واک اِن پر واپس جائیں",
+    "tillAccount": "گلہ / بینک اکاؤنٹ",
+    "decrease": "{{name}} کم کریں",
+    "increase": "{{name}} بڑھائیں",
+    "removeItem": "آئٹم ہٹائیں",
+    "paymentMethod": "ادائیگی کا طریقہ",
+    "payment": {
+      "cash": "نقد گلہ",
+      "card": "کارڈ / POS",
+      "online_wallet": "جاز کیش / ایزی پیسہ"
+    },
+    "amountReceived": "وصول شدہ رقم",
+    "queueOffline": "آف لائن سیل قطار میں ڈالیں",
+    "completeSale": "سیل مکمل کریں"
+  },
+  "receipt": {
+    "thermalTitle": "80mm تھرمل POS رسید",
+    "building": "بن رہی ہے...",
+    "pdfButton": "80mm PDF",
+    "invoice": "انوائس",
+    "receipt": "رسید",
+    "date": "تاریخ",
+    "party": "پارٹی",
+    "warrantyValid": "وارنٹی {{date}} تک درست",
+    "total": "کل",
+    "tendered": "وصول شدہ",
+    "changeDue": "واپس کرنے کی رقم",
+    "error": {
+      "thermalFailed": "تھرمل PDF نہیں بن سکی ({{status}})",
+      "invalidPdf": "سرور نے درست PDF واپس نہیں کی"
+    },
+    "toast": {
+      "downloaded": "{{invoiceNumber}} کی 80mm تھرمل PDF ڈاؤن لوڈ ہو گئی"
+    }
+  }
+}

@@ -1,62 +1,62 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import {
-  getDictionary,
+  applyDocumentLocale,
+  changeAppLocale,
+  i18n,
+  LOCALE_META,
+  LOCALE_STORAGE_KEY,
+  localeFromI18nCode,
   nextLocaleInCycle,
   type AppLocale,
-  type LocaleDictionary,
-} from './i18n';
+} from '../i18n';
 
-interface LocaleContextValue {
+export interface LocaleState {
   locale: AppLocale;
-  t: LocaleDictionary;
+  isRtl: boolean;
+  shortLabel: string;
+  nativeName: string;
+  currencyPrefix: string;
   setLocale: (next: AppLocale) => void;
   cycleLocale: () => void;
 }
 
-const LocaleContext = createContext<LocaleContextValue | null>(null);
-const STORAGE_KEY = 'tallymatic-locale';
+function LocaleDocumentSync() {
+  const { locale } = useLocale();
 
-function readInitialLocale(): AppLocale {
-  if (typeof window === 'undefined') {
-    return 'roman';
-  }
+  useLayoutEffect(() => {
+    applyDocumentLocale(locale);
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  }, [locale]);
 
-  const saved = window.localStorage.getItem(STORAGE_KEY);
-
-  if (saved === 'en' || saved === 'roman' || saved === 'ur') {
-    return saved;
-  }
-
-  return 'en';
+  return null;
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<AppLocale>(readInitialLocale);
-  const t = getDictionary(locale);
-
-  useEffect(() => {
-    document.documentElement.dir = t.isRtl ? 'rtl' : 'ltr';
-    document.documentElement.lang = locale === 'ur' ? 'ur' : 'en';
-    window.localStorage.setItem(STORAGE_KEY, locale);
-  }, [locale, t.isRtl]);
-
-  function cycleLocale() {
-    setLocale((current) => nextLocaleInCycle(current));
-  }
-
   return (
-    <LocaleContext.Provider value={{ locale, t, setLocale, cycleLocale }}>
+    <I18nextProvider i18n={i18n}>
+      <LocaleDocumentSync />
       {children}
-    </LocaleContext.Provider>
+    </I18nextProvider>
   );
 }
 
-export function useLocale(): LocaleContextValue {
-  const ctx = useContext(LocaleContext);
+export function useLocale(): LocaleState {
+  const { i18n: instance } = useTranslation();
+  const locale = localeFromI18nCode(instance.language);
+  const meta = LOCALE_META[locale];
 
-  if (!ctx) {
-    throw new Error('useLocale must be used inside LocaleProvider');
+  function setLocale(next: AppLocale) {
+    void changeAppLocale(next);
   }
 
-  return ctx;
+  return {
+    locale,
+    isRtl: meta.isRtl,
+    shortLabel: meta.shortLabel,
+    nativeName: meta.nativeName,
+    currencyPrefix: meta.currencyPrefix,
+    setLocale,
+    cycleLocale: () => setLocale(nextLocaleInCycle(locale)),
+  };
 }

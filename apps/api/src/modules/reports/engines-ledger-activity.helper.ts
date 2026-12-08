@@ -117,6 +117,7 @@ export function buildLedgerActivityReport(params: {
     generatedAt: new Date().toISOString(),
     emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
     nextStepHint: rows.length === 0 ? 'Widen the date filter or post a voucher to populate ledger activity.' : undefined,
+    hintCode: rows.length === 0 ? 'ledger_activity' : undefined,
     columns: [
       { key: 'date', label: 'Date', type: 'string' },
       { key: 'voucher', label: 'Voucher', type: 'string' },

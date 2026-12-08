@@ -1,0 +1,373 @@
+{
+  "newInvoice": {
+    "title": "Nayi Sales Invoice",
+    "titleDuplicate": "Sales Invoice ki Copy",
+    "subtitle": "Tez entry, Wholesale Price List ke khud-kaar rates aur ikhtiyari fori receipt ke saath.",
+    "backToInvoices": "Invoices",
+    "approvePost": "Manzoor aur Post Karein",
+    "loadFailed": "Invoice workspace load nahi ho saka",
+    "loading": "Invoice workspace load ho raha hai...",
+    "selectCustomerAndLine": "Customer aur kam az kam ek product line chunein",
+    "copyOf": "{{number}} ki Copy",
+    "fbr": {
+      "off": "FBR: Band",
+      "sandbox": "FBR: Test Mode",
+      "live": "FBR: Live"
+    },
+    "toast": {
+      "postedWithReceipt": "{{invoiceNumber}} + Fori Receipt post ho gayi",
+      "posted": "Sales Invoice {{invoiceNumber}} post ho gayi"
+    }
+  },
+  "header": {
+    "customerPlaceholder": "Customer talaash karein...",
+    "termDays": "Muddat {{days}} din",
+    "balance": "Balance:",
+    "limit": "Limit:",
+    "invoiceDate": "Invoice ki Tareekh",
+    "dueDateOptional": "Wasooli ki Tareekh (Zaroori Nahi)",
+    "refOrder": "Ref / Order #",
+    "salesperson": "Salesman",
+    "invoiceNotes": "Invoice Notes",
+    "notesPlaceholder": "Chhapay hue invoice par nazar aayega...",
+    "creditBanner": "Mutawaqqa udhaar ({{exposure}}) credit limit ({{limit}}) se zyada hai. Neechay cash wasool karein ya manager override ki ijazat dein.",
+    "managerOverride": "Manager Override"
+  },
+  "lines": {
+    "title": "Products aur Services",
+    "showAdvanced": "Batch aur Division",
+    "hideAdvanced": "Batch / Division chhupayein",
+    "addLine": "Line Shamil Karein",
+    "columns": {
+      "batchLot": "Batch / Lot",
+      "division": "Division",
+      "qty": "Miqdaar",
+      "discPct": "Discount %",
+      "taxPct": "Tax %",
+      "net": "Net"
+    },
+    "productAria": "Product line {{n}}",
+    "lotAria": "Batch ya lot line {{n}}",
+    "divisionAria": "Division line {{n}}",
+    "productPlaceholder": "SKU ya product likhein...",
+    "stockQty": "Miqdaar: {{qty}}",
+    "priceListApplied": "Wholesale Price List ka rate lagaya gaya ({{price}})",
+    "oversold": "Stock mein sirf {{stock}} hain (zyada bechne ki tanbeeh)",
+    "autoFifo": "Auto FIFO",
+    "defaultDivision": "Default",
+    "auto": "Auto",
+    "removeLine": "Line hatayein",
+    "rateHint": "Wholesale Price List khud lagane ke liye Rate khali chhor dein.",
+    "total": "Total: {{amount}}"
+  },
+  "inlineReceipt": {
+    "title": "Fori Receipt Shamil Karein (Cash / Bank Payment, Zaroori Nahi)",
+    "paying": "Ada kar rahe hain",
+    "receiving": "Wasool kar rahe hain",
+    "payFromAccount": "Ada karne ka Account",
+    "depositAccount": "Jama karne ka Account",
+    "mode": "Tareeqa",
+    "modes": {
+      "cash": "Cash",
+      "bankTransfer": "Bank Transfer / IBFT",
+      "cheque": "Cheque"
+    },
+    "amountPaidNow": "Abhi Ada ki Rakam",
+    "amountReceivedNow": "Abhi Wasool ki Rakam",
+    "payFull": "Poori Rakam"
+  },
+  "print": {
+    "title": "PDF Voucher ka Preview",
+    "subtitle": "Server se bani vector PDF jis mein aap ke Company Profile ka letterhead aur FBR fiscal data shamil hai.",
+    "invoice": "Invoice",
+    "creditNote": "Credit Note",
+    "templates": {
+      "a4En": "A4 English",
+      "mini": "80mm Thermal",
+      "urdu": "Do Zubaani / Urdu",
+      "deliveryNote": "Delivery Note",
+      "journalFifo": "Journal aur FIFO"
+    },
+    "summary": {
+      "header": "{{org}} — {{docLabel}} {{number}}",
+      "dateParty": "Tareekh: {{date}} | Party: {{party}}",
+      "totals": "Total: {{total}} | Baqaya: {{balance}}",
+      "liveStatement": "Live Statement: {{url}}"
+    }
+  },
+  "invoices": {
+    "loadFailed": "Sales invoices load nahi ho sakay",
+    "loading": "Sales invoices load ho rahay hain...",
+    "title": "Sales Invoices aur Credit Notes",
+    "subtitle_one": "{{total}} document · Is Page ka Baqaya: {{unpaid}}",
+    "subtitle_other": "{{total}} documents · Is Page ka Baqaya: {{unpaid}}",
+    "batchInvoices": "Batch Invoices",
+    "recordReceipt": "Receipt Darj Karein",
+    "createNew": "Naya Banayein",
+    "menu": {
+      "newInvoice": "Nayi Sales Invoice",
+      "batchInvoices": "Batch Sales Invoices",
+      "quoteOrder": "Quotation / Sales Order"
+    },
+    "searchPlaceholder": "Invoice # ya customer talaash karein...",
+    "filters": {
+      "all": "Sab",
+      "invoices": "Invoices",
+      "creditNotes": "Credit Notes",
+      "anyStatus": "Koi Bhi Status",
+      "unpaid": "Baqaya",
+      "settled": "Tay Shuda"
+    },
+    "columns": {
+      "dateNumber": "Tareekh / Number",
+      "divisions": "Divisions",
+      "balanceDue": "Baqaya Rakam"
+    },
+    "due": "wasooli"
+  },
+  "rowActions": {
+    "printMini": "Mini Slip Print Karein (80mm)",
+    "printUrdu": "Urdu Invoice Print Karein",
+    "printA4": "A4 English Print Karein",
+    "costBreakdown": "Accounting aur Stock Cost ki Tafseel",
+    "duplicate": "Invoice ki Copy Banayein",
+    "issueCredit": "Credit Note Jaari Karein",
+    "applyCredit": "Invoice par Credit Lagayein",
+    "voidTitle": "Invoice {{number}} Void Karein",
+    "voidInvoice": "Invoice Void Karein"
+  },
+  "record": {
+    "loadFailed": "Customer receipt accounts load nahi ho sakay",
+    "loading": "Customer ki wasooliyan load ho rahi hain...",
+    "title": "Customer Receipt Darj Karein",
+    "subtitle": "Cash, bank transfer ya withholding tax wasool karein aur ek ya kai open invoices par lagayein.",
+    "autoAllocate": "Auto Allocate",
+    "postReceipt": "Receipt Post Karein",
+    "toast": {
+      "noOpenInvoices": "Allocate karne ke liye koi open invoice nahi",
+      "allocated": "{{amount}} allocate ho gaye",
+      "invalidAmount": "Wasool shuda durust musbat rakam likhein",
+      "posted": "Customer Receipt {{voucherNo}} post ho gayi"
+    },
+    "form": {
+      "receiptDate": "Receipt ki Tareekh",
+      "depositTo": "Jama karne ka Account",
+      "amountReceived": "Wasool Shuda Rakam (Cash / Bank)",
+      "taxWithheld": "Customer ka Kata hua Tax",
+      "paymentMethod": "Adaigi ka Tareeqa",
+      "splitMethod": "Division Taqseem ka Tareeqa",
+      "proRata": "Baqaya ke Hisaab se Taqseem",
+      "priorityOrder": "Division ki Tarjeeh ke Mutabiq",
+      "referenceSlip": "Reference / Slip #",
+      "referencePlaceholder": "Cheque ya bank deposit slip number (zaroori nahi)..."
+    }
+  },
+  "paymentModes": {
+    "cash": "Cash",
+    "bank_transfer": "Bank Transfer",
+    "cheque": "Cheque",
+    "pdc": "PDC",
+    "card": "Card",
+    "online_wallet": "Online Wallet",
+    "contra": "Contra"
+  },
+  "receipts": {
+    "loadFailed": "Customer receipts load nahi ho sakin",
+    "loading": "Customer receipts load ho rahi hain...",
+    "title": "Customer Receipts",
+    "subtitle_one": "{{total}} receipt · Kul Wasooli: {{collected}}",
+    "subtitle_other": "{{total}} receipts · Kul Wasooli: {{collected}}",
+    "searchPlaceholder": "Receipt #, customer ya reference talaash karein...",
+    "columns": {
+      "dateReceipt": "Tareekh / Receipt #",
+      "accountMethod": "Account aur Tareeqa",
+      "invoicesSettled": "Tay Shuda Invoices",
+      "received": "Wasool Shuda",
+      "taxWithheld": "Kata hua Tax",
+      "totalSettled": "Kul Tay Shuda"
+    },
+    "empty": "Koi customer receipt nahi mili.",
+    "advanceCredit": "Advance Credit",
+    "advance": "Advance:",
+    "pdf": "PDF",
+    "apply": "Lagayein",
+    "refund": "Wapsi",
+    "voidTitle": "Receipt {{voucherNo}} Void Karein",
+    "pdfTitle": "Receipt PDF",
+    "pdfTitleWithNo": "Receipt PDF — {{voucherNo}}",
+    "shareSummary": "Receipt {{voucherNo}} · {{customer}} · Tay Shuda: {{settled}}"
+  },
+  "allocations": {
+    "title": "Baqaya Invoices ({{n}})",
+    "empty": "Koi open invoice nahi — yeh receipt post karne se rakam customer ke advance credit mein save ho jaye gi.",
+    "columns": {
+      "invoiceNo": "Invoice #",
+      "applyAmount": "Lagane ki Rakam",
+      "quick": "Jaldi"
+    },
+    "received": "Wasool Shuda",
+    "applied": "Lagaya gaya:",
+    "advanceCredit": "Advance Credit:"
+  },
+  "allocate": {
+    "title": "Receipt Advance Lagayein",
+    "titleWithNo": "Advance Lagayein — {{voucherNo}}",
+    "subtitle": "{{customer}} · Ghair-taqseem shuda advance: {{amount}}",
+    "allocationDate": "Taqseem ki Tareekh",
+    "hint": "Bacha hua advance is customer ki sab se purani open invoices par khud lag jaye ga.",
+    "applying": "Lag raha hai...",
+    "applyToOpen": "Open Invoices par Lagayein",
+    "creditTitle": "Credit Note Lagayein",
+    "creditTitleWithNo": "Credit Note Lagayein — {{creditNumber}}",
+    "creditSubtitle": "{{customer}} · Maujood credit: {{amount}}",
+    "noOpenInvoices": "Is customer ki koi open unpaid invoice nahi jis par credit lagaya ja sake.",
+    "targetInvoice": "Open Invoice Muntakhib Karein",
+    "searchInvoice": "Invoice talaash karein...",
+    "invoiceOption": "{{number}} — Baqaya {{balance}}",
+    "offsetDate": "Offset ki Tareekh",
+    "amountBlankMax": "Rakam (Khali = Ziyada se Ziyada)",
+    "autoMax": "Auto max",
+    "applyCredit": "Credit Lagayein",
+    "toast": {
+      "applied": "{{amount}} open invoices par lag gaye",
+      "creditApplied": "{{amount}} credit invoice par lag gaya"
+    }
+  },
+  "refund": {
+    "title": "Receipt Refund (RSR) — {{voucherNo}}",
+    "subtitle": "{{customer}} ke ledger (230201) ka zayed credit cash ya bank ke zariye wapas karta hai.",
+    "loadAccountsFailed": "Active bank/cash accounts load nahi ho sakay.",
+    "refundDate": "Wapsi ki Tareekh",
+    "refundAmount": "Wapsi ki Rakam (PKR)",
+    "reason": "Wajah",
+    "reasonPlaceholder": "Maslan: customer ka zayed advance wapas kiya",
+    "refunding": "Wapsi ho rahi hai...",
+    "postRefund": "RSR Refund Post Karein",
+    "toast": {
+      "selectAccount": "Pehle bank ya cash payout account chunein.",
+      "positiveAmount": "Wapsi ki musbat rakam likhein.",
+      "reasonRequired": "Barah-e-meherbani wapsi ki wajah likhein (kam az kam 3 huroof).",
+      "posted": "Customer Receipt Refund {{voucherNo}} post ho gaya"
+    }
+  },
+  "pipeline": {
+    "loadingQuotations": "Quotations load ho rahi hain...",
+    "loadingOrders": "Orders load ho rahay hain...",
+    "loadFailed": "Sales quotes aur orders load nahi ho sakay",
+    "quotations": "Quotations",
+    "salesOrders": "Sales Orders",
+    "quotationCount_one": "{{count}} quotation",
+    "quotationCount_other": "{{count}} quotations",
+    "orderCount": "{{orders}} · {{dispatches}}",
+    "newQuotation": "Nayi Quotation",
+    "newOrder": "Naya Order",
+    "quotationsTab": "Quotations ({{n}})",
+    "ordersTab": "Sales Orders ({{n}})",
+    "noQuotations": "Abhi tak koi quotation nahi.",
+    "noOrders": "Abhi tak koi sales order nahi.",
+    "lineCount_one": "{{count}} line",
+    "lineCount_other": "{{count}} lines",
+    "convertToOrder": "Order mein Tabdeel Karein",
+    "orderProgress": "Order {{ordered}} · Dispatch {{dispatched}} · Invoice {{invoiced}}",
+    "dispatch": "Dispatch",
+    "dispatchNotes": "Goods Dispatch Notes",
+    "createTitle": "Quotation ya Sales Order Banayein",
+    "toast": {
+      "docSaved": "Sales document save ho gaya",
+      "quoteConverted": "Quotation Sales Order mein tabdeel ho gayi",
+      "dispatchIssued": "GDN Dispatch Note jaari ho gaya",
+      "orderInvoiced": "Sales Order ka Invoice ban kar GL mein post ho gaya",
+      "creditPosted": "Sales Credit Note post ho gaya"
+    },
+    "orders_one": "{{count}} order",
+    "orders_other": "{{count}} orders",
+    "dispatches_one": "{{count}} dispatch note",
+    "dispatches_other": "{{count}} dispatch notes"
+  },
+  "quote": {
+    "saveOrder": "Sales Order Save Karein",
+    "saveQuotation": "Quotation Save Karein",
+    "documentType": "Document ki Qism",
+    "types": {
+      "SQ": "Sales Quotation",
+      "SO": "Sales Order"
+    },
+    "documentDate": "Document ki Tareekh",
+    "validDeliveryDate": "Jaiz / Delivery ki Tareekh",
+    "searchCustomer": "Customer talaash karein...",
+    "customerWithDiscount": "{{name}} ({{pct}}% discount)",
+    "customerDiscountNote": "Customer discount ({{pct}}%) tax se pehle khud lag jaye ga.",
+    "lineItems": "Line Items ({{n}})",
+    "searchProduct": "SKU ya product talaash karein...",
+    "estimatedTotal": "Andaazan Total",
+    "notesTerms": "Notes / Shara-it",
+    "notesPlaceholder": "Delivery ki shara-it ya reference (zaroori nahi)"
+  },
+  "statement": {
+    "title": "Customer Statement",
+    "shareSummary": "Customer Statement — {{name}} ({{account}})\nAakhri Balance: {{balance}}",
+    "ledgerTable": "Ledger Table",
+    "vectorPdf": "Vector PDF",
+    "loadFailed": "Statement load nahi ho saka: {{message}}",
+    "loading": "Customer ki activity load ho rahi hai...",
+    "account": "A/C #{{account}}",
+    "closingBalance": "Aakhri Balance",
+    "details": "Tafseel",
+    "voucherNo": "Voucher #",
+    "broughtForward": "Pichla Balance",
+    "periodTotals": "Muddat ka Total"
+  },
+  "credit": {
+    "title": "Sales Credit Note (SC) Jaari Karein",
+    "titleWithNo": "Sales Credit Note (SC) — {{number}}",
+    "subtitle": "Maal bikne wale stock ya quarantine mein wapas karein aur customer ke 230201 ledger mein credit karein.",
+    "loadFailed": "Invoice lines load nahi ho sakin",
+    "loading": "Invoice lines load ho rahi hain...",
+    "creditDate": "Credit ki Tareekh",
+    "restockDestination": "Stock Wapsi ki Jagah",
+    "restock": {
+      "good_stock": "Acha Bikne wala Stock (Main Warehouse)",
+      "quarantine_claim": "Kharab / Warranty Quarantine"
+    },
+    "allCredited": "Is invoice ki tamam lines pehle hi credit ho chuki hain.",
+    "lineSummary": "Bill {{billed}} · Credit {{credited}} · Rate {{rate}}",
+    "returnMax": "Wapsi (ziyada se ziyada {{max}})",
+    "reasonNotes": "Wajah / Notes",
+    "reasonPlaceholder": "Maslan: customer ne beghair khola display wapas kiya",
+    "postingSc": "SC post ho raha hai...",
+    "postCreditNote": "Credit Note (SC) Post Karein",
+    "toast": {
+      "enterQty": "Kam az kam ek line ki wapsi miqdaar likhein",
+      "posted": "Sales Credit Note {{creditNumber}} post ho gaya"
+    }
+  },
+  "batch": {
+    "subtitle": "Ek click mein kai customer invoices post karein — sab kamyab hon ya sab wapas ho jayein.",
+    "addRow": "Invoice Row Shamil Karein",
+    "removeRow": "Row hatayein",
+    "postInvoices_one": "{{count}} Invoice Post Karein",
+    "postInvoices_other": "{{count}} Invoices Post Karein",
+    "toast": {
+      "addRow": "Kam az kam ek durust invoice row shamil karein",
+      "posted_one": "{{count}} batch sales invoice post ho gayi",
+      "posted_other": "{{count}} batch sales invoices post ho gayin"
+    }
+  },
+  "customers": {
+    "loadFailed": "Customers load nahi ho sakay",
+    "loading": "Customers load ho rahay hain...",
+    "title": "Customers",
+    "subtitle_one": "{{total}} customer · Net Balance: {{balance}}",
+    "subtitle_other": "{{total}} customers · Net Balance: {{balance}}",
+    "newCustomer": "Naya Customer",
+    "searchPlaceholder": "Customer ka naam, A/C # ya phone talaash karein...",
+    "columns": {
+      "accountNo": "A/C #",
+      "creditLimit": "Credit Limit"
+    },
+    "term_one": "Muddat: {{count}} din",
+    "term_other": "Muddat: {{count}} din",
+    "statement": "Statement",
+    "receipt": "Receipt"
+  }
+}

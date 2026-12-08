@@ -6,6 +6,7 @@ import {
   ComboboxOption as HeadlessComboboxOption,
   ComboboxOptions,
 } from '@headlessui/react';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { cn } from './cn';
 import { filterComboboxOptions, type ComboboxOption } from './combobox-filter';
@@ -37,7 +38,7 @@ export function Combobox({
   ariaLabel,
   value,
   options,
-  placeholder = 'Type to search...',
+  placeholder,
   compact = false,
   disabled = false,
   loading = false,
@@ -47,6 +48,8 @@ export function Combobox({
   onSearchChange,
   onChange,
 }: ComboboxProps) {
+  const { t } = useTranslation(['ui', 'common']);
+  const resolvedPlaceholder = placeholder ?? t('combobox.placeholder');
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const [query, setQuery] = useState('');
@@ -88,7 +91,7 @@ export function Combobox({
           />
           <ComboboxInput
             id={inputId}
-            aria-label={ariaLabel ?? label ?? placeholder}
+            aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}
             onFocus={(e) => e.currentTarget.select()}
             onKeyDown={(e) => {
@@ -103,14 +106,14 @@ export function Combobox({
               setQuery(next);
               onSearchChange?.(next);
             }}
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             className={cn(
               'w-full rounded-lg border border-zinc-950/10 bg-white text-zinc-950 shadow-2xs transition-colors placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20',
               inputPad
             )}
           />
           <ComboboxButton
-            aria-label="Toggle options"
+            aria-label={t('combobox.toggleOptions')}
             className={cn(
               'group absolute inset-y-0 end-0 flex cursor-pointer items-center text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300',
               compact ? 'pe-2' : 'pe-2.5'
@@ -130,10 +133,10 @@ export function Combobox({
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
             className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out empty:invisible focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
           >
-            {loading && <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">Searching...</div>}
+            {loading && <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('common:states.searching')}</div>}
             {!loading && visible.length === 0 && (
               <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">
-                No matches for &ldquo;{query.trim()}&rdquo;
+                {t('combobox.noMatches', { query: query.trim() })}
               </div>
             )}
             {!loading && visible.length > 0 && visible.map((opt) => (
@@ -153,7 +156,7 @@ export function Combobox({
             ))}
             {totalMatches > MAX_VISIBLE_OPTIONS && (
               <div className="border-t border-zinc-950/10 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
-                Showing {MAX_VISIBLE_OPTIONS} of {totalMatches.toLocaleString()} — type to narrow
+                {t('combobox.showingLimit', { shown: MAX_VISIBLE_OPTIONS, total: totalMatches.toLocaleString() })}
               </div>
             )}
           </ComboboxOptions>

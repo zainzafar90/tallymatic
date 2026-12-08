@@ -1,0 +1,473 @@
+{
+  "hub": {
+    "title": "Settings",
+    "groups": {
+      "general": "General",
+      "usersAccess": "Users & Access",
+      "accountingTax": "Accounting & Tax"
+    },
+    "tabs": {
+      "features": "Smart Settings",
+      "business": "Business Information",
+      "bankAccounts": "Bank & Cash Accounts",
+      "importPlan": "Import Data & Plan",
+      "usersRoles": "Users & Roles",
+      "activity": "Activity & Lock Log"
+    },
+    "links": {
+      "accounting": "Journals & Chart of Accounts",
+      "tax": "Taxes & Year End"
+    }
+  },
+  "features": {
+    "loading": "Loading smart settings...",
+    "toggleAria": "Toggle {{name}}",
+    "modules": {
+      "title": "Modules & Sidebar Visibility",
+      "subtitle": "Changes apply immediately to your sidebar. Turn off anything you do not use.",
+      "synced": "Synced"
+    },
+    "items": {
+      "workforce": {
+        "label": "Workforce",
+        "desc": "Employees, sales targets, and recurring schedules",
+        "hint": "Workforce menu"
+      },
+      "priceLists": {
+        "label": "Price Lists",
+        "desc": "Custom wholesale rate sheets per customer",
+        "hint": "Inventory → Price Lists"
+      },
+      "chequePrinting": {
+        "label": "Cheque Printing & PDCs",
+        "desc": "Post-dated cheques and cheque book registers",
+        "hint": "Accounts → Cheques & PDCs"
+      },
+      "pos": {
+        "label": "POS Invoices & Counter",
+        "desc": "Fast barcode walk-in counter with cash drawer",
+        "hint": "Sales → POS Counter"
+      },
+      "projects": {
+        "label": "Projects & Budgets",
+        "desc": "Project profit tracking and monthly budgets",
+        "hint": "Accounts → Projects & Budgets"
+      },
+      "manufacturing": {
+        "label": "Manufacturing & Imports",
+        "desc": "BOM assembly jobs, landed costs, and LCs",
+        "hint": "Inventory → Manufacturing"
+      },
+      "fixedAssets": {
+        "label": "Fixed Assets",
+        "desc": "Asset register, depreciation, and disposals",
+        "hint": "Accounts → Fixed Assets"
+      },
+      "fx": {
+        "label": "Foreign Currencies",
+        "desc": "Multi-currency rates and period revaluation",
+        "hint": "Accounts → Foreign Currencies"
+      },
+      "divisions": {
+        "label": "Customer Ledger & Divisions",
+        "desc": "Split one customer bill across shop divisions",
+        "hint": "Sales → Customer Ledger"
+      },
+      "warranty": {
+        "label": "Stock Warranty & Claims",
+        "desc": "Supplier shelf-warranty expiry and customer claims",
+        "hint": "Inventory → Warranty & Claims"
+      }
+    },
+    "defaults": {
+      "title": "Sales & Print Defaults",
+      "subtitle": "Default invoice layout, date format, and checkout safeguards.",
+      "invoiceTemplate": "Default Invoice Template",
+      "templates": {
+        "mini": {
+          "label": "Mini Slip (80mm)",
+          "description": "Compact receipt"
+        },
+        "urdu": {
+          "label": "Urdu Invoice (RTL)",
+          "description": "Urdu shop print"
+        },
+        "a4En": {
+          "label": "A4 English",
+          "description": "Formal A4 layout"
+        }
+      },
+      "dateFormat": "Date Display Format",
+      "dateFormats": {
+        "ddmmyyyy": "DD/MM/YYYY (Pakistan / UK)",
+        "yyyymmdd": "YYYY-MM-DD (ISO Standard)"
+      },
+      "warnOversale": {
+        "label": "Warning on Over-Sale",
+        "desc": "Alert when selling more than stock on hand"
+      },
+      "roundOff": {
+        "label": "Round Off Sales",
+        "desc": "Round invoice totals to the nearest whole rupee"
+      }
+    }
+  },
+  "business": {
+    "default": "Default",
+    "divisions": {
+      "title": "Business Divisions ({{count}})",
+      "subtitle": "Track separate shop counters or product departments on one customer bill without duplicate accounts.",
+      "add": "Add Division",
+      "priority": "{{code}} · Priority {{rank}}"
+    }
+  },
+  "company": {
+    "title": "Company Profile, Letterhead & FBR Fiscal Mode",
+    "subtitle": "Printed on every PDF invoice, receipt, and statement; controls live FBR fiscal status.",
+    "fiscalBadge": {
+      "off": "FBR: Off",
+      "sandbox": "FBR: Test Mode",
+      "live": "FBR: Live"
+    },
+    "displayName": "Display Business Name",
+    "legalName": "Registered Legal Name",
+    "legalNamePlaceholder": "Pvt Ltd / Traders",
+    "strn": "STRN / Sales Tax #",
+    "email": "Business Email",
+    "address": "Shop / Office Address",
+    "addressPlaceholder": "Shop #, Hall Road, Lahore",
+    "fiscalMode": "FBR Digital Invoicing Mode",
+    "fiscalOptions": {
+      "off": "Off (Standard Accounting)",
+      "sandbox": "Test Mode (FBR Testing)",
+      "live": "Live (FBR Digital Invoicing)"
+    },
+    "posId": "FBR POS / Device ID",
+    "save": "Save Company Profile",
+    "saved": "Company profile and fiscal settings saved",
+    "loadFailed": "Failed to load company profile: {{message}}",
+    "loading": "Loading company profile..."
+  },
+  "branches": {
+    "title": "Shop Branches ({{count}})",
+    "hint": "Branch codes prefix invoice and bill numbers",
+    "name": "Branch Name",
+    "namePlaceholder": "Hall Road Main Branch",
+    "add": "Add Branch",
+    "empty": "No branches configured yet.",
+    "renameAria": "Rename {{name}}",
+    "setDefault": "Set Default",
+    "archive": "Archive",
+    "activate": "Activate",
+    "added": "Branch added",
+    "updated": "Branch updated"
+  },
+  "bank": {
+    "loading": "Loading bank and cash accounts...",
+    "loadFailed": "Could not load bank and cash accounts.",
+    "sectionName": "Cash & Bank",
+    "title": "Bank Accounts & Cash Registers ({{count}})",
+    "combined": "Combined balance:",
+    "usedAcross": "Used across receipts, supplier payments, transfers, and counter tills.",
+    "openBanking": "Open Banking & Reconciliation",
+    "add": "Add Bank / Cash Account"
+  },
+  "activity": {
+    "title": "Activity History",
+    "subtitle": "Every invoice posted, permission changed, bank reconciled, or setting saved is logged permanently.",
+    "recordType": "Record Type",
+    "action": "Action",
+    "fromDate": "From Date",
+    "toDate": "To Date",
+    "restricted": "Only business owners and managers can view the organization activity history.",
+    "columns": {
+      "dateTime": "Date & Time",
+      "user": "User",
+      "action": "Action",
+      "record": "Record",
+      "details": "Details"
+    },
+    "loading": "Loading activity history...",
+    "empty": "No matching activity records found.",
+    "view": "View",
+    "hide": "Hide",
+    "entities": {
+      "all": "All Records",
+      "salesInvoice": "Sales Invoices",
+      "supplierBill": "Supplier Bills",
+      "bankReconciliation": "Bank Reconciliations",
+      "orgMemberPolicy": "Team Member Access",
+      "role": "Staff Roles",
+      "task": "Tasks",
+      "account": "Accounts"
+    },
+    "events": {
+      "all": "All Actions",
+      "post": "Posted",
+      "create": "Created",
+      "update": "Updated",
+      "void": "Voided",
+      "reconcile": "Reconciled",
+      "delete": "Deleted"
+    }
+  },
+  "users": {
+    "loading": "Loading team members and roles...",
+    "restricted": "Only business owners and managers can manage team members and role permissions.",
+    "title": "Team Members ({{count}})",
+    "subtitle": "Control who can sign in, which accounting dates they can edit, and whether costs or prices are locked.",
+    "add": "Add Team Member",
+    "columns": {
+      "member": "Member",
+      "role": "Role",
+      "dateLock": "Accounting Date Lock",
+      "billingPrivacy": "Billing & Privacy",
+      "action": "Action"
+    },
+    "editAccess": "Edit Access",
+    "suspended": "Suspended",
+    "lock": {
+      "fixed": "Locked up to {{date}}",
+      "none": "No Date Lock",
+      "rolling_one": "Last {{count}} day only",
+      "rolling_other": "Last {{count}} days only"
+    },
+    "controls": {
+      "costsHidden": "Costs Hidden",
+      "pricesLocked": "Prices Locked",
+      "discountsLocked": "Discounts Locked",
+      "strictCredit": "Strict Credit Limit",
+      "full": "Full Billing Access"
+    }
+  },
+  "roles": {
+    "title": "Staff Roles",
+    "customRole": "Custom role",
+    "builtIn": "Built-in",
+    "deleteAria": "Delete {{name}}",
+    "newRole": "New Custom Role",
+    "newRolePlaceholder": "e.g. Counter Cashier",
+    "created": "Created role \"{{name}}\"",
+    "deleted": "Deleted role \"{{name}}\"",
+    "saved": "Saved {{group}} permissions for {{role}}",
+    "permissionsFor": "Permissions for {{name}}",
+    "fallbackName": "Role",
+    "hint": "Pick a section below, check allowed actions, and click Save.",
+    "saveSection": "Save Section",
+    "groups": {
+      "sales": "Sales & Billing",
+      "purchases": "Purchases & Suppliers",
+      "bank": "Banks, Cash & Cheques",
+      "inventory": "Inventory & Warehouses",
+      "businessUnits": "Business Divisions",
+      "claimsRma": "Warranty & Claims",
+      "settings": "Company & Settings",
+      "workforce": "Sales Team",
+      "tasks": "Tasks & Recurring",
+      "projects": "Projects",
+      "budget": "Budgets",
+      "fixedAssets": "Fixed Assets",
+      "assembly": "Manufacturing",
+      "landedCost": "Import Costs",
+      "letterOfCredit": "Letters of Credit",
+      "shopify": "Reports, Accounting & Extras",
+      "sms": "Messaging",
+      "vehicles": "Fleet"
+    },
+    "actions": {
+      "view": "View",
+      "add": "Add",
+      "modify": "Edit",
+      "delete": "Delete",
+      "print": "Print",
+      "export": "Export",
+      "import": "Import",
+      "approve": "Approve",
+      "finish": "Finish",
+      "void": "Void"
+    },
+    "resources": {
+      "org_profile": "Company Profile",
+      "branches": "Branches & Counters",
+      "fiscal_mode": "FBR Digital Invoicing Mode",
+      "tax_regions": "Tax Regions",
+      "tax_rates": "Sales & Withholding Tax Rates",
+      "coa_nominals": "Chart of Accounts",
+      "currencies_fx": "Currencies & Exchange Rates",
+      "fx_revaluation": "Currency Revaluation",
+      "roles_rbac": "Roles & Permissions",
+      "user_policies": "User Lock Dates & Controls",
+      "approvals_config": "Approval Requests",
+      "audit_log": "Activity History",
+      "custom_fields": "Custom Fields & Columns",
+      "backups": "Data Backups",
+      "bank_accounts": "Bank & Cash Accounts",
+      "bank_transfers": "Bank Transfers",
+      "expense_vouchers": "Business Expenses",
+      "other_receipts": "Other Receipts",
+      "pdc_receivable": "Customer Post-Dated Cheques",
+      "pdc_payable": "Supplier Post-Dated Cheques",
+      "contra_payments": "Customer–Supplier Offset",
+      "bank_reconciliation": "Bank Reconciliation",
+      "cheque_books": "Cheque Books",
+      "bank_reports": "Banking Reports",
+      "suppliers": "Suppliers Directory",
+      "purchase_orders": "Purchase Orders",
+      "grn": "Goods Received Notes",
+      "supplier_bills": "Supplier Bills",
+      "po_overbilling": "Allow Over-Billing on Purchase Orders",
+      "supplier_credits": "Purchase Returns",
+      "supplier_payments": "Supplier Payments",
+      "wht_remittances": "FBR Withholding Tax Deposits",
+      "iris_annex_j": "FBR Purchases Return (Annex J)",
+      "purchase_reports": "Supplier & Payables Reports",
+      "customers": "Customers Directory",
+      "sales_quotations": "Sales Quotations",
+      "sales_orders": "Sales Orders",
+      "gdn": "Delivery Challans",
+      "sales_invoices": "Sales Invoices",
+      "pos_counter": "POS Counter",
+      "sales_credits": "Sales Returns & Credit Notes",
+      "tranche_receipts": "Customer Receipts",
+      "customer_refunds": "Customer Refunds",
+      "public_khata": "Live Customer Statement Links",
+      "iris_annex_h1": "FBR Sales Return (Annex H1)",
+      "sales_reports": "Sales & Receivables Reports",
+      "products": "Products Catalog",
+      "categories": "Product Categories",
+      "warehouses": "Warehouses & Godowns",
+      "uoms": "Units of Measure",
+      "product_uoms": "Product Pack & Box Sizes",
+      "opening_stock": "Opening Stock",
+      "stock_adjust_in": "Stock Additions",
+      "stock_adjust_out": "Stock Removals & Write-Offs",
+      "stock_transfers": "Warehouse Transfers",
+      "stock_lots": "Stock Batches & Expiry",
+      "barcode_labels": "Barcode & Shelf Labels",
+      "inventory_reports": "Inventory & Valuation Reports",
+      "divisions": "Business Divisions",
+      "division_cashboxes": "Division Cashboxes",
+      "tranche_rules": "Payment Split Rules",
+      "clearing_entries": "Division Adjustments",
+      "division_pnl": "Division Profit & Cash",
+      "division_aging": "Division Receivables Aging",
+      "warranty_policies": "Stock Warranty Policies",
+      "shelf_alerts": "Warranty Expiry Alerts",
+      "customer_claims": "Customer Warranty Claims",
+      "warranty_override": "Expired Warranty Override",
+      "quarantine_stock": "Defective Claim Stock",
+      "supplier_rma": "Supplier Claim Recovery",
+      "lc_register": "Import Letters of Credit",
+      "lc_margins": "L/C Margin Deposits",
+      "lc_reports": "L/C Statements",
+      "landed_cost_vouchers": "Import Freight & Customs",
+      "landed_cost_reports": "Import Cost Breakdown",
+      "boms": "Product Recipes (BOM)",
+      "assembly_jobs": "Production Runs",
+      "assembly_costing": "Production Costing",
+      "wastage_logs": "Wastage & Scrap",
+      "asset_register": "Fixed Assets Register",
+      "depreciation_runs": "Monthly Depreciation",
+      "asset_disposals": "Asset Sales & Disposals",
+      "asset_reports": "Fixed Asset Reports",
+      "project_master": "Projects Directory",
+      "project_expenses": "Project Expenses",
+      "project_pnl": "Project Profit & Cash Flow",
+      "budget_plans": "Annual Budgets",
+      "budget_variance": "Budget vs Actual",
+      "employees": "Staff & Salespersons",
+      "sales_targets": "Sales Targets",
+      "commissions": "Commission Payouts",
+      "workforce_reports": "Sales Team Reports",
+      "task_center": "Task Center",
+      "task_assign": "Assign Team Tasks",
+      "recurring_templates": "Scheduled Recurring Bills",
+      "missed_recurrence": "Pending Scheduled Bills",
+      "fleet_master": "Vehicles & Delivery Fleet",
+      "trip_logs": "Trip & Fuel Expenses",
+      "whatsapp_reminders": "WhatsApp Balance Reminders",
+      "sms_templates": "Message Templates",
+      "shopify_sync": "Shopify Store Sync",
+      "api_keys": "API Keys",
+      "manual_journals": "Manual Journal Entries",
+      "journal_reversals": "Journal Reversals",
+      "trial_balance": "Trial Balance & Profit & Loss",
+      "cash_accounting": "Cash Basis Statements",
+      "analytical_reports": "12-Month Trend Reports",
+      "general_reports": "All Business Reports",
+      "excel_exports": "Excel & CSV Exports",
+      "pdf_letterheads": "PDF Letterheads",
+      "attachments": "Bill Photos & PDFs",
+      "data_migration": "CSV Data Importer",
+      "saas_billing": "Workspace Plan & Add-ons",
+      "two_factor_auth": "Two-Factor Login",
+      "ip_allowlist": "IP Access Restriction",
+      "portal_access": "Customer Portal Access",
+      "stock_revaluation": "Stock Valuation Reports",
+      "gl_daybook": "Journal Day Book",
+      "combined_statements": "Combined Party Statements",
+      "period_closing": "Financial Year Closing",
+      "credit_limit_override": "Credit Limit Override",
+      "price_override": "Manual Sale Price Override",
+      "cost_visibility": "View Cost & Profit Margins",
+      "tax_return_export": "Monthly Tax Return Pack"
+    }
+  },
+  "member": {
+    "titleEdit": "Edit Access — {{name}}",
+    "titleAdd": "Add Team Member",
+    "subtitleAdd": "Assign a role, accounting lock date, and billing controls.",
+    "fullName": "Full Name",
+    "fullNamePlaceholder": "e.g. Bilal Ahmed",
+    "email": "Email Address",
+    "password": "Initial Sign-In Password (min 8 chars, leave blank to auto-generate)",
+    "passwordPlaceholder": "Set password for staff sign-in...",
+    "assignedRole": "Assigned Role",
+    "saveAccess": "Save Access",
+    "addMember": "Add Member",
+    "updated": "Updated access for {{name}}",
+    "addedTemp": "Added {{name}}. Temp password: {{password}}",
+    "added": "Added {{name}} to your team",
+    "lock": {
+      "title": "Accounting Date Lock",
+      "rule": "Lock Rule",
+      "none": {
+        "label": "No Date Lock",
+        "description": "Can post entries for any open date"
+      },
+      "fixed": {
+        "label": "Lock Before Fixed Date",
+        "description": "Blocks entries on or before a chosen date"
+      },
+      "rolling": {
+        "label": "Only Allow Last N Days",
+        "description": "Staff can only edit recent days"
+      },
+      "dateLabel": "Lock Entries On or Before",
+      "daysLabel": "Allow Editing Last (Days)"
+    },
+    "controls": {
+      "title": "Billing & Privacy Controls",
+      "hideCost": {
+        "title": "Hide Purchase Costs & Profit Margins",
+        "desc": "Hides cost prices, stock values, and profit reports"
+      },
+      "lockPrice": {
+        "title": "Lock Item Sale Prices",
+        "desc": "Staff must use saved product or price-list rates"
+      },
+      "lockDiscount": {
+        "title": "Lock Manual Discounts",
+        "desc": "Prevents typing custom discounts on sales invoices"
+      },
+      "strictCredit": {
+        "title": "Enforce Customer Credit Limits",
+        "desc": "Prevents overriding a customer credit limit"
+      },
+      "active": {
+        "title": "Account Active",
+        "desc": "Turn off to suspend login access for this member"
+      }
+    }
+  }
+}

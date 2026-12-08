@@ -1,0 +1,373 @@
+{
+  "newInvoice": {
+    "title": "نئی سیلز انوائس",
+    "titleDuplicate": "سیلز انوائس کی نقل",
+    "subtitle": "ہول سیل پرائس لسٹ کے خودکار ریٹس اور اختیاری فوری رسید کے ساتھ تیز اندراج۔",
+    "backToInvoices": "انوائسز",
+    "approvePost": "منظور کریں اور پوسٹ کریں",
+    "loadFailed": "انوائس ورک اسپیس لوڈ نہیں ہو سکا",
+    "loading": "انوائس ورک اسپیس لوڈ ہو رہا ہے...",
+    "selectCustomerAndLine": "کسٹمر اور کم از کم ایک پروڈکٹ لائن منتخب کریں",
+    "copyOf": "{{number}} کی نقل",
+    "fbr": {
+      "off": "FBR: بند",
+      "sandbox": "FBR: ٹیسٹ موڈ",
+      "live": "FBR: لائیو"
+    },
+    "toast": {
+      "postedWithReceipt": "{{invoiceNumber}} + فوری رسید پوسٹ ہو گئی",
+      "posted": "سیلز انوائس {{invoiceNumber}} پوسٹ ہو گئی"
+    }
+  },
+  "header": {
+    "customerPlaceholder": "کسٹمر تلاش کرنے کے لیے لکھیں...",
+    "termDays": "مدت {{days}} دن",
+    "balance": "بیلنس:",
+    "limit": "حد:",
+    "invoiceDate": "انوائس کی تاریخ",
+    "dueDateOptional": "واجب الادا تاریخ (اختیاری)",
+    "refOrder": "حوالہ / آرڈر نمبر",
+    "salesperson": "سیلز پرسن",
+    "invoiceNotes": "انوائس کے نوٹس",
+    "notesPlaceholder": "پرنٹ شدہ انوائس پر نظر آئے گا...",
+    "creditBanner": "متوقع واجبات ({{exposure}}) کریڈٹ حد ({{limit}}) سے بڑھ گئے ہیں۔ نیچے نقد وصول کریں یا مینیجر اوور رائیڈ کی اجازت دیں۔",
+    "managerOverride": "مینیجر اوور رائیڈ"
+  },
+  "lines": {
+    "title": "مصنوعات اور خدمات",
+    "showAdvanced": "بیچ اور ڈویژن",
+    "hideAdvanced": "بیچ / ڈویژن چھپائیں",
+    "addLine": "لائن شامل کریں",
+    "columns": {
+      "batchLot": "بیچ / لاٹ",
+      "division": "ڈویژن",
+      "qty": "مقدار",
+      "discPct": "رعایت %",
+      "taxPct": "ٹیکس %",
+      "net": "خالص"
+    },
+    "productAria": "پروڈکٹ لائن {{n}}",
+    "lotAria": "بیچ یا لاٹ لائن {{n}}",
+    "divisionAria": "ڈویژن لائن {{n}}",
+    "productPlaceholder": "SKU یا پروڈکٹ لکھیں...",
+    "stockQty": "مقدار: {{qty}}",
+    "priceListApplied": "ہول سیل پرائس لسٹ کا ریٹ لگایا گیا ({{price}})",
+    "oversold": "اسٹاک میں صرف {{stock}} ہیں (زیادہ فروخت کی وارننگ)",
+    "autoFifo": "خودکار FIFO",
+    "defaultDivision": "ڈیفالٹ",
+    "auto": "خودکار",
+    "removeLine": "لائن ہٹائیں",
+    "rateHint": "ہول سیل پرائس لسٹ خودکار لگانے کے لیے ریٹ خالی چھوڑیں۔",
+    "total": "کل: {{amount}}"
+  },
+  "inlineReceipt": {
+    "title": "فوری رسید شامل کریں (نقد / بینک ادائیگی، اختیاری)",
+    "paying": "ادا کر رہے ہیں",
+    "receiving": "وصول کر رہے ہیں",
+    "payFromAccount": "ادائیگی کا اکاؤنٹ",
+    "depositAccount": "جمع کرنے کا اکاؤنٹ",
+    "mode": "طریقہ",
+    "modes": {
+      "cash": "نقد",
+      "bankTransfer": "بینک ٹرانسفر / IBFT",
+      "cheque": "چیک"
+    },
+    "amountPaidNow": "ابھی ادا کی گئی رقم",
+    "amountReceivedNow": "ابھی وصول کی گئی رقم",
+    "payFull": "پوری رقم"
+  },
+  "print": {
+    "title": "پی ڈی ایف واؤچر کا پیش منظر",
+    "subtitle": "سرور سے تیار کردہ ویکٹر پی ڈی ایف، جس میں آپ کی کمپنی پروفائل کا لیٹر ہیڈ اور FBR مالیاتی ڈیٹا شامل ہے۔",
+    "invoice": "انوائس",
+    "creditNote": "کریڈٹ نوٹ",
+    "templates": {
+      "a4En": "A4 انگریزی",
+      "mini": "80mm تھرمل",
+      "urdu": "دو لسانی / اردو",
+      "deliveryNote": "ڈیلیوری نوٹ",
+      "journalFifo": "جرنل اور FIFO"
+    },
+    "summary": {
+      "header": "{{org}} — {{docLabel}} {{number}}",
+      "dateParty": "تاریخ: {{date}} | پارٹی: {{party}}",
+      "totals": "کل: {{total}} | بقایا: {{balance}}",
+      "liveStatement": "لائیو اسٹیٹمنٹ: {{url}}"
+    }
+  },
+  "invoices": {
+    "loadFailed": "سیلز انوائسز لوڈ نہیں ہو سکیں",
+    "loading": "سیلز انوائسز لوڈ ہو رہی ہیں...",
+    "title": "سیلز انوائسز اور کریڈٹ نوٹس",
+    "subtitle_one": "{{total}} دستاویز · اس صفحے کی بقایا رقم: {{unpaid}}",
+    "subtitle_other": "{{total}} دستاویزات · اس صفحے کی بقایا رقم: {{unpaid}}",
+    "batchInvoices": "بیچ انوائسز",
+    "recordReceipt": "رسید درج کریں",
+    "createNew": "نیا بنائیں",
+    "menu": {
+      "newInvoice": "نئی سیلز انوائس",
+      "batchInvoices": "بیچ سیلز انوائسز",
+      "quoteOrder": "کوٹیشن / سیلز آرڈر"
+    },
+    "searchPlaceholder": "انوائس نمبر یا کسٹمر تلاش کریں...",
+    "filters": {
+      "all": "سب",
+      "invoices": "انوائسز",
+      "creditNotes": "کریڈٹ نوٹس",
+      "anyStatus": "کوئی بھی حیثیت",
+      "unpaid": "غیر ادا شدہ",
+      "settled": "طے شدہ"
+    },
+    "columns": {
+      "dateNumber": "تاریخ / نمبر",
+      "divisions": "ڈویژنز",
+      "balanceDue": "بقایا رقم"
+    },
+    "due": "واجب الادا"
+  },
+  "rowActions": {
+    "printMini": "منی سلپ پرنٹ کریں (80mm)",
+    "printUrdu": "اردو انوائس پرنٹ کریں",
+    "printA4": "A4 انگریزی پرنٹ کریں",
+    "costBreakdown": "اکاؤنٹنگ اور اسٹاک لاگت کی تفصیل",
+    "duplicate": "انوائس کی نقل بنائیں",
+    "issueCredit": "کریڈٹ نوٹ جاری کریں",
+    "applyCredit": "انوائس پر کریڈٹ لگائیں",
+    "voidTitle": "انوائس {{number}} منسوخ کریں",
+    "voidInvoice": "انوائس منسوخ کریں"
+  },
+  "record": {
+    "loadFailed": "کسٹمر رسید اکاؤنٹس لوڈ نہیں ہو سکے",
+    "loading": "کسٹمر کی وصولیاں لوڈ ہو رہی ہیں...",
+    "title": "کسٹمر رسید درج کریں",
+    "subtitle": "نقد، بینک ٹرانسفر یا ودہولڈنگ ٹیکس وصول کریں اور ایک یا کئی کھلی انوائسز پر لگائیں۔",
+    "autoAllocate": "خودکار تقسیم",
+    "postReceipt": "رسید پوسٹ کریں",
+    "toast": {
+      "noOpenInvoices": "تقسیم کرنے کے لیے کوئی کھلی انوائس نہیں",
+      "allocated": "{{amount}} تقسیم ہو گئے",
+      "invalidAmount": "وصول شدہ درست مثبت رقم درج کریں",
+      "posted": "کسٹمر رسید {{voucherNo}} پوسٹ ہو گئی"
+    },
+    "form": {
+      "receiptDate": "رسید کی تاریخ",
+      "depositTo": "جمع کرانے کا اکاؤنٹ",
+      "amountReceived": "وصول شدہ رقم (نقد / بینک)",
+      "taxWithheld": "کسٹمر کی طرف سے کٹوتی شدہ ٹیکس",
+      "paymentMethod": "ادائیگی کا طریقہ",
+      "splitMethod": "ڈویژن تقسیم کا طریقہ",
+      "proRata": "بقایا کے تناسب سے تقسیم",
+      "priorityOrder": "ڈویژن کی ترجیح کے مطابق",
+      "referenceSlip": "حوالہ / سلپ نمبر",
+      "referencePlaceholder": "چیک یا بینک ڈپازٹ سلپ نمبر (اختیاری)..."
+    }
+  },
+  "paymentModes": {
+    "cash": "نقد",
+    "bank_transfer": "بینک ٹرانسفر",
+    "cheque": "چیک",
+    "pdc": "پوسٹ ڈیٹڈ چیک",
+    "card": "کارڈ",
+    "online_wallet": "آن لائن والٹ",
+    "contra": "کانٹرا"
+  },
+  "receipts": {
+    "loadFailed": "کسٹمر رسیدیں لوڈ نہیں ہو سکیں",
+    "loading": "کسٹمر رسیدیں لوڈ ہو رہی ہیں...",
+    "title": "کسٹمر رسیدیں",
+    "subtitle_one": "{{total}} رسید · کل وصولی: {{collected}}",
+    "subtitle_other": "{{total}} رسیدیں · کل وصولی: {{collected}}",
+    "searchPlaceholder": "رسید نمبر، کسٹمر یا حوالہ تلاش کریں...",
+    "columns": {
+      "dateReceipt": "تاریخ / رسید نمبر",
+      "accountMethod": "اکاؤنٹ اور طریقہ",
+      "invoicesSettled": "طے شدہ انوائسز",
+      "received": "وصول شدہ",
+      "taxWithheld": "کٹوتی شدہ ٹیکس",
+      "totalSettled": "کل طے شدہ"
+    },
+    "empty": "کوئی کسٹمر رسید نہیں ملی۔",
+    "advanceCredit": "ایڈوانس کریڈٹ",
+    "advance": "ایڈوانس:",
+    "pdf": "PDF",
+    "apply": "لگائیں",
+    "refund": "واپسی",
+    "voidTitle": "رسید {{voucherNo}} منسوخ کریں",
+    "pdfTitle": "رسید PDF",
+    "pdfTitleWithNo": "رسید PDF — {{voucherNo}}",
+    "shareSummary": "رسید {{voucherNo}} · {{customer}} · طے شدہ: {{settled}}"
+  },
+  "allocations": {
+    "title": "بقایا انوائسز ({{n}})",
+    "empty": "کوئی کھلی انوائس نہیں — یہ رسید پوسٹ کرنے سے رقم کسٹمر کے ایڈوانس کریڈٹ میں محفوظ ہو جائے گی۔",
+    "columns": {
+      "invoiceNo": "انوائس نمبر",
+      "applyAmount": "لگانے کی رقم",
+      "quick": "فوری"
+    },
+    "received": "وصول شدہ",
+    "applied": "لگایا گیا:",
+    "advanceCredit": "ایڈوانس کریڈٹ:"
+  },
+  "allocate": {
+    "title": "رسید کا ایڈوانس لگائیں",
+    "titleWithNo": "ایڈوانس لگائیں — {{voucherNo}}",
+    "subtitle": "{{customer}} · غیر تقسیم شدہ ایڈوانس: {{amount}}",
+    "allocationDate": "تقسیم کی تاریخ",
+    "hint": "بچا ہوا ایڈوانس اس کسٹمر کی سب سے پرانی کھلی انوائسز پر خود بخود لگ جائے گا۔",
+    "applying": "لگایا جا رہا ہے...",
+    "applyToOpen": "کھلی انوائسز پر لگائیں",
+    "creditTitle": "کریڈٹ نوٹ لگائیں",
+    "creditTitleWithNo": "کریڈٹ نوٹ لگائیں — {{creditNumber}}",
+    "creditSubtitle": "{{customer}} · دستیاب کریڈٹ: {{amount}}",
+    "noOpenInvoices": "اس کسٹمر کی کوئی کھلی غیر ادا شدہ انوائس نہیں جس پر کریڈٹ لگایا جا سکے۔",
+    "targetInvoice": "ہدف کھلی انوائس",
+    "searchInvoice": "انوائس تلاش کریں...",
+    "invoiceOption": "{{number}} — بقایا {{balance}}",
+    "offsetDate": "آفسیٹ کی تاریخ",
+    "amountBlankMax": "رقم (خالی = زیادہ سے زیادہ)",
+    "autoMax": "خودکار زیادہ سے زیادہ",
+    "applyCredit": "کریڈٹ لگائیں",
+    "toast": {
+      "applied": "{{amount}} کھلی انوائسز پر لگ گئے",
+      "creditApplied": "{{amount}} کریڈٹ انوائس پر لگ گیا"
+    }
+  },
+  "refund": {
+    "title": "رسید کی واپسی (RSR) — {{voucherNo}}",
+    "subtitle": "{{customer}} کے لیجر (230201) کا زائد کریڈٹ نقد یا بینک کے ذریعے واپس کرتا ہے۔",
+    "loadAccountsFailed": "فعال بینک / کیش اکاؤنٹس لوڈ نہیں ہو سکے۔",
+    "refundDate": "واپسی کی تاریخ",
+    "refundAmount": "واپسی کی رقم (PKR)",
+    "reason": "وجہ",
+    "reasonPlaceholder": "مثلاً: کسٹمر کا زائد ایڈوانس واپس کیا",
+    "refunding": "واپسی ہو رہی ہے...",
+    "postRefund": "RSR ریفنڈ پوسٹ کریں",
+    "toast": {
+      "selectAccount": "پہلے بینک یا کیش ادائیگی کا اکاؤنٹ منتخب کریں۔",
+      "positiveAmount": "واپسی کی مثبت رقم درج کریں۔",
+      "reasonRequired": "براہ کرم واپسی کی وجہ لکھیں (کم از کم 3 حروف)۔",
+      "posted": "کسٹمر رسید ریفنڈ {{voucherNo}} پوسٹ ہو گیا"
+    }
+  },
+  "pipeline": {
+    "loadingQuotations": "کوٹیشنز لوڈ ہو رہی ہیں...",
+    "loadingOrders": "آرڈرز لوڈ ہو رہے ہیں...",
+    "loadFailed": "سیلز کوٹیشنز اور آرڈرز لوڈ نہیں ہو سکے",
+    "quotations": "کوٹیشنز",
+    "salesOrders": "سیلز آرڈرز",
+    "quotationCount_one": "{{count}} کوٹیشن",
+    "quotationCount_other": "{{count}} کوٹیشنز",
+    "orderCount": "{{orders}} · {{dispatches}}",
+    "newQuotation": "نئی کوٹیشن",
+    "newOrder": "نیا آرڈر",
+    "quotationsTab": "کوٹیشنز ({{n}})",
+    "ordersTab": "سیلز آرڈرز ({{n}})",
+    "noQuotations": "ابھی تک کوئی کوٹیشن نہیں۔",
+    "noOrders": "ابھی تک کوئی سیلز آرڈر نہیں۔",
+    "lineCount_one": "{{count}} لائن",
+    "lineCount_other": "{{count}} لائنیں",
+    "convertToOrder": "آرڈر میں تبدیل کریں",
+    "orderProgress": "آرڈر {{ordered}} · ڈسپیچ {{dispatched}} · انوائس {{invoiced}}",
+    "dispatch": "ڈسپیچ",
+    "dispatchNotes": "گڈز ڈسپیچ نوٹس",
+    "createTitle": "کوٹیشن یا سیلز آرڈر بنائیں",
+    "toast": {
+      "docSaved": "سیلز دستاویز محفوظ ہو گئی",
+      "quoteConverted": "کوٹیشن سیلز آرڈر میں تبدیل ہو گئی",
+      "dispatchIssued": "GDN ڈسپیچ نوٹ جاری ہو گیا",
+      "orderInvoiced": "سیلز آرڈر کی انوائس بن کر GL میں پوسٹ ہو گئی",
+      "creditPosted": "سیلز کریڈٹ نوٹ پوسٹ ہو گیا"
+    },
+    "orders_one": "{{count}} آرڈر",
+    "orders_other": "{{count}} آرڈرز",
+    "dispatches_one": "{{count}} ڈسپیچ نوٹ",
+    "dispatches_other": "{{count}} ڈسپیچ نوٹس"
+  },
+  "quote": {
+    "saveOrder": "سیلز آرڈر محفوظ کریں",
+    "saveQuotation": "کوٹیشن محفوظ کریں",
+    "documentType": "دستاویز کی قسم",
+    "types": {
+      "SQ": "سیلز کوٹیشن",
+      "SO": "سیلز آرڈر"
+    },
+    "documentDate": "دستاویز کی تاریخ",
+    "validDeliveryDate": "میعاد / ڈیلیوری کی تاریخ",
+    "searchCustomer": "کسٹمر تلاش کریں...",
+    "customerWithDiscount": "{{name}} ({{pct}}% رعایت)",
+    "customerDiscountNote": "کسٹمر رعایت ({{pct}}%) ٹیکس سے پہلے خود بخود لگ جائے گی۔",
+    "lineItems": "لائن آئٹمز ({{n}})",
+    "searchProduct": "SKU یا پروڈکٹ تلاش کریں...",
+    "estimatedTotal": "تخمینی کل",
+    "notesTerms": "نوٹس / شرائط",
+    "notesPlaceholder": "ڈیلیوری کی شرائط یا حوالہ (اختیاری)"
+  },
+  "statement": {
+    "title": "کسٹمر اسٹیٹمنٹ",
+    "shareSummary": "کسٹمر اسٹیٹمنٹ — {{name}} ({{account}})\nاختتامی بیلنس: {{balance}}",
+    "ledgerTable": "لیجر ٹیبل",
+    "vectorPdf": "ویکٹر PDF",
+    "loadFailed": "اسٹیٹمنٹ لوڈ نہیں ہو سکی: {{message}}",
+    "loading": "کسٹمر کی سرگرمی لوڈ ہو رہی ہے...",
+    "account": "اکاؤنٹ نمبر {{account}}",
+    "closingBalance": "اختتامی بیلنس",
+    "details": "تفصیل",
+    "voucherNo": "واؤچر نمبر",
+    "broughtForward": "گزشتہ بیلنس",
+    "periodTotals": "مدت کا مجموعہ"
+  },
+  "credit": {
+    "title": "سیلز کریڈٹ نوٹ (SC) جاری کریں",
+    "titleWithNo": "سیلز کریڈٹ نوٹ (SC) — {{number}}",
+    "subtitle": "مال قابلِ فروخت اسٹاک یا کوارنٹین میں واپس کریں اور کسٹمر کے 230201 لیجر میں کریڈٹ کریں۔",
+    "loadFailed": "انوائس لائنیں لوڈ نہیں ہو سکیں",
+    "loading": "انوائس لائنیں لوڈ ہو رہی ہیں...",
+    "creditDate": "کریڈٹ کی تاریخ",
+    "restockDestination": "اسٹاک واپسی کی جگہ",
+    "restock": {
+      "good_stock": "اچھا قابلِ فروخت اسٹاک (مرکزی گودام)",
+      "quarantine_claim": "خراب / وارنٹی کوارنٹین"
+    },
+    "allCredited": "اس انوائس کی تمام لائنیں پہلے ہی کریڈٹ ہو چکی ہیں۔",
+    "lineSummary": "بل {{billed}} · کریڈٹ {{credited}} · ریٹ {{rate}}",
+    "returnMax": "واپسی (زیادہ سے زیادہ {{max}})",
+    "reasonNotes": "وجہ / نوٹس",
+    "reasonPlaceholder": "مثلاً: کسٹمر نے بغیر کھولا ڈسپلے واپس کیا",
+    "postingSc": "SC پوسٹ ہو رہا ہے...",
+    "postCreditNote": "کریڈٹ نوٹ (SC) پوسٹ کریں",
+    "toast": {
+      "enterQty": "کم از کم ایک لائن کی واپسی کی مقدار درج کریں",
+      "posted": "سیلز کریڈٹ نوٹ {{creditNumber}} پوسٹ ہو گیا"
+    }
+  },
+  "batch": {
+    "subtitle": "ایک کلک میں کئی کسٹمر انوائسز پوسٹ کریں — سب کامیاب ہوں یا سب واپس ہو جائیں۔",
+    "addRow": "انوائس قطار شامل کریں",
+    "removeRow": "قطار ہٹائیں",
+    "postInvoices_one": "{{count}} انوائس پوسٹ کریں",
+    "postInvoices_other": "{{count}} انوائسز پوسٹ کریں",
+    "toast": {
+      "addRow": "کم از کم ایک درست انوائس قطار شامل کریں",
+      "posted_one": "{{count}} بیچ سیلز انوائس پوسٹ ہو گئی",
+      "posted_other": "{{count}} بیچ سیلز انوائسز پوسٹ ہو گئیں"
+    }
+  },
+  "customers": {
+    "loadFailed": "کسٹمرز لوڈ نہیں ہو سکے",
+    "loading": "کسٹمرز لوڈ ہو رہے ہیں...",
+    "title": "کسٹمرز",
+    "subtitle_one": "{{total}} کسٹمر · خالص بیلنس: {{balance}}",
+    "subtitle_other": "{{total}} کسٹمرز · خالص بیلنس: {{balance}}",
+    "newCustomer": "نیا کسٹمر",
+    "searchPlaceholder": "کسٹمر کا نام، اکاؤنٹ نمبر یا فون تلاش کریں...",
+    "columns": {
+      "accountNo": "اکاؤنٹ نمبر",
+      "creditLimit": "کریڈٹ حد"
+    },
+    "term_one": "مدت: {{count}} دن",
+    "term_other": "مدت: {{count}} دن",
+    "statement": "اسٹیٹمنٹ",
+    "receipt": "رسید"
+  }
+}

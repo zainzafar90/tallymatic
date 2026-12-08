@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
 import { Upload } from 'lucide-react';
 import { todayPktIsoDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
@@ -17,16 +19,18 @@ const SAMPLE_CSV: Record<string, string> = {
   opening_balances: 'accountCode,debit,credit,memo\n230901,50000,0,Opening Cash\n310201,0,50000,Opening Equity',
 };
 
-const DATASET_OPTIONS = [
-  { value: 'customers', label: 'Customers Directory (CSV)' },
-  { value: 'suppliers', label: 'Suppliers Directory (CSV)' },
-  { value: 'coa', label: 'Chart of Accounts (CSV)' },
-  { value: 'products_opening_stock', label: 'Products & Opening Stock (Multi-Lot FIFO)' },
-  { value: 'price_lists', label: 'Wholesale Price Lists (CSV)' },
-  { value: 'customer_opening_balances', label: 'Customer Opening Balances (AR Invoices)' },
-  { value: 'supplier_opening_balances', label: 'Supplier Opening Balances (AP Bills)' },
-  { value: 'opening_balances', label: 'Other Opening Trial Balances (Non-Control JN)' },
-];
+type PlatformKey = ParseKeys<'platform'>;
+
+export const DATASET_LABEL_KEYS: Record<string, PlatformKey> = {
+  customers: 'octal.datasets.customers',
+  suppliers: 'octal.datasets.suppliers',
+  coa: 'octal.datasets.coa',
+  products_opening_stock: 'octal.datasets.productsOpeningStock',
+  price_lists: 'octal.datasets.priceLists',
+  customer_opening_balances: 'octal.datasets.customerOpeningBalances',
+  supplier_opening_balances: 'octal.datasets.supplierOpeningBalances',
+  opening_balances: 'octal.datasets.openingBalances',
+};
 
 export interface OctalImportDrawerProps {
   isSubmitting: boolean;
@@ -35,6 +39,8 @@ export interface OctalImportDrawerProps {
 }
 
 export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: OctalImportDrawerProps) {
+  const { t } = useTranslation('platform');
+  const datasetOptions = Object.entries(DATASET_LABEL_KEYS).map(([value, key]) => ({ value, label: t(key) }));
   const [entityType, setEntityType] = useState('customers');
   const [entryDate, setEntryDate] = useState(() => todayPktIsoDate());
   const [csvText, setCsvText] = useState(SAMPLE_CSV.customers ?? '');
@@ -66,11 +72,11 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Dataset Type</label>
-          <Select value={entityType} onChange={handleEntityChange} options={DATASET_OPTIONS} />
+          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('octal.datasetType')}</label>
+          <Select value={entityType} onChange={handleEntityChange} options={datasetOptions} />
         </div>
         <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Cutover Date</label>
+          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('octal.cutoverDate')}</label>
           <Input type="date" value={entryDate} onChange={(e) => {
             setEntryDate(e.target.value);
             resetKey();
@@ -80,10 +86,10 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-zinc-950/15 bg-zinc-50 px-3 py-2.5 dark:border-white/15 dark:bg-white/[3%]">
         <div className="text-xs text-zinc-600 dark:text-zinc-300">
-          {fileName ? `Loaded file: ${fileName}` : 'Upload a .csv export (up to 10,000 rows) or paste below'}
+          {fileName ? t('octal.loadedFile', { name: fileName }) : t('octal.uploadHint')}
         </div>
         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-950/15 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 dark:border-white/15 dark:bg-zinc-900 dark:text-white">
-          <Upload className="size-3.5" /> Choose CSV File
+          <Upload className="size-3.5" /> {t('octal.chooseFile')}
           <input
             type="file"
             accept=".csv,text/csv"
@@ -94,7 +100,7 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
       </div>
 
       <div>
-        <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">CSV Content (Header Row Required)</label>
+        <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('octal.csvContent')}</label>
         <textarea
           rows={6}
           value={csvText}
@@ -109,13 +115,17 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
       {lastResult && (
         <div className="rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/[4%]">
           <p className="font-semibold text-zinc-950 dark:text-white">
-            {lastResult.dryRun ? 'Dry-Run Result' : 'Import Summary'}: {lastResult.importedRows}/{lastResult.totalRows} rows ready · {lastResult.skippedRows} skipped
+            {t(lastResult.dryRun ? 'octal.summary.dryRun' : 'octal.summary.import', {
+              imported: lastResult.importedRows,
+              count: lastResult.totalRows,
+              skipped: lastResult.skippedRows,
+            })}
           </p>
           {lastResult.errors.length > 0 && (
             <div className="mt-2 max-h-36 overflow-y-auto rounded border border-rose-500/20 bg-rose-500/5 p-2">
               {lastResult.errors.slice(0, 30).map((err) => (
                 <p key={`${err.row}-${err.reason}`} className="text-[11px] text-rose-700 dark:text-rose-300">
-                  Row {err.row}: {err.reason}
+                  {t('octal.rowError', { row: err.row, reason: err.reason })}
                 </p>
               ))}
             </div>
@@ -129,14 +139,14 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
           disabled={isSubmitting || csvText.trim().length < 3}
           onClick={() => onRunImport({ entityType, sourceFormat: 'octal_csv', dryRun: true, entryDate, csvText })}
         >
-          Validate Dry-Run
+          {t('octal.validate')}
         </Button>
         <Button
           variant="primary"
           disabled={isSubmitting || csvText.trim().length < 3}
           onClick={() => onRunImport({ entityType, sourceFormat: 'octal_csv', dryRun: false, entryDate, csvText, idempotencyKey: commitKeyRef.current })}
         >
-          {isSubmitting ? 'Importing...' : 'Commit Import'}
+          {isSubmitting ? t('octal.importing') : t('octal.commit')}
         </Button>
       </div>
     </div>

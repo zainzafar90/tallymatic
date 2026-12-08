@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge } from '../../components/ui/badge';
 import type { ComboboxOption } from '../../components/ui/combobox';
@@ -28,10 +29,10 @@ export interface InvoiceHeaderCardProps {
   onChangeNotes: (val: string) => void;
 }
 
-const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
+const mapCustomerOption = (c: SearchPartyHit, termLabel: string): ComboboxOption => ({
   value: c.id,
   label: c.businessName,
-  description: `${c.accountNumber} · Term ${c.termDays}d`,
+  description: `${c.accountNumber} · ${termLabel}`,
   keywords: `${c.accountNumber} ${c.phone}`,
 });
 
@@ -40,45 +41,47 @@ export function InvoiceHeaderCard({
   invoiceDate, dueDate, reference, salespersonId, notes, currencyPrefix,
   onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef, onChangeSalesperson, onChangeNotes,
 }: InvoiceHeaderCardProps) {
+  const { t } = useTranslation(['sales', 'common']);
+
   return (
     <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-4 dark:border-white/10 dark:bg-zinc-900/60">
       <div className="md:col-span-2">
         <AsyncEntityCombobox<SearchPartyHit>
-          label="Customer"
+          label={t('common:fields.customer')}
           entityType="customers"
           value={activeCustomerId}
           fallbackOption={customerFallback}
-          placeholder="Type to search customer..."
-          mapOption={mapCustomerOption}
+          placeholder={t('header.customerPlaceholder')}
+          mapOption={(c) => mapCustomerOption(c, t('header.termDays', { days: c.termDays }))}
           onSelect={onChangeCustomer}
         />
         {selectedCustomer && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             {selectedCustomer.openBalance !== undefined && (
               <>
-                <span className="text-zinc-500">Balance:</span>
+                <span className="text-zinc-500">{t('header.balance')}</span>
                 <Money amount={selectedCustomer.openBalance} prefix={currencyPrefix} mode="party" />
               </>
             )}
             {selectedCustomer.creditLimit > 0 && (
-              <Badge color="sky">Limit: {formatCurrency(selectedCustomer.creditLimit, currencyPrefix)}</Badge>
+              <Badge color="sky">{t('header.limit')} <span dir="ltr">{formatDisplayCurrency(selectedCustomer.creditLimit, currencyPrefix)}</span></Badge>
             )}
           </div>
         )}
       </div>
-      <Input type="date" label="Invoice Date" value={invoiceDate} onChange={(e) => onChangeDate(e.target.value)} required />
-      <Input type="date" label="Due Date (Optional)" value={dueDate} onChange={(e) => onChangeDueDate(e.target.value)} />
-      <Input label="Ref / Order #" placeholder="Optional" value={reference} onChange={(e) => onChangeRef(e.target.value)} />
+      <Input type="date" label={t('header.invoiceDate')} value={invoiceDate} onChange={(e) => onChangeDate(e.target.value)} required />
+      <Input type="date" label={t('header.dueDateOptional')} value={dueDate} onChange={(e) => onChangeDueDate(e.target.value)} />
+      <Input label={t('header.refOrder')} placeholder={t('common:states.optional')} value={reference} onChange={(e) => onChangeRef(e.target.value)} />
       {salespeople.length > 0 && (
         <Select
-          label="Salesperson"
+          label={t('header.salesperson')}
           value={salespersonId}
-          options={[{ value: '', label: 'None' }, ...salespeople.map((s) => ({ value: s.id, label: s.name }))]}
+          options={[{ value: '', label: t('common:choices.none') }, ...salespeople.map((s) => ({ value: s.id, label: s.name }))]}
           onChange={onChangeSalesperson}
         />
       )}
       <div className={salespeople.length > 0 ? 'md:col-span-2' : 'md:col-span-3'}>
-        <Input label="Invoice Notes" placeholder="Shown on printed invoice..." value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
+        <Input label={t('header.invoiceNotes')} placeholder={t('header.notesPlaceholder')} value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
       </div>
     </div>
   );
@@ -99,13 +102,17 @@ export function CreditLimitBanner({
   override,
   onChangeOverride,
 }: CreditLimitBannerProps) {
+  const { t } = useTranslation('sales');
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
       <div className="flex items-center gap-2">
         <AlertTriangle className="size-4 shrink-0" />
         <span>
-          Projected exposure ({formatCurrency(projectedExposure, currencyPrefix)}) exceeds credit limit (
-          {formatCurrency(creditLimit, currencyPrefix)}). Collect cash below or authorize a manager override.
+          {t('header.creditBanner', {
+            exposure: isolateLtr(formatDisplayCurrency(projectedExposure, currencyPrefix)),
+            limit: isolateLtr(formatDisplayCurrency(creditLimit, currencyPrefix)),
+          })}
         </span>
       </div>
       <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
@@ -115,7 +122,7 @@ export function CreditLimitBanner({
           onChange={(e) => onChangeOverride(e.target.checked)}
           className="size-4 rounded"
         />
-        <span>Manager Override</span>
+        <span>{t('header.managerOverride')}</span>
       </label>
     </div>
   );

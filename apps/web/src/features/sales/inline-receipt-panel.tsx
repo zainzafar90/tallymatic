@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -30,12 +31,13 @@ export function InlineReceiptPanel({
   amount,
   estimatedTotal,
   currencyPrefix,
-  title = 'Add Immediate Receipt (Optional Cash / Bank Payment)',
+  title,
   direction = 'receive',
   onChangeBank,
   onChangeMode,
   onChangeAmount,
 }: InlineReceiptPanelProps) {
+  const { t } = useTranslation(['sales', 'common']);
   const isPay = direction === 'pay';
 
   return (
@@ -47,34 +49,34 @@ export function InlineReceiptPanel({
       >
         <span className="inline-flex items-center gap-2">
           {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}
-          {title}
+          {title ?? t('inlineReceipt.title')}
         </span>
         {isOpen && Number(amount) > 0 && (
-          <Badge color="emerald">{isPay ? 'Paying' : 'Receiving'} {formatCurrency(Number(amount), currencyPrefix)}</Badge>
+          <Badge color="emerald">{isPay ? t('inlineReceipt.paying') : t('inlineReceipt.receiving')} <span dir="ltr">{formatDisplayCurrency(Number(amount), currencyPrefix)}</span></Badge>
         )}
       </button>
       {isOpen && (
         <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
           <Select
-            label={isPay ? 'Pay From Account' : 'Deposit Account'}
+            label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')}
             value={activeBank}
             options={bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
             onChange={onChangeBank}
           />
           <Select
-            label="Mode"
+            label={t('inlineReceipt.mode')}
             value={mode}
             options={[
-              { value: 'cash', label: 'Cash' },
-              { value: 'bank_transfer', label: 'Bank Transfer / IBFT' },
-              { value: 'cheque', label: 'Cheque' },
+              { value: 'cash', label: t('inlineReceipt.modes.cash') },
+              { value: 'bank_transfer', label: t('inlineReceipt.modes.bankTransfer') },
+              { value: 'cheque', label: t('inlineReceipt.modes.cheque') },
             ]}
             onChange={onChangeMode}
           />
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Input
-                label={isPay ? 'Amount Paid Now' : 'Amount Received Now'}
+                label={isPay ? t('inlineReceipt.amountPaidNow') : t('inlineReceipt.amountReceivedNow')}
                 placeholder={String(estimatedTotal || '')}
                 value={amount}
                 onChange={(e) => onChangeAmount(e.target.value)}
@@ -88,7 +90,7 @@ export function InlineReceiptPanel({
               disabled={estimatedTotal <= 0}
               onClick={() => onChangeAmount(estimatedTotal.toFixed(2))}
             >
-              Pay Full
+              {t('inlineReceipt.payFull')}
             </Button>
           </div>
         </div>

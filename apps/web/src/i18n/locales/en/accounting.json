@@ -1,0 +1,156 @@
+{
+  "page": {
+    "loadFailed": "Failed to load general ledger: {{message}}",
+    "loading": "Loading general ledger...",
+    "refreshFailed": "Refresh failed: {{message}}",
+    "title": "General Ledger, Trial Balance & Chart of Accounts",
+    "subtitle": "{{accounts}} · {{lines}}",
+    "booksBalanced": "Books Balanced",
+    "ledgerTab": "Ledger & Trial Balance",
+    "coaTab": "Chart of Accounts",
+    "accrual": "Accrual",
+    "cash": "Cash",
+    "fromAria": "Ledger from date",
+    "fromPlaceholder": "From date",
+    "toAria": "Ledger to date",
+    "toPlaceholder": "To date",
+    "divisionAria": "Filter by division",
+    "allDivisions": "All Divisions",
+    "divisionOnly": "{{name}} Only",
+    "manualJournal": "Manual Journal",
+    "accounts_one": "{{count}} account",
+    "accounts_other": "{{count}} accounts",
+    "lines_one": "{{count}} posted ledger line",
+    "lines_other": "{{count}} posted ledger lines"
+  },
+  "types": {
+    "asset": "Asset",
+    "liability": "Liability",
+    "equity": "Equity",
+    "income": "Income",
+    "expense": "Expense"
+  },
+  "tabs": {
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "equity": "Equity",
+    "income": "Income",
+    "expenses": "Expenses"
+  },
+  "clearing": {
+    "title": "Inter-Division Clearing Log ({{count}})",
+    "reasons": {
+      "voidReversal": "Void reversal",
+      "sharedTillSupplierPayout": "Shared till supplier payout",
+      "supplierCreditCrossOffset": "Supplier credit cross-offset",
+      "receiptRefundClearing": "Receipt refund clearing",
+      "contraCrossUnitOffset": "Contra cross-unit offset",
+      "sharedTillCollection": "Shared till collection",
+      "creditOffsetReclass": "Credit offset reclass",
+      "lateClaimCrossOffset": "Late claim cross-offset"
+    }
+  },
+  "coa": {
+    "loadFailed": "Failed to load Chart of Accounts: {{message}}",
+    "loading": "Loading Chart of Accounts...",
+    "searchAria": "Search chart of accounts",
+    "searchPlaceholder": "Search code or name...",
+    "newAccount": "New Account",
+    "empty": "No accounts match your filter.",
+    "columns": {
+      "accountSection": "Account & Section",
+      "typeFlags": "Type / Flags",
+      "liveBalance": "Live Balance"
+    },
+    "bankCash": "Bank / Cash",
+    "control": "Control",
+    "inactive": "Inactive"
+  },
+  "settlement": {
+    "title": "Business Division Cashbox & Settlement",
+    "priority": "Priority #{{rank}}",
+    "cashCollected": "Cash Collected",
+    "openReceivables": "Open Receivables",
+    "grossProfit": "Gross Profit",
+    "sharedTillOwes": "Shared Till Owes Division"
+  },
+  "journal": {
+    "registerTitle": "Posted Journal Entries (Click View to Inspect Lines)",
+    "entryNo": "Entry #",
+    "view": "View",
+    "reverse": "Reverse",
+    "reverseTitle": "Reverse Journal — {{voucherNo}}",
+    "reverseTitleBare": "Reverse Journal",
+    "reverseSubtitle": "Creates an opposite balancing entry so your audit trail stays intact.",
+    "reversalDate": "Reversal Date",
+    "reason": "Reason for Reversal",
+    "reasonPlaceholder": "e.g. Posted to wrong expense account",
+    "reversing": "Reversing...",
+    "confirmReversal": "Confirm Reversal",
+    "reversed": "Posted reversing entry {{voucherNo}}",
+    "detailTitle": "Journal Entry — {{voucherNo}}",
+    "detailTitleBare": "Journal Entry Details",
+    "detailLoading": "Loading journal lines...",
+    "ref": "Ref: {{reference}}",
+    "totals": "Totals",
+    "detailDivisionColumn": "Division"
+  },
+  "manual": {
+    "title": "Post Manual Journal Voucher (JN)",
+    "subtitle": "Strict atomic double-entry — debits must equal credits to the paisa",
+    "entryDate": "Entry Date",
+    "memo": "Narration / Memo",
+    "memoPlaceholder": "e.g., Accrued rent adjustment",
+    "accountSearch": "Search account code or name...",
+    "removeLine": "Remove line",
+    "addLine": "Add Line",
+    "drTotal": "Dr {{amount}}",
+    "crTotal": "Cr {{amount}}",
+    "balanced": "Balanced",
+    "outOfBalance": "Out of Balance",
+    "post": "Post Journal Voucher",
+    "posted": "Posted balanced Journal Voucher {{voucherNo}}"
+  },
+  "activity": {
+    "title": "Account Activity (Latest Ledger Entries)",
+    "voucher": "Voucher"
+  },
+  "profitLoss": {
+    "title": "Profit & Loss ({{basis}})",
+    "netRevenue": "Net Revenue",
+    "cogs": "Cost of Goods Sold",
+    "grossProfit": "Gross Profit",
+    "opex": "Operating Expenses",
+    "netProfit": "Net Profit"
+  },
+  "trial": {
+    "title": "Trial Balance ({{basis}})",
+    "totals": "{{debit}} Dr / {{credit}} Cr"
+  },
+  "form": {
+    "addBank": "Add Bank / Cash Account",
+    "addAccount": "Add Account to Chart of Accounts",
+    "editTitle": "Edit Account · {{code}}",
+    "createSubmit": "Create Account",
+    "editSubtitle": "Update account details, bank info, or overdraft policy.",
+    "createSubtitle": "Creates a new account in your books. Any opening balance is balanced automatically against Opening Reserves.",
+    "code": "Account Code",
+    "codePlaceholder": "e.g. 230905",
+    "name": "Account Name",
+    "namePlaceholder": "e.g. Meezan Bank Main",
+    "section": "Account Section (Category)",
+    "enableBank": "Enable as Bank / Cash Payment Account",
+    "bankName": "Bank / Institution",
+    "bankPlaceholder": "Meezan Bank / HBL / JazzCash",
+    "accountNo": "Account Number",
+    "ibanLabel": "IBAN (Optional)",
+    "overdraft": "Allow Overdraft (Negative Balance)",
+    "overdraftHelp": "Leave off for physical cashboxes to prevent spending cash you do not hold.",
+    "openingBalance": "Opening Balance (PKR, Optional)",
+    "openingDate": "Opening Date",
+    "status": "Account Status",
+    "inactiveOption": "Inactive (Requires PKR 0.00 Balance)",
+    "updated": "Updated account {{code}}",
+    "created": "Created account {{code}} · {{name}}"
+  }
+}

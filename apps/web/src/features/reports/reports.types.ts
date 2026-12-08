@@ -1,3 +1,5 @@
+import type { ReportHintCode, ReportTitleParams } from '@tallymatic/shared';
+
 export interface ReportEngineItem {
   id: string;
   name: string;
@@ -33,6 +35,8 @@ export interface ReportRunResult {
   generatedAt: string;
   emptyReason: 'ok' | 'empty_period' | 'missing_prerequisite';
   nextStepHint?: string;
+  hintCode?: ReportHintCode;
+  titleParams?: ReportTitleParams;
   columns: ReportColumn[];
   rows: Array<Record<string, string | number | null>>;
   totals: Record<string, string | number>;

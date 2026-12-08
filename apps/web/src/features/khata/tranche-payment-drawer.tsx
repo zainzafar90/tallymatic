@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -8,6 +9,7 @@ import { Select } from '../../components/ui/select';
 import type { RecordTranchePayload } from './khata.api';
 import type { InvoiceView, TrancheMode } from './khata.types';
 import { previewMultiInvoiceTranche, previewTrancheSplit } from './tranche-preview';
+import { TrancheSplitPreview } from './tranche-split-preview';
 
 export interface TranchePaymentDrawerProps {
   customerId: string;
@@ -26,7 +28,8 @@ export function TranchePaymentDrawer({
   onCancel,
   onSubmit,
 }: TranchePaymentDrawerProps) {
-  const { t } = useLocale();
+  const { t } = useTranslation(['ledger', 'common']);
+  const { currencyPrefix } = useLocale();
   const [invoiceId, setInvoiceId] = useState<string>(openInvoices[0]?.id ?? '');
   const [amountInput, setAmountInput] = useState<string>(
     openInvoices[0] ? openInvoices[0].balanceDue.toFixed(2) : ''
@@ -115,34 +118,34 @@ export function TranchePaymentDrawer({
     ...openInvoices.map((inv) => ({
       value: inv.id,
       label: inv.invoiceNumber,
-      description: formatCurrency(inv.balanceDue, t.currencyPrefix),
+      description: formatDisplayCurrency(inv.balanceDue, currencyPrefix),
     })),
-    { value: '', label: 'All Open Bills', description: 'FIFO' },
+    { value: '', label: t('tranche.allOpenBills'), description: t('tranche.fifo') },
   ];
 
   const modeOptions = isMultiInvoice
     ? [
-        { value: 'pro_rata', label: 'Split Proportionally', description: 'By balance owed' },
-        { value: 'priority_waterfall', label: 'Priority Waterfall', description: '1-by-1' },
+        { value: 'pro_rata', label: t('allocation.pro_rata'), description: t('allocationHint.pro_rata') },
+        { value: 'priority_waterfall', label: t('allocation.priority_waterfall'), description: t('allocationHint.priority_waterfall') },
       ]
     : [
-        { value: 'pro_rata', label: 'Split Proportionally', description: 'By balance owed' },
-        { value: 'priority_waterfall', label: 'Priority Waterfall', description: '1-by-1' },
-        { value: 'manual', label: 'Manual Split', description: 'Custom' },
+        { value: 'pro_rata', label: t('allocation.pro_rata'), description: t('allocationHint.pro_rata') },
+        { value: 'priority_waterfall', label: t('allocation.priority_waterfall'), description: t('allocationHint.priority_waterfall') },
+        { value: 'manual', label: t('allocation.manual'), description: t('allocationHint.manual') },
       ];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Badge color="emerald">Exact Paisa Math · Zero Leakage</Badge>
+        <Badge color="emerald">{t('tranche.badge')}</Badge>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Select
           searchable
           id="tranche-invoice"
-          label="Target Invoice"
-          placeholder="Search invoice..."
+          label={t('tranche.targetInvoice')}
+          placeholder={t('tranche.searchInvoice')}
           value={invoiceId}
           options={invoiceOptions}
           onChange={handleInvoiceChange}
@@ -150,7 +153,7 @@ export function TranchePaymentDrawer({
 
         <Input
           id="tranche-amount"
-          label={`Cash Received (${t.currencyPrefix})`}
+          label={t('tranche.cashReceived', { currency: currencyPrefix })}
           type="number"
           min="1"
           step="0.01"
@@ -162,7 +165,7 @@ export function TranchePaymentDrawer({
 
         <Select
           id="tranche-mode"
-          label="Allocation Mode"
+          label={t('tranche.allocationMode')}
           value={mode}
           options={modeOptions}
           onChange={handleModeChange}
@@ -170,45 +173,21 @@ export function TranchePaymentDrawer({
       </div>
 
       {previewRows.length > 0 && (
-        <div className="rounded-xl border border-zinc-950/10 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-white/[4%]">
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Live Division Split Preview ({mode.replace('_', ' ')})
-          </p>
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {previewRows.map((row) => (
-              <div
-                key={row.unitId}
-                className="rounded-lg border border-zinc-950/10 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900"
-              >
-                <p className="text-xs font-semibold text-zinc-950 dark:text-white">{row.unitName}</p>
-                {mode === 'manual' && !isMultiInvoice ? (
-                  <Input
-                    type="number"
-                    isMono
-                    value={manualSplits[row.unitId] ?? '0'}
-                    onChange={(e) => handleManualAmountChange(row.unitId, e.target.value)}
-                    className="mt-1 px-2 py-1"
-                  />
-                ) : (
-                  <p className="font-mono-num mt-0.5 text-base font-semibold text-emerald-600 dark:text-emerald-400">
-                    +{formatCurrency(row.allocated, t.currencyPrefix)}
-                  </p>
-                )}
-                <p className="font-mono-num mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  Left: {formatCurrency(row.remainingAfter, t.currencyPrefix)}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
+        <TrancheSplitPreview
+          rows={previewRows}
+          mode={mode}
+          isManualEntry={mode === 'manual' && !isMultiInvoice}
+          manualSplits={manualSplits}
+          onManualChange={handleManualAmountChange}
+        />
       )}
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onCancel}>
-          Cancel
+          {t('common:actions.cancel')}
         </Button>
         <Button variant="primary" disabled={isSubmitting || !amountInput.trim()} onClick={handleConfirm}>
-          {isSubmitting ? 'Posting...' : 'Confirm & Post Receipt'}
+          {isSubmitting ? t('common:states.posting') : t('tranche.confirm')}
         </Button>
       </div>
     </div>

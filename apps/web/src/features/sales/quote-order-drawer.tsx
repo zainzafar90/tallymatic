@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -24,7 +25,8 @@ export interface QuoteOrderDrawerProps {
 }
 
 export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: QuoteOrderDrawerProps) {
-  const { t } = useLocale();
+  const { currencyPrefix } = useLocale();
+  const { t } = useTranslation(['sales', 'common']);
   const firstProd = data.products[0];
   const [docType, setDocType] = useState<'SQ' | 'SO'>('SQ');
   const [customerId, setCustomerId] = useState(data.customers[0]?.id ?? '');
@@ -102,48 +104,48 @@ export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: 
     });
   }
 
-  const idleSubmitLabel = docType === 'SO' ? 'Save Sales Order' : 'Save Quotation';
+  const idleSubmitLabel = docType === 'SO' ? t('quote.saveOrder') : t('quote.saveQuotation');
 
   return (
     <form onSubmit={handleSave} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Select
-          label="Document Type"
+          label={t('quote.documentType')}
           value={docType}
           onChange={(val) => setDocType(val === 'SO' ? 'SO' : 'SQ')}
           options={[
-            { value: 'SQ', label: 'Sales Quotation' },
-            { value: 'SO', label: 'Sales Order' },
+            { value: 'SQ', label: t('quote.types.SQ') },
+            { value: 'SO', label: t('quote.types.SO') },
           ]}
         />
-        <Input type="date" label="Document Date" value={docDate} onChange={(e) => setDocDate(e.target.value)} required />
-        <Input type="date" label="Valid / Delivery Date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        <Input type="date" label={t('quote.documentDate')} value={docDate} onChange={(e) => setDocDate(e.target.value)} required />
+        <Input type="date" label={t('quote.validDeliveryDate')} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       </div>
 
       <div>
         <Select
           searchable
-          label="Customer"
-          placeholder="Search customer..."
+          label={t('common:fields.customer')}
+          placeholder={t('quote.searchCustomer')}
           value={customerId}
           onChange={setCustomerId}
           options={data.customers.map((c) => ({
             value: c.id,
-            label: `${c.name}${c.discountPct > 0 ? ` (${c.discountPct}% discount)` : ''}`,
+            label: c.discountPct > 0 ? t('quote.customerWithDiscount', { name: c.name, pct: c.discountPct }) : c.name,
           }))}
         />
         {selectedCust && selectedCust.discountPct > 0 && (
           <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-            Customer discount ({selectedCust.discountPct}%) applies automatically before tax.
+            {t('quote.customerDiscountNote', { pct: selectedCust.discountPct })}
           </p>
         )}
       </div>
 
       <div className="space-y-2.5 rounded-xl border border-zinc-950/10 bg-zinc-50/70 p-3 dark:border-white/10 dark:bg-white/[3%]">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-900 dark:text-white">Line Items ({lines.length})</span>
+          <span className="text-xs font-semibold text-zinc-900 dark:text-white">{t('quote.lineItems', { n: lines.length })}</span>
           <Button type="button" size="xs" variant="outline" onClick={addLine}>
-            <Plus className="size-3.5" /> Add Line
+            <Plus className="size-3.5" /> {t('lines.addLine')}
           </Button>
         </div>
 
@@ -153,8 +155,8 @@ export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: 
               <div className="min-w-0 flex-1">
                 <Select
                   searchable
-                  label={idx === 0 ? 'Product' : undefined}
-                  placeholder="Search SKU or product..."
+                  label={idx === 0 ? t('common:fields.product') : undefined}
+                  placeholder={t('quote.searchProduct')}
                   value={line.productId}
                   onChange={(pid) => {
                     const p = prodById.get(pid);
@@ -165,30 +167,30 @@ export function QuoteOrderDrawer({ data, defaultDate, isSubmitting, onSubmit }: 
                 />
               </div>
               {lines.length > 1 && (
-                <Button type="button" size="xs" variant="ghost" aria-label="Remove line" onClick={() => setLines((p) => p.filter((_, i) => i !== idx))}>
+                <Button type="button" size="xs" variant="ghost" aria-label={t('lines.removeLine')} onClick={() => setLines((p) => p.filter((_, i) => i !== idx))}>
                   <Trash2 className="size-3.5 text-rose-500" />
                 </Button>
               )}
             </div>
             <div className="grid grid-cols-4 gap-2">
-              <Input label="Qty" type="number" step="0.01" min="0.01" value={line.qty} onChange={(e) => updateLine(idx, { qty: e.target.value })} isMono required />
-              <Input label="Rate" type="number" step="0.01" min="0" value={line.unitPrice} onChange={(e) => updateLine(idx, { unitPrice: e.target.value })} isMono />
-              <Input label="Disc %" type="number" step="0.1" min="0" max="100" value={line.itemDiscountPct} onChange={(e) => updateLine(idx, { itemDiscountPct: e.target.value })} isMono />
-              <Input label="Tax %" type="number" step="0.1" min="0" max="100" value={line.taxPct} onChange={(e) => updateLine(idx, { taxPct: e.target.value })} isMono />
+              <Input label={t('lines.columns.qty')} type="number" step="0.01" min="0.01" value={line.qty} onChange={(e) => updateLine(idx, { qty: e.target.value })} isMono required />
+              <Input label={t('common:fields.rate')} type="number" step="0.01" min="0" value={line.unitPrice} onChange={(e) => updateLine(idx, { unitPrice: e.target.value })} isMono />
+              <Input label={t('lines.columns.discPct')} type="number" step="0.1" min="0" max="100" value={line.itemDiscountPct} onChange={(e) => updateLine(idx, { itemDiscountPct: e.target.value })} isMono />
+              <Input label={t('lines.columns.taxPct')} type="number" step="0.1" min="0" max="100" value={line.taxPct} onChange={(e) => updateLine(idx, { taxPct: e.target.value })} isMono />
             </div>
           </div>
         ))}
 
         <div className="flex items-center justify-between pt-1 text-xs font-semibold text-zinc-900 dark:text-white">
-          <span>Estimated Total</span>
-          <span className="font-mono-num">{formatCurrency(estimatedTotal, t.currencyPrefix)}</span>
+          <span>{t('quote.estimatedTotal')}</span>
+          <span className="font-mono-num">{formatDisplayCurrency(estimatedTotal, currencyPrefix)}</span>
         </div>
       </div>
 
-      <Input label="Notes / Terms" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional delivery terms or reference" />
+      <Input label={t('quote.notesTerms')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('quote.notesPlaceholder')} />
 
       <Button type="submit" variant="primary" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? 'Saving...' : idleSubmitLabel}
+        {isSubmitting ? t('common:states.saving') : idleSubmitLabel}
       </Button>
     </form>
   );

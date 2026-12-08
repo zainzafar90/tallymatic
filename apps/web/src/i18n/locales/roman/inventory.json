@@ -1,0 +1,191 @@
+{
+  "priceLists": {
+    "title": "Wholesale Price Lists",
+    "subtitle": "Wholesale dealers ke liye tiered rate sheets banayein. Assign kiye gaye customers ko Sales Invoice par khud-ba-khud custom rates milte hain.",
+    "loadFailed": "Wholesale price lists load nahi ho sakin",
+    "loading": "Wholesale price lists load ho rahi hain...",
+    "create": {
+      "heading": "Nayi Price List Banayein",
+      "name": "Naam",
+      "namePlaceholder": "Masalan: Whole Sale AME",
+      "description": "Tafseel",
+      "descriptionPlaceholder": "Tier ke baare mein notes (zaroori nahi)",
+      "submit": "Price List Banayein"
+    },
+    "empty": "Abhi koi price list nahi hai. Upar apni pehli wholesale rate sheet banayein.",
+    "selectPrompt": "Product ke custom rates aur assign kiye gaye wholesale customers manage karne ke liye price list select karein ya nayi banayein.",
+    "assignedHeading": "Assign Kiye Gaye Wholesale Customers",
+    "toast": {
+      "created": "Price List \"{{name}}\" ban gayi",
+      "enterRate": "Kam az kam ek product ka custom rate zero se zyada likhein",
+      "saved_one": "{{count}} custom rate save ho gaya",
+      "saved_other": "{{count}} custom rates save ho gaye",
+      "customersUpdated": "Assign kiye gaye customers update ho gaye"
+    },
+    "rates": {
+      "heading": "{{name}} — Custom Product Rates",
+      "hint": "Neeche rates edit karein aur Rates Save Karein dabayein.",
+      "exportCsv": "CSV Export Karein",
+      "save": "Rates Save Karein",
+      "standardPlaceholder": "Standard",
+      "columns": {
+        "product": "Product",
+        "standardPrice": "Standard Price",
+        "customRate": "Custom Rate",
+        "overrideDiscounts": "Discounts Override Karein"
+      }
+    },
+    "summary": "{{rates}} · {{customers}}",
+    "rateCount_one": "{{count}} rate",
+    "rateCount_other": "{{count}} rates",
+    "customerCount_one": "{{count}} customer",
+    "customerCount_other": "{{count}} customers"
+  },
+  "warehouses": {
+    "loading": "Stock locations load ho rahi hain...",
+    "loadFailed": "Warehouses load nahi ho sake",
+    "titles": {
+      "warehouses": "Warehouses",
+      "adjustments": "Stock Adjustments",
+      "barcodes": "Barcodes Print Karein"
+    },
+    "primary": {
+      "warehouses": "Stock Transfer Karein",
+      "adjustments": "Nayi Adjustment",
+      "barcodes": "Labels Print Karein (PDF)"
+    },
+    "summary": "{{locations}} · {{adjustments}} · {{labels}}",
+    "more": "Mazeed",
+    "menu": {
+      "stockAdjustment": "Stock Adjustment",
+      "transferStock": "Stock Transfer",
+      "newWarehouse": "Naya Warehouse",
+      "packSize": "Pack Size Conversion",
+      "addUom": "Unit (UOM) Shamil Karein"
+    },
+    "toast": {
+      "defaultUpdated": "Default warehouse update ho gaya",
+      "markedActive": "Warehouse active kar diya gaya",
+      "markedInactive": "Warehouse inactive kar diya gaya"
+    },
+    "locations": {
+      "default": "Default",
+      "units": "units",
+      "setDefault": "Default Banayein",
+      "archive": "Archive Karein",
+      "activate": "Active Karein",
+      "empty": "Abhi tak koi warehouse transfer record nahi hua.",
+      "columns": {
+        "ref": "Ref",
+        "date": "Tareekh",
+        "product": "Product",
+        "route": "Route",
+        "qty": "Miqdaar",
+        "value": "Qeemat"
+      }
+    },
+    "barcodes": {
+      "empty": "Barcode labels ke liye koi active stock lot maujood nahi.",
+      "pdfTitle": "Print Hone Wale Shelf aur Warranty Labels",
+      "batch_one": "Batch: {{lot}} · {{warehouse}} ({{count}} unit)",
+      "batch_other": "Batch: {{lot}} · {{warehouse}} ({{count}} units)"
+    },
+    "locationCount_one": "{{count}} jagah",
+    "locationCount_other": "{{count}} jaghein",
+    "adjustmentCount_one": "{{count}} adjustment",
+    "adjustmentCount_other": "{{count}} adjustments",
+    "labelCount_one": "{{count}} label",
+    "labelCount_other": "{{count}} labels"
+  },
+  "adjustments": {
+    "history": "Stock Adjustments Ki History ({{count}})",
+    "empty": "Abhi tak koi stock adjustment post nahi hui.",
+    "stockIn": "Stock In",
+    "stockOut": "Stock Out",
+    "hidden": "Chhupi hui",
+    "columns": {
+      "ref": "Ref",
+      "date": "Tareekh",
+      "itemType": "Item / Qisam",
+      "value": "Qeemat"
+    },
+    "packSizes": "Product Pack Sizes ({{count}})",
+    "packEmpty": "Abhi tak carton ya box pack conversion shamil nahi hui.",
+    "packAuto": "Auto",
+    "packColumns": {
+      "product": "Product",
+      "packUnit": "Pack Unit",
+      "unitsPerPack": "Units / Pack",
+      "packPrice": "Pack Price"
+    }
+  },
+  "drawers": {
+    "subtitle": "Dual-Clock lot expiry aur FIFO cost layers mehfooz rehti hain",
+    "adjustment": {
+      "title": "Stock Adjustment (In / Out)",
+      "subtitle": "Opening stock shamil karein ya kharab maal write off karein, ledger khud balance hota hai.",
+      "productPlaceholder": "Product code ya naam talaash karein...",
+      "type": "Adjustment Ki Qisam",
+      "typeIn": "Stock In (Opening / Mila Hua)",
+      "typeOut": "Stock Out (Kharab / Kami)",
+      "offsetAccount": "Offset Account",
+      "offsetDefault": "Default Stock Adjustment Account",
+      "offsetEquity": "Opening Equity / Reserves (310201)",
+      "offsetShrinkage": "Dukaan Ka Kharcha / Shrinkage (710101)",
+      "unitCost": "Unit Cost (PKR)",
+      "lotCode": "Batch / Lot Code (Zaroori Nahi)",
+      "warrantyDays": "Supplier Warranty (din)",
+      "reference": "Reference / Wajah",
+      "referencePlaceholder": "Physical stock count adjustment",
+      "toast": {
+        "posted": "Stock adjustment {{voucherNo}} post ho gayi"
+      }
+    },
+    "packSize": {
+      "title": "Product Pack Size Set Karein",
+      "subtitle": "Product ke liye box ya carton pack conversion factor set karein.",
+      "uom": "Unit of Measure",
+      "unitsPerPack": "Units Per Pack",
+      "packPrice": "Pack Sale Price (Zaroori Nahi)",
+      "packPricePlaceholder": "Masalan: 12000",
+      "toast": {
+        "saved": "Product pack size save ho gaya"
+      }
+    },
+    "warehouse": {
+      "title": "Naya Warehouse Location",
+      "type": "Qisam",
+      "name": "Warehouse Ka Naam",
+      "namePlaceholder": "Hall Road Counter",
+      "types": {
+        "standard": "Standard Godown",
+        "posCounter": "POS Counter",
+        "inTransit": "In-Transit",
+        "quarantine": "Warranty Quarantine"
+      },
+      "toast": {
+        "added": "Warehouse {{name}} shamil ho gaya"
+      }
+    },
+    "transfer": {
+      "title": "Warehouses Ke Darmiyan Stock Transfer",
+      "from": "Kis Warehouse Se",
+      "to": "Kis Warehouse Mein",
+      "productPlaceholder": "SKU ya product talaash karein...",
+      "uom": "UOM",
+      "baseUnit": "Base Unit (PCS)",
+      "notesPlaceholder": "Counter shelf dobara bharna",
+      "toast": {
+        "transferred_one": "{{count}} unit transfer ho gaya ({{number}})",
+        "transferred_other": "{{count}} units transfer ho gaye ({{number}})"
+      }
+    },
+    "uom": {
+      "title": "Unit of Measure Shamil Karein",
+      "namePlaceholder": "12 Ka Box",
+      "toast": {
+        "added": "UOM {{code}} shamil ho gaya"
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
-import { formatCurrency } from '../../app/format-currency';
+import type { ParseKeys, TFunction } from 'i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import type { StockFilterValue } from '../../app/nav-items';
 import type { MasterEntityTab } from './master-create-drawer';
 import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
@@ -17,19 +18,21 @@ export interface DirectoryRow {
   status: string;
 }
 
-export const MASTER_TABS: Array<{ id: MasterEntityTab; label: string }> = [
-  { id: 'customers', label: 'Customers' },
-  { id: 'suppliers', label: 'Suppliers' },
-  { id: 'products', label: 'Products' },
-  { id: 'units', label: 'Divisions' },
+type MastersKey = ParseKeys<'masters'>;
+
+export const MASTER_TABS: Array<{ id: MasterEntityTab; labelKey: MastersKey }> = [
+  { id: 'customers', labelKey: 'tabs.customers' },
+  { id: 'suppliers', labelKey: 'tabs.suppliers' },
+  { id: 'products', labelKey: 'tabs.products' },
+  { id: 'units', labelKey: 'tabs.units' },
 ];
 
-export const STOCK_FILTER_OPTIONS: Array<{ id: StockFilterValue; label: string }> = [
-  { id: 'all', label: 'All Stock' },
-  { id: 'in_stock', label: 'In Stock' },
-  { id: 'low_stock', label: 'Low Stock' },
-  { id: 'out_of_stock', label: 'Out of Stock' },
-  { id: 'oversold', label: 'Oversold' },
+export const STOCK_FILTER_OPTIONS: Array<{ id: StockFilterValue; labelKey: MastersKey }> = [
+  { id: 'all', labelKey: 'stock.all' },
+  { id: 'in_stock', labelKey: 'stock.in_stock' },
+  { id: 'low_stock', labelKey: 'stock.low_stock' },
+  { id: 'out_of_stock', labelKey: 'stock.out_of_stock' },
+  { id: 'oversold', labelKey: 'stock.oversold' },
 ];
 
 export function normalizeMasterTab(raw: string): MasterEntityTab {
@@ -66,12 +69,21 @@ export function buildDirectoryRows(params: {
   stockFilter: StockFilterValue;
   search: string;
   currencyPrefix: string;
+  t: TFunction<'masters'>;
 }): DirectoryRow[] {
-  const { data, activeTab, stockFilter, search, currencyPrefix } = params;
+  const { data, activeTab, stockFilter, search, currencyPrefix, t } = params;
   const term = search.trim().toLowerCase();
   const unitNameById = new Map(data.businessUnits.map((u) => [u.id, u.name]));
   const catNameById = new Map((data.categories ?? []).map((c) => [c.id, c.name]));
   const bankNameById = new Map(data.bankAccounts.map((b) => [b.id, `${b.code} ${b.name}`]));
+
+  const unitAccountLabel = (accountId: string | null | undefined): string => {
+    if (!accountId) {
+      return t('details.sharedTill');
+    }
+
+    return bankNameById.get(accountId) ?? t('details.cashbox');
+  };
 
   const filteredProducts = data.products.filter((p) => {
     if (stockFilter !== 'all' && p.productType !== 'stock') {
@@ -84,29 +96,33 @@ export function buildDirectoryRows(params: {
   const rowsByTab: Record<MasterEntityTab, DirectoryRow[]> = {
     customers: data.customers.map((c) => ({
       id: c.id, entity: 'customers', code: c.accountNumber, name: c.businessName,
-      details: `Limit ${formatCurrency(c.creditLimit, currencyPrefix)} · ${c.termDays}d`, status: c.status,
+      details: t('details.customer', { limit: formatDisplayCurrency(c.creditLimit, currencyPrefix), days: c.termDays }), status: c.status,
     })),
     suppliers: data.suppliers.map((s) => ({
       id: s.id, entity: 'suppliers', code: s.accountNumber, name: s.businessName,
-      details: `Shelf warranty ${s.defaultSupplierWarrantyDays ?? 0}d · ${s.termDays}d`, status: s.status,
+      details: t('details.supplier', { warranty: s.defaultSupplierWarrantyDays ?? 0, days: s.termDays }), status: s.status,
     })),
     products: filteredProducts.map((p) => {
       const catLabel = p.categoryId ? catNameById.get(p.categoryId) : null;
-      const unitLabel = unitNameById.get(p.defaultBusinessUnitId ?? '') ?? 'General';
-      const prefixLabel = catLabel ? `${catLabel} · ` : '';
+      const unitLabel = unitNameById.get(p.defaultBusinessUnitId ?? '') ?? t('details.general');
+      const priceLabel = formatDisplayCurrency(p.salePrice, currencyPrefix);
+      const stockLabel = p.stockOnHand ?? 0;
+      const detailText = catLabel
+        ? t('details.productWithCategory', { category: catLabel, unit: unitLabel, stock: stockLabel, price: priceLabel })
+        : t('details.product', { unit: unitLabel, stock: stockLabel, price: priceLabel });
 
       return {
         id: p.id, entity: 'products', code: p.code, name: p.name,
         categoryLabel: catLabel ?? unitLabel,
         salePrice: p.salePrice,
         qtyOnHand: p.stockOnHand ?? 0,
-        details: `${prefixLabel}${unitLabel} · Stock: ${p.stockOnHand ?? 0} · Sale ${formatCurrency(p.salePrice, currencyPrefix)}`,
+        details: detailText,
         status: p.status,
       };
     }),
     units: data.businessUnits.map((u) => ({
       id: u.id, entity: 'business-units', code: u.code, name: u.name,
-      details: `Rank #${u.priorityRank} · ${u.defaultCashAccountId ? (bankNameById.get(u.defaultCashAccountId) ?? 'Cashbox') : 'Shared Till'}`,
+      details: t('details.unit', { rank: u.priorityRank, account: unitAccountLabel(u.defaultCashAccountId) }),
       status: u.status,
     })),
   };

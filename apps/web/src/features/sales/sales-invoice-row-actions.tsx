@@ -1,15 +1,19 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, Printer } from 'lucide-react';
+import type { ParseKeys } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import type { PrintTemplateKind } from './invoice-print-modal';
 
-const PRINT_OPTIONS: Array<{ label: string; tpl: PrintTemplateKind }> = [
-  { label: 'Print Mini Slip (80mm)', tpl: 'mini' },
-  { label: 'Print Urdu Invoice', tpl: 'urdu' },
-  { label: 'Print A4 English', tpl: 'a4_en' },
-  { label: 'Accounting & Stock Cost Breakdown', tpl: 'journal_fifo' },
-  { label: 'Delivery Note', tpl: 'delivery_note' },
+type SalesKey = ParseKeys<'sales'>;
+
+const PRINT_OPTIONS: Array<{ labelKey: SalesKey; tpl: PrintTemplateKind }> = [
+  { labelKey: 'rowActions.printMini', tpl: 'mini' },
+  { labelKey: 'rowActions.printUrdu', tpl: 'urdu' },
+  { labelKey: 'rowActions.printA4', tpl: 'a4_en' },
+  { labelKey: 'rowActions.costBreakdown', tpl: 'journal_fifo' },
+  { labelKey: 'print.templates.deliveryNote', tpl: 'delivery_note' },
 ];
 
 export interface SalesInvoiceRowActionsProps {
@@ -43,6 +47,7 @@ export function SalesInvoiceRowActions({
   onOffsetCredit,
   onVoid,
 }: SalesInvoiceRowActionsProps) {
+  const { t } = useTranslation(['sales', 'common']);
   const canVoid = invoice.docType === 'SI' && invoice.status === 'approved' && invoice.paid === 0 && invoice.credited === 0;
   const canRecordReceipt = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.balanceDue > 0;
   const canIssueCredit = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.status !== 'draft';
@@ -52,12 +57,12 @@ export function SalesInvoiceRowActions({
     <td className="px-4 py-3 text-end">
       <div className="inline-flex items-center gap-1">
         <Button size="xs" variant="outline" onClick={() => onPrint(defaultTpl)}>
-          <Printer className="size-3" /> Print
+          <Printer className="size-3" /> {t('common:actions.print')}
         </Button>
 
         <Menu>
           <MenuButton className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-sm font-semibold text-zinc-950 shadow-2xs hover:bg-zinc-950/[2.5%] sm:h-7 sm:text-xs dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">
-            <span>Actions</span>
+            <span>{t('common:fields.actions')}</span>
             <ChevronDown className="size-3" />
           </MenuButton>
 
@@ -73,7 +78,7 @@ export function SalesInvoiceRowActions({
                   onClick={() => onPrint(opt.tpl)}
                   className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs text-zinc-700 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10"
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </button>
               </MenuItem>
             ))}
@@ -85,7 +90,7 @@ export function SalesInvoiceRowActions({
                   onClick={onDuplicate}
                   className="mt-1 block w-full cursor-pointer border-t border-zinc-950/10 px-2.5 pt-2 pb-1.5 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:border-white/10 dark:text-zinc-200 dark:data-focus:bg-white/10"
                 >
-                  Duplicate Invoice
+                  {t('rowActions.duplicate')}
                 </button>
               </MenuItem>
             )}
@@ -97,7 +102,7 @@ export function SalesInvoiceRowActions({
                   onClick={onRecordReceipt}
                   className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-semibold text-emerald-700 data-focus:bg-emerald-50 dark:text-emerald-400 dark:data-focus:bg-emerald-500/10"
                 >
-                  Record Receipt &rarr;
+                  {t('invoices.recordReceipt')} <span className="inline-block rtl:rotate-180">&rarr;</span>
                 </button>
               </MenuItem>
             )}
@@ -109,7 +114,7 @@ export function SalesInvoiceRowActions({
                   onClick={onIssueCredit}
                   className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-medium text-amber-700 data-focus:bg-amber-50 dark:text-amber-400 dark:data-focus:bg-amber-500/10"
                 >
-                  Issue Credit Note
+                  {t('rowActions.issueCredit')}
                 </button>
               </MenuItem>
             )}
@@ -121,7 +126,7 @@ export function SalesInvoiceRowActions({
                   onClick={onOffsetCredit}
                   className="mt-1 block w-full cursor-pointer border-t border-zinc-950/10 px-2.5 pt-2 pb-1.5 text-start text-xs font-semibold text-emerald-700 data-focus:bg-emerald-50 dark:border-white/10 dark:text-emerald-400 dark:data-focus:bg-emerald-500/10"
                 >
-                  Apply Credit to Invoice
+                  {t('rowActions.applyCredit')}
                 </button>
               </MenuItem>
             )}
@@ -132,7 +137,7 @@ export function SalesInvoiceRowActions({
                   type="button"
                   onClick={() =>
                     onVoid({
-                      title: `Void Invoice ${invoice.invoiceNumber}`,
+                      title: t('rowActions.voidTitle', { number: invoice.invoiceNumber }),
                       endpoint: `/api/sales/invoices/${encodeURIComponent(invoice.id)}/void`,
                       voucherNo: invoice.invoiceNumber,
                       defaultDate: invoice.invoiceDate,
@@ -140,7 +145,7 @@ export function SalesInvoiceRowActions({
                   }
                   className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs font-semibold text-rose-600 data-focus:bg-rose-50 dark:text-rose-400 dark:data-focus:bg-rose-500/10"
                 >
-                  Void Invoice
+                  {t('rowActions.voidInvoice')}
                 </button>
               </MenuItem>
             )}

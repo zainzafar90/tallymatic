@@ -10,7 +10,7 @@ import {
   warehouses,
   type TallymaticTx,
 } from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+import { generatedValueField, minorToNumber, resolveReportVariant, type GeneratedValueCode } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { runInventoryVariantTx } from './inventory-report.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
@@ -38,6 +38,7 @@ export async function runOpsAndTaxEngine(
   const prodById = new Map(prodRows.map((p) => [p.id, p]));
   const whById = new Map(whRows.map((w) => [w.id, w]));
   const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
+  const directClaim: GeneratedValueCode = 'direct_claim';
 
   if (req.engineId === 'warranty_claims_rma') {
     if (variant === 'claims_register' || variant === 'open_rma') {
@@ -47,6 +48,7 @@ export async function runOpsAndTaxEngine(
       const rows = filteredClaims.map((c) => ({
         claimNo: c.claimNumber, date: c.claimDate, product: prodById.get(c.productId)?.name ?? 'Item',
         supplier: c.supplierId ? (suppById.get(c.supplierId) ?? 'Supplier') : 'Direct',
+        [generatedValueField('supplier')]: c.supplierId ? null : directClaim,
         qty: Number(c.qtyBase), resolution: c.resolution, status: c.claimStatus,
         amount: minorToNumber(c.approvedAmountMinor), cost: minorToNumber(c.carryingCostMinor),
       }));
@@ -154,6 +156,7 @@ export async function runOpsAndTaxEngine(
     presetName: req.presetName ?? (variant === 'landed_cost' ? 'Landed Cost Detail' : 'Letter of Credit Statement'), basis: req.basis,
     generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'missing_prerequisite' : 'ok',
     nextStepHint: rows.length === 0 ? 'Open an LC or allocate Landed Costs in BOM, Landed & LC.' : undefined,
+    hintCode: rows.length === 0 ? 'landed_cost_setup' : undefined,
     columns: [
       { key: 'kind', label: 'Type', type: 'string' }, { key: 'ref', label: 'Reference', type: 'string' },
       { key: 'date', label: 'Date', type: 'string' }, { key: 'party', label: 'Party / Method', type: 'string' },

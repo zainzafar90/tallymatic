@@ -1,0 +1,55 @@
+{
+  "loading": "Projects aur Budgets load ho rahe hain...",
+  "loadFailed": "Projects aur Budgets load nahi ho sake.",
+  "title": "Projects aur Maali Budgets",
+  "subtitle": "Live project P&L tagging aur budget bamuqabil asal farq ({{fiscalYear}})",
+  "counts": {
+    "projects_one": "{{count}} Project",
+    "projects_other": "{{count}} Projects",
+    "budgets_one": "{{count}} Budget",
+    "budgets_other": "{{count}} Budgets"
+  },
+  "newProject": "Naya Project",
+  "newBudget": "Naya Budget",
+  "budget": "Budget",
+  "profitability": {
+    "title": "Project ka Nafa aur Budget ka Istemal",
+    "project": "Project",
+    "revenue": "Aamdani",
+    "expenses": "Akhrajaat",
+    "netPnl": "Net Nafa/Nuqsan",
+    "usedPct": "Istemal %",
+    "empty": "Abhi tak koi tracked project nahi banaya gaya."
+  },
+  "variance": {
+    "title": "Maali Budget bamuqabil Asal Farq",
+    "empty": "Abhi tak koi maali budget set nahi kiya gaya.",
+    "actual": "Asal",
+    "variance": "Farq",
+    "favorable": "Saazgar",
+    "overShort": "Zyada/Kam"
+  },
+  "drawer": {
+    "titles": {
+      "project": "Naya Tracked Project",
+      "budget": "Naya Maali Budget"
+    },
+    "subtitle": "Live P&L tagging aur budget bamuqabil asal farq ki nigrani",
+    "defaultBudgetName": "{{fiscalYear}} Salana Plan",
+    "projectCode": "Project Code",
+    "budgetCap": "Budget ki Hadd (PKR)",
+    "projectName": "Project ka Naam",
+    "budgetName": "Budget ka Naam",
+    "startDate": "Aaghaz ki Tareekh",
+    "endDate": "Ikhtitam ki Tareekh",
+    "account": "Income ya Kharch Account",
+    "searchAccount": "Account talaash karein...",
+    "targetBudget": "Target Budget (PKR)",
+    "createProject": "Project Banayein",
+    "saveBudget": "Budget Save karein",
+    "toast": {
+      "projectCreated": "Project {{code}} ban gaya",
+      "budgetCreated": "Budget {{name}} ban gaya"
+    }
+  }
+}

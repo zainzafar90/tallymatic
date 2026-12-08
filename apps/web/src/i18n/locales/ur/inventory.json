@@ -1,0 +1,191 @@
+{
+  "priceLists": {
+    "title": "ہول سیل پرائس لسٹیں",
+    "subtitle": "ہول سیل ڈیلرز کے لیے درجہ وار ریٹ شیٹس بنائیں۔ مقرر کردہ کسٹمرز کو سیلز انوائس پر خود بخود مخصوص قیمتیں ملتی ہیں۔",
+    "loadFailed": "ہول سیل پرائس لسٹیں لوڈ نہیں ہو سکیں",
+    "loading": "ہول سیل پرائس لسٹیں لوڈ ہو رہی ہیں...",
+    "create": {
+      "heading": "نئی پرائس لسٹ بنائیں",
+      "name": "نام",
+      "namePlaceholder": "مثلاً: Whole Sale AME",
+      "description": "تفصیل",
+      "descriptionPlaceholder": "درجے سے متعلق نوٹس (اختیاری)",
+      "submit": "پرائس لسٹ بنائیں"
+    },
+    "empty": "ابھی کوئی پرائس لسٹ نہیں ہے۔ اوپر اپنی پہلی ہول سیل ریٹ شیٹ بنائیں۔",
+    "selectPrompt": "پروڈکٹ کے مخصوص ریٹ اور مقرر کردہ ہول سیل کسٹمرز سنبھالنے کے لیے پرائس لسٹ منتخب کریں یا نئی بنائیں۔",
+    "assignedHeading": "مقرر کردہ ہول سیل کسٹمرز",
+    "toast": {
+      "created": "پرائس لسٹ \"{{name}}\" بن گئی",
+      "enterRate": "کم از کم ایک پروڈکٹ کا مخصوص ریٹ صفر سے زیادہ درج کریں",
+      "saved_one": "{{count}} مخصوص ریٹ محفوظ ہو گیا",
+      "saved_other": "{{count}} مخصوص ریٹ محفوظ ہو گئے",
+      "customersUpdated": "مقرر کردہ کسٹمرز اپ ڈیٹ ہو گئے"
+    },
+    "rates": {
+      "heading": "{{name}} — پروڈکٹ کے مخصوص ریٹ",
+      "hint": "نیچے ریٹ تبدیل کریں اور ریٹ محفوظ کریں دبائیں۔",
+      "exportCsv": "CSV ایکسپورٹ کریں",
+      "save": "ریٹ محفوظ کریں",
+      "standardPlaceholder": "معیاری",
+      "columns": {
+        "product": "پروڈکٹ",
+        "standardPrice": "معیاری قیمت",
+        "customRate": "مخصوص ریٹ",
+        "overrideDiscounts": "ڈسکاؤنٹ اوور رائیڈ کریں"
+      }
+    },
+    "summary": "{{rates}} · {{customers}}",
+    "rateCount_one": "{{count}} ریٹ",
+    "rateCount_other": "{{count}} ریٹس",
+    "customerCount_one": "{{count}} کسٹمر",
+    "customerCount_other": "{{count}} کسٹمرز"
+  },
+  "warehouses": {
+    "loading": "اسٹاک مقامات لوڈ ہو رہے ہیں...",
+    "loadFailed": "گودام لوڈ نہیں ہو سکے",
+    "titles": {
+      "warehouses": "گودام",
+      "adjustments": "اسٹاک ایڈجسٹمنٹس",
+      "barcodes": "بار کوڈ پرنٹ کریں"
+    },
+    "primary": {
+      "warehouses": "اسٹاک منتقل کریں",
+      "adjustments": "نئی ایڈجسٹمنٹ",
+      "barcodes": "لیبل پرنٹ کریں (PDF)"
+    },
+    "summary": "{{locations}} · {{adjustments}} · {{labels}}",
+    "more": "مزید",
+    "menu": {
+      "stockAdjustment": "اسٹاک ایڈجسٹمنٹ",
+      "transferStock": "اسٹاک منتقل کریں",
+      "newWarehouse": "نیا گودام",
+      "packSize": "پیک سائز کنورژن",
+      "addUom": "یونٹ (UOM) شامل کریں"
+    },
+    "toast": {
+      "defaultUpdated": "ڈیفالٹ گودام اپ ڈیٹ ہو گیا",
+      "markedActive": "گودام فعال کر دیا گیا",
+      "markedInactive": "گودام غیر فعال کر دیا گیا"
+    },
+    "locations": {
+      "default": "ڈیفالٹ",
+      "units": "یونٹ",
+      "setDefault": "ڈیفالٹ بنائیں",
+      "archive": "آرکائیو کریں",
+      "activate": "فعال کریں",
+      "empty": "ابھی تک کوئی گودام ٹرانسفر درج نہیں ہوا۔",
+      "columns": {
+        "ref": "حوالہ",
+        "date": "تاریخ",
+        "product": "پروڈکٹ",
+        "route": "راستہ",
+        "qty": "مقدار",
+        "value": "قدر"
+      }
+    },
+    "barcodes": {
+      "empty": "بار کوڈ لیبل کے لیے کوئی فعال اسٹاک لاٹ موجود نہیں۔",
+      "pdfTitle": "قابلِ پرنٹ شیلف اور وارنٹی لیبل",
+      "batch_one": "بیچ: {{lot}} · {{warehouse}} ({{count}} یونٹ)",
+      "batch_other": "بیچ: {{lot}} · {{warehouse}} ({{count}} یونٹ)"
+    },
+    "locationCount_one": "{{count}} مقام",
+    "locationCount_other": "{{count}} مقامات",
+    "adjustmentCount_one": "{{count}} ایڈجسٹمنٹ",
+    "adjustmentCount_other": "{{count}} ایڈجسٹمنٹس",
+    "labelCount_one": "{{count}} لیبل",
+    "labelCount_other": "{{count}} لیبلز"
+  },
+  "adjustments": {
+    "history": "اسٹاک ایڈجسٹمنٹس کی تاریخ ({{count}})",
+    "empty": "ابھی تک کوئی اسٹاک ایڈجسٹمنٹ پوسٹ نہیں ہوئی۔",
+    "stockIn": "اسٹاک اِن",
+    "stockOut": "اسٹاک آؤٹ",
+    "hidden": "پوشیدہ",
+    "columns": {
+      "ref": "حوالہ",
+      "date": "تاریخ",
+      "itemType": "آئٹم / قسم",
+      "value": "قدر"
+    },
+    "packSizes": "پروڈکٹ پیک سائز ({{count}})",
+    "packEmpty": "ابھی تک کوئی کارٹن یا ڈبہ پیک کنورژن شامل نہیں ہوئی۔",
+    "packAuto": "خودکار",
+    "packColumns": {
+      "product": "پروڈکٹ",
+      "packUnit": "پیک یونٹ",
+      "unitsPerPack": "یونٹ / پیک",
+      "packPrice": "پیک قیمت"
+    }
+  },
+  "drawers": {
+    "subtitle": "ڈوئل کلاک لاٹ ایکسپائری اور FIFO لاگت کی تہیں محفوظ رہتی ہیں",
+    "adjustment": {
+      "title": "اسٹاک ایڈجسٹمنٹ (اِن / آؤٹ)",
+      "subtitle": "ابتدائی اسٹاک شامل کریں یا خراب مال رائٹ آف کریں، لیجر خود بخود متوازن ہو جاتا ہے۔",
+      "productPlaceholder": "پروڈکٹ کوڈ یا نام تلاش کریں...",
+      "type": "ایڈجسٹمنٹ کی قسم",
+      "typeIn": "اسٹاک اِن (ابتدائی / ملا ہوا)",
+      "typeOut": "اسٹاک آؤٹ (خراب / کمی)",
+      "offsetAccount": "آفسیٹ اکاؤنٹ",
+      "offsetDefault": "ڈیفالٹ اسٹاک ایڈجسٹمنٹ اکاؤنٹ",
+      "offsetEquity": "ابتدائی ایکویٹی / ریزرو (310201)",
+      "offsetShrinkage": "دکان کا خرچ / اسٹاک میں کمی (710101)",
+      "unitCost": "فی یونٹ لاگت (PKR)",
+      "lotCode": "بیچ / لاٹ کوڈ (اختیاری)",
+      "warrantyDays": "سپلائر وارنٹی (دن)",
+      "reference": "حوالہ / وجہ",
+      "referencePlaceholder": "فزیکل اسٹاک گنتی کی ایڈجسٹمنٹ",
+      "toast": {
+        "posted": "اسٹاک ایڈجسٹمنٹ {{voucherNo}} پوسٹ ہو گئی"
+      }
+    },
+    "packSize": {
+      "title": "پروڈکٹ پیک سائز مقرر کریں",
+      "subtitle": "پروڈکٹ کے لیے ڈبہ یا کارٹن پیک کنورژن فیکٹر مقرر کریں۔",
+      "uom": "پیمائش کی اکائی",
+      "unitsPerPack": "فی پیک یونٹ",
+      "packPrice": "پیک فروخت قیمت (اختیاری)",
+      "packPricePlaceholder": "مثلاً: 12000",
+      "toast": {
+        "saved": "پروڈکٹ پیک سائز محفوظ ہو گیا"
+      }
+    },
+    "warehouse": {
+      "title": "نیا گودام مقام",
+      "type": "قسم",
+      "name": "گودام کا نام",
+      "namePlaceholder": "ہال روڈ کاؤنٹر",
+      "types": {
+        "standard": "عام گودام",
+        "posCounter": "POS کاؤنٹر",
+        "inTransit": "راستے میں",
+        "quarantine": "وارنٹی قرنطینہ"
+      },
+      "toast": {
+        "added": "گودام {{name}} شامل ہو گیا"
+      }
+    },
+    "transfer": {
+      "title": "گوداموں کے درمیان اسٹاک منتقل کریں",
+      "from": "کس گودام سے",
+      "to": "کس گودام میں",
+      "productPlaceholder": "SKU یا پروڈکٹ تلاش کریں...",
+      "uom": "UOM",
+      "baseUnit": "بنیادی یونٹ (PCS)",
+      "notesPlaceholder": "کاؤنٹر شیلف دوبارہ بھرنا",
+      "toast": {
+        "transferred_one": "{{count}} یونٹ منتقل ہو گیا ({{number}})",
+        "transferred_other": "{{count}} یونٹ منتقل ہو گئے ({{number}})"
+      }
+    },
+    "uom": {
+      "title": "پیمائش کی اکائی شامل کریں",
+      "namePlaceholder": "12 کا ڈبہ",
+      "toast": {
+        "added": "UOM {{code}} شامل ہو گیا"
+      }
+    }
+  }
+}

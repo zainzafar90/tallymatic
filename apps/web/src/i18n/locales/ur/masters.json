@@ -1,0 +1,125 @@
+{
+  "directory": "ڈائریکٹری",
+  "tabs": {
+    "customers": "کسٹمرز",
+    "suppliers": "سپلائرز",
+    "products": "پروڈکٹس",
+    "units": "ڈویژنز"
+  },
+  "page": {
+    "loading": "ڈائریکٹری لوڈ ہو رہی ہے...",
+    "loadFailed": "ماسٹر ڈائریکٹری لوڈ نہیں ہو سکی",
+    "recordCount_one": "{{count}} ریکارڈ",
+    "recordCount_other": "{{count}} ریکارڈز",
+    "categoriesButton": "کیٹیگریز ({{count}})",
+    "searchPlaceholder": "نام یا کوڈ سے تلاش کریں...",
+    "marked": "{{status}} کر دیا گیا",
+    "saved": "{{title}} محفوظ ہو گیا"
+  },
+  "addButton": {
+    "customers": "کسٹمر شامل کریں",
+    "suppliers": "سپلائر شامل کریں",
+    "products": "پروڈکٹ شامل کریں",
+    "units": "ڈویژن شامل کریں"
+  },
+  "stock": {
+    "all": "تمام اسٹاک",
+    "in_stock": "اسٹاک میں",
+    "low_stock": "کم اسٹاک",
+    "out_of_stock": "اسٹاک ختم",
+    "oversold": "زیادہ فروخت"
+  },
+  "table": {
+    "category": "کیٹیگری",
+    "salePrice": "فروخت کی قیمت",
+    "qtyOnHand": "موجود مقدار",
+    "details": "تفصیل",
+    "action": "عمل",
+    "empty": "کوئی مطابقت رکھنے والا ریکارڈ نہیں ملا۔",
+    "archive": "آرکائیو کریں",
+    "activate": "فعال کریں"
+  },
+  "details": {
+    "customer": "حد {{limit}} · {{days}} دن",
+    "supplier": "شیلف وارنٹی {{warranty}} دن · {{days}} دن",
+    "product": "{{unit}} · اسٹاک: {{stock}} · فروخت {{price}}",
+    "productWithCategory": "{{category}} · {{unit}} · اسٹاک: {{stock}} · فروخت {{price}}",
+    "unit": "درجہ #{{rank}} · {{account}}",
+    "general": "عمومی",
+    "cashbox": "کیش باکس",
+    "sharedTill": "مشترکہ گلہ"
+  },
+  "categories": {
+    "title": "پروڈکٹ کیٹیگریز ({{count}})",
+    "placeholder": "نئی کیٹیگری (مثلاً بیٹریاں)",
+    "toggleTitle": "کیٹیگری آرکائیو یا دوبارہ فعال کرنے کے لیے کلک کریں",
+    "archivedName": "{{name}} (آرکائیو)",
+    "added": "کیٹیگری \"{{name}}\" شامل ہو گئی",
+    "marked": "کیٹیگری \"{{name}}\" کو {{status}} کر دیا گیا"
+  },
+  "titles": {
+    "create": {
+      "customers": "کسٹمر شامل کریں",
+      "suppliers": "سپلائر شامل کریں",
+      "products": "پروڈکٹ شامل کریں",
+      "units": "بزنس یونٹ شامل کریں"
+    },
+    "edit": {
+      "customers": "کسٹمر میں ترمیم",
+      "suppliers": "سپلائر میں ترمیم",
+      "products": "پروڈکٹ میں ترمیم",
+      "units": "بزنس یونٹ میں ترمیم"
+    }
+  },
+  "form": {
+    "name": {
+      "customers": "کاروبار / کسٹمر کا نام",
+      "suppliers": "کاروبار / سپلائر کا نام",
+      "products": "پروڈکٹ کا نام",
+      "units": "ڈویژن کا نام"
+    },
+    "shortCode": "مختصر کوڈ (مثلاً SOL، BAT)",
+    "itemCode": "آئٹم کوڈ (اختیاری)",
+    "itemType": "آئٹم کی قسم",
+    "types": {
+      "stock": "اسٹاک آئٹم",
+      "service": "سروس (بغیر اسٹاک)",
+      "assembly": "اسمبل شدہ پروڈکٹ"
+    },
+    "phone": "فون / واٹس ایپ",
+    "email": "ای میل ایڈریس",
+    "address": "دکان / بلنگ کا پتہ",
+    "ntn": "NTN",
+    "strn": "STRN / ٹیکس نمبر",
+    "terms": "ادھار کی مدت (دن)",
+    "creditLimit": "ادھار کی حد (PKR)",
+    "defaultDiscount": "طے شدہ رعایت %",
+    "defaultSupplierWarranty": "طے شدہ سپلائر وارنٹی (دن)",
+    "salePrice": "فروخت کی قیمت (PKR)",
+    "purchaseCost": "خرید کی لاگت (PKR)",
+    "barcode": "بار کوڈ (اختیاری)",
+    "hsCode": "HS / ٹیرف کوڈ (اختیاری)",
+    "category": "کیٹیگری",
+    "categoryPlaceholder": "کیٹیگری تلاش کریں...",
+    "uncategorized": "بغیر کیٹیگری",
+    "lowStock": "کم اسٹاک الرٹ مقدار",
+    "division": "بزنس ڈویژن",
+    "preferredSupplier": "پسندیدہ سپلائر",
+    "supplierPlaceholder": "کوئی نہیں (تلاش کے لیے لکھیں)...",
+    "clearSupplier": "سپلائر ہٹائیں",
+    "warrantyRule": "وارنٹی کا اصول",
+    "capPolicy": {
+      "capped_by_supplier": "سپلائر وارنٹی تک محدود",
+      "sale_relative": "فروخت کی تاریخ سے مقررہ دن",
+      "lot_fixed": "بیچ کی مقررہ میعاد",
+      "none": "وارنٹی ٹریک نہیں ہوگی"
+    },
+    "supplierWarranty": "سپلائر وارنٹی (دن)",
+    "customerWarranty": "کسٹمر وارنٹی (دن)",
+    "trackExpiry": "شیلف ایکسپائری کی تاریخیں ٹریک کریں (پہلے ختم ہونے والے بیچ پہلے بیچیں)",
+    "priority": "ادائیگی کی ترجیحی ترتیب",
+    "colorHex": "ٹیگ کا رنگ (Hex)",
+    "defaultCash": "طے شدہ کیش اکاؤنٹ",
+    "sharedCashbox": "دکان کا مشترکہ کیش باکس"
+  }
+}

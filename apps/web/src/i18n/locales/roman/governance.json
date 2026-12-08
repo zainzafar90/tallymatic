@@ -1,0 +1,64 @@
+{
+  "loading": "Tasks aur approvals load ho rahe hain...",
+  "loadFailed": "Task Center load nahi ho saka. Barah-e-karam refresh karke dobara koshish karein.",
+  "title": "Task Center",
+  "subtitle": "Rozana team follow-ups, tax filing ki yaad-dahani aur manager ki pending manzooriyan track karein.",
+  "openTasks_one": "{{count}} Task khula hai",
+  "openTasks_other": "{{count}} Tasks khule hain",
+  "manageUsers": "Users aur Roles ka Intezam",
+  "tabs": {
+    "tasks": "Tasks ({{count}})",
+    "approvals": "Pending Manzooriyan ({{count}})"
+  },
+  "tasks": {
+    "status": {
+      "open": "Khula",
+      "inProgress": "Jaari Hai",
+      "done": "Mukammal"
+    },
+    "toast": {
+      "added": "Task shamil ho gaya",
+      "statusChanged": "Task ka status \"{{status}}\" kar diya gaya",
+      "removed": "Task hata diya gaya"
+    },
+    "form": {
+      "title": "Task ka Unwan",
+      "titlePlaceholder": "masalan cheque clearance ka follow up",
+      "notes": "Notes (Ikhtiyari)",
+      "notesPlaceholder": "Mazeed tafseelat...",
+      "assignTo": "Kis ko Dein",
+      "unassigned": "Kisi ko nahi diya"
+    },
+    "columns": {
+      "task": "Task",
+      "assignedTo": "Zimmedar"
+    },
+    "empty": "Abhi koi task nahi. Upar apna pehla dukaan ka follow-up ya filing reminder shamil karein.",
+    "start": "Shuru karein",
+    "markDone": "Mukammal karein",
+    "deleteAria": "{{title}} delete karein"
+  },
+  "approvals": {
+    "item": "Cheez",
+    "requestedBy": "Darkhwast Kunindah",
+    "decision": "Faisla",
+    "empty": "Abhi koi manzoori pending nahi.",
+    "notePlaceholder": "Ikhtiyari note...",
+    "approve": "Manzoor karein",
+    "reject": "Mustarad karein",
+    "awaitingManager": "Manager ka Intezar",
+    "status": {
+      "pending": "Pending",
+      "approved": "Manzoor",
+      "rejected": "Mustarad"
+    },
+    "entities": {
+      "org_member_policy": "Member Access Policy",
+      "task": "Task"
+    },
+    "toast": {
+      "approved": "Darkhwast manzoor ho gayi",
+      "rejected": "Darkhwast mustarad ho gayi"
+    }
+  }
+}

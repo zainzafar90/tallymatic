@@ -1,0 +1,64 @@
+{
+  "page": {
+    "title": "Point of Sale Counter",
+    "subtitle": "Tez counter checkout, khud-ba-khud stock cost, warranty tareekhon aur offline backup ke saath.",
+    "taxRateLabel": "Counter tax rate",
+    "tax": {
+      "none": "Tax 0%",
+      "sales": "Sales Tax 18%",
+      "reduced": "Tax 5%"
+    },
+    "online": "Online",
+    "offlineMode": "Offline Mode",
+    "goOnline": "Online Ho Jayein",
+    "syncQueue": "Queue Sync Karein ({{count}})",
+    "searchPlaceholder": "Barcode scan karein ya stock ke items talaash karein...",
+    "inStock": "{{stock}} stock mein",
+    "toast": {
+      "emptyCart": "Cart mein kam az kam ek item shamil karein",
+      "queued": "Offline queue mein chala gaya — online hotay hi khud sync ho jayega",
+      "settled": "Counter Sale {{invoiceNumber}} mukammal ({{receiptNo}})",
+      "synced_one": "{{count}} offline sale sync ho gayi",
+      "synced_other": "{{count}} offline sales sync ho gayin"
+    }
+  },
+  "cart": {
+    "heading": "Counter Cart ({{count}})",
+    "customer": "Customer (Zaroori Nahi)",
+    "walkInPlaceholder": "Walk-In Customer...",
+    "resetWalkIn": "Walk-In Par Wapas Jayein",
+    "tillAccount": "Gallay / Bank Account",
+    "decrease": "{{name}} kam karein",
+    "increase": "{{name}} barhayein",
+    "removeItem": "Item hata dein",
+    "paymentMethod": "Payment Ka Tareeqa",
+    "payment": {
+      "cash": "Cash Gallah",
+      "card": "Card / POS",
+      "online_wallet": "JazzCash / EasyPaisa"
+    },
+    "amountReceived": "Wasool Shuda Raqam",
+    "queueOffline": "Offline Sale Queue Karein",
+    "completeSale": "Sale Mukammal Karein"
+  },
+  "receipt": {
+    "thermalTitle": "80mm Thermal POS Receipt",
+    "building": "Ban rahi hai...",
+    "pdfButton": "80mm PDF",
+    "invoice": "Invoice",
+    "receipt": "Raseed",
+    "date": "Tareekh",
+    "party": "Party",
+    "warrantyValid": "Warranty {{date}} tak valid",
+    "total": "KUL",
+    "tendered": "Wasool Shuda",
+    "changeDue": "Baaqi Wapas",
+    "error": {
+      "thermalFailed": "Thermal PDF nahi ban saki ({{status}})",
+      "invalidPdf": "Server ne durust PDF wapas nahi ki"
+    },
+    "toast": {
+      "downloaded": "{{invoiceNumber}} ki 80mm thermal PDF download ho gayi"
+    }
+  }
+}

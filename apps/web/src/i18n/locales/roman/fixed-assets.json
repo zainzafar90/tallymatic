@@ -1,0 +1,57 @@
+{
+  "loading": "Fixed Assets register load ho raha hai...",
+  "loadFailed": "Fixed Assets ka data load nahi ho saka.",
+  "title": "Fixed Assets aur Depreciation",
+  "subtitle": "Karobari saaz-o-saman track karein, mahana depreciation chalayein (Straight-Line ya Reducing Balance) aur asset ki farokht darj karein.",
+  "activeAssets_one": "{{count}} Active Asset",
+  "activeAssets_other": "{{count}} Active Assets",
+  "runDepreciation": "Depreciation chalayein",
+  "registerAsset": "Asset Register karein",
+  "summary": {
+    "grossCost": "Asset ki Kul Laagat",
+    "accumulatedDep": "Jama Shuda Depreciation",
+    "bookValue": "Maujooda Book Value"
+  },
+  "columns": {
+    "asset": "Asset",
+    "method": "Tareeqa",
+    "cost": "Laagat",
+    "accumulatedDep": "Jama Dep",
+    "nbv": "NBV",
+    "statusAction": "Halat / Amal"
+  },
+  "empty": "Abhi tak koi fixed asset register nahi hua.",
+  "acquired": "Khareed",
+  "dispose": "Farokht / Khatam karein",
+  "disposed": "Nikal diya gaya",
+  "toast": {
+    "disposed": "{{assetCode}} nikal diya gaya"
+  },
+  "drawer": {
+    "titles": {
+      "register": "Fixed Asset Register karein",
+      "depreciation": "Mahana Depreciation chalayein (DEP)"
+    },
+    "subtitle": "SLM aur WDV integer schedules, salvage ki sakht hadd ke saath",
+    "assetCode": "Asset Code",
+    "assetName": "Asset ka Naam",
+    "cost": "Laagat (PKR)",
+    "salvage": "Salvage (PKR)",
+    "lifeMonths": "Umar (Mahine)",
+    "method": "Tareeqa",
+    "methods": {
+      "slm": "Straight-Line (SLM)",
+      "wdv": "Written-Down Value (WDV)"
+    },
+    "annualWdv": "Salana WDV %",
+    "fundingAccount": "Funding Account",
+    "period": "Depreciation ki Muddat (YYYY-MM)",
+    "capitalize": "Asset Capitalize karein",
+    "postRun": "DEP Run Post karein",
+    "toast": {
+      "registered": "Fixed asset {{assetCode}} register ho gaya",
+      "depreciationPosted_one": "{{period}} ke liye {{count}} depreciation voucher post hua",
+      "depreciationPosted_other": "{{period}} ke liye {{count}} depreciation vouchers post hue"
+    }
+  }
+}

@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Check, Pencil, Plus, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { requestJson } from '../../app/http-client';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { StatusBadge } from '../../components/ui/status-badge';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 interface BranchDto {
   id: string;
@@ -19,6 +21,7 @@ interface BranchDto {
 const BRANCHES_KEY = ['organization-branches'] as const;
 
 export function BranchesCard() {
+  const { t } = useTranslation(['settings', 'common']);
   const qc = useQueryClient();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -57,9 +60,9 @@ export function BranchesCard() {
       setCode('');
       setName('');
       setIsDefault(false);
-      toast.success('Branch added');
+      toast.success(t('branches.added'));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -67,9 +70,9 @@ export function BranchesCard() {
     try {
       await updateMut.mutateAsync({ id, payload });
       setEditingId(null);
-      toast.success('Branch updated');
+      toast.success(t('branches.updated'));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(apiErrorMessage(err));
     }
   }
 
@@ -81,31 +84,31 @@ export function BranchesCard() {
         <div className="flex items-center gap-2">
           <Building2 className="size-4 text-zinc-600 dark:text-zinc-300" />
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-            Shop Branches ({branches.length})
+            {t('branches.title', { count: branches.length })}
           </h2>
         </div>
-        <span className="text-xs text-zinc-500">Branch codes prefix invoice and bill numbers</span>
+        <span className="text-xs text-zinc-500">{t('branches.hint')}</span>
       </div>
 
       <form onSubmit={(e) => void handleCreate(e)} className="mb-4 flex flex-wrap items-end gap-2">
         <div className="w-28">
-          <Input label="Code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="HRL" required />
+          <Input label={t('common:fields.code')} value={code} onChange={(e) => setCode(e.target.value)} placeholder="HRL" required />
         </div>
         <div className="min-w-48 flex-1">
-          <Input label="Branch Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Hall Road Main Branch" required />
+          <Input label={t('branches.name')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('branches.namePlaceholder')} required />
         </div>
         <label className="flex cursor-pointer items-center gap-1.5 pb-2 text-xs text-zinc-700 dark:text-zinc-300">
           <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="size-4 accent-emerald-600" />
-          <span>Default</span>
+          <span>{t('business.default')}</span>
         </label>
         <Button type="submit" size="sm" variant="outline" disabled={createMut.isPending}>
-          <Plus className="size-3.5" /> Add Branch
+          <Plus className="size-3.5" /> {t('branches.add')}
         </Button>
       </form>
 
       <div className="divide-y divide-zinc-950/5 text-xs dark:divide-white/5">
         {branches.length === 0 ? (
-          <p className="py-3 text-zinc-500">No branches configured yet.</p>
+          <p className="py-3 text-zinc-500">{t('branches.empty')}</p>
         ) : (
           branches.map((br) => (
             <div key={br.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -128,7 +131,7 @@ export function BranchesCard() {
                 ) : (
                   <span className="text-zinc-700 dark:text-zinc-300">{br.name}</span>
                 )}
-                {br.isDefault && <Badge color="emerald">Default</Badge>}
+                {br.isDefault && <Badge color="emerald">{t('business.default')}</Badge>}
                 <StatusBadge status={br.status} />
               </div>
               <div className="flex items-center gap-1.5">
@@ -136,7 +139,7 @@ export function BranchesCard() {
                   <Button
                     size="xs"
                     variant="ghost"
-                    aria-label={`Rename ${br.name}`}
+                    aria-label={t('branches.renameAria', { name: br.name })}
                     onClick={() => {
                       setEditingId(br.id);
                       setEditName(br.name);
@@ -147,7 +150,7 @@ export function BranchesCard() {
                 )}
                 {!br.isDefault && br.status === 'active' && (
                   <Button size="xs" variant="outline" disabled={updateMut.isPending} onClick={() => void handleUpdate(br.id, { isDefault: true })}>
-                    Set Default
+                    {t('branches.setDefault')}
                   </Button>
                 )}
                 {!br.isDefault && (
@@ -157,7 +160,7 @@ export function BranchesCard() {
                     disabled={updateMut.isPending}
                     onClick={() => void handleUpdate(br.id, { status: br.status === 'active' ? 'inactive' : 'active' })}
                   >
-                    {br.status === 'active' ? 'Archive' : 'Activate'}
+                    {br.status === 'active' ? t('branches.archive') : t('branches.activate')}
                   </Button>
                 )}
               </div>

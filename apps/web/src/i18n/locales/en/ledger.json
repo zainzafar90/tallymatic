@@ -1,0 +1,182 @@
+{
+  "title": "Customer Ledger",
+  "youWillGet": "Money to Receive",
+  "cashCollected": "Payments Collected",
+  "atRiskLots": "Expiring Stock Warranty",
+  "openRmas": "Open Supplier Claims",
+  "searchParties": "Search customer ledger...",
+  "gotPayment": "Receive Payment",
+  "newBill": "New Bill",
+  "logClaim": "Log Claim",
+  "whatsAppReminder": "WhatsApp",
+  "liveStatementLink": "Live Statement Link",
+  "openLedgerBalance": "Open Ledger Balance",
+  "backToParties": "All Parties",
+  "combinedBillsTitle": "Combined Bills & Division Settlement",
+  "trancheReceiptsTitle": "Payment Receipts",
+  "claimsClearingTitle": "Warranty Claims & Clearing",
+  "toast": {
+    "tranchePosted": "Posted payment receipt: {{voucherNo}}",
+    "invoicePosted": "Posted combined invoice: {{invoiceNumber}}",
+    "claimLogged": "Logged warranty claim: {{claimNumber}}"
+  },
+  "summary": {
+    "lots_one": "{{count}} lot",
+    "lots_other": "{{count}} lots"
+  },
+  "header": {
+    "more": "More",
+    "billedPaid": "{{phone}} · Billed {{billed}} · Paid {{paid}}"
+  },
+  "drawer": {
+    "trancheSubtitle": "{{name}} · Multi-Division Split",
+    "saleSubtitle": "{{name}} · Auto FIFO & Dual-Clock Lots",
+    "claimSubtitle": "{{name}} · Quarantine Stock & Division Clearing"
+  },
+  "share": {
+    "description": "Customers open their live running ledger, combined invoices, warranty dates, and tranche receipts in any phone browser — zero app install needed.",
+    "copied": "Live statement link copied to clipboard",
+    "openStatement": "Open Live Statement"
+  },
+  "whatsapp": {
+    "message": "Assalam-o-Alaikum {{name}},\nYour current ledger balance with {{org}} is {{amount}}.\n{{breakdown}}\nLive Statement: {{url}}"
+  },
+  "sale": {
+    "fiscal": {
+      "live": "FBR Fiscal Mode: LIVE",
+      "sandbox": "FBR Fiscal Mode: SANDBOX",
+      "off": "FBR Fiscal Mode: Off"
+    },
+    "tax": {
+      "exempt": "Tax: 0% Exempt",
+      "gst18": "GST: 18%",
+      "tax5": "Tax: 5%"
+    },
+    "priceListApplied": "Wholesale Price List rate applied ({{rate}})",
+    "creditLimitExceeded": "Credit limit ({{limit}}) exceeded",
+    "managerOverride": "Manager Override",
+    "addItem": "+ Add Another Division Item",
+    "total": "Total: {{amount}}",
+    "post": "Post Combined Invoice"
+  },
+  "line": {
+    "product": "Product ({{unit}})",
+    "defaultUnit": "Division",
+    "productPlaceholder": "Type to search product...",
+    "lot": "Lot / Shelf-Warranty",
+    "lotPlaceholder": "Search batch or lot...",
+    "qty": "Qty",
+    "rate": "Rate",
+    "stockUnits": "{{qty}}u",
+    "hint": {
+      "noWarranty": "{{qty}}u · No warranty",
+      "expired": "{{qty}}u · EXPIRED",
+      "daysLeft": "{{qty}}u · {{days}}d left"
+    },
+    "warning": {
+      "expired": "Lot {{lot}} sat past its supplier shelf-warranty ({{date}}). Line will stamp as NO-CLAIM clearance.",
+      "expiring": "Lot {{lot}} has only {{days}}d supplier shelf-warranty left ({{date}}). Customer claim window will auto-cap."
+    }
+  },
+  "invoice": {
+    "due": "Due {{amount}}",
+    "left": "Left {{amount}}",
+    "claimUntil": "Claim until {{date}}"
+  },
+  "receipts": {
+    "empty": "No installments recorded yet.",
+    "noClaims": "No warranty claims logged for this customer yet. Use <bold>{{action}}</bold> to record a defective return or swap.",
+    "autoClearing": "Auto Clearing: {{items}}"
+  },
+  "allocation": {
+    "pro_rata": "Split Proportionally",
+    "priority_waterfall": "Priority Waterfall",
+    "manual": "Manual Split"
+  },
+  "allocationHint": {
+    "pro_rata": "By balance owed",
+    "priority_waterfall": "1-by-1",
+    "manual": "Custom"
+  },
+  "resolution": {
+    "direct_swap": "Direct Swap",
+    "invoice_credit": "Invoice Credit",
+    "partial_allowance": "Partial Allowance",
+    "cash_refund": "Cash Refund",
+    "supplier_replacement": "Supplier Replacement",
+    "supplier_credit": "Supplier Credit",
+    "written_off": "Written Off",
+    "unknown": "Other"
+  },
+  "resolutionHint": {
+    "direct_swap": "Stock → Quar.",
+    "invoice_credit": "Deduct slice",
+    "partial_allowance": "Credit"
+  },
+  "surplus": {
+    "cross_offset_with_clearing": "Cross-Offset + Auto Clearing",
+    "unit_customer_credit": "Keep as Unit Customer Credit",
+    "cash_refund": "Refund Cash From Division"
+  },
+  "tranche": {
+    "badge": "Exact Paisa Math · Zero Leakage",
+    "targetInvoice": "Target Invoice",
+    "searchInvoice": "Search invoice...",
+    "allOpenBills": "All Open Bills",
+    "fifo": "FIFO",
+    "cashReceived": "Cash Received ({{currency}})",
+    "allocationMode": "Allocation Mode",
+    "preview": "Live Division Split Preview ({{mode}})",
+    "left": "Left: {{amount}}",
+    "confirm": "Confirm & Post Receipt"
+  },
+  "claim": {
+    "noInvoices": "This customer has no billed invoices yet to log a warranty claim against.",
+    "noInvoicesHint": "Select a customer with an existing invoice, or bill an item first.",
+    "invoiceItem": "Invoice & Item",
+    "searchInvoiceItem": "Search invoice or item...",
+    "resolutionType": "Resolution Type",
+    "approvedCredit": "Approved Credit ({{currency}})",
+    "lateOverCredit": "Late Over-Credit Rule",
+    "lotInfo": "Lot: <bold>{{lot}}</bold> · Customer Claim Until: <bold>{{claimUntil}}</bold> · Supplier: <bold>{{supplier}}</bold>",
+    "na": "N/A",
+    "noWarranty": "NO WARRANTY",
+    "none": "None",
+    "managerOverride": "Manager Override",
+    "defectNote": "Defect / Inspection Note",
+    "defectPlaceholder": "Describe defect or warranty inspection note...",
+    "defaultReason": "Touch dead / defective display panel under warranty",
+    "post": "Post Claim"
+  },
+  "public": {
+    "loading": "Loading live customer statement...",
+    "notFoundTitle": "Statement link not found",
+    "loadFailedTitle": "Unable to load statement",
+    "notFoundBody": "This live statement link may have expired or been rotated by the shop.",
+    "networkError": "Network error while fetching statement.",
+    "verified": "Verified Live Statement",
+    "customerAccount": "Customer Account",
+    "noPayments": "No payments recorded yet.",
+    "open": "Open {{amount}}",
+    "status": {
+      "paid": "Paid",
+      "partially_paid": "Partial",
+      "approved": "Open",
+      "draft": "Draft",
+      "voided": "Voided",
+      "unknown": "Unknown"
+    },
+    "proof": {
+      "title": "Paid Online? Submit Transfer Reference",
+      "bank": "Bank / Raast",
+      "card": "Card",
+      "reference": "TID / Ref #",
+      "amount": "Amount",
+      "notify": "Notify Shop",
+      "sending": "Sending...",
+      "submitted": "Payment proof submitted to shop ledger for verification.",
+      "failed": "Submission failed ({{status}})",
+      "networkError": "Network error. Please try again."
+    }
+  }
+}

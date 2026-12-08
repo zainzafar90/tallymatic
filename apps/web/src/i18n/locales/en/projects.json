@@ -1,0 +1,55 @@
+{
+  "loading": "Loading Projects & Budgets...",
+  "loadFailed": "Failed to load Projects & Budgets.",
+  "title": "Projects & Fiscal Budgets",
+  "subtitle": "Live project P&L tagging and budget vs actual variance ({{fiscalYear}})",
+  "counts": {
+    "projects_one": "{{count}} Project",
+    "projects_other": "{{count}} Projects",
+    "budgets_one": "{{count}} Budget",
+    "budgets_other": "{{count}} Budgets"
+  },
+  "newProject": "New Project",
+  "newBudget": "New Budget",
+  "budget": "Budget",
+  "profitability": {
+    "title": "Project Profitability & Budget Utilization",
+    "project": "Project",
+    "revenue": "Revenue",
+    "expenses": "Expenses",
+    "netPnl": "Net P&L",
+    "usedPct": "Used %",
+    "empty": "No tracked projects created yet."
+  },
+  "variance": {
+    "title": "Fiscal Budget vs Actual Variance",
+    "empty": "No fiscal budgets configured yet.",
+    "actual": "Actual",
+    "variance": "Variance",
+    "favorable": "Favorable",
+    "overShort": "Over/Short"
+  },
+  "drawer": {
+    "titles": {
+      "project": "New Tracked Project",
+      "budget": "New Fiscal Budget"
+    },
+    "subtitle": "Live P&L tagging and budget vs actual variance tracking",
+    "defaultBudgetName": "{{fiscalYear}} Annual Plan",
+    "projectCode": "Project Code",
+    "budgetCap": "Budget Cap (PKR)",
+    "projectName": "Project Name",
+    "budgetName": "Budget Name",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "account": "Income or Expense Account",
+    "searchAccount": "Search account...",
+    "targetBudget": "Target Budget (PKR)",
+    "createProject": "Create Project",
+    "saveBudget": "Save Budget",
+    "toast": {
+      "projectCreated": "Created project {{code}}",
+      "budgetCreated": "Created budget {{name}}"
+    }
+  }
+}

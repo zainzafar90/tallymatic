@@ -1,43 +1,44 @@
 import { useEffect, useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { cn } from '../components/ui/cn';
-import type { AppSection, NavigateFn, NavParams } from './nav-items';
+import { useTranslation } from 'react-i18next';
+import type { AppSection, NavigateFn, NavKey, NavParams } from './nav-items';
 
 interface SettingsMenuItem {
-  label: string;
+  labelKey: NavKey;
   section: AppSection;
   params?: NavParams;
 }
 
 interface SettingsMenuColumn {
-  heading: string;
+  headingKey: NavKey;
   items: SettingsMenuItem[];
 }
 
-const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
+export const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
   {
-    heading: 'Chart of Accounts',
+    headingKey: 'settingsMenu.headings.chartOfAccounts',
     items: [
-      { label: 'Journals & Ledger', section: 'accounting' },
-      { label: 'Chart of Accounts', section: 'accounting-coa' },
-      { label: 'Bank & Cash Accounts', section: 'settings', params: { settingsTab: 'bank-accounts' } },
-      { label: 'Taxes & Year End', section: 'tax' },
+      { labelKey: 'settingsMenu.items.journalsLedger', section: 'accounting' },
+      { labelKey: 'settingsMenu.items.chartOfAccounts', section: 'accounting-coa' },
+      { labelKey: 'settingsMenu.items.bankCashAccounts', section: 'settings', params: { settingsTab: 'bank-accounts' } },
+      { labelKey: 'settingsMenu.items.taxesYearEnd', section: 'tax' },
     ],
   },
   {
-    heading: 'Users & Roles',
+    headingKey: 'settingsMenu.headings.usersRoles',
     items: [
-      { label: 'Users Management', section: 'settings', params: { settingsTab: 'users-roles' } },
-      { label: 'Roles & Permissions', section: 'settings', params: { settingsTab: 'users-roles' } },
-      { label: 'Lock Dates & Activity', section: 'settings', params: { settingsTab: 'activity' } },
+      { labelKey: 'settingsMenu.items.usersManagement', section: 'settings', params: { settingsTab: 'users-roles' } },
+      { labelKey: 'settingsMenu.items.rolesPermissions', section: 'settings', params: { settingsTab: 'users-roles' } },
+      { labelKey: 'settingsMenu.items.lockDatesActivity', section: 'settings', params: { settingsTab: 'activity' } },
     ],
   },
   {
-    heading: 'Settings',
+    headingKey: 'settingsMenu.headings.settings',
     items: [
-      { label: 'Smart Settings', section: 'settings', params: { settingsTab: 'features' } },
-      { label: 'Business Information', section: 'settings', params: { settingsTab: 'business' } },
-      { label: 'Import Data & Plan', section: 'settings', params: { settingsTab: 'import-plan' } },
+      { labelKey: 'settingsMenu.items.smartSettings', section: 'settings', params: { settingsTab: 'features' } },
+      { labelKey: 'settingsMenu.items.businessInfo', section: 'settings', params: { settingsTab: 'business' } },
+      { labelKey: 'settingsMenu.items.importPlan', section: 'settings', params: { settingsTab: 'import-plan' } },
     ],
   },
 ];
@@ -51,6 +52,7 @@ export interface SettingsMenuProps {
 }
 
 export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNavigate }: SettingsMenuProps) {
+  const { t } = useTranslation('nav');
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,8 +88,8 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        aria-label="Open Settings"
-        title="Settings & Smart Modules"
+        aria-label={t('settingsMenu.ariaLabel')}
+        title={t('settingsMenu.title')}
         className={cn(
           'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/10 transition dark:border-white/10',
           isSettingsActive || isOpen
@@ -105,13 +107,13 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {SETTINGS_COLUMNS.map((col) => (
-              <div key={col.heading} className="space-y-1">
+              <div key={col.headingKey} className="space-y-1">
                 <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  {col.heading}
+                  {t(col.headingKey)}
                 </p>
                 {col.items.map((item) => (
                   <button
-                    key={`${col.heading}-${item.label}`}
+                    key={`${col.headingKey}-${item.labelKey}`}
                     type="button"
                     role="menuitem"
                     onClick={() => {
@@ -120,7 +122,7 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
                     }}
                     className="block w-full cursor-pointer rounded-md px-2 py-1.5 text-start text-xs font-medium text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
                   >
-                    {item.label}
+                    {t(item.labelKey)}
                   </button>
                 ))}
               </div>

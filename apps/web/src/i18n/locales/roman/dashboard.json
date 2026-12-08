@@ -1,0 +1,94 @@
+{
+  "loading": "Karobar ka jaiza load ho raha hai...",
+  "loadFailed": "Dashboard load nahi ho saka",
+  "overview": "Karobar ka Jaiza",
+  "asOf": "Tareekh:",
+  "warrantyExpiring_one": "{{count}} warranty khatam hone wali hai",
+  "warrantyExpiring_other": "{{count}} warranties khatam hone wali hain",
+  "pendingCheques_one": "{{count}} cheque pending hai",
+  "pendingCheques_other": "{{count}} cheques pending hain",
+  "booksBalanced": "Hisaab Barabar Hai",
+  "checkTrialBalance": "Trial Balance check karein",
+  "periodAria": "Dashboard ki reporting muddat",
+  "periods": {
+    "fy": "Is Maali Saal",
+    "month": "Is Mahine",
+    "lastMonth": "Pichle Mahine",
+    "week": "Is Hafte",
+    "lastWeek": "Pichle Hafte",
+    "q1": "Pehli Timahi",
+    "q2": "Doosri Timahi",
+    "q3": "Teesri Timahi",
+    "q4": "Chauthi Timahi",
+    "all": "Tamam Muddat"
+  },
+  "receivable": {
+    "title": "Wasooli Talab (Customers)",
+    "advancesHeld": "Customers ki Advance Raqam: {{amount}}",
+    "netBalance": "Customers ka Net Balance: {{amount}}"
+  },
+  "payable": {
+    "title": "Adaigi Talab (Suppliers)",
+    "netBalance": "Suppliers ka Net Balance: {{amount}}"
+  },
+  "profitLoss": {
+    "title": "Nafa aur Nuqsan",
+    "reports": "Reports",
+    "salesRevenue": "Sales ki Aamdani",
+    "costAndExpenses": "Maal ki Laagat aur Akhrajaat",
+    "netProfit": "Khalis Nafa",
+    "divisionCashbox": "Division Cashbox"
+  },
+  "topCustomers": {
+    "title": "Sab se Zyada Udhaar wale Customers",
+    "action": "Tamam Customers",
+    "empty": "Customers ka koi balance baqi nahi."
+  },
+  "topSuppliers": {
+    "title": "Sab se Zyada Baqaya wale Suppliers",
+    "action": "Tamam Suppliers",
+    "empty": "Suppliers ka koi bill baqi nahi."
+  },
+  "openInvoices_one": "{{count}} invoice khula hai",
+  "openInvoices_other": "{{count}} invoices khule hain",
+  "openBills_one": "{{count}} bill khula hai",
+  "openBills_other": "{{count}} bills khule hain",
+  "aging": {
+    "report": "Report",
+    "totalOpen": "Kul Baqaya",
+    "docs_one": "{{count}} document",
+    "docs_other": "{{count}} documents",
+    "openCount": "{{count}} khule",
+    "allSettled": "Tamam documents tay ho gaye",
+    "allSettledHint": "Kisi bhi muddat mein koi overdue balance baqi nahi.",
+    "buckets": {
+      "future": "Abhi Due Nahi",
+      "current": "Aaj Due Hai",
+      "d1_7": "1–7 Din",
+      "d8_14": "8–14 Din",
+      "d15_21": "15–21 Din",
+      "d22_28": "22–28 Din",
+      "older": "Purana (>28 din)"
+    }
+  },
+  "cashflow": {
+    "title": "Cash Flow (Bank aur Cash)",
+    "in": "Aamad",
+    "out": "Kharch",
+    "net": "Net",
+    "monthsShort": "{{months}}M",
+    "ariaLabel": "Mahana Cash Flow Chart"
+  },
+  "bank": {
+    "title": "Bank aur Cash Balance",
+    "banking": "Banking"
+  },
+  "stock": {
+    "title": "Products",
+    "value": "Qeemat",
+    "inStock": "Stock Mein",
+    "lowStock": "Kam Stock",
+    "outOfStock": "Stock Khatam",
+    "oversold": "Zyada Bika"
+  }
+}

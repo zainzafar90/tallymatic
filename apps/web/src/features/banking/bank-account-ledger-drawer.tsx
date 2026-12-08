@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
 import { useBankAccountLedger } from './banking.queries';
+import { bankVoucherLabel } from './banking-voucher-types';
 
 export interface BankAccountLedgerDrawerProps {
   bankAccountId: string | null;
@@ -17,6 +19,7 @@ export function BankAccountLedgerDrawer({
   currencyPrefix,
   onClose,
 }: BankAccountLedgerDrawerProps) {
+  const { t } = useTranslation(['banking', 'common']);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const query = useBankAccountLedger(bankAccountId, fromDate || undefined, toDate || undefined);
@@ -27,34 +30,34 @@ export function BankAccountLedgerDrawer({
   return (
     <SheetDialog
       isOpen={Boolean(bankAccountId)}
-      title={data ? `${data.account.name} — Statement` : 'Account Statement'}
+      title={data ? t('banking:ledger.title', { name: data.account.name }) : t('banking:ledger.titleDefault')}
       subtitle={ledgerSubtitle}
       size="lg"
       onClose={onClose}
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Input id="bl-from" type="date" label="From Date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <Input id="bl-to" type="date" label="To Date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <Input id="bl-from" type="date" label={t('banking:ledger.fromDate')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+          <Input id="bl-to" type="date" label={t('banking:ledger.toDate')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
         </div>
 
         {query.isPending && (
-          <p className="py-8 text-center text-sm text-zinc-500">Loading statement...</p>
+          <p className="py-8 text-center text-sm text-zinc-500">{t('banking:ledger.loading')}</p>
         )}
 
         {data && (
           <>
             <div className="grid grid-cols-2 gap-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">
               <div>
-                <p className="text-zinc-500">Opening Balance</p>
+                <p className="text-zinc-500">{t('banking:ledger.opening')}</p>
                 <p className="mt-0.5 font-mono-num text-sm font-bold text-zinc-950 dark:text-white">
-                  {formatCurrency(data.openingBalance, currencyPrefix)}
+                  {formatDisplayCurrency(data.openingBalance, currencyPrefix)}
                 </p>
               </div>
               <div className="text-end">
-                <p className="text-zinc-500">Closing Balance</p>
+                <p className="text-zinc-500">{t('banking:ledger.closing')}</p>
                 <p className="mt-0.5 font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(data.closingBalance, currencyPrefix)}
+                  {formatDisplayCurrency(data.closingBalance, currencyPrefix)}
                 </p>
               </div>
             </div>
@@ -63,19 +66,19 @@ export function BankAccountLedgerDrawer({
               <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
                 <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
                   <tr>
-                    <th className="px-3 py-2 text-start">Date</th>
-                    <th className="px-3 py-2 text-start">Type / Ref</th>
-                    <th className="px-3 py-2 text-start">Description</th>
-                    <th className="px-3 py-2 text-end">Money In</th>
-                    <th className="px-3 py-2 text-end">Money Out</th>
-                    <th className="px-3 py-2 text-end">Balance</th>
+                    <th className="px-3 py-2 text-start">{t('common:fields.date')}</th>
+                    <th className="px-3 py-2 text-start">{t('banking:columns.typeRef')}</th>
+                    <th className="px-3 py-2 text-start">{t('common:fields.description')}</th>
+                    <th className="px-3 py-2 text-end">{t('banking:columns.moneyIn')}</th>
+                    <th className="px-3 py-2 text-end">{t('banking:columns.moneyOut')}</th>
+                    <th className="px-3 py-2 text-end">{t('common:fields.balance')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
                   {data.rows.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-3 py-6 text-center text-zinc-500">
-                        No transactions recorded in this date range.
+                        {t('banking:ledger.empty')}
                       </td>
                     </tr>
                   ) : (
@@ -83,18 +86,18 @@ export function BankAccountLedgerDrawer({
                       <tr key={row.id}>
                         <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.entryDate} /></td>
                         <td className="px-3 py-2">
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">{row.typeLabel}</span>
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">{bankVoucherLabel((key) => t(`banking:${key}`), row.voucherType, row.typeLabel)}</span>
                           <span className="ms-1.5 font-mono-num text-[11px] text-zinc-400">{row.voucherNo}</span>
                         </td>
                         <td className="max-w-[200px] truncate px-3 py-2 text-zinc-600 dark:text-zinc-300">{row.description}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-emerald-600 dark:text-emerald-400">
-                          {row.moneyIn > 0 ? formatCurrency(row.moneyIn, currencyPrefix) : '—'}
+                          {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, currencyPrefix) : '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-rose-600 dark:text-rose-400">
-                          {row.moneyOut > 0 ? formatCurrency(row.moneyOut, currencyPrefix) : '—'}
+                          {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, currencyPrefix) : '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num font-semibold text-zinc-950 dark:text-white">
-                          {formatCurrency(row.runningBalance, currencyPrefix)}
+                          {formatDisplayCurrency(row.runningBalance, currencyPrefix)}
                         </td>
                       </tr>
                     ))

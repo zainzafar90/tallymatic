@@ -1,0 +1,136 @@
+{
+  "loading": "Workforce load ho raha hai...",
+  "loadFailed": "Workforce aur Recurring Transactions load nahi ho sakin.",
+  "tabs": {
+    "employees": "Employees",
+    "targets": "Sales Targets aur Commission",
+    "recurring": "Recurring Entries"
+  },
+  "primary": {
+    "employees": "Employee Shamil karein",
+    "targets": "Target Set karein",
+    "recurring": "Naya Schedule"
+  },
+  "summary": {
+    "employees_one": "{{count}} employee",
+    "employees_other": "{{count}} employees",
+    "targets_one": "{{count}} target",
+    "targets_other": "{{count}} targets",
+    "dueSchedules_one": "{{count}} schedule due hai",
+    "dueSchedules_other": "{{count}} schedules due hain"
+  },
+  "menu": {
+    "more": "Mazeed",
+    "addEmployee": "Employee Shamil karein",
+    "setTarget": "Sales Target Set karein",
+    "accrueCommission": "Commission Accrue karein",
+    "newSchedule": "Naya Recurring Schedule",
+    "runDue": "Due Schedules abhi chalayein"
+  },
+  "toast": {
+    "dueRunPosted_one": "{{count}} due recurring transaction post ho gayi",
+    "dueRunPosted_other": "{{count}} due recurring transactions post ho gayin",
+    "commissionPaid": "Commission ada ho gaya {{voucherNo}}",
+    "schedulePaused": "Schedule roka gaya",
+    "scheduleResumed": "Schedule dobara shuru",
+    "entryPosted": "Recurring entry post ho gayi {{voucherNo}}"
+  },
+  "status": {
+    "paused": "Ruka hua"
+  },
+  "templateTypesShort": {
+    "EP": "Kharch",
+    "ER": "Raseed",
+    "SI": "Invoice",
+    "JN": "Journal"
+  },
+  "templateTypesLong": {
+    "EP": "Recurring Kharch ki Adaigi",
+    "ER": "Recurring Doosri Raseed",
+    "SI": "Recurring Sales Invoice",
+    "JN": "Recurring Journal Entry"
+  },
+  "patterns": {
+    "daily": "Rozana",
+    "weekly": "Haftawar",
+    "monthly": "Mahana",
+    "ordinal": "Nth Hafte ka Din (jaise Akhri Juma)",
+    "yearly": "Salana"
+  },
+  "recurringTable": {
+    "schedule": "Schedule",
+    "nextRun": "Agla Run",
+    "empty": "Abhi tak koi recurring schedule nahi banaya gaya.",
+    "run": "Chalayein",
+    "pause": "Rokein",
+    "resume": "Dobara Shuru karein"
+  },
+  "drawer": {
+    "titles": {
+      "accrue": "Sales Commission Accrue karein",
+      "employee": "Salesperson / Employee Shamil karein",
+      "target": "Sales Target Set karein"
+    },
+    "subtitle": "Target ki kaarkardagi dekhta hai aur barabar commission accrual journals post karta hai",
+    "employeeCode": "Employee Code",
+    "commissionRate": "Commission Rate %",
+    "fullName": "Poora Naam",
+    "salesperson": "Salesperson",
+    "periodStart": "Muddat ka Aaghaz",
+    "periodEnd": "Muddat ka Ikhtitam",
+    "revenueTarget": "Revenue Target (PKR)",
+    "toast": {
+      "employeeAdded": "Salesperson {{name}} shamil ho gaya",
+      "targetCreated": "Sales target ban gaya",
+      "commissionAccrued": "Commission accrue ho gaya {{voucherNo}}"
+    }
+  },
+  "recurringDrawer": {
+    "title": "Nayi Recurring Transaction",
+    "subtitle": "Kiraya, retainer, raseedein ya invoices schedule ke mutabiq khud post karein.",
+    "transactionType": "Transaction ki Qism",
+    "templateName": "Template ka Naam",
+    "frequency": "Kitni Dafa",
+    "nextRunDate": "Pehli / Agli Run ki Tareekh",
+    "searchCustomer": "Customer talaash karein...",
+    "productService": "Product / Service",
+    "searchProduct": "SKU ya product talaash karein...",
+    "amount": "Raqam (PKR)",
+    "postingBehavior": "Posting ka Tareeqa",
+    "autoPost": "Khud Books mein Post karein",
+    "saveDraft": "Draft ke taur par Save karein",
+    "incomeAccount": "Income / Offset Account",
+    "expenseAccount": "Kharch / Offset Account",
+    "searchAccount": "Account talaash karein...",
+    "counterAccount": "Counter Account",
+    "bankAccount": "Bank / Cash Account",
+    "save": "Schedule Save karein",
+    "toast": {
+      "scheduled": "Recurring entry \"{{name}}\" schedule ho gayi"
+    }
+  },
+  "salespersons": {
+    "title_one": "Salespersons aur Commission Rates ({{count}})",
+    "title_other": "Salespersons aur Commission Rates ({{count}})",
+    "commissionPct": "Commission %",
+    "empty": "Abhi tak koi salesperson register nahi hua.",
+    "archive": "Archive karein",
+    "activate": "Active karein",
+    "editTitle": "Salesperson Edit karein",
+    "toast": {
+      "updated": "Salesperson {{name}} update ho gaya",
+      "activated": "{{name}} active kar diya gaya",
+      "archived": "{{name}} inactive kar diya gaya"
+    }
+  },
+  "targets": {
+    "employee": "Employee",
+    "target": "Target",
+    "actual": "Asal",
+    "progress": "Pesh Raft",
+    "empty": "Abhi tak koi sales target set nahi kiya gaya.",
+    "voucher": "Voucher",
+    "commission": "Commission",
+    "pay": "Ada karein"
+  }
+}

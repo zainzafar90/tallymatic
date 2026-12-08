@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
@@ -18,6 +19,7 @@ import {
   useUpdateSupplierMutation,
 } from './masters.queries';
 import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
+import { apiErrorMessage } from '../../app/api-error-message';
 
 export type MasterEntityTab = 'customers' | 'suppliers' | 'products' | 'units';
 
@@ -29,21 +31,8 @@ export interface MasterCreateDrawerProps {
   onClose: () => void;
 }
 
-const CREATE_TITLES: Record<MasterEntityTab, string> = {
-  customers: 'Add Customer',
-  suppliers: 'Add Supplier',
-  products: 'Add Product',
-  units: 'Add Business Unit',
-};
-
-const EDIT_TITLES: Record<MasterEntityTab, string> = {
-  customers: 'Edit Customer',
-  suppliers: 'Edit Supplier',
-  products: 'Edit Product',
-  units: 'Edit Business Unit',
-};
-
 export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }: MasterCreateDrawerProps) {
+  const { t } = useTranslation(['masters', 'common']);
   const [form, setForm] = useState<MasterFormState>(() => buildInitialMasterState(entity, data, editRecord));
 
   const createCustomer = useCreateCustomerMutation();
@@ -61,7 +50,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
     createProduct.isPending || updateProduct.isPending ||
     createUnit.isPending || updateUnit.isPending;
 
-  const title = editRecord ? EDIT_TITLES[entity] : CREATE_TITLES[entity];
+  const title = editRecord ? t(`masters:titles.edit.${entity}`) : t(`masters:titles.create.${entity}`);
 
   function updateField<K extends keyof MasterFormState>(key: K, value: MasterFormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -151,10 +140,10 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
         }
       }
 
-      toast.success(`${title} saved`);
+      toast.success(t('masters:page.saved', { title }));
       onClose();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(apiErrorMessage(error));
     }
   }
 
@@ -163,9 +152,9 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <MasterFormFields entity={entity} data={data} form={form} onChange={updateField} />
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" variant="primary" disabled={isPending}>
-            {isPending ? 'Saving...' : 'Save'}
+            {isPending ? t('common:states.saving') : t('common:actions.save')}
           </Button>
         </div>
       </form>

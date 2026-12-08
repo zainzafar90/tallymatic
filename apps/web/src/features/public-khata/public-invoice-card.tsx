@@ -1,7 +1,17 @@
+import type { ParseKeys } from 'i18next';
 import { Receipt } from 'lucide-react';
-import { formatCurrency } from '../../app/format-currency';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import type { InvoiceView } from '../khata/khata.types';
+
+const STATUS_KEYS: Record<string, ParseKeys<'ledger'>> = {
+  paid: 'public.status.paid',
+  partially_paid: 'public.status.partially_paid',
+  approved: 'public.status.approved',
+  draft: 'public.status.draft',
+  voided: 'public.status.voided',
+};
 
 export interface PublicInvoiceCardProps {
   invoice: InvoiceView;
@@ -9,6 +19,8 @@ export interface PublicInvoiceCardProps {
 }
 
 export function PublicInvoiceCard({ invoice, currencyPrefix }: PublicInvoiceCardProps) {
+  const { t } = useTranslation('ledger');
+
   return (
     <div className="rounded-xl border border-zinc-950/10 p-4 dark:border-white/10">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -21,11 +33,11 @@ export function PublicInvoiceCard({ invoice, currencyPrefix }: PublicInvoiceCard
             {invoice.invoiceDate}
           </span>
           <Badge color={invoice.status === 'paid' ? 'emerald' : 'amber'}>
-            {invoice.status.replace('_', ' ')}
+            {t(STATUS_KEYS[invoice.status] ?? 'public.status.unknown')}
           </Badge>
         </div>
         <span className="font-mono-num text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-          Open {formatCurrency(invoice.balanceDue, currencyPrefix)}
+          {t('public.open', { amount: formatDisplayCurrency(invoice.balanceDue, currencyPrefix) })}
         </span>
       </div>
 
@@ -38,10 +50,10 @@ export function PublicInvoiceCard({ invoice, currencyPrefix }: PublicInvoiceCard
             </span>
             <div className="flex items-center gap-2">
               {line.claimExpiresAt && (
-                <Badge color="emerald">Claim until {line.claimExpiresAt}</Badge>
+                <Badge color="emerald">{t('invoice.claimUntil', { date: line.claimExpiresAt })}</Badge>
               )}
               <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
-                {formatCurrency(line.lineTotal, currencyPrefix)}
+                {formatDisplayCurrency(line.lineTotal, currencyPrefix)}
               </span>
             </div>
           </div>
