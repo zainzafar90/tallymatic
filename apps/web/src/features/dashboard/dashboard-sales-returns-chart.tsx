@@ -11,11 +11,12 @@ import { formatMonthShort, niceChartMax } from './dashboard-chart.helpers';
 
 export interface DashboardSalesReturnsChartProps {
   series: SalesReturnsPoint[];
+  months?: number;
   currencyPrefix: string;
   onViewInvoices: () => void;
 }
 
-export function DashboardSalesReturnsChart({ series, currencyPrefix, onViewInvoices }: DashboardSalesReturnsChartProps) {
+export function DashboardSalesReturnsChart({ series, months, currencyPrefix, onViewInvoices }: DashboardSalesReturnsChartProps) {
   const { t } = useTranslation('dashboard');
   const { locale } = useLocale();
   const intlTag = LOCALE_META[locale].intlTag;
@@ -26,10 +27,14 @@ export function DashboardSalesReturnsChart({ series, currencyPrefix, onViewInvoi
   const totalGross = series.reduce((a, b) => a + b.grossSales, 0);
   const totalReturns = series.reduce((a, b) => a + b.returns, 0);
   const totalNet = series.reduce((a, b) => a + b.netSales, 0);
+  const totalInvoiceCount = series.reduce((a, b) => a + b.invoiceCount, 0);
+  const totalReturnCount = series.reduce((a, b) => a + b.returnCount, 0);
   const active = hoverIdx !== null ? series[hoverIdx] : null;
   const shownGross = active ? active.grossSales : totalGross;
   const shownReturns = active ? active.returns : totalReturns;
   const shownNet = active ? active.netSales : totalNet;
+  const shownInvCount = active ? active.invoiceCount : totalInvoiceCount;
+  const shownRetCount = active ? active.returnCount : totalReturnCount;
   const returnRatePct = shownGross > 0 ? Math.round((shownReturns / shownGross) * 1000) / 10 : 0;
 
   const width = 560;
@@ -43,38 +48,45 @@ export function DashboardSalesReturnsChart({ series, currencyPrefix, onViewInvoi
 
   return (
     <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('salesReturns.title')}</h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
-              <span>{t('salesReturns.netSales')}</span>
-              <span className="font-mono-num font-semibold tabular-nums text-zinc-950 dark:text-white">
-                {formatDisplayCurrency(shownNet, currencyPrefix)}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <span className="size-2 shrink-0 rounded-full bg-rose-500" />
-              <span>{t('salesReturns.returns')}</span>
-              <span className="font-mono-num font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                {formatDisplayCurrency(shownReturns, currencyPrefix)}
-              </span>
-              {active && <span className="font-mono-num text-[11px] text-zinc-400">({active.returnCount}/{active.invoiceCount})</span>}
-            </span>
-          </div>
+          <span className="w-11 shrink-0 rounded-md bg-zinc-950/[5%] py-0.5 text-center text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+            {active ? formatMonthShort(active.month, intlTag, active.label) : t('cashflow.monthsShort', { months: months ?? series.length })}
+          </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {shownGross > 0 && (
-            <span className="font-mono-num rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-              {active ? `${formatMonthShort(active.month, intlTag, active.label)} · ` : ''}
-              {t('salesReturns.returnRate', { pct: returnRatePct })}
-            </span>
-          )}
-          <button type="button" onClick={onViewInvoices} className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
-            {t('salesReturns.viewInvoices')} <ArrowRight className="size-3 rtl:rotate-180" />
-          </button>
+        <button type="button" onClick={onViewInvoices} className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+          {t('salesReturns.viewInvoices')} <ArrowRight className="size-3 rtl:rotate-180" />
+        </button>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
+            <span className="truncate">{t('salesReturns.netSales')}</span>
+          </p>
+          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            {formatDisplayCurrency(shownNet, currencyPrefix)}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="size-2 shrink-0 rounded-full bg-rose-500" />
+            <span className="truncate">{t('salesReturns.returns')}</span>
+          </p>
+          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-rose-600 @sm:text-sm dark:text-rose-400">
+            {formatDisplayCurrency(shownReturns, currencyPrefix)}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <p className="font-mono-num truncate text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+            {shownRetCount} / {shownInvCount}
+          </p>
+          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-rose-600 @sm:text-sm dark:text-rose-400">
+            {t('salesReturns.returnRate', { pct: returnRatePct })}
+          </p>
         </div>
       </div>
 

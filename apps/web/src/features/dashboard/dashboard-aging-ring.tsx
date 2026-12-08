@@ -82,28 +82,30 @@ export function DashboardAgingRing({
       ) : (
         <div className="mt-4 flex flex-1 flex-col gap-5">
           <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  {activeBucket ? bucketLabel(activeBucket) : t('aging.totalOpen')}
-                </p>
-                <p className="font-mono-num mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                  {formatDisplayCurrency(activeBucket ? activeBucket.amount : total, currencyPrefix)}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {activePct !== null && (
-                  <span className="font-mono-num rounded-md bg-zinc-950/[5%] px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
-                    {t('aging.sharePct', { pct: activePct })}
-                  </span>
-                )}
-                <span className="font-mono-num rounded-md border border-zinc-950/10 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-white/10 dark:text-zinc-300">
+            <div className="flex h-5 items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                {activeBucket ? bucketLabel(activeBucket) : t('aging.totalOpen')}
+              </p>
+              <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden={activePct === null}
+                  className={cn(
+                    'font-mono-num rounded-md bg-zinc-950/[5%] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-zinc-700 dark:bg-white/10 dark:text-zinc-200',
+                    activePct === null && 'invisible'
+                  )}
+                >
+                  {t('aging.sharePct', { pct: activePct ?? 0 })}
+                </span>
+                <span className="font-mono-num rounded-md border border-zinc-950/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600 dark:border-white/10 dark:text-zinc-300">
                   {activeBucket
                     ? t('aging.docs', { count: activeBucket.count })
                     : t('aging.openCount', { count: openCount })}
                 </span>
               </div>
             </div>
+            <p className="font-mono-num mt-1 truncate text-2xl leading-8 font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+              {formatDisplayCurrency(activeBucket ? activeBucket.amount : total, currencyPrefix)}
+            </p>
 
             <div
               className="mt-3 flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100 p-0.5 dark:bg-white/5"

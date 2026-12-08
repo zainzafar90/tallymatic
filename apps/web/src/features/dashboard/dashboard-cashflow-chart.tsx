@@ -45,37 +45,12 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
 
   return (
     <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('cashflow.title')}</h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
-              <span>{t('cashflow.in')}</span>
-              <span className="font-mono-num font-semibold tabular-nums text-zinc-950 dark:text-white">
-                {formatDisplayCurrency(active ? active.cashIn : totalIn, currencyPrefix)}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <span className="size-2 shrink-0 rounded-full bg-rose-500" />
-              <span>{t('cashflow.out')}</span>
-              <span className="font-mono-num font-semibold tabular-nums text-zinc-950 dark:text-white">
-                {formatDisplayCurrency(active ? active.cashOut : totalOut, currencyPrefix)}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <span className="h-0.5 w-3 shrink-0 rounded-full bg-zinc-900 dark:bg-zinc-100" />
-              <span>{t('cashflow.net')}</span>
-              <span className={cn('font-mono-num font-semibold tabular-nums', shownNet >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
-                {formatDisplayCurrency(shownNet, currencyPrefix)}
-              </span>
-            </span>
-            {active && (
-              <span className="rounded bg-zinc-950/[5%] px-1.5 py-0.5 text-[11px] font-semibold text-zinc-800 dark:bg-white/10 dark:text-zinc-100">
-                {formatMonthShort(active.month, intlTag, active.label)}
-              </span>
-            )}
-          </div>
+          <span className="w-11 shrink-0 rounded-md bg-zinc-950/[5%] py-0.5 text-center text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+            {active ? formatMonthShort(active.month, intlTag, active.label) : t('cashflow.monthsShort', { months })}
+          </span>
         </div>
 
         <div className="inline-flex shrink-0 rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
@@ -92,6 +67,36 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
               {t('cashflow.monthsShort', { months: m })}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
+            <span className="truncate">{t('cashflow.in')}</span>
+          </p>
+          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            {formatDisplayCurrency(active ? active.cashIn : totalIn, currencyPrefix)}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="size-2 shrink-0 rounded-full bg-rose-500" />
+            <span className="truncate">{t('cashflow.out')}</span>
+          </p>
+          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            {formatDisplayCurrency(active ? active.cashOut : totalOut, currencyPrefix)}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="h-0.5 w-3 shrink-0 rounded-full bg-zinc-900 dark:bg-zinc-100" />
+            <span className="truncate">{t('cashflow.net')}</span>
+          </p>
+          <p className={cn('font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums @sm:text-sm', shownNet >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+            {formatDisplayCurrency(shownNet, currencyPrefix)}
+          </p>
         </div>
       </div>
 

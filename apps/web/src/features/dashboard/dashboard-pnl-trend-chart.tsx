@@ -10,10 +10,11 @@ import { computeBarSlotGeometry, formatMonthShort, niceChartMax } from './dashbo
 
 export interface DashboardPnlTrendChartProps {
   series: PnlSeriesPoint[];
+  months?: number;
   currencyPrefix: string;
 }
 
-export function DashboardPnlTrendChart({ series, currencyPrefix }: DashboardPnlTrendChartProps) {
+export function DashboardPnlTrendChart({ series, months, currencyPrefix }: DashboardPnlTrendChartProps) {
   const { t } = useTranslation('dashboard');
   const { locale } = useLocale();
   const intlTag = LOCALE_META[locale].intlTag;
@@ -44,43 +45,52 @@ export function DashboardPnlTrendChart({ series, currencyPrefix }: DashboardPnlT
 
   return (
     <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('pnlTrend.title')}</h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
-              <span>{t('pnlTrend.revenue')}</span>
-              <span className="font-mono-num font-semibold tabular-nums text-zinc-950 dark:text-white">
-                {formatDisplayCurrency(shownRev, currencyPrefix)}
-              </span>
-            </span>
-            {hasCostData && (
-              <>
-                <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-                  <span className="size-2 shrink-0 rounded-full bg-amber-500" />
-                  <span>{t('pnlTrend.expenses')}</span>
-                  <span className="font-mono-num font-semibold tabular-nums text-zinc-950 dark:text-white">
-                    {formatDisplayCurrency(active ? active.expenses : totalExp, currencyPrefix)}
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-                  <span className="h-0.5 w-3 shrink-0 rounded-full bg-zinc-900 dark:bg-zinc-100" />
-                  <span>{t('pnlTrend.netProfit')}</span>
-                  <span className={cn('font-mono-num font-semibold tabular-nums', shownProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
-                    {formatDisplayCurrency(shownProfit, currencyPrefix)}
-                  </span>
-                </span>
-              </>
-            )}
-          </div>
+          <span className="w-11 shrink-0 rounded-md bg-zinc-950/[5%] py-0.5 text-center text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+            {active ? formatMonthShort(active.month, intlTag, active.label) : t('cashflow.monthsShort', { months: months ?? series.length })}
+          </span>
         </div>
 
-        {hasCostData && shownRev > 0 && (
-          <span className={cn('font-mono-num shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums', shownProfit >= 0 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400')}>
-            {active ? `${formatMonthShort(active.month, intlTag, active.label)} · ` : ''}
-            {t('pnlTrend.margin', { pct: marginPct })}
+        {hasCostData && (
+          <span className={cn('font-mono-num shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums', shownProfit >= 0 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400')}>
+            {shownRev > 0 ? t('pnlTrend.margin', { pct: marginPct }) : '—'}
           </span>
+        )}
+      </div>
+
+      <div className={cn('mt-3 grid gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5', hasCostData ? 'grid-cols-3' : 'grid-cols-1')}>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
+            <span className="truncate">{t('pnlTrend.revenue')}</span>
+          </p>
+          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            {formatDisplayCurrency(shownRev, currencyPrefix)}
+          </p>
+        </div>
+        {hasCostData && (
+          <>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="size-2 shrink-0 rounded-full bg-amber-500" />
+                <span className="truncate">{t('pnlTrend.expenses')}</span>
+              </p>
+              <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+                {formatDisplayCurrency(active ? active.expenses : totalExp, currencyPrefix)}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="h-0.5 w-3 shrink-0 rounded-full bg-zinc-900 dark:bg-zinc-100" />
+                <span className="truncate">{t('pnlTrend.netProfit')}</span>
+              </p>
+              <p className={cn('font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums @sm:text-sm', shownProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                {formatDisplayCurrency(shownProfit, currencyPrefix)}
+              </p>
+            </div>
+          </>
         )}
       </div>
 

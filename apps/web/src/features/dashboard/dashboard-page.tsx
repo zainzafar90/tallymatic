@@ -164,10 +164,12 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <DashboardPnlTrendChart
           series={d.pnlSeries ?? []}
+          months={months}
           currencyPrefix={currencyPrefix}
         />
         <DashboardSalesReturnsChart
           series={d.salesReturnsSeries ?? []}
+          months={months}
           currencyPrefix={currencyPrefix}
           onViewInvoices={() => onNavigate('sales-invoices')}
         />
