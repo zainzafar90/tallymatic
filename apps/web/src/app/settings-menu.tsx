@@ -40,6 +40,8 @@ export const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
       { labelKey: 'settingsMenu.items.smartSettings', section: 'settings', params: { settingsTab: 'features' } },
       { labelKey: 'settingsMenu.items.businessInfo', section: 'settings', params: { settingsTab: 'business' } },
       { labelKey: 'settingsMenu.items.importPlan', section: 'settings', params: { settingsTab: 'import-plan' } },
+      { labelKey: 'settingsMenu.items.warehouses', section: 'warehouses' },
+      { labelKey: 'settingsMenu.items.taskCenter', section: 'governance' },
     ],
   },
 ];

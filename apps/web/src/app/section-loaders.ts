@@ -68,7 +68,6 @@ const loadTax = () => import('../features/tax/tax-page');
 const loadFx = () => import('../features/fx/fx-page');
 const loadGovernance = () => import('../features/governance/governance-page');
 const loadReports = () => import('../features/reports/reports-page');
-const loadPlatform = () => import('../features/platform/platform-page');
 const loadSettingsHub = () => import('../features/settings/settings-hub-page');
 
 export const LazyPages = {
@@ -100,7 +99,6 @@ export const LazyPages = {
   FxPage: lazyWithRetry(() => loadFx().then((m) => ({ default: m.FxPage }))),
   GovernancePage: lazyWithRetry(() => loadGovernance().then((m) => ({ default: m.GovernancePage }))),
   ReportsPage: lazyWithRetry(() => loadReports().then((m) => ({ default: m.ReportsPage }))),
-  PlatformPage: lazyWithRetry(() => loadPlatform().then((m) => ({ default: m.PlatformPage }))),
   SettingsHubPage: lazyWithRetry(() => loadSettingsHub().then((m) => ({ default: m.SettingsHubPage }))),
 };
 
@@ -116,7 +114,6 @@ const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   'sales-customers': loadSalesCustomers,
   'new-invoice': loadNewSalesInvoice,
   'record-receipt': loadRecordReceipt,
-  'sales-pipeline': loadSalesPipeline,
   pos: loadPos,
   'purchase-orders': loadPurchases,
   purchases: loadPurchases,
@@ -130,7 +127,6 @@ const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   'banking-contra': loadBanking,
   'banking-reconcile': loadBanking,
   'banking-cheques': loadBanking,
-  masters: loadMasters,
   'inventory-products': loadMasters,
   'inventory-adjustments': loadWarehouses,
   'inventory-barcodes': loadWarehouses,
@@ -149,7 +145,6 @@ const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   fx: loadFx,
   governance: loadGovernance,
   reports: loadReports,
-  platform: loadPlatform,
   settings: loadSettingsHub,
 };
 

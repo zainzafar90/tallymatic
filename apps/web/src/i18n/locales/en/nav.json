@@ -1,13 +1,13 @@
 {
   "menus": {
     "dashboard": "Dashboard",
+    "pos": "POS",
     "sales": "Sales",
     "purchases": "Purchases",
     "inventory": "Inventory",
+    "khata": "Khata",
     "accounts": "Accounts",
-    "workforce": "Workforce",
-    "tasks": "Task Center",
-    "reports": "Reports Center"
+    "reports": "Reports"
   },
   "items": {
     "sales-quotations": "Quotations",
@@ -15,47 +15,37 @@
     "sales-invoices": "Invoices",
     "sales-returns": "Returns & Claims",
     "sales-receipts": "Receipts",
-    "sales-customers": "Customers",
-    "khata": "Customer Ledger",
-    "pos": "POS Counter",
+    "khata": "Customers",
     "purchase-orders": "Purchase Orders",
     "purchases": "Bills",
     "purchase-payments": "Payments",
     "purchase-suppliers": "Suppliers",
     "inventory-products": "Products",
     "price-lists": "Price Lists",
-    "inventory-adjustments": "Stock Adjustment",
-    "inventory-barcodes": "Print Barcodes",
-    "warehouses": "Warehouses",
+    "inventory-adjustments": "Adjustments",
+    "warehouses": "Stock Transfer",
     "warranty": "Warranty & Claims",
     "manufacturing": "Manufacturing",
-    "banking": "Account Balances",
-    "banking-payments": "Other Payments",
-    "banking-receipts": "Other Receipts",
-    "banking-transfers": "Transfers",
-    "banking-contra": "Contra Payments",
-    "banking-reconcile": "Reconcile",
-    "banking-cheques": "Cheques & PDCs",
-    "accounting": "General Ledger",
-    "tax": "Tax & FBR Filing",
+    "banking": "Cash & Bank",
+    "banking-cheques": "PDC",
+    "accounting": "Journals",
+    "tax": "Tax",
     "fixed-assets": "Fixed Assets",
     "fx": "Foreign Currencies",
     "projects-budgets": "Projects & Budgets",
-    "workforce-employees": "Employees",
-    "workforce-targets": "Sales Targets",
-    "workforce-recurring": "Recurring Entries"
+    "workforce-employees": "Workforce",
+    "accounting-coa": "Chart of Accounts"
   },
   "groups": {
     "overview": "Overview",
     "sales": "Sales",
     "purchases": "Purchases",
     "accounts": "Accounts",
-    "directory": "Directory",
     "inventory": "Inventory",
-    "workforce": "Workforce",
     "settings": "Settings",
     "taskCenter": "Task Center",
-    "reportsCenter": "Reports Center"
+    "reportsCenter": "Reports Center",
+    "khata": "Khata"
   },
   "sections": {
     "dashboard": "Business Overview",
@@ -69,27 +59,25 @@
     "sales-customers": "Customers",
     "new-invoice": "New Sales Invoice",
     "record-receipt": "Record Customer Receipt",
-    "sales-pipeline": "Quotations & Orders",
     "pos": "POS Counter",
     "purchase-orders": "Purchase Orders",
     "purchases": "Supplier Bills",
     "purchase-payments": "Supplier Payments",
     "purchase-suppliers": "Suppliers",
     "new-supplier-bill": "New Supplier Bill",
-    "banking": "Account Balances",
+    "banking": "Cash & Bank",
     "banking-payments": "Other Payments",
     "banking-receipts": "Other Receipts",
     "banking-transfers": "Transfers",
     "banking-contra": "Contra Payments",
     "banking-reconcile": "Bank Reconciliation",
     "banking-cheques": "Cheques & PDCs",
-    "masters": "Customers, Suppliers & Products",
     "inventory-products": "Products",
     "inventory-adjustments": "Stock Adjustment",
     "inventory-barcodes": "Print Barcodes",
     "price-lists": "Price Lists",
     "warranty": "Warranty & Claims",
-    "warehouses": "Warehouses",
+    "warehouses": "Stock Transfer & Warehouses",
     "manufacturing": "Manufacturing",
     "fixed-assets": "Fixed Assets",
     "projects-budgets": "Projects & Budgets",
@@ -102,7 +90,6 @@
     "fx": "Foreign Currencies",
     "governance": "Task Center",
     "reports": "Reports Center",
-    "platform": "Import Data & Plan",
     "settings": "Workspace Settings"
   },
   "quickCreate": {
@@ -150,7 +137,9 @@
       "lockDatesActivity": "Lock Dates & Activity",
       "smartSettings": "Smart Settings",
       "businessInfo": "Business Information",
-      "importPlan": "Import Data & Plan"
+      "importPlan": "Import Data & Plan",
+      "warehouses": "Warehouses",
+      "taskCenter": "Task Center"
     }
   },
   "shell": {
@@ -180,14 +169,18 @@
     "empty": "No matching screens or actions.",
     "badgeCreate": "Create",
     "badgeGoTo": "Go to",
-    "entry": "{{group}} — {{title}}"
+    "entry": "{{group}} — {{title}}",
+    "badgeCustomer": "Customer",
+    "badgeSupplier": "Supplier",
+    "badgeProduct": "Product"
   },
   "mobile": {
-    "khata": "Ledger",
     "dashboard": "Dashboard",
-    "invoices": "Invoices",
-    "reports": "Reports",
-    "settings": "Settings"
+    "khata": "Khata",
+    "new": "New",
+    "pos": "POS",
+    "inventory": "Inventory",
+    "more": "More"
   },
   "orgs": {
     "heading": "Organizations",

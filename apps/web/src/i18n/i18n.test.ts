@@ -71,8 +71,10 @@ describe('i18n catalog parity', () => {
 });
 
 describe('Customer Ledger naming', () => {
-  it('never says khata in English copy', () => {
-    expect([...EN].filter(([, v]) => /khata/i.test(v)).map(([k]) => k)).toEqual([]);
+  it('says Khata in English only for navigation labels', () => {
+    const keys = [...EN].filter(([, v]) => /khata/i.test(v)).map(([k]) => k);
+
+    expect(keys.filter((k) => !/^nav:(menus|groups|mobile)\.khata$|^settings:features\.items\.divisions\.hint$/.test(k))).toEqual([]);
   });
 
   it('labels the ledger per locale', () => {
@@ -84,7 +86,7 @@ describe('Customer Ledger naming', () => {
     for (const locale of APP_LOCALES) {
       const t = i18n.getFixedT(LOCALE_META[locale].i18nCode, 'nav');
 
-      expect(t('items.khata')).toBe(expected[locale]);
+      expect(t('items.khata')).toBe('Customers');
       expect(t('sections.khata')).toBe(expected[locale]);
       expect(i18n.getFixedT(LOCALE_META[locale].i18nCode, 'ledger')('title')).toBe(expected[locale]);
     }

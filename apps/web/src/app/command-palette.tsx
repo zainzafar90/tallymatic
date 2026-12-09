@@ -2,14 +2,9 @@ import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../components/ui/cn';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
-import {
-  getQuickCreateColumns,
-  SECTION_LABELS,
-  type AppSection,
-  type NavigateFn,
-  type NavParams,
-  type SectionLabel,
-} from './nav-items';
+import type { NavigateFn } from './nav-items';
+import { buildPaletteEntries, buildSearchEntries, type PaletteEntry } from './palette-entries';
+import { usePaletteSearch } from './use-palette-search';
 
 export interface CommandPaletteProps {
   isOpen: boolean;
@@ -18,42 +13,15 @@ export interface CommandPaletteProps {
   onNavigate: NavigateFn;
 }
 
-interface PaletteEntry {
-  key: string;
-  section: AppSection;
-  params?: NavParams;
-  label: string;
-  badge: string;
-}
-
 /* Zero animation on keyboard-invoked palette per emil-design-eng */
 export function CommandPalette({ isOpen, modules, onClose, onNavigate }: CommandPaletteProps) {
   const { t } = useTranslation('nav');
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const allEntries = useMemo<PaletteEntry[]>(() => {
-    const createItems: PaletteEntry[] = getQuickCreateColumns(modules).flatMap((col) =>
-      col.items.map((item) => ({
-        key: `create-${item.labelKey}`,
-        section: item.section,
-        params: item.params,
-        label: t(item.labelKey),
-        badge: t('palette.badgeCreate'),
-      }))
-    );
-
-    const navItems: PaletteEntry[] = (Object.entries(SECTION_LABELS) as Array<[AppSection, SectionLabel]>)
-      .filter(([, meta]) => !meta.moduleKey || modules[meta.moduleKey])
-      .map(([section, meta]) => ({
-        key: `nav-${section}`,
-        section,
-        label: t('palette.entry', { group: t(meta.groupKey), title: t(meta.titleKey) }),
-        badge: t('palette.badgeGoTo'),
-      }));
-
-    return [...createItems, ...navItems];
-  }, [modules, t]);
+  const allEntries = useMemo(() => buildPaletteEntries(modules, t), [modules, t]);
+  const hits = usePaletteSearch(query, isOpen);
+  const searchEntries = useMemo(() => buildSearchEntries(hits, t), [hits, t]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -62,10 +30,12 @@ export function CommandPalette({ isOpen, modules, onClose, onNavigate }: Command
       return allEntries;
     }
 
-    return allEntries.filter(
+    const matched = allEntries.filter(
       (entry) => entry.label.toLowerCase().includes(term) || entry.badge.toLowerCase().includes(term)
     );
-  }, [allEntries, query]);
+
+    return [...matched, ...searchEntries];
+  }, [allEntries, searchEntries, query]);
 
   if (!isOpen) {
     return null;

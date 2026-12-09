@@ -58,6 +58,10 @@ export const DEFAULT_SMART_MODULES: SmartModulesConfig = {
   manufacturing: false,
   fixedAssets: false,
   fx: false,
+  quotations: true,
+  orders: true,
+  purchaseOrders: true,
+  pdc: true,
 };
 
 export const DEFAULT_SMART_PREFERENCES: SmartPreferencesConfig = {
@@ -87,8 +91,7 @@ export const DEFAULT_FAVOURITE_REPORTS: string[] = [
 
 function normalizePrefs(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig {
   const merged = { ...DEFAULT_SMART_PREFERENCES, ...(raw ?? {}) };
-  const tpl = String(merged.defaultInvoiceTemplate);
-  const normalizedTpl = tpl === 'a4_english' ? 'a4_en' : merged.defaultInvoiceTemplate;
+  const normalizedTpl = String(merged.defaultInvoiceTemplate) === 'a4_english' ? 'a4_en' : merged.defaultInvoiceTemplate;
 
   return { ...merged, defaultInvoiceTemplate: normalizedTpl };
 }

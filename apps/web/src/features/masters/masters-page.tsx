@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Tag } from 'lucide-react';
+import { Barcode, Plus, Tag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
@@ -31,6 +31,7 @@ export interface MastersPageProps {
   initialAction?: NavActionValue;
   actionSeq?: number;
   onConsumeAction?: () => void;
+  onBarcodeLabels?: () => void;
 }
 
 const PAGE_SIZE = 50;
@@ -41,6 +42,7 @@ export function MastersPage({
   initialAction,
   actionSeq,
   onConsumeAction,
+  onBarcodeLabels,
 }: MastersPageProps) {
   const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
   const activeTab = lockedTab ?? normalizeMasterTab(rawTab);
@@ -143,6 +145,11 @@ export function MastersPage({
         </div>
 
         <div className="flex items-center gap-2">
+          {isProducts && onBarcodeLabels && (
+            <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
+              <Barcode className="size-3.5" /> {t('masters:page.barcodeLabels')}
+            </Button>
+          )}
           {isProducts && (
             <Button size="sm" variant={showCategories ? 'dark' : 'outline'} onClick={() => setShowCategories((v) => !v)}>
               <Tag className="size-3.5" /> {t('masters:page.categoriesButton', { count: data.categories?.length ?? 0 })}

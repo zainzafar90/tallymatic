@@ -12,6 +12,10 @@ const smartModulesBaseShape = {
   manufacturing: z.boolean(),
   fixedAssets: z.boolean(),
   fx: z.boolean(),
+  quotations: z.boolean(),
+  orders: z.boolean(),
+  purchaseOrders: z.boolean(),
+  pdc: z.boolean(),
 };
 
 const smartPreferencesBaseShape = {
@@ -32,6 +36,10 @@ export const smartModulesSchema = z.object({
   manufacturing: smartModulesBaseShape.manufacturing.default(false),
   fixedAssets: smartModulesBaseShape.fixedAssets.default(false),
   fx: smartModulesBaseShape.fx.default(false),
+  quotations: smartModulesBaseShape.quotations.default(true),
+  orders: smartModulesBaseShape.orders.default(true),
+  purchaseOrders: smartModulesBaseShape.purchaseOrders.default(true),
+  pdc: smartModulesBaseShape.pdc.default(true),
 });
 
 export const smartPreferencesSchema = z.object({

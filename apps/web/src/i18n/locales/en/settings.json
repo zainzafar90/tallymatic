@@ -31,7 +31,7 @@
       "workforce": {
         "label": "Workforce",
         "desc": "Employees, sales targets, and recurring schedules",
-        "hint": "Workforce menu"
+        "hint": "Accounts → Workforce"
       },
       "priceLists": {
         "label": "Price Lists",
@@ -41,12 +41,12 @@
       "chequePrinting": {
         "label": "Cheque Printing & PDCs",
         "desc": "Post-dated cheques and cheque book registers",
-        "hint": "Accounts → Cheques & PDCs"
+        "hint": "Accounts → Cash & Bank → Cheques"
       },
       "pos": {
         "label": "POS Invoices & Counter",
         "desc": "Fast barcode walk-in counter with cash drawer",
-        "hint": "Sales → POS Counter"
+        "hint": "POS"
       },
       "projects": {
         "label": "Projects & Budgets",
@@ -71,12 +71,32 @@
       "divisions": {
         "label": "Customer Ledger & Divisions",
         "desc": "Split one customer bill across shop divisions",
-        "hint": "Sales → Customer Ledger"
+        "hint": "Khata"
       },
       "warranty": {
         "label": "Stock Warranty & Claims",
         "desc": "Supplier shelf-warranty expiry and customer claims",
         "hint": "Inventory → Warranty & Claims"
+      },
+      "quotations": {
+        "label": "Quotations",
+        "desc": "Quotes sent to customers before an invoice",
+        "hint": "Sales → Quotations"
+      },
+      "orders": {
+        "label": "Sales Orders",
+        "desc": "Confirmed customer orders before delivery",
+        "hint": "Sales → Orders"
+      },
+      "purchaseOrders": {
+        "label": "Purchase Orders",
+        "desc": "Orders placed with suppliers before the bill",
+        "hint": "Purchases → Purchase Orders"
+      },
+      "pdc": {
+        "label": "Post-Dated Cheques",
+        "desc": "Track future-dated cheques until they clear",
+        "hint": "Accounts → PDC"
       }
     },
     "defaults": {

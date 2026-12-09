@@ -29,6 +29,10 @@ export interface SmartModulesConfig {
   manufacturing: boolean;
   fixedAssets: boolean;
   fx: boolean;
+  quotations: boolean;
+  orders: boolean;
+  purchaseOrders: boolean;
+  pdc: boolean;
 }
 
 export interface SmartPreferencesConfig {

@@ -11,6 +11,10 @@ export interface SmartModulesDto {
   manufacturing: boolean;
   fixedAssets: boolean;
   fx: boolean;
+  quotations: boolean;
+  orders: boolean;
+  purchaseOrders: boolean;
+  pdc: boolean;
 }
 
 export interface SmartPreferencesDto {
@@ -38,6 +42,10 @@ export const FALLBACK_SMART_SETTINGS: SmartSettingsResponse = {
     manufacturing: false,
     fixedAssets: false,
     fx: false,
+    quotations: true,
+    orders: true,
+    purchaseOrders: true,
+    pdc: true,
   },
   preferences: {
     defaultInvoiceTemplate: 'mini',

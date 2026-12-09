@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import type { BankingDrawerMode } from './banking-action-drawer';
-import type { BankingViewMode } from './banking-view-config';
+import { BANKING_TABS, type BankingViewMode } from './banking-view-config';
+import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { BankingOverviewDto } from './banking.types';
 
 export interface BankingPageHeaderProps {
@@ -18,6 +19,9 @@ export interface BankingPageHeaderProps {
 export function BankingPageHeader({ view, data, onOpenDrawer, onNewBank, onPrimary, onChangeView }: BankingPageHeaderProps) {
   const { t } = useTranslation('banking');
   const iconClass = 'size-3.5 text-zinc-400';
+  const showPdc = useSmartSettings().data?.modules.pdc ?? true;
+  const tabs = BANKING_TABS.filter((tab) => tab !== 'cheques' || showPdc);
+  const activeTab = view === 'books' ? 'cheques' : view;
 
   return (
     <>
@@ -48,6 +52,21 @@ export function BankingPageHeader({ view, data, onOpenDrawer, onNewBank, onPrima
             <Plus className="size-3.5" /> {t(`primary.${view}`)}
           </Button>
         </div>
+      </div>
+
+      <div role="tablist" className="flex flex-wrap gap-1.5">
+        {tabs.map((tab) => (
+          <Button
+            key={tab}
+            role="tab"
+            aria-selected={activeTab === tab}
+            size="xs"
+            variant={activeTab === tab ? 'dark' : 'outline'}
+            onClick={() => onChangeView(tab)}
+          >
+            {t(`tabs.${tab}`)}
+          </Button>
+        ))}
       </div>
 
       {(view === 'cheques' || view === 'books') && (

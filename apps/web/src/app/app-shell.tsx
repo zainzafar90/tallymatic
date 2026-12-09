@@ -161,7 +161,8 @@ export function AppShell() {
           <MobileBottomNav
             activeSection={activeSection}
             atRiskLots={atRiskLots}
-            onSelectSection={(sec) => handleNavigate(sec)}
+            modules={modules}
+            onNavigate={handleNavigate}
           />
         }
       >

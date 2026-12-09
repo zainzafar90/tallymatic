@@ -34,7 +34,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Smart Settings, Price Lists, Dual Su
       favouriteReports: string[];
     };
     expect(s0.modules.pos).toBe(false);
-    expect(s0.modules.divisions).toBe(true);
+    expect(s0.modules).toMatchObject({ divisions: true, quotations: true, orders: true, purchaseOrders: true, pdc: true });
     expect(s0.preferences.defaultInvoiceTemplate).toBe('mini');
     expect(s0.favouriteReports.length).toBeGreaterThan(0);
 

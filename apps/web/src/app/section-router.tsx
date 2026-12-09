@@ -33,7 +33,6 @@ const {
   FxPage,
   GovernancePage,
   ReportsPage,
-  PlatformPage,
   SettingsHubPage,
 } = LazyPages;
 
@@ -87,7 +86,7 @@ export function SectionRouter({
   const purchaseTab = PURCHASE_SECTION_TAB[activeSection];
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
   const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
-  const isPipeline = activeSection === 'sales-orders' || activeSection === 'sales-pipeline';
+  const isPipeline = activeSection === 'sales-orders';
 
   return (
     <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">{t('shell.loadingView')}</div>}>
@@ -160,11 +159,8 @@ export function SectionRouter({
       {bankingTab && (
         <BankingPage initialAction={navParams.action} initialTab={navParams.bankingTab ?? bankingTab} initialBankAccountId={navParams.bankAccountId} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
-      {activeSection === 'masters' && (
-        <MastersPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
-      )}
       {activeSection === 'inventory-products' && (
-        <MastersPage lockedTab="products" initialStockFilter={navParams.stockFilter} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <MastersPage lockedTab="products" onBarcodeLabels={() => onNavigate('inventory-barcodes')} initialStockFilter={navParams.stockFilter} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'price-lists' && (
         <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
@@ -195,7 +191,6 @@ export function SectionRouter({
       {activeSection === 'fx' && <FxPage />}
       {activeSection === 'governance' && <GovernancePage onNavigate={onNavigate} />}
       {activeSection === 'reports' && <ReportsPage initialReportId={navParams.reportId} />}
-      {activeSection === 'platform' && <PlatformPage />}
       {activeSection === 'settings' && (
         <SettingsHubPage key={`${navParams.settingsTab ?? 'default'}-${navSeq}`} initialTab={navParams.settingsTab} onNavigate={onNavigate} />
       )}

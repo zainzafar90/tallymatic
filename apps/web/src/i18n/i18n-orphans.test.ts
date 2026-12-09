@@ -14,7 +14,7 @@ import {
   updateOrgPlanSchema,
   WARRANTY_CAP_POLICIES,
 } from '@tallymatic/shared';
-import { VALID_VIEWS } from '../features/banking/banking-view-config';
+import { BANKING_TABS, VALID_VIEWS } from '../features/banking/banking-view-config';
 import { MASTER_TABS } from '../features/masters/masters-directory-rows';
 import { LOCALE_RESOURCES } from './index';
 
@@ -69,6 +69,7 @@ const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
   'banking:drawer.titles.': ['pdc', 'transfer', 'expense', 'receipt', 'contra'],
   'primary.': [...VALID_VIEWS],
   'views.': [...VALID_VIEWS],
+  'tabs.': BANKING_TABS,
   'approvals.entities.': ['org_member_policy', 'task', 'role'],
   'approvals.status.': ['pending', 'approved', 'rejected'],
   'allocation.': TRANCHE_ALLOCATION_MODES,
@@ -83,7 +84,8 @@ const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
   'member.controls.': withTails(['hideCost', 'lockPrice', 'lockDiscount', 'strictCredit'], '.title', '.desc'),
   'roles.resources.': RBAC_PERMISSION_CATALOG.map((resource) => resource.resourceKey),
   'features.items.': withTails(
-    ['workforce', 'priceLists', 'chequePrinting', 'pos', 'projects', 'manufacturing', 'fixedAssets', 'fx', 'divisions', 'warranty'],
+    ['workforce', 'priceLists', 'chequePrinting', 'pos', 'projects', 'manufacturing', 'fixedAssets', 'fx', 'divisions', 'warranty',
+     'quotations', 'orders', 'purchaseOrders', 'pdc'],
     '.label', '.desc', '.hint'
   ),
   'patterns.': ['daily', 'weekly', 'monthly', 'ordinal', 'yearly'],

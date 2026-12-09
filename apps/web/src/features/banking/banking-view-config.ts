@@ -8,3 +8,5 @@ export const VIEW_TYPE_FILTER: Partial<Record<BankingViewMode, string[]>> = {
   transfers: ['TRI', 'TRO', 'TR'],
   contra: ['CN', 'CONTRA'],
 };
+
+export const BANKING_TABS = ['accounts', 'payments', 'receipts', 'transfers', 'contra', 'reconcile', 'cheques'] as const satisfies readonly BankingViewMode[];

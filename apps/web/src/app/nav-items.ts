@@ -1,12 +1,12 @@
 import {
-  Briefcase,
-  CheckSquare,
+  BookUser,
   FileBarChart2,
   Landmark,
   LayoutDashboard,
   Package,
   ReceiptText,
   ShoppingBag,
+  Store,
   type LucideIcon,
 } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
@@ -28,7 +28,6 @@ export type AppSection =
   | 'sales-customers'
   | 'new-invoice'
   | 'record-receipt'
-  | 'sales-pipeline'
   | 'pos'
   | 'purchase-orders'
   | 'purchases'
@@ -42,7 +41,6 @@ export type AppSection =
   | 'banking-contra'
   | 'banking-reconcile'
   | 'banking-cheques'
-  | 'masters'
   | 'inventory-products'
   | 'inventory-adjustments'
   | 'inventory-barcodes'
@@ -61,7 +59,6 @@ export type AppSection =
   | 'fx'
   | 'governance'
   | 'reports'
-  | 'platform'
   | 'settings';
 
 export interface ErpSubItem {
@@ -82,19 +79,17 @@ export interface ErpMenuGroup {
 
 export const ERP_NAV_MENUS: ErpMenuGroup[] = [
   { key: 'dashboard', labelKey: 'menus.dashboard', icon: LayoutDashboard, directSection: 'dashboard' },
+  { key: 'pos', labelKey: 'menus.pos', icon: Store, directSection: 'pos', moduleKey: 'pos' },
   {
     key: 'sales',
     labelKey: 'menus.sales',
     icon: ReceiptText,
     children: [
-      { id: 'sales-quotations', labelKey: 'items.sales-quotations' },
-      { id: 'sales-orders', labelKey: 'items.sales-orders' },
       { id: 'sales-invoices', labelKey: 'items.sales-invoices' },
-      { id: 'sales-returns', labelKey: 'items.sales-returns' },
       { id: 'sales-receipts', labelKey: 'items.sales-receipts' },
-      { id: 'sales-customers', labelKey: 'items.sales-customers' },
-      { id: 'khata', labelKey: 'items.khata', moduleKey: 'divisions' },
-      { id: 'pos', labelKey: 'items.pos', moduleKey: 'pos' },
+      { id: 'sales-returns', labelKey: 'items.sales-returns' },
+      { id: 'sales-quotations', labelKey: 'items.sales-quotations', moduleKey: 'quotations' },
+      { id: 'sales-orders', labelKey: 'items.sales-orders', moduleKey: 'orders' },
     ],
   },
   {
@@ -102,10 +97,9 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     labelKey: 'menus.purchases',
     icon: ShoppingBag,
     children: [
-      { id: 'purchase-orders', labelKey: 'items.purchase-orders' },
       { id: 'purchases', labelKey: 'items.purchases' },
       { id: 'purchase-payments', labelKey: 'items.purchase-payments' },
-      { id: 'purchase-suppliers', labelKey: 'items.purchase-suppliers' },
+      { id: 'purchase-orders', labelKey: 'items.purchase-orders', moduleKey: 'purchaseOrders' },
     ],
   },
   {
@@ -114,12 +108,20 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     icon: Package,
     children: [
       { id: 'inventory-products', labelKey: 'items.inventory-products' },
-      { id: 'price-lists', labelKey: 'items.price-lists', moduleKey: 'priceLists' },
-      { id: 'inventory-adjustments', labelKey: 'items.inventory-adjustments' },
-      { id: 'inventory-barcodes', labelKey: 'items.inventory-barcodes' },
       { id: 'warehouses', labelKey: 'items.warehouses' },
+      { id: 'inventory-adjustments', labelKey: 'items.inventory-adjustments' },
+      { id: 'price-lists', labelKey: 'items.price-lists', moduleKey: 'priceLists' },
       { id: 'warranty', labelKey: 'items.warranty', moduleKey: 'warranty', showRiskBadge: true },
       { id: 'manufacturing', labelKey: 'items.manufacturing', moduleKey: 'manufacturing' },
+    ],
+  },
+  {
+    key: 'khata',
+    labelKey: 'menus.khata',
+    icon: BookUser,
+    children: [
+      { id: 'khata', labelKey: 'items.khata' },
+      { id: 'purchase-suppliers', labelKey: 'items.purchase-suppliers' },
     ],
   },
   {
@@ -128,31 +130,16 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     icon: Landmark,
     children: [
       { id: 'banking', labelKey: 'items.banking' },
-      { id: 'banking-payments', labelKey: 'items.banking-payments' },
-      { id: 'banking-receipts', labelKey: 'items.banking-receipts' },
-      { id: 'banking-transfers', labelKey: 'items.banking-transfers' },
-      { id: 'banking-contra', labelKey: 'items.banking-contra' },
-      { id: 'banking-reconcile', labelKey: 'items.banking-reconcile' },
-      { id: 'banking-cheques', labelKey: 'items.banking-cheques', moduleKey: 'chequePrinting' },
       { id: 'accounting', labelKey: 'items.accounting' },
+      { id: 'accounting-coa', labelKey: 'items.accounting-coa' },
       { id: 'tax', labelKey: 'items.tax' },
-      { id: 'fixed-assets', labelKey: 'items.fixed-assets', moduleKey: 'fixedAssets' },
+      { id: 'banking-cheques', labelKey: 'items.banking-cheques', moduleKey: 'pdc' },
       { id: 'fx', labelKey: 'items.fx', moduleKey: 'fx' },
+      { id: 'fixed-assets', labelKey: 'items.fixed-assets', moduleKey: 'fixedAssets' },
       { id: 'projects-budgets', labelKey: 'items.projects-budgets', moduleKey: 'projects' },
+      { id: 'workforce-employees', labelKey: 'items.workforce-employees', moduleKey: 'workforce' },
     ],
   },
-  {
-    key: 'workforce',
-    labelKey: 'menus.workforce',
-    icon: Briefcase,
-    moduleKey: 'workforce',
-    children: [
-      { id: 'workforce-employees', labelKey: 'items.workforce-employees' },
-      { id: 'workforce-targets', labelKey: 'items.workforce-targets' },
-      { id: 'workforce-recurring', labelKey: 'items.workforce-recurring' },
-    ],
-  },
-  { key: 'tasks', labelKey: 'menus.tasks', icon: CheckSquare, directSection: 'governance' },
   { key: 'reports', labelKey: 'menus.reports', icon: FileBarChart2, directSection: 'reports' },
 ];
 
@@ -166,9 +153,16 @@ const SUBSECTION_HIGHLIGHT_MAP: Partial<Record<AppSection, AppSection>> = {
   'sales-quotation-workbench': 'sales-quotations',
   'new-invoice': 'sales-invoices',
   'record-receipt': 'sales-receipts',
-  'sales-pipeline': 'sales-orders',
   'new-supplier-bill': 'purchases',
-  'accounting-coa': 'accounting',
+  'sales-customers': 'khata',
+  'inventory-barcodes': 'inventory-products',
+  'banking-payments': 'banking',
+  'banking-receipts': 'banking',
+  'banking-transfers': 'banking',
+  'banking-contra': 'banking',
+  'banking-reconcile': 'banking',
+  'workforce-targets': 'workforce-employees',
+  'workforce-recurring': 'workforce-employees',
 };
 
 export function resolveNavHighlightSection(section: AppSection): AppSection {

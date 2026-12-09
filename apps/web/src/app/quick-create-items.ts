@@ -48,7 +48,7 @@ const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
     items: [
       { labelKey: 'quickCreate.items.manualJournal', section: 'accounting', params: { action: 'new' } },
       { labelKey: 'quickCreate.items.newBankAccount', section: 'banking', params: { action: 'new' } },
-      { labelKey: 'quickCreate.items.importCsv', section: 'platform' },
+      { labelKey: 'quickCreate.items.importCsv', section: 'settings', params: { settingsTab: 'import-plan' } },
     ],
   },
 ];

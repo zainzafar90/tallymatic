@@ -176,5 +176,14 @@
     "CN": "Party Offset",
     "JN": "Journal Entry",
     "CLM": "Warranty Refund"
+  },
+  "tabs": {
+    "accounts": "Cash & Bank",
+    "payments": "Payments",
+    "receipts": "Receipts",
+    "transfers": "Transfers",
+    "contra": "Contra",
+    "reconcile": "Reconcile",
+    "cheques": "PDC"
   }
 }

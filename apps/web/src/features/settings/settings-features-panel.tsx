@@ -16,6 +16,10 @@ const MODULE_KEYS: Array<keyof SmartModulesDto> = [
   'manufacturing',
   'fixedAssets',
   'fx',
+  'quotations',
+  'orders',
+  'purchaseOrders',
+  'pdc',
   'divisions',
   'warranty',
 ];

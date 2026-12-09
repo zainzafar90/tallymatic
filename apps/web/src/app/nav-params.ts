@@ -45,6 +45,12 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
 const VALID_STOCK_FILTERS = new Set<string>(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']);
 const VALID_ACTIONS = new Set<string>(['new', 'pay', 'credit']);
 
+const LEGACY_REDIRECTS: Record<string, { section: AppSection; params?: NavParams }> = {
+  masters: { section: 'inventory-products' },
+  'sales-pipeline': { section: 'sales-orders' },
+  platform: { section: 'settings', params: { settingsTab: 'import-plan' } },
+};
+
 export function buildNavSearch(section: AppSection, params?: NavParams): string {
   const qs = new URLSearchParams();
 
@@ -69,8 +75,10 @@ export function buildNavSearch(section: AppSection, params?: NavParams): string 
 
 export function parseNavSearch(search: string): { section: AppSection; params: NavParams } {
   const qs = new URLSearchParams(search);
-  const section = normalizeAppSection(qs.get('tab') ?? 'dashboard');
-  const params: NavParams = {};
+  const rawTab = qs.get('tab') ?? 'dashboard';
+  const legacy = LEGACY_REDIRECTS[rawTab];
+  const section = legacy ? legacy.section : normalizeAppSection(rawTab);
+  const params: NavParams = { ...legacy?.params };
 
   for (const key of NAV_PARAM_KEYS) {
     const raw = qs.get(key)?.trim();
