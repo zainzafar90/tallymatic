@@ -78,7 +78,10 @@ export async function createBranch(db: TallymaticDb, orgId: string, input: Creat
     }
 
     const [created] = await tx.insert(branches)
-      .values({ organizationId: orgId, code: input.code, name: input.name, isDefault: input.isDefault }).returning();
+      .values({
+        organizationId: orgId, code: input.code, name: input.name, isDefault: input.isDefault,
+        phone: input.phone || null, address: input.address || null,
+      }).returning();
 
     if (!created) {
       throw new DomainError('Branch insert returned no rows', 500, 'BRANCH_CREATE_FAILED');
@@ -117,6 +120,8 @@ export async function updateBranch(db: TallymaticDb, orgId: string, id: string, 
     const [updated] = await tx.update(branches)
       .set({
         name: input.name ?? existing.name,
+        phone: input.phone === undefined ? existing.phone : input.phone || null,
+        address: input.address === undefined ? existing.address : input.address || null,
         isDefault: nextDefault,
         status: nextStatus,
       })

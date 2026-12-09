@@ -26,7 +26,8 @@
       "settled": "Counter Sale {{invoiceNumber}} mukammal ({{receiptNo}})",
       "synced_one": "{{count}} offline sale sync ho gayi",
       "synced_other": "{{count}} offline sales sync ho gayin"
-    }
+    },
+    "branchBadge": "Branch: {{name}}"
   },
   "attention": {
     "heading_one": "{{count}} offline sale par tawajjuh darkar hai",

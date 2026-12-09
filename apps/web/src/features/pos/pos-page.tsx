@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { CloudOff, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
+import { useActiveBranch } from '../../app/use-active-branch';
 import { invalidateLedgerQueries } from '../../app/query-keys';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
-import { Select } from '../../components/ui/select';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
@@ -19,6 +18,7 @@ import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { PosCatalogPanel } from './pos-catalog-panel';
 import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart, type SubmittedPosSale } from './pos-cart-storage';
 import { buildPosCheckoutPayload } from './pos-checkout-payload';
+import { PosHeaderBadges } from './pos-header-badges';
 import { PosQueueAttention } from './pos-queue-attention';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { PosReceiptPreview } from './pos-receipt-preview';
@@ -33,6 +33,7 @@ export function PosPage({ data }: PosPageProps) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const banksQuery = useActiveBankAccounts();
+  const { activeBranch } = useActiveBranch();
   const orgId = data.org.id;
   const userId = useSessionQuery().data?.user.id ?? '';
   const [restored] = useState(() => loadPosCart(orgId));
@@ -118,7 +119,13 @@ export function PosPage({ data }: PosPageProps) {
         return;
       }
 
-      offline.enqueue({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal });
+      offline.enqueue({
+        clientOfflineId,
+        queuedAt: new Date().toISOString(),
+        payload: sale.payload,
+        summaryTotal: sale.summaryTotal,
+        branchId: activeBranch?.id ?? null,
+      });
       resetCart();
       toast.success(t('page.toast.queued'));
 
@@ -147,24 +154,12 @@ export function PosPage({ data }: PosPageProps) {
         title={t('page.title')}
         subtitle={t('page.subtitle')}
         badge={
-          <div className="flex items-center gap-2">
-            <Select
-              compact
-              ariaLabel={t('page.taxRateLabel')}
-              value={String(taxRatePct)}
-              options={[
-                { value: '0', label: t('page.tax.none') },
-                { value: '18', label: t('page.tax.sales') },
-                { value: '5', label: t('page.tax.reduced') },
-              ]}
-              className="w-[138px]"
-              onChange={(next) => setTaxRatePct(Number(next) || 0)}
-            />
-            <Badge color={simulateOffline ? 'amber' : 'emerald'}>
-              {simulateOffline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-              {simulateOffline ? t('page.offlineMode') : t('page.online')}
-            </Badge>
-          </div>
+          <PosHeaderBadges
+            taxRatePct={taxRatePct}
+            simulateOffline={simulateOffline}
+            branch={activeBranch}
+            onTaxRateChange={setTaxRatePct}
+          />
         }
         actions={
           <div className="flex flex-wrap gap-2">
@@ -212,7 +207,7 @@ export function PosPage({ data }: PosPageProps) {
             onCheckout={() => void handleCheckout()}
           />
 
-          {lastReceipt && <PosReceiptPreview orgName={data.org.name} receipt={lastReceipt} />}
+          {lastReceipt && <PosReceiptPreview orgName={data.org.name} branch={activeBranch} receipt={lastReceipt} />}
         </div>
       </div>
     </div>

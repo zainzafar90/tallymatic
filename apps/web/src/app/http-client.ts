@@ -1,3 +1,5 @@
+import { getActiveBranchId } from './active-branch';
+
 export type ApiClientErrorCode = 'emptyResponse' | 'invalidJson' | 'httpStatus' | 'networkError';
 
 export interface ApiClientErrorInfo {
@@ -25,9 +27,28 @@ function clientError(code: ApiClientErrorCode, status: number): ApiClientErrorIn
   return { code, params: { status } };
 }
 
-export async function fetchWithNetworkError(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export interface BranchRequestInit extends RequestInit {
+  branchId?: string | null;
+}
+
+function withBranchHeader(init?: BranchRequestInit): RequestInit | undefined {
+  const { branchId, ...rest } = init ?? {};
+  const resolved = branchId === undefined ? getActiveBranchId() : branchId;
+
+  if (!resolved) {
+    return init ? rest : undefined;
+  }
+
+  const headers = new Headers(rest.headers);
+
+  headers.set('X-Branch-Id', resolved);
+
+  return { ...rest, headers };
+}
+
+export async function fetchWithNetworkError(input: RequestInfo | URL, init?: BranchRequestInit): Promise<Response> {
   try {
-    return await fetch(input, init);
+    return await fetch(input, withBranchHeader(init));
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw err;
@@ -76,7 +97,7 @@ export function serverErrorMessage(text: string): string | null {
   }
 }
 
-export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+export async function requestJson<T>(path: string, init?: BranchRequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
 
   if (!headers.has('Content-Type')) {

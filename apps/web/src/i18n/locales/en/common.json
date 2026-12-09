@@ -98,5 +98,9 @@
     "invalidJson": "Server sent an unreadable response ({{status}})",
     "httpStatus": "Request failed ({{status}})",
     "networkError": "Network error. Check your connection and try again."
+  },
+  "branchFilter": {
+    "label": "Branch",
+    "all": "All branches"
   }
 }

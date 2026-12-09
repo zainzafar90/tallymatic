@@ -64,7 +64,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
 
     for (const item of queue.list()) {
       try {
-        const res = await postPosCheckout(item.payload);
+        const res = await postPosCheckout(item.payload, item.branchId ?? null);
 
         queue.remove(item.clientOfflineId);
         result.synced += 1;

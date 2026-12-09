@@ -26,7 +26,8 @@
       "settled": "Counter Sale {{invoiceNumber}} settled ({{receiptNo}})",
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales"
-    }
+    },
+    "branchBadge": "Branch: {{name}}"
   },
   "attention": {
     "heading_one": "{{count}} offline sale needs attention",

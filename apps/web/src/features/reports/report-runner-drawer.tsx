@@ -5,9 +5,12 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { BranchFilterSelect } from '../../app/branch-filter-select';
 import { useLocale } from '../../app/locale-context';
+import { useUrlParam } from '../../app/url-state';
 import { useMastersOverview } from '../masters/masters.queries';
 import { downloadReportExport, runReportEngineApi } from './reports.api';
+import { reportSupportsBranch } from './report-branch-support';
 import { useReportLabels } from './report-labels';
 import { ReportResultView } from './report-result-view';
 import type { ReportEngineItem, ReportRunResult } from './reports.types';
@@ -29,6 +32,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const [basis, setBasis] = useState<'accrual' | 'cash'>('accrual');
   const [dataset, setDataset] = useState<'sales' | 'purchases' | 'bank' | 'nominal'>('sales');
   const [businessUnitId, setBusinessUnitId] = useState('');
+  const [branchId, setBranchId] = useUrlParam('branch', '');
   const [partyId, setPartyId] = useState('');
   const [year, setYear] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -38,6 +42,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
 
   const units = mastersQuery.data?.businessUnits ?? [];
   const scope = engine.partyScope;
+  const supportsBranch = reportSupportsBranch(engine.id, presetName);
   const showCustomers = scope === 'customer' || scope === 'both';
   const showSuppliers = scope === 'supplier' || scope === 'both';
   const parties = [
@@ -52,6 +57,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       basis,
       dataset,
       businessUnitId: businessUnitId || undefined,
+      branchId: supportsBranch && branchId ? branchId : undefined,
       partyId: scope && partyId ? partyId : undefined,
       year: year ? Number(year) : undefined,
       fromDate: fromDate || undefined,
@@ -101,6 +107,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           onChange={setBusinessUnitId}
           options={[{ value: '', label: t('runner.allDivisions') }, ...units.map((u) => ({ value: u.id, label: u.name }))]}
         />
+        {supportsBranch && <BranchFilterSelect labeled value={branchId} onChange={setBranchId} />}
         {engine.id === 'analytical_crosstab' && (
           <Input type="number" label={t('runner.yearOptional')} value={year} onChange={(e) => setYear(e.target.value)} placeholder={t('runner.yearPlaceholder')} isMono />
         )}

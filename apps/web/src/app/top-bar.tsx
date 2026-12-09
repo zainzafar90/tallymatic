@@ -3,6 +3,7 @@ import { Command } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { SECTION_LABELS, type AppSection, type NavigateFn } from './nav-items';
+import { BranchPicker } from './branch-picker';
 import { QuickCreateMenu } from './quick-create-menu';
 import { SettingsMenu } from './settings-menu';
 
@@ -33,6 +34,8 @@ export function TopBar({ activeSection, modules, onNavigate, onOpenCommandPalett
       </nav>
 
       <div className="flex flex-wrap items-center gap-2">
+        <BranchPicker />
+
         <button
           type="button"
           onClick={onOpenCommandPalette}

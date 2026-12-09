@@ -9,6 +9,7 @@ export interface RunReportPayload {
   toDate?: string;
   basis: 'accrual' | 'cash';
   businessUnitId?: string;
+  branchId?: string;
   partyId?: string;
   year?: number;
   dataset?: 'sales' | 'purchases' | 'bank' | 'nominal';

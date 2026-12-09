@@ -179,8 +179,12 @@
     "setDefault": "Default banayein",
     "archive": "Archive karein",
     "activate": "Active karein",
-    "added": "Branch shamil ho gayi",
-    "updated": "Branch update ho gayi"
+    "updated": "Branch update ho gayi",
+    "phone": "Phone",
+    "address": "Pata",
+    "save": "Save karein",
+    "stockNote": "Naye branch ka apna stock aur claim stock banta hai.",
+    "addedWithStock": "{{name}} shamil ho gaya. Ab iska apna stock aur claim stock hai."
   },
   "bank": {
     "loading": "Bank aur cash accounts load ho rahe hain...",

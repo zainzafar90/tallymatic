@@ -38,9 +38,13 @@ export interface PosReceiptDto {
   }>;
 }
 
-export function postPosCheckout(payload: PosCheckoutPayload): Promise<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }> {
+export function postPosCheckout(
+  payload: PosCheckoutPayload,
+  branchId?: string | null
+): Promise<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }> {
   return requestJson<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }>('/api/pos/checkout', {
     method: 'POST',
+    branchId,
     headers: { 'Idempotency-Key': payload.clientOfflineId },
     body: JSON.stringify(payload),
   });

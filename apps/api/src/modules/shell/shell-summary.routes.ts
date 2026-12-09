@@ -31,14 +31,14 @@ export function createShellSummaryRoutes(db: TallymaticDb) {
 
           const atRisk = (res.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0;
           const branchRows = await tx
-            .select({ id: branches.id, code: branches.code, name: branches.name, isDefault: branches.isDefault })
+            .select({ id: branches.id, code: branches.code, name: branches.name, address: branches.address, phone: branches.phone, isDefault: branches.isDefault })
             .from(branches)
             .where(and(eq(branches.organizationId, organizationId), eq(branches.status, 'active')))
             .orderBy(desc(branches.isDefault), asc(branches.name));
 
           return {
             atRisk,
-            branchList: branchRows.map((b) => ({ id: b.id, code: b.code, name: b.name, isDefault: b.isDefault })),
+            branchList: branchRows.map((b) => ({ id: b.id, code: b.code, name: b.name, address: b.address, phone: b.phone, isDefault: b.isDefault })),
           };
         },
         { accessMode: 'read only' }

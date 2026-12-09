@@ -161,7 +161,8 @@
   },
   "topBar": {
     "jump": "Jaayein...",
-    "breadcrumb": "Breadcrumb"
+    "breadcrumb": "Breadcrumb",
+    "workingAt": "Is waqt kahan hain"
   },
   "palette": {
     "ariaLabel": "Fori jump command palette",

@@ -120,9 +120,16 @@ export interface DashboardOverviewResponse {
 export function fetchDashboardOverview(
   role: string,
   period: DashboardPeriod = 'month',
-  months = 6
+  months = 6,
+  branchId = ''
 ): Promise<DashboardOverviewResponse> {
-  const qs = new URLSearchParams({ role, period, months: String(months) }).toString();
+  const params = new URLSearchParams({ role, period, months: String(months) });
+
+  if (branchId) {
+    params.set('branchId', branchId);
+  }
+
+  const qs = params.toString();
 
   return requestJson<DashboardOverviewResponse>(`/api/dashboard/overview?${qs}`);
 }

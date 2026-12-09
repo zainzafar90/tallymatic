@@ -98,5 +98,9 @@
     "invalidJson": "Server ka jawab parha nahi ja saka ({{status}})",
     "httpStatus": "Request nakaam ({{status}})",
     "networkError": "Network ka masla. Connection check kar ke dobara koshish karein."
+  },
+  "branchFilter": {
+    "label": "Branch",
+    "all": "Tamam branches"
   }
 }

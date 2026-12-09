@@ -37,11 +37,15 @@ export const createBranchSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9]{2,8}$/, 'Branch code must be 2-8 uppercase letters or digits'),
   name: z.string().trim().min(2).max(160),
+  phone: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(500).optional(),
   isDefault: z.boolean().default(false),
 });
 
 export const updateBranchSchema = z.object({
   name: z.string().trim().min(2).max(160).optional(),
+  phone: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(500).optional(),
   isDefault: z.boolean().optional(),
   status: z.enum(['active', 'inactive']).optional(),
 });

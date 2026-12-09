@@ -55,6 +55,20 @@ describe('pos offline queue', () => {
   });
 });
 
+describe('pos offline queue branch', () => {
+  it('keeps the branch a sale was rung up at and leaves legacy sales without one', () => {
+    const queue = createPosOfflineQueue('o1', 'u1');
+
+    queue.enqueue({ ...order('a'), branchId: 'branch-2' });
+    queue.enqueue(order('b'));
+
+    const byId = new Map(queue.list().map((i) => [i.clientOfflineId, i.branchId]));
+
+    expect(byId.get('a')).toBe('branch-2');
+    expect(byId.get('b')).toBeUndefined();
+  });
+});
+
 describe('intermediate v3 array queue', () => {
   it('moves array entries for this org and user into per-sale keys and deletes the array', () => {
     const arrayKey = 'tallymatic_pos_offline_queue_v3:o1:u1';

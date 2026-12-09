@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import type { BranchOption } from '../../app/active-branch';
 import { fetchWithNetworkError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { triggerBlobDownload } from '../../app/whatsapp-share';
@@ -13,10 +14,11 @@ import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface PosReceiptPreviewProps {
   orgName: string;
+  branch?: BranchOption | null;
   receipt: PosReceiptDto;
 }
 
-export function PosReceiptPreview({ orgName, receipt }: PosReceiptPreviewProps) {
+export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPreviewProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('pos');
   const [downloading, setDownloading] = useState(false);
@@ -59,6 +61,11 @@ export function PosReceiptPreview({ orgName, receipt }: PosReceiptPreviewProps) 
       <div className="flex items-center justify-between border-b border-dashed border-zinc-950/15 pb-2 dark:border-white/15">
         <div>
           <p className="font-sans text-sm font-bold">{orgName}</p>
+          {branch && (
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              {[branch.name, branch.phone, branch.address].filter(Boolean).join(' · ')}
+            </p>
+          )}
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('receipt.thermalTitle')}</p>
         </div>
         <Button size="xs" variant="primary" disabled={downloading} onClick={() => void handleDownloadThermalPdf()}>

@@ -176,5 +176,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Branch request context', () => {
     expect(lots).toHaveLength(1);
     expect(allB2).toContain(lots[0]?.warehouseId);
     expect(Number(lots[0]?.qtyRemainingBase)).toBe(7);
+
+    const [mainBranch] = await adminDb.select().from(branches).where(eq(branches.organizationId, org.id)).then((rows) => rows.filter((b) => b.isDefault));
+    const lookup = async (headers: Record<string, string>) => {
+      const res = await send(app, 'GET', '/api/masters/search?type=products&inStock=1', undefined, headers);
+
+      return ((await res.json()) as { items: Array<{ stockOnHand: number }> }).items;
+    };
+
+    expect((await lookup(h)).map((p) => p.stockOnHand)).toEqual([7]);
+    expect(await lookup({ 'x-branch-id': mainBranch?.id ?? '' })).toEqual([]);
   });
 });

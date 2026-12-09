@@ -5,6 +5,7 @@ import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
+import { BranchFilterSelect } from '../../app/branch-filter-select';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
@@ -47,7 +48,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const [periodParam, setPeriodParam] = useUrlParam('period', 'fy');
   const period = (PERIOD_OPTIONS.some((p) => p.id === periodParam) ? periodParam : 'fy') as DashboardPeriod;
   const [months, setMonths] = useState(6);
-  const dashQuery = useDashboardOverview('executive', period, months);
+  const [branchId, setBranchId] = useUrlParam('branch', '');
+  const dashQuery = useDashboardOverview('executive', period, months, branchId);
   const smartQuery = useSmartSettings();
   const showDivisions = smartQuery.data?.modules.divisions ?? true;
 
@@ -105,6 +107,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'} className="h-8 rounded-lg px-2.5">
             <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? t('booksBalanced') : t('checkTrialBalance')}
           </Badge>
+          <BranchFilterSelect value={branchId} onChange={setBranchId} className="w-[160px]" />
           <Select
             compact
             ariaLabel={t('periodAria')}

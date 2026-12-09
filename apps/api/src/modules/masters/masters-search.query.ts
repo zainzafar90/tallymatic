@@ -5,6 +5,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
+import { currentRequestBranchId } from '../../infra/request-branch.js';
 import { resolveTenantDefaultsTx, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
@@ -98,6 +99,7 @@ export async function searchMastersEntity(
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : true;
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+      const branchWarehouseId = currentRequestBranchId() ? defaults.mainWarehouseId : undefined;
       const clauses = [eq(products.organizationId, organizationId)];
 
       if (ids) {
@@ -118,6 +120,7 @@ export async function searchMastersEntity(
             AND icl.product_id = ${products.id}
             AND icl.qty_remaining_base > 0
             AND w.warehouse_type <> 'quarantine_claim'
+            ${branchWarehouseId ? sql`AND icl.warehouse_id = ${branchWarehouseId}` : sql``}
         )`);
       }
 
@@ -136,7 +139,7 @@ export async function searchMastersEntity(
               .select({ productId: inventoryCostLayers.productId, qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)` })
               .from(inventoryCostLayers)
               .innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
-              .where(and(eq(inventoryCostLayers.organizationId, organizationId), inArray(inventoryCostLayers.productId, prodIds), sql`${inventoryCostLayers.qtyRemainingBase} > 0`, ne(warehouses.warehouseType, 'quarantine_claim')))
+              .where(and(eq(inventoryCostLayers.organizationId, organizationId), inArray(inventoryCostLayers.productId, prodIds), sql`${inventoryCostLayers.qtyRemainingBase} > 0`, ne(warehouses.warehouseType, 'quarantine_claim'), branchWarehouseId ? eq(inventoryCostLayers.warehouseId, branchWarehouseId) : undefined))
               .groupBy(inventoryCostLayers.productId),
             tx
               .select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil })

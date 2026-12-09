@@ -179,8 +179,12 @@
     "setDefault": "Set Default",
     "archive": "Archive",
     "activate": "Activate",
-    "added": "Branch added",
-    "updated": "Branch updated"
+    "updated": "Branch updated",
+    "phone": "Phone",
+    "address": "Address",
+    "save": "Save",
+    "stockNote": "A new branch gets its own stock and claim stock.",
+    "addedWithStock": "{{name}} added. It now has its own stock and claim stock."
   },
   "bank": {
     "loading": "Loading bank and cash accounts...",
