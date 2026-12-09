@@ -147,7 +147,6 @@
     "columns": {
       "dateNumber": "Date / Number",
       "docNo": "Doc No.",
-      "divisions": "Divisions",
       "balanceDue": "Balance Due"
     },
     "due": "due",

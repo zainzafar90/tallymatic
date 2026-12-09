@@ -41,9 +41,7 @@ export function SalesInvoicesTable({
         <thead>
           <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
             <th className="px-4 py-3 text-start">{t('invoices.columns.dateNumber')}</th>
-            <th className="px-3 py-3 text-start">{t('invoices.columns.docNo')}</th>
             <th className="px-4 py-3 text-start">{t('common:fields.customer')}</th>
-            <th className="px-4 py-3 text-start">{t('invoices.columns.divisions')}</th>
             <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
             <th className="px-4 py-3 text-end">{t('invoices.columns.balanceDue')}</th>
             <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
@@ -53,7 +51,7 @@ export function SalesInvoicesTable({
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={8} className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              <td colSpan={6} className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
                 {t('invoices.empty')}
               </td>
             </tr>
@@ -73,12 +71,16 @@ export function SalesInvoicesTable({
                     <p className="mt-0.5 whitespace-nowrap text-[11px] text-zinc-500">
                       <DateText value={inv.invoiceDate} /> · {t('invoices.due')} <DateText value={inv.dueDate} />
                     </p>
+                    {inv.reference && (
+                      <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-400" title={inv.reference}>
+                        {t('invoices.columns.docNo')}: {inv.reference}
+                      </p>
+                    )}
                   </td>
-                  <td className="max-w-[140px] truncate px-3 py-3 text-zinc-600 dark:text-zinc-300" title={inv.reference}>
-                    {inv.reference || '—'}
+                  <td className="px-4 py-3">
+                    <p className="font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{inv.divisions.join(', ') || t('common:status.general')}</p>
                   </td>
-                  <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</td>
-                  <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.divisions.join(', ') || t('common:status.general')}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.total} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
                   <td className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" /></td>
                   <td className="px-4 py-3">

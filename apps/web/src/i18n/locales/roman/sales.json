@@ -147,7 +147,6 @@
     "columns": {
       "dateNumber": "Tareekh / Number",
       "docNo": "Doc No.",
-      "divisions": "Divisions",
       "balanceDue": "Baqaya Rakam"
     },
     "due": "wasooli",
