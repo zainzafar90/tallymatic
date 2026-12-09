@@ -10,6 +10,26 @@ const values: ReceiveFormValues = {
 const covered: ReceivePlan = { appliedMinor: 50000n, surplusMinor: 0n, allocations: [], divisions: [], picksExceedAmount: false };
 const surplus: ReceivePlan = { ...covered, surplusMinor: 10000n };
 
+describe('isReceiveReady post-dated cheques', () => {
+  const cheque = { ...values, method: 'cheque' as const, bankCode: '120101', chequeNo: 'CH-1', chequeBank: 'HBL' };
+  const base = { plan: covered, route: 'pdc' as const, keepAdvance: false };
+
+  it('refuses withholding tax or picked bills', () => {
+    expect(isReceiveReady({ ...base, values: cheque })).toBe(true);
+    expect(isReceiveReady({ ...base, values: { ...cheque, wht: '50' } })).toBe(false);
+    expect(isReceiveReady({ ...base, values: cheque, hasPicks: true })).toBe(false);
+  });
+});
+
+describe('isReceiveReady split mode', () => {
+  it('waits for the organization split mode', () => {
+    const plain = { plan: covered, route: 'tranche' as const, keepAdvance: false };
+
+    expect(isReceiveReady({ ...plain, values, splitKnown: false })).toBe(false);
+    expect(isReceiveReady({ ...plain, values })).toBe(true);
+  });
+});
+
 describe('isReceiveReady', () => {
   it('needs a customer and a positive amount', () => {
     expect(isReceiveReady({ values, plan: covered, route: 'tranche', keepAdvance: false })).toBe(true);

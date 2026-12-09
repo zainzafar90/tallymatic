@@ -1,7 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { toMinor } from '@tallymatic/shared';
 import type { InvoiceView } from './khata.types';
-import { buildReceivePlan, resolveReceiptRoute, sumOpenMinor } from './receive-payment-plan';
+import {
+  buildReceivePlan, describeFullBalance, resolveReceiptRoute, resolveSplitMode, selectableBankAccounts, sumOpenMinor,
+} from './receive-payment-plan';
+
+describe('selectableBankAccounts', () => {
+  it('drops cash nominals', () => {
+    const accounts = [{ code: '230901', name: 'Cash on hand' }, { code: '230101', name: 'HBL' }];
+
+    expect(selectableBankAccounts(accounts)).toEqual([{ code: '230101', name: 'HBL' }]);
+  });
+});
+
+describe('resolveSplitMode', () => {
+  it('uses the organization mode until the user picks one', () => {
+    expect(resolveSplitMode('priority_waterfall', undefined)).toBe('priority_waterfall');
+    expect(resolveSplitMode('pro_rata', 'priority_waterfall')).toBe('priority_waterfall');
+    expect(resolveSplitMode(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe('describeFullBalance', () => {
+  it('uses the net ledger balance and reports unapplied credit', () => {
+    expect(describeFullBalance(10000n, 8000n)).toEqual({ amountMinor: 8000n, creditMinor: 2000n });
+    expect(describeFullBalance(10000n, 10000n)).toEqual({ amountMinor: 10000n, creditMinor: 0n });
+    expect(describeFullBalance(5000n, -300n)).toEqual({ amountMinor: 0n, creditMinor: 0n });
+  });
+});
 
 function bill(id: string, date: string, panels: number, batteries: number): InvoiceView {
   return {

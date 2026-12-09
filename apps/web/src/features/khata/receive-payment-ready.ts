@@ -6,6 +6,8 @@ export interface ReceiveReadiness {
   plan: ReceivePlan;
   route: ReceiptRoute;
   keepAdvance: boolean;
+  hasPicks?: boolean;
+  splitKnown?: boolean;
 }
 
 function isChequeComplete(values: ReceiveFormValues): boolean {
@@ -16,10 +18,14 @@ function isWhtValid(wht: string): boolean {
   return wht.trim() === '' || isMoneyInput(wht);
 }
 
-export function isReceiveReady({ values, plan, route, keepAdvance }: ReceiveReadiness): boolean {
+function hasWht(wht: string): boolean {
+  return wht.trim() !== '' && Number(wht) > 0;
+}
+
+export function isReceiveReady({ values, plan, route, keepAdvance, hasPicks = false, splitKnown = true }: ReceiveReadiness): boolean {
   const base = values.customerId !== '' && isMoneyInput(values.amount) && Number(values.amount) > 0;
 
-  if (!base || !isWhtValid(values.wht)) {
+  if (!base || !splitKnown || !isWhtValid(values.wht)) {
     return false;
   }
 
@@ -32,7 +38,7 @@ export function isReceiveReady({ values, plan, route, keepAdvance }: ReceiveRead
   }
 
   if (route === 'pdc') {
-    return true;
+    return !hasPicks && !hasWht(values.wht);
   }
 
   return !plan.picksExceedAmount && (plan.surplusMinor === 0n || keepAdvance);

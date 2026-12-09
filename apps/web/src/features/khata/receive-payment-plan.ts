@@ -1,6 +1,7 @@
 import { allocateLumpSumAcrossInvoices, allocateTranche, type TrancheAllocationResult } from '@tallymatic/accounting-core';
 import { minorToDecimalString, toMinor, type MinorUnits } from '@tallymatic/shared';
 import type { InvoiceView, TrancheMode } from './khata.types';
+import { CASH_ACCOUNT_CODE } from '../sales/payment-method-account';
 import { toCoreSlices } from './tranche-preview';
 
 export type SplitMode = Exclude<TrancheMode, 'manual'>;
@@ -114,4 +115,28 @@ export function buildReceivePlan(
 
 export function resolveReceiptRoute(method: ReceiptMethod, chequeDate: string, today: string): ReceiptRoute {
   return method === 'cheque' && chequeDate > today ? 'pdc' : 'tranche';
+}
+
+export function selectableBankAccounts<T extends { code: string }>(accounts: T[]): T[] {
+  return accounts.filter((account) => account.code !== CASH_ACCOUNT_CODE);
+}
+
+export function resolveSplitMode(orgMode: string | undefined, choice: SplitMode | undefined): SplitMode | undefined {
+  if (choice) {
+    return choice;
+  }
+
+  if (orgMode === undefined) {
+    return undefined;
+  }
+
+  return orgMode === 'priority_waterfall' ? 'priority_waterfall' : 'pro_rata';
+}
+
+export function describeFullBalance(openBillsMinor: MinorUnits, ledgerMinor: MinorUnits) {
+  if (ledgerMinor <= 0n) {
+    return { amountMinor: 0n, creditMinor: 0n };
+  }
+
+  return { amountMinor: ledgerMinor, creditMinor: openBillsMinor > ledgerMinor ? openBillsMinor - ledgerMinor : 0n };
 }
