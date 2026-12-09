@@ -1,5 +1,6 @@
 import type { AppSection } from './nav-items';
 import { normalizeAppSection } from './nav-items';
+import { sectionFromPath, SECTION_PATHS } from './section-paths';
 
 export type StockFilterValue = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
 export type NavActionValue = 'new' | 'pay' | 'credit';
@@ -51,12 +52,8 @@ const LEGACY_REDIRECTS: Record<string, { section: AppSection; params?: NavParams
   platform: { section: 'settings', params: { settingsTab: 'import-plan' } },
 };
 
-export function buildNavSearch(section: AppSection, params?: NavParams): string {
+export function buildNavUrl(section: AppSection, params?: NavParams): string {
   const qs = new URLSearchParams();
-
-  if (section !== 'dashboard') {
-    qs.set('tab', section);
-  }
 
   if (params) {
     for (const key of NAV_PARAM_KEYS) {
@@ -70,16 +67,31 @@ export function buildNavSearch(section: AppSection, params?: NavParams): string 
 
   const serialized = qs.toString();
 
-  return serialized ? `?${serialized}` : '';
+  return serialized ? `${SECTION_PATHS[section]}?${serialized}` : SECTION_PATHS[section];
 }
 
-export function parseNavSearch(search: string): { section: AppSection; params: NavParams } {
-  const qs = new URLSearchParams(search);
-  const rawTab = qs.get('tab') ?? 'dashboard';
-  const legacy = LEGACY_REDIRECTS[rawTab];
-  const section = legacy ? legacy.section : normalizeAppSection(rawTab);
-  const params: NavParams = { ...legacy?.params };
+export interface ParsedNav {
+  section: AppSection;
+  params: NavParams;
+  isLegacy: boolean;
+}
 
+export function parseNavUrl(pathname: string, search: string): ParsedNav {
+  const qs = new URLSearchParams(search);
+  const rawTab = qs.get('tab');
+  const pathSection = sectionFromPath(pathname);
+
+  if (pathSection && !(pathSection === 'dashboard' && rawTab)) {
+    return { section: pathSection, params: readNavParams(qs, {}), isLegacy: false };
+  }
+
+  const legacy = rawTab ? LEGACY_REDIRECTS[rawTab] : undefined;
+  const section = legacy ? legacy.section : normalizeAppSection(rawTab ?? 'dashboard');
+
+  return { section, params: readNavParams(qs, { ...legacy?.params }), isLegacy: true };
+}
+
+function readNavParams(qs: URLSearchParams, params: NavParams): NavParams {
   for (const key of NAV_PARAM_KEYS) {
     const raw = qs.get(key)?.trim();
 
@@ -104,5 +116,5 @@ export function parseNavSearch(search: string): { section: AppSection; params: N
     }
   }
 
-  return { section, params };
+  return params;
 }

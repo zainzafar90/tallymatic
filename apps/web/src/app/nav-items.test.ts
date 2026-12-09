@@ -1,28 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { i18n } from '../i18n';
 import { FALLBACK_SMART_SETTINGS, type SmartModulesDto } from '../features/settings/smart-settings.api';
-import { buildNavSearch, parseNavSearch } from './nav-params';
+import { buildNavUrl, parseNavUrl } from './nav-params';
+import { SECTION_PATHS } from './section-paths';
 import { ERP_NAV_MENUS, findMenuKeyForSection, getQuickCreateColumns, resolveNavHighlightSection, SECTION_LABELS } from './nav-items';
 
 describe('Typed navigation params, familiar sidebar order, and Smart Settings wiring', () => {
   it('round-trips section and typed params cleanly while dropping empty values', () => {
-    const qs = buildNavSearch('record-receipt', {
+    const url = buildNavUrl('record-receipt', {
       customerId: 'cust-123',
       invoiceId: 'inv-456',
       action: undefined,
     });
 
-    expect(qs).toBe('?tab=record-receipt&customerId=cust-123&invoiceId=inv-456');
+    expect(url).toBe('/sales/receipts/new?customerId=cust-123&invoiceId=inv-456');
 
-    const parsed = parseNavSearch(qs);
+    const [path, search] = url.split('?');
+    const parsed = parseNavUrl(path ?? '', `?${search ?? ''}`);
 
-    expect(parsed.section).toBe('record-receipt');
-    expect(parsed.params).toEqual({ customerId: 'cust-123', invoiceId: 'inv-456' });
+    expect(parsed).toEqual({ section: 'record-receipt', params: { customerId: 'cust-123', invoiceId: 'inv-456' }, isLegacy: false });
   });
 
-  it('omits tab param when navigating to default dashboard with no params', () => {
-    expect(buildNavSearch('dashboard')).toBe('');
-    expect(parseNavSearch('')).toEqual({ section: 'dashboard', params: {} });
+  it('maps every section to a unique path and back', () => {
+    const paths = Object.values(SECTION_PATHS);
+
+    expect(new Set(paths).size).toBe(paths.length);
+
+    for (const [section, path] of Object.entries(SECTION_PATHS)) {
+      expect(parseNavUrl(path, '').section).toBe(section);
+      expect(parseNavUrl(`${path}/`, '').section).toBe(section);
+    }
+  });
+
+  it('serves the dashboard at root and sends unknown paths there', () => {
+    expect(buildNavUrl('dashboard')).toBe('/');
+    expect(parseNavUrl('/', '')).toEqual({ section: 'dashboard', params: {}, isLegacy: false });
+    expect(parseNavUrl('/nope', '').section).toBe('dashboard');
+  });
+
+  it('still opens old ?tab= links and flags them for rewrite', () => {
+    expect(parseNavUrl('/', '?tab=sales-invoices&customerId=c1')).toEqual({ section: 'sales-invoices', params: { customerId: 'c1' }, isLegacy: true });
   });
 
   it('orders top-level menus and children exactly as the familiar accounting layout', () => {
@@ -81,9 +98,9 @@ describe('Typed navigation params, familiar sidebar order, and Smart Settings wi
   });
 
   it('redirects orphan sections to canonical pages', () => {
-    expect(parseNavSearch('?tab=masters')).toEqual({ section: 'inventory-products', params: {} });
-    expect(parseNavSearch('?tab=sales-pipeline')).toEqual({ section: 'sales-orders', params: {} });
-    expect(parseNavSearch('?tab=platform')).toEqual({ section: 'settings', params: { settingsTab: 'import-plan' } });
+    expect(parseNavUrl('/', '?tab=masters')).toEqual({ section: 'inventory-products', params: {}, isLegacy: true });
+    expect(parseNavUrl('/', '?tab=sales-pipeline')).toEqual({ section: 'sales-orders', params: {}, isLegacy: true });
+    expect(parseNavUrl('/', '?tab=platform')).toEqual({ section: 'settings', params: { settingsTab: 'import-plan' }, isLegacy: true });
   });
 
   it('opens the right menu for moved sub-views and shows one Chart of Accounts breadcrumb', () => {

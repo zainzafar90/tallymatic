@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import type { AppSection } from './nav-items';
-import { buildNavSearch, parseNavSearch, type NavParams } from './nav-params';
+import { buildNavUrl, parseNavUrl, type NavParams } from './nav-params';
 
 function readParam(key: string, fallback: string): string {
   if (typeof window === 'undefined') {
@@ -62,17 +62,25 @@ export function useUrlParam(
 export function useAppNavigation() {
   const [isNavigating, startTransition] = useTransition();
   const [navState, setNavState] = useState<{ section: AppSection; params: NavParams; seq: number }>(() => {
-    const initial = parseNavSearch(typeof window === 'undefined' ? '' : window.location.search);
+    if (typeof window === 'undefined') {
+      return { section: 'dashboard', params: {}, seq: 1 };
+    }
 
-    return { ...initial, seq: 1 };
+    const initial = parseNavUrl(window.location.pathname, window.location.search);
+
+    if (initial.isLegacy) {
+      window.history.replaceState(null, '', buildNavUrl(initial.section, initial.params));
+    }
+
+    return { section: initial.section, params: initial.params, seq: 1 };
   });
 
   useEffect(() => {
     function handlePopState() {
-      const parsed = parseNavSearch(window.location.search);
+      const parsed = parseNavUrl(window.location.pathname, window.location.search);
 
       startTransition(() => {
-        setNavState((prev) => ({ ...parsed, seq: prev.seq + 1 }));
+        setNavState((prev) => ({ section: parsed.section, params: parsed.params, seq: prev.seq + 1 }));
       });
     }
 
@@ -85,9 +93,7 @@ export function useAppNavigation() {
     const cleanParams = params ?? {};
 
     if (typeof window !== 'undefined') {
-      const search = buildNavSearch(section, cleanParams);
-
-      window.history.pushState(null, '', `${window.location.pathname}${search}`);
+      window.history.pushState(null, '', buildNavUrl(section, cleanParams));
     }
 
     startTransition(() => {
