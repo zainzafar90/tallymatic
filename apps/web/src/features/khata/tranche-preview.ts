@@ -15,7 +15,7 @@ export interface TranchePreviewRow {
   remainingAfter: number;
 }
 
-function toCoreSlices(invoice: InvoiceView): DivisionSlice[] {
+export function toCoreSlices(invoice: InvoiceView): DivisionSlice[] {
   return invoice.unitSlices
     .filter((slice) => (slice.remainingMinor ? minorStringToBigInt(slice.remainingMinor) > 0n : slice.remaining > 0))
     .map((slice) => ({

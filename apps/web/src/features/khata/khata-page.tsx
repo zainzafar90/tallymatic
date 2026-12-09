@@ -63,7 +63,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     }
   }, [initialAction, actionSeq, onConsumeAction]);
 
-  const { trancheMutation, saleMutation, claimMutation } = useKhataMutations({
+  const { saleMutation, claimMutation } = useKhataMutations({
     onSuccessMessage: (msg) => {
       toast.success(msg);
       setDrawer('none');
@@ -75,12 +75,8 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     ? deepLinkQuery.data?.customers.find((cust) => cust.id === validSelectedId)
     : undefined;
   const activeCustomer = validSelectedId ? (pageCustomer ?? deepLinkedCustomer) : viewData.customers[0];
-  const openInvoices = useMemo(
-    () => (activeCustomer?.invoices ?? []).filter((inv) => inv.balanceDue > 0),
-    [activeCustomer]
-  );
   const filteredInvoices = useMemo(() => {
-    const all = activeCustomer?.invoices ?? [];
+    const all = [...(activeCustomer?.invoices ?? [])].reverse();
 
     return invMonth ? all.filter((inv) => inv.invoiceDate.startsWith(invMonth)) : all;
   }, [activeCustomer, invMonth]);
@@ -176,8 +172,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
           customer={activeCustomer}
           today={viewData.today}
           businessUnits={viewData.businessUnits}
-          openInvoices={openInvoices}
-          mutations={{ trancheMutation, saleMutation, claimMutation }}
+          mutations={{ saleMutation, claimMutation }}
           onClose={() => setDrawer('none')}
         />
       )}

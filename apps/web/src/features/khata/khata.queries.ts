@@ -5,7 +5,6 @@ import {
   fetchKhataOverview,
   type KhataOverviewParams,
   postCombinedInvoice,
-  postTranchePayment,
   postWarrantyClaim,
 } from './khata.api';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -30,15 +29,6 @@ export function useKhataMutations({ onSuccessMessage, onErrorMessage }: Mutation
   const queryClient = useQueryClient();
   const { t } = useTranslation('ledger');
 
-  const trancheMutation = useMutation({
-    mutationFn: postTranchePayment,
-    onSuccess: (res) => {
-      onSuccessMessage(t('toast.tranchePosted', { voucherNo: res.voucherNo }));
-      invalidateLedgerQueries(queryClient);
-    },
-    onError: (err: Error) => onErrorMessage(apiErrorMessage(err)),
-  });
-
   const saleMutation = useMutation({
     mutationFn: postCombinedInvoice,
     onSuccess: (res) => {
@@ -57,5 +47,5 @@ export function useKhataMutations({ onSuccessMessage, onErrorMessage }: Mutation
     onError: (err: Error) => onErrorMessage(apiErrorMessage(err)),
   });
 
-  return { trancheMutation, saleMutation, claimMutation };
+  return { saleMutation, claimMutation };
 }

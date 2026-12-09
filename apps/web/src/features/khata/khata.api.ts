@@ -1,3 +1,4 @@
+import type { CreatePdcInput } from '@tallymatic/shared';
 import { requestJson } from '../../app/http-client';
 import type {
   ClaimResolutionKind,
@@ -121,6 +122,17 @@ export function postTranchePayment(
     method: 'POST',
     headers: buildIdempotencyHeaders(idempotencyKey),
     body: JSON.stringify(body),
+  });
+}
+
+export function postReceivePdc(
+  payload: CreatePdcInput,
+  idempotencyKey: string
+): Promise<{ ok: boolean; pdc: { chequeNumber: string } }> {
+  return requestJson('/api/banking/pdcs', {
+    method: 'POST',
+    headers: buildIdempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(payload),
   });
 }
 

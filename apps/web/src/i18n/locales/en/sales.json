@@ -160,29 +160,10 @@
     "voidInvoice": "Void Invoice"
   },
   "record": {
-    "loadFailed": "Failed to load customer receipt accounts",
-    "loading": "Loading customer receivables...",
-    "title": "Record Customer Receipt",
-    "subtitle": "Collect cash, bank transfer, or withholding tax and apply across one or multiple open invoices.",
-    "autoAllocate": "Auto Allocate",
-    "postReceipt": "Post Receipt",
-    "toast": {
-      "noOpenInvoices": "No open invoices to allocate",
-      "allocated": "Allocated {{amount}}",
-      "invalidAmount": "Enter a valid positive amount received",
-      "posted": "Posted Customer Receipt {{voucherNo}}"
-    },
     "form": {
-      "receiptDate": "Receipt Date",
-      "depositTo": "Deposit To Account",
-      "amountReceived": "Amount Received (Cash / Bank)",
-      "taxWithheld": "Tax Withheld by Customer",
-      "paymentMethod": "Payment Method",
       "splitMethod": "Division Split Method",
       "proRata": "Split Proportionally (By Balance Owed)",
-      "priorityOrder": "By Division Priority Order",
-      "referenceSlip": "Reference / Slip #",
-      "referencePlaceholder": "Optional cheque or bank deposit slip number..."
+      "priorityOrder": "By Division Priority Order"
     }
   },
   "paymentModes": {
@@ -219,18 +200,6 @@
     "pdfTitle": "Receipt PDF",
     "pdfTitleWithNo": "Receipt PDF — {{voucherNo}}",
     "shareSummary": "Receipt {{voucherNo}} · {{customer}} · Settled: {{settled}}"
-  },
-  "allocations": {
-    "title": "Outstanding Invoices ({{n}})",
-    "empty": "No open invoices — posting this receipt will save the payment as customer advance credit.",
-    "columns": {
-      "invoiceNo": "Invoice #",
-      "applyAmount": "Apply Amount",
-      "quick": "Quick"
-    },
-    "received": "Received",
-    "applied": "Applied:",
-    "advanceCredit": "Advance Credit:"
   },
   "allocate": {
     "title": "Apply Receipt Advance",

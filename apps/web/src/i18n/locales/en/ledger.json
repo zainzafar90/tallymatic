@@ -32,7 +32,6 @@
     "billedPaid": "{{phone}} · Billed {{billed}} · Paid {{paid}}"
   },
   "drawer": {
-    "trancheSubtitle": "{{name}} · Multi-Division Split",
     "saleSubtitle": "{{name}} · Auto FIFO & Dual-Clock Lots",
     "claimSubtitle": "{{name}} · Quarantine Stock & Division Clearing"
   },
@@ -96,11 +95,6 @@
     "priority_waterfall": "Priority Waterfall",
     "manual": "Manual Split"
   },
-  "allocationHint": {
-    "pro_rata": "By balance owed",
-    "priority_waterfall": "1-by-1",
-    "manual": "Custom"
-  },
   "resolution": {
     "direct_swap": "Direct Swap",
     "invoice_credit": "Invoice Credit",
@@ -121,17 +115,38 @@
     "unit_customer_credit": "Keep as Unit Customer Credit",
     "cash_refund": "Refund Cash From Division"
   },
-  "tranche": {
-    "badge": "Exact Paisa Math · Zero Leakage",
-    "targetInvoice": "Target Invoice",
-    "searchInvoice": "Search invoice...",
-    "allOpenBills": "All Open Bills",
-    "fifo": "FIFO",
-    "cashReceived": "Cash Received ({{currency}})",
-    "allocationMode": "Allocation Mode",
-    "preview": "Live Division Split Preview ({{mode}})",
-    "left": "Left: {{amount}}",
-    "confirm": "Confirm & Post Receipt"
+  "receive": {
+    "loadFailed": "Could not load customer details",
+    "customerPlaceholder": "Search customer...",
+    "balance": "Balance {{amount}}",
+    "amount": "Amount",
+    "fullBalance": "Full balance",
+    "into": "Received into",
+    "cash": "Cash drawer",
+    "bank": "Bank",
+    "oldestFirst": "Settles oldest bills first",
+    "pickedBills": "Applied to the bills you picked",
+    "moreOptions": "More options",
+    "fewerOptions": "Fewer options",
+    "bankAccount": "Bank account",
+    "wht": "Tax withheld by customer",
+    "notes": "Notes",
+    "split": "Split between divisions",
+    "splitProportional": "Proportional to what is owed",
+    "splitPriority": "Division priority order",
+    "pickBills": "Pick bills",
+    "applyTo": "Amount for bill {{number}}",
+    "billFull": "Full",
+    "cheque": "Paid by cheque",
+    "chequeNo": "Cheque no.",
+    "chequeBank": "Cheque bank",
+    "chequeDate": "Cheque date",
+    "chequeLater": "Cheque dated {{date}} is saved as a post-dated cheque and posts when it clears.",
+    "chequeSaved": "Saved post-dated cheque {{chequeNo}}",
+    "overPicked": "The bills you picked add up to more than the amount.",
+    "keepAdvance": "{{amount}} is more than the open bills. Keep it as advance for this customer.",
+    "advanceAll": "No open bills. Keep {{amount}} as advance for this customer.",
+    "submit": "Receive Payment"
   },
   "claim": {
     "noInvoices": "This customer has no billed invoices yet to log a warranty claim against.",

@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { CombinedSaleDrawer } from './combined-sale-drawer';
 import type { useKhataMutations } from './khata.queries';
-import type { BusinessUnitSummary, CustomerKhataView, InvoiceView } from './khata.types';
+import type { BusinessUnitSummary, CustomerKhataView } from './khata.types';
 import { LiveKhataSharePanel } from './live-khata-share-panel';
 import type { KhataDrawerKind } from './party-header';
-import { TranchePaymentDrawer } from './tranche-payment-drawer';
+import { ReceivePaymentDrawer } from './receive-payment-drawer';
 import { WarrantyClaimDrawer } from './warranty-claim-drawer';
 
 export interface KhataDrawersProps {
@@ -13,7 +13,6 @@ export interface KhataDrawersProps {
   customer: CustomerKhataView;
   today: string;
   businessUnits: BusinessUnitSummary[];
-  openInvoices: InvoiceView[];
   mutations: ReturnType<typeof useKhataMutations>;
   onClose: () => void;
 }
@@ -23,33 +22,16 @@ export function KhataDrawers({
   customer,
   today,
   businessUnits,
-  openInvoices,
   mutations,
   onClose,
 }: KhataDrawersProps) {
   const { t } = useTranslation('ledger');
-  const { trancheMutation, saleMutation, claimMutation } = mutations;
+  const { saleMutation, claimMutation } = mutations;
   const name = customer.businessName;
 
   return (
     <>
-      <SheetDialog
-        isOpen={drawer === 'tranche'}
-        title={t('gotPayment')}
-        subtitle={t('drawer.trancheSubtitle', { name })}
-        size="xl"
-        onClose={onClose}
-      >
-        <TranchePaymentDrawer
-          key={`tranche-${customer.id}`}
-          customerId={customer.id}
-          openInvoices={openInvoices}
-          today={today}
-          isSubmitting={trancheMutation.isPending}
-          onCancel={onClose}
-          onSubmit={(payload) => trancheMutation.mutate(payload)}
-        />
-      </SheetDialog>
+      <ReceivePaymentDrawer partyId={customer.id} open={drawer === 'tranche'} onClose={onClose} />
 
       <SheetDialog
         isOpen={drawer === 'sale'}
@@ -79,7 +61,7 @@ export function KhataDrawers({
         <WarrantyClaimDrawer
           key={`claim-${customer.id}`}
           customerId={customer.id}
-          invoices={customer.invoices}
+          invoices={[...customer.invoices].reverse()}
           today={today}
           isSubmitting={claimMutation.isPending}
           onCancel={onClose}

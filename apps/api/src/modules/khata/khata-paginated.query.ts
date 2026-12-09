@@ -104,7 +104,7 @@ export async function getKhataOverviewSlim(
       const custIds = effectiveCustomers.map((c) => c.id);
       const [invoiceRows, receiptRows, claimRows] = custIds.length > 0
         ? await Promise.all([
-            tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, organizationId), inArray(salesInvoices.customerId, custIds))).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), desc(salesInvoices.id)),
+            tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, organizationId), inArray(salesInvoices.customerId, custIds))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.createdAt), asc(salesInvoices.id)),
             tx.select().from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), inArray(salesReceipts.customerId, custIds))).orderBy(desc(salesReceipts.createdAt)),
             tx.select().from(claims).where(and(eq(claims.organizationId, organizationId), inArray(claims.customerId, custIds))).orderBy(desc(claims.createdAt)),
           ])

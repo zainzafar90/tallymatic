@@ -32,7 +32,6 @@
     "billedPaid": "{{phone}} · Bill {{billed}} · Wasool {{paid}}"
   },
   "drawer": {
-    "trancheSubtitle": "{{name}} · Multi-Division Taqseem",
     "saleSubtitle": "{{name}} · Auto FIFO aur Dual-Clock Lots",
     "claimSubtitle": "{{name}} · Quarantine Stock aur Division Clearing"
   },
@@ -96,11 +95,6 @@
     "priority_waterfall": "Priority Waterfall",
     "manual": "Manual Taqseem"
   },
-  "allocationHint": {
-    "pro_rata": "Baqaya ke hisaab se",
-    "priority_waterfall": "Aik aik kar ke",
-    "manual": "Apni marzi"
-  },
   "resolution": {
     "direct_swap": "Seedhi Badli",
     "invoice_credit": "Invoice Credit",
@@ -121,17 +115,38 @@
     "unit_customer_credit": "Unit Customer Credit mein rakhein",
     "cash_refund": "Division se Cash Wapas Karein"
   },
-  "tranche": {
-    "badge": "Exact Paisa Hisaab · Zero Leakage",
-    "targetInvoice": "Target Invoice",
-    "searchInvoice": "Invoice talaash karein...",
-    "allOpenBills": "Tamam Open Bills",
-    "fifo": "FIFO",
-    "cashReceived": "Cash Wasool ({{currency}})",
-    "allocationMode": "Taqseem ka Tareeqa",
-    "preview": "Live Division Taqseem Preview ({{mode}})",
-    "left": "Baqi: {{amount}}",
-    "confirm": "Tasdeeq karein aur Raseed Post Karein"
+  "receive": {
+    "loadFailed": "Customer ki details load nahi hui",
+    "customerPlaceholder": "Customer talash karein...",
+    "balance": "Baqi {{amount}}",
+    "amount": "Raqam",
+    "fullBalance": "Poora baqi",
+    "into": "Wasooli kahan",
+    "cash": "Cash drawer",
+    "bank": "Bank",
+    "oldestFirst": "Sab se purane bill pehle band honge",
+    "pickedBills": "Chune hue bills par lagega",
+    "moreOptions": "Mazeed options",
+    "fewerOptions": "Kam options",
+    "bankAccount": "Bank account",
+    "wht": "Customer ne kata hua tax",
+    "notes": "Notes",
+    "split": "Divisions mein taqseem",
+    "splitProportional": "Baqi ke hisaab se",
+    "splitPriority": "Division ki tarteeb se",
+    "pickBills": "Bills chunein",
+    "applyTo": "Bill {{number}} ki raqam",
+    "billFull": "Poora",
+    "cheque": "Cheque se adaigi",
+    "chequeNo": "Cheque number",
+    "chequeBank": "Cheque ka bank",
+    "chequeDate": "Cheque ki tareekh",
+    "chequeLater": "{{date}} ka cheque post-dated cheque ke taur par save hoga aur clear hone par post hoga.",
+    "chequeSaved": "Post-dated cheque {{chequeNo}} save ho gaya",
+    "overPicked": "Chune hue bills ka jama raqam se zyada hai.",
+    "keepAdvance": "{{amount}} khule bills se zyada hai. Isay customer ke advance mein rakhein.",
+    "advanceAll": "Koi khula bill nahi. {{amount}} customer ke advance mein rakhein.",
+    "submit": "Wasooli Lein"
   },
   "claim": {
     "noInvoices": "Is customer ke abhi tak koi bill nahi hain jin par warranty claim darj kiya ja sake.",

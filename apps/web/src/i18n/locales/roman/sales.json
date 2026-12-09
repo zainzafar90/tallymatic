@@ -160,29 +160,10 @@
     "voidInvoice": "Invoice Void Karein"
   },
   "record": {
-    "loadFailed": "Customer receipt accounts load nahi ho sakay",
-    "loading": "Customer ki wasooliyan load ho rahi hain...",
-    "title": "Customer Receipt Darj Karein",
-    "subtitle": "Cash, bank transfer ya withholding tax wasool karein aur ek ya kai open invoices par lagayein.",
-    "autoAllocate": "Auto Allocate",
-    "postReceipt": "Receipt Post Karein",
-    "toast": {
-      "noOpenInvoices": "Allocate karne ke liye koi open invoice nahi",
-      "allocated": "{{amount}} allocate ho gaye",
-      "invalidAmount": "Wasool shuda durust musbat rakam likhein",
-      "posted": "Customer Receipt {{voucherNo}} post ho gayi"
-    },
     "form": {
-      "receiptDate": "Receipt ki Tareekh",
-      "depositTo": "Jama karne ka Account",
-      "amountReceived": "Wasool Shuda Rakam (Cash / Bank)",
-      "taxWithheld": "Customer ka Kata hua Tax",
-      "paymentMethod": "Adaigi ka Tareeqa",
       "splitMethod": "Division Taqseem ka Tareeqa",
       "proRata": "Baqaya ke Hisaab se Taqseem",
-      "priorityOrder": "Division ki Tarjeeh ke Mutabiq",
-      "referenceSlip": "Reference / Slip #",
-      "referencePlaceholder": "Cheque ya bank deposit slip number (zaroori nahi)..."
+      "priorityOrder": "Division ki Tarjeeh ke Mutabiq"
     }
   },
   "paymentModes": {
@@ -219,18 +200,6 @@
     "pdfTitle": "Receipt PDF",
     "pdfTitleWithNo": "Receipt PDF — {{voucherNo}}",
     "shareSummary": "Receipt {{voucherNo}} · {{customer}} · Tay Shuda: {{settled}}"
-  },
-  "allocations": {
-    "title": "Baqaya Invoices ({{n}})",
-    "empty": "Koi open invoice nahi — yeh receipt post karne se rakam customer ke advance credit mein save ho jaye gi.",
-    "columns": {
-      "invoiceNo": "Invoice #",
-      "applyAmount": "Lagane ki Rakam",
-      "quick": "Jaldi"
-    },
-    "received": "Wasool Shuda",
-    "applied": "Lagaya gaya:",
-    "advanceCredit": "Advance Credit:"
   },
   "allocate": {
     "title": "Receipt Advance Lagayein",

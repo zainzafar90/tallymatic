@@ -9,6 +9,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
+import { ReceivePaymentDrawer } from '../khata/receive-payment-drawer';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { BatchInvoiceDrawer } from './batch-invoice-drawer';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
@@ -50,6 +51,7 @@ export function SalesInvoicesPage({
   const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
   const [quickReturnTarget, setQuickReturnTarget] = useState<{ customerId?: string; invoiceId?: string } | null>(null);
   const [offsetTarget, setOffsetTarget] = useState<CreditOffsetTarget | null>(null);
+  const [receiptTarget, setReceiptTarget] = useState<{ customerId: string; invoiceId: string } | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
@@ -142,7 +144,7 @@ export function SalesInvoicesPage({
         currencyPrefix={currencyPrefix}
         defaultTpl={defaultTpl}
         onPrint={(id, tpl) => setPrintState({ id, template: tpl })}
-        onRecordReceipt={(custId, invId) => onNavigate('record-receipt', { customerId: custId, invoiceId: invId })}
+        onRecordReceipt={(custId, invId) => setReceiptTarget({ customerId: custId, invoiceId: invId })}
         onDuplicate={(invId) => onNavigate('new-invoice', { invoiceId: invId })}
         onQuickReturn={(custId, invId) => setQuickReturnTarget({ customerId: custId, invoiceId: invId })}
         onIssueCredit={(invId) => setCreditInvoiceId(invId)}
@@ -172,6 +174,13 @@ export function SalesInvoicesPage({
       />
       <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => setCreditInvoiceId(null)} onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })} />
       {batchOpen && batchRegQuery.data && <BatchInvoiceDrawer isOpen data={batchRegQuery.data} onClose={() => setBatchOpen(false)} />}
+      <ReceivePaymentDrawer
+        key={`${receiptTarget?.customerId ?? ''}-${receiptTarget?.invoiceId ?? ''}`}
+        partyId={receiptTarget?.customerId}
+        invoiceId={receiptTarget?.invoiceId}
+        open={Boolean(receiptTarget)}
+        onClose={() => setReceiptTarget(null)}
+      />
       <CreditOffsetDrawer key={offsetTarget?.creditId ?? 'co-drawer'} target={offsetTarget} openInvoices={customerOpenForOffset} currencyPrefix={currencyPrefix} onClose={() => setOffsetTarget(null)} />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void-si'} target={voidTarget} onClose={() => setVoidTarget(null)} />
     </div>
