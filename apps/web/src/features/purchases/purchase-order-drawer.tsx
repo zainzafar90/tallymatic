@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { invalidateLedgerQueries } from '../../app/query-keys';
 import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -28,28 +29,27 @@ export interface PurchaseOrderDrawerProps {
 export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDrawerProps) {
   const { t } = useTranslation(['purchases', 'common']);
   const qc = useQueryClient();
-  const [supplierId, setSupplierId] = useState(data.suppliers[0]?.id ?? '');
+  const [supplierId, setSupplierId] = useState('');
   const [orderDate, setOrderDate] = useState(data.today);
   const [expectedDate, setExpectedDate] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<PoLineDraft[]>([
-    { key: 'po-1', productId: data.products[0]?.id ?? '', qty: '10', unitCostMajor: String(data.products[0]?.purchaseCost || '') },
+    { key: 'po-1', productId: '', qty: '1', unitCostMajor: '' },
   ]);
   const [submitting, setSubmitting] = useState(false);
   const idemKeyRef = useRef(crypto.randomUUID());
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-
+  async function handlePost() {
     if (submitting) {
       return;
     }
 
-    const validLines = lines
+    const touched = lines.filter((l) => l.productId || l.unitCostMajor.trim());
+    const validLines = touched
       .filter((l) => l.productId && Number(l.qty) > 0 && Number(l.unitCostMajor) > 0)
       .map((l) => ({ productId: l.productId, qty: Number(l.qty), unitCostMajor: l.unitCostMajor.trim() }));
 
-    if (!supplierId || validLines.length === 0) {
+    if (!supplierId || validLines.length === 0 || validLines.length !== touched.length) {
       toast.error(t('order.validation'));
 
       return;
@@ -81,9 +81,11 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
     }
   }
 
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('order.title')} subtitle={t('order.subtitle')}>
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form {...formProps} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-3">
             <Combobox
@@ -144,7 +146,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+          <Button {...postButtonProps} size="sm" variant="primary" disabled={submitting}>
             {submitting ? t('actions.creatingPo') : t('actions.createPurchaseOrder')}
           </Button>
         </div>

@@ -4,7 +4,6 @@
     "titleDuplicate": "Duplicate Sales Invoice",
     "subtitle": "Fast entry with automatic Wholesale Price List rates and optional immediate receipt.",
     "backToInvoices": "Invoices",
-    "approvePost": "Approve & Post",
     "loadFailed": "Failed to load invoice workspace",
     "loading": "Loading invoice workspace...",
     "selectCustomerAndLine": "Select a customer and at least one product line",
@@ -16,7 +15,8 @@
     "toast": {
       "postedWithReceipt": "Posted {{invoiceNumber}} + Immediate Receipt",
       "posted": "Posted Sales Invoice {{invoiceNumber}}"
-    }
+    },
+    "postInvoice": "Post Invoice"
   },
   "header": {
     "customerPlaceholder": "Type to search customer...",
@@ -88,7 +88,9 @@
     },
     "amountPaidNow": "Amount Paid Now",
     "amountReceivedNow": "Amount Received Now",
-    "payFull": "Pay Full"
+    "payFull": "Pay Full",
+    "selectBank": "Choose the bank account for this payment",
+    "cashAccount": "Cash in hand"
   },
   "print": {
     "title": "PDF Voucher Preview",
@@ -428,7 +430,8 @@
     "toast": {
       "addRow": "Add at least one valid invoice row",
       "posted_one": "Posted {{count}} batch sales invoice",
-      "posted_other": "Posted {{count}} batch sales invoices"
+      "posted_other": "Posted {{count}} batch sales invoices",
+      "finishRows": "Finish or clear the half-filled invoice rows before posting"
     }
   },
   "customers": {

@@ -10,6 +10,8 @@ import { useSessionQuery } from '../auth/auth.queries';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { InlineReceiptPanel } from './inline-receipt-panel';
+import { CASH_ACCOUNT_CODE, resolvePayAccount } from './payment-method-account';
+import { sumDraftLinesTotal } from './sales-invoice-fallback-total';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
@@ -99,17 +101,12 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const { formProps } = usePostingForm(() => void handlePost());
   const prefs = smartQuery.data?.preferences;
   const defaultTpl = (prefs?.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
-  const activeReceiptBank = rcp.bank || data.bankAccounts?.[0]?.code || '230901';
+  const receiptAccount = resolvePayAccount(rcp.mode, rcp.bank);
   const preview = previewQuery.data;
   const fallbackCust = selectedCustomer ? { creditLimit: selectedCustomer.creditLimit ?? 0 } : null;
   const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
 
-  const fallbackTotal = lines.reduce((sum, line) => {
-    const rate = line.unitPrice.trim() ? Number(line.unitPrice) : (selectedProducts.get(line.productId)?.salePrice ?? 0);
-    const net = (Number(line.qty) || 0) * rate * (1 - (Number(line.discountPct) || 0) / 100);
-
-    return sum + Math.max(0, net + net * ((Number(line.taxRatePct) || 0) / 100));
-  }, 0);
+  const fallbackTotal = sumDraftLinesTotal(lines, (id) => selectedProducts.get(id)?.salePrice ?? 0);
   const rawTotal = preview ? preview.total : fallbackTotal;
   const estimatedTotal = prefs?.roundOffSales ? Math.round(rawTotal) : rawTotal;
 
@@ -124,12 +121,18 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
 
     const paidNow = rcp.open && Number(rcp.amount) > 0 ? rcp.amount.trim() : '';
 
+    if (paidNow && !receiptAccount) {
+      toast.error(t('inlineReceipt.selectBank'));
+
+      return;
+    }
+
     try {
       const res = await createMut.mutateAsync({
         customerId, invoiceDate: hdr.invoiceDate, dueDate: hdr.dueDate || undefined, reference: hdr.reference.trim() || undefined,
         notes: hdr.notes.trim() || undefined, salespersonId: hdr.salespersonId || undefined, overrideCreditLimit,
         idempotencyKey: idemKeyRef.current,
-        inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeReceiptBank } : undefined,
+        inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: receiptAccount } : undefined,
         lines: validLines.map((l) => {
           const typed = l.unitPrice.trim();
           const unchanged = Boolean(typed && Math.abs(Number(typed) - (selectedProducts.get(l.productId)?.salePrice ?? -1)) < 0.005);
@@ -207,7 +210,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
       )}
       <InlineReceiptPanel
         isOpen={rcp.open} onToggle={() => setRcp((r) => ({ ...r, open: !r.open }))} bankAccounts={data.bankAccounts ?? []}
-        activeBank={activeReceiptBank} mode={rcp.mode} amount={rcp.amount} estimatedTotal={estimatedTotal}
+        activeBank={rcp.bank} cashAccountCode={CASH_ACCOUNT_CODE} mode={rcp.mode} amount={rcp.amount} estimatedTotal={estimatedTotal}
         currencyPrefix={currencyPrefix} onChangeBank={(bank) => setRcp((r) => ({ ...r, bank }))}
         onChangeMode={(mode) => setRcp((r) => ({ ...r, mode }))} onChangeAmount={(amount) => setRcp((r) => ({ ...r, amount }))}
       />

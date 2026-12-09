@@ -11,6 +11,7 @@ export interface InlineReceiptPanelProps {
   onToggle: () => void;
   bankAccounts: Array<{ code: string; name: string }>;
   activeBank: string;
+  cashAccountCode?: string;
   mode: string;
   amount: string;
   estimatedTotal: number;
@@ -27,6 +28,7 @@ export function InlineReceiptPanel({
   onToggle,
   bankAccounts,
   activeBank,
+  cashAccountCode,
   mode,
   amount,
   estimatedTotal,
@@ -39,6 +41,8 @@ export function InlineReceiptPanel({
 }: InlineReceiptPanelProps) {
   const { t } = useTranslation(['sales', 'common']);
   const isPay = direction === 'pay';
+  const isFixedCash = Boolean(cashAccountCode) && mode === 'cash';
+  const accountOptions = bankAccounts.filter((b) => b.code !== cashAccountCode);
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
@@ -57,12 +61,17 @@ export function InlineReceiptPanel({
       </button>
       {isOpen && (
         <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
-          <Select
-            label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')}
-            value={activeBank}
-            options={bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
-            onChange={onChangeBank}
-          />
+          {isFixedCash ? (
+            <Input label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')} value={t('inlineReceipt.cashAccount')} disabled readOnly />
+          ) : (
+            <Select
+              label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')}
+              value={activeBank}
+              placeholder={t('inlineReceipt.selectBank')}
+              options={(cashAccountCode ? accountOptions : bankAccounts).map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
+              onChange={onChangeBank}
+            />
+          )}
           <Select
             label={t('inlineReceipt.mode')}
             value={mode}

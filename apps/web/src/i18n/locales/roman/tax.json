@@ -46,7 +46,11 @@
     "inputGst": "Input GST",
     "whtWithheld": "Kata hua WHT",
     "filer": "Filer",
-    "nonFiler": "Non-Filer"
+    "nonFiler": "Non-Filer",
+    "period": "Tax ka mahina",
+    "pickMonth": "Annex dekhne ke liye tax ka mahina chunein.",
+    "notRegistered": "Registered nahi. Annex export ke liye Settings mein NTN ya STRN daalein.",
+    "missingHs": "MAUJOOD NAHI"
   },
   "drawer": {
     "rateTitle": "Regional Tax Rate Configure karein",

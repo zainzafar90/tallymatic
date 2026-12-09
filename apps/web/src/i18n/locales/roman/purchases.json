@@ -11,7 +11,6 @@
     "newSupplier": "Naya Supplier",
     "newBillVi": "Naya Bill (VI)",
     "addLine": "Line Add Karein",
-    "approvePostBill": "Manzoor Karke Bill Post Karein",
     "postBillStockLot": "Bill aur Stock Lot Post Karein",
     "postPurchaseReturn": "Purchase Return Post Karein",
     "postPayment": "Adaigi Post Karein",
@@ -20,7 +19,8 @@
     "officialPdf": "Official PDF",
     "table": "Table",
     "whatsapp": "WhatsApp",
-    "pay": "Adaigi"
+    "pay": "Adaigi",
+    "postBill": "Bill Post Karein"
   },
   "page": {
     "loading": "Purchases load ho rahi hain...",
@@ -117,7 +117,9 @@
     "paymentPanel": "Foran Supplier Adaigi Shamil Karein (Ikhtiyari Cash / Bank Adaigi)",
     "validation": "Kam az kam aik product ya expense line shamil karein",
     "postedWithPayment": "{{number}} post ho gaya + Foran Adaigi",
-    "posted": "Supplier Bill {{number}} post ho gaya"
+    "posted": "Supplier Bill {{number}} post ho gaya",
+    "selectSupplier": "Supplier chunein",
+    "rowValidation": "Adhoori bill rows poori karein ya hata dein, phir post karein"
   },
   "lines": {
     "productsTitle": "Products aur Stock Batches",
@@ -167,7 +169,8 @@
     "qtyReturned": "Wapas Qty",
     "taxPct": "Tax %",
     "reasonPlaceholder": "misaal: Kharab maal supplier ko wapas kiya",
-    "posted": "Purchase Return {{number}} post ho gaya"
+    "posted": "Purchase Return {{number}} post ho gaya",
+    "validation": "Supplier, product aur wajah chunein"
   },
   "payment": {
     "title": "Supplier ko Adaigi",
@@ -198,7 +201,11 @@
     },
     "referenceLabel": "Hawala / Cheque # (Ikhtiyari)",
     "referencePlaceholder": "misaal: IBFT-88412",
-    "posted": "Supplier Adaigi {{number}} post ho gayi"
+    "posted": "Supplier Adaigi {{number}} post ho gayi",
+    "selectSupplier": "Supplier chunein",
+    "selectBank": "Woh bank account chunein jis se adaigi hogi",
+    "payFromPlaceholder": "Bank account chunein",
+    "cashInHand": "Cash in hand"
   },
   "statement": {
     "title": "Supplier Statement",

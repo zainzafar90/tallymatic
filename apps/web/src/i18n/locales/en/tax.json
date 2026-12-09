@@ -46,7 +46,11 @@
     "inputGst": "Input GST",
     "whtWithheld": "WHT Withheld",
     "filer": "Filer",
-    "nonFiler": "Non-Filer"
+    "nonFiler": "Non-Filer",
+    "period": "Tax month",
+    "pickMonth": "Choose a tax month to load the annex.",
+    "notRegistered": "Not registered. Add NTN or STRN in Settings to enable annex export.",
+    "missingHs": "MISSING"
   },
   "drawer": {
     "rateTitle": "Configure Regional Tax Rate",

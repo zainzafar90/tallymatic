@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
 import type { PaymentMode, TrancheAllocationMode } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,8 @@ import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { usePostingForm } from '../../components/ui/use-posting-form';
+import { bankOnlyAccounts, resolvePayAccount } from '../sales/payment-method-account';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useRecordSupplierPaymentMutation } from './purchases.queries';
 import type { PurchasesOverviewDto } from './purchases.types';
@@ -42,21 +44,17 @@ const WHT_PRESETS: Array<{ value: string; labelKey: PurchasesKey }> = [
 ];
 
 export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose }: SupplierPaymentDrawerProps) {
-  const openSuppliers = data.suppliers.filter((s) => s.balanceDue > 0);
-  const defaultSupplier =
-    (initialSupplierId ? data.suppliers.find((s) => s.id === initialSupplierId) : undefined) ??
-    openSuppliers[0] ??
-    data.suppliers[0];
+  const defaultSupplier = initialSupplierId ? data.suppliers.find((s) => s.id === initialSupplierId) : undefined;
 
   const [supplierId, setSupplierId] = useState(defaultSupplier?.id ?? '');
   const [paymentDate, setPaymentDate] = useState(data.today);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>('bank_transfer');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
   const [cashMajor, setCashMajor] = useState(
     defaultSupplier && defaultSupplier.balanceDue > 0 ? String(defaultSupplier.balanceDue) : ''
   );
   const [whtPreset, setWhtPreset] = useState('0');
   const [whtMajor, setWhtMajor] = useState('0');
-  const [bankCode, setBankCode] = useState(data.bankAccounts[0]?.code ?? '');
+  const [bankCode, setBankCode] = useState('');
   const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
   const [reference, setReference] = useState('');
 
@@ -71,7 +69,9 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
     description: formatDisplayCurrency(s.balanceDue, currencyPrefix),
     keywords: `${s.accountNumber} ${s.phone ?? ''}`,
   }));
-  const bankOptions = data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }));
+  const isCash = paymentMode === 'cash';
+  const payAccountCode = resolvePayAccount(paymentMode, bankCode);
+  const bankOptions = bankOnlyAccounts(data.bankAccounts).map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }));
 
   function handleSelectSupplier(nextId: string) {
     setSupplierId(nextId);
@@ -101,8 +101,18 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function handlePost() {
+    if (!supplierId) {
+      toast.error(t('payment.selectSupplier'));
+
+      return;
+    }
+
+    if (!payAccountCode) {
+      toast.error(t('payment.selectBank'));
+
+      return;
+    }
 
     try {
       const res = await payMutation.mutateAsync({
@@ -111,7 +121,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         amountMajor: cashMajor,
         whtMajor: whtMajor || '0',
         paymentMode,
-        bankAccountCode: bankCode || undefined,
+        bankAccountCode: payAccountCode,
         allocationMode,
         reference: reference.trim() || undefined,
       });
@@ -123,6 +133,8 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
     }
   }
 
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
   return (
     <SheetDialog
       isOpen={isOpen}
@@ -131,7 +143,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
       size="xl"
       onClose={onClose}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form {...formProps} className="space-y-4">
         <Combobox label={t('common:fields.supplier')} value={supplierId} placeholder={t('payment.searchSupplier')} options={supplierOptions} onChange={handleSelectSupplier} />
 
         <div className="grid grid-cols-2 gap-3">
@@ -159,7 +171,11 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Select label={t('payment.payFrom')} value={bankCode} options={bankOptions} onChange={setBankCode} />
+          {isCash ? (
+            <Input id="vp-from" label={t('payment.payFrom')} value={t('payment.cashInHand')} disabled readOnly />
+          ) : (
+            <Select label={t('payment.payFrom')} value={bankCode} placeholder={t('payment.payFromPlaceholder')} options={bankOptions} onChange={setBankCode} />
+          )}
           <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
         </div>
 
@@ -167,7 +183,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={payMutation.isPending || !supplierId}>
+          <Button {...postButtonProps} variant="primary" disabled={payMutation.isPending}>
             {payMutation.isPending ? t('common:states.posting') : t('actions.postPayment')}
           </Button>
         </div>

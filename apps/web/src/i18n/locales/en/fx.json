@@ -36,6 +36,8 @@
     "saveRate": "Save Spot Rate",
     "postFxr": "Post FXR Journal",
     "rateSaved": "Saved {{currency}}/{{base}} rate {{rate}}",
-    "posted": "Posted FX revaluation {{voucherNo}}"
+    "posted": "Posted FX revaluation {{voucherNo}}",
+    "selectAccount": "Choose the account to revalue",
+    "validation": "Fill in the currency and rate, and the account and balance when revaluing"
   }
 }

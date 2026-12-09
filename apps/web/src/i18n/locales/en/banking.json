@@ -66,7 +66,8 @@
     "loading": "Loading statement...",
     "opening": "Opening Balance",
     "closing": "Closing Balance",
-    "empty": "No transactions recorded in this date range."
+    "empty": "No transactions recorded in this date range.",
+    "truncated": "Showing last {{shown}} of {{total}} rows. Pick a date range to see earlier rows."
   },
   "reconcile": {
     "bankAccount": "Bank / Cash Account",

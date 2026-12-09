@@ -9,13 +9,6 @@ import { TableContainer } from '../../components/ui/table-container';
 import { annexPeriodQuery } from './tax.api';
 import { useIrisAnnexH1, useIrisAnnexJ } from './tax.queries';
 
-const COPY = {
-  period: 'Tax month',
-  pickMonth: 'Choose a tax month to load the annex.',
-  notRegistered: 'Not registered. Add NTN or STRN in Settings to enable annex export.',
-  missingHs: 'MISSING',
-};
-
 interface TaxAnnexSectionProps {
   isRegistered: boolean;
 }
@@ -42,7 +35,7 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
           </Button>
         </div>
         <label className="flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-          {COPY.period}
+          {t('annex.period')}
           <input
             type="month"
             value={month}
@@ -66,8 +59,8 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
         )}
       </div>
 
-      {!isRegistered && <p className="text-xs text-amber-700 dark:text-amber-300">{COPY.notRegistered}</p>}
-      {!month && <p className="text-xs text-zinc-500 dark:text-zinc-400">{COPY.pickMonth}</p>}
+      {!isRegistered && <p className="text-xs text-amber-700 dark:text-amber-300">{t('annex.notRegistered')}</p>}
+      {!month && <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('annex.pickMonth')}</p>}
 
       <TableContainer>
         {activeAnnex === 'H1' ? (
@@ -87,7 +80,7 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
               {(h1Query.data?.rows ?? []).map((row) => (
                 <tr key={row.productCode}>
                   <td className="px-3 py-2.5 font-mono-num text-zinc-500">
-                    {row.hsCode === 'MISSING' ? <Badge color="amber">{COPY.missingHs}</Badge> : row.hsCode}
+                    {row.hsCode === 'MISSING' ? <Badge color="amber">{t('annex.missingHs')}</Badge> : row.hsCode}
                   </td>
                   <td className="px-3 py-2.5 font-medium">{row.productName}</td>
                   <td className="px-3 py-2.5 text-end font-mono-num">{row.purchasedQty}</td>

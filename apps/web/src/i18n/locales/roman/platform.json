@@ -120,6 +120,14 @@
     "rowError": "Row {{row}}: {{reason}}",
     "validate": "Dry-Run Validate karein",
     "importing": "Import ho raha hai...",
-    "commit": "Import Commit karein"
+    "commit": "Import Commit karein",
+    "confirm": {
+      "title": "Import ki tasdeeq",
+      "action": "Import ki tasdeeq karein",
+      "message_one": "{{count}} row import karein? Yeh wapas nahi hoga.",
+      "message_other": "{{count}} rows import karein? Yeh wapas nahi hoga.",
+      "messageTotals_one": "{{count}} row ({{totals}}) import karein? Yeh wapas nahi hoga.",
+      "messageTotals_other": "{{count}} rows ({{totals}}) import karein? Yeh wapas nahi hoga."
+    }
   }
 }

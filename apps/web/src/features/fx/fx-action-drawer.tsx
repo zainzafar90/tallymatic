@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { FxOverviewDto } from './fx.api';
 import { useFxMutations } from './fx.queries';
@@ -20,15 +21,21 @@ export interface FxActionDrawerProps {
 
 export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
   const { t } = useTranslation(['fx', 'common']);
-  const [currencyCode, setCurrencyCode] = useState('USD');
-  const [rateToBase, setRateToBase] = useState('278.50');
-  const [accountCode, setAccountCode] = useState(data.monetaryAccounts[0]?.code ?? '230902');
-  const [foreignBalance, setForeignBalance] = useState('1000');
+  const [currencyCode, setCurrencyCode] = useState('');
+  const [rateToBase, setRateToBase] = useState('');
+  const [accountCode, setAccountCode] = useState('');
+  const [foreignBalance, setForeignBalance] = useState('');
   const [notes, setNotes] = useState('');
   const { saveRate, runRevaluation } = useFxMutations();
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handlePost() {
+    const missing = !currencyCode || !(Number(rateToBase) > 0) || (kind === 'revalue' && (!accountCode || !(Number(foreignBalance) > 0)));
+
+    if (missing) {
+      toast.error(t(kind === 'revalue' && !accountCode ? 'drawer.selectAccount' : 'drawer.validation'));
+
+      return;
+    }
 
     try {
       if (kind === 'rate') {
@@ -58,6 +65,8 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
     }
   }
 
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
   return (
     <SheetDialog
       isOpen={kind !== null}
@@ -65,7 +74,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
       title={kind === 'rate' ? t('drawer.rateTitle') : t('drawer.revalTitle')}
       subtitle={t('drawer.subtitle', { base: data.baseCurrency })}
     >
-      <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
+      <form className="space-y-4" {...formProps}>
         <Select
           searchable
           label={t('drawer.currency')}
@@ -118,7 +127,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common:actions.cancel')}
           </Button>
-          <Button type="submit" disabled={saveRate.isPending || runRevaluation.isPending}>
+          <Button {...postButtonProps} disabled={saveRate.isPending || runRevaluation.isPending}>
             {kind === 'rate' ? t('drawer.saveRate') : t('drawer.postFxr')}
           </Button>
         </div>

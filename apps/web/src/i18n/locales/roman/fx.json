@@ -36,6 +36,8 @@
     "saveRate": "Spot Rate Save karein",
     "postFxr": "FXR Journal Post karein",
     "rateSaved": "{{currency}}/{{base}} rate {{rate}} save ho gaya",
-    "posted": "FX revaluation {{voucherNo}} post ho gayi"
+    "posted": "FX revaluation {{voucherNo}} post ho gayi",
+    "selectAccount": "Jis account ko revalue karna hai woh chunein",
+    "validation": "Currency aur rate bharein, aur revalue karte waqt account aur balance bhi"
   }
 }

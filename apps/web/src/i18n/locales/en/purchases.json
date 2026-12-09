@@ -11,7 +11,6 @@
     "newSupplier": "New Supplier",
     "newBillVi": "New Bill (VI)",
     "addLine": "Add Line",
-    "approvePostBill": "Approve & Post Bill",
     "postBillStockLot": "Post Bill & Stock Lot",
     "postPurchaseReturn": "Post Purchase Return",
     "postPayment": "Post Payment",
@@ -20,7 +19,8 @@
     "officialPdf": "Official PDF",
     "table": "Table",
     "whatsapp": "WhatsApp",
-    "pay": "Pay"
+    "pay": "Pay",
+    "postBill": "Post Bill"
   },
   "page": {
     "loading": "Loading purchases...",
@@ -117,7 +117,9 @@
     "paymentPanel": "Add Immediate Supplier Payment (Optional Cash / Bank Payout)",
     "validation": "Add at least one product or expense line",
     "postedWithPayment": "Posted {{number}} + Immediate Payment",
-    "posted": "Posted Supplier Bill {{number}}"
+    "posted": "Posted Supplier Bill {{number}}",
+    "selectSupplier": "Select a supplier",
+    "rowValidation": "Finish or clear the half-filled bill rows before posting"
   },
   "lines": {
     "productsTitle": "Products & Stock Batches",
@@ -167,7 +169,8 @@
     "qtyReturned": "Qty Returned",
     "taxPct": "Tax %",
     "reasonPlaceholder": "e.g. Damaged shipment returned to supplier",
-    "posted": "Posted Purchase Return {{number}}"
+    "posted": "Posted Purchase Return {{number}}",
+    "validation": "Select a supplier, a product and a reason"
   },
   "payment": {
     "title": "Pay Supplier",
@@ -198,7 +201,11 @@
     },
     "referenceLabel": "Reference / Cheque # (Optional)",
     "referencePlaceholder": "e.g. IBFT-88412",
-    "posted": "Posted Supplier Payment {{number}}"
+    "posted": "Posted Supplier Payment {{number}}",
+    "selectSupplier": "Select a supplier",
+    "selectBank": "Choose the bank account this payment is paid from",
+    "payFromPlaceholder": "Choose bank account",
+    "cashInHand": "Cash in hand"
   },
   "statement": {
     "title": "Supplier Statement",

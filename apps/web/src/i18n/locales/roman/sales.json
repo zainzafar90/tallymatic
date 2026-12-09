@@ -4,7 +4,6 @@
     "titleDuplicate": "Sales Invoice ki Copy",
     "subtitle": "Tez entry, Wholesale Price List ke khud-kaar rates aur ikhtiyari fori receipt ke saath.",
     "backToInvoices": "Invoices",
-    "approvePost": "Manzoor aur Post Karein",
     "loadFailed": "Invoice workspace load nahi ho saka",
     "loading": "Invoice workspace load ho raha hai...",
     "selectCustomerAndLine": "Customer aur kam az kam ek product line chunein",
@@ -16,7 +15,8 @@
     "toast": {
       "postedWithReceipt": "{{invoiceNumber}} + Fori Receipt post ho gayi",
       "posted": "Sales Invoice {{invoiceNumber}} post ho gayi"
-    }
+    },
+    "postInvoice": "Invoice Post Karein"
   },
   "header": {
     "customerPlaceholder": "Customer talaash karein...",
@@ -88,7 +88,9 @@
     },
     "amountPaidNow": "Abhi Ada ki Rakam",
     "amountReceivedNow": "Abhi Wasool ki Rakam",
-    "payFull": "Poori Rakam"
+    "payFull": "Poori Rakam",
+    "selectBank": "Is adaigi ke liye bank account chunein",
+    "cashAccount": "Cash in hand"
   },
   "print": {
     "title": "PDF Voucher ka Preview",
@@ -428,7 +430,8 @@
     "toast": {
       "addRow": "Kam az kam ek durust invoice row shamil karein",
       "posted_one": "{{count}} batch sales invoice post ho gayi",
-      "posted_other": "{{count}} batch sales invoices post ho gayin"
+      "posted_other": "{{count}} batch sales invoices post ho gayin",
+      "finishRows": "Adhoori invoice rows poori karein ya hata dein, phir post karein"
     }
   },
   "customers": {

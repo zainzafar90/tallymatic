@@ -120,6 +120,14 @@
     "rowError": "Row {{row}}: {{reason}}",
     "validate": "Validate Dry-Run",
     "importing": "Importing...",
-    "commit": "Commit Import"
+    "commit": "Commit Import",
+    "confirm": {
+      "title": "Confirm import",
+      "action": "Confirm import",
+      "message_one": "Import {{count}} row? This cannot be undone.",
+      "message_other": "Import {{count}} rows? This cannot be undone.",
+      "messageTotals_one": "Import {{count}} row ({{totals}})? This cannot be undone.",
+      "messageTotals_other": "Import {{count}} rows ({{totals}})? This cannot be undone."
+    }
   }
 }

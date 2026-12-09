@@ -66,7 +66,8 @@
     "loading": "Statement load ho raha hai...",
     "opening": "Ibtidai Balance",
     "closing": "Akhri Balance",
-    "empty": "Is tareekh ki range mein koi len-den darj nahi."
+    "empty": "Is tareekh ki range mein koi len-den darj nahi.",
+    "truncated": "Aakhri {{shown}} rows, kul {{total}} mein se. Pehle ki rows ke liye tareekh chunein."
   },
   "reconcile": {
     "bankAccount": "Bank / Cash Account",

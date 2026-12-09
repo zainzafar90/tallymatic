@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { InlineReceiptPanel } from '../sales/inline-receipt-panel';
+import { CASH_ACCOUNT_CODE, resolvePayAccount } from '../sales/payment-method-account';
 import { NewSupplierBillHeaderFields } from './new-supplier-bill-header-fields';
 import { useCreateSupplierBillMutation, usePurchasesOverview } from './purchases.queries';
 import type { PurchaseOrderDto } from './purchases.types';
@@ -56,7 +57,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [payBank, setPayBank] = useState('');
-  const [payMode, setPayMode] = useState('bank_transfer');
+  const [payMode, setPayMode] = useState('cash');
   const poPrefilledRef = useRef(false);
   const idemKeyRef = useRef(crypto.randomUUID());
 
@@ -113,8 +114,14 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
     const validProds = prodRows.filter((r) => r.productId && Number(r.qty) > 0 && Number(r.unitCost) > 0);
     const validExps = expRows.filter((r) => r.accountCode && r.description.trim() && Number(r.amount) > 0);
 
-    if (!supplierId || hasPartialBillRows(prodRows, expRows)) {
-      toast.error(t('order.validation'));
+    if (!supplierId) {
+      toast.error(t('newBill.selectSupplier'));
+
+      return;
+    }
+
+    if (hasPartialBillRows(prodRows, expRows)) {
+      toast.error(t('newBill.rowValidation'));
 
       return;
     }
@@ -126,13 +133,20 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
     }
 
     const paidNow = payOpen && Number(payAmount) > 0 ? payAmount.trim() : '';
+    const payAccount = resolvePayAccount(payMode, payBank);
+
+    if (paidNow && !payAccount) {
+      toast.error(t('payment.selectBank'));
+
+      return;
+    }
 
     try {
       const res = await createMut.mutateAsync({
         supplierId, sourcePoId: sourcePoId || undefined, allowOverbilling,
         billDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, idempotencyKey: idemKeyRef.current,
         inlinePayment: paidNow
-          ? { amountMajor: paidNow, paymentMode: payMode as 'cash' | 'bank_transfer' | 'cheque', bankAccountCode: payBank || data.bankAccounts[0]?.code }
+          ? { amountMajor: paidNow, paymentMode: payMode as 'cash' | 'bank_transfer' | 'cheque', bankAccountCode: payAccount }
           : undefined,
         lines: validProds.map((r) => ({
           productId: r.productId, qty: Number(r.qty), unitCostMajor: r.unitCost,
@@ -164,7 +178,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
               <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newBill.back')}
             </Button>
             <Button {...postButtonProps} size="xs" variant="primary" disabled={createMut.isPending}>
-              {createMut.isPending ? t('common:states.posting') : t('actions.approvePostBill')}
+              {createMut.isPending ? t('common:states.posting') : t('actions.postBill')}
             </Button>
           </div>
         }
@@ -195,7 +209,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
 
       <InlineReceiptPanel
         isOpen={payOpen} onToggle={() => setPayOpen((v) => !v)} bankAccounts={data.bankAccounts}
-        activeBank={payBank || data.bankAccounts[0]?.code || ''} mode={payMode} amount={payAmount}
+        activeBank={payBank} cashAccountCode={CASH_ACCOUNT_CODE} mode={payMode} amount={payAmount}
         estimatedTotal={prodTotal + expTotal} currencyPrefix={currencyPrefix}
         title={t('newBill.paymentPanel')} direction="pay"
         onChangeBank={setPayBank} onChangeMode={setPayMode} onChangeAmount={setPayAmount}

@@ -55,7 +55,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
     const valid = touched.filter((r) => r.customerId && r.productId && Number(r.qty) > 0);
 
     if (valid.length === 0 || valid.length !== touched.length) {
-      toast.error(t('batch.toast.addRow'));
+      toast.error(t(touched.length === 0 ? 'batch.toast.addRow' : 'batch.toast.finishRows'));
 
       return;
     }
