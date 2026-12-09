@@ -152,7 +152,7 @@ export function SectionRouter({
         <PurchasesPage onNavigate={onNavigate} initialTab={purchaseTab} initialAction={navParams.action} initialSupplierId={navParams.supplierId} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'purchase-suppliers' && (
-        <PurchaseSuppliersPage onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <PurchaseSuppliersPage onNavigate={onNavigate} initialSupplierId={navParams.supplierId} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
       {activeSection === 'new-supplier-bill' && (
         <NewSupplierBillPage key={`${navParams.poId ?? ''}-${navSeq}`} onNavigate={onNavigate} initialPoId={navParams.poId} />

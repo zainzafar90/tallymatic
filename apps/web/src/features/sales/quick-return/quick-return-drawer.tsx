@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -10,6 +10,7 @@ import { useDebouncedValue } from '../../../app/use-debounced-value';
 import { AsyncEntityCombobox } from '../../../components/ui/async-entity-combobox';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { usePostingForm } from '../../../components/ui/use-posting-form';
 import { SheetDialog } from '../../../components/ui/sheet-dialog';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 import type { SearchPartyHit } from '../../masters/masters-search.api';
@@ -70,7 +71,7 @@ export function QuickReturnDrawer({
 
   const lines = linesQuery.data?.lines ?? [];
   const selectedLine: ReturnableLineDto | undefined =
-    lines.find((l) => l.lineId === selectedLineId) ?? (lines.length === 1 || initialInvoiceId ? lines[0] : undefined);
+    lines.find((l) => l.lineId === selectedLineId) ?? (initialInvoiceId && lines.length === 1 ? lines[0] : undefined);
   const selectedLineKey = selectedLine?.lineId ?? '';
   const selectedLineMax = selectedLine?.returnableQty ?? 1;
   const selectedLineRate = selectedLine?.unitNetRate ?? 0;
@@ -90,9 +91,7 @@ export function QuickReturnDrawer({
     idemRef.current = crypto.randomUUID();
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-
+  async function handlePost() {
     if (submitting || !selectedLine) {
       return;
     }
@@ -148,11 +147,12 @@ export function QuickReturnDrawer({
     }
   }
 
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
   const actionLabel = mode === 'return_good' ? t('quickReturn.submitReturn') : t('quickReturn.submitClaim');
 
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('quickReturn.title')} subtitle={t('quickReturn.subtitle')}>
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form {...formProps} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('common:fields.customer')}</label>
@@ -207,7 +207,7 @@ export function QuickReturnDrawer({
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" size="sm" variant="primary" disabled={submitting || !selectedLine}>
+          <Button {...postButtonProps} size="sm" variant="primary" disabled={submitting || !selectedLine}>
             {submitting ? t('quickReturn.posting') : actionLabel}
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { BankReconciliationTable } from './bank-reconciliation-table';
 import { useBankReconciliation, useBankingMutations } from './banking.queries';
 import type { BankBalanceDto } from './banking.types';
@@ -27,7 +28,7 @@ export function BankReconciliationPanel({
   currencyPrefix,
 }: BankReconciliationPanelProps) {
   const { t } = useTranslation(['banking', 'common']);
-  const [bankId, setBankId] = useState(initialBankId || bankAccounts[0]?.id || '');
+  const [bankId, setBankId] = useState(initialBankId || '');
   const [statementDate, setStatementDate] = useState(today);
   const [statementBalance, setStatementBalance] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -58,10 +59,10 @@ export function BankReconciliationPanel({
     setSelectedIds((prev) => (prev.length === allIds.length ? [] : allIds));
   }
 
-  async function handleSave(e: FormEvent) {
-    e.preventDefault();
+  const { formProps, postButtonProps } = usePostingForm(() => void handleSave());
 
-    if (!bankId || !statementBalance) {
+  async function handleSave() {
+    if (!bankId || !statementBalance || selectedIds.length === 0) {
       toast.error(t('banking:reconcile.enterBalance'));
 
       return;
@@ -86,7 +87,7 @@ export function BankReconciliationPanel({
   return (
     <div className="space-y-4">
       <form
-        onSubmit={(e) => void handleSave(e)}
+        {...formProps}
         className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-950/10 bg-white p-4 sm:grid-cols-4 dark:border-white/10 dark:bg-zinc-900"
       >
         <Select
@@ -109,7 +110,7 @@ export function BankReconciliationPanel({
           required
         />
         <div className="flex items-end">
-          <Button type="submit" className="w-full" disabled={saveReconciliation.isPending || !bankId}>
+          <Button {...postButtonProps} className="w-full" disabled={saveReconciliation.isPending || !bankId || selectedIds.length === 0}>
             <CheckCircle2 className="size-4" />
             <span>{saveReconciliation.isPending ? t('common:states.saving') : t('banking:reconcile.save')}</span>
           </Button>

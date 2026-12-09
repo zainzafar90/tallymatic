@@ -10,6 +10,7 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
+import { AccountingValidationError } from '@tallymatic/accounting-core';
 import type { PostContraPaymentInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -60,6 +61,13 @@ export async function postContraPayment(
 
         if (!customer || !supplier) {
           throw new NotFoundError('Customer or supplier not found for contra settlement');
+        }
+
+        if (customer.linkedSupplierId !== supplier.id && supplier.linkedCustomerId !== customer.id) {
+          throw new AccountingValidationError(
+            'Customer and supplier are not linked as the same counterparty',
+            'CONTRA_PARTIES_NOT_LINKED'
+          );
         }
 
         const unitById = new Map(unitRows.map((u) => [u.id, u]));

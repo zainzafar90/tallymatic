@@ -19,6 +19,7 @@ import { SupplierStatementModal } from './supplier-statement-modal';
 
 export interface PurchaseSuppliersPageProps {
   onNavigate: NavigateFn;
+  initialSupplierId?: string;
   initialAction?: NavActionValue;
   actionSeq?: number;
   onConsumeAction?: () => void;
@@ -28,6 +29,7 @@ const PAGE_SIZE = 50;
 
 export function PurchaseSuppliersPage({
   onNavigate,
+  initialSupplierId,
   initialAction,
   actionSeq,
   onConsumeAction,
@@ -38,10 +40,16 @@ export function PurchaseSuppliersPage({
   const mastersQuery = useMastersOverview({ entity: 'suppliers', limit: 500 });
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [statementId, setStatementId] = useState<string | null>(null);
+  const [statementId, setStatementId] = useState<string | null>(initialSupplierId ?? null);
   const [paySupplierId, setPaySupplierId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierMasterDto | null>(null);
+
+  useEffect(() => {
+    if (initialSupplierId) {
+      setStatementId(initialSupplierId);
+    }
+  }, [initialSupplierId, actionSeq]);
 
   useEffect(() => {
     if (initialAction === 'new') {

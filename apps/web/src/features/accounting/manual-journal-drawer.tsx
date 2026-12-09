@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import type { JournalRegisterDto } from './accounting.api';
 import { useManualJournalMutations } from './accounting.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -26,14 +27,11 @@ export interface ManualJournalDrawerProps {
 }
 
 export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournalDrawerProps) {
-  const firstCode = register.accounts[0]?.code ?? '';
-  const secondCode = register.accounts[1]?.code ?? firstCode;
-
   const [entryDate, setEntryDate] = useState(register.today);
   const [memo, setMemo] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([
-    { accountCode: firstCode, debit: '', credit: '' },
-    { accountCode: secondCode, debit: '', credit: '' },
+    { accountCode: '', debit: '', credit: '' },
+    { accountCode: '', debit: '', credit: '' },
   ]);
 
   const { t } = useTranslation(['accounting', 'common']);
@@ -43,6 +41,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
   const totalDr = lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0);
   const totalCr = lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0);
   const isBalanced = totalDr > 0 && Math.abs(totalDr - totalCr) < 0.005;
+  const canPost = isBalanced && lines.every((l) => l.accountCode);
 
   const accountOptions = register.accounts.map((a) => ({
     value: a.code,
@@ -54,15 +53,19 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
   }
 
   function addLine() {
-    setLines((prev) => [...prev, { accountCode: firstCode, debit: '', credit: '' }]);
+    setLines((prev) => [...prev, { accountCode: '', debit: '', credit: '' }]);
   }
 
   function removeLine(index: number) {
     setLines((prev) => (prev.length > 2 ? prev.filter((_, i) => i !== index) : prev));
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
+  async function handlePost() {
+    if (!canPost || postJournal.isPending) {
+      return;
+    }
 
     try {
       const res = await postJournal.mutateAsync({
@@ -91,7 +94,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
       size="2xl"
       onClose={onClose}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form {...formProps} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Input id="jv-date" type="date" label={t('manual.entryDate')} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required />
           <div className="sm:col-span-2">
@@ -162,7 +165,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common:actions.cancel')}
           </Button>
-          <Button type="submit" variant="primary" disabled={!isBalanced || postJournal.isPending}>
+          <Button {...postButtonProps} variant="primary" disabled={!canPost || postJournal.isPending}>
             {postJournal.isPending ? t('common:states.posting') : t('manual.post')}
           </Button>
         </div>

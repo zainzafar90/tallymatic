@@ -196,7 +196,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           currencyPrefix={currencyPrefix}
           rows={d.topSuppliers}
           onAction={() => onNavigate('purchase-suppliers')}
-          onSelectParty={(supplierId) => onNavigate('purchases', { supplierId, action: 'pay' })}
+          onSelectParty={(supplierId) => onNavigate('purchase-suppliers', { supplierId })}
         />
       </div>
     </div>

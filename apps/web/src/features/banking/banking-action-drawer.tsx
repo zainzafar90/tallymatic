@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { BankingEntryFields } from './banking-entry-fields';
-import { buildInitialEntryForm, type BankingEntryForm } from './banking-entry-form';
+import { buildInitialEntryForm, isEntryFormComplete, type BankingEntryForm } from './banking-entry-form';
 import { useBankingMutations } from './banking.queries';
 import type { BankingOverviewDto } from './banking.types';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -29,20 +30,21 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
     mutations.voucher.isPending ||
     mutations.contra.isPending;
 
-  const targetCategory = mode === 'receipt' ? 'income' : 'expense';
-
   function updateField<K extends keyof BankingEntryForm>(key: K, value: BankingEntryForm[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
   useEffect(() => {
-    const firstMatch = data.expenseAccounts.find((a) => a.category === targetCategory)?.code ?? '';
+    setForm((prev) => ({ ...prev, offsetCode: '', entryDate: data.today, depositDate: data.today }));
+  }, [mode, data.today]);
 
-    setForm((prev) => ({ ...prev, offsetCode: firstMatch, entryDate: data.today, depositDate: data.today }));
-  }, [mode, data.expenseAccounts, data.today, targetCategory]);
+  const canSave = isEntryFormComplete(mode, form) && !isBusy;
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function handlePost() {
+    if (!canSave) {
+      return;
+    }
 
     try {
       if (mode === 'pdc') {
@@ -101,14 +103,14 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
 
   return (
     <SheetDialog isOpen={isOpen} title={t(`banking:drawer.titles.${mode}`)} size="md" onClose={onClose}>
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form {...formProps} className="space-y-4">
         <BankingEntryFields mode={mode} data={data} form={form} onChange={updateField} />
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common:actions.cancel')}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button {...postButtonProps} disabled={!canSave}>
             {isBusy ? t('common:states.saving') : t('common:actions.save')}
           </Button>
         </div>

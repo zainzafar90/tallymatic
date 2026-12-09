@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
@@ -7,6 +7,7 @@ import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import type { WarehousesOverviewDto } from './warehouses.api';
 import { useWarehouseMutations } from './warehouses.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -30,15 +31,15 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
   const defaultWh = data.warehouses.find((w) => w.isDefault) ?? data.warehouses[0];
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [date, setDate] = useState(data.today);
-  const [productId, setProductId] = useState(data.products[0]?.id ?? '');
+  const [productId, setProductId] = useState('');
   const [warehouseId, setWarehouseId] = useState(defaultWh?.id ?? '');
   const [offsetAccountCode, setOffsetAccountCode] = useState('');
   const [qty, setQty] = useState('1');
-  const [unitCost, setUnitCost] = useState('0');
+  const [unitCost, setUnitCost] = useState('');
   const [lotCode, setLotCode] = useState('');
   const [warrantyDays, setWarrantyDays] = useState('90');
   const [reference, setReference] = useState('');
-  const [uomId, setUomId] = useState(data.uoms[0]?.id ?? '');
+  const [uomId, setUomId] = useState('');
   const [factor, setFactor] = useState('12');
   const [packPrice, setPackPrice] = useState('');
 
@@ -51,8 +52,13 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
     .filter((w) => w.status === 'active')
     .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  const needsPick = !productId || (kind === 'product_uom' && !uomId);
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
+  async function handlePost() {
+    if (needsPick) {
+      return;
+    }
 
     try {
       if (kind === 'adjustment') {
@@ -91,7 +97,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
       title={kind === 'adjustment' ? t('drawers.adjustment.title') : t('drawers.packSize.title')}
       subtitle={kind === 'adjustment' ? t('drawers.adjustment.subtitle') : t('drawers.packSize.subtitle')}
     >
-      <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
+      <form className="space-y-4" {...formProps}>
         <Combobox label={t('common:fields.product')} value={productId} onChange={setProductId} options={productOptions} placeholder={t('drawers.adjustment.productPlaceholder')} />
 
         {kind === 'adjustment' && (
@@ -145,7 +151,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" disabled={adjustStock.isPending || upsertProductUom.isPending}>{t('common:actions.save')}</Button>
+          <Button {...postButtonProps} disabled={needsPick || adjustStock.isPending || upsertProductUom.isPending}>{t('common:actions.save')}</Button>
         </div>
       </form>
     </SheetDialog>

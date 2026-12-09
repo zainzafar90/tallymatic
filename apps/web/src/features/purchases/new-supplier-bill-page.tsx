@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -7,11 +7,13 @@ import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { InlineReceiptPanel } from '../sales/inline-receipt-panel';
 import { NewSupplierBillHeaderFields } from './new-supplier-bill-header-fields';
 import { useCreateSupplierBillMutation, usePurchasesOverview } from './purchases.queries';
 import type { PurchaseOrderDto } from './purchases.types';
 import { SupplierBillLinesSection, type BillExpRow, type BillProdRow } from './supplier-bill-lines-section';
+import { hasPartialBillRows } from './supplier-bill-row-validation';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface NewSupplierBillPageProps {
@@ -79,10 +81,9 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   }
 
   const data = ovQuery.data;
-  const activeSupplierId = supplierId || data.suppliers[0]?.id || '';
   const expAccounts = data.expenseAccounts ?? [{ id: 'default', code: '710101', name: 'Shop Rent & Utilities' }];
   const openPos = data.purchaseOrders.filter(
-    (po) => po.supplierId === activeSupplierId && (po.status === 'approved' || po.status === 'partially_fulfilled')
+    (po) => po.supplierId === supplierId && (po.status === 'approved' || po.status === 'partially_fulfilled')
   );
 
   function handleSelectPo(nextPoId: string) {
@@ -106,12 +107,19 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
     return s + net + net * ((Number(r.taxRatePct) || 0) / 100);
   }, 0);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
+  async function handlePost() {
     const validProds = prodRows.filter((r) => r.productId && Number(r.qty) > 0 && Number(r.unitCost) > 0);
     const validExps = expRows.filter((r) => r.accountCode && r.description.trim() && Number(r.amount) > 0);
 
-    if (!activeSupplierId || validProds.length + validExps.length === 0) {
+    if (!supplierId || hasPartialBillRows(prodRows, expRows)) {
+      toast.error(t('order.validation'));
+
+      return;
+    }
+
+    if (validProds.length + validExps.length === 0) {
       toast.error(t('newBill.validation'));
 
       return;
@@ -121,7 +129,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
 
     try {
       const res = await createMut.mutateAsync({
-        supplierId: activeSupplierId, sourcePoId: sourcePoId || undefined, allowOverbilling,
+        supplierId, sourcePoId: sourcePoId || undefined, allowOverbilling,
         billDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, idempotencyKey: idemKeyRef.current,
         inlinePayment: paidNow
           ? { amountMajor: paidNow, paymentMode: payMode as 'cash' | 'bank_transfer' | 'cheque', bankAccountCode: payBank || data.bankAccounts[0]?.code }
@@ -146,7 +154,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+    <form {...formProps} className="space-y-5">
       <SectionHeader
         title={t('newBill.title')}
         subtitle={t('newBill.subtitle')}
@@ -155,7 +163,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
             <Button type="button" size="xs" variant="outline" onClick={() => onNavigate('purchases')}>
               <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newBill.back')}
             </Button>
-            <Button type="submit" size="xs" variant="primary" disabled={createMut.isPending}>
+            <Button {...postButtonProps} size="xs" variant="primary" disabled={createMut.isPending}>
               {createMut.isPending ? t('common:states.posting') : t('actions.approvePostBill')}
             </Button>
           </div>
@@ -164,7 +172,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
 
       <NewSupplierBillHeaderFields
         suppliers={data.suppliers} openPos={openPos} currencyPrefix={currencyPrefix}
-        supplierId={activeSupplierId} sourcePoId={sourcePoId} billDate={billDate} dueDate={dueDate}
+        supplierId={supplierId} sourcePoId={sourcePoId} billDate={billDate} dueDate={dueDate}
         reference={reference} allowOverbilling={allowOverbilling}
         onSupplierChange={(id) => {
           setSupplierId(id);
@@ -180,7 +188,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
         onAddProd={() => setProdRows((p) => [...p, { key: `p-${Date.now()}`, productId: '', qty: '1', unitCost: '', taxRatePct: '0', lotCode: '', warrantyDays: '90', shelfExpiryDate: '' }])}
         onUpdateProd={(idx, patch) => setProdRows((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}
         onRemoveProd={(idx) => setProdRows((p) => p.filter((_, i) => i !== idx))}
-        onAddExp={() => setExpRows((p) => [...p, { key: `e-${Date.now()}`, accountCode: expAccounts[0]?.code ?? '710101', description: '', amount: '', taxRatePct: '0' }])}
+        onAddExp={() => setExpRows((p) => [...p, { key: `e-${Date.now()}`, accountCode: '', description: '', amount: '', taxRatePct: '0' }])}
         onUpdateExp={(idx, patch) => setExpRows((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}
         onRemoveExp={(idx) => setExpRows((p) => p.filter((_, i) => i !== idx))}
       />

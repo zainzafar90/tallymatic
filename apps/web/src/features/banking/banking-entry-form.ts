@@ -1,3 +1,4 @@
+import type { BankingDrawerMode } from './banking-action-drawer';
 import type { BankingOverviewDto } from './banking.types';
 
 export interface BankingEntryForm {
@@ -15,13 +16,13 @@ export interface BankingEntryForm {
   memo: string;
 }
 
-export function buildInitialEntryForm(data: BankingOverviewDto): BankingEntryForm {
+export function buildInitialEntryForm(data: Pick<BankingOverviewDto, 'today'>): BankingEntryForm {
   return {
     direction: 'PDCR',
-    customerId: data.customers[0]?.id ?? '',
-    supplierId: data.suppliers[0]?.id ?? '',
-    fromCode: data.bankAccounts[0]?.code ?? '',
-    toCode: data.bankAccounts[1]?.code ?? data.bankAccounts[0]?.code ?? '',
+    customerId: '',
+    supplierId: '',
+    fromCode: '',
+    toCode: '',
     offsetCode: '',
     amount: '',
     entryDate: data.today,
@@ -30,4 +31,22 @@ export function buildInitialEntryForm(data: BankingOverviewDto): BankingEntryFor
     depositDate: data.today,
     memo: '',
   };
+}
+
+export function isEntryFormComplete(mode: BankingDrawerMode, form: BankingEntryForm): boolean {
+  const hasAmount = form.amount.trim() !== '';
+
+  if (mode === 'contra') {
+    return hasAmount && Boolean(form.customerId && form.supplierId);
+  }
+
+  if (mode === 'transfer') {
+    return hasAmount && Boolean(form.fromCode && form.toCode) && form.fromCode !== form.toCode;
+  }
+
+  if (mode === 'pdc') {
+    return hasAmount && Boolean(form.fromCode && (form.direction === 'PDCR' ? form.customerId : form.supplierId));
+  }
+
+  return hasAmount && Boolean(form.fromCode && form.offsetCode);
 }

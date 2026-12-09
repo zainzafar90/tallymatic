@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { QueryErrorState } from '../../components/ui/query-error-state';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
@@ -95,6 +96,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   }
 
   const data = regQuery.data;
+  const { formProps } = usePostingForm(() => void handlePost());
   const prefs = smartQuery.data?.preferences;
   const defaultTpl = (prefs?.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
   const activeReceiptBank = rcp.bank || data.bankAccounts?.[0]?.code || '230901';
@@ -111,8 +113,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const rawTotal = preview ? preview.total : fallbackTotal;
   const estimatedTotal = prefs?.roundOffSales ? Math.round(rawTotal) : rawTotal;
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handlePost() {
     const validLines = lines.filter((l) => l.productId && Number(l.qty) > 0);
 
     if (!customerId || validLines.length === 0) {
@@ -170,7 +171,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+    <form {...formProps} className="space-y-5">
       <NewSalesInvoiceHeader
         isDuplicate={Boolean(initialCopyInvoiceId)}
         fiscalMode={sessionQuery.data?.organization?.fiscalMode ?? 'off'}

@@ -52,8 +52,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Claim/Contra Lock Order, Fixed Asset
     }, `cap-${sfx}`)).status).toBe(201);
 
     const buA = ((await (await send(app, 'POST', '/api/masters/business-units', { code: 'UA', name: 'Unit A', priorityRank: 1 })).json()) as { businessUnit: { id: string } }).businessUnit.id;
-    const cust = ((await (await send(app, 'POST', '/api/masters/customers', { businessName: 'R7 Customer', termDays: 0 })).json()) as { customer: { id: string } }).customer.id;
     const sup = ((await (await send(app, 'POST', '/api/masters/suppliers', { businessName: 'R7 Supplier', termDays: 0 })).json()) as { supplier: { id: string } }).supplier.id;
+    const cust = ((await (await send(app, 'POST', '/api/masters/customers', { businessName: 'R7 Customer', termDays: 0, linkedSupplierId: sup })).json()) as { customer: { id: string } }).customer.id;
     const pA = ((await (await send(app, 'POST', '/api/masters/products', {
       code: `P-${sfx.slice(-4)}`, name: 'Warranty Item', defaultBusinessUnitId: buA,
       purchaseCostMajor: '400', salePriceMajor: '1000', defaultCustomerWarrantyDays: 90, defaultSupplierWarrantyDays: 180,

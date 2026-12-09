@@ -33,7 +33,7 @@ export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBa
           <Button type="button" size="xs" variant="outline" onClick={onBack}>
             <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newInvoice.backToInvoices')}
           </Button>
-          <Button type="submit" size="xs" variant="primary" disabled={isPosting}>
+          <Button type="submit" name="post" size="xs" variant="primary" disabled={isPosting}>
             {isPosting ? t('common:states.posting') : t('newInvoice.approvePost')}
           </Button>
         </div>

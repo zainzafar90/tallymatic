@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { SalesRegisterResponse } from './sales-register.api';
 import { useBatchInvoicesMutation } from './sales-register.queries';
@@ -31,12 +32,9 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const prodById = new Map(data.products.map((p) => [p.id, p]));
-  const firstCust = data.customers[0]?.id ?? '';
-  const firstProd = data.products[0];
   const [invoiceDate, setInvoiceDate] = useState(() => todayPktIsoDate());
   const [rows, setRows] = useState<BatchRow[]>([
-    { key: 'b-1', customerId: firstCust, productId: firstProd?.id ?? '', qty: '1', unitPrice: '' },
-    { key: 'b-2', customerId: data.customers[1]?.id ?? firstCust, productId: firstProd?.id ?? '', qty: '1', unitPrice: '' },
+    { key: 'b-1', customerId: '', productId: '', qty: '1', unitPrice: '' },
   ]);
   const batchMut = useBatchInvoicesMutation();
   const idemKeyRef = useRef(crypto.randomUUID());
@@ -44,7 +42,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
   function addRow() {
     setRows((prev) => [
       ...prev,
-      { key: `b-${Date.now()}-${prev.length}`, customerId: firstCust, productId: firstProd?.id ?? '', qty: '1', unitPrice: '' },
+      { key: `b-${Date.now()}-${prev.length}`, customerId: '', productId: '', qty: '1', unitPrice: '' },
     ]);
   }
 
@@ -52,11 +50,11 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const valid = rows.filter((r) => r.customerId && r.productId && Number(r.qty) > 0);
+  async function handlePost() {
+    const touched = rows.filter((r) => r.customerId || r.productId);
+    const valid = touched.filter((r) => r.customerId && r.productId && Number(r.qty) > 0);
 
-    if (valid.length === 0) {
+    if (valid.length === 0 || valid.length !== touched.length) {
       toast.error(t('batch.toast.addRow'));
 
       return;
@@ -87,6 +85,8 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
     }
   }
 
+  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+
   return (
     <SheetDialog
       isOpen={isOpen}
@@ -95,7 +95,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
       size="2xl"
       onClose={onClose}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form {...formProps} className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="w-48">
             <Input type="date" label={t('header.invoiceDate')} value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} required />
@@ -154,7 +154,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={batchMut.isPending}>
+          <Button {...postButtonProps} variant="primary" disabled={batchMut.isPending}>
             {batchMut.isPending ? t('common:states.posting') : t('batch.postInvoices', { count: rows.length })}
           </Button>
         </div>
