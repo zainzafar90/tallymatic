@@ -1,15 +1,16 @@
 import { sql } from 'drizzle-orm';
 import type { TallymaticTx } from '@tallymatic/db';
 
-export async function queryDashboardTodaySqlTx(tx: TallymaticTx, organizationId: string, today: string) {
+export async function queryDashboardTodaySqlTx(tx: TallymaticTx, organizationId: string, today: string, branchId?: string) {
+  const branchSql = branchId ? sql`AND branch_id = ${branchId}::uuid` : sql``;
   const res = await tx.execute(sql`
     SELECT
       (SELECT COUNT(*)::int FROM sales_invoices
         WHERE organization_id = ${organizationId} AND doc_type = 'SI'
-          AND invoice_date = ${today} AND status IN ('approved', 'partially_paid', 'paid')) AS sales_count,
+          AND invoice_date = ${today} AND status IN ('approved', 'partially_paid', 'paid') ${branchSql}) AS sales_count,
       (SELECT COALESCE(SUM(total_minor), 0)::text FROM sales_invoices
         WHERE organization_id = ${organizationId} AND doc_type = 'SI'
-          AND invoice_date = ${today} AND status IN ('approved', 'partially_paid', 'paid')) AS sales_minor,
+          AND invoice_date = ${today} AND status IN ('approved', 'partially_paid', 'paid') ${branchSql}) AS sales_minor,
       (SELECT COUNT(DISTINCT customer_id)::int FROM sales_invoices
         WHERE organization_id = ${organizationId} AND doc_type = 'SI'
           AND status IN ('approved', 'partially_paid') AND balance_due_minor > 0

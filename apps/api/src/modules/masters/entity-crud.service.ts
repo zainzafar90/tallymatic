@@ -12,6 +12,7 @@ import type {
   UpdateCategoryInput,
 } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { createBranchWarehousesTx } from './branch-warehouses.helper.js';
 
 export {
   createChequeBook,
@@ -79,7 +80,13 @@ export async function createBranch(db: TallymaticDb, orgId: string, input: Creat
     const [created] = await tx.insert(branches)
       .values({ organizationId: orgId, code: input.code, name: input.name, isDefault: input.isDefault }).returning();
 
-    return { branch: created };
+    if (!created) {
+      throw new DomainError('Branch insert returned no rows', 500, 'BRANCH_CREATE_FAILED');
+    }
+
+    const defaultWarehouseId = await createBranchWarehousesTx(tx, orgId, created);
+
+    return { branch: { ...created, posDefaultsJson: { defaultWarehouseId } } };
   });
 }
 

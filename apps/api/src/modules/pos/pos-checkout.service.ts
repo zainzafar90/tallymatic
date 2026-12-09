@@ -46,6 +46,8 @@ export async function runPosCheckout(
           throw new DomainError(`Invalid POS bank/till nominal ${bankCode}`, 400, 'INVALID_BANK_NOMINAL');
         }
 
+        let warehouseBranchId: string | undefined;
+
         if (payload.warehouseId) {
           const [wh] = await tx
             .select()
@@ -56,6 +58,8 @@ export async function runPosCheckout(
           if (!wh || wh.status !== 'active') {
             throw new NotFoundError('Active POS warehouse not found');
           }
+
+          warehouseBranchId = wh.branchId ?? undefined;
 
           if (wh.warehouseType === 'quarantine_claim') {
             throw new DomainError('Cannot sell stock from a quarantine claim warehouse', 400, 'QUARANTINE_SALE_FORBIDDEN');
@@ -122,6 +126,7 @@ export async function runPosCheckout(
           organizationId,
           actorId,
           warehouseId: payload.warehouseId,
+          branchId: warehouseBranchId,
           customerId: customer.id,
           invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',

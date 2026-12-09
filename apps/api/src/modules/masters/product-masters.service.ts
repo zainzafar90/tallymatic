@@ -3,7 +3,6 @@ import { products, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import type { CreateProductInput, UpdateProductInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeProduct } from './masters.query.js';
 import {
@@ -26,14 +25,13 @@ export async function createProduct(
       scope: 'POST:/api/masters/products',
       requestPayload: payload,
       execute: async () => {
-        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const unitId = await resolveDefaultUnitIdTx(tx, organizationId, payload.defaultBusinessUnitId);
         const uomId = await resolveBaseUomIdTx(tx, organizationId, payload.baseUomId);
 
         await assertSupplierTx(tx, organizationId, payload.preferredSupplierId);
         await assertCategoryTx(tx, organizationId, payload.categoryId);
 
-        const code = payload.code ?? (await nextMasterCodeTx(tx, organizationId, defaults.branchId, 'SKU'));
+        const code = payload.code ?? (await nextMasterCodeTx(tx, organizationId, 'SKU'));
         const [created] = await tx
           .insert(products)
           .values({

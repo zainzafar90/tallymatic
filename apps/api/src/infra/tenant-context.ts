@@ -1,8 +1,10 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { TallymaticDb } from '@tallymatic/db';
 import type { TallymaticAuth } from './auth.js';
+import { withTenantTx } from '@tallymatic/db';
 import { loadApiConfig } from '../config/env.js';
 import { ForbiddenError, UnauthorizedError } from './errors.js';
+import { assertOrgBranchTx, runWithRequestBranch } from './request-branch.js';
 import { resolveActiveMembershipTx } from '../modules/tenant/session-membership.helper.js';
 
 export {
@@ -140,6 +142,16 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
     c.set('permissions', resolved.permissions);
     c.set('permissionAuthorized', false);
 
-    await next();
+    const branchHeader = c.req.header('x-branch-id')?.trim() || undefined;
+
+    const orgId = resolved.organizationId;
+
+    if (branchHeader) {
+      await withTenantTx(options.adminDb, orgId, (tx) =>
+        assertOrgBranchTx(tx, orgId, branchHeader, { activeOnly: true })
+      );
+    }
+
+    await runWithRequestBranch(branchHeader, () => next());
   };
 }

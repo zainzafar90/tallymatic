@@ -98,11 +98,21 @@ export async function nextDocumentNumberTx(
 export async function nextMasterCodeTx(
   tx: TallymaticTx,
   organizationId: string,
-  branchId: string,
   entityCode: 'CUST' | 'SUP' | 'SKU'
 ): Promise<string> {
   const prefix = `${entityCode}-`;
   const scope = 'MASTER';
+  const [defaultBranch] = await tx
+    .select({ id: branches.id })
+    .from(branches)
+    .where(and(eq(branches.organizationId, organizationId), eq(branches.isDefault, true)))
+    .limit(1);
+
+  if (!defaultBranch) {
+    throw new DomainError('Default branch is required for master codes', 400, 'TENANT_INCOMPLETE');
+  }
+
+  const branchId = defaultBranch.id;
 
   await tx
     .insert(documentSequences)

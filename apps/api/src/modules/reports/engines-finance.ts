@@ -2,6 +2,8 @@ import { asc, eq } from 'drizzle-orm';
 import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tallymatic/accounting-core';
 import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
 import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
+import { DomainError } from '../../infra/errors.js';
+import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
 import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
@@ -14,6 +16,10 @@ export async function runFinancialStatementsEngine(
   canViewBanks = true,
   staleMonthsOut?: Set<string>
 ): Promise<ReportExecutionResult> {
+  if (req.branchId) {
+    await assertOrgBranchTx(tx, req.organizationId, req.branchId, { activeOnly: false });
+  }
+
   const acctRows = await tx
     .select({ id: accounts.id, code: accounts.code, name: accounts.name, category: accounts.category, isBankOrCash: accounts.isBankOrCash })
     .from(accounts)
@@ -21,6 +27,11 @@ export async function runFinancialStatementsEngine(
     .orderBy(asc(accounts.code));
   const preset = req.presetName ?? 'Trial Balance';
   const variant = resolveReportVariant(req.engineId, preset);
+
+  if (req.branchId && variant === 'balance_sheet') {
+    throw new DomainError('Balance sheet cannot be filtered by branch', 400, 'BRANCH_FILTER_UNSUPPORTED');
+  }
+
   const effectiveFromDate = variant === 'balance_sheet' ? undefined : req.fromDate;
 
   let tb: TrialBalanceReport;
@@ -33,6 +44,7 @@ export async function runFinancialStatementsEngine(
       fromDate: effectiveFromDate,
       toDate: req.toDate,
       businessUnitId: req.businessUnitId,
+      branchId: req.branchId,
       projectId: req.projectId,
       excludeBankAccounts: !canViewBanks,
       staleMonthsOut,
@@ -44,7 +56,8 @@ export async function runFinancialStatementsEngine(
       tx.select().from(journalLines).where(eq(journalLines.organizationId, req.organizationId)),
     ]);
     const bankIds = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.id));
-    const lineRows = canViewBanks ? rawLineRows : rawLineRows.filter((l) => !bankIds.has(l.accountId));
+    const visibleLineRows = canViewBanks ? rawLineRows : rawLineRows.filter((l) => !bankIds.has(l.accountId));
+    const lineRows = req.branchId ? visibleLineRows.filter((l) => l.branchId === req.branchId) : visibleLineRows;
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
     const nameById = new Map(acctRows.map((a) => [a.id, a.name]));
 

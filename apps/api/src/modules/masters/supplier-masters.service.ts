@@ -3,7 +3,6 @@ import { customers, suppliers, withTenantTx, type TallymaticDb, type TallymaticT
 import type { CreateSupplierInput, UpdateSupplierInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeSupplier } from './masters.query.js';
 
@@ -39,12 +38,10 @@ export async function createSupplier(
       scope: 'POST:/api/masters/suppliers',
       requestPayload: payload,
       execute: async () => {
-        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-
         await assertLinkedCustomerTx(tx, organizationId, payload.linkedCustomerId);
 
         const accountNumber =
-          payload.accountNumber ?? (await nextMasterCodeTx(tx, organizationId, defaults.branchId, 'SUP'));
+          payload.accountNumber ?? (await nextMasterCodeTx(tx, organizationId, 'SUP'));
 
         const [created] = await tx
           .insert(suppliers)

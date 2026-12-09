@@ -84,6 +84,9 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Octal opening gate, tax annex guards
 
     expect(shell.status).toBe(200);
     expect(shellBody.length).toBeLessThan(5 * 1024);
-    expect(JSON.parse(shellBody)).toEqual({ atRiskLots: expect.any(Number) });
+    expect(JSON.parse(shellBody)).toEqual({
+      atRiskLots: expect.any(Number),
+      branches: [expect.objectContaining({ isDefault: true })],
+    });
   });
 });

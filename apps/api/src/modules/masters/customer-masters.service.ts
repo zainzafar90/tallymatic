@@ -9,7 +9,6 @@ import {
 } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeCustomer } from './masters.query.js';
 
@@ -57,12 +56,10 @@ export async function createCustomer(
       scope: 'POST:/api/masters/customers',
       requestPayload: payload,
       execute: async () => {
-        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-
         await assertLinkedSupplierTx(tx, organizationId, payload.linkedSupplierId);
 
         const accountNumber =
-          payload.accountNumber ?? (await nextMasterCodeTx(tx, organizationId, defaults.branchId, 'CUST'));
+          payload.accountNumber ?? (await nextMasterCodeTx(tx, organizationId, 'CUST'));
         const creditLimitMinor = resolveOptionalMinor(payload.creditLimitMinor, payload.creditLimitMajor);
         const liveKhataToken = `kh_${randomBytes(12).toString('hex')}`;
 

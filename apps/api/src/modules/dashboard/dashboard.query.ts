@@ -4,7 +4,9 @@ import {
   withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
@@ -30,13 +32,18 @@ export async function getExecutiveDashboard(
   roleView = 'executive',
   period: DashboardPeriod = 'fy',
   monthsCount = 12,
-  actor?: CostActorContext
+  actor?: CostActorContext,
+  branchId?: string
 ) {
   const staleMonthsOut = new Set<string>();
   const result = await withTenantTx(
     db,
     organizationId,
     async (tx) => {
+      if (branchId) {
+        await assertOrgBranchTx(tx, organizationId, branchId, { activeOnly: false });
+      }
+
       const today = todayIsoDate();
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
@@ -73,10 +80,13 @@ export async function getExecutiveDashboard(
         queryDashboardDivisionCashSqlTx(tx, organizationId),
         queryDashboardCountsSqlTx(tx, organizationId),
         queryMonthlySalesReturnsSqlTx(tx, { organizationId, todayIso: today, monthsCount }),
-        queryDashboardTodaySqlTx(tx, organizationId, today),
+        queryDashboardTodaySqlTx(tx, organizationId, today, branchId),
       ]);
 
-      const { tb, periodPnl, cashFlowSeries, pnlSeries } = ledger;
+      const { periodPnl, cashFlowSeries, pnlSeries } = ledger;
+      const tb = branchId && !hideCost
+        ? await queryAccrualTrialBalanceSqlTx(tx, { organizationId, acctRows, branchId })
+        : ledger.tb;
       const tbByCode = new Map(tb.rows.map((r) => [r.accountCode, r.netDebitMinor - r.netCreditMinor]));
       const activeBanks = acctRows.filter((a) => a.isBankOrCash && a.status === 'active');
       const bankBalances = activeBanks.map((a) => ({ code: a.code, name: a.name, balance: minorToNumber(tbByCode.get(a.code) ?? 0n) }));

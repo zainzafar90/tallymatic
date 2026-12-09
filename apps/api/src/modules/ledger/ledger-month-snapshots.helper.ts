@@ -87,10 +87,11 @@ export async function queryHybridAccountTotalsTx(
     fromDate?: string;
     toDate?: string;
     businessUnitId?: string;
+    branchId?: string;
     projectId?: string;
   }
 ): Promise<HybridAccountTotalsResult> {
-  const { organizationId, fromDate, toDate, businessUnitId, projectId } = params;
+  const { organizationId, fromDate, toDate, businessUnitId, branchId, projectId } = params;
   const [metaRes, validRes] = await Promise.all([
     tx.execute(sql`
       SELECT TO_CHAR((NOW() AT TIME ZONE 'UTC') - INTERVAL '1 day', 'YYYY-MM') AS closed_before,
@@ -118,11 +119,13 @@ export async function queryHybridAccountTotalsTx(
     return { totalsByAcctId: new Map(), staleMonths: [], usedSnapshotMonths: [] };
   }
 
-  const validMonths = new Set((validRes.rows as Array<{ year_month: string }>).map((r) => r.year_month));
+  /* Snapshots carry no branch; branch totals read live lines */
+  const validMonths = new Set(branchId ? [] : (validRes.rows as Array<{ year_month: string }>).map((r) => r.year_month));
   const plan = planMonthSnapshotSplit({ minEntryDate, closedBefore, validMonths, fromDate, toDate });
   const buFilterSnap = businessUnitId ? sql`AND s.business_unit_id = ${businessUnitId}::uuid` : sql``;
   const projFilterSnap = projectId ? sql`AND s.project_id = ${projectId}::uuid` : sql``;
   const buFilterLive = businessUnitId ? sql`AND jl.business_unit_id = ${businessUnitId}::uuid` : sql``;
+  const branchFilterLive = branchId ? sql`AND jl.branch_id = ${branchId}::uuid` : sql``;
   const projFilterLive = projectId ? sql`AND jl.project_id = ${projectId}::uuid` : sql``;
 
   const [snapRes, liveRes] = await Promise.all([
@@ -143,7 +146,7 @@ export async function queryHybridAccountTotalsTx(
       organizationId,
       liveRanges: plan.liveRanges,
       useIndexOnlySaop: plan.coveredMonths.length > 0,
-      buFilterLive,
+      buFilterLive: sql`${buFilterLive} ${branchFilterLive}`,
       projFilterLive,
     }),
   ]);

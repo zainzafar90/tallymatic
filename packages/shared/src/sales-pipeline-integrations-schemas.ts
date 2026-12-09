@@ -9,6 +9,7 @@ export const runReportSchema = z.object({
   toDate: isoDateSchema.optional(),
   basis: z.enum(['accrual', 'cash']).default('accrual'),
   businessUnitId: z.string().uuid().optional(),
+  branchId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
   partyId: z.string().uuid().optional(),
   year: z.number().int().min(2000).max(2100).optional(),

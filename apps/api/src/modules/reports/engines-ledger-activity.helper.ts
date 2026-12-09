@@ -36,6 +36,10 @@ export function buildLedgerActivityReport(params: {
       return false;
     }
 
+    if (req.branchId && l.branchId !== req.branchId) {
+      return false;
+    }
+
     if (req.projectId && l.projectId !== req.projectId) {
       return false;
     }

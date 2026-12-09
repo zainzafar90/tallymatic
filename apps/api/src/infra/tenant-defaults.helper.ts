@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { branches, warehouses, type TallymaticTx } from '@tallymatic/db';
 import { DomainError } from './errors.js';
+import { currentRequestBranchId } from './request-branch.js';
 
 export interface TenantDefaults {
   branchId: string;
@@ -15,9 +16,20 @@ export async function resolveTenantDefaultsTx(
   const branchRows = await tx.select().from(branches).where(eq(branches.organizationId, organizationId));
   const whRows = await tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId));
 
-  const branch = branchRows.find((row) => row.isDefault) ?? branchRows[0];
-  const mainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
-  const quarantineWh = whRows.find((row) => row.warehouseType === 'quarantine_claim') ?? mainWh;
+  const requestBranchId = currentRequestBranchId();
+  const requestBranch = requestBranchId ? branchRows.find((row) => row.id === requestBranchId) : undefined;
+  const branch = requestBranch ?? branchRows.find((row) => row.isDefault) ?? branchRows[0];
+  const orgMainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
+  const branchWhs = requestBranch ? whRows.filter((row) => row.branchId === requestBranch.id && row.status === 'active') : [];
+  const preferredId = requestBranch?.posDefaultsJson?.defaultWarehouseId;
+  const mainWh =
+    branchWhs.find((row) => row.id === preferredId) ??
+    branchWhs.find((row) => row.warehouseType === 'standard') ??
+    orgMainWh;
+  const quarantineWh =
+    branchWhs.find((row) => row.warehouseType === 'quarantine_claim') ??
+    whRows.find((row) => row.warehouseType === 'quarantine_claim') ??
+    mainWh;
 
   if (!branch || !mainWh || !quarantineWh) {
     throw new DomainError(`Tenant ${organizationId} is missing default branch or warehouses`, 400, 'TENANT_INCOMPLETE');

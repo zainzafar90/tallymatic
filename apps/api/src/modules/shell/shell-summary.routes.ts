@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { addDaysIso } from '@tallymatic/accounting-core';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { branches, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 
 export function createShellSummaryRoutes(db: TallymaticDb) {
@@ -17,7 +17,7 @@ export function createShellSummaryRoutes(db: TallymaticDb) {
     async (c) => {
       const organizationId = c.get('organizationId');
       const cutoff30 = addDaysIso(todayIsoDate(), 30);
-      const atRiskLots = await withTenantTx(
+      const summary = await withTenantTx(
         db,
         organizationId,
         async (tx) => {
@@ -29,12 +29,22 @@ export function createShellSummaryRoutes(db: TallymaticDb) {
                 OR (l.shelf_expiry_date IS NOT NULL AND l.shelf_expiry_date <= ${cutoff30}))
           `);
 
-          return (res.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0;
+          const atRisk = (res.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0;
+          const branchRows = await tx
+            .select({ id: branches.id, code: branches.code, name: branches.name, isDefault: branches.isDefault })
+            .from(branches)
+            .where(and(eq(branches.organizationId, organizationId), eq(branches.status, 'active')))
+            .orderBy(desc(branches.isDefault), asc(branches.name));
+
+          return {
+            atRisk,
+            branchList: branchRows.map((b) => ({ id: b.id, code: b.code, name: b.name, isDefault: b.isDefault })),
+          };
         },
         { accessMode: 'read only' }
       );
 
-      return c.json({ atRiskLots });
+      return c.json({ atRiskLots: summary.atRisk, branches: summary.branchList });
     }
   );
 
