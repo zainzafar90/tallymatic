@@ -47,7 +47,7 @@ export function AsyncMultiSelect({
 
       <PopoverPanel
         anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-        className="z-[80] w-[var(--button-width)] min-w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl dark:bg-zinc-900/95 dark:ring-white/15"
+        className="z-[80] w-[var(--button-width)] min-w-96 max-w-[calc(100vw-2rem)] rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl dark:bg-zinc-900/95 dark:ring-white/15"
       >
         <div className="relative mb-1">
           <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-400" />
