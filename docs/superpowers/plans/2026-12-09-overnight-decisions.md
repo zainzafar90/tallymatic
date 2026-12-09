@@ -18,6 +18,10 @@ Decisions made while the owner was asleep, 2026-12-09. Each is reversible; say w
 17. **Bank ledger:** real paging, 50 rows per page, each page shows its own opening and closing.
 19. **Invoice / Bill toggle defaults to Credit** (not Cash) so nothing is recorded as paid by accident. Cash posts the full amount into the cash drawer; Bank needs an explicit bank account. Clicking the "last rate" hint fills the rate. Discount and Tax stay per line, under More options.
 20. **Staging sign-in:** production users were copied into staging, but I can't sign in as you. For browser testing I created a separate test login on staging only (never on production).
+21. **Double-click guard:** the shared posting hook now ignores a second submit while the first is in flight (all 14 posting forms).
+22. **Staging test data:** browser tests posted 6 expenses (EP-MAIN-2627-0001..0006, 10 each, "UAT test") and 1 receipt (SR-MAIN-2627-0005, 10) on staging only.
+23. **Not pushed:** branch `simplified-shop-flows` is local only (not pushed to GitHub). Production (tezaccount.com) was never deployed or changed.
+24. **Known leftovers:** cost-hidden users' bank ledger still scans hidden-entry ids unpaged (performance only); `/api/shell/summary` returns an expiring-lot count to all members by design; a stock transfer drawer closed mid-retry forgets its pending key.
 18. **Khata:** biggest balance first, zero balances hidden (chip to show; search includes them). Running balance is a new ledger timeline above the existing invoice/receipt feed.
 4. **Cash-basis P&L:** each side of an unbalanced Division subset is scaled by the same settled ratio (keeps totals equal; possible 1-paisa rounding per subset). Cash toggle stays visible.
 5. **Report party filter:** tax/WHT engines reject a party filter with 400 instead of ignoring it (filter not built for them yet).
