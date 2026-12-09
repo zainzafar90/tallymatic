@@ -8,10 +8,7 @@ export interface QueuedPosOrder {
   failedMessage?: string;
 }
 
-export interface PosQueueStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
+export type PosQueueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
 export interface PosOfflineQueue {
   enqueue(order: QueuedPosOrder): void;
@@ -20,17 +17,17 @@ export interface PosOfflineQueue {
   markFailed(clientOfflineId: string, message: string): void;
 }
 
-export function posQueueStorageKey(orgId: string, userId: string): string {
-  return `tallymatic_pos_offline_queue_v3:${orgId}:${userId}`;
+export function posQueuePrefix(orgId: string, userId: string): string {
+  return `tallymatic_pos_offline_v3:${orgId}:${userId}:`;
 }
 
-function readItems(storage: PosQueueStorage, key: string): QueuedPosOrder[] {
+function parseQueuedOrder(raw: string | null): QueuedPosOrder | null {
   try {
-    const parsed: unknown = JSON.parse(storage.getItem(key) ?? '[]');
+    const parsed = JSON.parse(raw ?? 'null') as QueuedPosOrder | null;
 
-    return Array.isArray(parsed) ? (parsed as QueuedPosOrder[]) : [];
+    return parsed && typeof parsed.clientOfflineId === 'string' && parsed.payload ? parsed : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -39,18 +36,30 @@ export function createPosOfflineQueue(
   userId: string,
   storage: PosQueueStorage = window.localStorage
 ): PosOfflineQueue {
-  const key = posQueueStorageKey(orgId, userId);
+  const prefix = posQueuePrefix(orgId, userId);
+  const keyOf = (id: string) => `${prefix}${id}`;
 
-  /* Re-read before every write so other tabs survive */
-  function update(change: (items: QueuedPosOrder[]) => QueuedPosOrder[]): void {
-    storage.setItem(key, JSON.stringify(change(readItems(storage, key))));
+  function list(): QueuedPosOrder[] {
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
+      (k): k is string => k !== null && k.startsWith(prefix)
+    );
+    const orders = keys.map((k) => parseQueuedOrder(storage.getItem(k)));
+
+    return orders
+      .filter((o): o is QueuedPosOrder => o !== null)
+      .sort((a, b) => a.queuedAt.localeCompare(b.queuedAt) || a.clientOfflineId.localeCompare(b.clientOfflineId));
   }
 
   return {
-    list: () => readItems(storage, key),
-    enqueue: (order) => update((items) => [...items.filter((i) => i.clientOfflineId !== order.clientOfflineId), order]),
-    remove: (id) => update((items) => items.filter((i) => i.clientOfflineId !== id)),
-    markFailed: (id, message) =>
-      update((items) => items.map((i) => (i.clientOfflineId === id ? { ...i, failedMessage: message } : i))),
+    list,
+    enqueue: (order) => storage.setItem(keyOf(order.clientOfflineId), JSON.stringify(order)),
+    remove: (id) => storage.removeItem(keyOf(id)),
+    markFailed: (id, message) => {
+      const current = parseQueuedOrder(storage.getItem(keyOf(id)));
+
+      if (current) {
+        storage.setItem(keyOf(id), JSON.stringify({ ...current, failedMessage: message }));
+      }
+    },
   };
 }

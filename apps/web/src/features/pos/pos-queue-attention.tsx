@@ -4,20 +4,30 @@ import type { QueuedPosOrder } from './pos-offline-queue';
 
 export interface PosQueueAttentionProps {
   items: QueuedPosOrder[];
+  legacyItems: QueuedPosOrder[];
   onDiscard: (clientOfflineId: string) => void;
+  onAdoptLegacy: (clientOfflineId: string) => void;
+  onDiscardLegacy: (clientOfflineId: string) => void;
 }
 
-export function PosQueueAttention({ items, onDiscard }: PosQueueAttentionProps) {
+export function PosQueueAttention({ items, legacyItems, onDiscard, onAdoptLegacy, onDiscardLegacy }: PosQueueAttentionProps) {
   const { t } = useTranslation('pos');
   const failed = items.filter((item) => item.failedMessage);
+  const count = failed.length + legacyItems.length;
 
-  if (failed.length === 0) {
+  if (count === 0) {
     return null;
+  }
+
+  function confirmThen(message: string, run: () => void) {
+    if (window.confirm(message)) {
+      run();
+    }
   }
 
   return (
     <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
-      <p className="font-semibold">{t('attention.heading', { count: failed.length })}</p>
+      <p className="font-semibold">{t('attention.heading', { count })}</p>
       <ul className="space-y-2">
         {failed.map((item) => (
           <li key={item.clientOfflineId} className="flex items-center justify-between gap-3">
@@ -27,6 +37,21 @@ export function PosQueueAttention({ items, onDiscard }: PosQueueAttentionProps) 
             <Button size="sm" variant="outline" onClick={() => onDiscard(item.clientOfflineId)}>
               {t('attention.discard')}
             </Button>
+          </li>
+        ))}
+        {legacyItems.map((item) => (
+          <li key={item.clientOfflineId} className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {t('attention.older', { date: item.payload.saleDate, count: item.payload.lines.length, total: item.summaryTotal })}
+            </span>
+            <span className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => confirmThen(t('attention.confirmSync'), () => onAdoptLegacy(item.clientOfflineId))}>
+                {t('attention.syncHere')}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => confirmThen(t('attention.confirmDiscard'), () => onDiscardLegacy(item.clientOfflineId))}>
+                {t('attention.discard')}
+              </Button>
+            </span>
           </li>
         ))}
       </ul>

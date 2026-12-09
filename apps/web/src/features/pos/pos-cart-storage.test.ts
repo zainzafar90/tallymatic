@@ -1,0 +1,58 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { stubBrowserStorage } from './pos-memory-storage';
+import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
+
+const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
+
+const saved: PersistedPosCart = {
+  cart,
+  clientOfflineId: 'pos-1',
+  draft: {
+    customerId: 'c1',
+    bankAccountCode: 'bank-1',
+    paymentMode: 'bank',
+    taxRatePct: 18,
+    discountType: 'pct',
+    discountValue: '2.55',
+    tendered: '20',
+  },
+  submitted: {
+    summaryTotal: 9.5,
+    payload: {
+      saleDate: '2026-12-09',
+      paymentMode: 'bank',
+      clientOfflineId: 'pos-1',
+      customerId: 'c1',
+      discountType: 'pct',
+      discountValue: 2.55,
+      lines: [{ productId: 'p', qty: 2, taxRatePct: 18 }],
+    },
+  },
+};
+
+beforeEach(() => {
+  stubBrowserStorage();
+});
+
+describe('pos cart storage', () => {
+  it('restores the whole checkout snapshot for the same org only', () => {
+    savePosCart('o1', saved);
+
+    expect(loadPosCart('o1')).toEqual(saved);
+    expect(loadPosCart('o2').cart).toEqual([]);
+    expect(loadPosCart('o2').submitted).toBeNull();
+  });
+
+  it('falls back to an empty cart on corrupt data', () => {
+    window.sessionStorage.setItem('tallymatic_pos_cart_v2:o1', '{nope');
+
+    expect(loadPosCart('o1').cart).toEqual([]);
+  });
+
+  it('reuses the cart id on retry and only creates one when none exists', () => {
+    const first = reuseOrCreateClientOfflineId(null);
+
+    expect(reuseOrCreateClientOfflineId(first)).toBe(first);
+    expect(reuseOrCreateClientOfflineId(null)).not.toBe(first);
+  });
+});

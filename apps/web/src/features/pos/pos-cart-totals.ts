@@ -1,3 +1,5 @@
+import { calculateDocumentLine } from '@tallymatic/accounting-core';
+import { minorToNumber, pctToBps, toMinor, type MinorUnits } from '@tallymatic/shared';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosCartTotals {
@@ -7,24 +9,83 @@ export interface PosCartTotals {
   total: number;
 }
 
+function linePricing(line: PosCartLine, taxBps: number, discount: { bps?: number; minor?: MinorUnits }) {
+  return calculateDocumentLine({
+    qty: line.qty,
+    unitPriceMinor: toMinor(line.unitPrice),
+    itemDiscountBps: 0,
+    customerDiscountBps: 0,
+    explicitLineDiscountBps: discount.bps,
+    explicitDiscountMinor: discount.minor,
+    taxRateBps: taxBps,
+  });
+}
+
+function compareRemainders(a: { idx: number; rem: bigint }, b: { idx: number; rem: bigint }): number {
+  if (a.rem === b.rem) {
+    return a.idx - b.idx;
+  }
+
+  return b.rem > a.rem ? 1 : -1;
+}
+
+/* Same largest-remainder split as the API */
+function splitDiscount(totalMinor: MinorUnits, grosses: MinorUnits[]): MinorUnits[] {
+  const grossSum = grosses.reduce((acc, g) => acc + g, 0n);
+
+  if (grossSum === 0n || totalMinor === 0n) {
+    return grosses.map(() => 0n);
+  }
+
+  const shares = grosses.map((g) => (totalMinor * g) / grossSum);
+  const byRemainder = grosses.map((g, idx) => ({ idx, rem: (totalMinor * g) % grossSum })).sort(compareRemainders);
+  let leftover = totalMinor - shares.reduce((acc, s) => acc + s, 0n);
+
+  for (const { idx } of byRemainder) {
+    const gross = grosses[idx] ?? 0n;
+    const share = shares[idx] ?? 0n;
+
+    if (leftover > 0n && share < gross) {
+      shares[idx] = share + 1n;
+      leftover -= 1n;
+    }
+  }
+
+  return shares;
+}
+
+function flatDiscountMinor(type: 'amount' | 'pct', value: number, subtotalMinor: MinorUnits): MinorUnits {
+  if (type !== 'amount' || value <= 0) {
+    return 0n;
+  }
+
+  const wanted = toMinor(String(value));
+
+  return wanted > subtotalMinor ? subtotalMinor : wanted;
+}
+
 export function computePosCartTotals(
   cart: PosCartLine[],
   discountType: 'amount' | 'pct',
   discountValue: string,
   taxRatePct: number
 ): PosCartTotals {
-  const subtotalMinor = cart.reduce((sum, item) => sum + Math.round(item.unitPrice * item.qty * 100), 0);
   const parsedDiscount = Math.max(0, Number(discountValue) || 0);
-  const discountMinor = discountType === 'pct'
-    ? Math.round((subtotalMinor * Math.min(parsedDiscount, 100)) / 100)
-    : Math.min(subtotalMinor, Math.round(parsedDiscount * 100));
-  const taxableMinor = Math.max(0, subtotalMinor - discountMinor);
-  const taxMinor = Math.floor((taxableMinor * Math.round(taxRatePct * 100) + 5000) / 10000);
+  const taxBps = pctToBps(taxRatePct);
+  const grosses = cart.map((line) => linePricing(line, 0, {}).grossMinor);
+  const subtotalMinor = grosses.reduce((acc, g) => acc + g, 0n);
+  const shares = splitDiscount(flatDiscountMinor(discountType, parsedDiscount, subtotalMinor), grosses);
+  const pctBps = pctToBps(Math.min(parsedDiscount, 100));
+  const lines = cart.map((line, idx) =>
+    linePricing(line, taxBps, discountType === 'pct' ? { bps: pctBps } : { minor: shares[idx] ?? 0n })
+  );
+  const discountMinor = lines.reduce((acc, l) => acc + l.discountMinor, 0n);
+  const totalMinor = lines.reduce((acc, l) => acc + l.netTotalMinor, 0n);
 
   return {
     parsedDiscount,
-    subtotal: subtotalMinor / 100,
-    discount: discountMinor / 100,
-    total: (taxableMinor + taxMinor) / 100,
+    subtotal: minorToNumber(subtotalMinor),
+    discount: minorToNumber(discountMinor),
+    total: minorToNumber(totalMinor),
   };
 }

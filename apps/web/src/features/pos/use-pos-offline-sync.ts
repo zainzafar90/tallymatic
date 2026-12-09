@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
+import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
 
 interface PosSyncResult {
@@ -18,6 +19,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   const qc = useQueryClient();
   const queue = useMemo(() => createPosOfflineQueue(orgId, userId), [orgId, userId]);
   const [items, setItems] = useState<QueuedPosOrder[]>(() => queue.list());
+  const [legacyItems, setLegacyItems] = useState<QueuedPosOrder[]>(() => listLegacyPosOrders());
   const [isSyncing, setIsSyncing] = useState(false);
   const running = useRef(false);
   const notifyRef = useRef<(result: PosSyncResult) => void>(() => undefined);
@@ -37,7 +39,10 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     }
   };
 
-  const refresh = useCallback(() => setItems(queue.list()), [queue]);
+  const refresh = useCallback(() => {
+    setItems(queue.list());
+    setLegacyItems(listLegacyPosOrders());
+  }, [queue]);
 
   const enqueue = useCallback(
     (order: QueuedPosOrder) => {
@@ -96,5 +101,21 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     [queue, refresh]
   );
 
-  return { items, isSyncing, enqueue, sync, remove };
+  const adoptLegacy = useCallback(
+    (id: string) => {
+      adoptLegacyPosOrder(queue, id);
+      refresh();
+    },
+    [queue, refresh]
+  );
+
+  const discardLegacy = useCallback(
+    (id: string) => {
+      discardLegacyPosOrder(id);
+      refresh();
+    },
+    [refresh]
+  );
+
+  return { items, legacyItems, isSyncing, enqueue, sync, remove, adoptLegacy, discardLegacy };
 }

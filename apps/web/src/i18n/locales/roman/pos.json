@@ -31,6 +31,10 @@
   "attention": {
     "heading_one": "{{count}} offline sale par tawajjuh darkar hai",
     "heading_other": "{{count}} offline sales par tawajjuh darkar hai",
+    "older": "Purane version ne save ki: {{date}} ki sale, {{count}} items, total {{total}}",
+    "confirmSync": "Kya yeh sale is business mein shamil karke bhejni hai? Pehle check karein ke yeh yahan ki hai.",
+    "confirmDiscard": "Kya yeh saved sale hata deni hai? Wapas nahi aayegi.",
+    "syncHere": "Is business mein sync karein",
     "discard": "Hata Dein"
   },
   "cart": {

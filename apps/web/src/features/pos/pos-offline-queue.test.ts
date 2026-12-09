@@ -1,15 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart } from './pos-cart-storage';
-import { createPosOfflineQueue, type PosQueueStorage, type QueuedPosOrder } from './pos-offline-queue';
-
-function memoryStorage(): PosQueueStorage {
-  const map = new Map<string, string>();
-
-  return {
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, v),
-  };
-}
+import { beforeEach, describe, expect, it } from 'vitest';
+import { stubBrowserStorage } from './pos-memory-storage';
+import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders, LEGACY_POS_QUEUE_KEY } from './pos-offline-legacy';
+import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
 
 function order(id: string): QueuedPosOrder {
   return {
@@ -20,31 +12,39 @@ function order(id: string): QueuedPosOrder {
   };
 }
 
+beforeEach(() => {
+  stubBrowserStorage();
+});
+
 describe('pos offline queue', () => {
   it('keeps separate queues per org and user', () => {
-    const storage = memoryStorage();
+    createPosOfflineQueue('o1', 'u1').enqueue(order('a'));
 
-    createPosOfflineQueue('o1', 'u1', storage).enqueue(order('a'));
-
-    expect(createPosOfflineQueue('o1', 'u2', storage).list()).toEqual([]);
-    expect(createPosOfflineQueue('o2', 'u1', storage).list()).toEqual([]);
-    expect(createPosOfflineQueue('o1', 'u1', storage).list()).toHaveLength(1);
+    expect(createPosOfflineQueue('o1', 'u2').list()).toEqual([]);
+    expect(createPosOfflineQueue('o2', 'u1').list()).toEqual([]);
+    expect(createPosOfflineQueue('o1', 'u1').list()).toHaveLength(1);
   });
 
-  it('merges enqueues from two tabs instead of overwriting', () => {
-    const storage = memoryStorage();
-    const tabA = createPosOfflineQueue('o1', 'u1', storage);
-    const tabB = createPosOfflineQueue('o1', 'u1', storage);
+  it('stores each sale under its own key so tabs never overwrite each other', () => {
+    const tabA = createPosOfflineQueue('o1', 'u1');
+    const tabB = createPosOfflineQueue('o1', 'u1');
 
     tabA.enqueue(order('a'));
     tabB.enqueue(order('b'));
     tabA.enqueue(order('a'));
 
+    expect(window.localStorage.getItem('tallymatic_pos_offline_v3:o1:u1:b')).not.toBeNull();
     expect(tabB.list().map((i) => i.clientOfflineId).sort()).toEqual(['a', 'b']);
   });
 
+  it('does not mix an org prefix with another org that shares it', () => {
+    createPosOfflineQueue('o1', 'u1').enqueue(order('a'));
+
+    expect(createPosOfflineQueue('o1', 'u').list()).toEqual([]);
+  });
+
   it('marks failures with the server message and removes synced items', () => {
-    const queue = createPosOfflineQueue('o1', 'u1', memoryStorage());
+    const queue = createPosOfflineQueue('o1', 'u1');
 
     queue.enqueue(order('a'));
     queue.enqueue(order('b'));
@@ -55,21 +55,29 @@ describe('pos offline queue', () => {
   });
 });
 
-describe('pos cart storage', () => {
-  it('restores the cart and its client id for the same org only', () => {
-    const storage = memoryStorage();
-    const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
-
-    savePosCart('o1', { cart, clientOfflineId: 'pos-1' }, storage);
-
-    expect(loadPosCart('o1', storage)).toEqual({ cart, clientOfflineId: 'pos-1' });
-    expect(loadPosCart('o2', storage)).toEqual({ cart: [], clientOfflineId: null });
+describe('legacy v2 pos queue', () => {
+  beforeEach(() => {
+    window.localStorage.setItem(LEGACY_POS_QUEUE_KEY, JSON.stringify([order('old1'), order('old2')]));
   });
 
-  it('reuses the cart id on retry and only creates one when none exists', () => {
-    const first = reuseOrCreateClientOfflineId(null);
+  it('lists old entries without syncing or moving them', () => {
+    expect(listLegacyPosOrders().map((i) => i.clientOfflineId)).toEqual(['old1', 'old2']);
+    expect(createPosOfflineQueue('o1', 'u1').list()).toEqual([]);
+  });
 
-    expect(reuseOrCreateClientOfflineId(first)).toBe(first);
-    expect(reuseOrCreateClientOfflineId(null)).not.toBe(first);
+  it('moves one entry to this business only when adopted', () => {
+    const queue = createPosOfflineQueue('o1', 'u1');
+
+    adoptLegacyPosOrder(queue, 'old1');
+
+    expect(queue.list().map((i) => i.clientOfflineId)).toEqual(['old1']);
+    expect(listLegacyPosOrders().map((i) => i.clientOfflineId)).toEqual(['old2']);
+  });
+
+  it('discards one entry and clears the key when none are left', () => {
+    discardLegacyPosOrder('old1');
+    discardLegacyPosOrder('old2');
+
+    expect(window.localStorage.getItem(LEGACY_POS_QUEUE_KEY)).toBeNull();
   });
 });

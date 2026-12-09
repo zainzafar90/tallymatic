@@ -31,6 +31,10 @@
   "attention": {
     "heading_one": "{{count}} offline sale needs attention",
     "heading_other": "{{count}} offline sales need attention",
+    "older": "Saved by an older version: sale of {{date}}, {{count}} items, total {{total}}",
+    "confirmSync": "Add this sale to the current business and send it? Check it belongs here first.",
+    "confirmDiscard": "Discard this saved sale? It cannot be recovered.",
+    "syncHere": "Sync to this business",
     "discard": "Discard"
   },
   "cart": {

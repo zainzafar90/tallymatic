@@ -17,7 +17,8 @@ import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { PosCatalogPanel } from './pos-catalog-panel';
-import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart } from './pos-cart-storage';
+import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart, type SubmittedPosSale } from './pos-cart-storage';
+import { buildPosCheckoutPayload } from './pos-checkout-payload';
 import { PosQueueAttention } from './pos-queue-attention';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { PosReceiptPreview } from './pos-receipt-preview';
@@ -34,29 +35,35 @@ export function PosPage({ data }: PosPageProps) {
   const banksQuery = useActiveBankAccounts();
   const orgId = data.org.id;
   const userId = useSessionQuery().data?.user.id ?? '';
-  const [cart, setCart] = useState<PosCartLine[]>(() => loadPosCart(orgId).cart);
-  const clientOfflineIdRef = useRef<string | null>(loadPosCart(orgId).clientOfflineId);
-  const [customerId, setCustomerId] = useState('');
-  const [bankAccountCode, setBankAccountCode] = useState('');
-  const [paymentMode, setPaymentMode] = useState('cash');
-  const [taxRatePct, setTaxRatePct] = useState(0);
-  const [discountType, setDiscountType] = useState<'amount' | 'pct'>('amount');
-  const [discountValue, setDiscountValue] = useState('');
-  const [tendered, setTendered] = useState('');
+  const [restored] = useState(() => loadPosCart(orgId));
+  const [cart, setCart] = useState<PosCartLine[]>(restored.cart);
+  const clientOfflineIdRef = useRef<string | null>(restored.clientOfflineId);
+  const submittedRef = useRef<SubmittedPosSale | null>(restored.submitted);
+  const [customerId, setCustomerId] = useState(restored.draft.customerId);
+  const [bankAccountCode, setBankAccountCode] = useState(restored.draft.bankAccountCode);
+  const [paymentMode, setPaymentMode] = useState(restored.draft.paymentMode);
+  const [taxRatePct, setTaxRatePct] = useState(restored.draft.taxRatePct);
+  const [discountType, setDiscountType] = useState<'amount' | 'pct'>(restored.draft.discountType);
+  const [discountValue, setDiscountValue] = useState(restored.draft.discountValue);
+  const [tendered, setTendered] = useState(restored.draft.tendered);
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-
   const offline = usePosOfflineSync(orgId, userId, setLastReceipt);
 
+  const draft = useMemo(
+    () => ({ customerId, bankAccountCode, paymentMode, taxRatePct, discountType, discountValue, tendered }),
+    [customerId, bankAccountCode, paymentMode, taxRatePct, discountType, discountValue, tendered]
+  );
+
   useEffect(() => {
-    savePosCart(orgId, { cart, clientOfflineId: clientOfflineIdRef.current });
-  }, [orgId, cart]);
+    savePosCart(orgId, { cart, clientOfflineId: clientOfflineIdRef.current, draft, submitted: submittedRef.current });
+  }, [orgId, cart, draft]);
 
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = bankAccountCode || bankAccounts[0]?.code || '';
   const cartQtyById = useMemo(() => new Map(cart.map((item) => [item.productId, item.qty])), [cart]);
-  const { parsedDiscount, subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = computePosCartTotals(
+  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = computePosCartTotals(
     cart,
     discountType,
     discountValue,
@@ -79,6 +86,7 @@ export function PosPage({ data }: PosPageProps) {
 
   function resetCart() {
     clientOfflineIdRef.current = null;
+    submittedRef.current = null;
     setCart([]);
     setDiscountValue('');
     setTendered('');
@@ -93,20 +101,15 @@ export function PosPage({ data }: PosPageProps) {
 
     const clientOfflineId = reuseOrCreateClientOfflineId(clientOfflineIdRef.current);
 
-    clientOfflineIdRef.current = clientOfflineId;
-    savePosCart(orgId, { cart, clientOfflineId });
-    const normalizedDiscount = discountType === 'pct' ? Math.min(parsedDiscount, 100) : Math.round(parsedDiscount * 100) / 100;
-    const payload = {
-      customerId: customerId || undefined,
-      saleDate: data.today,
-      paymentMode,
-      bankAccountCode: activeBankCode || undefined,
-      tenderedMajor: tendered.trim() || undefined,
-      discountType: normalizedDiscount > 0 ? discountType : undefined,
-      discountValue: normalizedDiscount > 0 ? normalizedDiscount : undefined,
-      clientOfflineId,
-      lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct })),
+    /* A submitted sale replays byte-for-byte on retry */
+    const sale: SubmittedPosSale = submittedRef.current ?? {
+      payload: buildPosCheckoutPayload({ ...draft, bankAccountCode: activeBankCode }, cart, data.today, clientOfflineId),
+      summaryTotal: cartTotal,
     };
+
+    clientOfflineIdRef.current = clientOfflineId;
+    submittedRef.current = sale;
+    savePosCart(orgId, { cart, clientOfflineId, draft, submitted: sale });
 
     if (simulateOffline || !navigator.onLine) {
       if (!userId) {
@@ -115,7 +118,7 @@ export function PosPage({ data }: PosPageProps) {
         return;
       }
 
-      offline.enqueue({ clientOfflineId, queuedAt: new Date().toISOString(), payload, summaryTotal: cartTotal });
+      offline.enqueue({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal });
       resetCart();
       toast.success(t('page.toast.queued'));
 
@@ -125,7 +128,7 @@ export function PosPage({ data }: PosPageProps) {
     setIsBusy(true);
 
     try {
-      const res = await postPosCheckout(payload);
+      const res = await postPosCheckout(sale.payload);
 
       setLastReceipt(res.receipt);
       resetCart();
@@ -184,7 +187,13 @@ export function PosPage({ data }: PosPageProps) {
         }
       />
 
-      <PosQueueAttention items={offline.items} onDiscard={offline.remove} />
+      <PosQueueAttention
+        items={offline.items}
+        legacyItems={offline.legacyItems}
+        onDiscard={offline.remove}
+        onAdoptLegacy={offline.adoptLegacy}
+        onDiscardLegacy={offline.discardLegacy}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <PosCatalogPanel cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onAdd={addToCart} />
