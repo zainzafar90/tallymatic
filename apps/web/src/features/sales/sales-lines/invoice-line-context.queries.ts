@@ -5,7 +5,7 @@ import { requestJson } from '../../../app/http-client';
 export interface InvoiceLineContextDto {
   productId: string;
   customerId: string | null;
-  lastRate: { unitPrice: number; invoiceNumber: string; invoiceDate: string } | null;
+  lastRate: { unitPrice: number; baseUomCode: string | null; invoiceNumber: string; invoiceDate: string } | null;
   stockByLocation: Array<{ warehouseId: string; name: string; qty: number }>;
 }
 

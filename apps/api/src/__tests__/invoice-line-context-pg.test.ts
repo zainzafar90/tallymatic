@@ -76,4 +76,37 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Invoice line context: last rate and 
     expect(foreign.lastRate).toBeNull();
     expect(foreign.stockByLocation).toEqual([]);
   });
+
+  it('returns the last rate per base unit when the last line was priced per pack', async () => {
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const a = await bootstrap(`ctx-pack-${suffix}`);
+    const [[cust], [prod]] = await Promise.all([
+      withTenantTx(appDb, a.orgId, (tx) => tx.select().from(customers).limit(1)),
+      withTenantTx(appDb, a.orgId, (tx) => tx.select().from(products).where(eq(products.productType, 'stock')).limit(1)),
+    ]);
+    const send = (path: string, body: unknown, key?: string) =>
+      a.app.request(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(key ? { 'Idempotency-Key': key } : {}) },
+        body: JSON.stringify(body),
+      });
+    const uomRes = await send('/api/inventory/uoms', { code: `P${suffix.slice(-6)}`, name: 'Pack of 12' });
+    const uom = (await uomRes.json()) as { uom: { id: string } };
+
+    expect((await send(`/api/inventory/products/${prod?.id}/uoms`, { uomId: uom.uom.id, conversionFactor: 12, salePriceMajor: '1200' })).status).toBe(201);
+
+    const sale = await send(
+      '/api/pos/checkout',
+      { customerId: cust?.id, saleDate: todayIsoDate(), paymentMode: 'cash', tenderedMajor: '1200', lines: [{ productId: prod?.id, uomId: uom.uom.id, qty: 1, unitPriceMajor: '1200', taxRatePct: 0 }] },
+      `pack-${suffix}`
+    );
+
+    expect(sale.status, await sale.clone().text()).toBe(201);
+
+    const res = await a.app.request(`/api/sales/line-context?productId=${prod?.id}&customerId=${cust?.id}`);
+    const ctx = (await res.json()) as { lastRate: { unitPrice: number; baseUomCode: string | null } | null };
+
+    expect(ctx.lastRate?.unitPrice).toBe(100);
+    expect(ctx.lastRate).toHaveProperty('baseUomCode');
+  });
 });

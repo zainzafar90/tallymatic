@@ -3,27 +3,20 @@ import type { CreateFullSalesInvoicePayload } from './sales-register.api';
 import type { SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import { planSettlement, type Settlement, type SettlementPlan } from './settlement-plan';
 
-type PriceLookup = (productId: string) => number | undefined;
-
 export function postableLines(lines: readonly SalesDraftLine[]): SalesDraftLine[] {
   return lines.filter((l) => l.productId && Number(l.qty) > 0);
 }
 
-export function buildInvoiceLines(lines: readonly SalesDraftLine[], salePriceOf: PriceLookup): CreateFullSalesInvoicePayload['lines'] {
-  return postableLines(lines).map((l) => {
-    const typed = l.unitPrice.trim();
-    const unchanged = Boolean(typed && Math.abs(Number(typed) - (salePriceOf(l.productId) ?? -1)) < 0.005);
-
-    return {
-      productId: l.productId,
-      lotId: l.lotId || undefined,
-      businessUnitId: l.businessUnitId || undefined,
-      qty: Number(l.qty),
-      unitPriceMajor: typed && !unchanged ? typed : undefined,
-      discountPct: l.discountPct.trim() ? Number(l.discountPct) : undefined,
-      taxRatePct: Number(l.taxRatePct) || 0,
-    };
-  });
+export function buildInvoiceLines(lines: readonly SalesDraftLine[]): CreateFullSalesInvoicePayload['lines'] {
+  return postableLines(lines).map((l) => ({
+    productId: l.productId,
+    lotId: l.lotId || undefined,
+    businessUnitId: l.businessUnitId || undefined,
+    qty: Number(l.qty),
+    unitPriceMajor: l.unitPrice.trim() || undefined,
+    discountPct: l.discountPct.trim() ? Number(l.discountPct) : undefined,
+    taxRatePct: Number(l.taxRatePct) || 0,
+  }));
 }
 
 export function previewLinesOf(lines: readonly SalesDraftLine[]): InvoicePreviewLineInput[] {

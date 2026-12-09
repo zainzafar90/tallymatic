@@ -1,14 +1,15 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import {
-  inventoryCostLayers, salesInvoiceLines, salesInvoices, warehouses,
+  inventoryCostLayers, products, salesInvoiceLines, salesInvoices, uoms, warehouses,
   withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { perBaseUnitMinor } from './invoice-last-rate.js';
 
 export interface InvoiceLineContext {
   productId: string;
   customerId: string | null;
-  lastRate: { unitPrice: number; invoiceNumber: string; invoiceDate: string } | null;
+  lastRate: { unitPrice: number; baseUomCode: string | null; invoiceNumber: string; invoiceDate: string } | null;
   stockByLocation: Array<{ warehouseId: string; name: string; qty: number }>;
 }
 
@@ -26,11 +27,16 @@ export async function getInvoiceLineContext(
         ? await tx
             .select({
               unitPriceMinor: salesInvoiceLines.unitPriceMinor,
+              qtyUom: salesInvoiceLines.qtyUom,
+              qtyBase: salesInvoiceLines.qtyBase,
+              baseUomCode: uoms.code,
               invoiceNumber: salesInvoices.invoiceNumber,
               invoiceDate: salesInvoices.invoiceDate,
             })
             .from(salesInvoiceLines)
             .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
+            .innerJoin(products, eq(products.id, salesInvoiceLines.productId))
+            .leftJoin(uoms, eq(uoms.id, products.baseUomId))
             .where(
               and(
                 eq(salesInvoiceLines.organizationId, organizationId),
@@ -70,7 +76,12 @@ export async function getInvoiceLineContext(
         productId,
         customerId,
         lastRate: last
-          ? { unitPrice: minorToNumber(last.unitPriceMinor), invoiceNumber: last.invoiceNumber, invoiceDate: last.invoiceDate }
+          ? {
+              unitPrice: minorToNumber(perBaseUnitMinor(last.unitPriceMinor, last.qtyUom, last.qtyBase)),
+              baseUomCode: last.baseUomCode,
+              invoiceNumber: last.invoiceNumber,
+              invoiceDate: last.invoiceDate,
+            }
           : null,
         stockByLocation: stockRows.map((r) => ({ warehouseId: r.warehouseId, name: r.name, qty: Number(r.qty) })),
       };

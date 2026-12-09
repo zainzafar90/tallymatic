@@ -15,7 +15,6 @@ export interface InvoicePostDraft {
   settlement: Settlement;
   receipt: { amount: string; bank: string; mode: string };
   overrideCreditLimit: boolean;
-  salePriceOf: (productId: string) => number | undefined;
   total: number;
   totalIsStale: boolean;
   partyName: string;
@@ -52,7 +51,7 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
         salespersonId: hdr.salespersonId || undefined, overrideCreditLimit: draft.overrideCreditLimit,
         idempotencyKey: idemKeyRef.current,
         inlineReceipt: buildInlineReceipt(check.plan),
-        lines: buildInvoiceLines(draft.lines, draft.salePriceOf),
+        lines: buildInvoiceLines(draft.lines),
       });
       const toastKey = check.plan.kind === 'pay' ? 'newInvoice.toast.postedWithReceipt' : 'newInvoice.toast.posted';
 

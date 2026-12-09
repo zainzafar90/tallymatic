@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
-import { onHandAt, previewTransfer } from './stock-transfer-math';
+import { attemptFor, exceedsCombinedStock, type TransferAttempts } from './stock-transfer-plan';
 import { StockTransferLine, type TransferLine } from './stock-transfer-line';
 import { useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
 
@@ -33,15 +33,27 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
   const { data } = useWarehousesOverview();
   const locations = (data?.warehouses ?? []).filter((w) => w.status === 'active' && w.warehouseType !== 'quarantine_claim');
   const options = locations.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` }));
-  const hasOverQty = lines.some(
-    (l) =>
-      data &&
-      previewTransfer(onHandAt(data.stockByLocation, l.productId, fromId), 0, Number(l.qty)).exceedsAvailable
-  );
+  const attempts = useRef<TransferAttempts>(new Map());
+  const hasOverQty = Boolean(data && exceedsCombinedStock(lines, data.stockByLocation, fromId, attempts.current));
   const isReady =
     Boolean(fromId && toId && fromId !== toId) &&
     lines.every((l) => l.productId && Number(l.qty) > 0) &&
     !hasOverQty;
+
+  function changeHeader(apply: () => void) {
+    if (attempts.current.size > 0) {
+      attempts.current.clear();
+      setLines((prev) => prev.map((l) => ({ ...l, key: crypto.randomUUID() })));
+    }
+
+    apply();
+  }
+
+  function changeLine(line: TransferLine, next: TransferLine) {
+    const rekeyed = attempts.current.delete(line.key) ? { ...next, key: crypto.randomUUID() } : next;
+
+    setLines((prev) => prev.map((l) => (l.key === line.key ? rekeyed : l)));
+  }
 
   async function postLines() {
     if (!data || !isReady || isPosting) {
@@ -52,16 +64,9 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
 
     try {
       for (const line of lines) {
-        const res = await transferStock.mutateAsync({
-          transferDate: data.today,
-          fromWarehouseId: fromId,
-          toWarehouseId: toId,
-          productId: line.productId,
-          qty: Number(line.qty),
-          notes: notes || undefined,
-          idempotencyKey: line.key,
-        });
+        const res = await transferStock.mutateAsync(attemptFor(attempts.current, line, { today: data.today, fromId, toId, notes }));
 
+        attempts.current.delete(line.key);
         setLines((prev) => prev.filter((l) => l.key !== line.key));
         toast.success(t('drawers.transfer.toast.transferred', { count: res.transfer.qtyBase, number: res.transfer.transferNumber }));
       }
@@ -87,14 +92,14 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
               label={t('drawers.transfer.from')}
               placeholder={t('drawers.transfer.pickLocation')}
               value={fromId}
-              onChange={setFromId}
+              onChange={(v) => changeHeader(() => setFromId(v))}
               options={options}
             />
             <Select
               label={t('drawers.transfer.to')}
               placeholder={t('drawers.transfer.pickLocation')}
               value={toId}
-              onChange={setToId}
+              onChange={(v) => changeHeader(() => setToId(v))}
               options={options.filter((o) => o.value !== fromId)}
             />
           </div>
@@ -106,14 +111,17 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
               fromId={fromId}
               toId={toId}
               canRemove={lines.length > 1}
-              onChange={(next) => setLines((prev) => prev.map((l) => (l.key === line.key ? next : l)))}
-              onRemove={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
+              onChange={(next) => changeLine(line, next)}
+              onRemove={() => {
+                attempts.current.delete(line.key);
+                setLines((prev) => prev.filter((l) => l.key !== line.key));
+              }}
             />
           ))}
           <Button type="button" size="xs" variant="outline" onClick={() => setLines((prev) => [...prev, newLine()])}>
             <Plus className="size-3" /> {t('drawers.transfer.addProduct')}
           </Button>
-          <Input label={t('common:fields.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('drawers.transfer.notesPlaceholder')} />
+          <Input label={t('common:fields.notes')} value={notes} onChange={(e) => changeHeader(() => setNotes(e.target.value))} placeholder={t('drawers.transfer.notesPlaceholder')} />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common:actions.cancel')}

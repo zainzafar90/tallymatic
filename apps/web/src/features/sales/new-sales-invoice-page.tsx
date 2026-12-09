@@ -86,12 +86,10 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const preview = previewQuery.data;
   const fallbackCust = selectedCustomer ? { creditLimit: selectedCustomer.creditLimit ?? 0 } : null;
   const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
-  const rawTotal = preview ? preview.total : sumDraftLinesTotal(lines, (id) => selectedProducts.get(id)?.salePrice ?? 0);
-  const estimatedTotal = prefs?.roundOffSales ? Math.round(rawTotal) : rawTotal;
+  const estimatedTotal = preview ? preview.total : sumDraftLinesTotal(lines, (id) => selectedProducts.get(id)?.salePrice ?? 0);
   const { post, isPending } = useInvoicePost(
     {
       customerId, hdr, lines, settlement, receipt: rcp, overrideCreditLimit, total: estimatedTotal,
-      salePriceOf: (id) => selectedProducts.get(id)?.salePrice,
       totalIsStale: previewQuery.isFetching || previewQuery.isPlaceholderData,
       partyName: selectedCustomer?.businessName ?? customerFallback?.label ?? '', phone: selectedCustomer?.phone ?? '',
     },

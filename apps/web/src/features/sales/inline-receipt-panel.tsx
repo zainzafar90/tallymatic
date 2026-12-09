@@ -1,3 +1,4 @@
+import { minorToDecimalString, toMinor } from '@tallymatic/shared';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -90,7 +91,7 @@ export function InlineReceiptPanel({
             <div className="flex-1">
               <Input
                 label={isPay ? t('inlineReceipt.amountPaidNow') : t('inlineReceipt.amountReceivedNow')}
-                placeholder={String(estimatedTotal || '')}
+                placeholder={estimatedTotal ? minorToDecimalString(toMinor(estimatedTotal)) : ''}
                 value={amount}
                 onChange={(e) => onChangeAmount(e.target.value)}
                 isMono
@@ -101,7 +102,7 @@ export function InlineReceiptPanel({
               size="sm"
               variant="outline"
               disabled={estimatedTotal <= 0}
-              onClick={() => onChangeAmount(estimatedTotal.toFixed(2))}
+              onClick={() => onChangeAmount(minorToDecimalString(toMinor(estimatedTotal)))}
             >
               {t('inlineReceipt.payFull')}
             </Button>

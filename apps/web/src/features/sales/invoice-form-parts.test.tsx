@@ -47,7 +47,7 @@ describe('invoice form parts', () => {
       <InvoiceLineContextView
         onUseLastRate={noop}
         context={{
-          productId: 'p', customerId: 'c', lastRate: { unitPrice: 7500, invoiceNumber: 'SI-1', invoiceDate: '2026-12-01' },
+          productId: 'p', customerId: 'c', lastRate: { unitPrice: 7500, baseUomCode: 'pcs', invoiceNumber: 'SI-1', invoiceDate: '2026-12-01' },
           stockByLocation: [{ warehouseId: 'a', name: 'Main', qty: 12 }, { warehouseId: 'b', name: 'Shop 2', qty: 4 }],
         }}
       />

@@ -16,6 +16,10 @@ describe('planSettlement', () => {
     });
   });
 
+  it('cash settles the exact total without rounding to whole rupees', () => {
+    expect(planSettlement({ ...base, settlement: 'now', total: 100.4 })).toMatchObject({ kind: 'pay', amountMajor: '100.40' });
+  });
+
   it('a typed part payment overrides the full total', () => {
     expect(planSettlement({ ...base, settlement: 'now', typedAmount: '400' })).toMatchObject({ kind: 'pay', amountMajor: '400' });
   });
