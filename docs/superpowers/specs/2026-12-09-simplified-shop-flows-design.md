@@ -22,7 +22,7 @@ Users are shop owners and counter staff who are not accountants and not heavy re
 - Every list pages on the server with search, filters and totals.
 
 **Non-goals**
-- No rewrite of the ledger, settlement or stock engines. The API and posting rules stay.
+- No rewrite of the ledger, settlement or stock engines; posting rules and invariants stay. The API grows only where §5.11 lists it.
 - No deletion of features. Rare features are hidden, not removed.
 - No new UI library (stay on `@headlessui/react` + Tailwind v4).
 
@@ -117,7 +117,7 @@ Defaults: today's date, current Branch, Cash, oldest bill first. Never pre-selec
 
 Keyboard: `Enter` picks the highlighted option and moves to the next field; it never posts. `Ctrl+Enter` posts. `Save & New` keeps the party and clears lines.
 
-No confirm dialog on normal posts. Confirm only for: going over a customer's credit limit, a backdated entry, a reversal, and paying from a bank account under its balance. After posting, a small sheet offers `Print` · `WhatsApp` · `New` (WhatsApp never sends on its own).
+No confirm dialog on normal posts. Server policy decides what is allowed; the UI never overrides it. Confirm only for exceptions the actor is authorized for: going over a credit limit (only users with override rights), a backdated entry, a reversal. Operations the server forbids (e.g. paying a non-overdraft account below zero) are blocked with a plain message, not confirmed. After posting, a small sheet offers `Print` · `WhatsApp` · `New` (WhatsApp never sends on its own).
 
 Inline create: every party and product picker has `+ Add Customer` / `+ Add Supplier` / `+ Add Product` (name, phone or rate, Division) without leaving the form.
 
@@ -141,7 +141,7 @@ Settles oldest bills first   ▸ More options (pick bills, WHT, cheque, notes)
 
 **Close Day (per Branch):** Open day with starting cash. During the day, cash sales, receipts, expenses and Pay In/Out update the expected amount. Close: staff enter the counted cash; with "blind count" on (default for clerks) they don't see the expected amount. Owner sees expected, counted and difference; the difference posts to a cash over/short account. A Z-report per day is kept.
 
-**Returns:** find the original sale by invoice number, receipt scan, IMEI/serial or customer phone. Photo attachment on Bills and Claims uses the existing `attachments` table.
+**Returns:** find the original sale by invoice number, receipt scan, IMEI/serial or customer phone. Photo attachments are **deferred**: the `attachments` table has no upload/read API or storage yet.
 
 ### 5.4 Divisions (Business Units)
 
@@ -149,7 +149,7 @@ Owner confirmed: divisions are separate mini-businesses inside the shops, each w
 
 - UI label is **Division** (common word); `Business Unit` stays the code/domain term.
 - A product belongs to a Division, so invoice and bill lines get their Division automatically. No Division picker on the line; it shows as a small tag.
-- Receive Payment splits automatically (oldest bill first, proportional within a bill) and shows one plain line: `Panels 3,000 · Batteries 2,280`. Changing the split is under More options. The words "Allocation Mode", "Slice", "Waterfall" and "Exact Paisa Math" never appear outside Accounts.
+- Receive Payment splits automatically: bills are settled oldest first; within one bill the split across Divisions follows the Organization's payment split setting (`trancheDefaultMode`, proportional or by priority), wired into the drawer so preview and posted split always match and shows one plain line: `Panels 3,000 · Batteries 2,280`. Changing the split is under More options. The words "Allocation Mode", "Slice", "Waterfall" and "Exact Paisa Math" never appear outside Accounts.
 - A **Division filter** sits next to the Branch switcher on Dashboard, Khata and Reports: `All Divisions` (combined, default for the owner) or one Division. Each Division gets its own P&L, cash and Khata balances for its partners.
 - Inter-Unit Clearing stays automatic; it is visible under Accounts only.
 - When an Organization has one Division, all Division tags and filters are hidden.
@@ -166,7 +166,7 @@ Owner confirmed: 3 physical locations, each with its own stock. Fontec has 1 Bra
 
 ### 5.6 Lists
 
-One shared list pattern: search box first, server cursor paging, filter chips in the URL (`useUrlParam`), totals of the filtered set from the server, meaningful default sort (Khata: biggest balance first, zeros hidden; documents: newest first). Removes the hard caps (journals 50, bank ledger 500, audit 150, adjustments 50, labels 500). Bank ledger carries opening balance forward per page.
+One shared list pattern: search box first, server `limit`/`offset` paging with page numbers (existing `PaginationBar`); sorting and zero-filtering happen before paging, filter chips in the URL (`useUrlParam`), totals of the filtered set from the server, meaningful default sort (Khata: biggest balance first, zeros hidden; documents: newest first). Removes the hard caps (journals 50, bank ledger 500, audit 150, adjustments 50, labels 500). Bank ledger carries opening balance forward per page.
 
 ### 5.7 Reports
 
@@ -179,6 +179,34 @@ Sign-up asks only two things: language (English / Roman Urdu) and one shop type 
 ### 5.9 Copy
 
 Common accounting-software words. Dr/Cr, nominal codes, "Tranche", "Waterfall", "Slice", "Contra" appear only under Accounts. Contra Payment appears on a party page as "Settle against what we owe".
+
+### 5.10 Round 2 additions (day-in-the-life walkthrough)
+
+- **POS:** customer defaults to the Walk-in Customer account (a named walk-in party, not "the first customer"); optional phone for warranty. Scan IMEI/serial in POS. One-tap exact-cash `Charge` posts and resets the cart; Print/WhatsApp appear as a toast, not a modal. `Hold Cart`. Products out of stock here but in stock at another Branch show `0 here · Main 5` and a `Request from Main` action (creates a transfer request the sending Branch confirms).
+- **Open / Close Day live in the POS header.** Opening POS prompts `Open Day` prefilled with yesterday's float. Close Day shows cash count (expected hidden for clerks), a confirm on the typed count, non-cash totals (EasyPaisa, bank) for checking, and `Leaving as float` vs `Handed to owner`. Unclosed days and cash differences appear in Dashboard "Needs attention".
+- **Returns & claims from POS header:** IMEI lookup shows warranty expiry; actions `Swap` (scan the replacement unit), `Refund`, `Credit to Khata`.
+- **Expenses and Divisions:** Branch expenses default to the organization's shared Division (Fontec: "General / Main") and show as "Shared overhead" in Division reports.
+- **New Bill (Purchases):** `Credit | Paid` toggle at the top (same as Invoice). Supplier Bill # and photo visible, not under More. Serialized lines show `Scan IMEIs (0/Qty)`.
+- **Stock Transfer:** batch/IMEI picker on tracked lines; `Print / WhatsApp slip`.
+- **Payments:** `Cash | Bank | Cheque` is a top-level choice in Receive Payment and Pay Supplier; Cheque shows Cheque # and Date inline. A future date shows "Post-dated cheque" and never posts to the bank today.
+- **Dashboard:** with All Branches selected, a 3-row Branch strip (Cash, Today's Sales, Cash difference). Org-wide cards are labelled "All Branches".
+- **Division P&L:** one report with a column per Division plus "Shared / Unassigned" and Total; Cash/Accrual toggle; Excel/CSV export. Same for Trial Balance filters.
+- **Bank reconcile:** statement closing balance, tick to clear, difference bar that must reach 0, inline bank charge entry, CSV statement import.
+- **Tax:** FBR annexes live in Accounts → Tax (linked from Reports). GST features gate on STRN; withholding on NTN. Missing NTN/CNIC on parties flagged before export.
+
+### 5.11 Backend work this design needs (from GPT-6.1 Sol review)
+
+Each is tenant-scoped, idempotent where it moves money or stock, and never mutates posted journals.
+
+1. **Branch-aware posting:** invoices, bills, POS and stock adjustments resolve the stock location from the Branch server-side (validated same-Organization, included in the idempotency payload). Today invoices default to Main's warehouse and bills hard-code the default Branch.
+2. **Branch drawer vs Division cashbox:** today Cash receipts route to a Division's `defaultCashAccountId` when set. **Open decision (consult Neon):** physical cash lands in the Branch drawer and the Division share is tracked by Inter-Unit Clearing (the engine's existing shared-till mechanism), or Division cashboxes stay primary.
+3. **Branch-aware claims:** Claim, Sales Credit Note, swap and Supplier RMA resolve that Branch's Claim Stock / sellable stock instead of the org-wide quarantine default.
+4. **Close Day subsystem:** new `cash_days` aggregate (Branch, date, opening, counted, expected, status), one open day per Branch (unique constraint), atomic idempotent close posting the over/short journal, a posting cutoff, Z-report read API.
+5. **IMEI/serial:** capture on purchase receipt, tenant/Branch-scoped lookup, pin the sale line to the lot holding that serial, persist on the invoice line, lookup for returns.
+6. **Filters:** `branchId` and `businessUnitId` params on Dashboard, Khata and report queries, with scoped totals and query keys; per-location stock in product search.
+7. **Branch provisioning and staff default Branch:** create Branch transactionally with its stock location, Claim Stock and cash account; add `defaultBranchId` to member policy and its API.
+8. **Session and masking contract:** `/api/session` returns permissions, `canViewBanks`, `isOrgAdmin`; masked figures return `null` (nullable DTO types) instead of `0`.
+9. **Khata sort:** balance sort and zero filtering done in SQL before paging.
 
 ## 6. Delivery order
 
