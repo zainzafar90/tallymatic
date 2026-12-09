@@ -19,6 +19,9 @@ export interface KhataPartyPage {
 
 interface PageRow extends Record<string, unknown> {
   id: string;
+}
+
+interface TotalsRow extends Record<string, unknown> {
   total: string;
   balance_total: string;
 }
@@ -28,7 +31,7 @@ export async function queryKhataPartyPageTx(tx: TallymaticTx, opts: KhataPartyPa
   const search = buildSearchTextTokenSql(opts.q, 'c.search_text') ?? sql`TRUE`;
   const includeZero = opts.showZero || opts.q.length > 0;
   const zeroFilter = includeZero ? sql`TRUE` : sql`COALESCE(b.bal, 0) <> 0`;
-  const result = await tx.execute<PageRow>(sql`
+  const filteredSql = sql`
     WITH bal AS (
       SELECT jl.party_id, SUM(jl.debit_base_minor - jl.credit_base_minor) AS bal
       FROM journal_lines jl
@@ -45,17 +48,22 @@ export async function queryKhataPartyPageTx(tx: TallymaticTx, opts: KhataPartyPa
       FROM customers c
       LEFT JOIN bal b ON b.party_id = c.id
       WHERE c.organization_id = ${opts.organizationId} AND ${search} AND ${zeroFilter}
-    )
-    SELECT id, COUNT(*) OVER ()::text AS total, SUM(bal) OVER ()::text AS balance_total
-    FROM filtered
-    ORDER BY bal DESC, account_number ASC, id ASC
-    LIMIT ${opts.limit} OFFSET ${opts.offset}
+    )`;
+  const pageRes = await tx.execute<PageRow>(sql`
+      ${filteredSql}
+      SELECT id FROM filtered
+      ORDER BY bal DESC, account_number ASC, id ASC
+      LIMIT ${opts.limit} OFFSET ${opts.offset}
   `);
-  const rows = result.rows;
+  const totalsRes = await tx.execute<TotalsRow>(sql`
+      ${filteredSql}
+      SELECT COUNT(*)::text AS total, COALESCE(SUM(bal), 0)::text AS balance_total FROM filtered
+  `);
+  const totals = totalsRes.rows[0];
 
   return {
-    ids: rows.map((r) => r.id),
-    total: Number(rows[0]?.total ?? 0),
-    balanceMinor: BigInt(rows[0]?.balance_total ?? '0'),
+    ids: pageRes.rows.map((r) => r.id),
+    total: Number(totals?.total ?? 0),
+    balanceMinor: BigInt(totals?.balance_total ?? '0'),
   };
 }

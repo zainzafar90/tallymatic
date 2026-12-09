@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   accounts, journalEntries, journalLines, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
-import { BANK_VOUCHER_LABELS, loadHiddenEntryIdsTx } from './bank-hidden-entries.helper.js';
-import { windowLedgerRows } from './bank-ledger-window.helper.js';
+import { BANK_VOUCHER_LABELS, loadHiddenEntryIdsTx, loadHiddenLedgerEntryIdsTx } from './bank-hidden-entries.helper.js';
+import { queryBankLedgerPageTx } from './bank-ledger-page.query.js';
 
 export { BANK_VOUCHER_LABELS };
 import { NotFoundError } from '../../infra/errors.js';
@@ -83,72 +83,31 @@ export async function getBankAccountLedger(
         throw new NotFoundError('Bank or cash account not found');
       }
 
-      const rawLines = await tx
-        .select({
-          id: journalLines.id, entryId: journalEntries.id, entryDate: journalEntries.entryDate,
-          reversalOfEntryId: journalEntries.reversalOfEntryId,
-          voucherType: journalEntries.voucherType, voucherNo: journalEntries.voucherNo,
-          reference: journalEntries.reference, description: journalLines.description, memo: journalEntries.memo,
-          debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor,
-        })
-        .from(journalLines)
-        .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-        .where(and(eq(journalLines.accountId, acct.id), inArray(journalEntries.status, ['posted', 'reversed'])))
-        .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt), asc(journalLines.lineNo));
-      const hiddenIds = hideCost ? await loadHiddenEntryIdsTx(tx, params.organizationId, rawLines) : new Set<string>();
-      const allLines = rawLines.filter((l) => !hiddenIds.has(l.entryId));
-
-      let openingMinor = 0n;
-      let runningMinor = 0n;
-      let totalInMinor = 0n;
-      let totalOutMinor = 0n;
-      const netByRow: bigint[] = [];
-      const rows: Array<{
-        id: string; entryDate: string; voucherType: string; typeLabel: string; voucherNo: string;
-        reference: string; description: string; moneyIn: number; moneyOut: number; runningBalance: number;
-      }> = [];
-
-      for (const l of allLines) {
-        const net = l.debitBaseMinor - l.creditBaseMinor;
-
-        if (params.fromDate && l.entryDate < params.fromDate) {
-          openingMinor += net;
-          runningMinor += net;
-          continue;
-        }
-
-        if (params.toDate && l.entryDate > params.toDate) {
-          continue;
-        }
-
-        runningMinor += net;
-        totalInMinor += l.debitBaseMinor;
-        totalOutMinor += l.creditBaseMinor;
-        netByRow.push(net);
-        rows.push({
-          id: l.id, entryDate: l.entryDate, voucherType: l.voucherType,
-          typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
-          voucherNo: l.voucherNo, reference: l.reference ?? '', description: l.description || l.memo || '',
-          moneyIn: minorToNumber(l.debitBaseMinor), moneyOut: minorToNumber(l.creditBaseMinor),
-          runningBalance: minorToNumber(runningMinor),
-        });
-      }
-
-      const win = windowLedgerRows(rows, netByRow, openingMinor, params.limit ?? params.maxVisible ?? 500, params.offset ?? 0);
+      const hiddenEntryIds = hideCost ? await loadHiddenLedgerEntryIdsTx(tx, params.organizationId, acct.id) : [];
+      const page = await queryBankLedgerPageTx(tx, {
+        organizationId: params.organizationId, accountId: acct.id, fromDate: params.fromDate, toDate: params.toDate,
+        limit: params.limit ?? params.maxVisible ?? 500, offset: params.offset ?? 0, hiddenEntryIds,
+      });
 
       return {
         account: {
           id: acct.id, code: acct.code, name: acct.name,
           bankName: acct.bankName ?? null, bankAccountNo: acct.bankAccountNo ?? null, iban: acct.iban ?? null,
         },
-        openingBalance: minorToNumber(win.openingMinor),
-        closingBalance: minorToNumber(win.closingMinor),
-        endingBalance: minorToNumber(runningMinor),
-        truncated: win.rows.length < rows.length,
-        totalRows: rows.length,
-        totalMoneyIn: minorToNumber(totalInMinor),
-        totalMoneyOut: minorToNumber(totalOutMinor),
-        rows: win.rows,
+        openingBalance: minorToNumber(page.openingMinor),
+        closingBalance: minorToNumber(page.closingMinor),
+        endingBalance: minorToNumber(page.endingMinor),
+        truncated: page.rows.length < page.totalRows,
+        totalRows: page.totalRows,
+        totalMoneyIn: minorToNumber(page.totalInMinor),
+        totalMoneyOut: minorToNumber(page.totalOutMinor),
+        rows: page.rows.map((r) => ({
+          id: r.id, entryDate: r.entryDate, voucherType: r.voucherType,
+          typeLabel: BANK_VOUCHER_LABELS[r.voucherType] ?? r.voucherType,
+          voucherNo: r.voucherNo, reference: r.reference ?? '', description: r.description || r.memo || '',
+          moneyIn: minorToNumber(r.debitMinor), moneyOut: minorToNumber(r.creditMinor),
+          runningBalance: minorToNumber(r.runningMinor),
+        })),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

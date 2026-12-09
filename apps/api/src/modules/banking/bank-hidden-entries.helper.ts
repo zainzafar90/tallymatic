@@ -69,3 +69,14 @@ export async function loadHiddenEntryIdsTx(
 
   return hidden;
 }
+
+/* Narrow id-only scan; paging itself stays in SQL. */
+export async function loadHiddenLedgerEntryIdsTx(tx: TallymaticTx, organizationId: string, accountId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ entryId: journalEntries.id, voucherType: journalEntries.voucherType, reversalOfEntryId: journalEntries.reversalOfEntryId })
+    .from(journalLines)
+    .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
+    .where(and(eq(journalLines.organizationId, organizationId), eq(journalLines.accountId, accountId), inArray(journalEntries.status, ['posted', 'reversed'])));
+
+  return [...(await loadHiddenEntryIdsTx(tx, organizationId, rows))];
+}

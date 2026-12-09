@@ -2,7 +2,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
+import { requirePermission, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getKhataOverview } from './khata-overview.query.js';
 import { getKhataOverviewSlim } from './khata-paginated.query.js';
 import { getKhataPartyTimeline } from './khata-timeline.query.js';
@@ -36,7 +36,7 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
     }
   );
 
-  router.get('/api/khata/customers/:id/timeline', async (c) => {
+  router.get('/api/khata/customers/:id/timeline', requirePermission('customers', 'view'), async (c) => {
     const id = c.req.param('id');
 
     if (!z.string().uuid().safeParse(id).success) {

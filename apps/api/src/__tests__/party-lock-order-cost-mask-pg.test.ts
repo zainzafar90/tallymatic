@@ -111,7 +111,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Concurrent Receipt/SC Lock Order, Ov
     /* 2 & 3. Codex P1#2 & P1#3: Restricted actor sees 0 costs across overviews and ZERO supplier clearings in statements & reports */
     sess = {
       organizationId: org.id, actorId: ownerId, actorRole: 'clerk', canOverrideWarranty: false,
-      isOrgAdmin: false, hideCostAndMargin: true, permissions: { sales_invoices: ['view'] },
+      isOrgAdmin: false, hideCostAndMargin: true, permissions: { sales_invoices: ['view'], stock_transfers: ['view'] },
     };
 
     const whMask = (await (await app.request('/api/inventory/transfers')).json()) as { transfers: Array<{ totalCost: number }> };
