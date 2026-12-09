@@ -26,6 +26,7 @@ export interface ReportEngineDefinition {
   presetCount: number;
   planRequired: ReportPlanTier;
   supportsCashBasis?: boolean;
+  partyScope?: 'customer' | 'supplier' | 'both';
   description: string;
   presets: ReportPresetDefinition[];
   samplePresets: string[];
@@ -95,6 +96,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
   }),
   def({
     id: 'sales_register',
+    partyScope: 'customer',
     name: 'Sales & Credit Notes Register',
     category: 'sales',
     planRequired: 'starter',
@@ -106,6 +108,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
   }),
   def({
     id: 'receivables_aging',
+    partyScope: 'customer',
     name: 'Receivables, Recovery & Aged Debtors',
     category: 'sales',
     planRequired: 'starter',
@@ -114,6 +117,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
   }),
   def({
     id: 'party_statements',
+    partyScope: 'both',
     name: 'Customer, Supplier & Combined Statements',
     category: 'sales',
     planRequired: 'starter',
@@ -126,6 +130,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
   }),
   def({
     id: 'order_pipeline',
+    partyScope: 'both',
     name: 'Quotations, Sales Orders & Purchase Orders',
     category: 'sales',
     planRequired: 'starter',
@@ -148,6 +153,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
   }),
   def({
     id: 'purchase_payables',
+    partyScope: 'supplier',
     name: 'Purchases, Payables & Aged Creditors',
     category: 'purchases',
     planRequired: 'starter',

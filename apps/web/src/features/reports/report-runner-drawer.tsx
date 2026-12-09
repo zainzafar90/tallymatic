@@ -37,9 +37,12 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const [result, setResult] = useState<ReportRunResult | null>(null);
 
   const units = mastersQuery.data?.businessUnits ?? [];
+  const scope = engine.partyScope;
+  const showCustomers = scope === 'customer' || scope === 'both';
+  const showSuppliers = scope === 'supplier' || scope === 'both';
   const parties = [
-    ...(mastersQuery.data?.customers ?? []).map((c) => ({ value: c.id, label: t('runner.partyCustomer', { name: c.businessName }) })),
-    ...(mastersQuery.data?.suppliers ?? []).map((s) => ({ value: s.id, label: t('runner.partySupplier', { name: s.businessName }) })),
+    ...(showCustomers ? (mastersQuery.data?.customers ?? []) : []).map((c) => ({ value: c.id, label: t('runner.partyCustomer', { name: c.businessName }) })),
+    ...(showSuppliers ? (mastersQuery.data?.suppliers ?? []) : []).map((s) => ({ value: s.id, label: t('runner.partySupplier', { name: s.businessName }) })),
   ];
 
   function buildPayload() {
@@ -49,7 +52,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       basis,
       dataset,
       businessUnitId: businessUnitId || undefined,
-      partyId: partyId || undefined,
+      partyId: scope && partyId ? partyId : undefined,
       year: year ? Number(year) : undefined,
       fromDate: fromDate || undefined,
       toDate: toDate || undefined,
@@ -98,9 +101,10 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           onChange={setBusinessUnitId}
           options={[{ value: '', label: t('runner.allDivisions') }, ...units.map((u) => ({ value: u.id, label: u.name }))]}
         />
-        {engine.id === 'analytical_crosstab' ? (
+        {engine.id === 'analytical_crosstab' && (
           <Input type="number" label={t('runner.yearOptional')} value={year} onChange={(e) => setYear(e.target.value)} placeholder={t('runner.yearPlaceholder')} isMono />
-        ) : (
+        )}
+        {scope && engine.id !== 'analytical_crosstab' && (
           <Select
             searchable
             label={t('runner.party')}

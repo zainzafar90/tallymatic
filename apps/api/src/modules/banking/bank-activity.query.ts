@@ -131,7 +131,7 @@ export async function getRecentBankActivity(
 
 export async function getBankAccountLedger(
   db: TallymaticDb,
-  params: { organizationId: string; bankAccountId: string; fromDate?: string; toDate?: string; actor?: CostActorContext }
+  params: { organizationId: string; bankAccountId: string; fromDate?: string; toDate?: string; maxVisible?: number; actor?: CostActorContext }
 ) {
   return withTenantTx(
     db,
@@ -165,6 +165,7 @@ export async function getBankAccountLedger(
 
       let openingMinor = 0n;
       let runningMinor = 0n;
+      const netByRow: bigint[] = [];
       const rows: Array<{
         id: string; entryDate: string; voucherType: string; typeLabel: string; voucherNo: string;
         reference: string; description: string; moneyIn: number; moneyOut: number; runningBalance: number;
@@ -184,6 +185,7 @@ export async function getBankAccountLedger(
         }
 
         runningMinor += net;
+        netByRow.push(net);
         rows.push({
           id: l.id, entryDate: l.entryDate, voucherType: l.voucherType,
           typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
@@ -193,18 +195,21 @@ export async function getBankAccountLedger(
         });
       }
 
-      const maxVisible = 500;
+      const maxVisible = params.maxVisible ?? 500;
       const truncated = rows.length > maxVisible;
-      const visibleRows = truncated ? rows.slice(-maxVisible) : rows;
+      const hiddenCount = truncated ? rows.length - maxVisible : 0;
+      const visibleRows = truncated ? rows.slice(hiddenCount) : rows;
+      const visibleOpeningMinor = netByRow.slice(0, hiddenCount).reduce((acc, n) => acc + n, openingMinor);
 
       return {
         account: {
           id: acct.id, code: acct.code, name: acct.name,
           bankName: acct.bankName ?? null, bankAccountNo: acct.bankAccountNo ?? null, iban: acct.iban ?? null,
         },
-        openingBalance: minorToNumber(openingMinor),
+        openingBalance: minorToNumber(visibleOpeningMinor),
         closingBalance: minorToNumber(runningMinor),
         truncated,
+        totalRows: rows.length,
         rows: visibleRows,
       };
     },

@@ -1,6 +1,6 @@
 import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
-import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -13,12 +13,12 @@ import { runSalesAndPurchasesEngine } from './engines-sales-purchases.js';
 import { runTaxAndWhtEngine } from './engines-tax-wht.js';
 import { runTreasuryAndBudgetEngine } from './engines-treasury.js';
 import { buildStrictXlsxBuffer, serializeSafeCsv } from './ooxml-xlsx.js';
+import { requireEngineForRequest } from './report-engine-guard.js';
 import { isReportEngineEntitled, resolveOrgEntitlementsTx } from './report-entitlements.js';
 import { localizeReport } from './report-localize.helper.js';
 import { renderReportPdfBuffer } from './report-pdf.renderer.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
-const ENGINE_BY_ID = new Map(REPORT_ENGINES.map((e) => [e.id, e]));
 const COST_RESTRICTED_ENGINES = new Set([
   'financial_statements', 'ledger_activity', 'inventory_valuation', 'manufacturing_costing',
   'serial_trace', 'landed_cost_lc', 'projects_accounting', 'budget_variance', 'fixed_assets',
@@ -60,11 +60,7 @@ export async function executeReportEngine(
   db: TallymaticDb,
   req: ReportRunRequest & ReportActorMeta
 ): Promise<ReportExecutionResult> {
-  const engine = ENGINE_BY_ID.get(req.engineId);
-
-  if (!engine) {
-    throw new NotFoundError(`Unknown report engine: ${req.engineId}`);
-  }
+  const engine = requireEngineForRequest(req);
 
   const variant = resolveReportVariant(req.engineId, req.presetName);
   const effectiveDataset = variant === 'bills_pivot' ? 'purchases' : req.dataset;

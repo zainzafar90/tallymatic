@@ -30,7 +30,7 @@ export async function runOrdersAndFulfillmentEngine(
   const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
 
   if (req.engineId === 'order_pipeline') {
-    const soMapped = soRows.map((o) => {
+    const soMapped = soRows.filter((o) => !req.partyId || o.customerId === req.partyId).map((o) => {
       const lines = solRows.filter((l) => l.orderId === o.id);
       const ordered = lines.reduce((a, l) => a + Number(l.qtyOrdered), 0);
       const dispatched = lines.reduce((a, l) => a + Number(l.qtyDispatched), 0);
@@ -43,7 +43,7 @@ export async function runOrdersAndFulfillmentEngine(
         total: minorToNumber(o.totalMinor), status: o.status,
       };
     });
-    const poMapped = poRows.map((p) => {
+    const poMapped = poRows.filter((p) => !req.partyId || p.supplierId === req.partyId).map((p) => {
       const lines = polRows.filter((l) => l.purchaseOrderId === p.id);
       const ordered = lines.reduce((a, l) => a + Number(l.qtyOrderedBase), 0);
       const received = lines.reduce((a, l) => a + Number(l.qtyReceivedBase), 0);

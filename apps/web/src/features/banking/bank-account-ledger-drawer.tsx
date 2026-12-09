@@ -62,6 +62,16 @@ export function BankAccountLedgerDrawer({
               </div>
             </div>
 
+            {data.truncated && (
+              <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
+                {t('banking:ledger.truncated', {
+                  defaultValue: 'Showing last {{shown}} of {{total}} rows. Pick a date range to see earlier rows.',
+                  shown: data.rows.length,
+                  total: data.totalRows,
+                })}
+              </p>
+            )}
+
             <TableContainer>
               <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
                 <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">

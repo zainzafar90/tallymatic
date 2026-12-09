@@ -85,14 +85,15 @@ function scaleBalancedSubset(
   const entryDr = subset.reduce((acc, line) => acc + line.debitBaseMinor, 0n);
   const entryCr = subset.reduce((acc, line) => acc + line.creditBaseMinor, 0n);
 
-  if (entryDr <= 0n || entryCr <= 0n) {
+  if (entryDr <= 0n && entryCr <= 0n) {
     return;
   }
 
   const capped = settledMinor > totalMinor ? totalMinor : settledMinor;
-  const targetTotal = (entryDr * capped + totalMinor / 2n) / totalMinor;
-  const scaledDr = scaleSideBalanced(subset.map((line) => line.debitBaseMinor), targetTotal, entryDr);
-  const scaledCr = scaleSideBalanced(subset.map((line) => line.creditBaseMinor), targetTotal, entryCr);
+  const targetDr = (entryDr * capped + totalMinor / 2n) / totalMinor;
+  const targetCr = (entryCr * capped + totalMinor / 2n) / totalMinor;
+  const scaledDr = scaleSideBalanced(subset.map((line) => line.debitBaseMinor), targetDr, entryDr);
+  const scaledCr = scaleSideBalanced(subset.map((line) => line.creditBaseMinor), targetCr, entryCr);
 
   for (let index = 0; index < subset.length; index += 1) {
     const line = subset[index];

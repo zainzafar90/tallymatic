@@ -73,6 +73,8 @@ export interface BankLedgerDto {
     iban: string | null;
   };
   openingBalance: number;
+  totalRows: number;
+  truncated: boolean;
   closingBalance: number;
   rows: Array<{
     id: string;

@@ -26,12 +26,17 @@ export async function runSalesAndPurchasesEngine(
 ): Promise<ReportExecutionResult> {
   const asOfDate = req.toDate ?? todayIsoDate();
   const variant = resolveReportVariant(req.engineId, req.presetName);
-  const [custRows, suppRows, invRows, billRows] = await Promise.all([
+  const [allCust, allSupp, allInv, allBills] = await Promise.all([
     tx.select().from(customers),
     tx.select().from(suppliers),
     tx.select().from(salesInvoices).orderBy(desc(salesInvoices.invoiceDate)),
     tx.select().from(supplierBills).orderBy(desc(supplierBills.billDate)),
   ]);
+  const partyId = req.partyId;
+  const custRows = partyId ? allCust.filter((c) => c.id === partyId) : allCust;
+  const suppRows = partyId ? allSupp.filter((s) => s.id === partyId) : allSupp;
+  const invRows = partyId ? allInv.filter((i) => i.customerId === partyId) : allInv;
+  const billRows = partyId ? allBills.filter((b) => b.supplierId === partyId) : allBills;
   const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
   const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
 

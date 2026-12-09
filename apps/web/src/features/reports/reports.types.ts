@@ -7,6 +7,7 @@ export interface ReportEngineItem {
   presetCount: number;
   planRequired: string;
   supportsCashBasis?: boolean;
+  partyScope?: 'customer' | 'supplier' | 'both';
   description: string;
   samplePresets: string[];
   entitled: boolean;
