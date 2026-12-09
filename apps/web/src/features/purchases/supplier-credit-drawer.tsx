@@ -76,7 +76,7 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} size="md" title={t('credit.title')} subtitle={t('credit.subtitle')}>

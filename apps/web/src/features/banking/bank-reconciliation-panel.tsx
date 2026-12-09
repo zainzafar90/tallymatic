@@ -59,7 +59,7 @@ export function BankReconciliationPanel({
     setSelectedIds((prev) => (prev.length === allIds.length ? [] : allIds));
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handleSave());
+  const { formProps, postButtonProps } = usePostingForm(() => handleSave());
 
   async function handleSave() {
     if (!bankId || !statementBalance || selectedIds.length === 0) {

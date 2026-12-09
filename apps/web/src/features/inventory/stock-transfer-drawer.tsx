@@ -90,7 +90,7 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void postLines());
+  const { formProps, postButtonProps } = usePostingForm(() => postLines());
 
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} title={t('drawers.transfer.title')} subtitle={t('drawers.transfer.subtitle')}>

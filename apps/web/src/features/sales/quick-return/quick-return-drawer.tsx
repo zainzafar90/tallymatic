@@ -147,7 +147,7 @@ export function QuickReturnDrawer({
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
   const actionLabel = mode === 'return_good' ? t('quickReturn.submitReturn') : t('quickReturn.submitClaim');
 
   return (

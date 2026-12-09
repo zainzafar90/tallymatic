@@ -100,7 +100,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   );
   const org = sessionQuery.data?.organization;
   const hasTaxId = Boolean(org?.ntn?.trim() || org?.stn?.trim());
-  const { formProps, postButtonProps } = usePostingForm(() => void post('sheet'));
+  const { formProps, postButtonProps } = usePostingForm(() => post('sheet'));
 
   function handleSelectPo(nextPoId: string) {
     setSourcePoId(nextPoId);

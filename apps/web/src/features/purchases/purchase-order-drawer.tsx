@@ -81,7 +81,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('order.title')} subtitle={t('order.subtitle')}>

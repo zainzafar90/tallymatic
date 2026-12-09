@@ -39,7 +39,7 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
   }, [mode, data.today]);
 
   const canSave = isEntryFormComplete(mode, form) && !isBusy;
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   async function handlePost() {
     if (!canSave) {

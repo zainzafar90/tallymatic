@@ -85,7 +85,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   return (
     <SheetDialog

@@ -30,7 +30,7 @@ export function QuickExpenseForm({ data, onClose }: QuickExpenseFormProps) {
   const selected = heads.find((h) => h.value === draft.headValue);
   const headLabel = selected?.headKey ? t(`banking:quickExpense.heads.${selected.headKey}`) : (selected?.accountName ?? '');
   const canSave = canPostExpense(draft, selected?.code ?? null) && !mutation.isPending;
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   function update<K extends keyof QuickExpenseDraft>(key: K, value: QuickExpenseDraft[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }));

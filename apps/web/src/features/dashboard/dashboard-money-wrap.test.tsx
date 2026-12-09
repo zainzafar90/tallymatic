@@ -34,3 +34,17 @@ describe('dashboard chart money is never truncated', () => {
     }
   });
 });
+
+describe('dashboard aging ring money is never truncated', () => {
+  it('keeps the total and balance subtitle wrapping', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./dashboard-aging-ring.tsx', import.meta.url), 'utf8');
+    const moneyLines = source.split('\n').filter((l) => l.includes('font-mono-num') || l.includes('{subtitle}'));
+
+    expect(moneyLines.length).toBeGreaterThan(1);
+
+    for (const line of moneyLines) {
+      expect(line).not.toMatch(/truncate|text-ellipsis/);
+    }
+  });
+});

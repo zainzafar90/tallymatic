@@ -53,7 +53,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
     .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
 
   const needsPick = !productId || (kind === 'product_uom' && !uomId);
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   async function handlePost() {
     if (needsPick) {

@@ -61,7 +61,7 @@ export function DashboardAgingRing({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
-          <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+          <p className="mt-0.5 break-words text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
         </div>
         <button
           type="button"
@@ -103,7 +103,7 @@ export function DashboardAgingRing({
                 </span>
               </div>
             </div>
-            <p className="font-mono-num mt-1 truncate text-2xl leading-8 font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+            <p className="font-mono-num mt-1 break-words text-2xl leading-8 font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
               {formatDisplayCurrency(activeBucket ? activeBucket.amount : total, currencyPrefix)}
             </p>
 

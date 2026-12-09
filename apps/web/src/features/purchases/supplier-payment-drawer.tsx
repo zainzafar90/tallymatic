@@ -133,7 +133,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   return (
     <SheetDialog

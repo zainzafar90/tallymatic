@@ -66,7 +66,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
     }
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   return (
     <SheetDialog

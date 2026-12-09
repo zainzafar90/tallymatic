@@ -60,7 +60,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
     setLines((prev) => (prev.length > 2 ? prev.filter((_, i) => i !== index) : prev));
   }
 
-  const { formProps, postButtonProps } = usePostingForm(() => void handlePost());
+  const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   async function handlePost() {
     if (!canPost || postJournal.isPending) {

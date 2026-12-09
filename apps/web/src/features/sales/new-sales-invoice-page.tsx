@@ -106,7 +106,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   }
 
   const data = regQuery.data;
-  const { formProps } = usePostingForm(() => void post('sheet'));
+  const { formProps } = usePostingForm(() => post('sheet'));
 
   function resetForm(keepParty: boolean) {
     idemKeyRef.current = crypto.randomUUID();

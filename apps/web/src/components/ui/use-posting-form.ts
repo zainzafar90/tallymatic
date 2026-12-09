@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent } from 'react';
+import { useRef, type FormEvent, type KeyboardEvent } from 'react';
 
 const FIELD_SELECTOR = 'input:not([type=hidden]), select, textarea, button[aria-haspopup]';
 const SKIPPED_TAGS = new Set(['TEXTAREA', 'BUTTON', 'A', 'SELECT']);
@@ -73,10 +73,25 @@ export function handlePostingSubmit(event: FormEvent<HTMLFormElement>, onPost: (
   }
 }
 
-export function usePostingForm(onPost: () => void) {
+export function usePostingForm(onPost: () => unknown) {
+  const inFlight = useRef(false);
+
+  function postOnce(): void {
+    if (inFlight.current) {
+      return;
+    }
+
+    inFlight.current = true;
+    void Promise.resolve()
+      .then(onPost)
+      .finally(() => {
+        inFlight.current = false;
+      });
+  }
+
   return {
     formProps: {
-      onSubmit: (event: FormEvent<HTMLFormElement>) => handlePostingSubmit(event, onPost),
+      onSubmit: (event: FormEvent<HTMLFormElement>) => handlePostingSubmit(event, postOnce),
       onKeyDown: handlePostingKeyDown,
     },
     postButtonProps: { type: 'submit', name: 'post' } as const,
