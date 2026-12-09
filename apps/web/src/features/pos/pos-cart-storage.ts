@@ -3,7 +3,10 @@ import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosCheckoutDraft {
   customerId: string;
+  customerName: string;
+  customerCreditLimit: number;
   bankAccountCode: string;
+  saleType: 'paid' | 'credit';
   paymentMode: string;
   taxRatePct: number;
   discountType: 'amount' | 'pct';
@@ -26,7 +29,10 @@ export interface PersistedPosCart {
 
 export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
   customerId: '',
+  customerName: '',
+  customerCreditLimit: 0,
   bankAccountCode: '',
+  saleType: 'paid',
   paymentMode: 'cash',
   taxRatePct: 0,
   discountType: 'amount',

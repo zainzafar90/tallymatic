@@ -24,6 +24,9 @@
       "syncFailed_one": "{{count}} offline sale needs attention",
       "syncFailed_other": "{{count}} offline sales need attention",
       "settled": "Counter Sale {{invoiceNumber}} settled ({{receiptNo}})",
+      "creditPosted": "Credit Sale {{invoiceNumber}} posted to {{customerName}}'s account",
+      "partialCredit": "Counter Sale {{invoiceNumber}} posted ({{paid}} paid, {{balance}} on credit)",
+      "creditOfflineBlocked": "Credit sales require an online connection — reconnect or switch to Cash",
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales"
     },
@@ -44,7 +47,6 @@
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Optional)",
     "walkInPlaceholder": "Walk-In Customer...",
-    "resetWalkIn": "Reset to Walk-In",
     "tillAccount": "Till / Bank Account",
     "decrease": "Decrease {{name}}",
     "increase": "Increase {{name}}",
@@ -53,13 +55,26 @@
     "payment": {
       "cash": "Cash Till",
       "card": "Card / POS",
-      "online_wallet": "JazzCash / EasyPaisa"
+      "online_wallet": "JazzCash / EasyPaisa",
+      "credit": "Credit (Customer Account)"
     },
     "amountReceived": "Amount Received",
+    "paidNowOptional": "Paid Now (Optional)",
+    "receivedVia": "Received Via",
+    "balance": "Balance:",
+    "limit": "Limit",
+    "addingToCredit": "Adding to customer account",
+    "creditFullAmountHint": "Full amount entered — switch Payment Method to Cash, Card or Wallet instead.",
+    "creditOfflineHint": "Credit sales require an online connection.",
+    "creditOfflineBlockedBanner": "Offline — reconnect to post this credit sale, or switch Payment Method to Cash to queue offline.",
+    "invalidAmountHint": "Enter a valid number without commas or symbols (for example 1000 or 1000.50).",
+    "pendingRetryHint": "Previous sale was not confirmed — retry it safely below, or use Clear Cart to start a new sale.",
+    "retryPreviousSale": "Retry Previous Sale",
     "discount": "Counter Discount",
     "subtotalDiscount": "Subtotal {{subtotal}}",
     "queueOffline": "Queue Offline Sale",
-    "completeSale": "Complete Sale"
+    "completeSale": "Complete Sale",
+    "completeCreditSale": "Post Credit Sale"
   },
   "receipt": {
     "thermalTitle": "80mm Thermal POS Receipt",
@@ -67,12 +82,15 @@
     "pdfButton": "80mm PDF",
     "invoice": "Invoice",
     "receipt": "Receipt",
+    "dueDate": "Due",
     "date": "Date",
     "party": "Party",
     "warrantyValid": "Warranty valid until {{date}}",
     "subtotal": "Subtotal",
     "discount": "Discount",
     "total": "TOTAL",
+    "paidNow": "Paid Now",
+    "onCredit": "On Credit",
     "tendered": "Tendered",
     "changeDue": "Change Due",
     "error": {

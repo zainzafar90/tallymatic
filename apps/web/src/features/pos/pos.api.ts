@@ -3,6 +3,8 @@ import { requestJson } from '../../app/http-client';
 export interface PosCheckoutPayload {
   customerId?: string;
   saleDate: string;
+  saleType?: 'paid' | 'credit';
+  overrideCreditLimit?: boolean;
   paymentMode: string;
   bankAccountCode?: string;
   tenderedMajor?: string;
@@ -21,14 +23,18 @@ export interface PosReceiptDto {
   invoiceId: string;
   invoiceNumber: string;
   branchId?: string;
-  receiptVoucherNo: string;
+  receiptVoucherNo: string | null;
   saleDate: string;
+  dueDate?: string;
   customerName: string;
+  saleType?: 'paid' | 'credit';
   paymentMode: string;
   clientOfflineId: string | null;
   subtotal: number;
   discount: number;
   total: number;
+  paid?: number;
+  balanceDue?: number;
   tendered: number;
   change: number;
   items: Array<{

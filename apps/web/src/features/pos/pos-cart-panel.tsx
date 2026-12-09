@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -6,10 +6,12 @@ import { useLocale } from '../../app/locale-context';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
 import type { ComboboxOption } from '../../components/ui/combobox';
-import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { SearchPartyHit } from '../masters/masters-search.api';
 import { PosCartDiscount } from './pos-cart-discount';
+import type { PosCheckoutDraft } from './pos-cart-storage';
+import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { PosCustomerCreditBadge, PosPaymentSection } from './pos-payment-section';
 
 export interface PosCartLine {
   productId: string;
@@ -23,21 +25,22 @@ export interface PosCartPanelProps {
   cartSubtotal: number;
   cartDiscount: number;
   cartTotal: number;
-  customerId: string;
-  bankAccountCode: string;
+  draft: PosCheckoutDraft;
+  activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
-  paymentMode: string;
-  discountType: 'amount' | 'pct';
-  discountValue: string;
-  tendered: string;
+  canSellOnCredit: boolean;
+  isNamedCustomer: boolean;
+  isOffline: boolean;
+  openBalance?: number;
+  creditLimit: number;
+  overrideCreditLimit: boolean;
   simulateOffline: boolean;
+  hasPendingRetry: boolean;
+  pendingRetryIsCredit: boolean;
   isBusy: boolean;
-  onCustomerChange: (val: string) => void;
-  onBankAccountChange: (val: string) => void;
-  onPaymentModeChange: (val: string) => void;
-  onDiscountTypeChange: (val: 'amount' | 'pct') => void;
-  onDiscountValueChange: (val: string) => void;
-  onTenderedChange: (val: string) => void;
+  onCustomerChange: (val: string, hit?: SearchPartyHit) => void;
+  onPatchDraft: (patch: Partial<PosCheckoutDraft>) => void;
+  onOverrideCreditLimitChange: (val: boolean) => void;
   onChangeQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onCheckout: () => void;
@@ -47,6 +50,7 @@ export const PAYMENT_MODE_KEYS: Record<string, ParseKeys<'pos'>> = {
   cash: 'cart.payment.cash',
   card: 'cart.payment.card',
   online_wallet: 'cart.payment.online_wallet',
+  credit: 'cart.payment.credit',
 };
 
 const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
@@ -56,32 +60,30 @@ const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
   keywords: `${c.accountNumber} ${c.phone}`,
 });
 
-export function PosCartPanel({
-  cart,
-  cartSubtotal,
-  cartDiscount,
-  cartTotal,
-  customerId,
-  bankAccountCode,
-  bankAccounts,
-  paymentMode,
-  discountType,
-  discountValue,
-  tendered,
-  simulateOffline,
-  isBusy,
-  onCustomerChange,
-  onBankAccountChange,
-  onPaymentModeChange,
-  onDiscountTypeChange,
-  onDiscountValueChange,
-  onTenderedChange,
-  onChangeQty,
-  onRemoveItem,
-  onCheckout,
-}: PosCartPanelProps) {
+export function PosCartPanel(props: PosCartPanelProps) {
+  const {
+    cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
+    canSellOnCredit, isNamedCustomer, isOffline, openBalance, creditLimit, overrideCreditLimit,
+    simulateOffline, hasPendingRetry, pendingRetryIsCredit, isBusy,
+    onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCheckout,
+  } = props;
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('pos');
+  const isCredit = draft.saleType === 'credit';
+  const showTopTill = !isCredit && bankAccounts.length > 0;
+  const invalidTender = isInvalidPosTender(draft.tendered);
+  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && parsePosTendered(draft.tendered) >= cartTotal;
+  const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
+  const disableCheckout = isBusy
+    || (cart.length === 0 && !hasPendingRetry)
+    || creditBlockedOffline
+    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit));
+  const customerFallback = draft.customerId && draft.customerName ? { value: draft.customerId, label: draft.customerName } : undefined;
+  let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
+
+  if (hasPendingRetry) {
+    submitLabel = t('cart.retryPreviousSale');
+  }
 
   return (
     <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -92,31 +94,34 @@ export function PosCartPanel({
         <span className="font-mono-num text-base font-bold" dir="ltr">{formatDisplayCurrency(cartTotal, currencyPrefix)}</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {hasPendingRetry && (
+        <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          {t('cart.pendingRetryHint')}
+        </p>
+      )}
+
+      <fieldset disabled={hasPendingRetry} className="space-y-3 border-0 p-0 disabled:opacity-75">
+
+      <div className={showTopTill ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'grid grid-cols-1 gap-2'}>
         <div className="relative">
           <AsyncEntityCombobox<SearchPartyHit>
             label={t('cart.customer')}
             entityType="customers"
-            value={customerId}
+            value={draft.customerId}
+            fallbackOption={customerFallback}
             placeholder={t('cart.walkInPlaceholder')}
             mapOption={mapCustomerOption}
-            onSelect={(val) => onCustomerChange(val)}
+            onSelect={(val, hit) => onCustomerChange(val, hit)}
           />
-          {customerId && (
-            <button
-              type="button"
-              onClick={() => onCustomerChange('')}
-              className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-            >
-              <X className="size-3" /> {t('cart.resetWalkIn')}
-            </button>
+          {isNamedCustomer && (
+            <PosCustomerCreditBadge openBalance={openBalance} creditLimit={creditLimit} currencyPrefix={currencyPrefix} />
           )}
         </div>
-        {bankAccounts.length > 0 && (
+        {showTopTill && (
           <Select
             label={t('cart.tillAccount')}
-            value={bankAccountCode}
-            onChange={onBankAccountChange}
+            value={activeBankCode}
+            onChange={(val) => onPatchDraft({ bankAccountCode: val })}
             options={bankAccounts.map((b) => ({ value: b.code, label: b.name }))}
           />
         )}
@@ -158,40 +163,37 @@ export function PosCartPanel({
 
       <PosCartDiscount
         currencyPrefix={currencyPrefix}
-        discountType={discountType}
-        discountValue={discountValue}
+        discountType={draft.discountType}
+        discountValue={draft.discountValue}
         cartSubtotal={cartSubtotal}
         cartDiscount={cartDiscount}
-        onTypeChange={onDiscountTypeChange}
-        onValueChange={onDiscountValueChange}
+        onTypeChange={(val) => onPatchDraft({ discountType: val })}
+        onValueChange={(val) => onPatchDraft({ discountValue: val })}
       />
 
-      <div className="grid grid-cols-2 gap-3 pt-1">
-        <Select
-          label={t('cart.paymentMethod')}
-          value={paymentMode}
-          onChange={onPaymentModeChange}
-          options={[
-            { value: 'cash', label: t('cart.payment.cash') },
-            { value: 'card', label: t('cart.payment.card') },
-            { value: 'online_wallet', label: t('cart.payment.online_wallet') },
-          ]}
-        />
-        <Input
-          label={t('cart.amountReceived')}
-          isMono
-          value={tendered}
-          onChange={(e) => onTenderedChange(e.target.value)}
-          placeholder={String(cartTotal || 0)}
-        />
-      </div>
+      <PosPaymentSection
+        draft={draft}
+        activeBankCode={activeBankCode}
+        bankAccounts={bankAccounts}
+        cartTotal={cartTotal}
+        canSellOnCredit={canSellOnCredit}
+        isNamedCustomer={isNamedCustomer}
+        isOffline={isOffline}
+        openBalance={openBalance}
+        creditLimit={creditLimit}
+        overrideCreditLimit={overrideCreditLimit}
+        currencyPrefix={currencyPrefix}
+        onPatchDraft={onPatchDraft}
+        onOverrideCreditLimitChange={onOverrideCreditLimitChange}
+      />
+      </fieldset>
 
-      <Button className="w-full" disabled={isBusy || cart.length === 0} onClick={onCheckout}>
-        {simulateOffline ? (
+      <Button className="w-full" disabled={disableCheckout} onClick={onCheckout}>
+        {simulateOffline && !isCredit && !hasPendingRetry ? (
           t('cart.queueOffline')
         ) : (
           <>
-            {t('cart.completeSale')} · <span dir="ltr">{formatDisplayCurrency(cartTotal, currencyPrefix)}</span>
+            {submitLabel} · <span dir="ltr">{formatDisplayCurrency(cartTotal, currencyPrefix)}</span>
           </>
         )}
       </Button>

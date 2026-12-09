@@ -21,6 +21,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   const [items, setItems] = useState<QueuedPosOrder[]>(() => queue.list());
   const [legacyItems, setLegacyItems] = useState<QueuedPosOrder[]>(() => listLegacyPosOrders());
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const running = useRef(false);
   const notifyRef = useRef<(result: PosSyncResult) => void>(() => undefined);
 
@@ -82,13 +83,19 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   }, [queue, refresh]);
 
   useEffect(() => {
-    const onOnline = () => void sync();
+    const onOnline = () => {
+      setIsOnline(true);
+      void sync();
+    };
+    const onOffline = () => setIsOnline(false);
 
     window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     window.addEventListener('storage', refresh);
 
     return () => {
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       window.removeEventListener('storage', refresh);
     };
   }, [sync, refresh]);
@@ -117,5 +124,5 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     [refresh]
   );
 
-  return { items, legacyItems, isSyncing, enqueue, sync, remove, adoptLegacy, discardLegacy };
+  return { items, legacyItems, isSyncing, isOnline, enqueue, sync, remove, adoptLegacy, discardLegacy };
 }

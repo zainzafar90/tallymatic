@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { posCheckoutSchema } from '@tallymatic/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { runPosCheckout } from './pos-checkout.service.js';
 
 export function createPosRoutes(db: TallymaticDb) {
@@ -15,10 +15,23 @@ export function createPosRoutes(db: TallymaticDb) {
       path: '/api/pos/checkout',
       tags: ['POS Counter'],
       request: { body: { content: { 'application/json': { schema: posCheckoutSchema } } } },
-      responses: { 201: { description: 'Atomic POS sale (SI + immediate SR) with thermal receipt payload' } },
+      responses: { 201: { description: 'Atomic POS sale (paid SI+SR or credit SI with optional partial SR) with thermal receipt payload' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      if (body.saleType === 'credit' && body.overrideCreditLimit) {
+        assertPermissionOrRole(
+          c.get('permissions'),
+          c.get('isOrgAdmin'),
+          c.get('actorRole'),
+          'credit_limit_override',
+          'approve',
+          'owner',
+          'manager'
+        );
+      }
+
       const res = await runPosCheckout(db, {
         ...body,
         organizationId: c.get('organizationId'),

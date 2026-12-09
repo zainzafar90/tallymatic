@@ -182,16 +182,16 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     diffJson: { invoiceNumber, totalMinor: prepared.totalMinor.toString(), units: prepared.sliceTotals.size, overrideCreditLimit: Boolean(input.overrideCreditLimit) },
   });
 
-  if (input.inlineReceipt) {
-    await recordTranchePaymentInTx(tx, {
-      organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id,
-      invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: input.inlineReceipt.amountMajor,
-      paymentMode: input.inlineReceipt.paymentMode, bankAccountCode: input.inlineReceipt.bankAccountCode,
-      allocationMode: 'pro_rata', reference: input.inlineReceipt.reference ?? `Inline ${invoiceNumber}`,
-    });
-  }
+  const inlineReceiptResult = input.inlineReceipt
+    ? await recordTranchePaymentInTx(tx, {
+        organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id,
+        invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: input.inlineReceipt.amountMajor,
+        paymentMode: input.inlineReceipt.paymentMode, bankAccountCode: input.inlineReceipt.bankAccountCode,
+        allocationMode: 'pro_rata', reference: input.inlineReceipt.reference ?? `Inline ${invoiceNumber}`,
+      })
+    : undefined;
 
-  return { invoice, insertedLines, preparedLines: prepared.preparedLines };
+  return { invoice, insertedLines, preparedLines: prepared.preparedLines, inlineReceiptResult };
 }
 
 export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoiceCommand) {

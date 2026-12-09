@@ -79,10 +79,21 @@ export const updateTaskStatusSchema = z.object({
   dueDate: isoDateSchema.nullable().optional(),
 });
 
+export const POS_SALE_TYPES = ['paid', 'credit'] as const;
+export type PosSaleType = (typeof POS_SALE_TYPES)[number];
+
+const WALK_IN_CUSTOMER_PATTERN = /walk[\s-]?in|cash\s+(customer|sale|counter)/i;
+
+export function isWalkInCustomerName(name: string): boolean {
+  return WALK_IN_CUSTOMER_PATTERN.test(name);
+}
+
 export const posCheckoutSchema = z.object({
   customerId: z.string().uuid().optional(),
   warehouseId: z.string().uuid().optional(),
   saleDate: isoDateSchema,
+  saleType: z.enum(POS_SALE_TYPES).optional(),
+  overrideCreditLimit: z.boolean().optional(),
   paymentMode: z.enum(PAYMENT_MODES).default('cash'),
   bankAccountCode: z.string().min(1).optional(),
   tenderedMajor: positiveMoneySchema.optional(),

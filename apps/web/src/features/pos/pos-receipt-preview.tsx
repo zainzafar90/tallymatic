@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatDisplayCurrency } from '../../app/format-currency';
+import { apiErrorMessage } from '../../app/api-error-message';
 import type { BranchOption } from '../../app/active-branch';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { fetchWithNetworkError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { triggerBlobDownload } from '../../app/whatsapp-share';
 import { Button } from '../../components/ui/button';
 import type { PosReceiptDto } from './pos.api';
 import { PAYMENT_MODE_KEYS } from './pos-cart-panel';
-import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface PosReceiptPreviewProps {
   orgName: string;
@@ -24,6 +24,9 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
   const [downloading, setDownloading] = useState(false);
   const paymentModeKey = PAYMENT_MODE_KEYS[receipt.paymentMode];
   const paymentModeLabel = paymentModeKey ? t(paymentModeKey) : receipt.paymentMode;
+  const balanceDue = receipt.balanceDue ?? 0;
+  const isCreditReceipt = receipt.saleType === 'credit' || balanceDue > 0;
+  const paidAmount = receipt.paid ?? receipt.total;
 
   async function handleDownloadThermalPdf() {
     if (downloading) {
@@ -76,8 +79,19 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
 
       <div className="mt-2 space-y-1 text-[11px] text-zinc-600 dark:text-zinc-400">
         <p>
-          {t('receipt.invoice')}: <span dir="ltr">{receipt.invoiceNumber}</span> · {t('receipt.receipt')}:{' '}
-          <span dir="ltr">{receipt.receiptVoucherNo}</span>
+          {t('receipt.invoice')}: <span dir="ltr">{receipt.invoiceNumber}</span>
+          {receipt.receiptVoucherNo && (
+            <>
+              {' · '}
+              {t('receipt.receipt')}: <span dir="ltr">{receipt.receiptVoucherNo}</span>
+            </>
+          )}
+          {!receipt.receiptVoucherNo && receipt.dueDate && (
+            <>
+              {' · '}
+              {t('receipt.dueDate')}: <span dir="ltr">{receipt.dueDate}</span>
+            </>
+          )}
         </p>
         <p>
           {t('receipt.date')}: <span dir="ltr">{receipt.saleDate}</span> · {t('receipt.party')}: {receipt.customerName}
@@ -117,14 +131,31 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
           <span>{t('receipt.total')}</span>
           <span dir="ltr">{formatDisplayCurrency(receipt.total, currencyPrefix)}</span>
         </div>
-        <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
-          <span>{t('receipt.tendered')} ({paymentModeLabel})</span>
-          <span dir="ltr">{formatDisplayCurrency(receipt.tendered, currencyPrefix)}</span>
-        </div>
-        <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-          <span>{t('receipt.changeDue')}</span>
-          <span dir="ltr">{formatDisplayCurrency(receipt.change, currencyPrefix)}</span>
-        </div>
+        {isCreditReceipt ? (
+          <>
+            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+              <span>
+                {paidAmount > 0 ? `${t('receipt.paidNow')} (${paymentModeLabel})` : t('receipt.paidNow')}
+              </span>
+              <span dir="ltr">{formatDisplayCurrency(paidAmount, currencyPrefix)}</span>
+            </div>
+            <div className="flex justify-between font-semibold text-amber-700 dark:text-amber-400">
+              <span>{t('receipt.onCredit')}</span>
+              <span dir="ltr">{formatDisplayCurrency(balanceDue, currencyPrefix)}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+              <span>{t('receipt.tendered')} ({paymentModeLabel})</span>
+              <span dir="ltr">{formatDisplayCurrency(receipt.tendered, currencyPrefix)}</span>
+            </div>
+            <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+              <span>{t('receipt.changeDue')}</span>
+              <span dir="ltr">{formatDisplayCurrency(receipt.change, currencyPrefix)}</span>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

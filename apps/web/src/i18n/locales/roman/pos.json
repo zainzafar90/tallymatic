@@ -24,6 +24,9 @@
       "syncFailed_one": "{{count}} offline sale par tawajjuh darkar hai",
       "syncFailed_other": "{{count}} offline sales par tawajjuh darkar hai",
       "settled": "Counter Sale {{invoiceNumber}} mukammal ({{receiptNo}})",
+      "creditPosted": "Khata Sale {{invoiceNumber}} {{customerName}} ke khate mein darj ho gayi",
+      "partialCredit": "Counter Sale {{invoiceNumber}} darj ({{paid}} wasool, {{balance}} khata par)",
+      "creditOfflineBlocked": "Khata sale ke liye online hona zaroori hai — internet jorein ya Cash chunein",
       "synced_one": "{{count}} offline sale sync ho gayi",
       "synced_other": "{{count}} offline sales sync ho gayin"
     },
@@ -44,7 +47,6 @@
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Zaroori Nahi)",
     "walkInPlaceholder": "Walk-In Customer...",
-    "resetWalkIn": "Walk-In Par Wapas Jayein",
     "tillAccount": "Gallay / Bank Account",
     "decrease": "{{name}} kam karein",
     "increase": "{{name}} barhayein",
@@ -53,13 +55,26 @@
     "payment": {
       "cash": "Cash Gallah",
       "card": "Card / POS",
-      "online_wallet": "JazzCash / EasyPaisa"
+      "online_wallet": "JazzCash / EasyPaisa",
+      "credit": "Khata (Udhaar)"
     },
     "amountReceived": "Wasool Shuda Raqam",
+    "paidNowOptional": "Abhi Wasool (Zaroori Nahi)",
+    "receivedVia": "Wasooli Ka Tareeqa",
+    "balance": "Baqaya:",
+    "limit": "Hadd",
+    "addingToCredit": "Customer ke khate mein shamil",
+    "creditFullAmountHint": "Poori raqam likh di hai — Payment Method mein Cash, Card ya Wallet chunein.",
+    "creditOfflineHint": "Khata sale ke liye online hona zaroori hai.",
+    "creditOfflineBlockedBanner": "Offline — khata sale post karne ke liye online hon, ya offline queue ke liye Cash chunein.",
+    "invalidAmountHint": "Sahih raqam likhein baghair comma ya nishan ke (maslan 1000 ya 1000.50).",
+    "pendingRetryHint": "Pichli sale ki tasdeeq nahi hui — neeche dobara koshish karein, ya nayi sale ke liye Cart Saaf Karein.",
+    "retryPreviousSale": "Pichli Sale Dobara Bhejein",
     "discount": "Counter Discount",
     "subtotalDiscount": "Subtotal {{subtotal}}",
     "queueOffline": "Offline Sale Queue Karein",
-    "completeSale": "Sale Mukammal Karein"
+    "completeSale": "Sale Mukammal Karein",
+    "completeCreditSale": "Khata Sale Post Karein"
   },
   "receipt": {
     "thermalTitle": "80mm Thermal POS Receipt",
@@ -67,12 +82,15 @@
     "pdfButton": "80mm PDF",
     "invoice": "Invoice",
     "receipt": "Raseed",
+    "dueDate": "Wapsi Tareekh",
     "date": "Tareekh",
     "party": "Party",
     "warrantyValid": "Warranty {{date}} tak valid",
     "subtotal": "Zaili Raqam",
     "discount": "Riyayat (Discount)",
     "total": "KUL",
+    "paidNow": "Abhi Wasool",
+    "onCredit": "Khata Par",
     "tendered": "Wasool Shuda",
     "changeDue": "Baaqi Wapas",
     "error": {

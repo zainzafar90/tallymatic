@@ -17,6 +17,11 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import {
+  assertActivePosBankAccount,
+  buildPosReceiptDto,
+  executePosCreditSaleTx,
+} from './pos-credit-sale.helper.js';
 import { applyPosCartDiscountTx } from './pos-discount.helper.js';
 
 export async function runPosCheckout(
@@ -25,13 +30,20 @@ export async function runPosCheckout(
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const isCredit = payload.saleType === 'credit';
+    const hasCreditTender = payload.tenderedMinor !== undefined
+      ? BigInt(payload.tenderedMinor) > 0n
+      : payload.tenderedMajor !== undefined;
     const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND;
     const effectiveKey = payload.clientOfflineId ?? idempotencyKey;
+    const requestPayload = isCredit
+      ? { ...payload, bankAccountCode: hasCreditTender ? bankCode : undefined }
+      : { ...payload, bankAccountCode: bankCode };
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/pos/checkout',
       idempotencyKey: effectiveKey,
-      requestPayload: { ...payload, bankAccountCode: bankCode },
+      requestPayload,
       statusCode: 201,
       execute: async () => {
         const [acctRows, custRows, prodRows, prodUomRows] = await Promise.all([
@@ -41,10 +53,8 @@ export async function runPosCheckout(
           tx.select().from(productUoms).where(eq(productUoms.organizationId, organizationId)),
         ]);
 
-        const bank = acctRows.find((a) => a.code === bankCode);
-
-        if (!bank || !bank.isBankOrCash || bank.status !== 'active' || !bank.allowPaymentReceipt) {
-          throw new DomainError(`Invalid POS bank/till nominal ${bankCode}`, 400, 'INVALID_BANK_NOMINAL');
+        if (!isCredit) {
+          assertActivePosBankAccount(acctRows, bankCode);
         }
 
         let warehouseBranchId: string | undefined;
@@ -68,6 +78,11 @@ export async function runPosCheckout(
         }
 
         const checkoutBranchId = warehouseBranchId ?? (await resolveTenantDefaultsTx(tx, organizationId)).branchId;
+
+        if (isCredit && !payload.customerId) {
+          throw new DomainError('Select a named customer for a credit POS sale', 400, 'CREDIT_REQUIRES_CUSTOMER');
+        }
+
         const customer = payload.customerId
           ? custRows.find((c) => c.id === payload.customerId)
           : (custRows.find((c) => c.businessName.toLowerCase().includes('walk-in')) ?? custRows[0]);
@@ -124,6 +139,20 @@ export async function runPosCheckout(
           salePricesByProductId: new Map(prodRows.map((p) => [p.id, p.salePriceMinor])),
         });
 
+        if (isCredit) {
+          return executePosCreditSaleTx(tx, {
+            organizationId,
+            actorId,
+            payload,
+            customer,
+            checkoutBranchId,
+            bankCode,
+            acctRows,
+            discountedLines,
+            prodById,
+          });
+        }
+
         const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId,
           actorId,
@@ -165,29 +194,22 @@ export async function runPosCheckout(
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : invoice.invoiceNumber,
         });
 
-        return {
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoiceNumber,
+        return buildPosReceiptDto({
+          invoice,
+          insertedLines,
+          prodById,
           branchId: checkoutBranchId,
           receiptVoucherNo: payRes.voucherNo,
           saleDate: payload.saleDate,
           customerName: customer.businessName,
+          saleType: 'paid',
           paymentMode: payload.paymentMode,
           clientOfflineId: payload.clientOfflineId ?? null,
-          subtotal: minorToNumber(invoice.subtotalMinor),
-          discount: minorToNumber(invoice.discountMinor),
-          total: minorToNumber(totalMinor),
-          totalMinor: totalMinor.toString(),
-          tendered: minorToNumber(tenderedMinor),
-          change: minorToNumber(changeMinor),
-          items: insertedLines.map((l) => ({
-            productName: prodById.get(l.productId)?.name ?? 'Item',
-            qty: Number(l.qtyUom),
-            qtyBase: Number(l.qtyBase),
-            lineTotal: minorToNumber(l.lineTotalMinor),
-            claimExpiresAt: l.claimExpiresAt,
-          })),
-        };
+          tenderedMinor,
+          paidMinor: totalMinor,
+          balanceDueMinor: 0n,
+          changeMinor,
+        });
       },
     });
 

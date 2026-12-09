@@ -133,9 +133,14 @@ export async function assertCustomerCreditLimitTx(
     return;
   }
 
+  const paidNow = params.inlineReceiptMajor ? toMinor(params.inlineReceiptMajor) : 0n;
+
+  if (paidNow >= params.invoiceTotalMinor) {
+    return;
+  }
+
   const balMap = await queryPartyBalancesAsOfTx(tx, params.organizationId, 'customer');
   const currentNet = balMap.get(params.customerId) ?? 0n;
-  const paidNow = params.inlineReceiptMajor ? toMinor(params.inlineReceiptMajor) : 0n;
 
   if (currentNet + params.invoiceTotalMinor - paidNow > params.creditLimitMinor) {
     throw new DomainError(

@@ -9,7 +9,10 @@ const saved: PersistedPosCart = {
   clientOfflineId: 'pos-1',
   draft: {
     customerId: 'c1',
+    customerName: 'Bilal Traders',
+    customerCreditLimit: 50000,
     bankAccountCode: 'bank-1',
+    saleType: 'paid',
     paymentMode: 'bank',
     taxRatePct: 18,
     discountType: 'pct',
