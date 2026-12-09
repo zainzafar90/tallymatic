@@ -142,7 +142,10 @@
       "customerPlaceholder": "Tamam customers...",
       "dateFrom": "Shuru tareekh",
       "dateTo": "Aakhri tareekh",
-      "clear": "Saaf Karein"
+      "clear": "Saaf Karein",
+      "allCustomers": "Tamam customers",
+      "customerSearch": "Customer talaash karein...",
+      "customersCount": "{{count}} customers"
     },
     "columns": {
       "dateNumber": "Tareekh / Number",

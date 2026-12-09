@@ -15,6 +15,7 @@ const pageQuerySchema = z.object({
   categoryId: z.string().uuid().optional(),
   entity: z.enum(['customers', 'suppliers', 'products']).optional(),
   customerId: z.string().uuid().optional(),
+  customerIds: z.string().max(1900).refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success)).optional(),
   dateFrom: isoDateQuery.optional(),
   dateTo: isoDateQuery.optional(),
 });
@@ -30,6 +31,7 @@ export interface ParsedPageQuery {
   categoryId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
   customerId?: string;
+  customerIds?: string[];
   dateFrom?: string;
   dateTo?: string;
   isActive: boolean;
@@ -69,6 +71,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     categoryId: opt(raw.categoryId),
     entity: opt(raw.entity),
     customerId: opt(raw.customerId),
+    customerIds: opt(raw.customerIds),
     dateFrom: opt(raw.dateFrom),
     dateTo: opt(raw.dateTo),
   });
@@ -80,6 +83,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
   const { docType, statusFilter, stockFilter, categoryId, entity, customerId, dateFrom, dateTo } = parsed.data;
+  const customerIds = parsed.data.customerIds?.split(',').map((s) => s.trim());
   const hasFilter =
     Boolean(docType) ||
     Boolean(statusFilter && statusFilter !== 'all') ||
@@ -87,6 +91,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     Boolean(categoryId) ||
     Boolean(entity) ||
     Boolean(customerId) ||
+    Boolean(customerIds) ||
     Boolean(dateFrom) ||
     Boolean(dateTo);
   const isActive = parsed.data.limit !== undefined || slim || Boolean(q) || hasFilter;
@@ -102,6 +107,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     categoryId,
     entity,
     customerId,
+    customerIds,
     dateFrom,
     dateTo,
     isActive,

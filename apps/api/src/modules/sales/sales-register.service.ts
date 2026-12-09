@@ -19,6 +19,7 @@ export interface SalesRegisterQueryOptions {
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
   customerId?: string;
+  customerIds?: string[];
   dateFrom?: string;
   dateTo?: string;
 }
@@ -34,7 +35,7 @@ function calcDaysPastDue(todayIso: string, dueDate: string, docType: string, sta
 }
 
 export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string, opts?: SalesRegisterQueryOptions) {
-  const hasFilter = Boolean(opts?.q?.trim() || opts?.docType || opts?.customerId || opts?.dateFrom || opts?.dateTo || (opts?.statusFilter && opts.statusFilter !== 'all'));
+  const hasFilter = Boolean(opts?.q?.trim() || opts?.docType || opts?.customerId || opts?.customerIds || opts?.dateFrom || opts?.dateTo || (opts?.statusFilter && opts.statusFilter !== 'all'));
   const isPaginated = opts?.limit !== undefined || opts?.slim === true || hasFilter;
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
@@ -65,6 +66,10 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
 
     if (opts?.customerId) {
       invClauses.push(eq(salesInvoices.customerId, opts.customerId));
+    }
+
+    if (opts?.customerIds && opts.customerIds.length > 0) {
+      invClauses.push(inArray(salesInvoices.customerId, opts.customerIds));
     }
 
     if (opts?.dateFrom) {

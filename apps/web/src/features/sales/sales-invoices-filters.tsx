@@ -1,11 +1,11 @@
 import { Search, X } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
+import { AsyncMultiSelect } from '../../components/ui/async-multi-select';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
 import { Input } from '../../components/ui/input';
-import type { SearchPartyHit } from '../masters/masters-search.api';
+import type { SelectOption } from '../../components/ui/select';
 
 type SalesKey = ParseKeys<'sales'>;
 
@@ -23,13 +23,13 @@ const STATUS_FILTERS: ReadonlyArray<readonly ['all' | 'open' | 'paid', SalesKey]
 
 export interface SalesInvoicesFiltersProps {
   search: string;
-  customerId: string;
+  customers: SelectOption[];
   dateFrom: string;
   dateTo: string;
   typeFilter: 'all' | 'SI' | 'SC';
   statusFilter: 'all' | 'open' | 'paid';
   onSearchChange: (val: string) => void;
-  onCustomerChange: (val: string) => void;
+  onCustomersChange: (val: SelectOption[]) => void;
   onDateFromChange: (val: string) => void;
   onDateToChange: (val: string) => void;
   onTypeChange: (val: 'all' | 'SI' | 'SC') => void;
@@ -38,11 +38,11 @@ export interface SalesInvoicesFiltersProps {
 }
 
 export function SalesInvoicesFilters({
-  search, customerId, dateFrom, dateTo, typeFilter, statusFilter,
-  onSearchChange, onCustomerChange, onDateFromChange, onDateToChange, onTypeChange, onStatusChange, onClear,
+  search, customers, dateFrom, dateTo, typeFilter, statusFilter,
+  onSearchChange, onCustomersChange, onDateFromChange, onDateToChange, onTypeChange, onStatusChange, onClear,
 }: SalesInvoicesFiltersProps) {
   const { t } = useTranslation('sales');
-  const hasAny = Boolean(search || customerId || dateFrom || dateTo || typeFilter !== 'all' || statusFilter !== 'all');
+  const hasAny = Boolean(search || customers.length > 0 || dateFrom || dateTo || typeFilter !== 'all' || statusFilter !== 'all');
 
   return (
     <div className="space-y-2">
@@ -52,12 +52,16 @@ export function SalesInvoicesFilters({
           <Input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder={t('invoices.searchPlaceholder')} hasLeadingIcon />
         </div>
         <div className="w-56">
-          <AsyncEntityCombobox<SearchPartyHit>
+          <AsyncMultiSelect
+            ariaLabel={t('invoices.filters.customerPlaceholder')}
             entityType="customers"
-            value={customerId}
-            placeholder={t('invoices.filters.customerPlaceholder')}
+            value={customers}
+            allLabel={t('invoices.filters.customerPlaceholder')}
+            searchPlaceholder={t('invoices.filters.customerSearch')}
+            countLabel={(count) => t('invoices.filters.customersCount', { count })}
+            clearLabel={t('invoices.filters.allCustomers')}
             mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
-            onSelect={(id) => onCustomerChange(id)}
+            onChange={onCustomersChange}
           />
         </div>
         <div className="w-36">

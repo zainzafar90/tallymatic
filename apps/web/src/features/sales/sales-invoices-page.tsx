@@ -20,6 +20,7 @@ import { SalesInvoicesFilters } from './sales-invoices-filters';
 import { SalesInvoicesHeaderActions } from './sales-invoices-header-actions';
 import { SalesInvoicesTable } from './sales-invoices-table';
 import { useSalesRegister } from './sales-register.queries';
+import type { SelectOption } from '../../components/ui/select';
 
 export interface SalesInvoicesPageProps {
   onNavigate: NavigateFn;
@@ -41,7 +42,7 @@ export function SalesInvoicesPage({
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
   const [search, setSearch] = useState('');
-  const [customerId, setCustomerId] = useState('');
+  const [customers, setCustomers] = useState<SelectOption[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(0);
@@ -68,7 +69,7 @@ export function SalesInvoicesPage({
     offset: page * PAGE_SIZE,
     q: debouncedSearch,
     slim: true,
-    customerId: customerId || undefined,
+    customerIds: customers.map((c) => c.value),
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
     docType: typeFilter === 'all' ? undefined : typeFilter,
@@ -83,11 +84,11 @@ export function SalesInvoicesPage({
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch, customerId, dateFrom, dateTo, typeFilter, statusFilter]);
+  }, [debouncedSearch, customers, dateFrom, dateTo, typeFilter, statusFilter]);
 
   function clearFilters() {
     setSearch('');
-    setCustomerId('');
+    setCustomers([]);
     setDateFrom('');
     setDateTo('');
     setTypeFilter(returnsMode ? 'SC' : 'all');
@@ -125,13 +126,13 @@ export function SalesInvoicesPage({
 
       <SalesInvoicesFilters
         search={search}
-        customerId={customerId}
+        customers={customers}
         dateFrom={dateFrom}
         dateTo={dateTo}
         typeFilter={typeFilter}
         statusFilter={statusFilter}
         onSearchChange={setSearch}
-        onCustomerChange={setCustomerId}
+        onCustomersChange={setCustomers}
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}
         onTypeChange={setTypeFilter}

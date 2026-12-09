@@ -64,7 +64,7 @@ export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
     queryKey: params
       ? [
           ...queryKeys.salesRegister, params.limit ?? 0, params.offset ?? 0, params.q ?? '',
-          params.slim ? 1 : 0, params.docType ?? '', params.statusFilter ?? '', params.customerId ?? '',
+          params.slim ? 1 : 0, params.docType ?? '', params.statusFilter ?? '', params.customerId ?? '', params.customerIds?.join(',') ?? '',
           params.dateFrom ?? '', params.dateTo ?? '',
         ]
       : queryKeys.salesRegister,

@@ -142,7 +142,10 @@
       "customerPlaceholder": "All customers...",
       "dateFrom": "From date",
       "dateTo": "To date",
-      "clear": "Clear"
+      "clear": "Clear",
+      "allCustomers": "All customers",
+      "customerSearch": "Search customer...",
+      "customersCount": "{{count}} customers"
     },
     "columns": {
       "dateNumber": "Date / Number",

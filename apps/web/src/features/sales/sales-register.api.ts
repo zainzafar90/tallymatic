@@ -138,6 +138,7 @@ export interface SalesRegisterParams {
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
   customerId?: string;
+  customerIds?: string[];
   dateFrom?: string;
   dateTo?: string;
 }
@@ -171,6 +172,10 @@ export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesR
 
   if (params?.customerId) {
     qs.set('customerId', params.customerId);
+  }
+
+  if (params?.customerIds && params.customerIds.length > 0) {
+    qs.set('customerIds', params.customerIds.join(','));
   }
 
   if (params?.dateFrom) {
