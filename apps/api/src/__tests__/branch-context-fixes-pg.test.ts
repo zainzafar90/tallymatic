@@ -147,6 +147,9 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Branch context fixes', () => {
     const { app, appFor } = await makeTenant(`d${sfx}`);
     const branch2 = await createBranch(app, 'SHOP2');
     const branch3 = await createBranch(app, 'SHOP3');
+
+    expect((await send(app, 'POST', '/api/masters/business-units', { code: 'PNL', name: 'Panels', priorityRank: 1 })).status).toBe(201);
+
     const er = (amountMajor: string) => ({ docType: 'ER', offsetAccountCode: NOMINAL_CODES.SALES_INCOME, amountMajor, memo: 'Sales' });
 
     expect((await voucher(app, er('900'), `m-${sfx}`)).status).toBe(201);
@@ -171,6 +174,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Branch context fixes', () => {
 
     expect(all.kpis.revenue).toBe(1100);
     expect(all.branchScoped).toBe(false);
+    expect(all.unitSummary).toHaveLength(1);
     expect(empty).toMatchObject({ branchScoped: true, kpis: { revenue: 0, netProfit: 0, todaySalesAmount: 0, cashInHand: 0 } });
     expect(empty.kpis).toMatchObject({ receivablesOpen: null, payablesOpenBills: null, pendingPdcr: null, openClaimsCount: null });
     expect(empty.topCustomers).toEqual([]);

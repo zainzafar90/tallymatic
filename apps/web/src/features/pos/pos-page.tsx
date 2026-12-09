@@ -33,7 +33,7 @@ export function PosPage({ data }: PosPageProps) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const banksQuery = useActiveBankAccounts();
-  const { activeBranch } = useActiveBranch();
+  const { activeBranch, branches } = useActiveBranch();
   const orgId = data.org.id;
   const userId = useSessionQuery().data?.user.id ?? '';
   const [restored] = useState(() => loadPosCart(orgId));
@@ -211,7 +211,7 @@ export function PosPage({ data }: PosPageProps) {
             onCheckout={() => void handleCheckout()}
           />
 
-          {lastReceipt && <PosReceiptPreview orgName={data.org.name} branch={activeBranch} receipt={lastReceipt} />}
+          {lastReceipt && <PosReceiptPreview orgName={data.org.name} branch={branches.find((b) => b.id === lastReceipt.branchId) ?? null} receipt={lastReceipt} />}
         </div>
       </div>
     </div>

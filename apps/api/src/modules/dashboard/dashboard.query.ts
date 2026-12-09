@@ -150,7 +150,7 @@ export async function getExecutiveDashboard(
           payables: hideCost || !apData ? EMPTY_AGING_BUCKETS : apData.buckets,
         },
         bankBalances: canViewBanks ? bankBalances : [],
-        unitSummary: unitRows.map((u) => ({
+        unitSummary: scoped ? [] : unitRows.map((u) => ({
           id: u.id, code: u.code, name: u.name,
           collected: minorToNumber(cashByUnit.get(u.id) ?? 0n),
           receivable: minorToNumber(unitReceivables.get(u.id) ?? 0n),

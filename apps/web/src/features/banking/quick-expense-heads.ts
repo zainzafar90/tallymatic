@@ -19,7 +19,7 @@ const HEAD_PATTERNS: Array<{ key: ExpenseHeadKey; pattern: RegExp }> = [
   { key: 'rent', pattern: /rent/i },
   { key: 'electricity', pattern: /electric|utilit/i },
   { key: 'tea', pattern: /tea|refresh/i },
-  { key: 'courier', pattern: /courier|postage|freight/i },
+  { key: 'courier', pattern: /courier|postage/i },
   { key: 'other', pattern: /misc|other/i },
 ];
 

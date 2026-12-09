@@ -20,6 +20,7 @@ export interface PosCheckoutPayload {
 export interface PosReceiptDto {
   invoiceId: string;
   invoiceNumber: string;
+  branchId?: string;
   receiptVoucherNo: string;
   saleDate: string;
   customerName: string;

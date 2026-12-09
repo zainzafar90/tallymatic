@@ -168,6 +168,7 @@ export async function runPosCheckout(
         return {
           invoiceId: invoice.id,
           invoiceNumber: invoice.invoiceNumber,
+          branchId: checkoutBranchId,
           receiptVoucherNo: payRes.voucherNo,
           saleDate: payload.saleDate,
           customerName: customer.businessName,
