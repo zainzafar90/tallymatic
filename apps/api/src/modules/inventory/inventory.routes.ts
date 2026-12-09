@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { stockAdjustmentSchema } from '@tallymatic/shared';
+import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { assertActorPermission, requireRoles, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getProductCostInsight } from './product-cost-insight.query.js';
 import { getShelfWarrantyBoard } from './shelf-warranty.query.js';
@@ -47,12 +48,13 @@ export function createInventoryRoutes(db: TallymaticDb) {
       },
     }),
     async (c) => {
+      const page = parseListPageQuery(c.req.query());
       const board = await getShelfWarrantyBoard(db, c.get('organizationId'), todayIsoDate(), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
-      });
+      }, { ...resolvePage(page), q: page.q });
 
       return c.json(board);
     }

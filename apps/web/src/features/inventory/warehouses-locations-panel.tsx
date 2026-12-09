@@ -1,33 +1,40 @@
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { DateText } from '../../components/ui/date-text';
+import { ListSearchInput } from '../../components/ui/list-search-input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { StatusBadge } from '../../components/ui/status-badge';
-import { TableContainer } from '../../components/ui/table-container';
-import type { WarehousesOverviewDto } from './warehouses.api';
+import { useUrlPagedList } from '../../app/use-url-paged-list';
+import { TransfersTable } from './transfers-table';
+import { useWarehousesPage } from './warehouses.queries';
 
 export interface WarehousesLocationsPanelProps {
-  warehouses: WarehousesOverviewDto['warehouses'];
-  transfers: WarehousesOverviewDto['transfers'];
   currencyPrefix: string;
   isUpdating: boolean;
   onSetDefault: (id: string) => void;
   onToggleStatus: (id: string, status: string) => void;
 }
 
-export function WarehousesLocationsPanel({
-  warehouses,
-  transfers,
-  currencyPrefix,
-  isUpdating,
-  onSetDefault,
-  onToggleStatus,
-}: WarehousesLocationsPanelProps) {
+const LOCATIONS_PAGE_SIZE = 12;
+
+export function WarehousesLocationsPanel({ currencyPrefix, isUpdating, onSetDefault, onToggleStatus }: WarehousesLocationsPanelProps) {
   const { t } = useTranslation('inventory');
+  const list = useUrlPagedList('w', LOCATIONS_PAGE_SIZE);
+  const query = useWarehousesPage(list.params);
+  const warehouses = query.data?.warehouses ?? [];
+  const total = query.data?.totalWarehouses ?? 0;
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ListSearchInput value={list.search} onChange={list.setSearch} />
+        {query.data && (
+          <span className="font-mono-num text-xs text-zinc-500">
+            {t('warehouses.locations.totalOnHand', { units: query.data.totalUnitsOnHand, count: total })}
+          </span>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {warehouses.map((wh) => (
           <div key={wh.id} className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -58,40 +65,9 @@ export function WarehousesLocationsPanel({
         ))}
       </div>
 
-      <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.ref')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.date')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.product')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.route')}</th>
-              <th className="px-4 py-2.5 text-end">{t('warehouses.locations.columns.qty')}</th>
-              <th className="px-4 py-2.5 text-end">{t('warehouses.locations.columns.value')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {transfers.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">
-                  {t('warehouses.locations.empty')}
-                </td>
-              </tr>
-            ) : (
-              transfers.map((tr) => (
-                <tr key={tr.id}>
-                  <td className="px-4 py-2.5 font-mono-num font-semibold">{tr.transferNumber}</td>
-                  <td className="px-4 py-2.5 font-mono-num text-zinc-500"><DateText value={tr.transferDate} /></td>
-                  <td className="px-4 py-2.5 font-medium">{tr.productName}</td>
-                  <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">{tr.fromWarehouseName} <span className="inline-block rtl:rotate-180">&rarr;</span> {tr.toWarehouseName}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{tr.qtyBase}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{formatDisplayCurrency(tr.totalCost, currencyPrefix)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </TableContainer>
+      <PaginationBar page={list.page} pageSize={LOCATIONS_PAGE_SIZE} total={total} onPageChange={list.setPage} />
+
+      <TransfersTable currencyPrefix={currencyPrefix} />
     </div>
   );
 }

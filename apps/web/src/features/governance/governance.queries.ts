@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import {
   deleteRoleApi,
@@ -24,10 +24,11 @@ export function useTasksWorkspace() {
   return useQuery({ queryKey: [...queryKeys.governanceOverview, 'tasks'], queryFn: fetchTasksWorkspace });
 }
 
-export function useAuditLogs(filters: { entityType?: string; eventType?: string; fromDate?: string; toDate?: string }) {
+export function useAuditLogs(filters: { entityType?: string; eventType?: string; fromDate?: string; toDate?: string; limit?: number; offset?: number }) {
   return useQuery({
     queryKey: [...queryKeys.governanceOverview, 'audit', filters],
     queryFn: () => fetchAuditLogs(filters),
+    placeholderData: keepPreviousData,
   });
 }
 

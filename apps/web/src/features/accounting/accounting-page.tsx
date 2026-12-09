@@ -3,6 +3,8 @@ import { CheckCircle2, FilePlus2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
+import { usePageParam } from '../../app/use-page-param';
+import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
@@ -21,6 +23,8 @@ import { ProfitLossPanel } from './profit-loss-panel';
 import { TrialBalanceTable } from './trial-balance-table';
 import { apiErrorMessage } from '../../app/api-error-message';
 
+const LIST_PAGE_SIZE = 50;
+
 export interface AccountingPageProps {
   businessUnits: BusinessUnitSummary[];
   initialView?: 'ledger' | 'coa';
@@ -35,11 +39,25 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
   const basis: AccountingBasis = rawBasis === 'cash' ? 'cash' : 'accrual';
   const [unitFilter, setUnitFilter] = useUrlParam('unit', '');
   const [view, setView] = useUrlParam('view', initialView ?? 'ledger');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [fromDate, setFromDateRaw] = useUrlParam('from', '');
+  const [toDate, setToDateRaw] = useUrlParam('to', '');
+  const journalList = useUrlPagedList('j', LIST_PAGE_SIZE);
+  const [nominalPage, setNominalPage] = usePageParam('npage');
   const [isJvOpen, setIsJvOpen] = useState(false);
-  const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate);
-  const registerQuery = useJournalRegister();
+  const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate, {
+    limit: LIST_PAGE_SIZE,
+    offset: nominalPage * LIST_PAGE_SIZE,
+  });
+  const registerQuery = useJournalRegister({ ...journalList.params, dateFrom: fromDate || undefined, dateTo: toDate || undefined });
+  const resetPages = (apply: (next: string) => void) => (next: string) => {
+    apply(next);
+    setNominalPage(0);
+    journalList.setPage(0);
+  };
+  const setBasis = resetPages(setBasisParam);
+  const setUnit = resetPages(setUnitFilter);
+  const setFromDate = resetPages(setFromDateRaw);
+  const setToDate = resetPages(setToDateRaw);
 
   useEffect(() => {
     if (initialView) {
@@ -112,10 +130,10 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
             {view !== 'coa' && (
               <>
                 <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
-                  <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'ghost'} onClick={() => setBasisParam('accrual')}>
+                  <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'ghost'} onClick={() => setBasis('accrual')}>
                     {t('page.accrual')}
                   </Button>
-                  <Button size="xs" variant={basis === 'cash' ? 'dark' : 'ghost'} onClick={() => setBasisParam('cash')}>
+                  <Button size="xs" variant={basis === 'cash' ? 'dark' : 'ghost'} onClick={() => setBasis('cash')}>
                     {t('page.cash')}
                   </Button>
                 </div>
@@ -143,7 +161,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
                     { value: '', label: t('page.allDivisions') },
                     ...businessUnits.map((unit) => ({ value: unit.id, label: t('page.divisionOnly', { name: unit.name }) })),
                   ]}
-                  onChange={setUnitFilter}
+                  onChange={setUnit}
                   className="min-w-36"
                 />
               </>
@@ -172,9 +190,9 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
             </div>
           </div>
 
-          {registerQuery.data && <JournalRegisterPanel register={registerQuery.data} />}
+          {registerQuery.data && <JournalRegisterPanel register={registerQuery.data} list={journalList} />}
 
-          <NominalActivityTable rows={data.nominalRows} />
+          <NominalActivityTable rows={data.nominalRows} total={data.nominalActivityCount} page={nominalPage} pageSize={LIST_PAGE_SIZE} onPageChange={setNominalPage} />
         </>
       )}
 

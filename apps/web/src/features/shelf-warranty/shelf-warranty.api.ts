@@ -7,8 +7,20 @@ export interface SettleRmaPayload {
   outcome: 'supplier_replacement' | 'supplier_credit' | 'written_off';
 }
 
-export function fetchShelfWarranty(): Promise<ShelfWarrantyResponse> {
-  return requestJson<ShelfWarrantyResponse>('/api/inventory/shelf-warranty');
+export interface ClaimsPageParams {
+  limit: number;
+  offset: number;
+  q?: string;
+}
+
+export function fetchShelfWarranty(params: ClaimsPageParams): Promise<ShelfWarrantyResponse> {
+  const qs = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
+
+  if (params.q) {
+    qs.set('q', params.q);
+  }
+
+  return requestJson<ShelfWarrantyResponse>(`/api/inventory/shelf-warranty?${qs.toString()}`);
 }
 
 export function postSettleSupplierRma(

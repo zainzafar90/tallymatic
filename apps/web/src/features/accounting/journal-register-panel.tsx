@@ -4,10 +4,12 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import type { UrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
+import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
@@ -19,22 +21,19 @@ import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface JournalRegisterPanelProps {
   register: JournalRegisterDto;
+  list: UrlPagedList;
 }
 
 const REVERSIBLE_TYPES = new Set(['JN', 'EP', 'ER', 'TRI', 'TRO']);
 
-const PAGE_SIZE = 50;
-
-export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
+export function JournalRegisterPanel({ register, list }: JournalRegisterPanelProps) {
   const { t } = useTranslation(['accounting', 'common']);
   const { currencyPrefix } = useLocale();
   const { reverseJournal } = useManualJournalMutations();
-  const [page, setPage] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reverseTarget, setReverseTarget] = useState<{ id: string; voucherNo: string } | null>(null);
   const [reversalDate, setReversalDate] = useState(register.today);
   const [reason, setReason] = useState('');
-  const pagedJournals = register.journals.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   async function handleConfirmReverse(e: FormEvent) {
     e.preventDefault();
@@ -62,9 +61,17 @@ export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
-        {t('journal.registerTitle')}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
+          {t('journal.registerTitle')}
+        </h3>
+        <ListSearchInput value={list.search} onChange={list.setSearch} />
+      </div>
+      {register.filteredTotalDebit !== null && (
+        <p className="font-mono-num text-xs text-zinc-500">
+          {t('journal.filteredTotal', { count: register.totalEntries, amount: formatDisplayCurrency(register.filteredTotalDebit, currencyPrefix) })}
+        </p>
+      )}
       <TableContainer>
         <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
           <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
@@ -78,7 +85,7 @@ export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {pagedJournals.map((entry) => (
+            {register.journals.map((entry) => (
               <tr key={entry.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
                 <td className="px-4 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
                   {entry.voucherNo}
@@ -115,7 +122,7 @@ export function JournalRegisterPanel({ register }: JournalRegisterPanelProps) {
         </table>
       </TableContainer>
 
-      <PaginationBar page={page} pageSize={PAGE_SIZE} total={register.journals.length} onPageChange={setPage} />
+      <PaginationBar page={list.page} pageSize={list.pageSize} total={register.totalEntries} onPageChange={list.setPage} />
 
       <JournalDetailDrawer journalId={detailId} currencyPrefix={currencyPrefix} onClose={() => setDetailId(null)} />
 

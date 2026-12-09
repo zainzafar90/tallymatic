@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { DateText } from '../../components/ui/date-text';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
 import { useBankAccountLedger } from './banking.queries';
 import { bankVoucherLabel } from './banking-voucher-types';
+
+const LEDGER_PAGE_SIZE = 50;
 
 export interface BankAccountLedgerDrawerProps {
   bankAccountId: string | null;
@@ -22,8 +25,23 @@ export function BankAccountLedgerDrawer({
   const { t } = useTranslation(['banking', 'common']);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-  const query = useBankAccountLedger(bankAccountId, fromDate || undefined, toDate || undefined);
+  const [page, setPage] = useState(0);
+  const query = useBankAccountLedger(bankAccountId, fromDate || undefined, toDate || undefined, {
+    limit: LEDGER_PAGE_SIZE,
+    offset: page * LEDGER_PAGE_SIZE,
+  });
   const data = query.data;
+
+  function handleFromDate(next: string) {
+    setFromDate(next);
+    setPage(0);
+  }
+
+  function handleToDate(next: string) {
+    setToDate(next);
+    setPage(0);
+  }
+
   const acctNoSuffix = data?.account.bankAccountNo ? ` · ${data.account.bankAccountNo}` : '';
   const ledgerSubtitle = data?.account.bankName ? `${data.account.bankName}${acctNoSuffix}` : undefined;
 
@@ -37,8 +55,8 @@ export function BankAccountLedgerDrawer({
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Input id="bl-from" type="date" label={t('banking:ledger.fromDate')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <Input id="bl-to" type="date" label={t('banking:ledger.toDate')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <Input id="bl-from" type="date" label={t('banking:ledger.fromDate')} value={fromDate} onChange={(e) => handleFromDate(e.target.value)} />
+          <Input id="bl-to" type="date" label={t('banking:ledger.toDate')} value={toDate} onChange={(e) => handleToDate(e.target.value)} />
         </div>
 
         {query.isPending && (
@@ -62,14 +80,13 @@ export function BankAccountLedgerDrawer({
               </div>
             </div>
 
-            {data.truncated && (
-              <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
-                {t('banking:ledger.truncated', {
-                  shown: data.rows.length,
-                  total: data.totalRows,
-                })}
-              </p>
-            )}
+            <p className="font-mono-num text-xs text-zinc-500">
+              {t('banking:ledger.totals', {
+                moneyIn: formatDisplayCurrency(data.totalMoneyIn, currencyPrefix),
+                moneyOut: formatDisplayCurrency(data.totalMoneyOut, currencyPrefix),
+                ending: formatDisplayCurrency(data.endingBalance, currencyPrefix),
+              })}
+            </p>
 
             <TableContainer>
               <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
@@ -114,6 +131,8 @@ export function BankAccountLedgerDrawer({
                 </tbody>
               </table>
             </TableContainer>
+
+            <PaginationBar page={page} pageSize={LEDGER_PAGE_SIZE} total={data.totalRows} onPageChange={setPage} />
           </>
         )}
       </div>

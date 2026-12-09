@@ -8,6 +8,7 @@ import {
   updateAccountSchema,
 } from '@tallymatic/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { getJournalEntryDetail, listJournalEntriesAndAccounts } from './accounting-journals.query.js';
 import { getAccountingStatements } from './accounting.query.js';
 import { listChartOfAccounts } from './accounts.query.js';
@@ -100,6 +101,7 @@ export function createAccountingRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const q = c.req.valid('query');
+      const nominalPage = resolvePage(parseListPageQuery({ limit: c.req.query('limit'), offset: c.req.query('offset') }), 60);
       const statements = await getAccountingStatements(
         db,
         c.get('organizationId'),
@@ -112,7 +114,8 @@ export function createAccountingRoutes(db: TallymaticDb) {
           isOrgAdmin: c.get('isOrgAdmin'),
           hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
-        }
+        },
+        { limit: nominalPage.limit, offset: nominalPage.offset }
       );
 
       return c.json(statements);
@@ -127,13 +130,14 @@ export function createAccountingRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Recent journal entries and active nominals' } },
     }),
     async (c) => {
+      const page = parseListPageQuery(c.req.query());
       const data = await listJournalEntriesAndAccounts(db, c.get('organizationId'), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
         isOrgAdmin: c.get('isOrgAdmin'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
-      });
+      }, { ...resolvePage(page), q: page.q, dateFrom: page.dateFrom, dateTo: page.dateTo });
 
       return c.json(data);
     }

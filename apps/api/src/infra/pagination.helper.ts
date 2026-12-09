@@ -107,3 +107,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     isActive,
   };
 }
+
+export function resolvePage(page: { limit?: number; offset: number }, fallbackLimit = 50): { limit: number; offset: number } {
+  return { limit: page.limit ?? fallbackLimit, offset: page.offset };
+}

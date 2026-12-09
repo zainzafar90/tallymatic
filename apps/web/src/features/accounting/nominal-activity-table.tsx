@@ -1,18 +1,24 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { TableContainer } from '../../components/ui/table-container';
 import type { NominalActivityRowItem } from './accounting.types';
 
 export interface NominalActivityTableProps {
   rows: NominalActivityRowItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (next: number) => void;
 }
 
-export function NominalActivityTable({ rows }: NominalActivityTableProps) {
+export function NominalActivityTable({ rows, total, page, pageSize, onPageChange }: NominalActivityTableProps) {
   const { t } = useTranslation(['accounting', 'common']);
   const { currencyPrefix } = useLocale();
 
   return (
+    <div className="space-y-2">
     <TableContainer>
       <div className="border-b border-zinc-950/10 bg-zinc-50 px-4 py-3 dark:border-white/10 dark:bg-white/[3%]">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -32,7 +38,7 @@ export function NominalActivityTable({ rows }: NominalActivityTableProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-          {rows.slice(0, 35).map((row, idx) => (
+          {rows.map((row, idx) => (
             <tr
               key={`${row.entryId}-${row.accountCode}-${idx}`}
               className="hover:bg-zinc-950/[2.5%] dark:hover:bg-white/[3%]"
@@ -58,5 +64,7 @@ export function NominalActivityTable({ rows }: NominalActivityTableProps) {
         </tbody>
       </table>
     </TableContainer>
+    <PaginationBar page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+    </div>
   );
 }

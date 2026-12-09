@@ -1,12 +1,17 @@
 import { useState } from 'react';
+import { useUrlParam } from '../../app/url-state';
 import { History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
+import { usePageParam } from '../../app/use-page-param';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Select } from '../../components/ui/select';
 import { TableContainer } from '../../components/ui/table-container';
 import { useAuditLogs } from '../governance/governance.queries';
+
+const AUDIT_PAGE_SIZE = 50;
 
 type SettingsKey = ParseKeys<'settings'>;
 
@@ -37,13 +42,27 @@ function formatEntity(raw: string): string {
 
 export function SettingsActivityPanel() {
   const { t } = useTranslation('settings');
-  const [entityType, setEntityType] = useState('');
-  const [eventType, setEventType] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [entityType, setEntityTypeRaw] = useUrlParam('aentity', '');
+  const [eventType, setEventTypeRaw] = useUrlParam('aevent', '');
+  const [fromDate, setFromDateRaw] = useUrlParam('afrom', '');
+  const [toDate, setToDateRaw] = useUrlParam('ato', '');
+  const [page, setPage] = usePageParam('apage');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  function withPageReset(setter: (next: string) => void) {
+    return (next: string) => {
+      setter(next);
+      setPage(0);
+    };
+  }
+
+  const setEntityType = withPageReset(setEntityTypeRaw);
+  const setEventType = withPageReset(setEventTypeRaw);
+  const setFromDate = withPageReset(setFromDateRaw);
+  const setToDate = withPageReset(setToDateRaw);
   const query = useAuditLogs({
+    limit: AUDIT_PAGE_SIZE,
+    offset: page * AUDIT_PAGE_SIZE,
     entityType: entityType || undefined,
     eventType: eventType || undefined,
     fromDate: fromDate || undefined,
@@ -143,6 +162,8 @@ export function SettingsActivityPanel() {
           </table>
         </TableContainer>
       )}
+
+      <PaginationBar page={page} pageSize={AUDIT_PAGE_SIZE} total={query.data?.total ?? 0} onPageChange={setPage} />
     </div>
   );
 }

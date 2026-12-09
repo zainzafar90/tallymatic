@@ -98,7 +98,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Concurrent Receipt/SC Lock Order, Ov
     });
 
     /* Verify owner sees real costs and supplier clearings */
-    const whOwn = (await (await app.request('/api/inventory/warehouses-overview')).json()) as { transfers: Array<{ totalCost: number }> };
+    const whOwn = (await (await app.request('/api/inventory/transfers')).json()) as { transfers: Array<{ totalCost: number }> };
     const mfgOwn = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ unitCost: number }> };
     const prjOwn = (await (await app.request('/api/projects-budgets/overview')).json()) as { projects: Array<{ costOfSales: number; netProfit: number }> };
     const stmtOwn = (await (await app.request('/api/accounting/statements')).json()) as { clearings: Array<{ reason: string; amount: number }> };
@@ -114,7 +114,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Concurrent Receipt/SC Lock Order, Ov
       isOrgAdmin: false, hideCostAndMargin: true, permissions: { sales_invoices: ['view'] },
     };
 
-    const whMask = (await (await app.request('/api/inventory/warehouses-overview')).json()) as { transfers: Array<{ totalCost: number }> };
+    const whMask = (await (await app.request('/api/inventory/transfers')).json()) as { transfers: Array<{ totalCost: number }> };
     const mfgMask = (await (await app.request('/api/manufacturing/overview')).json()) as { eligibleCostLayers: Array<{ unitCost: number; landedPerUnit: number }> };
     const prjMask = (await (await app.request('/api/projects-budgets/overview')).json()) as { projects: Array<{ costOfSales: number; netProfit: number }> };
     const stmtMask = (await (await app.request('/api/accounting/statements')).json()) as { clearings: Array<{ reason: string }> };

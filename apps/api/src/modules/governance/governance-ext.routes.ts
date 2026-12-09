@@ -11,6 +11,8 @@ const auditQuery = z.object({
   eventType: z.string().max(64).optional(),
   fromDate: isoDateSchema.optional(),
   toDate: isoDateSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
 });
 
 export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticDb) {

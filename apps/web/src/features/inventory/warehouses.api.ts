@@ -21,17 +21,6 @@ export interface WarehousesOverviewDto {
     conversionFactor: number;
     salePrice: number | null;
   }>;
-  transfers: Array<{
-    id: string;
-    transferNumber: string;
-    transferDate: string;
-    fromWarehouseName: string;
-    toWarehouseName: string;
-    productName: string;
-    qtyBase: number;
-    totalCost: number;
-    notes: string | null;
-  }>;
   products: Array<{
     id: string;
     code: string;
@@ -39,19 +28,82 @@ export interface WarehousesOverviewDto {
     baseUomId: string | null;
     salePrice: number;
   }>;
-  labels: Array<{
-    lotId: string;
-    productId: string;
-    productCode: string;
-    productName: string;
-    barcode: string;
-    lotCode: string;
-    warehouseName: string;
-    qtyRemaining: number;
-    supplierWarrantyUntil: string | null;
-    salePrice: number;
-    qrPayload: string;
-  }>;
+}
+
+export interface PageParams {
+  limit: number;
+  offset: number;
+  q?: string;
+}
+
+export interface WarehouseLocationDto {
+  id: string;
+  code: string;
+  name: string;
+  warehouseType: string;
+  isDefault: boolean;
+  status: string;
+  totalUnitsOnHand: number;
+}
+
+export interface WarehousesPageDto {
+  totalWarehouses: number;
+  totalUnitsOnHand: number;
+  warehouses: WarehouseLocationDto[];
+}
+
+export interface StockTransferRowDto {
+  id: string;
+  transferNumber: string;
+  transferDate: string;
+  fromWarehouseName: string;
+  toWarehouseName: string;
+  productName: string;
+  qtyBase: number;
+  totalCost: number;
+  notes: string | null;
+}
+
+export interface TransfersPageDto {
+  totalTransfers: number;
+  filteredTotalCost: number | null;
+  transfers: StockTransferRowDto[];
+}
+
+export interface BarcodeLabelDto {
+  lotId: string;
+  productId: string;
+  productCode: string;
+  productName: string;
+  barcode: string;
+  lotCode: string;
+  warehouseName: string;
+  qtyRemaining: number;
+  supplierWarrantyUntil: string | null;
+  salePrice: number;
+  qrPayload: string;
+}
+
+export interface LabelsPageDto {
+  totalLabels: number;
+  totalUnits: number;
+  labels: BarcodeLabelDto[];
+}
+
+export interface StockAdjustmentsPageDto {
+  totalAdjustments: number;
+  filteredTotalValue: number | null;
+  adjustments: StockAdjustmentRowDto[];
+}
+
+function pageQuery(p: PageParams): string {
+  const qs = new URLSearchParams({ limit: String(p.limit), offset: String(p.offset) });
+
+  if (p.q) {
+    qs.set('q', p.q);
+  }
+
+  return qs.toString();
 }
 
 export interface StockAdjustmentRowDto {
@@ -68,8 +120,20 @@ export function fetchWarehousesOverview(): Promise<WarehousesOverviewDto> {
   return requestJson<WarehousesOverviewDto>('/api/inventory/warehouses-overview');
 }
 
-export function fetchStockAdjustments(): Promise<{ adjustments: StockAdjustmentRowDto[] }> {
-  return requestJson<{ adjustments: StockAdjustmentRowDto[] }>('/api/inventory/adjustments');
+export function fetchStockAdjustments(p: PageParams): Promise<StockAdjustmentsPageDto> {
+  return requestJson<StockAdjustmentsPageDto>(`/api/inventory/adjustments?${pageQuery(p)}`);
+}
+
+export function fetchWarehousesPage(p: PageParams): Promise<WarehousesPageDto> {
+  return requestJson<WarehousesPageDto>(`/api/inventory/warehouses?${pageQuery(p)}`);
+}
+
+export function fetchTransfersPage(p: PageParams): Promise<TransfersPageDto> {
+  return requestJson<TransfersPageDto>(`/api/inventory/transfers?${pageQuery(p)}`);
+}
+
+export function fetchLabelsPage(p: PageParams): Promise<LabelsPageDto> {
+  return requestJson<LabelsPageDto>(`/api/inventory/labels?${pageQuery(p)}`);
 }
 
 export function postWarehouse(payload: Record<string, unknown>) {

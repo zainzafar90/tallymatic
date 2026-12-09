@@ -1,80 +1,8 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
-import {
-  journalEntries,
-  journalLines,
-  organizations,
-  products,
-  withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
-import type { ActorRole } from '../../infra/tenant-context.js';
+import { eq } from 'drizzle-orm';
+import { organizations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { encodeCode128B } from '../pdf/code128.helper.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { formatMoney, renderPdfBuffer, safeText } from '../pdf/pdf-core.helper.js';
-import { getWarehousesAndUomsOverview } from './uom-labels.service.js';
-
-export async function listStockAdjustments(
-  db: TallymaticDb,
-  organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
-) {
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const [entries, prodRows, hideCost] = await Promise.all([
-        tx
-          .select()
-          .from(journalEntries)
-          .where(and(eq(journalEntries.organizationId, organizationId), inArray(journalEntries.voucherType, ['ADI', 'ADO'])))
-          .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
-          .limit(50),
-        tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(eq(products.organizationId, organizationId)),
-        actor
-          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
-          : Promise.resolve(false),
-      ]);
-      const entryIds = entries.map((e) => e.id);
-      const lines = entryIds.length > 0
-        ? await tx.select().from(journalLines).where(inArray(journalLines.journalEntryId, entryIds))
-        : [];
-      const prodById = new Map(prodRows.map((p) => [p.id, p]));
-      const byEntry = new Map<string, { valueMinor: bigint; productId: string | null }>();
-
-      for (const line of lines) {
-        const cur = byEntry.get(line.journalEntryId) ?? { valueMinor: 0n, productId: null };
-
-        cur.valueMinor += line.debitBaseMinor;
-
-        if (!cur.productId && line.productId) {
-          cur.productId = line.productId;
-        }
-
-        byEntry.set(line.journalEntryId, cur);
-      }
-
-      return {
-        hideCostAndMargin: hideCost,
-        adjustments: entries.map((e) => {
-          const agg = byEntry.get(e.id);
-          const prod = agg?.productId ? prodById.get(agg.productId) : null;
-
-          return {
-            id: e.id,
-            voucherNo: e.voucherNo,
-            direction: e.voucherType === 'ADI' ? 'in' : 'out',
-            date: e.entryDate,
-            productName: prod ? `${prod.code} · ${prod.name}` : 'Stock Adjustment',
-            reference: e.reference ?? e.memo ?? '',
-            value: hideCost ? null : minorToNumber(agg?.valueMinor ?? 0n),
-          };
-        }),
-      };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
-}
+import { listLabelLots } from './inventory-labels.query.js';
 
 function drawCode128Barcode(doc: PDFKit.PDFDocument, rawCode: string, x: number, y: number, width: number, height: number): string {
   const encoded = encodeCode128B(rawCode);
@@ -97,8 +25,8 @@ function drawCode128Barcode(doc: PDFKit.PDFDocument, rawCode: string, x: number,
 }
 
 export async function renderShelfLabelsPdf(db: TallymaticDb, organizationId: string): Promise<Buffer> {
-  const [overview, orgRow] = await Promise.all([
-    getWarehousesAndUomsOverview(db, organizationId),
+  const [lots, orgRow] = await Promise.all([
+    listLabelLots(db, organizationId),
     withTenantTx(db, organizationId, async (tx) => {
       const [row] = await tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1);
 
@@ -106,7 +34,7 @@ export async function renderShelfLabelsPdf(db: TallymaticDb, organizationId: str
     }),
   ]);
   const currency = orgRow?.baseCurrency ?? 'PKR';
-  const labels = overview.labels;
+  const labels = lots.labels;
   const perPage = 18;
   const totalPages = Math.max(1, Math.ceil(labels.length / perPage));
 

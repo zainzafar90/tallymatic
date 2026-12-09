@@ -93,7 +93,8 @@
     "detailLoading": "Journal lines load ho rahi hain...",
     "ref": "Ref: {{reference}}",
     "totals": "Totals",
-    "detailDivisionColumn": "Division"
+    "detailDivisionColumn": "Division",
+    "filteredTotal": "{{count}} entries · {{amount}}"
   },
   "manual": {
     "title": "Manual Journal Voucher (JN) Post karein",

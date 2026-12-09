@@ -4,6 +4,8 @@ import type { AccountingBasis, AccountingStatementsResponse } from './accounting
 
 export interface JournalRegisterDto {
   today: string;
+  totalEntries: number;
+  filteredTotalDebit: number | null;
   accounts: Array<{ code: string; name: string; category: string }>;
   journals: Array<{
     id: string;
@@ -47,9 +49,15 @@ export function fetchAccountingStatements(
   basis: AccountingBasis,
   businessUnitId?: string,
   fromDate?: string,
-  toDate?: string
+  toDate?: string,
+  nominalPage?: { limit: number; offset: number }
 ): Promise<AccountingStatementsResponse> {
   const qs = new URLSearchParams({ basis });
+
+  if (nominalPage) {
+    qs.set('limit', String(nominalPage.limit));
+    qs.set('offset', String(nominalPage.offset));
+  }
 
   if (businessUnitId) {
     qs.set('businessUnitId', businessUnitId);
@@ -66,8 +74,26 @@ export function fetchAccountingStatements(
   return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs.toString()}`);
 }
 
-export function fetchJournalRegister(): Promise<JournalRegisterDto> {
-  return requestJson<JournalRegisterDto>('/api/accounting/journals');
+export interface JournalRegisterParams {
+  limit: number;
+  offset: number;
+  q?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function fetchJournalRegister(params: JournalRegisterParams): Promise<JournalRegisterDto> {
+  const qs = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
+
+  for (const key of ['q', 'dateFrom', 'dateTo'] as const) {
+    const value = params[key];
+
+    if (value) {
+      qs.set(key, value);
+    }
+  }
+
+  return requestJson<JournalRegisterDto>(`/api/accounting/journals?${qs.toString()}`);
 }
 
 export function fetchJournalDetail(journalId: string): Promise<JournalDetailDto> {

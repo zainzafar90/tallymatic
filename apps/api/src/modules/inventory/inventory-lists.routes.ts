@@ -1,0 +1,65 @@
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import type { TallymaticDb } from '@tallymatic/db';
+import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
+import type { ApiEnv } from '../../infra/tenant-context.js';
+import { listLabelLots } from './inventory-labels.query.js';
+import { listStockTransfersPage, listWarehousesPage } from './warehouses-list.query.js';
+
+export function createInventoryListRoutes(db: TallymaticDb) {
+  const router = new OpenAPIHono<ApiEnv>();
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/inventory/warehouses',
+      tags: ['Inventory & Warehouses'],
+      responses: { 200: { description: 'Paged warehouse locations with filtered totals' } },
+    }),
+    async (c) => {
+      const page = parseListPageQuery(c.req.query());
+
+      return c.json(await listWarehousesPage(db, c.get('organizationId'), { ...resolvePage(page), q: page.q }));
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/inventory/transfers',
+      tags: ['Inventory & Warehouses'],
+      responses: { 200: { description: 'Paged stock transfers with filtered totals' } },
+    }),
+    async (c) => {
+      const page = parseListPageQuery(c.req.query());
+
+      return c.json(
+        await listStockTransfersPage(db, c.get('organizationId'), {
+          ...resolvePage(page),
+          q: page.q,
+          actor: {
+            actorId: c.get('actorId'),
+            actorRole: c.get('actorRole'),
+            hideCostAndMargin: c.get('hideCostAndMargin'),
+            permissions: c.get('permissions'),
+          },
+        })
+      );
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/inventory/labels',
+      tags: ['Inventory & Warehouses'],
+      responses: { 200: { description: 'Paged barcode label lot picker with filtered totals' } },
+    }),
+    async (c) => {
+      const page = parseListPageQuery(c.req.query());
+
+      return c.json(await listLabelLots(db, c.get('organizationId'), { ...resolvePage(page, 24), q: page.q }));
+    }
+  );
+
+  return router;
+}

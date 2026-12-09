@@ -65,8 +65,18 @@ export function fetchBankActivity(): Promise<{ rows: BankActivityRowDto[] }> {
   return requestJson<{ rows: BankActivityRowDto[] }>('/api/banking/activity');
 }
 
-export function fetchBankAccountLedger(bankAccountId: string, fromDate?: string, toDate?: string): Promise<BankLedgerDto> {
+export function fetchBankAccountLedger(
+  bankAccountId: string,
+  fromDate?: string,
+  toDate?: string,
+  page?: { limit: number; offset: number }
+): Promise<BankLedgerDto> {
   const qs = new URLSearchParams();
+
+  if (page) {
+    qs.set('limit', String(page.limit));
+    qs.set('offset', String(page.offset));
+  }
 
   if (fromDate) {
     qs.set('fromDate', fromDate);

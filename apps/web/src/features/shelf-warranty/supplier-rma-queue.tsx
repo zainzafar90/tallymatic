@@ -1,13 +1,21 @@
 import { CheckCircle2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
+import { useLocale } from '../../app/locale-context';
+import type { UrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { ListSearchInput } from '../../components/ui/list-search-input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import type { SettleRmaPayload } from './shelf-warranty.api';
 import type { ShelfWarrantyClaimItem } from './shelf-warranty.types';
 
 export interface SupplierRmaQueueProps {
   claims: ShelfWarrantyClaimItem[];
+  total: number;
+  approvedTotal: number;
+  list: UrlPagedList;
   today: string;
   isSettling: boolean;
   onSettleRma: (payload: SettleRmaPayload) => void;
@@ -24,11 +32,15 @@ const RMA_STATUS_KEYS: Record<string, ParseKeys<'warranty'>> = {
 
 export function SupplierRmaQueue({
   claims,
+  total,
+  approvedTotal,
+  list,
   today,
   isSettling,
   onSettleRma,
 }: SupplierRmaQueueProps) {
-  const { t } = useTranslation('warranty');
+  const { t } = useTranslation(['warranty', 'ui']);
+  const { currencyPrefix } = useLocale();
 
   function rmaStatusLabel(status: string): string {
     const key = RMA_STATUS_KEYS[status];
@@ -38,9 +50,15 @@ export function SupplierRmaQueue({
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-        {t('rma.heading', { count: claims.length })}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          {t('rma.heading', { count: total })}
+        </h3>
+        <ListSearchInput value={list.search} onChange={list.setSearch} />
+      </div>
+      <p className="mt-1 font-mono-num text-xs text-zinc-500">
+        {t('ui:list.filteredTotal')}: {formatDisplayCurrency(approvedTotal, currencyPrefix)}
+      </p>
       {claims.length === 0 ? (
         <p className="mt-3 text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
           <Trans t={t} i18nKey="rma.empty" components={{ b: <strong /> }} />
@@ -104,6 +122,9 @@ export function SupplierRmaQueue({
           ))}
         </div>
       )}
+      <div className="mt-3">
+        <PaginationBar page={list.page} pageSize={list.pageSize} total={total} onPageChange={list.setPage} />
+      </div>
     </div>
   );
 }

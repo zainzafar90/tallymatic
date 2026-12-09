@@ -90,8 +90,15 @@ export function fetchAuditLogs(filters: {
   eventType?: string;
   fromDate?: string;
   toDate?: string;
-}): Promise<{ rows: AuditLogRowDto[] }> {
+  limit?: number;
+  offset?: number;
+}): Promise<{ total: number; rows: AuditLogRowDto[] }> {
   const qs = new URLSearchParams();
+
+  if (filters.limit !== undefined) {
+    qs.set('limit', String(filters.limit));
+    qs.set('offset', String(filters.offset ?? 0));
+  }
 
   if (filters.entityType) {
     qs.set('entityType', filters.entityType);
@@ -111,7 +118,7 @@ export function fetchAuditLogs(filters: {
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<{ rows: AuditLogRowDto[] }>(`/api/governance/audit-logs${suffix}`);
+  return requestJson<{ total: number; rows: AuditLogRowDto[] }>(`/api/governance/audit-logs${suffix}`);
 }
 
 export function postRole(payload: { name: string; description?: string }) {

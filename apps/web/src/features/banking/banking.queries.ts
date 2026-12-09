@@ -28,10 +28,15 @@ export function useBankActivity() {
   });
 }
 
-export function useBankAccountLedger(bankAccountId: string | null, fromDate?: string, toDate?: string) {
+export function useBankAccountLedger(
+  bankAccountId: string | null,
+  fromDate?: string,
+  toDate?: string,
+  page?: { limit: number; offset: number }
+) {
   return useQuery({
-    queryKey: [...queryKeys.banking, 'ledger', bankAccountId, fromDate ?? '', toDate ?? ''],
-    queryFn: () => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate),
+    queryKey: [...queryKeys.banking, 'ledger', bankAccountId, fromDate ?? '', toDate ?? '', page?.offset ?? 0],
+    queryFn: () => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate, page),
     enabled: Boolean(bankAccountId),
     placeholderData: keepPreviousData,
   });

@@ -1,79 +1,14 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
-  accounts, journalEntries, journalLines, withTenantTx, type TallymaticDb, type TallymaticTx,
+  accounts, journalEntries, journalLines, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { BANK_VOUCHER_LABELS, loadHiddenEntryIdsTx } from './bank-hidden-entries.helper.js';
+import { windowLedgerRows } from './bank-ledger-window.helper.js';
+
+export { BANK_VOUCHER_LABELS };
 import { NotFoundError } from '../../infra/errors.js';
-import { isCostOnlyJournalEntry, resolveEffectiveVoucherType } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
-
-export const BANK_VOUCHER_LABELS: Record<string, string> = {
-  SR: 'Customer Receipt',
-  RSR: 'Customer Refund',
-  VP: 'Supplier Payment',
-  VPW: 'Supplier Payment',
-  EP: 'Expense',
-  ER: 'Other Receipt',
-  TRI: 'Bank Transfer',
-  TRO: 'Bank Transfer',
-  CN: 'Party Offset',
-  JN: 'Journal Entry',
-  CLM: 'Warranty Refund',
-};
-
-async function loadHiddenEntryIdsTx(
-  tx: TallymaticTx,
-  organizationId: string,
-  rows: Array<{ entryId: string; voucherType: string; reversalOfEntryId: string | null }>
-): Promise<Set<string>> {
-  const entryIds = [...new Set(rows.map((r) => r.entryId))];
-
-  if (entryIds.length === 0) {
-    return new Set();
-  }
-
-  const parentIds = [...new Set(rows.map((r) => r.reversalOfEntryId).filter((id): id is string => Boolean(id)))];
-  const [allAccts, entryLines, parentRows] = await Promise.all([
-    tx.select({ id: accounts.id, code: accounts.code }).from(accounts).where(eq(accounts.organizationId, organizationId)),
-    tx.select({ entryId: journalLines.journalEntryId, accountId: journalLines.accountId }).from(journalLines)
-      .where(and(eq(journalLines.organizationId, organizationId), inArray(journalLines.journalEntryId, entryIds))),
-    parentIds.length > 0
-      ? tx.select({ id: journalEntries.id, voucherType: journalEntries.voucherType, reversalOfEntryId: journalEntries.reversalOfEntryId })
-          .from(journalEntries).where(and(eq(journalEntries.organizationId, organizationId), inArray(journalEntries.id, parentIds)))
-      : Promise.resolve([]),
-  ]);
-  const codeById = new Map(allAccts.map((a) => [a.id, a.code]));
-  const metaById = new Map<string, { voucherType: string; reversalOfEntryId: string | null }>();
-
-  for (const p of parentRows) {
-    metaById.set(p.id, { voucherType: p.voucherType, reversalOfEntryId: p.reversalOfEntryId });
-  }
-
-  for (const r of rows) {
-    metaById.set(r.entryId, { voucherType: r.voucherType, reversalOfEntryId: r.reversalOfEntryId });
-  }
-
-  const codesByEntry = new Map<string, string[]>();
-
-  for (const el of entryLines) {
-    const arr = codesByEntry.get(el.entryId) ?? [];
-
-    arr.push(codeById.get(el.accountId) ?? '');
-    codesByEntry.set(el.entryId, arr);
-  }
-
-  const hidden = new Set<string>();
-
-  for (const r of rows) {
-    const effectiveType = resolveEffectiveVoucherType(r, metaById);
-
-    if (isCostOnlyJournalEntry(effectiveType, codesByEntry.get(r.entryId) ?? [])) {
-      hidden.add(r.entryId);
-    }
-  }
-
-  return hidden;
-}
 
 export async function getRecentBankActivity(
   db: TallymaticDb,
@@ -131,7 +66,7 @@ export async function getRecentBankActivity(
 
 export async function getBankAccountLedger(
   db: TallymaticDb,
-  params: { organizationId: string; bankAccountId: string; fromDate?: string; toDate?: string; maxVisible?: number; actor?: CostActorContext }
+  params: { organizationId: string; bankAccountId: string; fromDate?: string; toDate?: string; maxVisible?: number; limit?: number; offset?: number; actor?: CostActorContext }
 ) {
   return withTenantTx(
     db,
@@ -165,6 +100,8 @@ export async function getBankAccountLedger(
 
       let openingMinor = 0n;
       let runningMinor = 0n;
+      let totalInMinor = 0n;
+      let totalOutMinor = 0n;
       const netByRow: bigint[] = [];
       const rows: Array<{
         id: string; entryDate: string; voucherType: string; typeLabel: string; voucherNo: string;
@@ -185,6 +122,8 @@ export async function getBankAccountLedger(
         }
 
         runningMinor += net;
+        totalInMinor += l.debitBaseMinor;
+        totalOutMinor += l.creditBaseMinor;
         netByRow.push(net);
         rows.push({
           id: l.id, entryDate: l.entryDate, voucherType: l.voucherType,
@@ -195,22 +134,21 @@ export async function getBankAccountLedger(
         });
       }
 
-      const maxVisible = params.maxVisible ?? 500;
-      const truncated = rows.length > maxVisible;
-      const hiddenCount = truncated ? rows.length - maxVisible : 0;
-      const visibleRows = truncated ? rows.slice(hiddenCount) : rows;
-      const visibleOpeningMinor = netByRow.slice(0, hiddenCount).reduce((acc, n) => acc + n, openingMinor);
+      const win = windowLedgerRows(rows, netByRow, openingMinor, params.limit ?? params.maxVisible ?? 500, params.offset ?? 0);
 
       return {
         account: {
           id: acct.id, code: acct.code, name: acct.name,
           bankName: acct.bankName ?? null, bankAccountNo: acct.bankAccountNo ?? null, iban: acct.iban ?? null,
         },
-        openingBalance: minorToNumber(visibleOpeningMinor),
-        closingBalance: minorToNumber(runningMinor),
-        truncated,
+        openingBalance: minorToNumber(win.openingMinor),
+        closingBalance: minorToNumber(win.closingMinor),
+        endingBalance: minorToNumber(runningMinor),
+        truncated: win.rows.length < rows.length,
         totalRows: rows.length,
-        rows: visibleRows,
+        totalMoneyIn: minorToNumber(totalInMinor),
+        totalMoneyOut: minorToNumber(totalOutMinor),
+        rows: win.rows,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

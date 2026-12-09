@@ -74,5 +74,9 @@
   "voucher": {
     "a4": "A4 Vector PDF",
     "thermal": "80mm Thermal Roll"
+  },
+  "list": {
+    "searchPlaceholder": "Talash karein",
+    "filteredTotal": "Is filter ka total"
   }
 }

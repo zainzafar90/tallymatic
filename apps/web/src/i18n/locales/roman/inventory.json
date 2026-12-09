@@ -84,13 +84,16 @@
         "route": "Route",
         "qty": "Miqdaar",
         "value": "Qeemat"
-      }
+      },
+      "totalOnHand": "{{count}} locations mein {{units}} units maujood",
+      "transfersTotal": "{{count}} transfers · {{amount}}"
     },
     "barcodes": {
       "empty": "Barcode labels ke liye koi active stock lot maujood nahi.",
       "pdfTitle": "Print Hone Wale Shelf aur Warranty Labels",
       "batch_one": "Batch: {{lot}} · {{warehouse}} ({{count}} unit)",
-      "batch_other": "Batch: {{lot}} · {{warehouse}} ({{count}} units)"
+      "batch_other": "Batch: {{lot}} · {{warehouse}} ({{count}} units)",
+      "totals": "{{count}} lots · {{units}} units"
     },
     "locationCount_one": "{{count}} jagah",
     "locationCount_other": "{{count}} jaghein",
@@ -119,7 +122,8 @@
       "packUnit": "Pack Unit",
       "unitsPerPack": "Units / Pack",
       "packPrice": "Pack Price"
-    }
+    },
+    "filteredTotal": "{{count}} adjustments · {{amount}}"
   },
   "drawers": {
     "subtitle": "Dual-Clock lot expiry aur FIFO cost layers mehfooz rehti hain",

@@ -8,7 +8,9 @@ import {
 } from '@tallymatic/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
-import { listStockAdjustments, renderShelfLabelsPdf } from './inventory-labels-pdf.service.js';
+import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
+import { renderShelfLabelsPdf } from './inventory-labels-pdf.service.js';
+import { listStockAdjustments } from './stock-adjustments.query.js';
 import { createUom, getWarehousesAndUomsOverview, upsertProductUom } from './uom-labels.service.js';
 import { createWarehouse, transferStockBetweenWarehouses } from './warehouse-transfer.service.js';
 
@@ -47,12 +49,24 @@ export function createWarehouseRoutes(db: TallymaticDb) {
       tags: ['Inventory & Warehouses'],
       responses: { 200: { description: 'Recent stock adjustments register' } },
     }),
-    async (c) => c.json(await listStockAdjustments(db, c.get('organizationId'), {
-      actorId: c.get('actorId'),
-      actorRole: c.get('actorRole'),
-      hideCostAndMargin: c.get('hideCostAndMargin'),
-      permissions: c.get('permissions'),
-    }))
+    async (c) => {
+      const page = parseListPageQuery(c.req.query());
+      const dir = c.req.query('direction');
+
+      return c.json(
+        await listStockAdjustments(
+          db,
+          c.get('organizationId'),
+          {
+            actorId: c.get('actorId'),
+            actorRole: c.get('actorRole'),
+            hideCostAndMargin: c.get('hideCostAndMargin'),
+            permissions: c.get('permissions'),
+          },
+          { ...resolvePage(page), q: page.q, direction: dir === 'in' || dir === 'out' ? dir : undefined }
+        )
+      );
+    }
   );
 
   router.openapi(

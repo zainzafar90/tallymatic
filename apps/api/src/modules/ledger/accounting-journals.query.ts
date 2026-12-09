@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -11,6 +11,7 @@ import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
+import { journalFilterClauses, sumFilteredDebit, type JournalListOptions } from './journal-filter.helper.js';
 import {
   COST_SENSITIVE_NOMINAL_CODES,
   isCostOnlyJournalEntry,
@@ -22,13 +23,18 @@ export type LedgerActorContext = CostActorContext;
 export async function listJournalEntriesAndAccounts(
   db: TallymaticDb,
   organizationId: string,
-  actor?: LedgerActorContext
+  actor?: LedgerActorContext,
+  opts?: JournalListOptions
 ) {
+  const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 500);
+  const offset = Math.max(opts?.offset ?? 0, 0);
+  const where = journalFilterClauses(organizationId, opts);
+
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [acctRows, entryRows, hideCostPolicy] = await Promise.all([
+      const [acctRows, entryRows, hideCostPolicy, [countRow]] = await Promise.all([
         tx
           .select()
           .from(accounts)
@@ -37,12 +43,14 @@ export async function listJournalEntriesAndAccounts(
         tx
           .select()
           .from(journalEntries)
-          .where(eq(journalEntries.organizationId, organizationId))
-          .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt))
-          .limit(50),
+          .where(where)
+          .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt), desc(journalEntries.id))
+          .limit(limit)
+          .offset(offset),
         actor
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
           : Promise.resolve(false),
+        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(journalEntries).where(where),
       ]);
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
       const canViewBanks = canActorViewBankDetails(actor);
@@ -101,8 +109,12 @@ export async function listJournalEntriesAndAccounts(
         debitByEntry.set(entry.id, sum);
       }
 
+      const filteredTotalDebit = hideCost || !canViewBanks ? null : await sumFilteredDebit(tx, where);
+
       return {
         today: todayIsoDate(),
+        totalEntries: countRow?.cnt ?? entryRows.length,
+        filteredTotalDebit: filteredTotalDebit === null ? null : minorToNumber(filteredTotalDebit),
         accounts: acctRows
           .filter((a) => a.status === 'active')
           .map((a) => ({ code: a.code, name: a.name, category: a.category })),

@@ -93,7 +93,8 @@
     "detailLoading": "Loading journal lines...",
     "ref": "Ref: {{reference}}",
     "totals": "Totals",
-    "detailDivisionColumn": "Division"
+    "detailDivisionColumn": "Division",
+    "filteredTotal": "{{count}} entries · {{amount}}"
   },
   "manual": {
     "title": "Post Manual Journal Voucher (JN)",

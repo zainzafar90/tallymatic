@@ -72,8 +72,11 @@ export async function getAccountingStatements(
   basis: AccountingBasis = 'accrual',
   businessUnitId?: string,
   dateRange?: { fromDate?: string; toDate?: string },
-  actor?: CostActorContext
+  actor?: CostActorContext,
+  nominalPage?: { limit: number; offset: number }
 ) {
+  const nominalLimit = nominalPage?.limit ?? 60;
+  const nominalOffset = nominalPage?.offset ?? 0;
   const staleMonthsOut = new Set<string>();
   const result = await withTenantTx(db, organizationId, async (tx) => {
     const hideCostPolicy = actor
@@ -126,7 +129,8 @@ export async function getAccountingStatements(
           toDate: dateRange?.toDate,
           excludeBankAccounts: !canViewBanks,
           unitNameById,
-          limit: 60,
+          limit: nominalLimit,
+          offset: nominalOffset,
         }),
       ]);
 
@@ -162,7 +166,7 @@ export async function getAccountingStatements(
       });
 
       nominalActivityCount = allNominal.length;
-      nominalRows = allNominal.slice(0, 60);
+      nominalRows = allNominal.slice(nominalOffset, nominalOffset + nominalLimit);
     }
 
     return {

@@ -1,7 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import {
+  fetchLabelsPage,
   fetchStockAdjustments,
+  fetchTransfersPage,
+  fetchWarehousesPage,
   fetchWarehousesOverview,
   patchWarehouse,
   postProductUom,
@@ -9,14 +12,35 @@ import {
   postStockTransfer,
   postUom,
   postWarehouse,
+  type PageParams,
 } from './warehouses.api';
 
 export function useWarehousesOverview() {
   return useQuery({ queryKey: queryKeys.warehousesOverview, queryFn: fetchWarehousesOverview });
 }
 
-export function useStockAdjustments() {
-  return useQuery({ queryKey: [...queryKeys.warehousesOverview, 'adjustments'], queryFn: fetchStockAdjustments });
+function usePagedInventoryQuery<T>(kind: string, params: PageParams, fetcher: (p: PageParams) => Promise<T>) {
+  return useQuery({
+    queryKey: [...queryKeys.warehousesOverview, kind, params],
+    queryFn: () => fetcher(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStockAdjustments(params: PageParams) {
+  return usePagedInventoryQuery('adjustments', params, fetchStockAdjustments);
+}
+
+export function useWarehousesPage(params: PageParams) {
+  return usePagedInventoryQuery('locations', params, fetchWarehousesPage);
+}
+
+export function useTransfersPage(params: PageParams) {
+  return usePagedInventoryQuery('transfers', params, fetchTransfersPage);
+}
+
+export function useLabelsPage(params: PageParams) {
+  return usePagedInventoryQuery('labels', params, fetchLabelsPage);
 }
 
 export function useWarehouseMutations() {

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import {
   auditLogs,
   orgMemberPolicies,
@@ -25,6 +25,8 @@ export async function queryAuditLogs(
     eventType?: string;
     fromDate?: string;
     toDate?: string;
+    limit?: number;
+    offset?: number;
     actor?: AuditLogActor;
   }
 ) {
@@ -70,9 +72,12 @@ export async function queryAuditLogs(
         conds.push(lte(auditLogs.createdAt, new Date(`${params.toDate}T23:59:59.999Z`)));
       }
 
-      const [rows, policyRows] = await Promise.all([
-        tx.select().from(auditLogs).where(and(...conds)).orderBy(desc(auditLogs.createdAt)).limit(150),
+      const limit = Math.min(Math.max(params.limit ?? 50, 1), 500);
+      const offset = Math.max(params.offset ?? 0, 0);
+      const [rows, policyRows, [countRow]] = await Promise.all([
+        tx.select().from(auditLogs).where(and(...conds)).orderBy(desc(auditLogs.createdAt), desc(auditLogs.id)).limit(limit).offset(offset),
         tx.select({ userId: orgMemberPolicies.userId }).from(orgMemberPolicies),
+        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(auditLogs).where(and(...conds)),
       ]);
 
       const ids = [...new Set(policyRows.map((p) => p.userId))];
@@ -82,6 +87,7 @@ export async function queryAuditLogs(
       const userById = new Map(userRows.map((u) => [u.id, u.name]));
 
       return {
+        total: countRow?.cnt ?? rows.length,
         rows: rows.map((r) => ({
           id: r.id,
           eventType: r.eventType,

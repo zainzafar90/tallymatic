@@ -67,7 +67,7 @@
     "opening": "Opening Balance",
     "closing": "Closing Balance",
     "empty": "No transactions recorded in this date range.",
-    "truncated": "Showing last {{shown}} of {{total}} rows. Pick a date range to see earlier rows."
+    "totals": "In {{moneyIn}} · Out {{moneyOut}} · Balance now {{ending}}"
   },
   "reconcile": {
     "bankAccount": "Bank / Cash Account",

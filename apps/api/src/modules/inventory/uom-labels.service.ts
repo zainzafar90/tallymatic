@@ -1,10 +1,9 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   auditLogs,
   products,
   productUoms,
   stockLots,
-  stockTransfers,
   uoms,
   warehouses,
   withTenantTx,
@@ -30,20 +29,17 @@ export async function getWarehousesAndUomsOverview(
     db,
     organizationId,
     async (tx) => {
-      const [whRows, prodRows, uomRows, prodUomRows, lotRows, transferRows, hideCost] = await Promise.all([
+      const [whRows, prodRows, uomRows, prodUomRows, lotRows, hideCost] = await Promise.all([
         tx.select().from(warehouses).orderBy(asc(warehouses.code)),
         tx.select().from(products).orderBy(asc(products.name)),
         tx.select().from(uoms).orderBy(asc(uoms.code)),
         tx.select().from(productUoms),
         tx.select().from(stockLots).orderBy(asc(stockLots.receivedDate)),
-        tx.select().from(stockTransfers).orderBy(desc(stockTransfers.transferDate), desc(stockTransfers.createdAt)).limit(50),
         actor
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
           : Promise.resolve(false),
       ]);
 
-      const whNameById = new Map(whRows.map((w) => [w.id, w.name]));
-      const quarantineWhIds = new Set(whRows.filter((w) => w.warehouseType === 'quarantine_claim').map((w) => w.id));
       const prodById = new Map(prodRows.map((p) => [p.id, p]));
       const uomById = new Map(uomRows.map((u) => [u.id, u]));
 
@@ -56,28 +52,6 @@ export async function getWarehousesAndUomsOverview(
           qtyByWh.set(lot.warehouseId, (qtyByWh.get(lot.warehouseId) ?? 0) + rem);
         }
       }
-
-      const labels = lotRows
-        .filter((lot) => Number(lot.qtyRemainingBase) > 0 && !quarantineWhIds.has(lot.warehouseId))
-        .slice(0, 500)
-        .map((lot) => {
-          const prod = prodById.get(lot.productId);
-          const code = prod?.code ?? 'SKU';
-
-          return {
-            lotId: lot.id,
-            productId: lot.productId,
-            productCode: code,
-            productName: prod?.name ?? 'Product',
-            barcode: prod?.barcode ?? code,
-            lotCode: lot.lotCode,
-            warehouseName: whNameById.get(lot.warehouseId) ?? 'Warehouse',
-            qtyRemaining: Number(lot.qtyRemainingBase),
-            supplierWarrantyUntil: lot.supplierWarrantyUntil,
-            salePrice: prod ? minorToNumber(prod.salePriceMinor) : 0,
-            qrPayload: `TM|${code}|${lot.lotCode}|${lot.supplierWarrantyUntil ?? 'NONE'}`,
-          };
-        });
 
       return {
         today: todayIsoDate(),
@@ -101,17 +75,6 @@ export async function getWarehousesAndUomsOverview(
           conversionFactor: Number(pu.conversionFactor),
           salePrice: pu.salePriceMinor !== null ? minorToNumber(pu.salePriceMinor) : null,
         })),
-        transfers: transferRows.map((tr) => ({
-          id: tr.id,
-          transferNumber: tr.transferNumber,
-          transferDate: tr.transferDate,
-          fromWarehouseName: whNameById.get(tr.fromWarehouseId) ?? 'Source',
-          toWarehouseName: whNameById.get(tr.toWarehouseId) ?? 'Dest',
-          productName: prodById.get(tr.productId)?.name ?? 'Product',
-          qtyBase: Number(tr.qtyBase),
-          totalCost: hideCost ? 0 : minorToNumber(tr.totalCostMinor),
-          notes: tr.notes,
-        })),
         products: prodRows.map((p) => ({
           id: p.id,
           code: p.code,
@@ -119,7 +82,6 @@ export async function getWarehousesAndUomsOverview(
           baseUomId: p.baseUomId,
           salePrice: minorToNumber(p.salePriceMinor),
         })),
-        labels,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

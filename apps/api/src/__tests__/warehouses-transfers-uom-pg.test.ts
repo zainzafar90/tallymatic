@@ -110,12 +110,14 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Multi-Warehouse Transfers, Multi-UOM
 
     const overview = (await (await app.request('/api/inventory/warehouses-overview')).json()) as {
       warehouses: Array<{ id: string; totalUnitsOnHand: number }>;
+    };
+    const labelPage = (await (await app.request('/api/inventory/labels?limit=100')).json()) as {
       labels: Array<{ warehouseName: string; lotCode: string; supplierWarrantyUntil: string | null; qtyRemaining: number }>;
     };
     expect(overview.warehouses.find((w) => w.id === tenant.mainWarehouse.id)?.totalUnitsOnHand).toBe(12);
     expect(overview.warehouses.find((w) => w.id === posWh.id)?.totalUnitsOnHand).toBe(12);
 
-    const destLabel = overview.labels.find((l) => l.warehouseName === 'Hall Road Front Counter');
+    const destLabel = labelPage.labels.find((l) => l.warehouseName === 'Hall Road Front Counter');
     expect(destLabel?.lotCode).toBe('CHG-LOT-24');
     expect(destLabel?.supplierWarrantyUntil).toBe('2027-06-30');
     expect(destLabel?.qtyRemaining).toBe(12);

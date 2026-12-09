@@ -26,6 +26,7 @@ import { createFxRoutes } from './modules/fx/fx.routes.js';
 import { createGovernanceExtRoutes } from './modules/governance/governance-ext.routes.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { createInventoryRoutes } from './modules/inventory/inventory.routes.js';
+import { createInventoryListRoutes } from './modules/inventory/inventory-lists.routes.js';
 import { createWarehouseRoutes } from './modules/inventory/warehouses.routes.js';
 import { createPriceListsRoutes } from './modules/inventory/price-lists.routes.js';
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
@@ -184,6 +185,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createClaimsRoutes(options.db));
   app.route('/', createInventoryRoutes(options.db));
   app.route('/', createWarehouseRoutes(options.db));
+  app.route('/', createInventoryListRoutes(options.db));
   app.route('/', createPriceListsRoutes(options.db));
   app.route('/', createAccountingRoutes(options.db));
   app.route('/', createTaxRoutes(options.db));

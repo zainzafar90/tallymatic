@@ -77,6 +77,9 @@ export interface BankLedgerDto {
   totalRows: number;
   truncated: boolean;
   closingBalance: number;
+  endingBalance: number;
+  totalMoneyIn: number;
+  totalMoneyOut: number;
   rows: Array<{
     id: string;
     entryDate: string;

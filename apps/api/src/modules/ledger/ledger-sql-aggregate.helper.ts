@@ -145,6 +145,7 @@ export async function queryNominalActivitySqlTx(
     excludeBankAccounts?: boolean;
     unitNameById: Map<string, string>;
     limit?: number;
+    offset?: number;
   }
 ) {
   const filters = [
@@ -188,8 +189,9 @@ export async function queryNominalActivitySqlTx(
       .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
       .innerJoin(accounts, eq(journalLines.accountId, accounts.id))
       .where(and(...filters))
-      .orderBy(desc(journalEntries.createdAt), asc(journalLines.lineNo))
-      .limit(params.limit ?? 60),
+      .orderBy(desc(journalEntries.createdAt), desc(journalEntries.id), asc(journalLines.lineNo))
+      .limit(params.limit ?? 60)
+      .offset(params.offset ?? 0),
   ]);
 
   return {

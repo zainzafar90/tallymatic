@@ -84,13 +84,16 @@
         "route": "Route",
         "qty": "Qty",
         "value": "Value"
-      }
+      },
+      "totalOnHand": "{{units}} units on hand across {{count}} matching locations",
+      "transfersTotal": "{{count}} transfers · {{amount}}"
     },
     "barcodes": {
       "empty": "No active stock lots available for barcode labels.",
       "pdfTitle": "Printable Shelf & Warranty Labels",
       "batch_one": "Batch: {{lot}} · {{warehouse}} ({{count}} unit)",
-      "batch_other": "Batch: {{lot}} · {{warehouse}} ({{count}} units)"
+      "batch_other": "Batch: {{lot}} · {{warehouse}} ({{count}} units)",
+      "totals": "{{count}} lots · {{units}} units"
     },
     "locationCount_one": "{{count}} location",
     "locationCount_other": "{{count}} locations",
@@ -119,7 +122,8 @@
       "packUnit": "Pack Unit",
       "unitsPerPack": "Units / Pack",
       "packPrice": "Pack Price"
-    }
+    },
+    "filteredTotal": "{{count}} adjustments · {{amount}}"
   },
   "drawers": {
     "subtitle": "Preserves Dual-Clock lot expiry & FIFO cost layers",

@@ -74,5 +74,9 @@
   "voucher": {
     "a4": "A4 Vector PDF",
     "thermal": "80mm Thermal Roll"
+  },
+  "list": {
+    "searchPlaceholder": "Search",
+    "filteredTotal": "Total for this filter"
   }
 }

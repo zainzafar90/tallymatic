@@ -24,6 +24,8 @@ const accountParamSchema = z.object({ id: z.string().uuid() });
 const ledgerQuerySchema = z.object({
   fromDate: isoDateSchema.optional(),
   toDate: isoDateSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
 });
 const reconcileQuerySchema = z.object({
   asOfDate: isoDateSchema.optional(),
@@ -62,9 +64,11 @@ export function createBankReconciliationRoutes(db: TallymaticDb) {
     async (c) => {
       assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_accounts', 'view', 'owner', 'manager', 'clerk');
       const { id } = c.req.valid('param');
-      const { fromDate, toDate } = c.req.valid('query');
+      const { fromDate, toDate, limit, offset } = c.req.valid('query');
 
       return c.json(await getBankAccountLedger(db, {
+        limit,
+        offset,
         organizationId: c.get('organizationId'),
         bankAccountId: id,
         fromDate,

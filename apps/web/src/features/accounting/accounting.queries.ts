@@ -5,23 +5,31 @@ import {
   fetchAccountingStatements,
   fetchJournalDetail,
   fetchJournalRegister,
+  type JournalRegisterParams,
   postJournalReversal,
   postManualJournalVoucher,
 } from './accounting.api';
 import type { AccountingBasis } from './accounting.types';
 
-export function useAccountingStatements(basis: AccountingBasis, unitFilter: string, fromDate?: string, toDate?: string) {
+export function useAccountingStatements(
+  basis: AccountingBasis,
+  unitFilter: string,
+  fromDate?: string,
+  toDate?: string,
+  nominalPage?: { limit: number; offset: number }
+) {
   return useQuery({
-    queryKey: [...queryKeys.accounting(basis, unitFilter), fromDate ?? '', toDate ?? ''],
-    queryFn: () => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined),
+    queryKey: [...queryKeys.accounting(basis, unitFilter), fromDate ?? '', toDate ?? '', nominalPage?.offset ?? 0],
+    queryFn: () => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined, nominalPage),
     placeholderData: keepPreviousData,
   });
 }
 
-export function useJournalRegister() {
+export function useJournalRegister(params: JournalRegisterParams) {
   return useQuery({
-    queryKey: queryKeys.accountingJournals,
-    queryFn: fetchJournalRegister,
+    queryKey: [...queryKeys.accountingJournals, params],
+    queryFn: () => fetchJournalRegister(params),
+    placeholderData: keepPreviousData,
   });
 }
 

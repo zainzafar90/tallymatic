@@ -67,7 +67,7 @@
     "opening": "Ibtidai Balance",
     "closing": "Akhri Balance",
     "empty": "Is tareekh ki range mein koi len-den darj nahi.",
-    "truncated": "Aakhri {{shown}} rows, kul {{total}} mein se. Pehle ki rows ke liye tareekh chunein."
+    "totals": "Aaya {{moneyIn}} · Gaya {{moneyOut}} · Balance abhi {{ending}}"
   },
   "reconcile": {
     "bankAccount": "Bank / Cash Account",

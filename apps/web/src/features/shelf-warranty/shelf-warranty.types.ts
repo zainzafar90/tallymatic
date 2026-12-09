@@ -43,4 +43,6 @@ export interface ShelfWarrantyClaimItem {
 export interface ShelfWarrantyResponse {
   lots: ShelfWarrantyLotItem[];
   claims: ShelfWarrantyClaimItem[];
+  totalClaims: number;
+  filteredApprovedTotal: number;
 }

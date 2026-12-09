@@ -3,18 +3,18 @@ import { ArrowRightLeft, Boxes, PackagePlus, Printer, SlidersHorizontal, Warehou
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { BarcodeLabelsPanel } from './barcode-labels-panel';
 import { InventoryExtrasPanels } from './inventory-extras-panels';
 import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-adjustment-drawer';
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
 import { WarehousesLocationsPanel } from './warehouses-locations-panel';
-import { useStockAdjustments, useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
+import { useLabelsPage, useStockAdjustments, useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export type WarehousesViewTab = 'warehouses' | 'adjustments' | 'barcodes';
@@ -25,6 +25,8 @@ export interface WarehousesPageProps {
   actionSeq?: number;
   onConsumeAction?: () => void;
 }
+
+const COUNT_ONLY = { limit: 1, offset: 0 };
 
 const VIEW_TITLES: Record<WarehousesViewTab, ParseKeys<'inventory'>> = {
   warehouses: 'warehouses.titles.warehouses',
@@ -50,7 +52,9 @@ export function WarehousesPage({
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('inventory');
   const query = useWarehousesOverview();
-  const adjQuery = useStockAdjustments();
+  const adjCount = useStockAdjustments(COUNT_ONLY);
+  const labelCount = useLabelsPage(COUNT_ONLY);
+  const labelTotal = labelCount.data?.totalLabels ?? 0;
   const { updateWarehouse } = useWarehouseMutations();
 
   useEffect(() => {
@@ -112,8 +116,8 @@ export function WarehousesPage({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             {t('warehouses.summary', {
               locations: t('warehouses.locationCount', { count: data.warehouses.length }),
-              adjustments: t('warehouses.adjustmentCount', { count: adjQuery.data?.adjustments.length ?? 0 }),
-              labels: t('warehouses.labelCount', { count: data.labels.length }),
+              adjustments: t('warehouses.adjustmentCount', { count: adjCount.data?.totalAdjustments ?? 0 }),
+              labels: t('warehouses.labelCount', { count: labelTotal }),
             })}
           </p>
         </div>
@@ -129,7 +133,7 @@ export function WarehousesPage({
               { label: t('warehouses.menu.addUom'), icon: <PackagePlus className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('uom') },
             ]}
           />
-          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={tab === 'barcodes' && data.labels.length === 0}>
+          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={tab === 'barcodes' && labelTotal === 0}>
             {tab === 'barcodes' ? <Printer className="size-3.5" /> : <SlidersHorizontal className="size-3.5" />}
             <span>{t(PRIMARY_LABELS[tab])}</span>
           </Button>
@@ -138,8 +142,6 @@ export function WarehousesPage({
 
       {tab === 'warehouses' && (
         <WarehousesLocationsPanel
-          warehouses={data.warehouses}
-          transfers={data.transfers}
           currencyPrefix={currencyPrefix}
           isUpdating={updateWarehouse.isPending}
           onSetDefault={(id) => void handleSetDefault(id)}
@@ -148,29 +150,10 @@ export function WarehousesPage({
       )}
 
       {tab === 'adjustments' && (
-        <InventoryExtrasPanels adjustments={adjQuery.data?.adjustments ?? []} productUoms={data.productUoms} currencyPrefix={currencyPrefix} />
+        <InventoryExtrasPanels productUoms={data.productUoms} currencyPrefix={currencyPrefix} />
       )}
 
-      {tab === 'barcodes' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {data.labels.length === 0 ? (
-            <p className="col-span-full rounded-xl border border-zinc-950/10 bg-white py-10 text-center text-xs text-zinc-500 dark:border-white/10 dark:bg-zinc-900/60">
-              {t('warehouses.barcodes.empty')}
-            </p>
-          ) : (
-            data.labels.slice(0, 24).map((lbl) => (
-              <div key={lbl.lotId} className="rounded-xl border border-dashed border-zinc-950/20 bg-white p-3.5 font-mono-num text-xs dark:border-white/20 dark:bg-zinc-900/60">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-zinc-950 dark:text-white">{lbl.productCode}</span>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatDisplayCurrency(lbl.salePrice, currencyPrefix)}</span>
-                </div>
-                <p className="mt-1 truncate font-sans text-xs font-medium text-zinc-800 dark:text-zinc-200">{lbl.productName}</p>
-                <p className="mt-1 text-[11px] text-zinc-500">{t('warehouses.barcodes.batch', { lot: lbl.lotCode, warehouse: lbl.warehouseName, count: lbl.qtyRemaining })}</p>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+      {tab === 'barcodes' && <BarcodeLabelsPanel currencyPrefix={currencyPrefix} />}
 
       <WarehouseActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
       {extraKind && <StockAdjustmentDrawer key={extraKind} kind={extraKind} data={data} onClose={() => setExtraKind(null)} />}

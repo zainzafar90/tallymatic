@@ -1,4 +1,4 @@
-import { desc, gt } from 'drizzle-orm';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import {
   computeEffectiveSaleWarranty,
   evaluateLotDualClockRisk,
@@ -17,6 +17,7 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber, type WarrantyCapPolicy } from '@tallymatic/shared';
+import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -37,8 +38,20 @@ export async function getShelfWarrantyBoard(
   db: TallymaticDb,
   organizationId: string,
   todayIso: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
+  claimPage?: { limit?: number; offset?: number; q?: string }
 ) {
+  const claimLimit = Math.min(Math.max(claimPage?.limit ?? 50, 1), 500);
+  const claimOffset = Math.max(claimPage?.offset ?? 0, 0);
+  const claimNeedle = claimPage?.q?.trim().toLowerCase();
+  const claimEsc = claimNeedle ? `%${escapeLikeToken(claimNeedle)}%` : null;
+  const claimWhere = and(
+    eq(claims.organizationId, organizationId),
+    claimEsc
+      ? sql`(LOWER(${claims.claimNumber}) LIKE ${claimEsc} ESCAPE '\\' OR LOWER(${claims.reason}) LIKE ${claimEsc} ESCAPE '\\' OR EXISTS (SELECT 1 FROM products p WHERE p.id = ${claims.productId} AND LOWER(p.name) LIKE ${claimEsc} ESCAPE '\\'))`
+      : undefined
+  );
+
   return withTenantTx(db, organizationId, async (tx) => {
     const hideCost = actor
       ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
@@ -48,7 +61,11 @@ export async function getShelfWarrantyBoard(
     const unitRows = await tx.select().from(businessUnits);
     const supRows = await tx.select().from(suppliers);
     const layerRows = await tx.select().from(inventoryCostLayers);
-    const claimRows = await tx.select().from(claims).orderBy(desc(claims.createdAt));
+    const claimRows = await tx.select().from(claims).where(claimWhere).orderBy(desc(claims.createdAt), desc(claims.id)).limit(claimLimit).offset(claimOffset);
+    const [claimAgg] = await tx
+      .select({ cnt: sql<number>`COUNT(*)::int`, approved: sql<string>`COALESCE(SUM(${claims.approvedAmountMinor}), 0)::text` })
+      .from(claims)
+      .where(claimWhere);
     const rawClearingRows = await tx.select().from(interUnitClearingEntries);
     const clearingRows = hideCost ? rawClearingRows.filter((c) => !isCostDerivedClearing(c)) : rawClearingRows;
     const whRows = await tx.select().from(warehouses);
@@ -157,6 +174,11 @@ export async function getShelfWarrantyBoard(
       };
     });
 
-    return { lots, claims: mappedClaims };
+    return {
+      lots,
+      claims: mappedClaims,
+      totalClaims: claimAgg?.cnt ?? mappedClaims.length,
+      filteredApprovedTotal: minorToNumber(BigInt(claimAgg?.approved ?? '0')),
+    };
   });
 }

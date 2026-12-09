@@ -1,6 +1,7 @@
 import { AlertTriangle, Clock, PackageX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -15,7 +16,8 @@ export interface ShelfWarrantyPageProps {
 
 export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   const { t } = useTranslation(['warranty', 'common']);
-  const shelfQuery = useShelfWarranty();
+  const claimsList = useUrlPagedList('c', 25);
+  const shelfQuery = useShelfWarranty(claimsList.params);
   const settleMutation = useSettleSupplierRma();
 
   if (shelfQuery.isError && !shelfQuery.data) {
@@ -70,6 +72,9 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
 
       <SupplierRmaQueue
         claims={shelfQuery.data.claims}
+        total={shelfQuery.data.totalClaims}
+        approvedTotal={shelfQuery.data.filteredApprovedTotal}
+        list={claimsList}
         today={today}
         isSettling={settleMutation.isPending}
         onSettleRma={(payload) =>
