@@ -5,8 +5,10 @@ export interface DefaultSettlementInput {
   customerName?: string;
 }
 
+const WALK_IN_PATTERN = /walk[\s-]?in|cash\s+(customer|sale|counter)/i;
+
 export function isWalkInCustomerName(name: string): boolean {
-  return name.toLowerCase().includes('walk-in');
+  return WALK_IN_PATTERN.test(name);
 }
 
 export function defaultSettlement({ customerId, customerName }: DefaultSettlementInput): Settlement {

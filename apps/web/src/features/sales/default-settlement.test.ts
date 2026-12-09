@@ -17,4 +17,9 @@ describe('defaultSettlement', () => {
   it('is credit while the name is still loading', () => {
     expect(defaultSettlement({ customerId: 'c2' })).toBe('later');
   });
+
+  it('matches common walk-in spellings', () => {
+    expect(defaultSettlement({ customerId: 'c3', customerName: 'Walkin' })).toBe('now');
+    expect(defaultSettlement({ customerId: 'c4', customerName: 'Cash Sale' })).toBe('now');
+  });
 });
