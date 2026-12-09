@@ -51,6 +51,18 @@ export function resolveActiveBranch(stored: string | null, branches: BranchOptio
   return branches.find((b) => b.id === stored) ?? branches.find((b) => b.isDefault) ?? branches[0] ?? null;
 }
 
+export function resolvePostingBranchId(
+  active: BranchOption | null,
+  stored: string | null,
+  branchesLoaded: boolean
+): string | null {
+  if (active) {
+    return active.id;
+  }
+
+  return branchesLoaded ? null : stored;
+}
+
 export function getActiveBranchId(): string | null {
   return activeBranchId;
 }

@@ -5,6 +5,7 @@ import {
   bindActiveBranchOrg,
   getActiveBranchId,
   resolveActiveBranch,
+  resolvePostingBranchId,
   setActiveBranchId,
   subscribeActiveBranch,
   type BranchOption,
@@ -15,6 +16,7 @@ export interface ActiveBranchState {
   branches: BranchOption[];
   hasMultipleBranches: boolean;
   activeBranch: BranchOption | null;
+  postingBranchId: string | null;
   selectBranch: (branchId: string | null) => void;
 }
 
@@ -50,5 +52,11 @@ export function useActiveBranch(): ActiveBranchState {
     [qc]
   );
 
-  return { branches, hasMultipleBranches: branches.length > 1, activeBranch, selectBranch };
+  return {
+    branches,
+    hasMultipleBranches: branches.length > 1,
+    activeBranch,
+    postingBranchId: resolvePostingBranchId(activeBranch, storedId, loaded),
+    selectBranch,
+  };
 }

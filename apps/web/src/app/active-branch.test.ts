@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readStoredBranchId, resolveActiveBranch, writeStoredBranchId, type BranchOption } from './active-branch';
+import { readStoredBranchId, resolveActiveBranch, resolvePostingBranchId, writeStoredBranchId, type BranchOption } from './active-branch';
 
 const branch = (id: string): BranchOption => ({ id, code: id, name: id, address: null, phone: null, isDefault: false });
 
@@ -27,5 +27,20 @@ describe('active branch', () => {
     expect(readStoredBranchId('org', broken)).toBeNull();
     expect(() => writeStoredBranchId('org', 'b', broken)).not.toThrow();
     expect(() => writeStoredBranchId('org', null, broken)).not.toThrow();
+  });
+});
+
+describe('resolvePostingBranchId', () => {
+  it('keeps the saved branch while the branch list is still loading', () => {
+    expect(resolvePostingBranchId(null, 'shop2', false)).toBe('shop2');
+  });
+
+  it('uses the resolved branch once loaded', () => {
+    expect(resolvePostingBranchId(branch('shop2'), 'shop2', true)).toBe('shop2');
+  });
+
+  it('sends no branch for a single-branch org', () => {
+    expect(resolvePostingBranchId(null, null, true)).toBeNull();
+    expect(resolvePostingBranchId(null, 'stale', true)).toBeNull();
   });
 });
