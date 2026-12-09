@@ -43,9 +43,14 @@ export function TopBar({ activeSection, modules, onNavigate, onOpenCommandPalett
         >
           <Command className="size-3.5" />
           <span>{t('topBar.jump')}</span>
-          <kbd className="rounded bg-white px-1 py-0.5 font-mono-num text-[10px] ring-1 ring-zinc-950/10 dark:bg-zinc-800 dark:ring-white/10">
-            ⌘K
-          </kbd>
+          <span className="inline-flex items-center gap-0.5">
+            <kbd className="rounded bg-white px-1 py-0.5 font-mono-num text-[10px] ring-1 ring-zinc-950/10 dark:bg-zinc-800 dark:ring-white/10">
+              ⌘
+            </kbd>
+            <kbd className="rounded bg-white px-1 py-0.5 font-mono-num text-[10px] ring-1 ring-zinc-950/10 dark:bg-zinc-800 dark:ring-white/10">
+              K
+            </kbd>
+          </span>
         </button>
 
         <QuickCreateMenu

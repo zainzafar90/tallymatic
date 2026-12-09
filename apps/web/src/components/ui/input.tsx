@@ -47,6 +47,8 @@ export function Input({
         label={label}
         ariaLabel={props['aria-label']}
         value={strVal}
+        min={typeof props.min === 'string' ? props.min : undefined}
+        max={typeof props.max === 'string' ? props.max : undefined}
         placeholder={placeholder}
         required={required}
         disabled={disabled}

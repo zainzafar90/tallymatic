@@ -14,6 +14,8 @@ export interface DatePickerProps {
   label?: string;
   ariaLabel?: string;
   value: string;
+  min?: string;
+  max?: string;
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
@@ -27,6 +29,8 @@ export function DatePicker({
   label,
   ariaLabel,
   value,
+  min,
+  max,
   placeholder,
   required = false,
   disabled = false,
@@ -41,6 +45,8 @@ export function DatePicker({
   const smartQuery = useSmartSettings();
   const dateFormat = smartQuery.data?.preferences.dateFormat ?? 'dd/mm/yyyy';
   const selected = useMemo(() => parseIsoDate(value), [value]);
+  const minDate = useMemo(() => (min ? parseIsoDate(min) : undefined), [min]);
+  const maxDate = useMemo(() => (max ? parseIsoDate(max) : undefined), [max]);
   const displayLabel = selected ? formatDisplayDate(toIsoDate(selected), dateFormat) : '';
   const triggerSize = compact
     ? 'h-8 py-1 ps-2.5 pe-2.5 text-xs'
@@ -112,6 +118,8 @@ export function DatePicker({
             <Suspense fallback={<div className="h-[312px] w-[276px] p-3 text-xs text-zinc-400">{t('datePicker.loadingCalendar')}</div>}>
               <LazyCalendar
                 selected={selected}
+                minDate={minDate}
+                maxDate={maxDate}
                 allowClear={!required}
                 onSelect={(day) => {
                   onChange(day ? toIsoDate(day) : '');

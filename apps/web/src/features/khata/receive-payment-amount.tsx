@@ -44,6 +44,7 @@ export function ReceivePaymentAmount({
               label={t('receive.paymentDate')}
               value={paymentDate}
               max={maxDate || undefined}
+              required
               onChange={(e) => onPaymentDate(e.target.value)}
             />
           </div>

@@ -1,5 +1,7 @@
 import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { recordTranchePaymentInTx, type RecordTrancheCommand } from './tranche-payment-tx.js';
 
@@ -29,7 +31,17 @@ export async function recordTranchePayment(db: TallymaticDb, input: RecordTranch
         notes: input.notes ?? null,
       },
       statusCode: 201,
-      execute: async () => recordTranchePaymentInTx(tx, input),
+      execute: async () => {
+        if (input.paymentDate > todayIsoDate()) {
+          throw new DomainError(
+            'Payment date cannot be in the future; record a Post-Dated Cheque (PDC) for future-dated cheques',
+            400,
+            'FUTURE_PAYMENT_DATE'
+          );
+        }
+
+        return recordTranchePaymentInTx(tx, input);
+      },
     });
 
     return { receipt: { id: result.receiptId }, voucherNo: result.voucherNo, statusCode, replayed };

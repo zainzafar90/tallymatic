@@ -12,6 +12,8 @@ import { Select } from './select';
 
 export interface CalendarProps {
   selected?: Date;
+  minDate?: Date;
+  maxDate?: Date;
   onSelect: (date: Date | undefined) => void;
   allowClear?: boolean;
   className?: string;
@@ -19,6 +21,8 @@ export interface CalendarProps {
 
 export function Calendar({
   selected,
+  minDate,
+  maxDate,
   onSelect,
   allowClear = false,
   className,
@@ -33,6 +37,22 @@ export function Calendar({
   const activeYear = month.getFullYear();
   const activeMonth = month.getMonth();
   const yearOptions = useMemo(() => buildYearOptions(activeYear), [activeYear]);
+  const disabledMatchers = useMemo(() => {
+    const out: Array<{ before: Date } | { after: Date }> = [];
+
+    if (minDate) {
+      out.push({ before: minDate });
+    }
+
+    if (maxDate) {
+      out.push({ after: maxDate });
+    }
+
+    return out.length > 0 ? out : undefined;
+  }, [minDate, maxDate]);
+  const todayDisabled = Boolean(
+    (minDate && toIsoDate(todayDate) < toIsoDate(minDate)) || (maxDate && toIsoDate(todayDate) > toIsoDate(maxDate))
+  );
 
   function stepMonth(delta: number) {
     setMonth(new Date(activeYear, activeMonth + delta, 1, 12, 0, 0, 0));
@@ -86,6 +106,7 @@ export function Calendar({
         selected={selected}
         month={month}
         today={todayDate}
+        disabled={disabledMatchers}
         showOutsideDays
         dir="ltr"
         lang={htmlLang}
@@ -126,11 +147,12 @@ export function Calendar({
       <div className="mt-2.5 flex items-center justify-between border-t border-zinc-950/10 pt-2 dark:border-white/10">
         <button
           type="button"
+          disabled={todayDisabled}
           onClick={() => {
             setMonth(todayDate);
             onSelect(todayDate);
           }}
-          className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
+          className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400"
         >
           {t('calendar.today', { day: toIsoDate(todayDate).slice(8, 10), month: toIsoDate(todayDate).slice(5, 7) })}
         </button>

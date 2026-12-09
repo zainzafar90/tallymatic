@@ -13,7 +13,7 @@ export interface CashBasisSettlementLink {
   byBusinessUnit?: Record<string, UnitCashSettlementRatio>;
 }
 
-const INVENTORY_COGS_CODES = new Set(['510205', '230101']);
+const INVENTORY_COGS_CODES = new Set(['510205', '230101', '230102']);
 
 export function addAccountTotals(
   totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>,

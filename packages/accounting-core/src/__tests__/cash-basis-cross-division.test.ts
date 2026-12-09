@@ -62,4 +62,22 @@ describe('cash-basis scaler with cross-division stock line', () => {
     expect(dr).toBe(cr);
     expect(totals.get('410101')?.cr ?? 0n).toBeLessThanOrEqual(100n);
   });
+
+  it('scales quarantine sales return stock/COGS (230102/510205) independently from revenue/GST', () => {
+    const lines = [
+      line('410102', 999n, 0n, 'div-a'),
+      line('120301', 101n, 0n, 'div-a'),
+      line('230201', 0n, 1100n, 'div-a'),
+      line('230102', 601n, 0n, 'div-a'),
+      line('510205', 0n, 601n, 'div-a'),
+    ];
+    const totals = new Map<string, { dr: bigint; cr: bigint }>();
+
+    applySettledCashLines(lines, { journalEntryId: 'sc-quar-1', settledMinor: 550n, totalMinor: 1100n }, totals);
+
+    expect((totals.get('410102')?.dr ?? 0n) + (totals.get('120301')?.dr ?? 0n)).toBe(550n);
+    expect(totals.get('230201')?.cr).toBe(550n);
+    expect(totals.get('230102')?.dr).toBe(301n);
+    expect(totals.get('510205')?.cr).toBe(301n);
+  });
 });

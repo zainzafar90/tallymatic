@@ -149,5 +149,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('POS Credit Toggle, Multi-Division Ca
     const cappedInv = await sendJson(app, 'POST', `/api/sales/orders/${soCapId}/invoice`, { invoiceDate: '2026-01-15' });
     expect(cappedInv.status).toBe(400);
     expect(((await cappedInv.json()) as { code: string }).code).toBe('CREDIT_LIMIT_EXCEEDED');
+
+    /* 4) Standalone customer receipt rejects future payment date */
+    const futurePay = await sendJson(app, 'POST', '/api/sales/tranches', {
+      customerId: zeroLimitCust.id, paymentDate: '2099-01-01', amountMajor: '100', paymentMode: 'cash',
+    });
+    expect(futurePay.status).toBe(400);
+    expect(((await futurePay.json()) as { code: string }).code).toBe('FUTURE_PAYMENT_DATE');
   });
 });
