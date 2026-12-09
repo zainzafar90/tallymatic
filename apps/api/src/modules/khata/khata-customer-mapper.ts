@@ -172,9 +172,11 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
     const totalCollected = custReceipts.reduce((sum, rec) => sum + rec.totalSettledMinor, 0n);
     const unallocatedCredit = openReceivable < 0n ? -openReceivable : 0n;
 
+    const shareableToken = customer.portalEnabled && customer.status === 'active' ? (customer.liveKhataToken ?? '') : '';
+
     return {
       id: customer.id, accountNumber: customer.accountNumber, businessName: customer.businessName,
-      phone: customer.phone ?? '', liveKhataToken: customer.liveKhataToken ?? '',
+      phone: customer.phone ?? '', liveKhataToken: shareableToken,
       openReceivable: minorToNumber(openReceivable), totalBilled: minorToNumber(totalBilled),
       totalCollected: minorToNumber(totalCollected), unallocatedCredit: minorToNumber(unallocatedCredit),
       openByUnit: tables.units

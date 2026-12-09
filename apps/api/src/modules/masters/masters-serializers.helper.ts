@@ -26,7 +26,7 @@ export function serializeCustomer(row: typeof customers.$inferSelect, hidePortal
     cnic: row.cnic,
     isTaxFiler: row.isTaxFiler,
     portalEnabled: row.portalEnabled,
-    liveKhataToken: hidePortalToken ? null : row.liveKhataToken,
+    liveKhataToken: !hidePortalToken && row.portalEnabled && row.status === 'active' ? row.liveKhataToken : null,
     linkedSupplierId: row.linkedSupplierId,
     status: row.status,
   };

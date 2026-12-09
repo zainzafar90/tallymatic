@@ -107,7 +107,9 @@ export async function getSalesInvoiceDetail(
         customer: {
           id: cust?.id ?? '', name: cust?.businessName ?? 'Customer', accountNumber: cust?.accountNumber ?? '',
           phone: cust?.phone ?? '', address: cust?.billingAddress ?? '',
-          liveKhataToken: actor?.actorRole === 'viewer' ? '' : (cust?.liveKhataToken ?? ''),
+          liveKhataToken: actor?.actorRole !== 'viewer' && cust?.portalEnabled && cust.status === 'active'
+            ? (cust.liveKhataToken ?? '')
+            : '',
         },
         lines: lines.map((l) => {
           const prod = prodById.get(l.productId);

@@ -63,7 +63,7 @@ export async function searchMastersEntity(
             phone: c.phone ?? '', termDays: c.termDays,
             creditLimit: minorToNumber(c.creditLimitMinor),
             defaultDiscountPct: c.defaultDiscountBps / 100,
-            liveKhataToken: hideTokens ? null : c.liveKhataToken, status: c.status,
+            liveKhataToken: !hideTokens && c.portalEnabled && c.status === 'active' ? c.liveKhataToken : null, status: c.status,
           })),
         };
       }

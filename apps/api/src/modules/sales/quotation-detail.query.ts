@@ -93,7 +93,7 @@ export async function getSalesQuotationDetail(db: TallymaticDb, organizationId: 
           address: cust?.billingAddress ?? '',
           creditLimit: minorToNumber(cust?.creditLimitMinor ?? 0n),
           openBalance: minorToNumber(balMap.get(quote.customerId) ?? 0n),
-          liveKhataToken: cust?.liveKhataToken ?? '',
+          liveKhataToken: cust?.portalEnabled && cust.status === 'active' ? (cust.liveKhataToken ?? '') : '',
         },
         lines: mappedLines,
       };
