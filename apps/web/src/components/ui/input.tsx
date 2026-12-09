@@ -1,6 +1,7 @@
 import type { ChangeEvent, InputHTMLAttributes } from 'react';
 import { cn } from './cn';
 import { DatePicker } from './date-picker';
+import { MonthSelect } from './month-select';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -22,6 +23,21 @@ export function Input({
   onChange,
   ...props
 }: InputProps) {
+  if (type === 'month') {
+    return (
+      <MonthSelect
+        id={id}
+        label={label}
+        ariaLabel={props['aria-label']}
+        value={typeof value === 'string' ? value : ''}
+        placeholder={placeholder}
+        disabled={disabled}
+        className={className}
+        onChange={(ym) => onChange?.({ target: { value: ym }, currentTarget: { value: ym } } as ChangeEvent<HTMLInputElement>)}
+      />
+    );
+  }
+
   if (type === 'date') {
     const strVal = typeof value === 'string' ? value : '';
 

@@ -78,5 +78,8 @@
   "list": {
     "searchPlaceholder": "Search",
     "filteredTotal": "Total for this filter"
+  },
+  "monthSelect": {
+    "placeholder": "Pick a month"
   }
 }

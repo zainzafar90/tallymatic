@@ -5,6 +5,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { MonthSelect } from '../../components/ui/month-select';
 import { TableContainer } from '../../components/ui/table-container';
 import { annexPeriodQuery } from './tax.api';
 import { useIrisAnnexH1, useIrisAnnexJ } from './tax.queries';
@@ -34,15 +35,10 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
             {t('annex.jTab')}
           </Button>
         </div>
-        <label className="flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-          {t('annex.period')}
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-zinc-950/15 bg-white px-2 py-1 text-xs dark:border-white/15 dark:bg-zinc-900"
-          />
-        </label>
+        <div className="flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+          <span>{t('annex.period')}</span>
+          <MonthSelect ariaLabel={t('annex.period')} value={month} onChange={setMonth} className="w-44" />
+        </div>
         {canExport ? (
           <a
             href={exportHref}

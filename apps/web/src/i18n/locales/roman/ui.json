@@ -78,5 +78,8 @@
   "list": {
     "searchPlaceholder": "Talash karein",
     "filteredTotal": "Is filter ka total"
+  },
+  "monthSelect": {
+    "placeholder": "Mahina chunein"
   }
 }
