@@ -82,5 +82,6 @@ export function useInvoicePreview(params: {
     enabled: canRun,
     staleTime: 10_000,
     retry: false,
+    placeholderData: (prev) => prev,
   });
 }

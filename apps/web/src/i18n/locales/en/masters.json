@@ -125,5 +125,20 @@
     "colorHex": "Tag Color Hex",
     "defaultCash": "Default Cash Account",
     "sharedCashbox": "Shared Shop Cashbox"
+  },
+  "quickCreate": {
+    "addCustomer": "Add Customer",
+    "addSupplier": "Add Supplier",
+    "addProduct": "Add Product",
+    "name": "Name",
+    "phone": "Phone",
+    "salePrice": "Sale Price",
+    "division": "Division",
+    "divisionDefault": "Default Division",
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "nameRequired": "Enter a name (2 letters or more)",
+    "productInvalid": "Enter a name and a sale price like 1250 or 1250.50"
   }
 }

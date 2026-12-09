@@ -17,9 +17,10 @@ export interface NewSalesInvoiceHeaderProps {
   fiscalMode: string;
   isPosting: boolean;
   onBack: () => void;
+  onSaveAndNew: () => void;
 }
 
-export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBack }: NewSalesInvoiceHeaderProps) {
+export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBack, onSaveAndNew }: NewSalesInvoiceHeaderProps) {
   const { t } = useTranslation(['sales', 'common']);
   const fbrPill = FBR_PILL[fiscalMode];
 
@@ -32,6 +33,9 @@ export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBa
         <div className="flex items-center gap-2">
           <Button type="button" size="xs" variant="outline" onClick={onBack}>
             <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newInvoice.backToInvoices')}
+          </Button>
+          <Button type="button" size="xs" variant="outline" disabled={isPosting} onClick={onSaveAndNew}>
+            {t('newInvoice.saveAndNew')}
           </Button>
           <Button type="submit" name="post" size="xs" variant="primary" disabled={isPosting}>
             {isPosting ? t('common:states.posting') : t('newInvoice.postInvoice')}

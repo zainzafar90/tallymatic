@@ -111,21 +111,22 @@
     "directBill": "Koi nahi (Seedha Bill)",
     "billDate": "Bill ki Tareekh",
     "dueDate": "Akhri Tareekh (Ikhtiyari)",
-    "supplierInvoice": "Supplier Invoice #",
+    "supplierInvoice": "Supplier Bill #",
     "refPlaceholder": "Ikhtiyari hawala",
     "overbilling": "Order shuda PO qty se zyada ka bill allow karein (Manager ki manzoori zaroori)",
-    "paymentPanel": "Foran Supplier Adaigi Shamil Karein (Ikhtiyari Cash / Bank Adaigi)",
     "validation": "Kam az kam aik product ya expense line shamil karein",
     "postedWithPayment": "{{number}} post ho gaya + Foran Adaigi",
     "posted": "Supplier Bill {{number}} post ho gaya",
     "selectSupplier": "Supplier chunein",
-    "rowValidation": "Adhoori bill rows poori karein ya hata dein, phir post karein"
+    "rowValidation": "Adhoori bill rows poori karein ya hata dein, phir post karein",
+    "moreOptions": "Mazeed options",
+    "saveAndNew": "Save aur Naya",
+    "addSupplier": "+ Supplier Shamil Karein"
   },
   "lines": {
     "productsTitle": "Products aur Stock Batches",
     "addProduct": "Product Add Karein",
     "searchProduct": "SKU ya product talaash karein...",
-    "selectItem": "Stock item chunein...",
     "qty": "Qty",
     "unitCost": "Unit Cost",
     "batch": "Batch #",
@@ -140,7 +141,8 @@
     "searchExpenseAccount": "Expense account talaash karein...",
     "descriptionPlaceholder": "misaal: Air Freight / Bijli",
     "totals": "Products: {{products}} · Akhrajaat: {{expenses}}",
-    "billTotal": "Bill ka Total: {{total}}"
+    "billTotal": "Bill ka Total: {{total}}",
+    "addProductInline": "+ Product Shamil Karein"
   },
   "billDrawer": {
     "title": "Supplier Bill Darj Karein (VI)",
@@ -223,5 +225,15 @@
       "debit": "Debit (Adaigi/VC)",
       "credit": "Credit (Bill)"
     }
+  },
+  "settlement": {
+    "label": "Adaigi",
+    "paid": "Ada Shuda",
+    "credit": "Udhaar",
+    "paidFrom": "Adaigi yahan se"
+  },
+  "postSave": {
+    "billTitle": "Bill post ho gaya",
+    "billShare": "Bill {{number}}"
   }
 }

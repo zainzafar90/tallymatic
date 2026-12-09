@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
@@ -21,6 +21,9 @@ export interface InvoiceHeaderCardProps {
   salespersonId: string;
   notes: string;
   currencyPrefix: string;
+  moreOpen: boolean;
+  onToggleMore: () => void;
+  onCreateCustomer?: (query: string) => void;
   onChangeCustomer: (id: string, hit?: SearchPartyHit) => void;
   onChangeDate: (val: string) => void;
   onChangeDueDate: (val: string) => void;
@@ -39,7 +42,7 @@ const mapCustomerOption = (c: SearchPartyHit, termLabel: string): ComboboxOption
 export function InvoiceHeaderCard({
   salespeople, activeCustomerId, selectedCustomer, customerFallback,
   invoiceDate, dueDate, reference, salespersonId, notes, currencyPrefix,
-  onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef, onChangeSalesperson, onChangeNotes,
+  moreOpen, onToggleMore, onCreateCustomer, onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef, onChangeSalesperson, onChangeNotes,
 }: InvoiceHeaderCardProps) {
   const { t } = useTranslation(['sales', 'common']);
 
@@ -52,6 +55,8 @@ export function InvoiceHeaderCard({
           value={activeCustomerId}
           fallbackOption={customerFallback}
           placeholder={t('header.customerPlaceholder')}
+          createLabel={onCreateCustomer ? t('header.addCustomer') : undefined}
+          onCreate={onCreateCustomer}
           mapOption={(c) => mapCustomerOption(c, t('header.termDays', { days: c.termDays }))}
           onSelect={onChangeCustomer}
         />
@@ -70,19 +75,34 @@ export function InvoiceHeaderCard({
         )}
       </div>
       <Input type="date" label={t('header.invoiceDate')} value={invoiceDate} onChange={(e) => onChangeDate(e.target.value)} required />
-      <Input type="date" label={t('header.dueDateOptional')} value={dueDate} onChange={(e) => onChangeDueDate(e.target.value)} />
-      <Input label={t('header.refOrder')} placeholder={t('common:states.optional')} value={reference} onChange={(e) => onChangeRef(e.target.value)} />
-      {salespeople.length > 0 && (
-        <Select
-          label={t('header.salesperson')}
-          value={salespersonId}
-          options={[{ value: '', label: t('common:choices.none') }, ...salespeople.map((s) => ({ value: s.id, label: s.name }))]}
-          onChange={onChangeSalesperson}
-        />
-      )}
-      <div className={salespeople.length > 0 ? 'md:col-span-2' : 'md:col-span-3'}>
-        <Input label={t('header.invoiceNotes')} placeholder={t('header.notesPlaceholder')} value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
+      <div className="md:col-span-4">
+        <button
+          type="button"
+          onClick={onToggleMore}
+          aria-expanded={moreOpen}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+        >
+          {moreOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}
+          {t('header.moreOptions')}
+        </button>
       </div>
+      {moreOpen && (
+        <>
+          <Input type="date" label={t('header.dueDateOptional')} value={dueDate} onChange={(e) => onChangeDueDate(e.target.value)} />
+          <Input label={t('header.refOrder')} placeholder={t('common:states.optional')} value={reference} onChange={(e) => onChangeRef(e.target.value)} />
+          {salespeople.length > 0 && (
+            <Select
+              label={t('header.salesperson')}
+              value={salespersonId}
+              options={[{ value: '', label: t('common:choices.none') }, ...salespeople.map((s) => ({ value: s.id, label: s.name }))]}
+              onChange={onChangeSalesperson}
+            />
+          )}
+          <div className={salespeople.length > 0 ? 'md:col-span-2' : 'md:col-span-3'}>
+            <Input label={t('header.invoiceNotes')} placeholder={t('header.notesPlaceholder')} value={notes} onChange={(e) => onChangeNotes(e.target.value)} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

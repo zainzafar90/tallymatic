@@ -16,7 +16,9 @@
       "postedWithReceipt": "Posted {{invoiceNumber}} + Immediate Receipt",
       "posted": "Posted Sales Invoice {{invoiceNumber}}"
     },
-    "postInvoice": "Post Invoice"
+    "postInvoice": "Post Invoice",
+    "saveAndNew": "Save & New",
+    "totalUpdating": "Total is still updating. Try again in a moment."
   },
   "header": {
     "customerPlaceholder": "Type to search customer...",
@@ -30,7 +32,9 @@
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Shown on printed invoice...",
     "creditBanner": "Projected exposure ({{exposure}}) exceeds credit limit ({{limit}}). Collect cash below or authorize a manager override.",
-    "managerOverride": "Manager Override"
+    "managerOverride": "Manager Override",
+    "addCustomer": "+ Add Customer",
+    "moreOptions": "More options"
   },
   "lines": {
     "title": "Products & Services",
@@ -58,7 +62,8 @@
     "removeLine": "Remove line",
     "rateHint": "Leave Rate blank to apply Wholesale Price List automatically.",
     "totalQty": "Total Qty: {{qty}}",
-    "total": "Total: {{amount}}"
+    "total": "Total: {{amount}}",
+    "addProductInline": "+ Add Product"
   },
   "costInsight": {
     "buttonLabel": "View last purchase cost & avg cost",
@@ -453,5 +458,23 @@
   },
   "returnsPage": {
     "title": "Returns & Claims"
+  },
+  "settlement": {
+    "label": "Payment",
+    "cash": "Cash",
+    "credit": "Credit",
+    "receivedInto": "Received into"
+  },
+  "lineContext": {
+    "lastRate": "Last rate {{rate}}",
+    "useLastRate": "Use this rate",
+    "noStock": "No stock"
+  },
+  "postSave": {
+    "print": "Print",
+    "whatsapp": "WhatsApp",
+    "new": "New",
+    "invoiceTitle": "Invoice posted",
+    "invoiceShare": "Invoice {{number}}"
   }
 }

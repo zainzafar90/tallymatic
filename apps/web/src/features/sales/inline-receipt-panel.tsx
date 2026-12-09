@@ -18,6 +18,7 @@ export interface InlineReceiptPanelProps {
   currencyPrefix: string;
   title?: string;
   direction?: 'receive' | 'pay';
+  alwaysOpen?: boolean;
   onChangeBank: (code: string) => void;
   onChangeMode: (mode: string) => void;
   onChangeAmount: (amount: string) => void;
@@ -35,12 +36,14 @@ export function InlineReceiptPanel({
   currencyPrefix,
   title,
   direction = 'receive',
+  alwaysOpen = false,
   onChangeBank,
   onChangeMode,
   onChangeAmount,
 }: InlineReceiptPanelProps) {
   const { t } = useTranslation(['sales', 'common']);
   const isPay = direction === 'pay';
+  const expanded = isOpen || alwaysOpen;
   const isFixedCash = Boolean(cashAccountCode) && mode === 'cash';
   const accountOptions = bankAccounts.filter((b) => b.code !== cashAccountCode);
 
@@ -49,17 +52,18 @@ export function InlineReceiptPanel({
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-start text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+        disabled={alwaysOpen}
+        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 disabled:cursor-default text-start text-xs font-semibold text-zinc-800 dark:text-zinc-200"
       >
         <span className="inline-flex items-center gap-2">
-          {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}
+          {!alwaysOpen && (expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />)}
           {title ?? t('inlineReceipt.title')}
         </span>
-        {isOpen && Number(amount) > 0 && (
+        {expanded && Number(amount) > 0 && (
           <Badge color="emerald">{isPay ? t('inlineReceipt.paying') : t('inlineReceipt.receiving')} <span dir="ltr">{formatDisplayCurrency(Number(amount), currencyPrefix)}</span></Badge>
         )}
       </button>
-      {isOpen && (
+      {expanded && (
         <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
           {isFixedCash ? (
             <Input label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')} value={t('inlineReceipt.cashAccount')} disabled readOnly />

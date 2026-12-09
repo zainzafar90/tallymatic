@@ -32,6 +32,7 @@ export const queryKeys = {
   supplierStatementRoot: ['supplier-statement'] as const,
   salesInvoiceDetailRoot: ['sales-invoice-detail'] as const,
   invoicePreviewRoot: ['invoice-preview'] as const,
+  invoiceLineContext: (productId: string, customerId: string) => ['invoice-line-context', productId, customerId] as const,
   salesInvoiceDetail: (id: string) => ['sales-invoice-detail', id] as const,
   priceLists: ['price-lists'] as const,
   salesPipeline: ['sales-pipeline'] as const,

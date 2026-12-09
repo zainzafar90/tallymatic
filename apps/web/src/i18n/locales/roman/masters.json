@@ -125,5 +125,20 @@
     "colorHex": "Tag Ka Color Hex",
     "defaultCash": "Default Cash Account",
     "sharedCashbox": "Dukaan Ka Mushtarka Cashbox"
+  },
+  "quickCreate": {
+    "addCustomer": "Customer Shamil Karein",
+    "addSupplier": "Supplier Shamil Karein",
+    "addProduct": "Product Shamil Karein",
+    "name": "Naam",
+    "phone": "Phone",
+    "salePrice": "Farokht ki Qeemat",
+    "division": "Division",
+    "divisionDefault": "Default Division",
+    "save": "Save",
+    "saving": "Save ho raha hai...",
+    "cancel": "Cancel",
+    "nameRequired": "Naam likhein (kam az kam 2 harf)",
+    "productInvalid": "Naam aur qeemat likhein, jaise 1250 ya 1250.50"
   }
 }

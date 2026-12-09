@@ -16,7 +16,9 @@
       "postedWithReceipt": "{{invoiceNumber}} + Fori Receipt post ho gayi",
       "posted": "Sales Invoice {{invoiceNumber}} post ho gayi"
     },
-    "postInvoice": "Invoice Post Karein"
+    "postInvoice": "Invoice Post Karein",
+    "saveAndNew": "Save aur Nayi",
+    "totalUpdating": "Total abhi update ho raha hai. Zara dair baad dobara koshish karein."
   },
   "header": {
     "customerPlaceholder": "Customer talaash karein...",
@@ -30,7 +32,9 @@
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Chhapay hue invoice par nazar aayega...",
     "creditBanner": "Mutawaqqa udhaar ({{exposure}}) credit limit ({{limit}}) se zyada hai. Neechay cash wasool karein ya manager override ki ijazat dein.",
-    "managerOverride": "Manager Override"
+    "managerOverride": "Manager Override",
+    "addCustomer": "+ Customer Shamil Karein",
+    "moreOptions": "Mazeed options"
   },
   "lines": {
     "title": "Products aur Services",
@@ -58,7 +62,8 @@
     "removeLine": "Line hatayein",
     "rateHint": "Wholesale Price List khud lagane ke liye Rate khali chhor dein.",
     "totalQty": "Kul Miqdar: {{qty}}",
-    "total": "Total: {{amount}}"
+    "total": "Total: {{amount}}",
+    "addProductInline": "+ Product Shamil Karein"
   },
   "costInsight": {
     "buttonLabel": "Aakhri khareed rate aur avg cost dekhein",
@@ -453,5 +458,23 @@
   },
   "returnsPage": {
     "title": "Wapsi aur Claims"
+  },
+  "settlement": {
+    "label": "Adaigi",
+    "cash": "Cash",
+    "credit": "Udhaar",
+    "receivedInto": "Wasooli yahan jama"
+  },
+  "lineContext": {
+    "lastRate": "Aakhri rate {{rate}}",
+    "useLastRate": "Yeh rate istemal karein",
+    "noStock": "Stock nahi"
+  },
+  "postSave": {
+    "print": "Print",
+    "whatsapp": "WhatsApp",
+    "new": "Naya",
+    "invoiceTitle": "Invoice post ho gayi",
+    "invoiceShare": "Invoice {{number}}"
   }
 }

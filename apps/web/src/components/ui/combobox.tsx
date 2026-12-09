@@ -7,7 +7,7 @@ import {
   ComboboxOptions,
 } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search } from 'lucide-react';
 import { cn } from './cn';
 import { filterComboboxOptions, type ComboboxOption } from './combobox-filter';
 
@@ -26,6 +26,8 @@ export interface ComboboxProps {
   totalCount?: number;
   serverFiltered?: boolean;
   className?: string;
+  createLabel?: string;
+  onCreate?: (query: string) => void;
   onSearchChange?: (query: string) => void;
   onChange: (value: string) => void;
 }
@@ -45,6 +47,8 @@ export function Combobox({
   totalCount,
   serverFiltered = false,
   className,
+  createLabel,
+  onCreate,
   onSearchChange,
   onChange,
 }: ComboboxProps) {
@@ -154,6 +158,17 @@ export function Combobox({
                 )}
               </HeadlessComboboxOption>
             ))}
+            {onCreate && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onCreate(query.trim())}
+                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-lg border-t border-zinc-950/10 px-2.5 py-2 text-start text-xs font-semibold text-emerald-700 hover:bg-zinc-100 dark:border-white/10 dark:text-emerald-400 dark:hover:bg-white/10"
+              >
+                <Plus className="size-3.5 shrink-0" />
+                {createLabel}
+              </button>
+            )}
             {totalMatches > MAX_VISIBLE_OPTIONS && (
               <div className="border-t border-zinc-950/10 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
                 {t('combobox.showingLimit', { shown: MAX_VISIBLE_OPTIONS, total: totalMatches.toLocaleString() })}

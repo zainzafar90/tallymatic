@@ -18,6 +18,8 @@ export interface AsyncEntityComboboxProps<T extends { id: string }> {
   compact?: boolean;
   disabled?: boolean;
   className?: string;
+  createLabel?: string;
+  onCreate?: (query: string) => void;
   mapOption: (item: T) => ComboboxOption;
   onSelect: (value: string, item?: T) => void;
 }
@@ -54,6 +56,8 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   compact = false,
   disabled = false,
   className,
+  createLabel,
+  onCreate,
   mapOption,
   onSelect,
 }: AsyncEntityComboboxProps<T>) {
@@ -83,6 +87,8 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
       compact={compact}
       disabled={disabled}
       className={className}
+      createLabel={createLabel}
+      onCreate={onCreate}
       onSearchChange={setSearchText}
       onChange={(nextId) => {
         const hit = itemById.get(nextId);

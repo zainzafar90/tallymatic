@@ -21,6 +21,10 @@ export interface SalesLinesEditorProps {
   preview?: InvoicePreviewResponse;
   warnOnOversale?: boolean;
   canViewCost?: boolean;
+  customerId?: string;
+  showDiscount?: boolean;
+  showTax?: boolean;
+  onCreateProduct?: (idx: number, query: string) => void;
   onAddLine: () => void;
   onSelectProduct: (idx: number, productId: string, hit?: SearchProductHit) => void;
   onUpdateLine: (idx: number, patch: Partial<SalesDraftLine>) => void;
@@ -39,6 +43,10 @@ export function SalesLinesEditor({
   preview,
   warnOnOversale = false,
   canViewCost = false,
+  customerId,
+  showDiscount = true,
+  showTax = true,
+  onCreateProduct,
   onAddLine,
   onSelectProduct,
   onUpdateLine,
@@ -90,8 +98,8 @@ export function SalesLinesEditor({
               {kind === 'invoice' && showAdvancedCols && <th className="min-w-[120px] px-2 py-2.5 text-start">{t('lines.columns.division')}</th>}
               <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.qty')}</th>
               <th className="w-28 px-2 py-2.5 text-end">{t('common:fields.rate')}</th>
-              <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.discPct')}</th>
-              <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.taxPct')}</th>
+              {showDiscount && <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.discPct')}</th>}
+              {showTax && <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.taxPct')}</th>}
               <th className="w-28 px-3 py-2.5 text-end">{t('lines.columns.net')}</th>
               <th className="w-16 px-2 py-2.5" />
             </tr>
@@ -116,6 +124,10 @@ export function SalesLinesEditor({
                   warnOnOversale={warnOnOversale}
                   canViewCost={canViewCost}
                   canRemove={lines.length > 1}
+                  customerId={customerId}
+                  showDiscount={showDiscount}
+                  showTax={showTax}
+                  onCreateProduct={onCreateProduct}
                   onSelectProduct={onSelectProduct}
                   onUpdateLine={onUpdateLine}
                   onRemoveLine={onRemoveLine}

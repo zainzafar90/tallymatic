@@ -111,21 +111,22 @@
     "directBill": "None (Direct Bill)",
     "billDate": "Bill Date",
     "dueDate": "Due Date (Optional)",
-    "supplierInvoice": "Supplier Invoice #",
+    "supplierInvoice": "Supplier Bill #",
     "refPlaceholder": "Optional ref",
     "overbilling": "Allow billing more than ordered PO quantity (Manager approval required)",
-    "paymentPanel": "Add Immediate Supplier Payment (Optional Cash / Bank Payout)",
     "validation": "Add at least one product or expense line",
     "postedWithPayment": "Posted {{number}} + Immediate Payment",
     "posted": "Posted Supplier Bill {{number}}",
     "selectSupplier": "Select a supplier",
-    "rowValidation": "Finish or clear the half-filled bill rows before posting"
+    "rowValidation": "Finish or clear the half-filled bill rows before posting",
+    "moreOptions": "More options",
+    "saveAndNew": "Save & New",
+    "addSupplier": "+ Add Supplier"
   },
   "lines": {
     "productsTitle": "Products & Stock Batches",
     "addProduct": "Add Product",
     "searchProduct": "Search SKU or product...",
-    "selectItem": "Select stock item...",
     "qty": "Qty",
     "unitCost": "Unit Cost",
     "batch": "Batch #",
@@ -140,7 +141,8 @@
     "searchExpenseAccount": "Search expense account...",
     "descriptionPlaceholder": "e.g. Air Freight / Electricity",
     "totals": "Products: {{products}} · Expenses: {{expenses}}",
-    "billTotal": "Bill Total: {{total}}"
+    "billTotal": "Bill Total: {{total}}",
+    "addProductInline": "+ Add Product"
   },
   "billDrawer": {
     "title": "Record Supplier Bill (VI)",
@@ -223,5 +225,15 @@
       "debit": "Debit (Paid/VC)",
       "credit": "Credit (Bill)"
     }
+  },
+  "settlement": {
+    "label": "Payment",
+    "paid": "Paid",
+    "credit": "Credit",
+    "paidFrom": "Paid from"
+  },
+  "postSave": {
+    "billTitle": "Bill posted",
+    "billShare": "Bill {{number}}"
   }
 }

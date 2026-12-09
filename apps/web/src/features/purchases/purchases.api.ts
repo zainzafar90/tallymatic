@@ -31,7 +31,7 @@ export function fetchPurchasesOverview(params?: PurchasesOverviewParams): Promis
 export function postSupplierBill(payload: CreateSupplierBillInput & { idempotencyKey?: string }) {
   const { idempotencyKey, ...body } = payload;
 
-  return requestJson<{ ok: boolean; bill: { billNumber: string } }>('/api/purchases/bills', {
+  return requestJson<{ ok: boolean; bill: { id: string; billNumber: string; totalMinor: string } }>('/api/purchases/bills', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
     body: JSON.stringify(body),

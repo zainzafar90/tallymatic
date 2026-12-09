@@ -11,7 +11,7 @@ import type {
   UpdateSupplierInput,
 } from '@tallymatic/shared';
 import { requestJson } from '../../app/http-client';
-import type { MastersOverviewDto } from './masters.types';
+import type { CustomerMasterDto, MastersOverviewDto, ProductMasterDto, SupplierMasterDto } from './masters.types';
 
 export interface MastersOverviewParams {
   limit?: number;
@@ -55,7 +55,7 @@ export function fetchMastersOverview(params?: MastersOverviewParams): Promise<Ma
 }
 
 export function createCustomerMaster(payload: CreateCustomerInput) {
-  return requestJson<{ ok: boolean }>('/api/masters/customers', {
+  return requestJson<{ ok: boolean; customer: CustomerMasterDto }>('/api/masters/customers', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(payload),
@@ -70,7 +70,7 @@ export function updateCustomerMaster(id: string, payload: UpdateCustomerInput) {
 }
 
 export function createSupplierMaster(payload: CreateSupplierInput) {
-  return requestJson<{ ok: boolean }>('/api/masters/suppliers', {
+  return requestJson<{ ok: boolean; supplier: SupplierMasterDto }>('/api/masters/suppliers', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(payload),
@@ -85,7 +85,7 @@ export function updateSupplierMaster(id: string, payload: UpdateSupplierInput) {
 }
 
 export function createProductMaster(payload: CreateProductInput) {
-  return requestJson<{ ok: boolean }>('/api/masters/products', {
+  return requestJson<{ ok: boolean; product: ProductMasterDto }>('/api/masters/products', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(payload),

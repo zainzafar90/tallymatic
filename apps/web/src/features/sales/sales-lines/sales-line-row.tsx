@@ -7,6 +7,7 @@ import type { ComboboxOption } from '../../../components/ui/combobox';
 import { Select } from '../../../components/ui/select';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
+import { InvoiceLineContext } from './invoice-line-context';
 import { ProductCostInsightPopover } from './product-cost-insight-popover';
 import type { SalesDraftLine } from './sales-line-draft.reducer';
 
@@ -24,6 +25,10 @@ export interface SalesLineRowProps {
   warnOnOversale: boolean;
   canViewCost: boolean;
   canRemove: boolean;
+  customerId?: string;
+  showDiscount?: boolean;
+  showTax?: boolean;
+  onCreateProduct?: (idx: number, query: string) => void;
   onSelectProduct: (idx: number, productId: string, hit?: SearchProductHit) => void;
   onUpdateLine: (idx: number, patch: Partial<SalesDraftLine>) => void;
   onRemoveLine: (idx: number) => void;
@@ -41,6 +46,7 @@ function blockEnter(e: KeyboardEvent<HTMLInputElement>) {
 export function SalesLineRow({
   index, kind, line, product, fallbackOption, businessUnits, currencyPrefix,
   previewLine, fallbackTotal, showAdvancedCols, warnOnOversale, canViewCost, canRemove,
+  customerId = '', showDiscount = true, showTax = true, onCreateProduct,
   onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLineRowProps) {
   const { t } = useTranslation('sales');
@@ -59,6 +65,8 @@ export function SalesLineRow({
           fallbackOption={fallbackOption}
           placeholder={t('lines.productPlaceholder')}
           compact
+          createLabel={onCreateProduct ? t('lines.addProductInline') : undefined}
+          onCreate={onCreateProduct ? (q) => onCreateProduct(index, q) : undefined}
           mapOption={(p) => ({
             value: p.id,
             label: `${p.code} · ${p.name}`,
@@ -67,6 +75,9 @@ export function SalesLineRow({
           })}
           onSelect={(prodId, hit) => onSelectProduct(index, prodId, hit)}
         />
+        {kind === 'invoice' && line.productId && (
+          <InvoiceLineContext productId={line.productId} customerId={customerId} onUseLastRate={(unitPrice) => onUpdateLine(index, { unitPrice })} />
+        )}
         {previewLine?.priceSource === 'price_list' && (
           <p className="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
             {t('lines.priceListApplied', { price: previewLine.unitPrice })}
@@ -118,15 +129,19 @@ export function SalesLineRow({
           onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })}
           placeholder={t('lines.auto')} className={cellInputCls} />
       </td>
-      <td className="px-2 py-2">
-        <input type="number" min="0" max="100" value={line.discountPct} onKeyDown={blockEnter}
-          onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
-          placeholder="0" className={cellInputCls} />
-      </td>
-      <td className="px-2 py-2">
-        <input type="number" min="0" max="100" value={line.taxRatePct} onKeyDown={blockEnter}
-          onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })} className={cellInputCls} />
-      </td>
+      {showDiscount && (
+        <td className="px-2 py-2">
+          <input type="number" min="0" max="100" value={line.discountPct} onKeyDown={blockEnter}
+            onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
+            placeholder="0" className={cellInputCls} />
+        </td>
+      )}
+      {showTax && (
+        <td className="px-2 py-2">
+          <input type="number" min="0" max="100" value={line.taxRatePct} onKeyDown={blockEnter}
+            onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })} className={cellInputCls} />
+        </td>
+      )}
       <td className="font-mono-num px-3 py-2 text-end font-semibold text-zinc-950 dark:text-white">
         {formatCurrency(lineTotal, '')}
       </td>
