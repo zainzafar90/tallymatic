@@ -20,6 +20,7 @@ export interface SessionResponse {
     businessUnitLabel: string;
   } | null;
   actorRole: string | null;
+  isOrgAdmin?: boolean;
   canOverrideWarranty: boolean;
   canViewCost?: boolean;
 }

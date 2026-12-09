@@ -11,6 +11,7 @@ import type { KhataOverviewResponse } from '../khata/khata.types';
 import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import { useCustomerStatement } from '../sales/sales-register.queries';
+import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { loadPosCart, type PosCheckoutDraft } from './pos-cart-storage';
@@ -30,6 +31,7 @@ export function PosPage({ data }: PosPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('pos');
   const banksQuery = useActiveBankAccounts();
+  const smartQuery = useSmartSettings();
   const { activeBranch, branches, postingBranchId } = useActiveBranch();
   const orgId = data.org.id;
   const userId = useSessionQuery().data?.user.id ?? '';
@@ -46,8 +48,9 @@ export function PosPage({ data }: PosPageProps) {
   const activeStatement = stmtQuery.data?.customer.id === draftState.customerId ? stmtQuery.data : undefined;
   const resolvedCustomerName = draftState.customerName || activeStatement?.customer.name || '';
   const isNamedCustomer = Boolean(draftState.customerId) && Boolean(resolvedCustomerName) && !isWalkInCustomerName(resolvedCustomerName);
-  const canSellOnCredit = isNamedCustomer && !isOffline;
-  const effectiveSaleType: 'paid' | 'credit' = isNamedCustomer ? draftState.saleType : 'paid';
+  const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
+  const canSellOnCredit = allowPosCreditSales && isNamedCustomer && !isOffline;
+  const effectiveSaleType: 'paid' | 'credit' = allowPosCreditSales && isNamedCustomer ? draftState.saleType : 'paid';
   const draft = useMemo<PosCheckoutDraft>(
     () => (
       draftState.saleType === effectiveSaleType && draftState.customerName === resolvedCustomerName
@@ -59,6 +62,7 @@ export function PosPage({ data }: PosPageProps) {
 
   const openBalance = activeStatement?.closingBalance;
   const creditLimit = activeStatement?.customer.creditLimit ?? draft.customerCreditLimit;
+  const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
   const cartQtyById = useMemo(() => new Map(cart.map((item) => [item.productId, item.qty])), [cart]);
@@ -166,8 +170,8 @@ export function PosPage({ data }: PosPageProps) {
           <PosCartPanel
             cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
             draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
-            canSellOnCredit={canSellOnCredit} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
-            openBalance={openBalance} creditLimit={creditLimit} overrideCreditLimit={overrideCreditLimit}
+            canSellOnCredit={canSellOnCredit} allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
+            openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
             simulateOffline={simulateOffline}
             hasPendingRetry={posCheckout.hasPendingRetry}
             pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}

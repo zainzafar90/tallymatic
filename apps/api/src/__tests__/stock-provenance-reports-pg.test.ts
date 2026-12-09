@@ -197,6 +197,17 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Stock Provenance, Dual-Clock Unifica
 
     const whRes = (await (await app.request('/api/inventory/warehouses-overview')).json()) as { warehouses: Array<{ id: string; warehouseType: string }> };
     const qWh = whRes.warehouses.find((w) => w.warehouseType === 'quarantine_claim');
+    /* ADO must NOT steal an open warranty claim's quarantine lot; only unlinked quarantine lots can be adjusted out */
+    const blockedAdo = await sendJson(app, 'POST', '/api/inventory/adjustments', {
+      direction: 'out', date: '2026-12-01', productId: prod.product.id, warehouseId: qWh?.id, qty: 1, reason: 'Blocked claim lot',
+    }, `f6-adoq-blk-${suffix}`);
+    expect(blockedAdo.status).toBe(400);
+    const qSi = (await (await sendJson(app, 'POST', '/api/sales/invoices', {
+      customerId: cust.customer.id, invoiceDate: '2026-11-26', lines: [{ productId: prod.product.id, qty: 1, unitPriceMajor: '5000', taxRatePct: 0 }],
+    }, `f6-qsi-${suffix}`)).json()) as { invoiceId: string };
+    expect((await sendJson(app, 'POST', '/api/sales/credits', {
+      invoiceId: qSi.invoiceId, creditDate: '2026-11-28', restockType: 'quarantine_claim', lines: [{ productId: prod.product.id, qty: 1 }],
+    }, `f6-qsc-${suffix}`)).status).toBe(201);
     const adoQ = await sendJson(app, 'POST', '/api/inventory/adjustments', {
       direction: 'out', date: '2026-12-01', productId: prod.product.id,
       warehouseId: qWh?.id, qty: 1, reason: 'Scrap dead quarantine panel',

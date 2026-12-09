@@ -12,7 +12,8 @@
     }
   },
   "toast": {
-    "rmaSettled": "Supplier RMA settle ho gaya: {{claimNumber}}"
+    "rmaSettled": "Supplier RMA settle ho gaya: {{claimNumber}}",
+    "quarantineSettled": "Quarantine lot {{lotCode}} settle ho gaya ({{voucherNo}})"
   },
   "lots": {
     "columns": {
@@ -32,9 +33,21 @@
     "units_one": "{{count}} unit",
     "units_other": "{{count}} units"
   },
+  "quarantine": {
+    "heading": "Quarantine Claim Stock ({{count}})",
+    "subtitle": "Kharab maal jo 230102 Quarantine Stock mein supplier recovery ya write-off ke intezar mein hai.",
+    "empty": "Is waqt quarantine mein koi kharab maal nahi hai.",
+    "sourceDoc": "Wajah: {{doc}}",
+    "linkedClaimHint": "Claim {{claimNumber}} — neeche settle karein"
+  },
   "rma": {
     "heading": "Customer Warranty Claims aur Supplier Recovery ({{count}})",
     "empty": "Abhi tak koi warranty claim log nahi hua. <b>Customer Ledger (Khata)</b> kholein aur kisi bhi invoice par claim log karein, kharab maal Quarantine Claim Stock (230102) mein chala jayega aur yahan queue mein nazar aayega.",
+    "unassignedSupplier": "Supplier Muqarrar Nahi",
+    "pickSupplier": "Supplier chunein...",
+    "pickSupplierFirst": "Supplier Credit Note se pehle supplier chunein",
+    "customerMeta": "Customer: {{customer}}",
+    "invoiceMeta": "Invoice: {{invoice}}",
     "replaced": "Supplier Ne Maal Badal Diya",
     "creditNote": "Supplier Credit Note",
     "writeOff": "Nuqsan Write Off Karein",

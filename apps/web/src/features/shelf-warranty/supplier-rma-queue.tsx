@@ -1,13 +1,17 @@
+import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { UrlPagedList } from '../../app/use-url-paged-list';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
 import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
+import type { SearchPartyHit } from '../masters/masters-search.api';
 import type { SettleRmaPayload } from './shelf-warranty.api';
 import type { ShelfWarrantyClaimItem } from './shelf-warranty.types';
 
@@ -30,6 +34,12 @@ const RMA_STATUS_KEYS: Record<string, ParseKeys<'warranty'>> = {
   customer_logged: 'rma.status.customerLogged',
 };
 
+const mapSupplierOption = (s: SearchPartyHit) => ({
+  value: s.id,
+  label: s.businessName,
+  description: s.accountNumber,
+});
+
 export function SupplierRmaQueue({
   claims,
   total,
@@ -41,6 +51,7 @@ export function SupplierRmaQueue({
 }: SupplierRmaQueueProps) {
   const { t } = useTranslation(['warranty', 'ui']);
   const { currencyPrefix } = useLocale();
+  const [supplierByClaim, setSupplierByClaim] = useState<Record<string, string>>({});
 
   function rmaStatusLabel(status: string): string {
     const key = RMA_STATUS_KEYS[status];
@@ -65,61 +76,87 @@ export function SupplierRmaQueue({
         </p>
       ) : (
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
-          {claims.map((claim) => (
-            <div key={claim.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
-                    {claim.claimNumber}
-                  </span>
-                  <Badge color="zinc">
-                    {claim.productName} ({claim.businessUnitName})
-                  </Badge>
-                  <Badge color="amber">{rmaStatusLabel(claim.supplierRmaStatus)}</Badge>
-                </div>
-                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{claim.eligibilitySummary}</p>
-              </div>
+          {claims.map((claim) => {
+            const pickedSupplierId = supplierByClaim[claim.id] || undefined;
+            const hasSupplier = Boolean(claim.supplierId || pickedSupplierId);
 
-              {claim.supplierRmaStatus === 'open_with_supplier' ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isSettling}
-                    onClick={() =>
-                      onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_replacement' })
-                    }
-                  >
-                    {t('rma.replaced')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isSettling}
-                    onClick={() =>
-                      onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_credit' })
-                    }
-                  >
-                    {t('rma.creditNote')}
-                  </Button>
-                  <Button
-                    variant="dangerOutline"
-                    size="sm"
-                    disabled={isSettling}
-                    onClick={() =>
-                      onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'written_off' })
-                    }
-                  >
-                    {t('rma.writeOff')}
-                  </Button>
+            return (
+              <div key={claim.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
+                      {claim.claimNumber}
+                    </span>
+                    <Badge color="zinc">
+                      {claim.productName} ({claim.businessUnitName})
+                    </Badge>
+                    <Badge color="zinc">{t('lots.units', { count: claim.qty })}</Badge>
+                    <Badge color={claim.supplierName ? 'sky' : 'rose'}>
+                      {claim.supplierName ?? t('rma.unassignedSupplier')}
+                    </Badge>
+                    <Badge color="amber">{rmaStatusLabel(claim.supplierRmaStatus)}</Badge>
+                  </div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <DateText value={claim.claimDate} />
+                    {claim.customerName && <> · {t('rma.customerMeta', { customer: claim.customerName })}</>}
+                    {claim.sourceInvoiceNumber && <> · {t('rma.invoiceMeta', { invoice: claim.sourceInvoiceNumber })}</>}
+                    {claim.eligibilitySummary && <> · {claim.eligibilitySummary}</>}
+                  </p>
                 </div>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="size-4" /> {t('rma.closed')}
-                </span>
-              )}
-            </div>
-          ))}
+
+                {claim.supplierRmaStatus === 'open_with_supplier' ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!claim.supplierId && (
+                      <div className="w-48">
+                        <AsyncEntityCombobox<SearchPartyHit>
+                          entityType="suppliers"
+                          value={supplierByClaim[claim.id] ?? ''}
+                          placeholder={t('rma.pickSupplier')}
+                          mapOption={mapSupplierOption}
+                          onSelect={(val) => setSupplierByClaim((prev) => ({ ...prev, [claim.id]: val }))}
+                        />
+                      </div>
+                    )}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={isSettling}
+                      onClick={() =>
+                        onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_replacement', supplierId: pickedSupplierId })
+                      }
+                    >
+                      {t('rma.replaced')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isSettling || !hasSupplier}
+                      title={!hasSupplier ? t('rma.pickSupplierFirst') : undefined}
+                      onClick={() =>
+                        onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_credit', supplierId: pickedSupplierId })
+                      }
+                    >
+                      {t('rma.creditNote')}
+                    </Button>
+                    <Button
+                      variant="dangerOutline"
+                      size="sm"
+                      disabled={isSettling}
+                      onClick={() =>
+                        onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'written_off', supplierId: pickedSupplierId })
+                      }
+                    >
+                      {t('rma.writeOff')}
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="size-4" /> {t('rma.closed')}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       <div className="mt-3">

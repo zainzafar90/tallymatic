@@ -148,6 +148,17 @@ export const settleSupplierRmaSchema = z.object({
   claimId: z.string().min(1),
   settledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   outcome: z.enum(['supplier_replacement', 'supplier_credit', 'written_off']),
+  supplierId: z.string().uuid().optional(),
+  notes: z.string().max(500).optional(),
+});
+
+export const settleQuarantineLotSchema = z.object({
+  lotId: z.string().uuid(),
+  settledDate: isoDateSchema,
+  outcome: z.enum(['supplier_replacement', 'supplier_credit', 'written_off']),
+  supplierId: z.string().uuid().optional(),
+  businessUnitId: z.string().uuid().optional(),
+  qty: minQtySchema.optional(),
   notes: z.string().max(500).optional(),
 });
 
@@ -184,4 +195,5 @@ export type CreateCombinedInvoiceInput = z.infer<typeof createCombinedInvoiceSch
 export type RecordTranchePaymentInput = z.infer<typeof recordTranchePaymentSchema>;
 export type LogWarrantyClaimInput = z.infer<typeof logWarrantyClaimSchema>;
 export type SettleSupplierRmaInput = z.infer<typeof settleSupplierRmaSchema>;
+export type SettleQuarantineLotInput = z.infer<typeof settleQuarantineLotSchema>;
 export type StockAdjustmentInput = z.infer<typeof stockAdjustmentSchema>;

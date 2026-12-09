@@ -129,6 +129,22 @@
       "roundOff": {
         "label": "Round Off Sales",
         "desc": "Round invoice totals to the nearest whole rupee"
+      },
+      "allowPosCredit": {
+        "label": "Allow Credit Sales on POS",
+        "desc": "Let cashiers post POS counter sales on customer credit. Owner or admin only."
+      },
+      "zeroCreditLimit": {
+        "label": "Customers With Zero Credit Limit",
+        "ownerOnlyHint": "Only an organization owner or admin can change this policy.",
+        "unlimited": {
+          "label": "Allow Unlimited Credit",
+          "description": "Customers with a 0 limit can buy on credit without a cap"
+        },
+        "blockCredit": {
+          "label": "Require a Positive Credit Limit",
+          "description": "Block credit sales until an admin sets a limit above 0 (cash or manager override allowed)"
+        }
       }
     }
   },

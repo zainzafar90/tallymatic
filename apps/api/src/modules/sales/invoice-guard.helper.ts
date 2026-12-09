@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { branches, orgMemberPolicies, type TallymaticTx } from '@tallymatic/db';
+import { branches, orgMemberPolicies, orgSmartSettings, type TallymaticTx } from '@tallymatic/db';
 import { toMinor } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
@@ -127,9 +127,10 @@ export async function assertCustomerCreditLimitTx(
     invoiceTotalMinor: bigint;
     inlineReceiptMajor?: string | number;
     overrideCreditLimit?: boolean;
+    skipZeroCreditLimitBlock?: boolean;
   }
 ): Promise<void> {
-  if (params.creditLimitMinor <= 0n || params.overrideCreditLimit) {
+  if (params.overrideCreditLimit) {
     return;
   }
 
@@ -139,10 +140,34 @@ export async function assertCustomerCreditLimitTx(
     return;
   }
 
+  if (params.creditLimitMinor <= 0n) {
+    if (params.skipZeroCreditLimitBlock) {
+      return;
+    }
+
+    const [settingsRow] = await tx
+      .select({ preferencesJson: orgSmartSettings.preferencesJson })
+      .from(orgSmartSettings)
+      .where(eq(orgSmartSettings.organizationId, params.organizationId))
+      .limit(1);
+
+    if (settingsRow?.preferencesJson?.zeroCreditLimitPolicy !== 'block_credit') {
+      return;
+    }
+  }
+
   const balMap = await queryPartyBalancesAsOfTx(tx, params.organizationId, 'customer');
   const currentNet = balMap.get(params.customerId) ?? 0n;
 
   if (currentNet + params.invoiceTotalMinor - paidNow > params.creditLimitMinor) {
+    if (params.creditLimitMinor <= 0n) {
+      throw new DomainError(
+        `${params.customerName} has no credit limit set; set a credit limit, take full payment, or use manager override`,
+        400,
+        'CREDIT_LIMIT_NOT_SET'
+      );
+    }
+
     throw new DomainError(
       `Invoice exceeds ${params.customerName}'s credit limit; manager override or immediate payment required`,
       400,

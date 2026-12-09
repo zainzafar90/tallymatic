@@ -6,7 +6,8 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { LotWarrantyTable } from './lot-warranty-table';
-import { useSettleSupplierRma, useShelfWarranty } from './shelf-warranty.queries';
+import { QuarantineStockTable } from './quarantine-stock-table';
+import { useSettleQuarantineLot, useSettleSupplierRma, useShelfWarranty } from './shelf-warranty.queries';
 import { SupplierRmaQueue } from './supplier-rma-queue';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -19,6 +20,7 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   const claimsList = useUrlPagedList('c', 25);
   const shelfQuery = useShelfWarranty(claimsList.params);
   const settleMutation = useSettleSupplierRma();
+  const settleLotMutation = useSettleQuarantineLot();
 
   if (shelfQuery.isError && !shelfQuery.data) {
     return (
@@ -69,6 +71,18 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
       />
 
       <LotWarrantyTable lots={sellableLots} />
+
+      <QuarantineStockTable
+        lots={quarantineLots}
+        today={today}
+        isSettling={settleLotMutation.isPending}
+        onSettleLot={(payload) =>
+          settleLotMutation.mutate(payload, {
+            onSuccess: (res) => toast.success(t('toast.quarantineSettled', { lotCode: res.lotCode, voucherNo: res.voucherNo })),
+            onError: (err: Error) => toast.error(apiErrorMessage(err)),
+          })
+        }
+      />
 
       <SupplierRmaQueue
         claims={shelfQuery.data.claims}

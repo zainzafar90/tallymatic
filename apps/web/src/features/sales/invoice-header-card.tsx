@@ -129,10 +129,14 @@ export function CreditLimitBanner({
       <div className="flex items-center gap-2">
         <AlertTriangle className="size-4 shrink-0" />
         <span>
-          {t('header.creditBanner', {
-            exposure: isolateLtr(formatDisplayCurrency(projectedExposure, currencyPrefix)),
-            limit: isolateLtr(formatDisplayCurrency(creditLimit, currencyPrefix)),
-          })}
+          {creditLimit <= 0
+            ? t('header.creditNotSetBanner', {
+                exposure: isolateLtr(formatDisplayCurrency(projectedExposure, currencyPrefix)),
+              })
+            : t('header.creditBanner', {
+                exposure: isolateLtr(formatDisplayCurrency(projectedExposure, currencyPrefix)),
+                limit: isolateLtr(formatDisplayCurrency(creditLimit, currencyPrefix)),
+              })}
         </span>
       </div>
       <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">

@@ -29,10 +29,12 @@ export interface PosCartPanelProps {
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
   canSellOnCredit: boolean;
+  allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
   openBalance?: number;
   creditLimit: number;
+  blockZeroCreditLimit?: boolean;
   overrideCreditLimit: boolean;
   simulateOffline: boolean;
   hasPendingRetry: boolean;
@@ -63,7 +65,7 @@ const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
     cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
-    canSellOnCredit, isNamedCustomer, isOffline, openBalance, creditLimit, overrideCreditLimit,
+    canSellOnCredit, allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
     simulateOffline, hasPendingRetry, pendingRetryIsCredit, isBusy,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCheckout,
   } = props;
@@ -177,10 +179,12 @@ export function PosCartPanel(props: PosCartPanelProps) {
         bankAccounts={bankAccounts}
         cartTotal={cartTotal}
         canSellOnCredit={canSellOnCredit}
+        allowPosCreditSales={allowPosCreditSales}
         isNamedCustomer={isNamedCustomer}
         isOffline={isOffline}
         openBalance={openBalance}
         creditLimit={creditLimit}
+        blockZeroCreditLimit={blockZeroCreditLimit}
         overrideCreditLimit={overrideCreditLimit}
         currencyPrefix={currencyPrefix}
         onPatchDraft={onPatchDraft}

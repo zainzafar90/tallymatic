@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import {
   accounts,
   auditLogs,
@@ -83,7 +83,7 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
             eq(salesInvoices.docType, 'SI'),
             inArray(salesInvoices.status, ['approved', 'partially_paid']),
             gt(salesInvoices.balanceDueMinor, 0n),
-            requestedIds.length > 0 ? inArray(salesInvoices.id, requestedIds) : undefined
+            requestedIds.length > 0 ? inArray(salesInvoices.id, requestedIds) : lte(salesInvoices.invoiceDate, input.paymentDate)
           )
         )
         .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
@@ -91,6 +91,16 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
 
   if (input.invoiceId && targetInvoices.length === 0) {
     throw new NotFoundError('Open invoice not found to allocate tranche payment');
+  }
+
+  for (const inv of targetInvoices) {
+    if (inv.invoiceDate > input.paymentDate) {
+      throw new DomainError(
+        `Payment date (${input.paymentDate}) cannot precede invoice ${inv.invoiceNumber} date (${inv.invoiceDate})`,
+        400,
+        'PAYMENT_DATE_BEFORE_INVOICE'
+      );
+    }
   }
 
   const invoiceIds = targetInvoices.map((inv) => inv.id);
@@ -137,49 +147,22 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
 
   const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SR', input.paymentDate);
   const journal = await postJournalInTx(tx, {
-    organizationId: input.organizationId,
-    branchId,
-    actorId: input.actorId,
-    voucherType: 'SR',
-    voucherNo,
-    entryDate: input.paymentDate,
-    reference: input.reference ?? voucherNo,
-    memo: `Customer Receipt ${voucherNo}`,
+    organizationId: input.organizationId, branchId, actorId: input.actorId, voucherType: 'SR', voucherNo,
+    entryDate: input.paymentDate, reference: input.reference ?? voucherNo, memo: `Customer Receipt ${voucherNo}`,
     accountIdMap,
     lines: buildTrancheJournalLines({
-      voucherNo,
-      paymentDate: input.paymentDate,
-      customerId: input.customerId,
-      bankCode,
-      paymentMode: input.paymentMode,
-      cashMinor,
-      whtMinor,
-      unallocatedMinor,
-      plans,
-      unitById,
-      accountCodeById,
+      voucherNo, paymentDate: input.paymentDate, customerId: input.customerId, bankCode,
+      paymentMode: input.paymentMode, cashMinor, whtMinor, unallocatedMinor, plans, unitById, accountCodeById,
     }),
   });
 
   const [receipt] = await tx
     .insert(salesReceipts)
     .values({
-      organizationId: input.organizationId,
-      branchId,
-      docType: 'SR',
-      voucherNo,
-      customerId: input.customerId,
-      receiptDate: input.paymentDate,
-      bankAccountId: bankAccount.id,
-      paymentMode: input.paymentMode,
-      allocationMode: input.allocationMode,
-      cashAmountMinor: cashMinor,
-      whtAmountMinor: whtMinor,
-      totalSettledMinor,
-      unallocatedMinor,
-      journalEntryId: journal.id,
-      reference: input.reference,
-      notes: input.notes,
+      organizationId: input.organizationId, branchId, docType: 'SR', voucherNo, customerId: input.customerId,
+      receiptDate: input.paymentDate, bankAccountId: bankAccount.id, paymentMode: input.paymentMode,
+      allocationMode: input.allocationMode, cashAmountMinor: cashMinor, whtAmountMinor: whtMinor,
+      totalSettledMinor, unallocatedMinor, journalEntryId: journal.id, reference: input.reference, notes: input.notes,
     })
     .returning();
 
@@ -188,27 +171,14 @@ export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTr
   }
 
   await applyPlannedSlicesTx(tx, {
-    organizationId: input.organizationId,
-    paymentDate: input.paymentDate,
-    paymentMode: input.paymentMode,
-    allocationMode: input.allocationMode,
-    bankAccountId: bankAccount.id,
-    whtMinor,
-    receiptId: receipt.id,
-    voucherNo,
-    journalId: journal.id,
-    plans,
-    invoiceSlicesMap,
-    unitById,
+    organizationId: input.organizationId, paymentDate: input.paymentDate, paymentMode: input.paymentMode,
+    allocationMode: input.allocationMode, bankAccountId: bankAccount.id, whtMinor,
+    receiptId: receipt.id, voucherNo, journalId: journal.id, plans, invoiceSlicesMap, unitById,
   });
 
   await tx.insert(auditLogs).values({
-    organizationId: input.organizationId,
-    actorId: input.actorId,
-    eventType: 'post',
-    entityType: 'sales_receipt',
-    entityId: receipt.id,
-    diffJson: { voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode },
+    organizationId: input.organizationId, actorId: input.actorId, eventType: 'post', entityType: 'sales_receipt',
+    entityId: receipt.id, diffJson: { voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode },
   });
 
   return { receiptId: receipt.id, voucherNo };

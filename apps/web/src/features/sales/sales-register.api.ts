@@ -21,6 +21,8 @@ export interface SalesRegisterInvoiceRow {
   daysPastDue?: number | null;
   divisions: string[];
   lineCount: number;
+  returnItems?: Array<{ productCode: string; productName: string; qty: number }>;
+  restockType?: 'good_stock' | 'quarantine_claim' | 'mixed';
   journalEntryId: string | null;
 }
 
@@ -83,21 +85,11 @@ export interface SalesInvoiceDetailResponse {
     liveKhataToken: string;
   };
   lines: Array<{
-    id: string;
-    productId: string;
-    productCode: string;
-    productName: string;
-    unitName: string;
-    lotCode: string;
-    qty: number;
-    creditedQty: number;
-    unitPrice: number;
-    discount: number;
-    tax: number;
-    lineTotal: number;
-    claimExpiresAt: string | null;
+    id: string; productId: string; productCode: string; productName: string;
+    businessUnitId?: string; unitName: string; lotCode: string; qty: number; creditedQty: number;
+    unitPrice: number; discount: number; tax: number; lineTotal: number; claimExpiresAt: string | null;
   }>;
-  slices: Array<{ unitName: string; original: number; paid: number; credited: number; remaining: number }>;
+  slices: Array<{ businessUnitId?: string; unitName: string; original: number; paid: number; credited: number; remaining: number }>;
   journalLines: Array<{ code: string; account: string; description: string; debit: number; credit: number }>;
   fifoConsumptions: Array<{ qtyConsumed: number; unitCost: number; totalCost: number }>;
 }

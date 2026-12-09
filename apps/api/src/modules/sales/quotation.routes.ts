@@ -16,6 +16,11 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
   q: z.string().max(120).optional(),
   customerId: z.string().uuid().optional(),
+  customerIds: z
+    .string()
+    .max(1900)
+    .refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success))
+    .optional(),
   status: z.enum(['all', 'in_progress', 'ordered', 'invoiced', 'rejected']).optional(),
   dateFrom: isoDateSchema.optional(),
   dateTo: isoDateSchema.optional(),
@@ -50,8 +55,10 @@ export function createQuotationRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'view');
+      const query = c.req.valid('query');
+      const customerIds = query.customerIds?.split(',').map((s) => s.trim());
 
-      return c.json(await listSalesQuotations(db, c.get('organizationId'), c.req.valid('query')));
+      return c.json(await listSalesQuotations(db, c.get('organizationId'), { ...query, customerIds }));
     }
   );
 

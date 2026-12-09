@@ -116,13 +116,14 @@ export async function getSalesInvoiceDetail(
 
           return {
             id: l.id, productId: l.productId, productCode: prod?.code ?? '', productName: prod?.name ?? 'Item',
-            unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
+            businessUnitId: l.businessUnitId, unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
             qty: Number(l.qtyUom), qtyBase: Number(l.qtyBase), creditedQty: Number(l.creditedQtyBase),
             unitPrice: minorToNumber(l.unitPriceMinor), discount: minorToNumber(l.discountMinor),
             tax: minorToNumber(l.taxMinor), lineTotal: minorToNumber(l.lineTotalMinor), claimExpiresAt: l.claimExpiresAt,
           };
         }),
         slices: slices.map((s) => ({
+          businessUnitId: s.businessUnitId,
           unitName: unitById.get(s.businessUnitId) ?? 'General',
           original: minorToNumber(s.originalAmountMinor), paid: minorToNumber(s.paidAmountMinor),
           credited: minorToNumber(s.creditedAmountMinor), remaining: minorToNumber(s.remainingAmountMinor),

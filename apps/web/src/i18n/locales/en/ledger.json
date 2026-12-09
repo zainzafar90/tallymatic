@@ -129,6 +129,7 @@
     "customerPlaceholder": "Search customer...",
     "balance": "Balance {{amount}}",
     "amount": "Amount",
+    "paymentDate": "Payment date",
     "fullBalance": "Full balance",
     "into": "Received into",
     "cash": "Cash drawer",

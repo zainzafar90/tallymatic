@@ -1,48 +1,33 @@
 import { and, eq } from 'drizzle-orm';
-import { addDaysIso, claimMachine, transition } from '@tallymatic/accounting-core';
+import { claimMachine, transition } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   claims,
-  inventoryCostLayers,
   products,
-  stockLots,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
 import type { ClaimStatus, SettleSupplierRmaInput } from '@tallymatic/shared';
-import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { toScaledQty } from './claim-validation.js';
+import {
+  createReplacementStockLotTx,
+  QTY_SCALE,
+  relieveQuarantineLotTx,
+  resolveEffectiveSupplierTx,
+  resolveQuarantineBranchAndWarehouseTx,
+  resolveRmaDebitAccount,
+} from './quarantine-settlement.helper.js';
 
 export interface SettleRmaCommand extends SettleSupplierRmaInput {
   organizationId: string;
   actorId?: string;
   idempotencyKey?: string;
-}
-
-const QTY_SCALE = 10000n;
-
-function resolveRmaDebitAccount(outcome: SettleSupplierRmaInput['outcome']): string {
-  if (outcome === 'supplier_replacement') {
-    return NOMINAL_CODES.STOCK;
-  }
-
-  if (outcome === 'supplier_credit') {
-    return NOMINAL_CODES.TRADE_CREDITORS;
-  }
-
-  return NOMINAL_CODES.WARRANTY_EXPENSE;
-}
-
-function formatScaledQty(scaled: bigint): string {
-  const whole = scaled / QTY_SCALE;
-  const frac = String(scaled % QTY_SCALE).padStart(4, '0');
-
-  return `${whole}.${frac}`;
 }
 
 export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaCommand) {
@@ -55,6 +40,7 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
         claimId: input.claimId,
         settledDate: input.settledDate,
         outcome: input.outcome,
+        ...(input.supplierId ? { supplierId: input.supplierId } : {}),
         notes: input.notes ?? null,
       },
       statusCode: 200,
@@ -62,7 +48,11 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
         await assertDateNotLockedTx(tx, input.organizationId, input.actorId, input.settledDate);
 
         const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
-        const [claim] = await tx.select().from(claims).where(eq(claims.id, input.claimId)).for('update');
+        const [claim] = await tx
+          .select()
+          .from(claims)
+          .where(and(eq(claims.organizationId, input.organizationId), eq(claims.id, input.claimId)))
+          .for('update');
 
         if (!claim) {
           throw new NotFoundError(`Claim not found: ${input.claimId}`);
@@ -72,53 +62,54 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
           warrantyEligible: true,
           hasRmaOutcome: true,
         });
-        const [product] = await tx.select().from(products).where(eq(products.id, claim.productId));
+        const [product] = await tx
+          .select()
+          .from(products)
+          .where(and(eq(products.organizationId, input.organizationId), eq(products.id, claim.productId)));
 
         if (!product) {
           throw new NotFoundError(`Product not found: ${claim.productId}`);
         }
 
+        const effectiveSupplierId = await resolveEffectiveSupplierTx(
+          tx,
+          input.organizationId,
+          input.outcome,
+          input.supplierId,
+          claim.supplierId
+        );
         const qtyScaled = toScaledQty(claim.qtyBase);
         const fallbackCost = claim.carryingCostMinor > 0n
           ? claim.carryingCostMinor
           : (product.purchaseCostMinor * qtyScaled + QTY_SCALE / 2n) / QTY_SCALE;
-        const totalCostMinor = claim.quarantineLotId ? claim.carryingCostMinor : fallbackCost;
+        let quarantineWhId: string | null = null;
+        let totalCostMinor = fallbackCost;
 
         /* Relieve exact quarantine lot created when claim booked 230102 */
         if (claim.quarantineLotId) {
-          const [qLot] = await tx
-            .select()
-            .from(stockLots)
-            .where(eq(stockLots.id, claim.quarantineLotId))
-            .for('update');
-          const availScaled = qLot ? toScaledQty(qLot.qtyRemainingBase) : 0n;
+          const relieved = await relieveQuarantineLotTx(tx, {
+            organizationId: input.organizationId,
+            lotId: claim.quarantineLotId,
+            qtyScaled,
+            fallbackUnitCostMinor: product.purchaseCostMinor,
+          });
 
-          if (!qLot || availScaled < qtyScaled) {
-            throw new DomainError('Quarantine lot has insufficient quantity to settle RMA', 409, 'QUARANTINE_DEPLETED');
-          }
-
-          const nextLotScaled = availScaled - qtyScaled;
-          const nextLotQtyStr = formatScaledQty(nextLotScaled);
-
-          await tx
-            .update(stockLots)
-            .set({ qtyRemainingBase: nextLotQtyStr })
-            .where(eq(stockLots.id, qLot.id));
-
-          await tx
-            .update(inventoryCostLayers)
-            .set({
-              qtyRemainingBase: nextLotQtyStr,
-              remainingCostMinor: nextLotScaled === 0n ? 0n : null,
-            })
-            .where(eq(inventoryCostLayers.lotId, qLot.id));
+          quarantineWhId = relieved.qLot.warehouseId;
+          totalCostMinor = relieved.relievedCostMinor > 0n ? relieved.relievedCostMinor : claim.carryingCostMinor;
         }
 
+        const { branchId, standardWarehouseId } = await resolveQuarantineBranchAndWarehouseTx(
+          tx,
+          input.organizationId,
+          quarantineWhId,
+          defaults.branchId,
+          defaults.mainWarehouseId
+        );
         const debitAccount = resolveRmaDebitAccount(input.outcome);
         const journal = totalCostMinor > 0n
           ? await postJournalInTx(tx, {
               organizationId: input.organizationId,
-              branchId: defaults.branchId,
+              branchId,
               actorId: input.actorId,
               voucherType: 'CLM',
               entryDate: input.settledDate,
@@ -131,8 +122,8 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
                   debitBaseMinor: totalCostMinor,
                   creditBaseMinor: 0n,
                   businessUnitId: claim.businessUnitId,
-                  partyType: claim.supplierId ? 'supplier' : undefined,
-                  partyId: claim.supplierId ?? undefined,
+                  partyType: effectiveSupplierId ? 'supplier' : undefined,
+                  partyId: effectiveSupplierId ?? undefined,
                   productId: product.id,
                 },
                 {
@@ -148,45 +139,28 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
           : null;
 
         if (input.outcome === 'supplier_replacement') {
-          const freshWarrantyDays = product.defaultSupplierWarrantyDays ?? 90;
-          const unitCostMinor = qtyScaled > 0n ? (totalCostMinor * QTY_SCALE) / qtyScaled : 0n;
-          const [newLot] = await tx
-            .insert(stockLots)
-            .values({
-              organizationId: input.organizationId,
-              productId: product.id,
-              warehouseId: defaults.mainWarehouseId,
-              supplierId: claim.supplierId,
-              lotCode: `RMA-REPL-${claim.claimNumber}`,
-              receivedDate: input.settledDate,
-              supplierWarrantyUntil: addDaysIso(input.settledDate, freshWarrantyDays),
-              sourceDocType: 'CLM',
-              sourceDocId: claim.id,
-              qtyReceivedBase: claim.qtyBase,
-              qtyRemainingBase: claim.qtyBase,
-            })
-            .returning();
-
-          if (newLot) {
-            await tx.insert(inventoryCostLayers).values({
-              organizationId: input.organizationId,
-              productId: product.id,
-              warehouseId: defaults.mainWarehouseId,
-              lotId: newLot.id,
-              layerDate: input.settledDate,
-              sourceType: 'CLM',
-              sourceId: claim.id,
-              qtyInBase: claim.qtyBase,
-              qtyRemainingBase: claim.qtyBase,
-              unitCostMinor,
-              remainingCostMinor: totalCostMinor,
-            });
-          }
+          await createReplacementStockLotTx(tx, {
+            organizationId: input.organizationId,
+            productId: product.id,
+            standardWarehouseId,
+            supplierId: effectiveSupplierId,
+            lotCode: `RMA-REPL-${claim.claimNumber}`,
+            settledDate: input.settledDate,
+            freshWarrantyDays: product.defaultSupplierWarrantyDays ?? 90,
+            sourceDocId: claim.id,
+            qtyBase: claim.qtyBase,
+            qtyScaled,
+            totalCostMinor,
+          });
         }
 
         const updated = await tx
           .update(claims)
-          .set({ claimStatus: nextTransition.to, resolution: input.outcome })
+          .set({
+            claimStatus: nextTransition.to,
+            resolution: input.outcome,
+            supplierId: effectiveSupplierId,
+          })
           .where(and(eq(claims.id, claim.id), eq(claims.claimStatus, nextTransition.from)))
           .returning({ id: claims.id });
 
@@ -200,7 +174,12 @@ export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaComman
           eventType: 'post',
           entityType: 'supplier_rma',
           entityId: claim.id,
-          diffJson: { claimNumber: claim.claimNumber, outcome: input.outcome, journalId: journal?.id ?? null },
+          diffJson: {
+            claimNumber: claim.claimNumber,
+            outcome: input.outcome,
+            supplierId: effectiveSupplierId,
+            journalId: journal?.id ?? null,
+          },
         });
 
         return { claimNumber: claim.claimNumber, supplierRmaStatus: input.outcome };

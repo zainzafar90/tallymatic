@@ -6,10 +6,11 @@ import type { SmartPreferencesDto } from './smart-settings.api';
 
 export interface SettingsPrintDefaultsCardProps {
   prefs: SmartPreferencesDto;
+  canEditAdminPolicy: boolean;
   onSave: <K extends keyof SmartPreferencesDto>(key: K, value: SmartPreferencesDto[K]) => void;
 }
 
-export function SettingsPrintDefaultsCard({ prefs, onSave }: SettingsPrintDefaultsCardProps) {
+export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }: SettingsPrintDefaultsCardProps) {
   const { t } = useTranslation('settings');
 
   return (
@@ -42,6 +43,31 @@ export function SettingsPrintDefaultsCard({ prefs, onSave }: SettingsPrintDefaul
           ]}
           onChange={(val) => onSave('dateFormat', val as SmartPreferencesDto['dateFormat'])}
         />
+        <div className="md:col-span-2">
+          <Select
+            label={t('features.defaults.zeroCreditLimit.label')}
+            value={prefs.zeroCreditLimitPolicy ?? 'unlimited'}
+            disabled={!canEditAdminPolicy}
+            options={[
+              {
+                value: 'unlimited',
+                label: t('features.defaults.zeroCreditLimit.unlimited.label'),
+                description: t('features.defaults.zeroCreditLimit.unlimited.description'),
+              },
+              {
+                value: 'block_credit',
+                label: t('features.defaults.zeroCreditLimit.blockCredit.label'),
+                description: t('features.defaults.zeroCreditLimit.blockCredit.description'),
+              },
+            ]}
+            onChange={(val) => onSave('zeroCreditLimitPolicy', val as SmartPreferencesDto['zeroCreditLimitPolicy'])}
+          />
+          {!canEditAdminPolicy && (
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+              {t('features.defaults.zeroCreditLimit.ownerOnlyHint')}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-zinc-950/10 pt-4 sm:grid-cols-2 dark:border-white/10">
@@ -73,6 +99,24 @@ export function SettingsPrintDefaultsCard({ prefs, onSave }: SettingsPrintDefaul
             checked={Boolean(prefs.roundOffSales)}
             ariaLabel={t('features.toggleAria', { name: t('features.defaults.roundOff.label') })}
             onChange={(next) => onSave('roundOffSales', next)}
+          />
+        </label>
+        <label
+          htmlFor="pref-allow-pos-credit"
+          className={`flex items-center justify-between gap-3 rounded-lg border border-zinc-950/10 px-3.5 py-2.5 transition-colors sm:col-span-2 dark:border-white/10 ${
+            canEditAdminPolicy ? 'cursor-pointer hover:bg-zinc-50/70 dark:hover:bg-white/[3%]' : 'opacity-75'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('features.defaults.allowPosCredit.label')}</p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('features.defaults.allowPosCredit.desc')}</p>
+          </div>
+          <Switch
+            id="pref-allow-pos-credit"
+            checked={prefs.allowPosCreditSales !== false}
+            disabled={!canEditAdminPolicy}
+            ariaLabel={t('features.toggleAria', { name: t('features.defaults.allowPosCredit.label') })}
+            onChange={(next) => onSave('allowPosCreditSales', next)}
           />
         </label>
       </div>

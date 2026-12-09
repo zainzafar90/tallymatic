@@ -4,7 +4,7 @@ import { isReceiveReady } from './receive-payment-ready';
 import type { ReceiveFormValues } from './receive-payment-request';
 
 const values: ReceiveFormValues = {
-  customerId: 'cust-1', amount: '500', wht: '', method: 'cash', bankCode: '', chequeNo: '', chequeBank: '',
+  customerId: 'cust-1', paymentDate: '2026-12-09', amount: '500', wht: '', method: 'cash', bankCode: '', chequeNo: '', chequeBank: '',
   chequeDate: '', notes: '', splitMode: 'pro_rata',
 };
 const covered: ReceivePlan = { appliedMinor: 50000n, surplusMinor: 0n, allocations: [], divisions: [], picksExceedAmount: false };

@@ -40,6 +40,8 @@ export interface SmartPreferencesConfig {
   warnOnOversale: boolean;
   roundOffSales: boolean;
   dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd';
+  zeroCreditLimitPolicy?: 'unlimited' | 'block_credit';
+  allowPosCreditSales?: boolean;
 }
 
 export const priceLists = pgTable(

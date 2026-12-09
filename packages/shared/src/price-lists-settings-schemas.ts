@@ -23,6 +23,8 @@ const smartPreferencesBaseShape = {
   warnOnOversale: z.boolean(),
   roundOffSales: z.boolean(),
   dateFormat: z.enum(['dd/mm/yyyy', 'yyyy-mm-dd']),
+  zeroCreditLimitPolicy: z.enum(['unlimited', 'block_credit']),
+  allowPosCreditSales: z.boolean(),
 };
 
 export const smartModulesSchema = z.object({
@@ -47,6 +49,8 @@ export const smartPreferencesSchema = z.object({
   warnOnOversale: smartPreferencesBaseShape.warnOnOversale.default(true),
   roundOffSales: smartPreferencesBaseShape.roundOffSales.default(false),
   dateFormat: smartPreferencesBaseShape.dateFormat.default('dd/mm/yyyy'),
+  zeroCreditLimitPolicy: smartPreferencesBaseShape.zeroCreditLimitPolicy.default('unlimited'),
+  allowPosCreditSales: smartPreferencesBaseShape.allowPosCreditSales.default(true),
 });
 
 /* Patch schema MUST NOT carry .default() or omitted keys wipe previously toggled flags */

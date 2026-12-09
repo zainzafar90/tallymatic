@@ -129,6 +129,22 @@
       "roundOff": {
         "label": "Sales Round Off",
         "desc": "Invoice total ko qareebi poore rupay tak round karein"
+      },
+      "allowPosCredit": {
+        "label": "POS par Udhaar (Khata) Sale ki Ijazat",
+        "desc": "Cashiers ko POS counter se customer khata par maal bechne dein. Sirf malik ya admin badal sakta hai."
+      },
+      "zeroCreditLimit": {
+        "label": "Zero Credit Limit Wale Customers",
+        "ownerOnlyHint": "Sirf malik ya admin yeh policy badal sakta hai.",
+        "unlimited": {
+          "label": "Bina Hadd Udhaar ki Ijazat",
+          "description": "Jin customers ki limit 0 ho woh bina hadd udhaar le sakte hain"
+        },
+        "blockCredit": {
+          "label": "Credit Limit Zaroori Karein",
+          "description": "Jab tak 0 se zyada limit na lage udhaar band rakhein (cash ya manager override chalega)"
+        }
       }
     }
   },

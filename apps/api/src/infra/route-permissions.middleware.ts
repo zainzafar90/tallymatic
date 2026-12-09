@@ -65,6 +65,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('PUT', '^/api/inventory/price-lists/[^/]+/(customers|rates)$', ['products', 'modify']),
   r('POST', '^/api/claims$', ['customer_claims', 'add']),
   r('POST', '^/api/claims/settle-rma$', ['supplier_rma', 'approve']),
+  r('POST', '^/api/claims/settle-quarantine-lot$', ['supplier_rma', 'approve']),
   /* Accounting & Ledger */
   r('POST', '^/api/accounting/accounts$', ['coa_nominals', 'add'], ['bank_accounts', 'add']),
   r('PATCH', '^/api/accounting/accounts/[^/]+$', ['coa_nominals', 'modify'], ['bank_accounts', 'modify']),

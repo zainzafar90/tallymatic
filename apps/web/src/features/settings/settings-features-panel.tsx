@@ -2,6 +2,7 @@ import { Check, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Switch } from '../../components/ui/switch';
+import { useSessionQuery } from '../auth/auth.queries';
 import { SettingsPrintDefaultsCard } from './settings-print-defaults-card';
 import type { SmartModulesDto, SmartPreferencesDto } from './smart-settings.api';
 import { useSmartSettings, useUpdateSmartSettingsMutation } from './smart-settings.queries';
@@ -27,9 +28,11 @@ const MODULE_KEYS: Array<keyof SmartModulesDto> = [
 export function SettingsFeaturesPanel() {
   const { t } = useTranslation(['settings', 'common']);
   const { data, isPending } = useSmartSettings();
+  const session = useSessionQuery().data;
   const updateMut = useUpdateSmartSettingsMutation();
   const modules = data?.modules;
   const prefs = data?.preferences;
+  const canEditAdminPolicy = session?.actorRole === 'owner' || Boolean(session?.isOrgAdmin);
 
   function toggleModule(key: keyof SmartModulesDto, next: boolean) {
     if (!modules) {
@@ -111,7 +114,7 @@ export function SettingsFeaturesPanel() {
         </div>
       </div>
 
-      <SettingsPrintDefaultsCard prefs={prefs} onSave={savePreference} />
+      <SettingsPrintDefaultsCard prefs={prefs} canEditAdminPolicy={canEditAdminPolicy} onSave={savePreference} />
     </div>
   );
 }

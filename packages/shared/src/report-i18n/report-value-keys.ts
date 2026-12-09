@@ -12,7 +12,8 @@ const REPORT_STATUSES = [
 const SHELF_RISKS = ['expired', 'critical_7d', 'warning_15d', 'watch_30d', 'healthy'];
 const CLEARING_REASONS = [
   'void_reversal', 'shared_till_supplier_payout', 'supplier_credit_cross_offset', 'receipt_refund_clearing',
-  'contra_cross_unit_offset', 'shared_till_collection', 'credit_offset_reclass', 'late_claim_cross_offset',
+  'sales_credit_refund_clearing', 'contra_cross_unit_offset', 'shared_till_collection', 'credit_offset_reclass',
+  'late_claim_cross_offset',
 ];
 const AUDIT_EVENTS = [
   'post', 'create', 'update', 'void', 'refund', 'delete', 'transfer', 'settle', 'reverse', 'request_approval', 'refund_consume',
@@ -24,7 +25,7 @@ const AUDIT_ENTITIES = [
   'commission_payout', 'contra_payment', 'employee', 'exchange_rate', 'fixed_asset', 'fulfillment_note', 'fx_revaluation',
   'integration_config', 'journal_entry', 'landed_cost', 'letter_of_credit', 'org_addon', 'org_member_policy',
   'org_smart_settings', 'org_subscription', 'organization', 'outbound_message', 'post_dated_cheque', 'price_list',
-  'price_list_customers', 'price_list_rates', 'project', 'purchase_order', 'recurring_template', 'role', 'role_permissions',
+  'price_list_customers', 'price_list_rates', 'project', 'purchase_order', 'quarantine_lot_rma', 'recurring_template', 'role', 'role_permissions',
   'sales_credit', 'sales_invoice', 'sales_order', 'sales_quotation', 'sales_receipt', 'sales_target', 'stock_adjustment',
   'stock_transfer', 'supplier_bill', 'supplier_credit', 'supplier_payment', 'supplier_rma', 'task', 'tax_rate', 'uom',
   'warehouse', 'wht_remittance',

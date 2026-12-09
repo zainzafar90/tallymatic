@@ -1,4 +1,13 @@
-import type { accounts, customers, products, salesInvoiceLines, salesInvoices, TallymaticTx } from '@tallymatic/db';
+import { eq } from 'drizzle-orm';
+import {
+  orgSmartSettings,
+  type accounts,
+  type customers,
+  type products,
+  type salesInvoiceLines,
+  type salesInvoices,
+  type TallymaticTx,
+} from '@tallymatic/db';
 import { isWalkInCustomerName, minorToDecimalString, minorToNumber, type PosCheckoutInput, type PosSaleType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
@@ -119,6 +128,15 @@ export async function executePosCreditSaleTx(
   params: ExecutePosCreditSaleParams
 ): Promise<PosReceiptDto> {
   const { organizationId, actorId, payload, customer, checkoutBranchId, bankCode, acctRows, discountedLines, prodById } = params;
+  const [settingsRow] = await tx
+    .select({ preferencesJson: orgSmartSettings.preferencesJson })
+    .from(orgSmartSettings)
+    .where(eq(orgSmartSettings.organizationId, organizationId))
+    .limit(1);
+
+  if (settingsRow?.preferencesJson?.allowPosCreditSales === false) {
+    throw new DomainError('Credit sales via POS are disabled in organization settings', 403, 'POS_CREDIT_DISABLED');
+  }
 
   if (isWalkInCustomerName(customer.businessName)) {
     throw new DomainError('Walk-in / cash counter customers cannot buy on credit; select a named customer', 400, 'CREDIT_REQUIRES_CUSTOMER');

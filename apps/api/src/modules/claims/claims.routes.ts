@@ -1,7 +1,8 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
-import { logWarrantyClaimSchema, settleSupplierRmaSchema } from '@tallymatic/shared';
+import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tallymatic/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
@@ -10,6 +11,7 @@ export function createClaimsRoutes(db: TallymaticDb) {
 
   router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));
   router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
+  router.post('/api/claims/settle-quarantine-lot', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
 
   router.openapi(
     createRoute({
@@ -60,6 +62,33 @@ export function createClaimsRoutes(db: TallymaticDb) {
     async (c) => {
       const body = c.req.valid('json');
       const result = await settleSupplierRma(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
+      });
+
+      return c.json({ ok: true, ...result });
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/claims/settle-quarantine-lot',
+      tags: ['Warranty & Claims RMA'],
+      request: {
+        body: { content: { 'application/json': { schema: settleQuarantineLotSchema } } },
+      },
+      responses: {
+        200: { description: 'Settled standalone quarantine stock lot via supplier replacement, credit, or write-off' },
+        400: { description: 'Validation error' },
+        409: { description: 'Lot linked to open claim or quarantine stock depleted' },
+      },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const result = await settleQuarantineLot(db, {
         ...body,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),

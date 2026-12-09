@@ -1,4 +1,11 @@
-import type { costLayerConsumptions, salesInvoiceLines, stockLots } from '@tallymatic/db';
+import { and, eq } from 'drizzle-orm';
+import {
+  inventoryCostLayers,
+  salesInvoiceLines,
+  stockLots,
+  type costLayerConsumptions,
+  type TallymaticTx,
+} from '@tallymatic/db';
 
 const QTY_SCALE = 10_000n;
 
@@ -80,4 +87,98 @@ export function buildRestockBuckets(params: {
   }
 
   return { restockBuckets, cogsRestoreMinor };
+}
+
+export async function persistCreditRestockLotsTx(
+  tx: TallymaticTx,
+  params: {
+    organizationId: string;
+    scDocId: string;
+    scNumber: string;
+    creditDate: string;
+    restockType: 'good_stock' | 'quarantine_claim';
+    quarantineWarehouseId: string;
+    defaultMainWarehouseId: string;
+    prepared: Array<{
+      origLineId: string;
+      productId: string;
+      productCode: string;
+      warehouseId: string | null;
+      nextCreditedQtyBase: string;
+      isStockItem: boolean;
+      restockBuckets: CreditRestockBucket[];
+    }>;
+  }
+): Promise<void> {
+  const prodCount = new Map<string, number>();
+
+  for (const item of params.prepared) {
+    prodCount.set(item.productId, (prodCount.get(item.productId) ?? 0) + 1);
+  }
+
+  for (let iIdx = 0; iIdx < params.prepared.length; iIdx++) {
+    const item = params.prepared[iIdx];
+
+    if (!item) {
+      continue;
+    }
+
+    await tx
+      .update(salesInvoiceLines)
+      .set({ creditedQtyBase: item.nextCreditedQtyBase })
+      .where(and(eq(salesInvoiceLines.id, item.origLineId), eq(salesInvoiceLines.organizationId, params.organizationId)));
+
+    if (!item.isStockItem || item.restockBuckets.length === 0) {
+      continue;
+    }
+
+    const whId =
+      params.restockType === 'quarantine_claim'
+        ? params.quarantineWarehouseId
+        : (item.warehouseId ?? params.defaultMainWarehouseId);
+    const dupLineSuffix = (prodCount.get(item.productId) ?? 0) > 1 ? `-L${iIdx + 1}` : '';
+
+    for (let bIdx = 0; bIdx < item.restockBuckets.length; bIdx++) {
+      const bucket = item.restockBuckets[bIdx];
+
+      if (!bucket || bucket.qtyScaled <= 0n) {
+        continue;
+      }
+
+      const qtyStr = (Number(bucket.qtyScaled) / 10_000).toFixed(4);
+      const lotSuffix = item.restockBuckets.length > 1 ? `-${bIdx + 1}` : '';
+      const [lot] = await tx
+        .insert(stockLots)
+        .values({
+          organizationId: params.organizationId,
+          productId: item.productId,
+          warehouseId: whId,
+          supplierId: bucket.supplierId,
+          lotCode: `${params.scNumber}-${item.productCode}${dupLineSuffix}${lotSuffix}`,
+          receivedDate: params.creditDate,
+          mfgDate: bucket.mfgDate,
+          shelfExpiryDate: bucket.shelfExpiryDate,
+          supplierWarrantyUntil: bucket.supplierWarrantyUntil,
+          sourceDocType: 'SC',
+          sourceDocId: params.scDocId,
+          qtyReceivedBase: qtyStr,
+          qtyRemainingBase: qtyStr,
+        })
+        .returning();
+
+      await tx.insert(inventoryCostLayers).values({
+        organizationId: params.organizationId,
+        warehouseId: whId,
+        productId: item.productId,
+        lotId: lot?.id ?? null,
+        sourceType: 'SC',
+        sourceId: params.scDocId,
+        layerDate: params.creditDate,
+        qtyInBase: qtyStr,
+        qtyRemainingBase: qtyStr,
+        unitCostMinor: bucket.unitCostMinor,
+        remainingCostMinor: bucket.costMinor,
+      });
+    }
+  }
 }

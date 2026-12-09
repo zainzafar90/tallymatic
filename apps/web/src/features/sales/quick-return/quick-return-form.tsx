@@ -1,3 +1,4 @@
+import { isWalkInCustomerName, type SalesCreditRefundMode } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Button } from '../../../components/ui/button';
@@ -5,6 +6,7 @@ import { Input } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 import type { ReturnableLineDto } from './quick-return.api';
+import { estimateSingleLineReturnSurplus, ReturnRefundPicker } from './return-refund-picker';
 
 export interface QuickReturnFormProps {
   line: ReturnableLineDto;
@@ -12,6 +14,9 @@ export interface QuickReturnFormProps {
   mode: 'return_good' | 'warranty_claim';
   resolution: ClaimResolutionKind;
   surplusMode: ClaimSurplusMode;
+  refundMode: SalesCreditRefundMode;
+  refundBankCode: string;
+  bankAccounts: Array<{ code: string; name: string }>;
   qtyStr: string;
   docDate: string;
   approvedAmount: string;
@@ -20,6 +25,8 @@ export interface QuickReturnFormProps {
   onChangeMode: (m: 'return_good' | 'warranty_claim') => void;
   onChangeResolution: (r: ClaimResolutionKind) => void;
   onChangeSurplusMode: (s: ClaimSurplusMode) => void;
+  onChangeRefundMode: (m: SalesCreditRefundMode) => void;
+  onChangeRefundBankCode: (code: string) => void;
   onChangeQty: (q: string) => void;
   onChangeDate: (d: string) => void;
   onChangeApprovedAmount: (a: string) => void;
@@ -28,34 +35,28 @@ export interface QuickReturnFormProps {
 }
 
 export function QuickReturnForm({
-  line,
-  currencyPrefix,
-  mode,
-  resolution,
-  surplusMode,
-  qtyStr,
-  docDate,
-  approvedAmount,
-  notes,
-  managerOverrideExpired,
-  onChangeMode,
-  onChangeResolution,
-  onChangeSurplusMode,
-  onChangeQty,
-  onChangeDate,
-  onChangeApprovedAmount,
-  onChangeNotes,
-  onToggleOverrideExpired,
+  line, currencyPrefix, mode, resolution, surplusMode, refundMode, refundBankCode, bankAccounts,
+  qtyStr, docDate, approvedAmount, notes, managerOverrideExpired,
+  onChangeMode, onChangeResolution, onChangeSurplusMode, onChangeRefundMode, onChangeRefundBankCode,
+  onChangeQty, onChangeDate, onChangeApprovedAmount, onChangeNotes, onToggleOverrideExpired,
 }: QuickReturnFormProps) {
   const { t } = useTranslation('sales');
   const qtyNum = Math.min(Math.max(Number(qtyStr) || 0, 0), line.returnableQty);
-  const estCredit = mode === 'warranty_claim' && resolution === 'partial_allowance'
-    ? Math.max(0, Number(approvedAmount) || 0)
-    : Math.round(qtyNum * line.unitNetRate * 100) / 100;
   const isDirectSwap = mode === 'warranty_claim' && resolution === 'direct_swap';
+  const isPartialAllowance = mode === 'warranty_claim' && resolution === 'partial_allowance';
+  const unitRemaining = line.unitSliceRemaining ?? line.invoiceBalanceDue;
+  const lineEst = estimateSingleLineReturnSurplus({ qty: qtyNum, unitNetRate: line.unitNetRate, unitRemaining });
+  const estCredit = isPartialAllowance ? Math.max(0, Number(approvedAmount) || 0) : lineEst.estCredit;
+  const cutFromUnit = isDirectSwap ? 0 : Math.min(unitRemaining, estCredit);
   const cutFromInvoice = isDirectSwap ? 0 : Math.min(line.invoiceBalanceDue, estCredit);
   const remainingInvBal = Math.max(0, Math.round((line.invoiceBalanceDue - cutFromInvoice) * 100) / 100);
-  const surplusCredit = isDirectSwap ? 0 : Math.max(0, Math.round((estCredit - cutFromInvoice) * 100) / 100);
+  let surplusCredit = isPartialAllowance ? Math.max(0, Math.round((estCredit - cutFromUnit) * 100) / 100) : lineEst.surplus;
+
+  if (isDirectSwap) {
+    surplusCredit = 0;
+  }
+
+  const isWalkIn = isWalkInCustomerName(line.customerName);
 
   return (
     <div className="space-y-4 rounded-xl border border-zinc-950/10 bg-zinc-50/70 p-4 dark:border-white/10 dark:bg-white/[3%]">
@@ -160,6 +161,19 @@ export function QuickReturnForm({
           />
         )}
       </div>
+
+      {mode === 'return_good' && surplusCredit > 0.005 && (
+        <ReturnRefundPicker
+          surplusAmount={surplusCredit}
+          isWalkIn={isWalkIn}
+          refundMode={refundMode}
+          refundBankCode={refundBankCode}
+          bankAccounts={bankAccounts}
+          currencyPrefix={currencyPrefix}
+          onChangeRefundMode={onChangeRefundMode}
+          onChangeBankCode={onChangeRefundBankCode}
+        />
+      )}
 
       {mode === 'warranty_claim' && surplusCredit > 0.005 && (
         <Select

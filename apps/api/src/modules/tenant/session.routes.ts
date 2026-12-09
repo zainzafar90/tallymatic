@@ -53,6 +53,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
             user: userRow ?? { id: realUserId, email: authSession.user?.email ?? '', name: '' },
             organization: null,
             actorRole: null,
+            isOrgAdmin: false,
             canOverrideWarranty: false,
             canViewCost: false,
           });
@@ -86,6 +87,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
               }
             : null,
           actorRole: resolvedMember.actorRole,
+          isOrgAdmin: resolvedMember.membership.isOrgAdmin,
           canOverrideWarranty: resolvedMember.canOverrideWarranty,
           canViewCost: resolvedMember.canViewCost,
         });
@@ -133,6 +135,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
               }
             : null,
           actorRole: options.devFallbackSession.actorRole,
+          isOrgAdmin: Boolean(options.devFallbackSession.isOrgAdmin ?? options.devFallbackSession.actorRole === 'owner'),
           canOverrideWarranty: options.devFallbackSession.canOverrideWarranty,
           canViewCost: devCanViewCost,
         });

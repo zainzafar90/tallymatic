@@ -76,6 +76,7 @@ export interface QuotationsFilterParams {
   offset?: number;
   q?: string;
   customerId?: string;
+  customerIds?: string[];
   status?: 'all' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
   dateFrom?: string;
   dateTo?: string;
@@ -88,6 +89,7 @@ export function fetchQuotations(params?: QuotationsFilterParams): Promise<Quotat
     ['offset', params?.offset ? String(params.offset) : undefined],
     ['q', params?.q?.trim() || undefined],
     ['customerId', params?.customerId || undefined],
+    ['customerIds', params?.customerIds && params.customerIds.length > 0 ? params.customerIds.join(',') : undefined],
     ['status', params?.status && params.status !== 'all' ? params.status : undefined],
     ['dateFrom', params?.dateFrom || undefined],
     ['dateTo', params?.dateTo || undefined],

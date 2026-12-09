@@ -1,10 +1,22 @@
 import { requestJson } from '../../app/http-client';
 import type { ShelfWarrantyResponse } from './shelf-warranty.types';
 
+export type RmaOutcome = 'supplier_replacement' | 'supplier_credit' | 'written_off';
+
 export interface SettleRmaPayload {
   claimId: string;
   settledDate: string;
-  outcome: 'supplier_replacement' | 'supplier_credit' | 'written_off';
+  outcome: RmaOutcome;
+  supplierId?: string;
+}
+
+export interface SettleQuarantineLotPayload {
+  lotId: string;
+  settledDate: string;
+  outcome: RmaOutcome;
+  supplierId?: string;
+  qty?: number;
+  notes?: string;
 }
 
 export interface ClaimsPageParams {
@@ -27,6 +39,15 @@ export function postSettleSupplierRma(
   payload: SettleRmaPayload
 ): Promise<{ ok: boolean; claimNumber: string; supplierRmaStatus: string }> {
   return requestJson('/api/claims/settle-rma', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function postSettleQuarantineLot(
+  payload: SettleQuarantineLotPayload
+): Promise<{ ok: boolean; lotId: string; lotCode: string; voucherNo: string; outcome: RmaOutcome }> {
+  return requestJson('/api/claims/settle-quarantine-lot', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

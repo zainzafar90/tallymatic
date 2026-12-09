@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { isWalkInCustomerName, type SalesCreditRefundMode } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
@@ -12,6 +13,9 @@ import { Input } from '../../components/ui/input';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { useActiveBankAccounts } from '../accounting/accounts.queries';
+import { CASH_ACCOUNT_CODE } from './payment-method-account';
+import { estimateCreditReturnSurplus, resolveDrawerRefundMode, ReturnRefundPicker } from './quick-return/return-refund-picker';
 import { useSalesInvoiceDetail } from './sales-register.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -26,8 +30,11 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
   const { t } = useTranslation(['sales', 'common']);
   const qc = useQueryClient();
   const detailQuery = useSalesInvoiceDetail(invoiceId);
+  const banksQuery = useActiveBankAccounts();
   const [creditDate, setCreditDate] = useState(() => todayPktIsoDate());
   const [restockType, setRestockType] = useState<'good_stock' | 'quarantine_claim'>('good_stock');
+  const [refundMode, setRefundMode] = useState<SalesCreditRefundMode>('credit_khata');
+  const [refundBankCode, setRefundBankCode] = useState(CASH_ACCOUNT_CODE);
   const [notes, setNotes] = useState('');
   const [qtyByLine, setQtyByLine] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +45,15 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
   }
 
   const detail = detailQuery.data;
+  const bankAccounts = banksQuery.data?.accounts ?? [];
   const returnableLines = (detail?.lines ?? []).filter((l) => l.qty - l.creditedQty > 0);
+  const estSurplus = estimateCreditReturnSurplus({
+    lines: returnableLines,
+    slices: detail?.slices ?? [],
+    qtyByLine,
+    fallbackBalanceDue: detail?.invoice.balanceDue ?? 0,
+  });
+  const isWalkIn = isWalkInCustomerName(detail?.customer.name ?? '');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -64,21 +79,24 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
     setSubmitting(true);
 
     try {
-      const res = await requestJson<{ credit: { id: string; creditNumber: string } }>('/api/sales/credits', {
+      const effectiveRefund = resolveDrawerRefundMode(estSurplus, isWalkIn, refundMode);
+      const res = await requestJson<{ credit: { id: string; creditNumber: string; refundVoucherNo?: string | null } }>('/api/sales/credits', {
         method: 'POST',
         headers: { 'Idempotency-Key': idemKeyRef.current },
         body: JSON.stringify({
-          invoiceId: detail.invoice.id,
-          creditDate,
-          restockType,
-          notes: notes.trim() || undefined,
-          lines,
+          invoiceId: detail.invoice.id, creditDate, restockType, refundMode: effectiveRefund,
+          refundBankAccountCode: effectiveRefund === 'cash_refund' ? (refundBankCode || undefined) : undefined,
+          notes: notes.trim() || undefined, lines,
         }),
       });
 
       idemKeyRef.current = crypto.randomUUID();
       await invalidateLedgerQueries(qc);
-      toast.success(t('credit.toast.posted', { creditNumber: res.credit.creditNumber }));
+      toast.success(
+        res.credit.refundVoucherNo
+          ? t('quickReturn.toast.returnedWithCash', { creditNumber: res.credit.creditNumber, refundVoucherNo: res.credit.refundVoucherNo })
+          : t('credit.toast.posted', { creditNumber: res.credit.creditNumber })
+      );
       onClose();
       onPosted?.(res.credit.id);
     } catch (err) {
@@ -161,6 +179,17 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
               })
             )}
           </div>
+
+          <ReturnRefundPicker
+            surplusAmount={estSurplus}
+            isWalkIn={isWalkIn}
+            refundMode={refundMode}
+            refundBankCode={refundBankCode}
+            bankAccounts={bankAccounts}
+            currencyPrefix={currencyPrefix}
+            onChangeRefundMode={setRefundMode}
+            onChangeBankCode={setRefundBankCode}
+          />
 
           <Input label={t('credit.reasonNotes')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('credit.reasonPlaceholder')} />
 

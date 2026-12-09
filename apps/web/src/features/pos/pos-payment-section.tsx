@@ -44,10 +44,12 @@ export interface PosPaymentSectionProps {
   bankAccounts: Array<{ code: string; name: string }>;
   cartTotal: number;
   canSellOnCredit: boolean;
+  allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
   openBalance?: number;
   creditLimit: number;
+  blockZeroCreditLimit?: boolean;
   overrideCreditLimit: boolean;
   currencyPrefix: string;
   onPatchDraft: (patch: Partial<PosCheckoutDraft>) => void;
@@ -60,10 +62,12 @@ export function PosPaymentSection({
   bankAccounts,
   cartTotal,
   canSellOnCredit,
+  allowPosCreditSales = true,
   isNamedCustomer,
   isOffline,
   openBalance,
   creditLimit,
+  blockZeroCreditLimit = false,
   overrideCreditLimit,
   currencyPrefix,
   onPatchDraft,
@@ -77,7 +81,9 @@ export function PosPaymentSection({
   const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
   const hasPartialDeposit = isCredit && !invalidTender && paidNow > 0 && !fullPaidOnCredit;
   const projectedExposure = (openBalance ?? 0) + onCreditAmount;
-  const creditLimitExceeded = isCredit && !invalidTender && !fullPaidOnCredit && creditLimit > 0 && onCreditAmount > 0 && projectedExposure > creditLimit;
+  const creditOverPositiveLimit = creditLimit > 0 && projectedExposure > creditLimit;
+  const creditBlockedAtZero = creditLimit <= 0 && blockZeroCreditLimit && projectedExposure > 0;
+  const creditLimitExceeded = isCredit && !invalidTender && !fullPaidOnCredit && onCreditAmount > 0 && (creditOverPositiveLimit || creditBlockedAtZero);
 
   const baseModes = [
     { value: 'cash', label: t('cart.payment.cash') },
@@ -116,7 +122,7 @@ export function PosPaymentSection({
         />
       </div>
 
-      {isOffline && isNamedCustomer && !isCredit && (
+      {allowPosCreditSales && isOffline && isNamedCustomer && !isCredit && (
         <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('cart.creditOfflineHint')}</p>
       )}
 

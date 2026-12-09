@@ -1,8 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, notInArray } from 'drizzle-orm';
 import { addDaysIso } from '@tallymatic/accounting-core';
 import {
   accounts,
   auditLogs,
+  claims,
   costLayerConsumptions,
   inventoryCostLayers,
   products,
@@ -158,8 +159,26 @@ export async function recordStockAdjustment(db: TallymaticDb, input: StockAdjust
 
         const isQuarantineOut = targetWh.warehouseType === 'quarantine_claim';
         const stockCreditAcct = isQuarantineOut ? NOMINAL_CODES.QUARANTINE_STOCK : NOMINAL_CODES.STOCK;
+        let excludeLotIds: Set<string> | undefined;
+
+        if (isQuarantineOut) {
+          const openClaimLots = await tx
+            .select({ quarantineLotId: claims.quarantineLotId })
+            .from(claims)
+            .where(
+              and(
+                eq(claims.organizationId, input.organizationId),
+                isNotNull(claims.quarantineLotId),
+                notInArray(claims.claimStatus, ['settled', 'rejected'])
+              )
+            );
+
+          excludeLotIds = new Set(openClaimLots.map((c) => c.quarantineLotId).filter((id): id is string => Boolean(id)));
+        }
+
         const { consumed } = await consumeInventoryTx(tx, {
-          productId: product.id, warehouseId: targetWh.id, qty: input.qty, method: 'fifo', allowQuarantine: isQuarantineOut,
+          productId: product.id, warehouseId: targetWh.id, qty: input.qty, method: 'fifo',
+          allowQuarantine: isQuarantineOut, excludeLotIds,
         });
 
         const journal = await postJournalInTx(tx, {

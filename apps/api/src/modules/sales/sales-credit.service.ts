@@ -3,15 +3,13 @@ import { transitionInvoiceSettlement } from '@tallymatic/accounting-core';
 import {
   auditLogs,
   customers,
-  inventoryCostLayers,
   invoiceUnitSlices,
   salesInvoiceLines,
   salesInvoices,
-  stockLots,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber, type CreateSalesCreditInput } from '@tallymatic/shared';
+import { isWalkInCustomerName, minorToNumber, type CreateSalesCreditInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -19,13 +17,24 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { prepareSalesCreditLinesTx } from './sales-credit-lines.helper.js';
+import { persistCreditRestockLotsTx } from './sales-credit-restock.helper.js';
+import {
+  postSalesCreditCashRefundTx,
+  resolveBranchQuarantineWarehouseTx,
+  resolveCreditRefundDecision,
+} from './sales-credit-refund.helper.js';
 
 export async function createSalesCreditNote(
   db: TallymaticDb,
-  input: CreateSalesCreditInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: CreateSalesCreditInput & {
+    organizationId: string;
+    actorId?: string;
+    canPostCashRefund?: boolean;
+    idempotencyKey?: string;
+  }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actorId, canPostCashRefund = true, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/sales/credits',
@@ -44,7 +53,7 @@ export async function createSalesCreditNote(
         }
 
         /* Lock customer BEFORE locking invoice to prevent receipt/credit deadlocks */
-        await tx.select({ id: customers.id }).from(customers)
+        const [custRow] = await tx.select({ id: customers.id, businessName: customers.businessName }).from(customers)
           .where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, organizationId))).for('no key update');
         const [invoice] = await tx.select().from(salesInvoices)
           .where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.organizationId, organizationId))).for('update');
@@ -70,10 +79,12 @@ export async function createSalesCreditNote(
         });
 
         let appliedToInvoice = 0n;
+        let surplusMinor = 0n;
+        const surplusByUnit = new Map<string, bigint>();
         const unappliedByUnit: Record<string, string> = {};
 
         for (const [unitId, amount] of built.creditByUnit.entries()) {
-          /* Always credit 230201 Debtors; over-balance returns become real customer ledger credit */
+          /* Always credit 230201 Debtors; cash refund posts paired RSR voucher */
           built.glLines.push({
             accountCode: NOMINAL_CODES.DEBTORS, description: `AR credit ${invoice.invoiceNumber}`,
             debitBaseMinor: 0n, creditBaseMinor: amount, businessUnitId: unitId, partyType: 'customer', partyId: invoice.customerId,
@@ -90,17 +101,33 @@ export async function createSalesCreditNote(
           }
 
           if (amount > sliceCredit) {
-            unappliedByUnit[unitId] = (amount - sliceCredit).toString();
+            const unitSurplus = amount - sliceCredit;
+
+            surplusMinor += unitSurplus;
+            surplusByUnit.set(unitId, unitSurplus);
+            unappliedByUnit[unitId] = unitSurplus.toString();
           }
         }
 
+        const isWalkIn = isWalkInCustomerName(custRow?.businessName ?? '');
+        const effectiveRefundMode = resolveCreditRefundDecision({
+          requestedMode: payload.refundMode,
+          isWalkIn,
+          surplusMinor,
+          canPostCashRefund,
+        });
+        const cashRefundMinor = effectiveRefundMode === 'cash_refund' ? surplusMinor : 0n;
         const branchId = invoice.branchId ?? defaults.branchId;
+        const quarWhId = payload.restockType === 'quarantine_claim'
+          ? await resolveBranchQuarantineWarehouseTx(tx, organizationId, branchId, defaults.quarantineWarehouseId)
+          : defaults.quarantineWarehouseId;
         const scNumber = await nextDocumentNumberTx(tx, organizationId, branchId, 'SC', payload.creditDate);
         const [scDoc] = await tx.insert(salesInvoices).values({
           organizationId, branchId, docType: 'SC', invoiceNumber: scNumber, customerId: invoice.customerId,
           invoiceDate: payload.creditDate, dueDate: payload.creditDate, subtotalMinor: built.totalSubMinor,
           taxMinor: built.totalTaxMinor, totalMinor: built.totalCreditMinor, paidMinor: built.totalCreditMinor,
-          creditedMinor: appliedToInvoice, balanceDueMinor: 0n, status: 'paid', reference: invoice.invoiceNumber, notes: payload.notes ?? null,
+          creditedMinor: appliedToInvoice + cashRefundMinor, balanceDueMinor: 0n, status: 'paid',
+          reference: invoice.invoiceNumber, notes: payload.notes ?? null,
         }).returning();
 
         if (!scDoc) {
@@ -116,56 +143,26 @@ export async function createSalesCreditNote(
         await tx.update(salesInvoices).set({ journalEntryId: journal.id })
           .where(and(eq(salesInvoices.id, scDoc.id), eq(salesInvoices.organizationId, organizationId)));
 
-        /* Persist itemized SC lines so PDF and detail endpoints render returned SKUs */
         await tx.insert(salesInvoiceLines).values(
           built.prepared.map((item, idx) => {
             const qtyStr = (Number(item.reqQtyScaled) / 10_000).toFixed(4);
-            const whId = payload.restockType === 'quarantine_claim'
-              ? defaults.quarantineWarehouseId
-              : (item.warehouseId ?? defaults.mainWarehouseId);
+            const whId = payload.restockType === 'quarantine_claim' ? quarWhId : (item.warehouseId ?? defaults.mainWarehouseId);
 
             return {
               organizationId, invoiceId: scDoc.id, lineNo: idx + 1, productId: item.productId,
-              businessUnitId: item.businessUnitId, warehouseId: whId,
-              uomId: item.uomId, qtyUom: qtyStr, qtyBase: qtyStr, unitPriceMinor: item.unitPriceMinor,
+              businessUnitId: item.businessUnitId, warehouseId: whId, uomId: item.uomId,
+              qtyUom: qtyStr, qtyBase: qtyStr, unitPriceMinor: item.unitPriceMinor,
               discountBps: item.discountBps, discountMinor: 0n, taxBps: item.taxBps, taxMinor: item.lineTaxMinor,
               lineTotalMinor: item.lineCreditMinor,
             };
           })
         );
 
-        for (const item of built.prepared) {
-          await tx.update(salesInvoiceLines).set({ creditedQtyBase: item.nextCreditedQtyBase })
-            .where(and(eq(salesInvoiceLines.id, item.origLineId), eq(salesInvoiceLines.organizationId, organizationId)));
-
-          if (item.isStockItem && item.restockBuckets.length > 0) {
-            const whId = payload.restockType === 'quarantine_claim' ? defaults.quarantineWarehouseId : (item.warehouseId ?? defaults.mainWarehouseId);
-
-            for (let bIdx = 0; bIdx < item.restockBuckets.length; bIdx++) {
-              const bucket = item.restockBuckets[bIdx];
-
-              if (!bucket || bucket.qtyScaled <= 0n) {
-                continue;
-              }
-
-              const qtyStr = (Number(bucket.qtyScaled) / 10_000).toFixed(4);
-              const lotSuffix = item.restockBuckets.length > 1 ? `-${bIdx + 1}` : '';
-              const [lot] = await tx.insert(stockLots).values({
-                organizationId, productId: item.productId, warehouseId: whId, supplierId: bucket.supplierId,
-                lotCode: `${scNumber}-${item.productCode}${lotSuffix}`, receivedDate: payload.creditDate,
-                mfgDate: bucket.mfgDate, shelfExpiryDate: bucket.shelfExpiryDate,
-                supplierWarrantyUntil: bucket.supplierWarrantyUntil,
-                sourceDocType: 'SC', sourceDocId: scDoc.id, qtyReceivedBase: qtyStr, qtyRemainingBase: qtyStr,
-              }).returning();
-
-              await tx.insert(inventoryCostLayers).values({
-                organizationId, warehouseId: whId, productId: item.productId, lotId: lot?.id ?? null,
-                sourceType: 'SC', sourceId: scDoc.id, layerDate: payload.creditDate, qtyInBase: qtyStr,
-                qtyRemainingBase: qtyStr, unitCostMinor: bucket.unitCostMinor, remainingCostMinor: bucket.costMinor,
-              });
-            }
-          }
-        }
+        await persistCreditRestockLotsTx(tx, {
+          organizationId, scDocId: scDoc.id, scNumber, creditDate: payload.creditDate,
+          restockType: payload.restockType, quarantineWarehouseId: quarWhId,
+          defaultMainWarehouseId: defaults.mainWarehouseId, prepared: built.prepared,
+        });
 
         const nextBalance = invoice.balanceDueMinor > appliedToInvoice ? invoice.balanceDueMinor - appliedToInvoice : 0n;
         const nextCredited = invoice.creditedMinor + appliedToInvoice;
@@ -183,7 +180,23 @@ export async function createSalesCreditNote(
           diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(), appliedToInvoice: appliedToInvoice.toString(), unappliedByUnit },
         });
 
-        return { id: scDoc.id, creditNumber: scNumber, total: minorToNumber(built.totalCreditMinor), invoiceBalanceDue: minorToNumber(nextBalance) };
+        let refundVoucherNo: string | null = null;
+
+        if (cashRefundMinor > 0n) {
+          const refunded = await postSalesCreditCashRefundTx(tx, {
+            organizationId, branchId, actorId, customerId: invoice.customerId, scDocId: scDoc.id, scNumber,
+            invoiceNumber: invoice.invoiceNumber, creditDate: payload.creditDate, surplusByUnit, surplusMinor: cashRefundMinor,
+            refundBankAccountCode: payload.refundBankAccountCode, notes: payload.notes,
+          });
+
+          refundVoucherNo = refunded.refundVoucherNo;
+        }
+
+        return {
+          id: scDoc.id, creditNumber: scNumber, total: minorToNumber(built.totalCreditMinor),
+          invoiceBalanceDue: minorToNumber(nextBalance), refundMode: effectiveRefundMode,
+          cashRefunded: minorToNumber(cashRefundMinor), cashRefundMinor: cashRefundMinor.toString(), refundVoucherNo,
+        };
       },
     });
 

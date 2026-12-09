@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
@@ -7,6 +8,12 @@ import type { VoidDocumentTarget } from '../../components/ui/void-document-dialo
 import type { PrintTemplateKind } from './invoice-print-modal';
 import { SalesInvoiceRowActions } from './sales-invoice-row-actions';
 import type { SalesRegisterInvoiceRow } from './sales-register.api';
+
+const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', ParseKeys<'sales'>> = {
+  good_stock: 'invoices.returnRestock.good_stock',
+  quarantine_claim: 'invoices.returnRestock.quarantine_claim',
+  mixed: 'invoices.returnRestock.mixed',
+};
 
 export interface SalesInvoicesTableProps {
   rows: SalesRegisterInvoiceRow[];
@@ -80,6 +87,19 @@ export function SalesInvoicesTable({
                   <td className="px-4 py-3">
                     <p className="font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</p>
                     <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{inv.divisions.join(', ') || t('common:status.general')}</p>
+                    {inv.docType === 'SC' && inv.returnItems && inv.returnItems.length > 0 && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+                        <span className="max-w-[210px] truncate text-zinc-600 dark:text-zinc-300" title={inv.returnItems.map((it) => `${it.qty}× ${it.productName}`).join(', ')}>
+                          {inv.returnItems[0]?.qty}× {inv.returnItems[0]?.productName}
+                          {inv.returnItems.length > 1 && ` (+${inv.returnItems.length - 1})`}
+                        </span>
+                        {inv.restockType && (
+                          <Badge color={inv.restockType === 'quarantine_claim' ? 'amber' : 'emerald'} className="px-1.5 py-0 text-[10px]">
+                            {t(RESTOCK_LABEL_KEYS[inv.restockType])}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.total} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
                   <td className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" /></td>

@@ -4,6 +4,7 @@ import { buildReceiveRequest, type ReceiveFormValues } from './receive-payment-r
 
 const values: ReceiveFormValues = {
   customerId: 'cust-1',
+  paymentDate: '',
   amount: '5280',
   wht: '0',
   method: 'cash',
@@ -70,5 +71,12 @@ describe('buildReceiveRequest', () => {
     const request = buildReceiveRequest({ ...values, wht: '100' }, plan, '2026-12-09');
 
     expect(request.body).toMatchObject({ whtMajor: '100' });
+  });
+
+  it('uses an explicit paymentDate when backdated', () => {
+    const request = buildReceiveRequest({ ...values, paymentDate: '2026-12-07' }, plan, '2026-12-09');
+
+    expect(request.route).toBe('tranche');
+    expect(request.body).toMatchObject({ paymentDate: '2026-12-07' });
   });
 });

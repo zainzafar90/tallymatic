@@ -8,24 +8,19 @@ import {
   type TallymaticDb,
   type TallymaticTx,
 } from '@tallymatic/db';
-import { REPORT_ENGINES, type UpdateSmartSettingsInput } from '@tallymatic/shared';
-import { DomainError } from '../../infra/errors.js';
+import type { UpdateSmartSettingsInput } from '@tallymatic/shared';
+import { DomainError, ForbiddenError } from '../../infra/errors.js';
+import type { ActorRole } from '../../infra/tenant-context.js';
+import {
+  DEFAULT_FAVOURITE_REPORTS,
+  DEFAULT_SMART_MODULES,
+  DEFAULT_SMART_PREFERENCES,
+  LEGACY_FAVOURITE_REMAP,
+  MAX_FAVOURITES,
+  VALID_REPORT_ENGINE_IDS,
+} from './smart-settings-defaults.js';
 
-const MAX_FAVOURITES = 80;
-const VALID_REPORT_ENGINE_IDS = new Set(REPORT_ENGINES.map((e) => e.id));
-
-const LEGACY_FAVOURITE_REMAP: Record<string, string> = {
-  'party_statement:Customer Statement': 'party_statements:Customer Balances Statement',
-  'party_statement:Customer Statement (Invoice Detail)': 'party_statements:Customer Balances Statement',
-  'party_statement:Supplier Statement': 'party_statements:Supplier Balances Statement',
-  'party_statement:Combined Account Statement (Invoice Detail)': 'party_statements:Combined Account Balances Summary',
-  'serial_batch_warranty:Product Stock (By Location / Batch)': 'inventory_valuation:Product Stock (By Location / Batch)',
-  'serial_batch_warranty:Shelf-Warranty Expiry & RMA': 'warranty_claims_rma:Expiring Supplier Shelf-Warranty Stock',
-  'inventory_valuation:Stock Valuation': 'inventory_valuation:Stock Valuation (By Location)',
-  'financial_statements:Profit & Loss': 'financial_statements:Profit & Loss Account',
-  'receivables_aging:Customers Balances Summary': 'party_statements:Customer Balances Statement',
-  'business_unit_settlement:Division Open Receivables & Aging': 'business_unit_settlement:Division Cashbox & Tranche Settlement',
-};
+export { DEFAULT_FAVOURITE_REPORTS, DEFAULT_SMART_MODULES, DEFAULT_SMART_PREFERENCES };
 
 function normalizeFavouriteReportKeys(keys: string[]): string[] {
   const seen = new Set<string>();
@@ -46,48 +41,6 @@ function normalizeFavouriteReportKeys(keys: string[]): string[] {
 
   return out;
 }
-
-export const DEFAULT_SMART_MODULES: SmartModulesConfig = {
-  divisions: true,
-  warranty: true,
-  priceLists: true,
-  chequePrinting: true,
-  workforce: true,
-  pos: false,
-  projects: false,
-  manufacturing: false,
-  fixedAssets: false,
-  fx: false,
-  quotations: true,
-  orders: true,
-  purchaseOrders: true,
-  pdc: true,
-};
-
-export const DEFAULT_SMART_PREFERENCES: SmartPreferencesConfig = {
-  defaultInvoiceTemplate: 'mini',
-  warnOnOversale: true,
-  roundOffSales: false,
-  dateFormat: 'dd/mm/yyyy',
-};
-
-export const DEFAULT_FAVOURITE_REPORTS: string[] = [
-  'sales_register:Sale Invoices/Credits (By Date)',
-  'party_statements:Customer Balances Statement',
-  'party_statements:Supplier Balances Statement',
-  'receivables_aging:Aged Debtors Summary',
-  'party_statements:Combined Account Balances Summary',
-  'inventory_valuation:Stock Valuation (By Location)',
-  'inventory_valuation:Product Stock (By Location / Batch)',
-  'inventory_valuation:Out of Stock',
-  'inventory_valuation:Low Stock',
-  'inventory_valuation:Price List',
-  'financial_statements:Trial Balance',
-  'financial_statements:Profit & Loss Account',
-  'business_unit_settlement:Division Cashbox & Tranche Settlement',
-  'warranty_claims_rma:Expiring Supplier Shelf-Warranty Stock',
-  'governance_audit:Log List Report',
-];
 
 function normalizePrefs(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig {
   const merged = { ...DEFAULT_SMART_PREFERENCES, ...(raw ?? {}) };
@@ -135,10 +88,22 @@ export async function getOrgSmartSettings(db: TallymaticDb, organizationId: stri
 
 export async function updateOrgSmartSettings(
   db: TallymaticDb,
-  params: UpdateSmartSettingsInput & { organizationId: string; actorId?: string }
+  params: UpdateSmartSettingsInput & { organizationId: string; actorId?: string; actorRole?: ActorRole; isOrgAdmin?: boolean }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const existing = await lockOrSeedSmartSettingsTx(tx, params.organizationId);
+    const currentZeroPolicy = existing?.preferencesJson?.zeroCreditLimitPolicy ?? 'unlimited';
+    const requestedZeroPolicy = params.preferences?.zeroCreditLimitPolicy;
+    const currentPosCredit = existing?.preferencesJson?.allowPosCreditSales ?? true;
+    const requestedPosCredit = params.preferences?.allowPosCreditSales;
+    const changingAdminPolicy =
+      (requestedZeroPolicy !== undefined && requestedZeroPolicy !== currentZeroPolicy) ||
+      (requestedPosCredit !== undefined && requestedPosCredit !== currentPosCredit);
+
+    if (changingAdminPolicy && params.actorRole !== 'owner' && !params.isOrgAdmin) {
+      throw new ForbiddenError('Only an organization owner or admin can change credit sales policies');
+    }
+
     const nextModules: SmartModulesConfig = {
       ...DEFAULT_SMART_MODULES,
       ...(existing?.modulesJson ?? {}),

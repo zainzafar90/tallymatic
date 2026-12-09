@@ -8,6 +8,7 @@ import { minorToNumber } from '@tallymatic/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { loadSalesCreditSummariesTx } from './sales-register-credit-summary.helper.js';
 export { batchCreateInvoices } from './batch-invoice.service.js';
 export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
 
@@ -98,6 +99,7 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
     ]);
 
     const invIds = invRows.map((i) => i.id);
+    const pageScIds = invRows.filter((i) => i.docType === 'SC').map((i) => i.id);
     const pageCustIds = [...new Set(invRows.map((i) => i.customerId))];
     let custQuery;
 
@@ -107,13 +109,14 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
       custQuery = tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
     }
 
-    const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust] = await Promise.all([
+    const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust, scSummaryById] = await Promise.all([
       invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`)).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
       invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
       custQuery,
       slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
       slim ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
       slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
+      loadSalesCreditSummariesTx(tx, organizationId, pageScIds),
     ]);
 
       const custById = new Map(custRows.map((c) => [c.id, c]));
@@ -155,6 +158,7 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
         totalInvoices: totalRow?.cnt ?? invRows.length,
         invoices: invRows.map((i) => {
           const c = custById.get(i.customerId);
+          const scSummary = i.docType === 'SC' ? scSummaryById.get(i.id) : undefined;
 
           return {
             id: i.id, docType: i.docType, invoiceNumber: i.invoiceNumber, reference: i.reference ?? '',
@@ -166,6 +170,8 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
             balanceDue: minorToNumber(i.balanceDueMinor), status: i.status,
             daysPastDue: calcDaysPastDue(todayIso, i.dueDate, i.docType, i.status, i.balanceDueMinor),
             divisions: divsByInv.get(i.id) ?? [], lineCount: lineCountByInv.get(i.id) ?? 0,
+            returnItems: scSummary?.items,
+            restockType: scSummary?.restockType,
             journalEntryId: i.journalEntryId,
           };
         }),

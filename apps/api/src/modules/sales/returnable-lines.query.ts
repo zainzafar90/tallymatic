@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
-  businessUnits, claims, customers, products, salesInvoiceLines, salesInvoices,
+  businessUnits, claims, customers, invoiceUnitSlices, products, salesInvoiceLines, salesInvoices,
   withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
@@ -55,7 +55,9 @@ export interface ReturnableLineDto {
   productId: string;
   productCode: string;
   productName: string;
+  businessUnitId: string;
   divisionName: string;
+  unitSliceRemaining: number;
   qtySold: number;
   qtyCredited: number;
   qtyClaimed: number;
@@ -114,25 +116,14 @@ export async function listReturnableInvoiceLines(
 
       const candidateRows = await tx
         .select({
-          lineId: salesInvoiceLines.id,
-          invoiceId: salesInvoices.id,
-          invoiceNumber: salesInvoices.invoiceNumber,
-          invoiceDate: salesInvoices.invoiceDate,
-          reference: salesInvoices.reference,
-          invoiceStatus: salesInvoices.status,
-          invoiceTotalMinor: salesInvoices.totalMinor,
-          invoiceBalanceDueMinor: salesInvoices.balanceDueMinor,
-          customerId: customers.id,
-          customerName: customers.businessName,
-          customerAccountNumber: customers.accountNumber,
-          productId: products.id,
-          productCode: products.code,
-          productName: products.name,
-          divisionName: businessUnits.name,
-          qtyBase: salesInvoiceLines.qtyBase,
-          creditedQtyBase: salesInvoiceLines.creditedQtyBase,
-          lineTotalMinor: salesInvoiceLines.lineTotalMinor,
-          claimExpiresAt: salesInvoiceLines.claimExpiresAt,
+          lineId: salesInvoiceLines.id, invoiceId: salesInvoices.id, invoiceNumber: salesInvoices.invoiceNumber,
+          invoiceDate: salesInvoices.invoiceDate, reference: salesInvoices.reference, invoiceStatus: salesInvoices.status,
+          invoiceTotalMinor: salesInvoices.totalMinor, invoiceBalanceDueMinor: salesInvoices.balanceDueMinor,
+          customerId: customers.id, customerName: customers.businessName, customerAccountNumber: customers.accountNumber,
+          productId: products.id, productCode: products.code, productName: products.name,
+          businessUnitId: salesInvoiceLines.businessUnitId, divisionName: businessUnits.name,
+          qtyBase: salesInvoiceLines.qtyBase, creditedQtyBase: salesInvoiceLines.creditedQtyBase,
+          lineTotalMinor: salesInvoiceLines.lineTotalMinor, claimExpiresAt: salesInvoiceLines.claimExpiresAt,
         })
         .from(salesInvoiceLines)
         .innerJoin(salesInvoices, and(eq(salesInvoices.organizationId, organizationId), eq(salesInvoices.id, salesInvoiceLines.invoiceId)))
@@ -140,21 +131,23 @@ export async function listReturnableInvoiceLines(
         .innerJoin(products, and(eq(products.organizationId, organizationId), eq(products.id, salesInvoiceLines.productId)))
         .leftJoin(businessUnits, and(eq(businessUnits.organizationId, organizationId), eq(businessUnits.id, salesInvoiceLines.businessUnitId)))
         .where(and(...clauses))
-        .orderBy(
-          sql`CASE WHEN ${salesInvoices.balanceDueMinor} > 0 THEN 0 ELSE 1 END`,
-          desc(salesInvoices.invoiceDate),
-          desc(salesInvoices.createdAt),
-          asc(salesInvoiceLines.lineNo)
-        )
+        .orderBy(sql`CASE WHEN ${salesInvoices.balanceDueMinor} > 0 THEN 0 ELSE 1 END`, desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), asc(salesInvoiceLines.lineNo))
         .limit(limit * 2);
 
       const lineIds = candidateRows.map((r) => r.lineId);
-      const claimRows = lineIds.length > 0
-        ? await tx
-            .select({ sourceInvoiceLineId: claims.sourceInvoiceLineId, qtyBase: claims.qtyBase })
-            .from(claims)
-            .where(and(eq(claims.organizationId, organizationId), inArray(claims.sourceInvoiceLineId, lineIds), ne(claims.claimStatus, 'rejected')))
-        : [];
+      const invIds = [...new Set(candidateRows.map((r) => r.invoiceId))];
+      const [claimRows, sliceRows] = await Promise.all([
+        lineIds.length > 0
+          ? tx.select({ sourceInvoiceLineId: claims.sourceInvoiceLineId, qtyBase: claims.qtyBase }).from(claims)
+              .where(and(eq(claims.organizationId, organizationId), inArray(claims.sourceInvoiceLineId, lineIds), ne(claims.claimStatus, 'rejected')))
+          : Promise.resolve([]),
+        invIds.length > 0
+          ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId, remainingAmountMinor: invoiceUnitSlices.remainingAmountMinor })
+              .from(invoiceUnitSlices)
+              .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds)))
+          : Promise.resolve([]),
+      ]);
+      const sliceRemainingByKey = new Map(sliceRows.map((s) => [`${s.documentId}::${s.businessUnitId}`, s.remainingAmountMinor]));
       const claimedByLine = new Map<string, bigint>();
 
       for (const cl of claimRows) {
@@ -180,29 +173,15 @@ export async function listReturnableInvoiceLines(
         const warranty = computeWarrantyInfo(todayIso, row.claimExpiresAt ?? null);
 
         lines.push({
-          lineId: row.lineId,
-          invoiceId: row.invoiceId,
-          invoiceNumber: row.invoiceNumber,
-          invoiceDate: row.invoiceDate,
-          reference: row.reference ?? '',
-          invoiceStatus: row.invoiceStatus,
-          invoiceTotal: minorToNumber(row.invoiceTotalMinor),
-          invoiceBalanceDue: minorToNumber(row.invoiceBalanceDueMinor),
-          customerId: row.customerId,
-          customerName: row.customerName,
-          customerAccountNumber: row.customerAccountNumber,
-          productId: row.productId,
-          productCode: row.productCode,
-          productName: row.productName,
-          divisionName: row.divisionName ?? 'General',
-          qtySold,
-          qtyCredited: fromScaledQty(creditedScaled),
-          qtyClaimed: fromScaledQty(claimedScaled),
-          returnableQty: fromScaledQty(returnableScaled),
-          unitNetRate,
-          claimExpiresAt: row.claimExpiresAt ?? null,
-          warrantyDaysLeft: warranty.warrantyDaysLeft,
-          warrantyStatus: warranty.warrantyStatus,
+          lineId: row.lineId, invoiceId: row.invoiceId, invoiceNumber: row.invoiceNumber, invoiceDate: row.invoiceDate,
+          reference: row.reference ?? '', invoiceStatus: row.invoiceStatus, invoiceTotal: minorToNumber(row.invoiceTotalMinor),
+          invoiceBalanceDue: minorToNumber(row.invoiceBalanceDueMinor), customerId: row.customerId, customerName: row.customerName,
+          customerAccountNumber: row.customerAccountNumber, productId: row.productId, productCode: row.productCode,
+          productName: row.productName, businessUnitId: row.businessUnitId, divisionName: row.divisionName ?? 'General',
+          unitSliceRemaining: minorToNumber(sliceRemainingByKey.get(`${row.invoiceId}::${row.businessUnitId}`) ?? row.invoiceBalanceDueMinor),
+          qtySold, qtyCredited: fromScaledQty(creditedScaled), qtyClaimed: fromScaledQty(claimedScaled),
+          returnableQty: fromScaledQty(returnableScaled), unitNetRate, claimExpiresAt: row.claimExpiresAt ?? null,
+          warrantyDaysLeft: warranty.warrantyDaysLeft, warrantyStatus: warranty.warrantyStatus,
         });
 
         if (lines.length >= limit) {

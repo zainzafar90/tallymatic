@@ -4,6 +4,7 @@ import { resolveReceiptRoute, type ReceivePlan, type ReceiptMethod, type SplitMo
 
 export interface ReceiveFormValues {
   customerId: string;
+  paymentDate: string;
   amount: string;
   wht: string;
   method: ReceiptMethod;
@@ -36,7 +37,7 @@ function buildTrancheBody(values: ReceiveFormValues, plan: ReceivePlan, today: s
 
   return {
     customerId: values.customerId,
-    paymentDate: today,
+    paymentDate: values.paymentDate || today,
     amountMajor: values.amount.trim(),
     whtMajor: hasWht ? wht : undefined,
     paymentMode: PAYMENT_MODE[values.method],

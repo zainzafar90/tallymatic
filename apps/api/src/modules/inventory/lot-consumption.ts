@@ -17,6 +17,7 @@ export interface ConsumeInventoryParams {
   supplierId?: string;
   excludeExpiredAsOf?: string;
   allowQuarantine?: boolean;
+  excludeLotIds?: Set<string>;
 }
 
 export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInventoryParams) {
@@ -54,13 +55,19 @@ export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInvent
     .where(and(eq(stockLots.productId, params.productId), eq(stockLots.warehouseId, params.warehouseId)));
   const lotById = new Map(lotRows.map((lot) => [lot.id, lot]));
 
-  const scopedLayers = params.supplierId
-    ? layerRows.filter((layer) => {
-        const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
+  const scopedLayers = layerRows.filter((layer) => {
+    if (params.excludeLotIds && layer.lotId && params.excludeLotIds.has(layer.lotId)) {
+      return false;
+    }
 
-        return lot?.supplierId === params.supplierId;
-      })
-    : layerRows;
+    if (params.supplierId) {
+      const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
+
+      return lot?.supplierId === params.supplierId;
+    }
+
+    return true;
+  });
 
   const consumed = consumeCostLayers(
     scopedLayers.map((layer) => {

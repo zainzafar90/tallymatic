@@ -1,15 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { addDaysIso } from '@tallymatic/accounting-core';
 import {
-  auditLogs,
-  costLayerConsumptions,
-  customers,
-  invoiceUnitSlices,
-  salesInvoiceLines,
-  salesInvoices,
-  withTenantTx,
-  type TallymaticDb,
-  type TallymaticTx,
+  auditLogs, costLayerConsumptions, customers, invoiceUnitSlices,
+  salesInvoiceLines, salesInvoices, withTenantTx, type TallymaticDb, type TallymaticTx,
 } from '@tallymatic/db';
 import type { CreateCombinedInvoiceInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
@@ -19,16 +12,13 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
-import {
-  assertActorInvoiceGuardrailsTx,
-  assertCustomerCreditLimitTx,
-  resolveInvoiceBranchIdTx,
-} from './invoice-guard.helper.js';
+import { assertActorInvoiceGuardrailsTx, assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx } from './invoice-guard.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 
 export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'> {
   overrideCreditLimit?: boolean;
   skipCreditLimitCheck?: boolean;
+  skipZeroCreditLimitBlock?: boolean;
   skipPriceDiscountGuard?: boolean;
   lines: InvoiceLineRequest[];
   organizationId: string;
@@ -79,6 +69,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
     creditLimitMinor: customer.creditLimitMinor, invoiceTotalMinor: prepared.totalMinor,
     inlineReceiptMajor: input.inlineReceipt?.amountMajor,
     overrideCreditLimit: Boolean(guard.allowCreditOverride || input.skipCreditLimitCheck),
+    skipZeroCreditLimitBlock: input.skipZeroCreditLimitBlock,
   });
 
   const journal = await postJournalInTx(tx, {

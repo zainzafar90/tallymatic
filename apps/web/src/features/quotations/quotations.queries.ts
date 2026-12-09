@@ -18,6 +18,7 @@ export function useQuotationsList(params: QuotationsFilterParams) {
       params.offset ?? 0,
       params.q ?? '',
       params.customerId ?? '',
+      (params.customerIds ?? []).join(','),
       params.status ?? 'all',
       params.dateFrom ?? '',
       params.dateTo ?? '',

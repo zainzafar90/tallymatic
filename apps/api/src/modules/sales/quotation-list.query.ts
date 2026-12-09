@@ -11,6 +11,7 @@ export interface QuotationListOptions {
   offset?: number;
   q?: string;
   customerId?: string;
+  customerIds?: string[];
   status?: 'all' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
   dateFrom?: string;
   dateTo?: string;
@@ -42,6 +43,10 @@ export async function listSalesQuotations(db: TallymaticDb, organizationId: stri
 
       if (opts?.customerId) {
         clauses.push(eq(salesOrders.customerId, opts.customerId));
+      }
+
+      if (opts?.customerIds && opts.customerIds.length > 0) {
+        clauses.push(inArray(salesOrders.customerId, opts.customerIds));
       }
 
       if (opts?.status && opts.status !== 'all') {

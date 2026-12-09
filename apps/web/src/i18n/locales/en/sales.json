@@ -32,6 +32,7 @@
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Shown on printed invoice...",
     "creditBanner": "Projected exposure ({{exposure}}) exceeds credit limit ({{limit}}). Collect cash below or authorize a manager override.",
+    "creditNotSetBanner": "This customer has no credit limit set (projected balance {{exposure}}). Collect full payment or authorize a manager override.",
     "managerOverride": "Manager Override",
     "addCustomer": "+ Add Customer",
     "moreOptions": "More options"
@@ -155,6 +156,11 @@
     "due": "due",
     "dueToday": "Due Today",
     "overdueDays": "Overdue {{count}}d",
+    "returnRestock": {
+      "good_stock": "Back to Stock",
+      "quarantine_claim": "Quarantine",
+      "mixed": "Mixed Stock"
+    },
     "empty": "No invoices match these filters."
   },
   "rowActions": {
@@ -416,6 +422,15 @@
       "cross_offset_with_clearing": "Apply to Customer's Other Open Bills",
       "cash_refund": "Refund Cash / Bank Now"
     },
+    "refund": {
+      "heading": "Paid amount over open bill ({{amount}}) — how should we settle it?",
+      "walkInCashOnly": "Walk-in / cash counter returns are refunded in cash.",
+      "cashTitle": "Refund Cash",
+      "cashHint": "Pay cash or bank back to the customer right now.",
+      "creditTitle": "Adjust in Customer Account",
+      "creditHint": "Keep the cash and deduct this amount from their balance.",
+      "payFromAccount": "Refund from Account"
+    },
     "overrideExpired": "Manager override: accept out-of-warranty claim",
     "previewSwap": "Will issue {{qty}} fresh replacement unit from stock & quarantine faulty item from {{invoice}} (balance unchanged).",
     "previewCut": "Will cut {{amount}} directly off {{invoice}} (new balance: {{afterBalance}}). Other invoices stay untouched.",
@@ -425,6 +440,7 @@
     "submitClaim": "Post Warranty Claim",
     "toast": {
       "returned": "Posted {{creditNumber}} directly against {{invoice}}",
+      "returnedWithCash": "Posted {{creditNumber}} and cash refund {{refundVoucherNo}}",
       "claimed": "Logged Warranty Claim {{claimNumber}} against {{invoice}}"
     }
   },

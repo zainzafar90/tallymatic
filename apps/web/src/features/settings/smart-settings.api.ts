@@ -22,6 +22,8 @@ export interface SmartPreferencesDto {
   warnOnOversale: boolean;
   roundOffSales: boolean;
   dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd';
+  zeroCreditLimitPolicy?: 'unlimited' | 'block_credit';
+  allowPosCreditSales?: boolean;
 }
 
 export interface SmartSettingsResponse {
@@ -52,6 +54,8 @@ export const FALLBACK_SMART_SETTINGS: SmartSettingsResponse = {
     warnOnOversale: true,
     roundOffSales: false,
     dateFormat: 'dd/mm/yyyy',
+    zeroCreditLimitPolicy: 'unlimited',
+    allowPosCreditSales: true,
   },
   favouriteReports: [],
 };

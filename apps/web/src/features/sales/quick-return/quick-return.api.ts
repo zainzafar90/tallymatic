@@ -1,3 +1,4 @@
+import type { SalesCreditRefundMode } from '@tallymatic/shared';
 import { requestJson } from '../../../app/http-client';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 
@@ -16,7 +17,9 @@ export interface ReturnableLineDto {
   productId: string;
   productCode: string;
   productName: string;
+  businessUnitId: string;
   divisionName: string;
+  unitSliceRemaining: number;
   qtySold: number;
   qtyCredited: number;
   qtyClaimed: number;
@@ -61,11 +64,13 @@ export function postQuickSalesReturn(
     invoiceId: string;
     creditDate: string;
     restockType: 'good_stock' | 'quarantine_claim';
+    refundMode?: SalesCreditRefundMode;
+    refundBankAccountCode?: string;
     notes?: string;
     lines: Array<{ invoiceLineId: string; productId: string; qty: number }>;
   },
   idempotencyKey: string
-): Promise<{ credit: { id: string; creditNumber: string; total: number } }> {
+): Promise<{ credit: { id: string; creditNumber: string; total: number; refundVoucherNo?: string | null; cashRefunded?: number } }> {
   return requestJson('/api/sales/credits', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },

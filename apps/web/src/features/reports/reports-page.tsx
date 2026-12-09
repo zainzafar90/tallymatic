@@ -40,7 +40,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
   const [activeRunner, setActiveRunner] = useState<{ engine: ReportEngineItem; preset: string } | null>(null);
   const [openedReportId, setOpenedReportId] = useState<string | null>(null);
 
-  const engines = reportsQuery.data?.engines ?? [];
+  const engines = useMemo(() => reportsQuery.data?.engines ?? [], [reportsQuery.data?.engines]);
 
   useEffect(() => {
     if (!initialReportId || openedReportId === initialReportId || engines.length === 0) {

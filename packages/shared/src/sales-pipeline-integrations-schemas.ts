@@ -47,10 +47,15 @@ export const dispatchSalesOrderSchema = z.object({
   notes: z.string().max(400).optional(),
 });
 
+export const SALES_CREDIT_REFUND_MODES = ['credit_khata', 'cash_refund'] as const;
+export type SalesCreditRefundMode = (typeof SALES_CREDIT_REFUND_MODES)[number];
+
 export const createSalesCreditSchema = z.object({
   invoiceId: z.string().uuid(),
   creditDate: isoDateSchema,
   restockType: z.enum(['good_stock', 'quarantine_claim']).default('good_stock'),
+  refundMode: z.enum(SALES_CREDIT_REFUND_MODES).optional(),
+  refundBankAccountCode: z.string().trim().min(2).max(20).optional(),
   notes: z.string().max(400).optional(),
   lines: z
     .array(

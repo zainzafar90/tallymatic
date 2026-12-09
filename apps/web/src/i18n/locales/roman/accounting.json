@@ -44,6 +44,7 @@
       "sharedTillSupplierPayout": "Shared till se supplier ko adaigi",
       "supplierCreditCrossOffset": "Supplier credit cross-offset",
       "receiptRefundClearing": "Receipt refund clearing",
+      "salesCreditRefundClearing": "Sales return cash refund clearing",
       "contraCrossUnitOffset": "Contra cross-unit offset",
       "sharedTillCollection": "Shared till ki wasooli",
       "creditOffsetReclass": "Credit offset reclass",

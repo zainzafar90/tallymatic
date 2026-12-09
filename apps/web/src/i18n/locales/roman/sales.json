@@ -32,6 +32,7 @@
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Chhapay hue invoice par nazar aayega...",
     "creditBanner": "Mutawaqqa udhaar ({{exposure}}) credit limit ({{limit}}) se zyada hai. Neechay cash wasool karein ya manager override ki ijazat dein.",
+    "creditNotSetBanner": "Is customer ki koi credit limit set nahi hai (mutawaqqa baqaya {{exposure}}). Poora cash wasool karein ya manager override ki ijazat dein.",
     "managerOverride": "Manager Override",
     "addCustomer": "+ Customer Shamil Karein",
     "moreOptions": "Mazeed options"
@@ -155,6 +156,11 @@
     "due": "wasooli",
     "dueToday": "Aaj Wasooli",
     "overdueDays": "{{count}}d Mutaakhir",
+    "returnRestock": {
+      "good_stock": "Stock Wapas",
+      "quarantine_claim": "Quarantine",
+      "mixed": "Mila Jula Stock"
+    },
     "empty": "In filters ke mutabiq koi invoice nahi mili."
   },
   "rowActions": {
@@ -416,6 +422,15 @@
       "cross_offset_with_clearing": "Customer ke Doosre Baqaya Bills mein Kaatein",
       "cash_refund": "Abhi Cash / Bank Wapas Karein"
     },
+    "refund": {
+      "heading": "Ada shuda raqam ({{amount}}) — is ka hisaab kaise karein?",
+      "walkInCashOnly": "Walk-in / cash counter wapsi hamesha cash mein wapas hoti hai.",
+      "cashTitle": "Cash Wapas Karein",
+      "cashHint": "Customer ko abhi drawer ya bank se cash wapas karein.",
+      "creditTitle": "Khata mein Adjust Karein",
+      "creditHint": "Cash apne paas rakhein aur yeh raqam un ke khata se kaat dein.",
+      "payFromAccount": "Kis Account se Wapsi"
+    },
     "overrideExpired": "Manager ijazat: warranty khatam hone ke bawajood claim qubool karein",
     "previewSwap": "Stock se {{qty}} naya piece jaari hoga aur {{invoice}} ka kharab piece quarantine hoga (bill baqaya tabdeel nahi hoga).",
     "previewCut": "Seedha {{invoice}} se {{amount}} kaat jayega (naya baqaya: {{afterBalance}}). Baqi bills nahi chheray jayenge.",
@@ -425,6 +440,7 @@
     "submitClaim": "Warranty Claim Darj Karein",
     "toast": {
       "returned": "{{creditNumber}} seedha {{invoice}} ke khilaaf post ho gaya",
+      "returnedWithCash": "{{creditNumber}} aur cash wapsi {{refundVoucherNo}} post ho gayi",
       "claimed": "Warranty Claim {{claimNumber}} seedha {{invoice}} par darj ho gaya"
     }
   },

@@ -129,6 +129,7 @@
     "customerPlaceholder": "Customer talash karein...",
     "balance": "Baqi {{amount}}",
     "amount": "Raqam",
+    "paymentDate": "Wasooli ki tareekh",
     "fullBalance": "Poora baqi",
     "into": "Wasooli kahan",
     "cash": "Cash drawer",

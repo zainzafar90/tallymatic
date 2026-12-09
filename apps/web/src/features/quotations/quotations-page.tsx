@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import type { SelectOption } from '../../components/ui/select';
 import { InvoicePrintModal, type PrintTemplateKind } from '../sales/invoice-print-modal';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { QuotationPrintModal } from './quotation-print-modal';
@@ -31,7 +32,7 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
   const [search, setSearch] = useState('');
-  const [customerId, setCustomerId] = useState('');
+  const [customers, setCustomers] = useState<SelectOption[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [statusFilter, setStatusFilter] = useState<QuotationStatusFilter>('all');
@@ -47,11 +48,13 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
   }, [initialAction, onConsumeAction, onNavigate]);
 
   const debouncedSearch = useDebouncedValue(search, 180);
+  const customerIds = customers.map((c) => c.value);
+  const customerIdsKey = customerIds.join(',');
   const listQuery = useQuotationsList({
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
     q: debouncedSearch || undefined,
-    customerId: customerId || undefined,
+    customerIds: customerIds.length > 0 ? customerIds : undefined,
     status: statusFilter,
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
@@ -62,11 +65,11 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch, customerId, dateFrom, dateTo, statusFilter]);
+  }, [debouncedSearch, customerIdsKey, dateFrom, dateTo, statusFilter]);
 
   function clearFilters() {
     setSearch('');
-    setCustomerId('');
+    setCustomers([]);
     setDateFrom('');
     setDateTo('');
     setStatusFilter('all');
@@ -133,12 +136,12 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
 
       <QuotationsFilters
         search={search}
-        customerId={customerId}
+        customers={customers}
         dateFrom={dateFrom}
         dateTo={dateTo}
         status={statusFilter}
         onSearchChange={setSearch}
-        onCustomerChange={setCustomerId}
+        onCustomersChange={setCustomers}
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}
         onStatusChange={setStatusFilter}

@@ -72,6 +72,8 @@ export function createSmartSettingsRoutes(db: TallymaticDb, adminDb: TallymaticD
         ...body,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        actorRole: c.get('actorRole'),
+        isOrgAdmin: c.get('isOrgAdmin'),
       });
 
       return c.json({ ok: true, settings });

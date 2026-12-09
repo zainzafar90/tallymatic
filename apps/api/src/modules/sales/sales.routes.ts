@@ -95,15 +95,22 @@ export function createSalesRoutes(db: TallymaticDb) {
 
   router.openapi(
     createRoute({
-      method: 'post',
-      path: '/api/sales/credits',
-      tags: ['Sales & Tranches'],
+      method: 'post', path: '/api/sales/credits', tags: ['Sales & Tranches'],
       request: { body: { content: { 'application/json': { schema: createSalesCreditSchema } } } },
       responses: { 201: { description: 'Posted SC sales credit note with restock & division slice adjustment' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const data = await createSalesCreditNote(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+      const perms = c.get('permissions');
+      const isAdmin = c.get('isOrgAdmin');
+      const role = c.get('actorRole');
+
+      if (body.refundMode === 'cash_refund') {
+        assertPermissionOrRole(perms, isAdmin, role, 'customer_refunds', 'add', 'owner', 'manager', 'clerk');
+      }
+
+      const canPostCashRefund = isAdmin || (perms !== undefined ? (perms.customer_refunds ?? []).includes('add') : ['owner', 'manager', 'clerk'].includes(role));
+      const data = await createSalesCreditNote(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), canPostCashRefund, idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
     }

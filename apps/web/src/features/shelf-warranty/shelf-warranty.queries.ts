@@ -1,6 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
-import { fetchShelfWarranty, postSettleSupplierRma, type ClaimsPageParams } from './shelf-warranty.api';
+import {
+  fetchShelfWarranty,
+  postSettleQuarantineLot,
+  postSettleSupplierRma,
+  type ClaimsPageParams,
+} from './shelf-warranty.api';
 
 export function useShelfWarranty(params: ClaimsPageParams) {
   return useQuery({
@@ -15,6 +20,17 @@ export function useSettleSupplierRma() {
 
   return useMutation({
     mutationFn: postSettleSupplierRma,
+    onSuccess: () => {
+      invalidateLedgerQueries(queryClient);
+    },
+  });
+}
+
+export function useSettleQuarantineLot() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: postSettleQuarantineLot,
     onSuccess: () => {
       invalidateLedgerQueries(queryClient);
     },

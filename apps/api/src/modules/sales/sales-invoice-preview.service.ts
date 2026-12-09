@@ -3,6 +3,7 @@ import { calculateDocumentLine } from '@tallymatic/accounting-core';
 import {
   businessUnits,
   customers,
+  orgSmartSettings,
   products,
   withTenantTx,
   type TallymaticDb,
@@ -35,7 +36,7 @@ export async function previewSalesInvoice(
     }
 
     const prodIds = [...new Set(input.lines.map((l) => l.productId))];
-    const [prodRows, unitRows, priceOverrides, balanceMap] = await Promise.all([
+    const [prodRows, unitRows, priceOverrides, balanceMap, [settingsRow]] = await Promise.all([
       tx
         .select()
         .from(products)
@@ -43,6 +44,11 @@ export async function previewSalesInvoice(
       tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
       lookupCustomerPriceOverridesTx(tx, organizationId, customer.id),
       queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
+      tx
+        .select({ preferencesJson: orgSmartSettings.preferencesJson })
+        .from(orgSmartSettings)
+        .where(eq(orgSmartSettings.organizationId, organizationId))
+        .limit(1),
     ]);
 
     const prodById = new Map(prodRows.map((p) => [p.id, p]));
@@ -133,8 +139,11 @@ export async function previewSalesInvoice(
     const inlinePaidMinor =
       input.inlineReceiptAmountMajor !== undefined ? toMinor(input.inlineReceiptAmountMajor) : 0n;
     const projectedExposureMinor = currentBalanceMinor + totalMinor - inlinePaidMinor;
+    const blockZero = settingsRow?.preferencesJson?.zeroCreditLimitPolicy === 'block_credit';
     const creditLimitExceeded =
-      customer.creditLimitMinor > 0n && projectedExposureMinor > customer.creditLimitMinor;
+      inlinePaidMinor < totalMinor &&
+      ((customer.creditLimitMinor > 0n && projectedExposureMinor > customer.creditLimitMinor) ||
+        (customer.creditLimitMinor <= 0n && blockZero && projectedExposureMinor > 0n));
 
     return {
       customerId: customer.id,

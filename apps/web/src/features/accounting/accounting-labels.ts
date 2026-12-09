@@ -17,6 +17,7 @@ const REASON_KEYS: Record<string, AccountingKey> = {
   shared_till_supplier_payout: 'clearing.reasons.sharedTillSupplierPayout',
   supplier_credit_cross_offset: 'clearing.reasons.supplierCreditCrossOffset',
   receipt_refund_clearing: 'clearing.reasons.receiptRefundClearing',
+  sales_credit_refund_clearing: 'clearing.reasons.salesCreditRefundClearing',
   contra_cross_unit_offset: 'clearing.reasons.contraCrossUnitOffset',
   shared_till_collection: 'clearing.reasons.sharedTillCollection',
   credit_offset_reclass: 'clearing.reasons.creditOffsetReclass',

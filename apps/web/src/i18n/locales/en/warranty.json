@@ -12,7 +12,8 @@
     }
   },
   "toast": {
-    "rmaSettled": "Settled supplier claim: {{claimNumber}}"
+    "rmaSettled": "Settled supplier claim: {{claimNumber}}",
+    "quarantineSettled": "Settled quarantine lot {{lotCode}} ({{voucherNo}})"
   },
   "lots": {
     "columns": {
@@ -32,9 +33,21 @@
     "units_one": "{{count}} unit",
     "units_other": "{{count}} units"
   },
+  "quarantine": {
+    "heading": "Quarantine Claim Stock ({{count}})",
+    "subtitle": "Defective units held in 230102 Quarantine Stock awaiting supplier recovery or write-off.",
+    "empty": "No defective stock currently sitting in quarantine.",
+    "sourceDoc": "Source: {{doc}}",
+    "linkedClaimHint": "Claim {{claimNumber}} — settle below"
+  },
   "rma": {
     "heading": "Customer Warranty Claims & Supplier Recovery ({{count}})",
     "empty": "No warranty claims logged yet. Open <b>Customer Ledger</b> and log a claim on any invoice to watch defective items move into Quarantine Claim Stock (230102) and queue here.",
+    "unassignedSupplier": "Unassigned / Direct Stock",
+    "pickSupplier": "Assign supplier...",
+    "pickSupplierFirst": "Select a supplier before settling as Supplier Credit Note",
+    "customerMeta": "Customer: {{customer}}",
+    "invoiceMeta": "Invoice: {{invoice}}",
     "replaced": "Supplier Replaced Stock",
     "creditNote": "Supplier Credit Note",
     "writeOff": "Write Off Loss",
