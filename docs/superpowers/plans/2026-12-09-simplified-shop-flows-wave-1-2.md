@@ -128,6 +128,27 @@
 - [ ] Move bank ledger, products, adjustments, returns, audit log, claims and warehouses to `limit`/`offset` + server total + `PaginationBar`; remove hard caps (50/150/500); totals are for the filtered set (API tests per endpoint).
 - [ ] `pnpm check` + PG green; commit "Page every remaining list on the server".
 
-## Not in this plan (next waves)
+## Wave 3 (UI on the existing API, after Wave 2)
 
-Branch switcher + Division filter, Close Day, invoice inline context (balance, last rate, cross-Branch stock, IMEI), inline add, post-save sheet, Khata running balance and reminders, setup presets, password reset (needs an email provider decision), RBAC catalog cleanup (P0-11).
+### Task 10: Invoice and Bill form (spec §5.3, §5.10)
+- [ ] `Cash | Credit` toggle at the top of New Invoice and `Credit | Paid` on New Bill; Cash posts the full amount received into the current drawer through the existing inline-receipt path.
+- [ ] Under the customer: current balance and credit limit. Per line: last rate sold to this customer (new read-only query if none exists, tenant-scoped) and stock per location from existing stock data.
+- [ ] Supplier Bill # visible on New Bill; Due Date/Ref/Notes/Discount/Tax under "More options"; Tax % hidden unless the org has NTN/STRN.
+- [ ] Inline `+ Add Customer` / `+ Add Supplier` / `+ Add Product` modals in pickers (existing create endpoints).
+- [ ] Post-save sheet `Print · WhatsApp · New` and `Save & New`; WhatsApp never auto-sends.
+- [ ] Tests per behaviour; `pnpm check`; commit "Add cash/credit toggle, inline context and post-save actions to invoices and bills".
+
+### Task 11: Khata upgrades (spec §5.3)
+- [ ] Running balance on every party timeline row (computed server-side in bigint).
+- [ ] Search by name, phone or account code; default sort biggest balance first with zeros hidden, done in SQL before paging; typing a search includes zero balances.
+- [ ] `WhatsApp Reminder` with previewed polite text in English / Roman Urdu.
+- [ ] PG tests for running balance and sort; `pnpm check`; commit "Add running balance, phone search and reminders to Khata".
+
+### Task 12: Stock transfer and onboarding (spec §5.5, §5.8)
+- [ ] Stock Transfer shows `From: 12 → 7 · To: 0 → 5` per line; launchable from a product row.
+- [ ] Sign-up asks language + one shop-type preset; preset maps to Smart Modules.
+- [ ] Tests; `pnpm check`; commit "Show transfer before/after stock and add shop-type onboarding".
+
+## Wave 4 (backend, spec §5.11) — next
+
+Branch-aware posting, Branch drawer vs Division cashbox (decision pending Neon), Branch-aware claims, Close Day subsystem, IMEI capture and lookup, Branch/Division filters, Branch provisioning + staff default Branch, session/masking contract. Then: password reset (email provider decision), RBAC catalog cleanup (P0-11), photo attachments (storage).
