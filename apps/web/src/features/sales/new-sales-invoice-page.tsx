@@ -9,6 +9,7 @@ import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
+import { defaultSettlement } from './default-settlement';
 import { InlineReceiptPanel } from './inline-receipt-panel';
 import { previewLinesOf } from './invoice-post-payload';
 import { InvoicePostSave, type PostedInvoice } from './invoice-post-save';
@@ -50,7 +51,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
   const [hdr, setHdr] = useState(EMPTY_HDR);
   const [lines, setLines] = useState<SalesDraftLine[]>([createEmptySalesLine('l-1')]);
-  const [settlement, setSettlement] = useState<Settlement>('later');
+  const [settlementChoice, setSettlementChoice] = useState<Settlement | null>(null);
   const [rcp, setRcp] = useState(EMPTY_RCP);
   const [moreOpen, setMoreOpen] = useState(false);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
@@ -73,6 +74,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const customerFallback = selectedCustomer
     ? { value: selectedCustomer.id, label: selectedCustomer.businessName, description: selectedCustomer.accountNumber }
     : fallbackParty && { value: fallbackParty.id, label: fallbackParty.name, description: fallbackParty.accountNumber };
+  const settlement = settlementChoice ?? defaultSettlement({ customerId, customerName: selectedCustomer?.businessName ?? fallbackParty?.name });
   const typedReceipt = settlement === 'now' ? rcp.amount.trim() : '';
   const previewQuery = useInvoicePreview({
     customerId, invoiceDate: hdr.invoiceDate, inlineReceiptAmountMajor: typedReceipt || undefined,
@@ -123,7 +125,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     if (!keepParty) {
       setCustomerId('');
       setSelectedCustomer(null);
-      setSettlement('later');
+      setSettlementChoice(null);
     }
   }
 
@@ -152,7 +154,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
           onBack={() => onNavigate('sales-invoices')}
           onSaveAndNew={() => void post('new')}
         />
-        <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlement} />
+        <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlementChoice} />
         <InvoiceHeaderCard
           salespeople={data.salespeople} activeCustomerId={customerId} selectedCustomer={customerSummary}
           customerFallback={customerFallback || undefined} invoiceDate={hdr.invoiceDate} dueDate={hdr.dueDate} reference={hdr.reference}
