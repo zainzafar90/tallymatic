@@ -13,12 +13,12 @@ export function useTaxOverview() {
   return useQuery({ queryKey: queryKeys.taxOverview, queryFn: fetchTaxOverview });
 }
 
-export function useIrisAnnexH1() {
-  return useQuery({ queryKey: [...queryKeys.taxOverview, 'h1'], queryFn: fetchIrisAnnexH1 });
+export function useIrisAnnexH1(month: string) {
+  return useQuery({ queryKey: [...queryKeys.taxOverview, 'h1', month], queryFn: () => fetchIrisAnnexH1(month), enabled: Boolean(month) });
 }
 
-export function useIrisAnnexJ() {
-  return useQuery({ queryKey: [...queryKeys.taxOverview, 'j'], queryFn: fetchIrisAnnexJ });
+export function useIrisAnnexJ(month: string) {
+  return useQuery({ queryKey: [...queryKeys.taxOverview, 'j', month], queryFn: () => fetchIrisAnnexJ(month), enabled: Boolean(month) });
 }
 
 export function useTaxMutations() {

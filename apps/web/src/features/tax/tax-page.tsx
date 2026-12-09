@@ -141,7 +141,7 @@ export function TaxPage() {
         </TableContainer>
       </div>
 
-      <TaxAnnexSection />
+      <TaxAnnexSection isRegistered={Boolean(data.organization.ntn || data.organization.stn)} />
 
       <TaxActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
     </div>

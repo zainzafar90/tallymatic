@@ -30,8 +30,8 @@ export const enqueueFiscalOutboxSchema = z.object({
 });
 
 export const irisAnnexQuerySchema = z.object({
-  fromDate: isoDateSchema.optional(),
-  toDate: isoDateSchema.optional(),
+  fromDate: isoDateSchema,
+  toDate: isoDateSchema,
   format: z.enum(['json', 'csv']).default('json'),
 });
 

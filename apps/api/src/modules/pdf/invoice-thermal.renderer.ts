@@ -6,6 +6,7 @@ import {
   measureThermalHeight,
   renderPdfBuffer,
   safeText,
+  taxLabel,
   type PdfDoc,
 } from './pdf-core.helper.js';
 
@@ -61,7 +62,7 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
   }
 
   if (d.invoice.tax > 0) {
-    drawThermalTwoCol(doc, m, w, 'GST / Tax', formatMoney(d.invoice.tax, d.org.currency));
+    drawThermalTwoCol(doc, m, w, taxLabel(d.org, 'GST / Tax'), formatMoney(d.invoice.tax, d.org.currency));
   }
 
   drawThermalTwoCol(doc, m, w, 'NET TOTAL', formatMoney(d.invoice.total, d.org.currency), { bold: true, size: 8.5 });

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
-import { DATASET_LABEL_KEYS } from './octal-import-drawer';
+import { DATASET_LABEL_KEYS } from './octal-import-datasets';
 import type { PlatformOverviewResponse } from './platform.api';
 
 type PlatformKey = ParseKeys<'platform'>;

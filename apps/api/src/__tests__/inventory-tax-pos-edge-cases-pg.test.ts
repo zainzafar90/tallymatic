@@ -134,9 +134,9 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Inventory, Tax & POS Edge-Case Regre
       uomId: boxUom.id,
     });
     expect(trfRes.status).toBe(201);
-    const h1 = (await (await app.request('/api/tax/iris/annex-h1')).json()) as { rows: Array<{ purchasedQty: number }> };
+    const h1 = (await (await app.request('/api/tax/iris/annex-h1?fromDate=2020-01-01&toDate=2099-12-31')).json()) as { rows: Array<{ purchasedQty: number }> };
     expect(h1.rows[0]?.purchasedQty).toBe(24);
-    const h1Csv = await (await app.request('/api/tax/iris/annex-h1?format=csv')).text();
+    const h1Csv = await (await app.request('/api/tax/iris/annex-h1?fromDate=2020-01-01&toDate=2099-12-31&format=csv')).text();
     expect(h1Csv).toContain("'=CMD|calc!A0 Pack");
 
     /* Blockers #1 & #2: under-tendered POS checkout rolls back SI completely */

@@ -164,8 +164,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Claim/Contra Lock Order, Fixed Asset
 
     expect(combinedStmt.report.rows.every((r) => r.role === 'Customer')).toBe(true);
 
-    expect((await app.request('/api/tax/iris/annex-h1')).status).toBe(403);
-    expect((await app.request('/api/tax/iris/annex-j')).status).toBe(403);
+    expect((await app.request('/api/tax/iris/annex-h1?fromDate=2020-01-01&toDate=2099-12-31')).status).toBe(403);
+    expect((await app.request('/api/tax/iris/annex-j?fromDate=2020-01-01&toDate=2099-12-31')).status).toBe(403);
 
     const taxMask = (await (await app.request('/api/tax/overview')).json()) as { summary: { inputGst: number; whtPayable: number } };
 

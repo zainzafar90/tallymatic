@@ -45,6 +45,10 @@ export function mapOrgLetterhead(org: typeof organizations.$inferSelect | undefi
   };
 }
 
+export function taxLabel(org: Pick<OrgLetterhead, 'ntn' | 'stn'>, registeredLabel: string): string {
+  return org.ntn || org.stn ? registeredLabel : 'Tax';
+}
+
 export function safeText(raw: string | number | null | undefined, fallback = ''): string {
   if (raw === null || raw === undefined) {
     return fallback;

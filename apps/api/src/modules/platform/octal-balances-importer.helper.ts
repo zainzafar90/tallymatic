@@ -1,6 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, type TallymaticTx } from '@tallymatic/db';
+import { accounts, importBatches, type TallymaticTx } from '@tallymatic/db';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -16,6 +16,18 @@ const BLOCKED_RAW_TB_CONTROLS = new Set<string>([
   NOMINAL_CODES.QUARANTINE_STOCK,
 ]);
 
+async function assertNoPriorOpeningImportTx(tx: TallymaticTx, organizationId: string): Promise<void> {
+  const [prior] = await tx
+    .select({ id: importBatches.id })
+    .from(importBatches)
+    .where(and(eq(importBatches.organizationId, organizationId), eq(importBatches.entityType, 'opening_balances'), eq(importBatches.status, 'imported')))
+    .limit(1);
+
+  if (prior) {
+    throw new DomainError('Opening balances were already imported; post an adjustment journal instead', 409, 'OPENING_ALREADY_IMPORTED');
+  }
+}
+
 export async function importOpeningBalancesTx(
   tx: TallymaticTx,
   params: {
@@ -27,6 +39,8 @@ export async function importOpeningBalancesTx(
     parsed: Array<Record<string, string>>;
   }
 ): Promise<{ importedRows: number; skippedRows: number; errors: ImportRowError[] }> {
+  await assertNoPriorOpeningImportTx(tx, params.organizationId);
+
   const codes = [...new Set(params.parsed.map((r) => r.accountcode || r.nominalcode || r.code || '').filter(Boolean))];
   const acctRows =
     codes.length > 0

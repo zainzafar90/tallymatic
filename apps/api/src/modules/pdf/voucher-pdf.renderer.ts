@@ -1,6 +1,6 @@
 import type { getSupplierBillDetail, getSupplierPaymentDetail } from '../purchases/purchase-detail-and-statement.query.js';
 import type { getSalesReceiptDetail } from '../sales/sales-receipt-detail.query.js';
-import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, renderThermalVoucher, safeText } from './pdf-core.helper.js';
+import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, renderThermalVoucher, safeText, taxLabel } from './pdf-core.helper.js';
 import {
   drawA4Letterhead,
   drawPartyAndMetaBox,
@@ -122,7 +122,7 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
       doc, y,
       [
         { label: 'Subtotal (Ex-Tax)', value: formatMoney(d.bill.subtotal, d.org.currency) },
-        ...(d.bill.tax > 0 ? [{ label: 'Input Tax / GST', value: formatMoney(d.bill.tax, d.org.currency) }] : []),
+        ...(d.bill.tax > 0 ? [{ label: taxLabel(d.org, 'Input Tax / GST'), value: formatMoney(d.bill.tax, d.org.currency) }] : []),
         { label: 'Bill Total', value: formatMoney(d.bill.total, d.org.currency), bold: true },
         { label: 'Paid', value: formatMoney(d.bill.paid, d.org.currency) },
         ...(d.bill.credited > 0 ? [{ label: 'Supplier Credits', value: formatMoney(d.bill.credited, d.org.currency) }] : []),

@@ -62,12 +62,19 @@ export function fetchTaxOverview(): Promise<TaxOverviewDto> {
   return requestJson<TaxOverviewDto>('/api/tax/overview');
 }
 
-export function fetchIrisAnnexH1(): Promise<{ annex: string; rows: IrisAnnexH1Row[] }> {
-  return requestJson<{ annex: string; rows: IrisAnnexH1Row[] }>('/api/tax/iris/annex-h1');
+export function annexPeriodQuery(month: string): string {
+  const [year = 0, mon = 0] = month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, mon, 0)).getUTCDate();
+
+  return `fromDate=${month}-01&toDate=${month}-${String(lastDay).padStart(2, '0')}`;
 }
 
-export function fetchIrisAnnexJ(): Promise<{ annex: string; rows: IrisAnnexJRow[] }> {
-  return requestJson<{ annex: string; rows: IrisAnnexJRow[] }>('/api/tax/iris/annex-j');
+export function fetchIrisAnnexH1(month: string): Promise<{ annex: string; rows: IrisAnnexH1Row[] }> {
+  return requestJson<{ annex: string; rows: IrisAnnexH1Row[] }>(`/api/tax/iris/annex-h1?${annexPeriodQuery(month)}`);
+}
+
+export function fetchIrisAnnexJ(month: string): Promise<{ annex: string; rows: IrisAnnexJRow[] }> {
+  return requestJson<{ annex: string; rows: IrisAnnexJRow[] }>(`/api/tax/iris/annex-j?${annexPeriodQuery(month)}`);
 }
 
 export function postTaxRate(payload: Record<string, unknown>) {

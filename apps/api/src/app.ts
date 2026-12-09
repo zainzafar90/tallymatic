@@ -9,6 +9,7 @@ import { createPublicRateLimiter } from './infra/public-rate-limit.js';
 import { createAuth, type TallymaticAuth } from './infra/auth.js';
 import { ForbiddenError, handleApiError } from './infra/errors.js';
 import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
+import { noStoreApi, securityHeaders } from './infra/security-headers.middleware.js';
 import { registerWebSpaFallback } from './infra/serve-web-spa.js';
 import {
   tenantContextMiddleware,
@@ -45,6 +46,7 @@ import { createQuotationRoutes } from './modules/sales/quotation.routes.js';
 import { createSalesActivityRoutes } from './modules/sales/sales-activity.routes.js';
 import { createSalesReturnsRoutes } from './modules/sales/sales-returns.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
+import { createShellSummaryRoutes } from './modules/shell/shell-summary.routes.js';
 import { createTaxRoutes } from './modules/tax/tax.routes.js';
 import { createSessionOrganizationRoutes } from './modules/tenant/session-organizations.routes.js';
 import { createSessionRoutes } from './modules/tenant/session.routes.js';
@@ -72,6 +74,8 @@ export function createApp(options: CreateAppOptions) {
   const auth = options.auth ?? (options.authConfig ? createAuth({ ...options.authConfig, trustedOrigins: options.authConfig.trustedOrigins ?? allowedOrigins, isProduction: options.authConfig.isProduction ?? isProd }) : null);
 
   app.onError(handleApiError);
+  app.use('*', securityHeaders());
+  app.use('/api/*', noStoreApi());
 
   app.use(
     '*',
@@ -183,6 +187,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createPriceListsRoutes(options.db));
   app.route('/', createAccountingRoutes(options.db));
   app.route('/', createTaxRoutes(options.db));
+  app.route('/', createShellSummaryRoutes(options.db));
   app.route('/', createFxRoutes(options.db));
   app.route('/', createGovernanceRoutes(options.db));
   app.route('/', createGovernanceExtRoutes(options.db, options.adminDb));

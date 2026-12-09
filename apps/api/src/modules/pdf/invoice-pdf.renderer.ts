@@ -2,7 +2,7 @@ import {
   renderThermalSalesInvoicePdf,
   type SalesInvoicePdfDetail,
 } from './invoice-thermal.renderer.js';
-import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, safeText } from './pdf-core.helper.js';
+import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, safeText, taxLabel } from './pdf-core.helper.js';
 import {
   drawA4Letterhead,
   drawPartyAndMetaBox,
@@ -161,7 +161,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
       [
         { label: isUrdu ? 'Zaili Raqam' : 'Subtotal', value: formatMoney(d.invoice.subtotal, d.org.currency) },
         ...(d.invoice.discount > 0 ? [{ label: 'Discount', value: `-${formatMoney(d.invoice.discount, d.org.currency)}` }] : []),
-        ...(d.invoice.tax > 0 ? [{ label: 'Sales Tax / GST', value: formatMoney(d.invoice.tax, d.org.currency) }] : []),
+        ...(d.invoice.tax > 0 ? [{ label: taxLabel(d.org, 'Sales Tax / GST'), value: formatMoney(d.invoice.tax, d.org.currency) }] : []),
         { label: isUrdu ? 'Kul Raqam' : 'Grand Total', value: formatMoney(d.invoice.total, d.org.currency), bold: true },
         ...(!isSc ? [{ label: isUrdu ? 'Wasool Shuda' : 'Paid / Credited', value: formatMoney(d.invoice.paid + d.invoice.credited, d.org.currency) }] : []),
         { label: isSc ? 'Credit Issued' : balanceLabel, value: formatMoney(isSc ? d.invoice.total : d.invoice.balanceDue, d.org.currency), bold: true, accent: true },

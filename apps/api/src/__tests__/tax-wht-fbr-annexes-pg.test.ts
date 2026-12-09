@@ -129,7 +129,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Depth, WHT Remittance, FBR Outbo
     };
     expect(overviewAfter.summary.whtPayable).toBe(0);
 
-    const h1Json = (await (await app.request('/api/tax/iris/annex-h1')).json()) as {
+    const h1Json = (await (await app.request('/api/tax/iris/annex-h1?fromDate=2020-01-01&toDate=2099-12-31')).json()) as {
       annex: string;
       rows: Array<{ productName: string; soldQty: number; outputSalesTax: number }>;
     };
@@ -137,11 +137,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Depth, WHT Remittance, FBR Outbo
     expect(h1Json.rows[0]?.soldQty).toBe(2);
     expect(h1Json.rows[0]?.outputSalesTax).toBe(3600);
 
-    const h1Csv = await (await app.request('/api/tax/iris/annex-h1?format=csv')).text();
+    const h1Csv = await (await app.request('/api/tax/iris/annex-h1?fromDate=2020-01-01&toDate=2099-12-31&format=csv')).text();
     expect(h1Csv).toContain('hsCode,productCode,productName');
     expect(h1Csv).toContain('OLED Assembly 15 Pro');
 
-    const jJson = (await (await app.request('/api/tax/iris/annex-j')).json()) as {
+    const jJson = (await (await app.request('/api/tax/iris/annex-j?fromDate=2020-01-01&toDate=2099-12-31')).json()) as {
       annex: string;
       rows: Array<{ supplierName: string; inputSalesTax: number; whtWithheld: number }>;
     };

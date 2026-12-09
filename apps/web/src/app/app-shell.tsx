@@ -18,6 +18,7 @@ import type { AppSection, NavParams } from './nav-items';
 import { prefetchCoreSections } from './section-loaders';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
+import { useShellSummary } from './shell-summary.queries';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
@@ -41,7 +42,9 @@ export function AppShell() {
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
   const hasWorkspace = Boolean(sessionQuery.data?.authenticated && sessionQuery.data.hasOrganization);
-  const khataQuery = useKhataOverview(hasWorkspace, { limit: 1, slim: true });
+  const needsKhataData = KHATA_DEPENDENT_SECTIONS.has(activeSection);
+  const khataQuery = useKhataOverview(hasWorkspace && needsKhataData, { limit: 1, slim: true });
+  const shellSummary = useShellSummary(hasWorkspace);
   const smartQuery = useSmartSettings(hasWorkspace);
 
   useEffect(() => {
@@ -75,12 +78,11 @@ export function AppShell() {
     return () => globalThis.clearTimeout(timer);
   }, [hasWorkspace]);
 
-  const orgName = sessionQuery.data?.organization?.name ?? khataQuery.data?.org.name ?? 'TezAccount';
+  const orgName = sessionQuery.data?.organization?.name ?? 'TezAccount';
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
   const fiscalKey = fiscalLabelKey(fiscalMode);
   const fiscalText = fiscalKey ? t(fiscalKey) : null;
-  const atRiskLots = khataQuery.data?.summary.atRiskLots ?? 0;
-  const needsKhataData = KHATA_DEPENDENT_SECTIONS.has(activeSection);
+  const atRiskLots = shellSummary.data?.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
   function handleNavigate(next: AppSection, params?: NavParams) {

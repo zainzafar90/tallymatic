@@ -1,4 +1,4 @@
-import { and, asc, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, gte, inArray, lte, sql } from 'drizzle-orm';
 import {
   products,
   salesInvoiceLines,
@@ -14,7 +14,11 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 
-const POSTED_DOC_STATUSES = ['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
+export const HS_CODE_MISSING = 'MISSING';
+
+const POSTED_DOC_STATUSES =['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
+const NOT_OPENING_INVOICE = sql`${salesInvoices.reference} IS DISTINCT FROM 'OPENING-BALANCE'`;
+const NOT_OPENING_BILL = sql`NOT EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = ${supplierBills.journalEntryId} AND je.memo LIKE 'Supplier Opening Balance%')`;
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
 
 function escapeCsv(val: string | number | boolean | null): string {
@@ -43,6 +47,7 @@ export async function queryIrisAnnexH1Tx(tx: TallymaticTx, opts?: { fromDate?: s
   const invFilters = [
     inArray(salesInvoices.docType, ['SI', 'SC']),
     inArray(salesInvoices.status, [...POSTED_DOC_STATUSES]),
+    NOT_OPENING_INVOICE,
   ];
 
   if (opts?.fromDate) {
@@ -102,7 +107,7 @@ export async function queryIrisAnnexH1Tx(tx: TallymaticTx, opts?: { fromDate?: s
     const stock = lotsByProd.get(p.id) ?? { receivedQty: 0, remainingQty: 0 };
 
     return {
-      hsCode: p.hsCode ?? '8517.7900',
+      hsCode: p.hsCode ?? HS_CODE_MISSING,
       productCode: p.code,
       productName: p.name,
       purchasedQty: Number(stock.receivedQty.toFixed(4)),
@@ -129,6 +134,7 @@ export async function queryIrisAnnexJTx(tx: TallymaticTx, opts?: { fromDate?: st
   const billFilters = [
     inArray(supplierBills.docType, ['VI', 'VC']),
     inArray(supplierBills.status, [...POSTED_DOC_STATUSES]),
+    NOT_OPENING_BILL,
   ];
   const payFilters = [];
 
