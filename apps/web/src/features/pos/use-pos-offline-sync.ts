@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
+import { invalidateLedgerQueries } from '../../app/query-keys';
+import { postPosCheckout, type PosReceiptDto } from './pos.api';
+import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
+
+interface PosSyncResult {
+  synced: number;
+  failed: number;
+  lastReceipt: PosReceiptDto | null;
+}
+
+export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (receipt: PosReceiptDto) => void) {
+  const { t } = useTranslation('pos');
+  const qc = useQueryClient();
+  const queue = useMemo(() => createPosOfflineQueue(orgId, userId), [orgId, userId]);
+  const [items, setItems] = useState<QueuedPosOrder[]>(() => queue.list());
+  const [isSyncing, setIsSyncing] = useState(false);
+  const running = useRef(false);
+  const notifyRef = useRef<(result: PosSyncResult) => void>(() => undefined);
+
+  notifyRef.current = (result) => {
+    if (result.lastReceipt) {
+      onReceipt(result.lastReceipt);
+    }
+
+    if (result.synced > 0) {
+      invalidateLedgerQueries(qc);
+      toast.success(t('page.toast.synced', { count: result.synced }));
+    }
+
+    if (result.failed > 0) {
+      toast.error(t('page.toast.syncFailed', { count: result.failed }));
+    }
+  };
+
+  const refresh = useCallback(() => setItems(queue.list()), [queue]);
+
+  const enqueue = useCallback(
+    (order: QueuedPosOrder) => {
+      queue.enqueue(order);
+      refresh();
+    },
+    [queue, refresh]
+  );
+
+  const sync = useCallback(async () => {
+    if (running.current) {
+      return;
+    }
+
+    running.current = true;
+    setIsSyncing(true);
+
+    const result: PosSyncResult = { synced: 0, failed: 0, lastReceipt: null };
+
+    for (const item of queue.list()) {
+      try {
+        const res = await postPosCheckout(item.payload);
+
+        queue.remove(item.clientOfflineId);
+        result.synced += 1;
+        result.lastReceipt = res.receipt;
+      } catch (error) {
+        queue.markFailed(item.clientOfflineId, apiErrorMessage(error));
+        result.failed += 1;
+      }
+    }
+
+    running.current = false;
+    setIsSyncing(false);
+    refresh();
+    notifyRef.current(result);
+  }, [queue, refresh]);
+
+  useEffect(() => {
+    const onOnline = () => void sync();
+
+    window.addEventListener('online', onOnline);
+    window.addEventListener('storage', refresh);
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [sync, refresh]);
+
+  const remove = useCallback(
+    (id: string) => {
+      queue.remove(id);
+      refresh();
+    },
+    [queue, refresh]
+  );
+
+  return { items, isSyncing, enqueue, sync, remove };
+}

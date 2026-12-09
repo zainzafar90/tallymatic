@@ -12,17 +12,26 @@
     "offlineMode": "Offline Mode",
     "goOnline": "Go Online",
     "syncQueue": "Sync Queue ({{count}})",
+    "clearCart": "Clear Cart",
     "searchPlaceholder": "Scan barcode or search stocked items...",
     "categoryAria": "Filter by product category",
     "allCategories": "All Categories",
     "inStock": "{{stock}} in stock",
     "toast": {
       "emptyCart": "Add at least one item to cart",
-      "queued": "Queued offline — will sync automatically when back online",
+      "queued": "Saved on this device — will sync automatically when back online",
+      "queueUnavailable": "Cannot save offline sale: user session not loaded",
+      "syncFailed_one": "{{count}} offline sale needs attention",
+      "syncFailed_other": "{{count}} offline sales need attention",
       "settled": "Counter Sale {{invoiceNumber}} settled ({{receiptNo}})",
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales"
     }
+  },
+  "attention": {
+    "heading_one": "{{count}} offline sale needs attention",
+    "heading_other": "{{count}} offline sales need attention",
+    "discard": "Discard"
   },
   "cart": {
     "heading": "Counter Cart ({{count}})",

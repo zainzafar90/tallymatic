@@ -12,17 +12,26 @@
     "offlineMode": "Offline Mode",
     "goOnline": "Online Ho Jayein",
     "syncQueue": "Queue Sync Karein ({{count}})",
+    "clearCart": "Cart Saaf Karein",
     "searchPlaceholder": "Barcode scan karein ya stock ke items talaash karein...",
     "categoryAria": "Category se filter karein",
     "allCategories": "Tamam Categories",
     "inStock": "{{stock}} stock mein",
     "toast": {
       "emptyCart": "Cart mein kam az kam ek item shamil karein",
-      "queued": "Offline queue mein chala gaya — online hotay hi khud sync ho jayega",
+      "queued": "Is device par mehfooz — online hotay hi khud sync ho jayega",
+      "queueUnavailable": "Offline sale mehfooz nahi ho saki: user session load nahi hui",
+      "syncFailed_one": "{{count}} offline sale par tawajjuh darkar hai",
+      "syncFailed_other": "{{count}} offline sales par tawajjuh darkar hai",
       "settled": "Counter Sale {{invoiceNumber}} mukammal ({{receiptNo}})",
       "synced_one": "{{count}} offline sale sync ho gayi",
       "synced_other": "{{count}} offline sales sync ho gayin"
     }
+  },
+  "attention": {
+    "heading_one": "{{count}} offline sale par tawajjuh darkar hai",
+    "heading_other": "{{count}} offline sales par tawajjuh darkar hai",
+    "discard": "Hata Dein"
   },
   "cart": {
     "heading": "Counter Cart ({{count}})",

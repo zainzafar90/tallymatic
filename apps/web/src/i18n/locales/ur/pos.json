@@ -12,17 +12,26 @@
     "offlineMode": "آف لائن موڈ",
     "goOnline": "آن لائن ہوں",
     "syncQueue": "قطار سنک کریں ({{count}})",
+    "clearCart": "کارٹ صاف کریں",
     "searchPlaceholder": "بار کوڈ اسکین کریں یا اسٹاک کی اشیا تلاش کریں...",
     "categoryAria": "کیٹیگری سے فلٹر کریں",
     "allCategories": "تمام کیٹیگریز",
     "inStock": "{{stock}} اسٹاک میں",
     "toast": {
       "emptyCart": "کارٹ میں کم از کم ایک آئٹم شامل کریں",
-      "queued": "آف لائن قطار میں چلا گیا — آن لائن ہوتے ہی خود سنک ہو جائے گا",
+      "queued": "اس ڈیوائس پر محفوظ — آن لائن ہوتے ہی خود سنک ہو جائے گا",
+      "queueUnavailable": "آف لائن سیل محفوظ نہیں ہو سکی: صارف سیشن لوڈ نہیں ہوا",
+      "syncFailed_one": "{{count}} آف لائن سیل پر توجہ درکار ہے",
+      "syncFailed_other": "{{count}} آف لائن سیلز پر توجہ درکار ہے",
       "settled": "کاؤنٹر سیل {{invoiceNumber}} مکمل ({{receiptNo}})",
       "synced_one": "{{count}} آف لائن سیل سنک ہو گئی",
       "synced_other": "{{count}} آف لائن سیلز سنک ہو گئیں"
     }
+  },
+  "attention": {
+    "heading_one": "{{count}} آف لائن سیل پر توجہ درکار ہے",
+    "heading_other": "{{count}} آف لائن سیلز پر توجہ درکار ہے",
+    "discard": "ہٹا دیں"
   },
   "cart": {
     "heading": "کاؤنٹر کارٹ ({{count}})",
