@@ -12,9 +12,9 @@ export function DashboardAttentionRow({ kpis, offlineCount, onOpen }: DashboardA
   const { t } = useTranslation('dashboard');
   const items: Array<{ key: string; count: number; text: string; section: AppSection }> = [
     { key: 'overdue', count: kpis.overdueCustomersCount, text: t('attention.overdueCustomers', { count: kpis.overdueCustomersCount }), section: 'khata' },
-    { key: 'claims', count: kpis.openClaimsCount, text: t('attention.claimsDue', { count: kpis.openClaimsCount }), section: 'warranty' },
+    { key: 'claims', count: kpis.openClaimsCount ?? 0, text: t('attention.claimsDue', { count: kpis.openClaimsCount ?? 0 }), section: 'warranty' },
     { key: 'offline', count: offlineCount, text: t('attention.offlineSales', { count: offlineCount }), section: 'pos' },
-    { key: 'approvals', count: kpis.pendingApprovalsCount, text: t('attention.approvals', { count: kpis.pendingApprovalsCount }), section: 'governance' },
+    { key: 'approvals', count: kpis.pendingApprovalsCount ?? 0, text: t('attention.approvals', { count: kpis.pendingApprovalsCount ?? 0 }), section: 'governance' },
   ];
   const active = items.filter((item) => item.count > 0);
 

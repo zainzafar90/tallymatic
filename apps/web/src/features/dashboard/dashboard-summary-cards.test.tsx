@@ -43,6 +43,23 @@ describe('dashboard summary cards', () => {
     expect(html).not.toContain('PKR 0.00');
   });
 
+  it('hides receivable and payable cards when a branch is selected', async () => {
+    await changeAppLocale('en');
+
+    const html = renderToStaticMarkup(<DashboardSummaryCards kpis={kpis} currencyPrefix="PKR" branchScoped onOpen={noop} />);
+
+    expect(html).toContain('Cash in Hand');
+    expect(html).not.toContain('To Receive');
+    expect(html).not.toContain('To Pay');
+    expect(html).not.toContain('All Branches');
+
+    const attention = renderToStaticMarkup(
+      <DashboardAttentionRow kpis={{ ...kpis, openClaimsCount: null, pendingApprovalsCount: null }} offlineCount={0} onOpen={noop} />
+    );
+
+    expect(attention).not.toContain('claims due');
+  });
+
   it('renders Roman Urdu card labels', async () => {
     await changeAppLocale('roman');
 

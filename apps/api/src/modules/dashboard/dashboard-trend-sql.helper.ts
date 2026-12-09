@@ -17,6 +17,7 @@ export async function queryMonthlyPnlSeriesSqlTx(
     monthsCount: number;
     acctRows: Array<SqlTbAccountMeta & { status: string }>;
     validSnapshotMonths: ReadonlySet<string>;
+    branchId?: string;
   }
 ): Promise<DashboardPnlSeriesPoint[]> {
   const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);
@@ -45,6 +46,7 @@ export async function queryMonthlyPnlSeriesSqlTx(
   const snapMonths = keys.filter((ym) => params.validSnapshotMonths.has(ym));
   const liveMonths = keys.filter((ym) => !params.validSnapshotMonths.has(ym));
   const pnlIdList = sql.join(pnlAccts.map((a) => sql`${a.id}::uuid`), sql`, `);
+  const branchSql = params.branchId ? sql`AND jl.branch_id = ${params.branchId}::uuid` : sql``;
   const liveDateCond = liveMonths.map((ym) => sql`SUBSTRING(je.entry_date, 1, 7) = ${ym}`);
 
   const [snapRes, liveRes] = await Promise.all([
@@ -69,6 +71,7 @@ export async function queryMonthlyPnlSeriesSqlTx(
           INNER JOIN journal_entries je ON jl.journal_entry_id = je.id
           WHERE jl.organization_id = ${params.organizationId}
             AND jl.account_id IN (${pnlIdList})
+            ${branchSql}
             AND je.organization_id = ${params.organizationId}
             AND je.status IN ('posted', 'reversed')
             AND je.entry_date >= ${`${liveMonths[0]}-01`}
@@ -119,10 +122,11 @@ export async function queryMonthlyPnlSeriesSqlTx(
 
 export async function queryMonthlySalesReturnsSqlTx(
   tx: TallymaticTx,
-  params: { organizationId: string; todayIso: string; monthsCount: number }
+  params: { organizationId: string; todayIso: string; monthsCount: number; branchId?: string }
 ): Promise<DashboardSalesReturnsPoint[]> {
   const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);
   const minDate = `${keys[0]}-01`;
+  const branchSql = params.branchId ? sql`AND branch_id = ${params.branchId}::uuid` : sql``;
 
   const res = await tx.execute(sql`
     SELECT SUBSTRING(invoice_date, 1, 7) AS ym,
@@ -133,6 +137,7 @@ export async function queryMonthlySalesReturnsSqlTx(
     FROM sales_invoices
     WHERE organization_id = ${params.organizationId}
       AND invoice_date >= ${minDate}
+      ${branchSql}
       AND status IN ('approved', 'partially_paid', 'paid')
     GROUP BY SUBSTRING(invoice_date, 1, 7)
   `);

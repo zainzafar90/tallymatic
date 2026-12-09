@@ -8,6 +8,7 @@ import { DashboardMaskedMoney } from './dashboard-masked-money';
 export interface DashboardSummaryCardsProps {
   kpis: DashboardOverviewResponse['kpis'];
   currencyPrefix: string;
+  branchScoped?: boolean;
   onOpen: (section: AppSection) => void;
 }
 
@@ -33,18 +34,22 @@ function SummaryCard({ label, tone, onClick, children, footer }: SummaryCardProp
   );
 }
 
-export function DashboardSummaryCards({ kpis, currencyPrefix, onOpen }: DashboardSummaryCardsProps) {
+export function DashboardSummaryCards({ kpis, currencyPrefix, branchScoped = false, onOpen }: DashboardSummaryCardsProps) {
   const { t } = useTranslation('dashboard');
-  const allBranches = t('cards.allBranches');
+  const allBranches = branchScoped ? undefined : t('cards.allBranches');
 
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <SummaryCard label={t('cards.toReceive')} tone="text-emerald-600 dark:text-emerald-400" footer={allBranches} onClick={() => onOpen('khata')}>
-        <DashboardMaskedMoney value={kpis.receivablesOpen} currencyPrefix={currencyPrefix} />
-      </SummaryCard>
-      <SummaryCard label={t('cards.toPay')} tone="text-rose-600 dark:text-rose-400" footer={allBranches} onClick={() => onOpen('purchases')}>
-        <DashboardMaskedMoney value={kpis.payablesOpenBills} currencyPrefix={currencyPrefix} />
-      </SummaryCard>
+      {!branchScoped && (
+        <>
+          <SummaryCard label={t('cards.toReceive')} tone="text-emerald-600 dark:text-emerald-400" footer={allBranches} onClick={() => onOpen('khata')}>
+            <DashboardMaskedMoney value={kpis.receivablesOpen} currencyPrefix={currencyPrefix} />
+          </SummaryCard>
+          <SummaryCard label={t('cards.toPay')} tone="text-rose-600 dark:text-rose-400" footer={allBranches} onClick={() => onOpen('purchases')}>
+            <DashboardMaskedMoney value={kpis.payablesOpenBills} currencyPrefix={currencyPrefix} />
+          </SummaryCard>
+        </>
+      )}
       <SummaryCard label={t('cards.cashInHand')} tone="text-zinc-950 dark:text-white" footer={allBranches} onClick={() => onOpen('banking')}>
         <DashboardMaskedMoney value={kpis.cashInHand} currencyPrefix={currencyPrefix} />
       </SummaryCard>

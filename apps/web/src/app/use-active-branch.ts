@@ -34,8 +34,10 @@ export function useActiveBranch(): ActiveBranchState {
   const activeBranch = resolveActiveBranch(storedId, branches);
 
   useEffect(() => {
-    if (loaded && storedId && !activeBranch) {
-      setActiveBranchId(null);
+    const wantedId = activeBranch?.id ?? null;
+
+    if (loaded && wantedId !== storedId) {
+      setActiveBranchId(wantedId, storedId !== null);
       void qc.invalidateQueries();
     }
   }, [loaded, storedId, activeBranch, qc]);

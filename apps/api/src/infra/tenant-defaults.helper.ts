@@ -22,14 +22,16 @@ export async function resolveTenantDefaultsTx(
   const orgMainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
   const branchWhs = requestBranch ? whRows.filter((row) => row.branchId === requestBranch.id && row.status === 'active') : [];
   const preferredId = requestBranch?.posDefaultsJson?.defaultWarehouseId;
-  const mainWh =
-    branchWhs.find((row) => row.id === preferredId) ??
-    branchWhs.find((row) => row.warehouseType === 'standard') ??
-    orgMainWh;
-  const quarantineWh =
-    branchWhs.find((row) => row.warehouseType === 'quarantine_claim') ??
-    whRows.find((row) => row.warehouseType === 'quarantine_claim') ??
-    mainWh;
+  const ownStandard = branchWhs.find((row) => row.id === preferredId) ?? branchWhs.find((row) => row.warehouseType === 'standard');
+  const ownClaim = branchWhs.find((row) => row.warehouseType === 'quarantine_claim');
+  const isolated = Boolean(requestBranch && !requestBranch.isDefault);
+
+  if (isolated && (!ownStandard || !ownClaim)) {
+    throw new DomainError('This branch has no stock location set up', 400, 'BRANCH_STOCK_MISSING');
+  }
+
+  const mainWh = ownStandard ?? orgMainWh;
+  const quarantineWh = ownClaim ?? whRows.find((row) => row.warehouseType === 'quarantine_claim') ?? mainWh;
 
   if (!branch || !mainWh || !quarantineWh) {
     throw new DomainError(`Tenant ${organizationId} is missing default branch or warehouses`, 400, 'TENANT_INCOMPLETE');

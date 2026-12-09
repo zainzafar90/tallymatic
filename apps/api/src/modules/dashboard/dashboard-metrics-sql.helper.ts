@@ -13,7 +13,8 @@ export interface DashboardAgingResult {
 
 const ZERO_BUCKETS = { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
 
-export async function queryDashboardStockSqlTx(tx: TallymaticTx, organizationId: string, today: string) {
+export async function queryDashboardStockSqlTx(tx: TallymaticTx, organizationId: string, today: string, branchId?: string) {
+  const branchSql = branchId ? sql`AND w.branch_id = ${branchId}::uuid` : sql``;
   const cutoff30 = addDaysIso(today, 30);
   const [valAndHealthRes, riskRes] = await Promise.all([
     tx.execute(sql`
@@ -27,6 +28,7 @@ export async function queryDashboardStockSqlTx(tx: TallymaticTx, organizationId:
           AND w.organization_id = ${organizationId}
           AND l.qty_remaining_base > 0
           AND w.warehouse_type <> 'quarantine_claim'
+          ${branchSql}
         GROUP BY l.product_id
       )
       SELECT
@@ -49,6 +51,7 @@ export async function queryDashboardStockSqlTx(tx: TallymaticTx, organizationId:
         AND w.organization_id = ${organizationId}
         AND l.qty_remaining_base > 0
         AND w.warehouse_type <> 'quarantine_claim'
+        ${branchSql}
         AND (
           (l.supplier_warranty_until IS NOT NULL AND l.supplier_warranty_until <= ${cutoff30})
           OR (l.shelf_expiry_date IS NOT NULL AND l.shelf_expiry_date <= ${cutoff30})

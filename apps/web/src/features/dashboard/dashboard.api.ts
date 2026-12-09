@@ -75,11 +75,12 @@ export interface DashboardOverviewResponse {
   orgName: string;
   baseCurrency: string;
   fiscalMode: string;
+  branchScoped?: boolean;
   kpis: {
     cashAndBank: number | null;
     cashInHand: number | null;
-    receivablesOpen: number;
-    netDebtorsGl?: number;
+    receivablesOpen: number | null;
+    netDebtorsGl?: number | null;
     payablesOpenBills: number | null;
     netCreditorsGl: number | null;
     stockValuation: number | null;
@@ -96,11 +97,11 @@ export interface DashboardOverviewResponse {
     pendingPdcr: number | null;
     pendingPdcp: number | null;
     openOrdersCount: number;
-    openClaimsCount: number;
+    openClaimsCount: number | null;
     todaySalesCount: number;
     todaySalesAmount: number;
     overdueCustomersCount: number;
-    pendingApprovalsCount: number;
+    pendingApprovalsCount: number | null;
   };
   stockHealth: StockHealthSummary;
   cashFlowSeries: CashFlowPoint[];

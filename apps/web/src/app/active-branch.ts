@@ -44,7 +44,11 @@ export function writeStoredBranchId(
 }
 
 export function resolveActiveBranch(stored: string | null, branches: BranchOption[]): BranchOption | null {
-  return branches.length > 1 ? (branches.find((b) => b.id === stored) ?? null) : null;
+  if (branches.length < 2) {
+    return null;
+  }
+
+  return branches.find((b) => b.id === stored) ?? branches.find((b) => b.isDefault) ?? branches[0] ?? null;
 }
 
 export function getActiveBranchId(): string | null {

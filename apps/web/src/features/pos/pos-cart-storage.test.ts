@@ -18,6 +18,7 @@ const saved: PersistedPosCart = {
   },
   submitted: {
     summaryTotal: 9.5,
+    branchId: 'branch-2',
     payload: {
       saleDate: '2026-12-09',
       paymentMode: 'bank',
@@ -54,6 +55,18 @@ describe('pos cart storage', () => {
 
     expect(loadPosCart('o1')).toMatchObject({ cart, clientOfflineId: 'pos-old', submitted: null });
     expect(window.sessionStorage.getItem('tallymatic_pos_cart_v1:o1')).toBeNull();
+  });
+
+  it('keeps the branch a submitted sale was frozen at and defaults old ones to none', () => {
+    savePosCart('o1', saved);
+
+    expect(loadPosCart('o1').submitted?.branchId).toBe('branch-2');
+
+    const legacy = { summaryTotal: 9.5, payload: saved.submitted?.payload };
+
+    window.sessionStorage.setItem('tallymatic_pos_cart_v2:o1', JSON.stringify({ ...saved, submitted: legacy }));
+
+    expect(loadPosCart('o1').submitted?.branchId).toBeNull();
   });
 
   it('reuses the cart id on retry and only creates one when none exists', () => {

@@ -10,15 +10,13 @@ export function BranchPicker() {
     return null;
   }
 
-  const fallbackId = branches.find((b) => b.isDefault)?.id ?? branches[0]?.id ?? '';
-
   return (
     <div className="flex items-center gap-1.5">
       <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t('topBar.workingAt')}</span>
       <Select
         compact
         ariaLabel={t('topBar.workingAt')}
-        value={activeBranch?.id ?? fallbackId}
+        value={activeBranch?.id ?? ''}
         options={branches.map((b) => ({ value: b.id, label: b.name }))}
         className="w-40"
         onChange={selectBranch}

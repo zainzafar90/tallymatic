@@ -6,7 +6,6 @@ import {
 import { minorToNumber } from '@tallymatic/shared';
 import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
@@ -45,6 +44,7 @@ export async function getExecutiveDashboard(
       }
 
       const today = todayIsoDate();
+      const scoped = Boolean(branchId);
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
@@ -64,29 +64,27 @@ export async function getExecutiveDashboard(
         unitRows, unitReceivables, cashByUnit, counts, salesReturnsSeries, todayData,
       ] = await Promise.all([
         tx.select({ name: organizations.name, baseCurrency: organizations.baseCurrency, fiscalMode: organizations.fiscalMode }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
-        loadDashboardLedgerTx(tx, { organizationId, acctRows, today, period, periodRange, monthsCount, hideCost, canViewBanks, staleMonthsOut }),
-        queryDashboardAgingAndTopSqlTx(tx, { organizationId, today, kind: 'ar' }),
-        hideCost ? Promise.resolve(null) : queryDashboardAgingAndTopSqlTx(tx, { organizationId, today, kind: 'ap' }),
-        canViewBanks
+        loadDashboardLedgerTx(tx, { organizationId, acctRows, today, period, periodRange, monthsCount, hideCost, canViewBanks, branchId, staleMonthsOut }),
+        scoped ? Promise.resolve(null) : queryDashboardAgingAndTopSqlTx(tx, { organizationId, today, kind: 'ar' }),
+        hideCost || scoped ? Promise.resolve(null) : queryDashboardAgingAndTopSqlTx(tx, { organizationId, today, kind: 'ap' }),
+        canViewBanks && !scoped
           ? tx
               .select({ direction: postDatedCheques.direction, total: sql<string>`COALESCE(SUM(${postDatedCheques.amountMinor}), 0)::text` })
               .from(postDatedCheques)
               .where(and(eq(postDatedCheques.organizationId, organizationId), inArray(postDatedCheques.status, ['received', 'presented'])))
               .groupBy(postDatedCheques.direction)
           : Promise.resolve([]),
-        queryDashboardStockSqlTx(tx, organizationId, today),
+        queryDashboardStockSqlTx(tx, organizationId, today, branchId),
         tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-        queryDashboardUnitReceivablesSqlTx(tx, organizationId),
-        queryDashboardDivisionCashSqlTx(tx, organizationId),
-        queryDashboardCountsSqlTx(tx, organizationId),
-        queryMonthlySalesReturnsSqlTx(tx, { organizationId, todayIso: today, monthsCount }),
+        scoped ? Promise.resolve(new Map<string, bigint>()) : queryDashboardUnitReceivablesSqlTx(tx, organizationId),
+        scoped ? Promise.resolve(new Map<string, bigint>()) : queryDashboardDivisionCashSqlTx(tx, organizationId),
+        queryDashboardCountsSqlTx(tx, organizationId, branchId),
+        queryMonthlySalesReturnsSqlTx(tx, { organizationId, todayIso: today, monthsCount, branchId }),
         queryDashboardTodaySqlTx(tx, organizationId, today, branchId),
       ]);
 
       const { periodPnl, cashFlowSeries, pnlSeries } = ledger;
-      const tb = branchId && !hideCost
-        ? await queryAccrualTrialBalanceSqlTx(tx, { organizationId, acctRows, branchId })
-        : ledger.tb;
+      const tb = ledger.tb;
       const tbByCode = new Map(tb.rows.map((r) => [r.accountCode, r.netDebitMinor - r.netCreditMinor]));
       const activeBanks = acctRows.filter((a) => a.isBankOrCash && a.status === 'active');
       const bankBalances = activeBanks.map((a) => ({ code: a.code, name: a.name, balance: minorToNumber(tbByCode.get(a.code) ?? 0n) }));
@@ -107,17 +105,17 @@ export async function getExecutiveDashboard(
             }));
 
       return {
-        today, roleView, period, periodRange,
+        today, roleView, period, periodRange, branchScoped: scoped,
         orgName: org?.name ?? 'TezAccount',
         baseCurrency: org?.baseCurrency ?? 'PKR',
         fiscalMode: org?.fiscalMode ?? 'off',
         kpis: {
           cashAndBank: canViewBanks ? minorToNumber(totalCashAndBankMinor) : null,
           cashInHand: canViewBanks ? minorToNumber(tbByCode.get(NOMINAL_CODES.CASH_ON_HAND) ?? 0n) : null,
-          receivablesOpen: arData.buckets.total,
-          netDebtorsGl: minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
+          receivablesOpen: arData ? arData.buckets.total : null,
+          netDebtorsGl: scoped ? null : minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
           payablesOpenBills: hideCost || !apData ? null : apData.buckets.total,
-          netCreditorsGl: hideCost ? null : minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
+          netCreditorsGl: hideCost || scoped ? null : minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
           stockValuation: hideCost ? null : minorToNumber(stockData.stockValuationMinor),
           revenue: minorToNumber(periodPnl.revenueMinor),
           costOfSales: hideCost ? null : minorToNumber(periodPnl.costOfSalesMinor),
@@ -129,14 +127,14 @@ export async function getExecutiveDashboard(
           trialBalanceTotal: minorToNumber(tb.totalClosingDebitMinor),
           atRiskLots: stockData.atRiskLots,
           lowStockCount: stockData.stockHealth.lowStock,
-          pendingPdcr: canViewBanks ? minorToNumber(pdcrMinor) : null,
-          pendingPdcp: hideCost || !canViewBanks ? null : minorToNumber(pdcpMinor),
+          pendingPdcr: canViewBanks && !scoped ? minorToNumber(pdcrMinor) : null,
+          pendingPdcp: hideCost || scoped || !canViewBanks ? null : minorToNumber(pdcpMinor),
           openOrdersCount: counts.openOrdersCount,
-          openClaimsCount: counts.openClaimsCount,
+          openClaimsCount: scoped ? null : counts.openClaimsCount,
           todaySalesCount: todayData.todaySalesCount,
           todaySalesAmount: minorToNumber(todayData.todaySalesMinor),
           overdueCustomersCount: todayData.overdueCustomersCount,
-          pendingApprovalsCount: todayData.pendingApprovalsCount,
+          pendingApprovalsCount: scoped ? null : todayData.pendingApprovalsCount,
         },
         stockHealth: stockData.stockHealth,
         cashFlowSeries,
@@ -144,11 +142,11 @@ export async function getExecutiveDashboard(
         salesReturnsSeries,
         expenseBreakdown,
         agingChart: {
-          receivables: arData.chart,
+          receivables: arData?.chart ?? [],
           payables: hideCost || !apData ? [] : apData.chart,
         },
         aging: {
-          receivables: arData.buckets,
+          receivables: arData?.buckets ?? EMPTY_AGING_BUCKETS,
           payables: hideCost || !apData ? EMPTY_AGING_BUCKETS : apData.buckets,
         },
         bankBalances: canViewBanks ? bankBalances : [],
@@ -157,9 +155,9 @@ export async function getExecutiveDashboard(
           collected: minorToNumber(cashByUnit.get(u.id) ?? 0n),
           receivable: minorToNumber(unitReceivables.get(u.id) ?? 0n),
         })),
-        topCustomers: arData.topParties,
+        topCustomers: arData?.topParties ?? [],
         topSuppliers: hideCost || !apData ? [] : apData.topParties,
-        topOverdueDebtors: arData.topDocs.map((d) => ({
+        topOverdueDebtors: (arData?.topDocs ?? []).map((d) => ({
           invoiceNumber: d.docNumber, customerName: d.partyName, dueDate: d.dueDate, balanceDue: d.balanceDue,
         })),
         topOpenBills: hideCost || !apData

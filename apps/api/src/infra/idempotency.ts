@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { idempotencyKeys, type TallymaticTx } from '@tallymatic/db';
 import { StateConflictError } from './errors.js';
+import { currentRequestBranchId } from './request-branch.js';
 
 export interface IdempotentTxOptions<T extends Record<string, unknown>> {
   organizationId: string;
@@ -33,7 +34,10 @@ function stableJson(value: unknown): string {
 }
 
 function hashPayload(payload: unknown): string {
-  return createHash('sha256').update(stableJson(payload)).digest('hex');
+  const branchId = currentRequestBranchId();
+  const body = branchId ? { __requestBranchId: branchId, payload } : payload;
+
+  return createHash('sha256').update(stableJson(body)).digest('hex');
 }
 
 export async function runIdempotentTx<T extends Record<string, unknown>>(

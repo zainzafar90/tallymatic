@@ -13,12 +13,13 @@ import { usePosOfflineCount } from './use-pos-offline-count';
 export interface DashboardTopSectionProps {
   kpis: DashboardOverviewResponse['kpis'];
   currencyPrefix: string;
+  branchScoped?: boolean;
   onNavigate: NavigateFn;
 }
 
 type OpenDrawer = 'receive' | 'expense' | null;
 
-export function DashboardTopSection({ kpis, currencyPrefix, onNavigate }: DashboardTopSectionProps) {
+export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavigate }: DashboardTopSectionProps) {
   const { t } = useTranslation('dashboard');
   const [drawer, setDrawer] = useState<OpenDrawer>(null);
   const offlineCount = usePosOfflineCount();
@@ -26,7 +27,7 @@ export function DashboardTopSection({ kpis, currencyPrefix, onNavigate }: Dashbo
 
   return (
     <section className="space-y-3">
-      <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} onOpen={(section) => onNavigate(section)} />
+      <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} branchScoped={branchScoped} onOpen={(section) => onNavigate(section)} />
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" onClick={() => onNavigate('pos')}>

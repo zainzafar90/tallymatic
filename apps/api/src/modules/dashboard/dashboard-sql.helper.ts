@@ -35,7 +35,7 @@ export interface DashboardCashFlowPoint {
 
 export async function queryMonthlyBankCashflowSqlTx(
   tx: TallymaticTx,
-  params: { organizationId: string; todayIso: string; monthsCount: number; activeBankIds: string[] }
+  params: { organizationId: string; todayIso: string; monthsCount: number; activeBankIds: string[]; branchId?: string }
 ): Promise<DashboardCashFlowPoint[]> {
   const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);
 
@@ -45,6 +45,7 @@ export async function queryMonthlyBankCashflowSqlTx(
 
   const minDate = `${keys[0]}-01`;
   const idList = sql.join(params.activeBankIds.map((id) => sql`${id}::uuid`), sql`, `);
+  const branchSql = params.branchId ? sql`AND jl.branch_id = ${params.branchId}::uuid` : sql``;
   const res = await tx.execute(sql`
     WITH per_entry AS (
       SELECT SUBSTRING(je.entry_date, 1, 7) AS ym,
@@ -53,6 +54,7 @@ export async function queryMonthlyBankCashflowSqlTx(
       INNER JOIN journal_entries je ON jl.journal_entry_id = je.id
       WHERE jl.organization_id = ${params.organizationId}
         AND jl.account_id IN (${idList})
+        ${branchSql}
         AND je.organization_id = ${params.organizationId}
         AND je.status = 'posted'
         AND je.reversal_of_entry_id IS NULL
@@ -94,6 +96,7 @@ export async function loadDashboardLedgerTx(
     monthsCount: number;
     hideCost: boolean;
     canViewBanks: boolean;
+    branchId?: string;
     staleMonthsOut?: Set<string>;
   }
 ): Promise<{
@@ -107,16 +110,17 @@ export async function loadDashboardLedgerTx(
   if (!params.hideCost) {
     const hasRange = params.period !== 'all' && Boolean(params.periodRange.fromDate || params.periodRange.toDate);
     const [allHybrid, periodHybrid, cashFlowSeries] = await Promise.all([
-      queryHybridAccountTotalsTx(tx, { organizationId: params.organizationId }),
+      queryHybridAccountTotalsTx(tx, { organizationId: params.organizationId, branchId: params.branchId }),
       hasRange
         ? queryHybridAccountTotalsTx(tx, {
             organizationId: params.organizationId,
             fromDate: params.periodRange.fromDate,
             toDate: params.periodRange.toDate,
+            branchId: params.branchId,
           })
         : Promise.resolve(null),
       params.canViewBanks
-        ? queryMonthlyBankCashflowSqlTx(tx, { organizationId: params.organizationId, todayIso: params.today, monthsCount: params.monthsCount, activeBankIds })
+        ? queryMonthlyBankCashflowSqlTx(tx, { organizationId: params.organizationId, todayIso: params.today, monthsCount: params.monthsCount, activeBankIds, branchId: params.branchId })
         : Promise.resolve([]),
     ]);
 
@@ -136,6 +140,7 @@ export async function loadDashboardLedgerTx(
       monthsCount: params.monthsCount,
       acctRows: params.acctRows,
       validSnapshotMonths: new Set(allHybrid.usedSnapshotMonths),
+      branchId: params.branchId,
     });
 
     const tb = buildTrialBalanceFromTotals(params.acctRows, allHybrid.totalsByAcctId);
@@ -146,7 +151,10 @@ export async function loadDashboardLedgerTx(
 
   const [entryRows, lineRows] = await Promise.all([
     tx.select().from(journalEntries).where(eq(journalEntries.organizationId, params.organizationId)),
-    tx.select().from(journalLines).where(eq(journalLines.organizationId, params.organizationId)),
+    tx.select().from(journalLines).where(and(
+      eq(journalLines.organizationId, params.organizationId),
+      params.branchId ? eq(journalLines.branchId, params.branchId) : undefined
+    )),
   ]);
   const codeById = new Map(params.acctRows.map((a) => [a.id, a.code]));
   const catalog = new Map<string, LedgerAccount>(params.acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }]));
@@ -185,9 +193,9 @@ export async function queryDashboardUnitReceivablesSqlTx(tx: TallymaticTx, organ
   return new Map(rows.map((r) => [r.businessUnitId, BigInt(r.remaining)]));
 }
 
-export async function queryDashboardCountsSqlTx(tx: TallymaticTx, organizationId: string) {
+export async function queryDashboardCountsSqlTx(tx: TallymaticTx, organizationId: string, branchId?: string) {
   const [[orderRow], [claimRow]] = await Promise.all([
-    tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), notInArray(salesOrders.status, ['completed', 'cancelled']))),
+    tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), notInArray(salesOrders.status, ['completed', 'cancelled']), branchId ? eq(salesOrders.branchId, branchId) : undefined)),
     tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), notInArray(claims.claimStatus, ['settled', 'rejected']))),
   ]);
 

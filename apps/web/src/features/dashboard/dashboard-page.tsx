@@ -68,7 +68,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   }
 
   const d = dashQuery.data;
-  const netDebtors = d.kpis.netDebtorsGl ?? d.kpis.receivablesOpen;
+  const netDebtors = d.kpis.netDebtorsGl ?? d.kpis.receivablesOpen ?? 0;
   const arSubtitle =
     netDebtors < 0
       ? t('receivable.advancesHeld', { amount: formatDisplayCurrency(Math.abs(netDebtors), currencyPrefix) })
@@ -119,27 +119,31 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
       </div>
 
-      <DashboardTopSection kpis={d.kpis} currencyPrefix={currencyPrefix} onNavigate={onNavigate} />
+      <DashboardTopSection kpis={d.kpis} currencyPrefix={currencyPrefix} branchScoped={d.branchScoped} onNavigate={onNavigate} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <DashboardAgingRing
-          title={t('receivable.title')}
-          subtitle={arSubtitle}
-          currencyPrefix={currencyPrefix}
-          buckets={d.agingChart.receivables}
-          total={d.aging.receivables.total}
-          onViewReport={() => onNavigate('reports', { reportId: 'ar_aging' })}
-        />
-        <DashboardAgingRing
-          title={t('payable.title')}
-          subtitle={d.kpis.netCreditorsGl === null
-            ? t('hiddenForRole')
-            : t('payable.netBalance', { amount: formatDisplayCurrency(d.kpis.netCreditorsGl, currencyPrefix) })}
-          currencyPrefix={currencyPrefix}
-          buckets={d.agingChart.payables}
-          total={d.aging.payables.total}
-          onViewReport={() => onNavigate('reports', { reportId: 'ap_aging' })}
-        />
+        {!d.branchScoped && (
+          <>
+          <DashboardAgingRing
+            title={t('receivable.title')}
+            subtitle={arSubtitle}
+            currencyPrefix={currencyPrefix}
+            buckets={d.agingChart.receivables}
+            total={d.aging.receivables.total}
+            onViewReport={() => onNavigate('reports', { reportId: 'ar_aging' })}
+          />
+          <DashboardAgingRing
+            title={t('payable.title')}
+            subtitle={d.kpis.netCreditorsGl === null
+              ? t('hiddenForRole')
+              : t('payable.netBalance', { amount: formatDisplayCurrency(d.kpis.netCreditorsGl, currencyPrefix) })}
+            currencyPrefix={currencyPrefix}
+            buckets={d.agingChart.payables}
+            total={d.aging.payables.total}
+            onViewReport={() => onNavigate('reports', { reportId: 'ap_aging' })}
+          />
+          </>
+        )}
 
         <DashboardBankStockCol
           bankBalances={d.bankBalances}
@@ -183,30 +187,32 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <DashboardPartyCard
-          title={t('topCustomers.title')}
-          actionLabel={t('topCustomers.action')}
-          emptyText={t('topCustomers.empty')}
-          docKind="invoice"
-          totalOpenBalance={d.aging.receivables.total}
-          currencyPrefix={currencyPrefix}
-          rows={d.topCustomers}
-          onAction={() => onNavigate('sales-customers')}
-          onSelectParty={(customerId) => onNavigate('sales-customers', { customerId })}
-        />
-        <DashboardPartyCard
-          title={t('topSuppliers.title')}
-          actionLabel={t('topSuppliers.action')}
-          emptyText={t('topSuppliers.empty')}
-          docKind="bill"
-          totalOpenBalance={d.aging.payables.total}
-          currencyPrefix={currencyPrefix}
-          rows={d.topSuppliers}
-          onAction={() => onNavigate('purchase-suppliers')}
-          onSelectParty={(supplierId) => onNavigate('purchase-suppliers', { supplierId })}
-        />
-      </div>
+      {!d.branchScoped && (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <DashboardPartyCard
+            title={t('topCustomers.title')}
+            actionLabel={t('topCustomers.action')}
+            emptyText={t('topCustomers.empty')}
+            docKind="invoice"
+            totalOpenBalance={d.aging.receivables.total}
+            currencyPrefix={currencyPrefix}
+            rows={d.topCustomers}
+            onAction={() => onNavigate('sales-customers')}
+            onSelectParty={(customerId) => onNavigate('sales-customers', { customerId })}
+          />
+          <DashboardPartyCard
+            title={t('topSuppliers.title')}
+            actionLabel={t('topSuppliers.action')}
+            emptyText={t('topSuppliers.empty')}
+            docKind="bill"
+            totalOpenBalance={d.aging.payables.total}
+            currencyPrefix={currencyPrefix}
+            rows={d.topSuppliers}
+            onAction={() => onNavigate('purchase-suppliers')}
+            onSelectParty={(supplierId) => onNavigate('purchase-suppliers', { supplierId })}
+          />
+        </div>
+      )}
     </div>
   );
 }

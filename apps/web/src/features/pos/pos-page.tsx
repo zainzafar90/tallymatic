@@ -17,7 +17,7 @@ import { computePosCartTotals } from './pos-cart-totals';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { PosCatalogPanel } from './pos-catalog-panel';
 import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart, type SubmittedPosSale } from './pos-cart-storage';
-import { buildPosCheckoutPayload } from './pos-checkout-payload';
+import { buildPosCheckoutPayload, freezeSubmittedSale } from './pos-checkout-payload';
 import { PosHeaderBadges } from './pos-header-badges';
 import { PosQueueAttention } from './pos-queue-attention';
 import { usePosOfflineSync } from './use-pos-offline-sync';
@@ -103,10 +103,14 @@ export function PosPage({ data }: PosPageProps) {
     const clientOfflineId = reuseOrCreateClientOfflineId(clientOfflineIdRef.current);
 
     /* A submitted sale replays byte-for-byte on retry */
-    const sale: SubmittedPosSale = submittedRef.current ?? {
-      payload: buildPosCheckoutPayload({ ...draft, bankAccountCode: activeBankCode }, cart, data.today, clientOfflineId),
-      summaryTotal: cartTotal,
-    };
+    const sale: SubmittedPosSale = freezeSubmittedSale(
+      submittedRef.current,
+      () => ({
+        payload: buildPosCheckoutPayload({ ...draft, bankAccountCode: activeBankCode }, cart, data.today, clientOfflineId),
+        summaryTotal: cartTotal,
+      }),
+      activeBranch?.id ?? null
+    );
 
     clientOfflineIdRef.current = clientOfflineId;
     submittedRef.current = sale;
@@ -124,7 +128,7 @@ export function PosPage({ data }: PosPageProps) {
         queuedAt: new Date().toISOString(),
         payload: sale.payload,
         summaryTotal: sale.summaryTotal,
-        branchId: activeBranch?.id ?? null,
+        branchId: sale.branchId,
       });
       resetCart();
       toast.success(t('page.toast.queued'));
@@ -135,7 +139,7 @@ export function PosPage({ data }: PosPageProps) {
     setIsBusy(true);
 
     try {
-      const res = await postPosCheckout(sale.payload);
+      const res = await postPosCheckout(sale.payload, sale.branchId);
 
       setLastReceipt(res.receipt);
       resetCart();

@@ -12,6 +12,7 @@ import {
 import { minorToNumber, type PosCheckoutInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
@@ -66,6 +67,7 @@ export async function runPosCheckout(
           }
         }
 
+        const checkoutBranchId = warehouseBranchId ?? (await resolveTenantDefaultsTx(tx, organizationId)).branchId;
         const customer = payload.customerId
           ? custRows.find((c) => c.id === payload.customerId)
           : (custRows.find((c) => c.businessName.toLowerCase().includes('walk-in')) ?? custRows[0]);
@@ -126,7 +128,7 @@ export async function runPosCheckout(
           organizationId,
           actorId,
           warehouseId: payload.warehouseId,
-          branchId: warehouseBranchId,
+          branchId: checkoutBranchId,
           customerId: customer.id,
           invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
@@ -152,6 +154,7 @@ export async function runPosCheckout(
         const payRes = await recordTranchePaymentInTx(tx, {
           organizationId,
           actorId,
+          branchId: checkoutBranchId,
           customerId: customer.id,
           invoiceId: invoice.id,
           paymentDate: payload.saleDate,

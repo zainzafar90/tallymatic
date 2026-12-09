@@ -14,7 +14,7 @@ export async function queryDashboardTodaySqlTx(tx: TallymaticTx, organizationId:
       (SELECT COUNT(DISTINCT customer_id)::int FROM sales_invoices
         WHERE organization_id = ${organizationId} AND doc_type = 'SI'
           AND status IN ('approved', 'partially_paid') AND balance_due_minor > 0
-          AND due_date < ${today}) AS overdue_customers,
+          AND due_date < ${today} ${branchSql}) AS overdue_customers,
       (SELECT COUNT(*)::int FROM approval_requests
         WHERE organization_id = ${organizationId} AND status = 'pending') AS approvals
   `);

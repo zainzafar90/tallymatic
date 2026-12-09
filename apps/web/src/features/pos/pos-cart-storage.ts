@@ -14,6 +14,7 @@ export interface PosCheckoutDraft {
 export interface SubmittedPosSale {
   payload: PosCheckoutPayload;
   summaryTotal: number;
+  branchId: string | null;
 }
 
 export interface PersistedPosCart {
@@ -69,7 +70,7 @@ export function loadPosCart(orgId: string, storage: Pick<Storage, 'getItem' | 'r
       cart: parsed.cart,
       clientOfflineId: parsed.clientOfflineId ?? null,
       draft: { ...EMPTY_POS_DRAFT, ...parsed.draft },
-      submitted: parsed.submitted?.payload ? parsed.submitted : null,
+      submitted: parsed.submitted?.payload ? { ...parsed.submitted, branchId: parsed.submitted.branchId ?? null } : null,
     };
   } catch {
     return EMPTY;

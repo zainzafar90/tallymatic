@@ -4,10 +4,18 @@ import { readStoredBranchId, resolveActiveBranch, writeStoredBranchId, type Bran
 const branch = (id: string): BranchOption => ({ id, code: id, name: id, address: null, phone: null, isDefault: false });
 
 describe('active branch', () => {
-  it('drops a stored id that is not in the list or when only one branch exists', () => {
+  it('keeps a valid stored id and sends no branch when only one exists', () => {
     expect(resolveActiveBranch('b', [branch('a'), branch('b')])?.id).toBe('b');
-    expect(resolveActiveBranch('x', [branch('a'), branch('b')])).toBeNull();
     expect(resolveActiveBranch('a', [branch('a')])).toBeNull();
+    expect(resolveActiveBranch(null, [])).toBeNull();
+  });
+
+  it('falls back to the default branch when nothing valid is stored in a multi-branch org', () => {
+    const main = { ...branch('main'), isDefault: true };
+
+    expect(resolveActiveBranch(null, [branch('a'), main])?.id).toBe('main');
+    expect(resolveActiveBranch('gone', [branch('a'), main])?.id).toBe('main');
+    expect(resolveActiveBranch(null, [branch('a'), branch('b')])?.id).toBe('a');
   });
 
   it('survives throwing storage', () => {
