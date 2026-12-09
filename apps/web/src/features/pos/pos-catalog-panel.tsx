@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
-import { Select } from '../../components/ui/select';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { useMastersOverview } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
@@ -19,7 +19,7 @@ const POS_PAGE_SIZE = 24;
 export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
   const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const debouncedSearch = useDebouncedValue(search, 150);
 
@@ -31,7 +31,7 @@ export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatal
     debouncedSearch,
     true,
     POS_PAGE_SIZE,
-    { inStock: true, categoryId: categoryId || undefined },
+    { inStock: true, categoryIds },
     page * POS_PAGE_SIZE
   );
   const catalog = catalogQuery.data?.items ?? [];
@@ -39,7 +39,7 @@ export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatal
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch, categoryId]);
+  }, [debouncedSearch, categoryIds]);
 
   return (
     <div className="space-y-3 lg:col-span-7">
@@ -48,17 +48,15 @@ export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatal
           <Input placeholder={t('page.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {activeCategories.length > 0 && (
-          <Select
-            searchable
+          <MultiSelect
             ariaLabel={t('page.categoryAria')}
-            placeholder={t('page.allCategories')}
-            value={categoryId}
+            allLabel={t('page.allCategories')}
+            countLabel={(count) => t('page.categoriesCount', { count })}
+            clearLabel={t('page.clearCategories')}
+            value={categoryIds}
             className="w-full sm:w-52"
-            options={[
-              { value: '', label: t('page.allCategories') },
-              ...activeCategories.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-            onChange={setCategoryId}
+            options={activeCategories.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={setCategoryIds}
           />
         )}
       </div>

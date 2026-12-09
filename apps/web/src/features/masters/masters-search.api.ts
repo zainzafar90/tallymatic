@@ -40,7 +40,7 @@ export interface MastersSearchResponse<T> {
 export interface MastersSearchExtraOpts {
   inStock?: boolean;
   ids?: string[];
-  categoryId?: string;
+  categoryIds?: string[];
 }
 
 export function fetchMastersSearch<T>(
@@ -60,8 +60,8 @@ export function fetchMastersSearch<T>(
     qs.set('ids', opts.ids.join(','));
   }
 
-  if (opts?.categoryId) {
-    qs.set('categoryId', opts.categoryId);
+  if (opts?.categoryIds && opts.categoryIds.length > 0) {
+    qs.set('categoryId', opts.categoryIds.join(','));
   }
 
   return requestJson<MastersSearchResponse<T>>(`/api/masters/search?${qs.toString()}`);
@@ -78,7 +78,7 @@ export function useMastersSearch<T = SearchProductHit>(
   const idsKey = opts?.ids?.join(',') ?? '';
 
   return useQuery({
-    queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, idsKey, opts?.categoryId ?? ''],
+    queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
     queryFn: () => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts),
     enabled,
     staleTime: 20_000,

@@ -33,7 +33,11 @@ const mastersSearchQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   inStock: z.enum(['0', '1', 'true', 'false']).optional(),
-  categoryId: z.string().uuid().optional(),
+  categoryId: z
+    .string()
+    .max(2200)
+    .refine((val) => val.split(',').every((s) => UUID_RE.test(s.trim())), 'categoryId must be a comma-separated list of valid UUIDs')
+    .optional(),
   ids: z
     .string()
     .max(2200)
@@ -78,7 +82,7 @@ export function createEntityCrudRoutes(db: TallymaticDb) {
             limit: q.limit,
             offset: q.offset,
             inStock: q.inStock === '1' || q.inStock === 'true',
-            categoryId: q.categoryId,
+            categoryIds: q.categoryId ? q.categoryId.split(',').map((s) => s.trim()).slice(0, 50) : undefined,
             ids: ids && ids.length > 0 ? ids : undefined,
           },
           {

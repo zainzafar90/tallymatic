@@ -53,6 +53,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
 
     expect(custSrch.items.some((c) => c.businessName === 'Shop 25')).toBe(true);
 
+    const makeCat = async (name: string) => ((await (await postJson(app, '/api/masters/categories', { name })).json()) as { category: { id: string } }).category.id;
+    const [catA, catB, catC] = [await makeCat('Cat A'), await makeCat('Cat B'), await makeCat('Cat C')];
+
+    for (const [code, categoryId] of [['MC-A', catA], ['MC-B', catB], ['MC-C', catC]] as const) {
+      expect((await postJson(app, '/api/masters/products', { code, name: `Multi ${code}`, purchaseCostMajor: '10', salePriceMajor: '20', categoryId })).status).toBe(201);
+    }
+
+    const byCats = (await (await getReq(app, `/api/masters/search?type=products&q=Multi&categoryId=${catA},${catB}`)).json()) as { items: Array<{ code: string }> };
+
+    expect(byCats.items.map((p) => p.code).sort()).toEqual(['MC-A', 'MC-B']);
+    expect((await getReq(app, '/api/masters/search?type=products&categoryId=not-a-uuid')).status).toBe(400);
+
     const [mPage, sPage, pPage, kPage] = await Promise.all([
       getReq(app, '/api/masters?limit=20&offset=0&stockFilter=in_stock').then((r) => r.json() as Promise<{ totals: { products: number }; products: unknown[] }>),
       getReq(app, '/api/sales/invoices?limit=20&slim=1&docType=SI&statusFilter=open').then((r) => r.json() as Promise<{ totalInvoices: number; invoices: unknown[]; products: unknown[] }>),

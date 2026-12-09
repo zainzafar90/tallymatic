@@ -15,7 +15,7 @@ export interface MastersSearchInput {
   limit?: number;
   offset?: number;
   inStock?: boolean;
-  categoryId?: string;
+  categoryIds?: string[];
   ids?: string[];
 }
 
@@ -108,8 +108,8 @@ export async function searchMastersEntity(
         clauses.push(tokenMatch);
       }
 
-      if (input.categoryId) {
-        clauses.push(eq(products.categoryId, input.categoryId));
+      if (input.categoryIds && input.categoryIds.length > 0) {
+        clauses.push(inArray(products.categoryId, input.categoryIds));
       }
 
       if (input.inStock) {

@@ -27,7 +27,9 @@
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales"
     },
-    "branchBadge": "Branch: {{name}}"
+    "branchBadge": "Branch: {{name}}",
+    "categoriesCount": "{{count}} categories",
+    "clearCategories": "Show all categories"
   },
   "attention": {
     "heading_one": "{{count}} offline sale needs attention",
