@@ -49,7 +49,6 @@ export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatal
         </div>
         {activeCategories.length > 0 && (
           <Select
-            compact
             searchable
             ariaLabel={t('page.categoryAria')}
             placeholder={t('page.allCategories')}

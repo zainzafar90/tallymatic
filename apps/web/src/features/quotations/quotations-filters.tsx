@@ -48,7 +48,6 @@ export function QuotationsFilters({
         </div>
         <div className="w-56">
           <AsyncEntityCombobox<SearchPartyHit>
-            compact
             entityType="customers"
             value={customerId}
             placeholder={t('invoices.filters.customerPlaceholder')}
@@ -57,10 +56,10 @@ export function QuotationsFilters({
           />
         </div>
         <div className="w-36">
-          <DatePicker compact value={dateFrom} placeholder={t('invoices.filters.dateFrom')} ariaLabel={t('invoices.filters.dateFrom')} onChange={onDateFromChange} />
+          <DatePicker value={dateFrom} placeholder={t('invoices.filters.dateFrom')} ariaLabel={t('invoices.filters.dateFrom')} onChange={onDateFromChange} />
         </div>
         <div className="w-36">
-          <DatePicker compact value={dateTo} placeholder={t('invoices.filters.dateTo')} ariaLabel={t('invoices.filters.dateTo')} onChange={onDateToChange} />
+          <DatePicker value={dateTo} placeholder={t('invoices.filters.dateTo')} ariaLabel={t('invoices.filters.dateTo')} onChange={onDateToChange} />
         </div>
         {hasAny && (
           <Button type="button" size="xs" variant="ghost" onClick={onClear}>

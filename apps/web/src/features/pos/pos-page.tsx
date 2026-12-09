@@ -18,7 +18,7 @@ import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { PosCatalogPanel } from './pos-catalog-panel';
 import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart, type SubmittedPosSale } from './pos-cart-storage';
 import { buildPosCheckoutPayload, freezeSubmittedSale } from './pos-checkout-payload';
-import { PosHeaderBadges } from './pos-header-badges';
+import { PosHeaderBadges, PosTaxSelect } from './pos-header-badges';
 import { PosQueueAttention } from './pos-queue-attention';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { PosReceiptPreview } from './pos-receipt-preview';
@@ -158,15 +158,11 @@ export function PosPage({ data }: PosPageProps) {
         title={t('page.title')}
         subtitle={t('page.subtitle')}
         badge={
-          <PosHeaderBadges
-            taxRatePct={taxRatePct}
-            simulateOffline={simulateOffline}
-            branch={activeBranch}
-            onTaxRateChange={setTaxRatePct}
-          />
+          <PosHeaderBadges simulateOffline={simulateOffline} branch={activeBranch} />
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <PosTaxSelect taxRatePct={taxRatePct} onTaxRateChange={setTaxRatePct} />
             <Button size="sm" variant="outline" onClick={() => setSimulateOffline((v) => !v)}>
               <CloudOff className="size-4" />
               <span>{simulateOffline ? t('page.goOnline') : t('page.offlineMode')}</span>

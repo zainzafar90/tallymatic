@@ -118,7 +118,6 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                 <Combobox
                   ariaLabel={t('order.productAria', { number: idx + 1 })}
                   value={line.productId}
-                  compact
                   options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, description: String(p.purchaseCost) }))}
                   onChange={(productId) => {
                     const p = data.products.find((item) => item.id === productId);
