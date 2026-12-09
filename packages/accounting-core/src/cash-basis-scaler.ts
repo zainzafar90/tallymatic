@@ -106,6 +106,13 @@ function scaleBalancedSubset(
   }
 }
 
+function isBalanced(subset: JournalLineInput[]): boolean {
+  return (
+    subset.reduce((acc, line) => acc + line.debitBaseMinor, 0n) ===
+    subset.reduce((acc, line) => acc + line.creditBaseMinor, 0n)
+  );
+}
+
 export function applySettledCashLines(
   lines: JournalLineInput[],
   settlement: CashBasisSettlementLink,
@@ -137,6 +144,12 @@ export function applySettledCashLines(
 
     list.push(line);
     byUnit.set(key, list);
+  }
+
+  if (byUnit.size > 1 && isBalanced(scoped) && [...byUnit.values()].some((subset) => !isBalanced(subset))) {
+    scaleBalancedSubset(scoped, settlement.settledMinor, settlement.totalMinor, totals);
+
+    return;
   }
 
   for (const [unitKey, unitLines] of byUnit.entries()) {

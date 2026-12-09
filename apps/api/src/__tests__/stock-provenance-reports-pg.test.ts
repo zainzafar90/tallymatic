@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '@tallymatic/db';
 import { createApp } from '../app.js';
@@ -30,6 +31,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Stock Provenance, Dual-Clock Unifica
   it('enforces GDN FIFO reservation without double-consumption, supplier-scoped VC, lot-traced CLM supplier, SC warranty preservation, service SKUs, unified Dual-Clock, and historical cutoffs', async () => {
     const suffix = `${Date.now().toString().slice(-6)}f6`;
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Prov Shop ${suffix}`, slug: `f6-${suffix}` });
+    await adminDb.execute(sql`UPDATE organizations SET stn = '1234567890123' WHERE id = ${org.id}`);
     const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `f6-${suffix}@tallymatic.pk`);
     const app = createApp({
       db: appDb,
@@ -158,7 +160,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Stock Provenance, Dual-Clock Unifica
     const billsPivot = await runRep<{ title: string; rows: Array<{ party: string; annual: number }> }>(app, { engineId: 'analytical_crosstab', presetName: 'Bills Data (12-Month Pivot)', year: 2026 });
     expect(billsPivot.title).toContain('purchases');
     expect(billsPivot.rows.some((r) => r.party === `SupB ${suffix}` && r.annual === 9000)).toBe(true);
-    const irisH1 = await runRep<{ title: string; columns: Array<{ key: string }> }>(app, { engineId: 'tax_compliance', presetName: 'Annexure H1 — All Products Stock Statement (IRIS)' });
+    const irisH1 = await runRep<{ title: string; columns: Array<{ key: string }> }>(app, { engineId: 'tax_compliance', presetName: 'Annexure H1 — All Products Stock Statement (IRIS)', fromDate: '2020-01-01', toDate: '2099-12-31' });
     expect(irisH1.title).toContain('Annexure H1');
     expect(irisH1.columns.some((c) => c.key === 'hsCode')).toBe(true);
     const jdb = await runRep<{ title: string; columns: Array<{ key: string }> }>(app, { engineId: 'ledger_activity', presetName: 'Journal Day Book' });

@@ -32,4 +32,34 @@ describe('cash-basis scaler with cross-division stock line', () => {
     expect(totals.get('410101')?.cr).toBe(50_000n);
     expect(totals.get('510201')?.dr).toBe(30_000n);
   });
+
+  it('keeps the company entry balanced when division A is settled and B is unpaid', () => {
+    const lines = [
+      line('230201', 100n, 0n, 'div-a'),
+      line('410101', 0n, 100n, 'div-a'),
+      line('510201', 60n, 0n, 'div-a'),
+      line('230101', 0n, 60n, 'div-b'),
+    ];
+    const totals = new Map<string, { dr: bigint; cr: bigint }>();
+
+    applySettledCashLines(
+      lines,
+      {
+        journalEntryId: 'je-1',
+        settledMinor: 100n,
+        totalMinor: 200n,
+        byBusinessUnit: {
+          'div-a': { settledMinor: 100n, totalMinor: 100n },
+          'div-b': { settledMinor: 0n, totalMinor: 60n },
+        },
+      },
+      totals
+    );
+
+    const dr = [...totals.values()].reduce((acc, t) => acc + t.dr, 0n);
+    const cr = [...totals.values()].reduce((acc, t) => acc + t.cr, 0n);
+
+    expect(dr).toBe(cr);
+    expect(totals.get('410101')?.cr ?? 0n).toBeLessThanOrEqual(100n);
+  });
 });

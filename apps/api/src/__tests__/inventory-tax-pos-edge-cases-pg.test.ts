@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb, salesInvoices, withTenantTx } from '@tallymatic/db';
 import { createApp } from '../app.js';
@@ -32,6 +32,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Inventory, Tax & POS Edge-Case Regre
     const tenantA = await bootstrapTenantOrg(adminDb, { name: `W2HardA ${suffix}`, slug: `w2ha-${suffix}` });
     const tenantB = await bootstrapTenantOrg(adminDb, { name: `W2HardB ${suffix}`, slug: `w2hb-${suffix}` });
     const ownerA = await ensureOrgOwnerUser(adminDb, tenantA.org.id, `w2ha-${suffix}@tallymatic.pk`);
+    await adminDb.execute(sql`UPDATE organizations SET ntn = '1234567-8', stn = '1234567890123' WHERE id = ${tenantA.org.id}`);
     const ownerB = await ensureOrgOwnerUser(adminDb, tenantB.org.id, `w2hb-${suffix}@tallymatic.pk`);
 
     let actorId = ownerA;

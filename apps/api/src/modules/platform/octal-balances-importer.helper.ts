@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { JournalLineInput } from '@tallymatic/accounting-core';
 import { accounts, importBatches, type TallymaticTx } from '@tallymatic/db';
 import { DomainError } from '../../infra/errors.js';
@@ -17,6 +17,8 @@ const BLOCKED_RAW_TB_CONTROLS = new Set<string>([
 ]);
 
 async function assertNoPriorOpeningImportTx(tx: TallymaticTx, organizationId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:octal-opening`}, 0))`);
+
   const [prior] = await tx
     .select({ id: importBatches.id })
     .from(importBatches)

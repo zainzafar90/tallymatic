@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '@tallymatic/db';
 import { createApp } from '../app.js';
@@ -30,6 +31,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Depth, WHT Remittance, FBR Outbo
     const today = todayIsoDate();
     const tenant = await bootstrapTenantOrg(adminDb, { name: `TaxCo ${suffix}`, slug: `tax-${suffix}` });
     const ownerId = await ensureOrgOwnerUser(adminDb, tenant.org.id, `tax-${suffix}@tallymatic.pk`);
+    await adminDb.execute(sql`UPDATE organizations SET ntn = '1234567-8', stn = '1234567890123' WHERE id = ${tenant.org.id}`);
     const app = createApp({
       db: appDb,
       adminDb,

@@ -13,6 +13,7 @@ import {
   type TallymaticTx,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
+import { assertIrisAnnexAllowedTx } from './iris-annex-guard.js';
 
 export const HS_CODE_MISSING = 'MISSING';
 
@@ -44,6 +45,8 @@ export function rowsToCsv<T extends Record<string, string | number | boolean | n
 }
 
 export async function queryIrisAnnexH1Tx(tx: TallymaticTx, opts?: { fromDate?: string; toDate?: string }) {
+  await assertIrisAnnexAllowedTx(tx, 'H1', opts);
+
   const invFilters = [
     inArray(salesInvoices.docType, ['SI', 'SC']),
     inArray(salesInvoices.status, [...POSTED_DOC_STATUSES]),
@@ -131,6 +134,8 @@ export async function getIrisAnnexH1(
 }
 
 export async function queryIrisAnnexJTx(tx: TallymaticTx, opts?: { fromDate?: string; toDate?: string }) {
+  await assertIrisAnnexAllowedTx(tx, 'J', opts);
+
   const billFilters = [
     inArray(supplierBills.docType, ['VI', 'VC']),
     inArray(supplierBills.status, [...POSTED_DOC_STATUSES]),
