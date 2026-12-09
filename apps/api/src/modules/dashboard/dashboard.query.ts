@@ -19,6 +19,7 @@ import {
   queryDashboardCountsSqlTx,
   queryDashboardUnitReceivablesSqlTx,
 } from './dashboard-sql.helper.js';
+import { queryDashboardTodaySqlTx } from './dashboard-today-sql.helper.js';
 import { queryMonthlySalesReturnsSqlTx } from './dashboard-trend-sql.helper.js';
 
 const EMPTY_AGING_BUCKETS = { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
@@ -53,7 +54,7 @@ export async function getExecutiveDashboard(
 
       const [
         [org], ledger, arData, apData, pdcAgg, stockData,
-        unitRows, unitReceivables, cashByUnit, counts, salesReturnsSeries,
+        unitRows, unitReceivables, cashByUnit, counts, salesReturnsSeries, todayData,
       ] = await Promise.all([
         tx.select({ name: organizations.name, baseCurrency: organizations.baseCurrency, fiscalMode: organizations.fiscalMode }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         loadDashboardLedgerTx(tx, { organizationId, acctRows, today, period, periodRange, monthsCount, hideCost, canViewBanks, staleMonthsOut }),
@@ -72,6 +73,7 @@ export async function getExecutiveDashboard(
         queryDashboardDivisionCashSqlTx(tx, organizationId),
         queryDashboardCountsSqlTx(tx, organizationId),
         queryMonthlySalesReturnsSqlTx(tx, { organizationId, todayIso: today, monthsCount }),
+        queryDashboardTodaySqlTx(tx, organizationId, today),
       ]);
 
       const { tb, periodPnl, cashFlowSeries, pnlSeries } = ledger;
@@ -100,26 +102,31 @@ export async function getExecutiveDashboard(
         baseCurrency: org?.baseCurrency ?? 'PKR',
         fiscalMode: org?.fiscalMode ?? 'off',
         kpis: {
-          cashAndBank: canViewBanks ? minorToNumber(totalCashAndBankMinor) : 0,
+          cashAndBank: canViewBanks ? minorToNumber(totalCashAndBankMinor) : null,
+          cashInHand: canViewBanks ? minorToNumber(tbByCode.get(NOMINAL_CODES.CASH_ON_HAND) ?? 0n) : null,
           receivablesOpen: arData.buckets.total,
           netDebtorsGl: minorToNumber(tbByCode.get(NOMINAL_CODES.DEBTORS) ?? 0n),
-          payablesOpenBills: hideCost || !apData ? 0 : apData.buckets.total,
-          netCreditorsGl: hideCost ? 0 : minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
-          stockValuation: hideCost ? 0 : minorToNumber(stockData.stockValuationMinor),
+          payablesOpenBills: hideCost || !apData ? null : apData.buckets.total,
+          netCreditorsGl: hideCost ? null : minorToNumber(-(tbByCode.get(NOMINAL_CODES.TRADE_CREDITORS) ?? 0n)),
+          stockValuation: hideCost ? null : minorToNumber(stockData.stockValuationMinor),
           revenue: minorToNumber(periodPnl.revenueMinor),
-          costOfSales: hideCost ? 0 : minorToNumber(periodPnl.costOfSalesMinor),
-          operatingExpenses: hideCost ? 0 : minorToNumber(periodPnl.operatingExpensesMinor),
-          grossProfit: hideCost ? 0 : minorToNumber(periodPnl.grossProfitMinor),
-          expenses: hideCost ? 0 : minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
-          netProfit: hideCost ? 0 : minorToNumber(periodPnl.netProfitMinor),
+          costOfSales: hideCost ? null : minorToNumber(periodPnl.costOfSalesMinor),
+          operatingExpenses: hideCost ? null : minorToNumber(periodPnl.operatingExpensesMinor),
+          grossProfit: hideCost ? null : minorToNumber(periodPnl.grossProfitMinor),
+          expenses: hideCost ? null : minorToNumber(periodPnl.costOfSalesMinor + periodPnl.operatingExpensesMinor),
+          netProfit: hideCost ? null : minorToNumber(periodPnl.netProfitMinor),
           trialBalanceBalanced: tb.isBalanced,
           trialBalanceTotal: minorToNumber(tb.totalClosingDebitMinor),
           atRiskLots: stockData.atRiskLots,
           lowStockCount: stockData.stockHealth.lowStock,
-          pendingPdcr: canViewBanks ? minorToNumber(pdcrMinor) : 0,
-          pendingPdcp: hideCost || !canViewBanks ? 0 : minorToNumber(pdcpMinor),
+          pendingPdcr: canViewBanks ? minorToNumber(pdcrMinor) : null,
+          pendingPdcp: hideCost || !canViewBanks ? null : minorToNumber(pdcpMinor),
           openOrdersCount: counts.openOrdersCount,
           openClaimsCount: counts.openClaimsCount,
+          todaySalesCount: todayData.todaySalesCount,
+          todaySalesAmount: minorToNumber(todayData.todaySalesMinor),
+          overdueCustomersCount: todayData.overdueCustomersCount,
+          pendingApprovalsCount: todayData.pendingApprovalsCount,
         },
         stockHealth: stockData.stockHealth,
         cashFlowSeries,

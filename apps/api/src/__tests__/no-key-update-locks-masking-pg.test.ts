@@ -188,7 +188,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('No-Key-Update Party Locks & Banking/
     };
     const acctsMask = (await (await app.request('/api/banking/accounts')).json()) as { accounts: Array<{ id: string; balance: number }> };
     const dashMask = (await (await app.request('/api/dashboard/overview?role=executive')).json()) as {
-      kpis: { cashAndBank: number; payablesOpenBills: number; pendingPdcp: number };
+      kpis: { cashAndBank: number; payablesOpenBills: number | null; pendingPdcp: number | null };
       topSuppliers: unknown[];
       topOpenBills: unknown[];
     };
@@ -203,8 +203,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('No-Key-Update Party Locks & Banking/
     expect(ovMask.suppliers).toHaveLength(0);
     expect(acctsMask.accounts.find((a) => a.id === bankId)?.balance).toBe(115000);
     expect(dashMask.kpis.cashAndBank).toBe(115000);
-    expect(dashMask.kpis.payablesOpenBills).toBe(0);
-    expect(dashMask.kpis.pendingPdcp).toBe(0);
+    expect(dashMask.kpis.payablesOpenBills).toBeNull();
+    expect(dashMask.kpis.pendingPdcp).toBeNull();
     expect(dashMask.topSuppliers).toHaveLength(0);
     expect(dashMask.topOpenBills).toHaveLength(0);
 

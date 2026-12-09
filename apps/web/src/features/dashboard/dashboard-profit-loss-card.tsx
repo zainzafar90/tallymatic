@@ -4,6 +4,7 @@ import { formatCurrency, formatDisplayCurrency } from '../../app/format-currency
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
 import type { DashboardOverviewResponse, ExpenseBreakdownItem } from './dashboard.api';
+import { DashboardMaskedMoney } from './dashboard-masked-money';
 
 export interface DashboardProfitLossCardProps {
   kpis: DashboardOverviewResponse['kpis'];
@@ -24,11 +25,12 @@ export function DashboardProfitLossCard({
 }: DashboardProfitLossCardProps) {
   const { t } = useTranslation('dashboard');
   const rev = Math.max(0, kpis.revenue);
-  const exp = Math.max(0, kpis.expenses);
-  const profitPositive = Math.max(0, kpis.netProfit);
-  const netMarginPct = rev > 0 ? Math.round((kpis.netProfit / rev) * 1000) / 10 : 0;
+  const netProfit = kpis.netProfit ?? 0;
+  const exp = Math.max(0, kpis.expenses ?? 0);
+  const profitPositive = Math.max(0, netProfit);
+  const netMarginPct = rev > 0 ? Math.round((netProfit / rev) * 1000) / 10 : 0;
   const expShare = rev > 0 ? Math.min(100, (exp / rev) * 100) : 0;
-  const profitShare = rev > 0 && kpis.netProfit > 0 ? Math.max(0, 100 - expShare) : 0;
+  const profitShare = rev > 0 && netProfit > 0 ? Math.max(0, 100 - expShare) : 0;
   const maxDriver = expenseBreakdown[0]?.amount ?? 0;
 
   return (
@@ -37,11 +39,11 @@ export function DashboardProfitLossCard({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('profitLoss.title')}</h3>
-            {rev > 0 && (
+            {rev > 0 && kpis.netProfit !== null && (
               <span
                 className={cn(
                   'font-mono-num shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
-                  kpis.netProfit >= 0
+                  netProfit >= 0
                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                     : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                 )}
@@ -76,13 +78,13 @@ export function DashboardProfitLossCard({
           <div className="flex items-center justify-between text-xs">
             <span className="text-zinc-500 dark:text-zinc-400">{t('profitLoss.costAndExpenses')}</span>
             <span className="font-mono-num font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-              {formatDisplayCurrency(kpis.expenses, currencyPrefix)}
+              <DashboardMaskedMoney value={kpis.expenses} currencyPrefix={currencyPrefix} />
             </span>
           </div>
           <div className="flex items-center justify-between border-t border-zinc-950/10 pt-3 text-sm dark:border-white/10">
             <span className="font-semibold text-zinc-900 dark:text-white">{t('profitLoss.netProfit')}</span>
-            <span className={cn('font-mono-num font-bold tabular-nums', kpis.netProfit >= 0 ? 'text-zinc-950 dark:text-white' : 'text-rose-600 dark:text-rose-400')}>
-              {formatDisplayCurrency(kpis.netProfit, currencyPrefix)}
+            <span className={cn('font-mono-num font-bold tabular-nums', netProfit >= 0 ? 'text-zinc-950 dark:text-white' : 'text-rose-600 dark:text-rose-400')}>
+              <DashboardMaskedMoney value={kpis.netProfit} currencyPrefix={currencyPrefix} />
             </span>
           </div>
         </div>

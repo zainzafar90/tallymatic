@@ -1,3 +1,4 @@
+import { EXPENSE_HEAD_KEYS } from '../features/banking/quick-expense-heads';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +67,7 @@ const reportVariants = REPORT_ENGINES.flatMap((engine) => engine.presets.map((pr
 const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
   'page.': ACCOUNTING_BASES,
   'banking:': [],
+  'banking:quickExpense.heads.': [...EXPENSE_HEAD_KEYS],
   'banking:drawer.titles.': ['pdc', 'transfer', 'expense', 'receipt', 'contra'],
   'primary.': [...VALID_VIEWS],
   'views.': [...VALID_VIEWS],

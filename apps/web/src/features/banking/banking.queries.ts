@@ -63,7 +63,7 @@ export function useBankingMutations() {
       onSuccess: refreshAll,
     }),
     transfer: useMutation({ mutationFn: postBankTransfer, onSuccess: refreshAll }),
-    voucher: useMutation({ mutationFn: postCashVoucher, onSuccess: refreshAll }),
+    voucher: useMutation({ mutationFn: (payload: Parameters<typeof postCashVoucher>[0]) => postCashVoucher(payload), onSuccess: refreshAll }),
     contra: useMutation({ mutationFn: postContraPayment, onSuccess: refreshAll }),
     saveReconciliation: useMutation({ mutationFn: postBankReconciliation, onSuccess: refreshAll }),
   };

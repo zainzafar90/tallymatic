@@ -111,5 +111,33 @@
     "lowStock": "Kam Stock",
     "outOfStock": "Stock Khatam",
     "oversold": "Zyada Bika"
+  },
+  "hiddenForRole": "Aap ke role ke liye chhupa hua",
+  "cards": {
+    "toReceive": "Wasooli Baqi",
+    "toPay": "Ada Karna Baqi",
+    "cashInHand": "Cash Haath Mein",
+    "todaySales": "Aaj ki Sale",
+    "allBranches": "Tamam Branches",
+    "salesCount_one": "{{count}} sale",
+    "salesCount_other": "{{count}} sales"
+  },
+  "actions": {
+    "sale": "Sale",
+    "receivePayment": "Payment Wasool Karein",
+    "purchase": "Khareed",
+    "expense": "Kharcha"
+  },
+  "attention": {
+    "title": "Tawajjo Talab",
+    "allClear": "Kuch baqi nahi",
+    "overdueCustomers_one": "{{count}} customer ki wasooli late hai",
+    "overdueCustomers_other": "{{count}} customers ki wasooli late hai",
+    "claimsDue_one": "{{count}} claim baqi",
+    "claimsDue_other": "{{count}} claims baqi",
+    "offlineSales_one": "{{count}} offline sale",
+    "offlineSales_other": "{{count}} offline sales",
+    "approvals_one": "{{count}} manzoori",
+    "approvals_other": "{{count}} manzooriyan"
   }
 }

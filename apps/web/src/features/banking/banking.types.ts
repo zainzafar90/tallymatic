@@ -44,6 +44,7 @@ export interface BankingOverviewDto {
   bankAccounts: BankBalanceDto[];
   pdcs: PdcDto[];
   expenseAccounts: Array<{ id: string; code: string; name: string; category: string }>;
+  defaults: { cashAccountCode: string | null; generalExpenseCode: string | null };
   customers: Array<{ id: string; name: string; linkedSupplierId: string | null }>;
   suppliers: Array<{ id: string; name: string; linkedCustomerId: string | null }>;
   businessUnits: Array<{ id: string; code: string; name: string }>;

@@ -5,11 +5,12 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import type { NavigateFn, StockFilterValue } from '../../app/nav-items';
 import { cn } from '../../components/ui/cn';
 import type { StockHealthSummary } from './dashboard.api';
+import { DashboardMaskedMoney } from './dashboard-masked-money';
 
 export interface DashboardBankStockColProps {
   bankBalances: Array<{ code: string; name: string; balance: number }>;
   stockHealth: StockHealthSummary;
-  stockValuation: number;
+  stockValuation: number | null;
   currencyPrefix: string;
   onNavigate: NavigateFn;
 }
@@ -106,7 +107,7 @@ export function DashboardBankStockCol({
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('stock.skusCount', { count: totalSkus })}</p>
           </div>
           <span className="font-mono-num shrink-0 text-xs font-semibold tabular-nums text-zinc-700 dark:text-zinc-200">
-            {t('stock.value')} {formatDisplayCurrency(stockValuation, currencyPrefix)}
+            {t('stock.value')} <DashboardMaskedMoney value={stockValuation} currencyPrefix={currencyPrefix} />
           </span>
         </div>
 

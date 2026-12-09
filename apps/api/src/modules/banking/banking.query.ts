@@ -11,6 +11,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryAccountBalancesMapTx, queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
@@ -127,6 +128,10 @@ export async function getBankingOverview(
       expenseAccounts: acctRows
         .filter((a) => (a.category === 'expense' || a.category === 'income') && !a.isControlAccount && a.status === 'active')
         .map((a) => ({ id: a.id, code: a.code, name: a.name, category: a.category })),
+      defaults: {
+        cashAccountCode: bankAccounts.find((b) => b.code === NOMINAL_CODES.CASH_ON_HAND)?.code ?? null,
+        generalExpenseCode: acctRows.find((a) => a.code === NOMINAL_CODES.OPERATING_EXPENSE && a.status === 'active')?.code ?? null,
+      },
       customers: custRows.map((c) => ({ id: c.id, name: c.businessName, linkedSupplierId: c.linkedSupplierId })),
       suppliers: hideCost ? [] : supRows.map((s) => ({ id: s.id, name: s.businessName, linkedCustomerId: s.linkedCustomerId })),
       businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),

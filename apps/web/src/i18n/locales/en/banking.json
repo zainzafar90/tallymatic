@@ -185,5 +185,26 @@
     "contra": "Contra",
     "reconcile": "Reconcile",
     "cheques": "PDC"
+  },
+  "quickExpense": {
+    "title": "Add Expense",
+    "loading": "Loading...",
+    "loadFailed": "Could not load accounts",
+    "amount": "Amount",
+    "paidFrom": "Paid from",
+    "expenseHead": "Expense head",
+    "chooseHead": "Choose expense head",
+    "note": "Note (optional)",
+    "post": "Save Expense",
+    "noCash": "No cash account found. Choose where it was paid from.",
+    "hint": "Enter moves to the next field. Ctrl+Enter saves.",
+    "heads": {
+      "rent": "Rent",
+      "electricity": "Electricity",
+      "tea": "Tea & Refreshment",
+      "courier": "Courier",
+      "salaryAdvance": "Salary advance",
+      "other": "Other"
+    }
   }
 }

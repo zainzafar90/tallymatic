@@ -18,6 +18,7 @@ import { DashboardPartyCard } from './dashboard-party-card';
 import { DashboardPnlTrendChart } from './dashboard-pnl-trend-chart';
 import { DashboardProfitLossCard } from './dashboard-profit-loss-card';
 import { DashboardSalesReturnsChart } from './dashboard-sales-returns-chart';
+import { DashboardTopSection } from './dashboard-top-section';
 import type { DashboardPeriod } from './dashboard.api';
 import { useDashboardOverview } from './dashboard.queries';
 
@@ -115,6 +116,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
       </div>
 
+      <DashboardTopSection kpis={d.kpis} currencyPrefix={currencyPrefix} onNavigate={onNavigate} />
+
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <DashboardAgingRing
           title={t('receivable.title')}
@@ -126,7 +129,9 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         />
         <DashboardAgingRing
           title={t('payable.title')}
-          subtitle={t('payable.netBalance', { amount: formatDisplayCurrency(d.kpis.netCreditorsGl, currencyPrefix) })}
+          subtitle={d.kpis.netCreditorsGl === null
+            ? t('hiddenForRole')
+            : t('payable.netBalance', { amount: formatDisplayCurrency(d.kpis.netCreditorsGl, currencyPrefix) })}
           currencyPrefix={currencyPrefix}
           buckets={d.agingChart.payables}
           total={d.aging.payables.total}

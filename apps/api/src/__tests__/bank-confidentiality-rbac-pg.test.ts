@@ -107,12 +107,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Bank Confidentiality Across COA/Repo
     expect(jrnDetail.lines.some((l) => l.accountCode === NOMINAL_CODES.CURRENT_BANK)).toBe(false);
 
     const dashRes = (await (await app.request('/api/dashboard/overview?role=executive')).json()) as {
-      kpis: { cashAndBank: number };
+      kpis: { cashAndBank: number | null };
       bankBalances: unknown[];
       cashFlowSeries: unknown[];
     };
 
-    expect(dashRes.kpis.cashAndBank).toBe(0);
+    expect(dashRes.kpis.cashAndBank).toBeNull();
     expect(dashRes.bankBalances).toHaveLength(0);
     expect(dashRes.cashFlowSeries).toHaveLength(0);
 

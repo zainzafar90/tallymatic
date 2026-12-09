@@ -45,10 +45,10 @@ export function postBankTransfer(payload: PostBankTransferInput) {
   });
 }
 
-export function postCashVoucher(payload: PostCashVoucherInput) {
+export function postCashVoucher(payload: PostCashVoucherInput, idempotencyKey: string = crypto.randomUUID()) {
   return requestJson<{ ok: boolean; voucher: { voucherNo: string } }>('/api/banking/vouchers', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(payload),
   });
 }

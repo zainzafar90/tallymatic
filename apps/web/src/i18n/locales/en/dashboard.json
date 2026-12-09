@@ -111,5 +111,33 @@
     "lowStock": "Low Stock",
     "outOfStock": "Out of Stock",
     "oversold": "Oversold"
+  },
+  "hiddenForRole": "Hidden for your role",
+  "cards": {
+    "toReceive": "To Receive",
+    "toPay": "To Pay",
+    "cashInHand": "Cash in Hand",
+    "todaySales": "Today's Sales",
+    "allBranches": "All Branches",
+    "salesCount_one": "{{count}} sale",
+    "salesCount_other": "{{count}} sales"
+  },
+  "actions": {
+    "sale": "Sale",
+    "receivePayment": "Receive Payment",
+    "purchase": "Purchase",
+    "expense": "Expense"
+  },
+  "attention": {
+    "title": "Needs attention",
+    "allClear": "Nothing pending",
+    "overdueCustomers_one": "{{count}} overdue customer",
+    "overdueCustomers_other": "{{count}} overdue customers",
+    "claimsDue_one": "{{count}} claim due",
+    "claimsDue_other": "{{count}} claims due",
+    "offlineSales_one": "{{count}} offline sale",
+    "offlineSales_other": "{{count}} offline sales",
+    "approvals_one": "{{count}} approval",
+    "approvals_other": "{{count}} approvals"
   }
 }

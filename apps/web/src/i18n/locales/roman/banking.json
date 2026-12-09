@@ -185,5 +185,26 @@
     "contra": "Contra",
     "reconcile": "Reconcile",
     "cheques": "PDC"
+  },
+  "quickExpense": {
+    "title": "Kharcha Darj Karein",
+    "loading": "Load ho raha hai...",
+    "loadFailed": "Accounts load nahi ho sake",
+    "amount": "Raqam",
+    "paidFrom": "Kahan se ada kiya",
+    "expenseHead": "Kharche ki qisam",
+    "chooseHead": "Kharche ki qisam chunein",
+    "note": "Note (zaroori nahi)",
+    "post": "Kharcha Save Karein",
+    "noCash": "Cash account nahi mila. Ada karne ki jagah chunein.",
+    "hint": "Enter agle khane par le jata hai. Ctrl+Enter save karta hai.",
+    "heads": {
+      "rent": "Kiraya",
+      "electricity": "Bijli",
+      "tea": "Chai Pani",
+      "courier": "Courier",
+      "salaryAdvance": "Tankhwah Advance",
+      "other": "Deegar"
+    }
   }
 }
