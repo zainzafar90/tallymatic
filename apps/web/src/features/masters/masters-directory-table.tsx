@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { ArrowRightLeft, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
@@ -11,6 +11,7 @@ export interface MastersDirectoryTableProps {
   isProducts: boolean;
   currencyPrefix: string;
   onEdit: (row: DirectoryRow) => void;
+  onTransfer?: (row: DirectoryRow) => void;
   onToggleStatus: (row: DirectoryRow) => void;
 }
 
@@ -19,6 +20,7 @@ export function MastersDirectoryTable({
   isProducts,
   currencyPrefix,
   onEdit,
+  onTransfer,
   onToggleStatus,
 }: MastersDirectoryTableProps) {
   const { t } = useTranslation(['masters', 'common']);
@@ -74,6 +76,11 @@ export function MastersDirectoryTable({
                     <Button size="xs" variant="outline" onClick={() => onEdit(row)}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
                     </Button>
+                    {isProducts && onTransfer && row.entity === 'products' && (
+                      <Button size="xs" variant="outline" onClick={() => onTransfer(row)}>
+                        <ArrowRightLeft className="size-3" /> {t('masters:table.transfer')}
+                      </Button>
+                    )}
                     <Button size="xs" variant="ghost" onClick={() => onToggleStatus(row)}>
                       {row.status === 'active' ? t('masters:table.archive') : t('masters:table.activate')}
                     </Button>

@@ -4,6 +4,9 @@ import { toast } from 'sonner';
 import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { Select } from '../../components/ui/select';
+import { changeAppLocale, localeFromI18nCode } from '../../i18n';
+import { SHOP_TYPES, type ShopType } from '@tallymatic/shared';
 import type { SessionResponse } from './auth.api';
 import { useOnboardOrgMutation, useSignInMutation, useSignOutMutation, useSignUpMutation } from './auth.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -13,13 +16,14 @@ export interface AuthGatePageProps {
 }
 
 export function AuthGatePage({ session }: AuthGatePageProps) {
-  const { t } = useTranslation(['auth', 'common']);
+  const { t, i18n } = useTranslation(['auth', 'common']);
+  const language = localeFromI18nCode(i18n.language);
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [orgName, setOrgName] = useState('');
-  const [unitLabel, setUnitLabel] = useState('Division');
+  const [shopType, setShopType] = useState<ShopType | ''>('');
 
   const signInMutation = useSignInMutation();
   const signUpMutation = useSignUpMutation();
@@ -49,7 +53,7 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
     event.preventDefault();
 
     try {
-      await onboardMutation.mutateAsync({ name: orgName, businessUnitLabel: unitLabel });
+      await onboardMutation.mutateAsync({ name: orgName, locale: language, shopType: shopType || 'other' });
       toast.success(t('toast.workspaceCreated'));
     } catch (error) {
       toast.error(apiErrorMessage(error));
@@ -83,19 +87,33 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
               onChange={(e) => setOrgName(e.target.value)}
               required
             />
-            <Input
-              id="unit-label"
-              label={t('onboarding.unitLabel')}
-              placeholder={t('onboarding.unitLabelPlaceholder')}
-              value={unitLabel}
-              onChange={(e) => setUnitLabel(e.target.value)}
-              required
+            <Select
+              label={t('onboarding.language')}
+              value={language}
+              onChange={(next) => void changeAppLocale(next === 'roman' ? 'roman' : 'en')}
+              options={[
+                { value: 'en', label: t('onboarding.languages.en') },
+                { value: 'roman', label: t('onboarding.languages.roman') },
+              ]}
+            />
+            <Select
+              label={t('onboarding.shopType')}
+              placeholder={t('onboarding.shopTypePlaceholder')}
+              value={shopType}
+              onChange={(next) => setShopType(SHOP_TYPES.find((s) => s === next) ?? '')}
+              options={[
+                { value: 'retail', label: t('onboarding.shopTypes.retail') },
+                { value: 'wholesale', label: t('onboarding.shopTypes.wholesale') },
+                { value: 'mobile_electronics', label: t('onboarding.shopTypes.mobile_electronics') },
+                { value: 'manufacturer', label: t('onboarding.shopTypes.manufacturer') },
+                { value: 'other', label: t('onboarding.shopTypes.other') },
+              ]}
             />
             <div className="flex items-center justify-between gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => void signOutMutation.mutateAsync()}>
                 {t('actions.signOut')}
               </Button>
-              <Button type="submit" disabled={isBusy}>
+              <Button type="submit" disabled={isBusy || !shopType}>
                 {onboardMutation.isPending ? t('onboarding.launching') : t('onboarding.launch')}
               </Button>
             </div>

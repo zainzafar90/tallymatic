@@ -4,14 +4,21 @@ import {
   authSessions,
   businessUnits,
   orgMemberPolicies,
+  orgSmartSettings,
   roles,
   uoms,
+  users,
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
 import type { OnboardOrganizationInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+import {
+  DEFAULT_FAVOURITE_REPORTS,
+  DEFAULT_SMART_PREFERENCES,
+} from '../platform/smart-settings.service.js';
 import { bootstrapTenantOrg } from './bootstrap-tenant.js';
+import { smartModulesForShopType } from './shop-type-presets.js';
 
 function slugifyName(name: string): string {
   const base = name
@@ -31,7 +38,6 @@ export async function onboardUserOrganization(
   const { org, branch, mainWarehouse, quarantineWarehouse } = await bootstrapTenantOrg(adminDb, {
     name: input.name,
     slug,
-    businessUnitLabel: input.businessUnitLabel,
   });
 
   await withTenantTx(adminDb, org.id, async (tx) => {
@@ -70,7 +76,16 @@ export async function onboardUserOrganization(
       priorityRank: 1,
       isDefault: true,
     });
+
+    await tx.insert(orgSmartSettings).values({
+      organizationId: org.id,
+      modulesJson: smartModulesForShopType(input.shopType),
+      preferencesJson: DEFAULT_SMART_PREFERENCES,
+      favouriteReportsJson: DEFAULT_FAVOURITE_REPORTS,
+    });
   });
+
+  await adminDb.update(users).set({ preferredLocale: input.locale }).where(eq(users.id, input.userId));
 
   if (input.sessionId) {
     await adminDb

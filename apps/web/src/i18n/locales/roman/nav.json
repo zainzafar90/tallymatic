@@ -188,7 +188,6 @@
     "modalTitle": "Nayi Organization Banayein",
     "nameLabel": "Organization Ka Naam",
     "namePlaceholder": "maslan Noori Mobiles",
-    "divisionLabel": "Bunyadi Division Ka Naam",
     "createSubmit": "Organization Banayein",
     "switched": "{{name}} par switch ho gaya",
     "created": "Organization {{name}} ban gayi"

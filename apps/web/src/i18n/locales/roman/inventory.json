@@ -174,13 +174,18 @@
       }
     },
     "transfer": {
-      "title": "Warehouses Ke Darmiyan Stock Transfer",
-      "from": "Kis Warehouse Se",
-      "to": "Kis Warehouse Mein",
+      "title": "Stock Transfer Karein",
+      "subtitle": "Apni jaghon ke darmiyan stock muntaqil karein",
+      "from": "Kahan Se",
+      "to": "Kahan Mein",
+      "pickLocation": "Jagah chunein",
       "productPlaceholder": "SKU ya product talaash karein...",
-      "uom": "UOM",
-      "baseUnit": "Base Unit (PCS)",
       "notesPlaceholder": "Counter shelf dobara bharna",
+      "addProduct": "Product Shamil Karein",
+      "preview": "Se: {{fromBefore}} → {{fromAfter}} · Mein: {{toBefore}} → {{toAfter}}",
+      "overQty": "Source par sirf {{available}} stock hai. Miqdar kam karein.",
+      "post": "Transfer Post Karein",
+      "removeLine": "Hatayein",
       "toast": {
         "transferred_one": "{{count}} unit transfer ho gaya ({{number}})",
         "transferred_other": "{{count}} units transfer ho gaye ({{number}})"

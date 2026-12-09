@@ -44,12 +44,18 @@ export async function getWarehousesAndUomsOverview(
       const uomById = new Map(uomRows.map((u) => [u.id, u]));
 
       const qtyByWh = new Map<string, number>();
+      const qtyByProductWh = new Map<string, { productId: string; warehouseId: string; qty: number }>();
 
       for (const lot of lotRows) {
         const rem = Number(lot.qtyRemainingBase);
 
         if (rem > 0) {
           qtyByWh.set(lot.warehouseId, (qtyByWh.get(lot.warehouseId) ?? 0) + rem);
+
+          const key = `${lot.productId}:${lot.warehouseId}`;
+          const prior = qtyByProductWh.get(key)?.qty ?? 0;
+
+          qtyByProductWh.set(key, { productId: lot.productId, warehouseId: lot.warehouseId, qty: prior + rem });
         }
       }
 
@@ -82,6 +88,7 @@ export async function getWarehousesAndUomsOverview(
           baseUomId: p.baseUomId,
           salePrice: minorToNumber(p.salePriceMinor),
         })),
+        stockByLocation: [...qtyByProductWh.values()].map((r) => ({ ...r, qty: Number(r.qty.toFixed(4)) })),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

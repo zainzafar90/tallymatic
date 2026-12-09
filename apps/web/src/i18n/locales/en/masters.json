@@ -40,7 +40,8 @@
     "action": "Action",
     "empty": "No matching records found.",
     "archive": "Archive",
-    "activate": "Activate"
+    "activate": "Activate",
+    "transfer": "Transfer"
   },
   "details": {
     "customer": "Limit {{limit}} · {{days}}d",

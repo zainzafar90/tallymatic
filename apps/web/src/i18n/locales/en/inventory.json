@@ -174,13 +174,18 @@
       }
     },
     "transfer": {
-      "title": "Transfer Stock Between Warehouses",
-      "from": "From Warehouse",
-      "to": "To Warehouse",
+      "title": "Transfer Stock",
+      "subtitle": "Move stock between your locations",
+      "from": "From",
+      "to": "To",
+      "pickLocation": "Choose a location",
       "productPlaceholder": "Search SKU or product...",
-      "uom": "UOM",
-      "baseUnit": "Base Unit (PCS)",
       "notesPlaceholder": "Restock counter shelf",
+      "addProduct": "Add Product",
+      "preview": "From: {{fromBefore}} → {{fromAfter}} · To: {{toBefore}} → {{toAfter}}",
+      "overQty": "Only {{available}} in stock at the source. Lower the quantity.",
+      "post": "Post Transfer",
+      "removeLine": "Remove",
       "toast": {
         "transferred_one": "Transferred {{count}} unit ({{number}})",
         "transferred_other": "Transferred {{count}} units ({{number}})"

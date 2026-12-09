@@ -40,7 +40,8 @@
     "action": "Amal",
     "empty": "Koi mutabiq record nahi mila.",
     "archive": "Archive Karein",
-    "activate": "Active Karein"
+    "activate": "Active Karein",
+    "transfer": "Transfer"
   },
   "details": {
     "customer": "Limit {{limit}} · {{days}} din",

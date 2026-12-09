@@ -22,7 +22,6 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, onSwi
   const { t } = useTranslation(['nav', 'common']);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const [unitLabel, setUnitLabel] = useState('Business Unit');
   const orgsQuery = useUserOrganizationsQuery();
   const switchMut = useSwitchOrganizationMutation();
   const onboardMut = useOnboardOrgMutation();
@@ -47,10 +46,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, onSwi
     }
 
     try {
-      const res = await onboardMut.mutateAsync({
-        name: newName.trim(),
-        businessUnitLabel: unitLabel.trim() || 'Business Unit',
-      });
+      const res = await onboardMut.mutateAsync({ name: newName.trim() });
 
       setCreateOpen(false);
       setNewName('');
@@ -124,11 +120,6 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, onSwi
             value={newName}
             required
             onChange={(e) => setNewName(e.target.value)}
-          />
-          <Input
-            label={t('orgs.divisionLabel')}
-            value={unitLabel}
-            onChange={(e) => setUnitLabel(e.target.value)}
           />
           <div className="flex justify-end gap-2">
             <Button type="button" size="sm" variant="outline" onClick={() => setCreateOpen(false)}>

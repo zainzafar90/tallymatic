@@ -188,7 +188,6 @@
     "modalTitle": "Create New Organization",
     "nameLabel": "Organization Name",
     "namePlaceholder": "e.g. Noori Mobiles",
-    "divisionLabel": "Primary Division Name",
     "createSubmit": "Create Organization",
     "switched": "Switched to {{name}}",
     "created": "Created organization {{name}}"

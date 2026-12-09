@@ -21,6 +21,7 @@ export interface WarehousesOverviewDto {
     conversionFactor: number;
     salePrice: number | null;
   }>;
+  stockByLocation: Array<{ productId: string; warehouseId: string; qty: number }>;
   products: Array<{
     id: string;
     code: string;
@@ -158,9 +159,10 @@ export function postStockAdjustment(payload: Record<string, unknown>) {
   });
 }
 
-export function postStockTransfer(payload: Record<string, unknown>) {
+export function postStockTransfer({ idempotencyKey, ...payload }: Record<string, unknown> & { idempotencyKey: string }) {
   return requestJson<{ ok: boolean; transfer: { transferNumber: string; qtyBase: number } }>('/api/inventory/transfers', {
     method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(payload),
   });
 }

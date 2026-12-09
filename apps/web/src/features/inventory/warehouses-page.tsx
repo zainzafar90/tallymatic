@@ -12,6 +12,7 @@ import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { BarcodeLabelsPanel } from './barcode-labels-panel';
 import { InventoryExtrasPanels } from './inventory-extras-panels';
 import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-adjustment-drawer';
+import { StockTransferDrawer } from './stock-transfer-drawer';
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
 import { WarehousesLocationsPanel } from './warehouses-locations-panel';
 import { useLabelsPage, useStockAdjustments, useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
@@ -46,6 +47,7 @@ export function WarehousesPage({
   onConsumeAction,
 }: WarehousesPageProps) {
   const [tab, setTab] = useState<WarehousesViewTab>(initialTab);
+  const [isTransferOpen, setTransferOpen] = useState(false);
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
   const [extraKind, setExtraKind] = useState<InventoryExtraDrawerKind | null>(null);
   const [labelsPdfOpen, setLabelsPdfOpen] = useState(false);
@@ -63,7 +65,7 @@ export function WarehousesPage({
 
   useEffect(() => {
     if (initialAction === 'new') {
-      setDrawerKind('transfer');
+      setTransferOpen(true);
       onConsumeAction?.();
     }
   }, [initialAction, actionSeq, onConsumeAction]);
@@ -104,7 +106,7 @@ export function WarehousesPage({
     } else if (tab === 'barcodes') {
       setLabelsPdfOpen(true);
     } else {
-      setDrawerKind('transfer');
+      setTransferOpen(true);
     }
   }
 
@@ -127,7 +129,7 @@ export function WarehousesPage({
             label={t('warehouses.more')}
             items={[
               { label: t('warehouses.menu.stockAdjustment'), icon: <SlidersHorizontal className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('adjustment') },
-              { label: t('warehouses.menu.transferStock'), icon: <ArrowRightLeft className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('transfer') },
+              { label: t('warehouses.menu.transferStock'), icon: <ArrowRightLeft className="size-3.5 text-zinc-400" />, onClick: () => setTransferOpen(true) },
               { label: t('warehouses.menu.newWarehouse'), icon: <Warehouse className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('warehouse') },
               { label: t('warehouses.menu.packSize'), icon: <Boxes className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('product_uom') },
               { label: t('warehouses.menu.addUom'), icon: <PackagePlus className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('uom') },
@@ -155,7 +157,8 @@ export function WarehousesPage({
 
       {tab === 'barcodes' && <BarcodeLabelsPanel currencyPrefix={currencyPrefix} />}
 
-      <WarehouseActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
+      {isTransferOpen && <StockTransferDrawer isOpen onClose={() => setTransferOpen(false)} />}
+      <WarehouseActionDrawer kind={drawerKind} onClose={() => setDrawerKind(null)} />
       {extraKind && <StockAdjustmentDrawer key={extraKind} kind={extraKind} data={data} onClose={() => setExtraKind(null)} />}
       <VoucherPdfModal
         isOpen={labelsPdfOpen}

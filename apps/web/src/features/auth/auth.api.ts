@@ -57,7 +57,7 @@ export function signOutSession() {
   });
 }
 
-export function onboardOrganization(payload: { name: string; businessUnitLabel: string }) {
+export function onboardOrganization(payload: { name: string; locale?: 'en' | 'roman'; shopType?: string }) {
   return requestJson<{ ok: boolean; organization: { id: string; name: string } }>(
     '/api/onboarding/organization',
     {

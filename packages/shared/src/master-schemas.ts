@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { WARRANTY_CAP_POLICIES } from './enums.js';
 import { decimalMoneySchema, minorStringSchema } from './schemas.js';
 
+export const ONBOARDING_LOCALES = ['en', 'roman'] as const;
+export const SHOP_TYPES = ['retail', 'wholesale', 'mobile_electronics', 'manufacturer', 'other'] as const;
+export type ShopType = (typeof SHOP_TYPES)[number];
+
 const masterStatusSchema = z.enum(['active', 'inactive']);
 const hexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Expected 6-digit hex color');
 
@@ -13,7 +17,8 @@ export const onboardOrganizationSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9-]{2,64}$/, 'Slug must use lowercase letters, digits, or hyphens')
     .optional(),
-  businessUnitLabel: z.string().trim().min(2).max(64).default('Division'),
+  locale: z.enum(ONBOARDING_LOCALES).default('en'),
+  shopType: z.enum(SHOP_TYPES).default('other'),
 });
 
 const customerFieldsShape = {

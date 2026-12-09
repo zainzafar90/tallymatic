@@ -9,6 +9,7 @@ import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
+import { StockTransferDrawer } from '../inventory/stock-transfer-drawer';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { CategoriesStrip } from './categories-strip';
 import { MasterCreateDrawer, type MasterEntityTab } from './master-create-drawer';
@@ -51,6 +52,7 @@ export function MastersPage({
   const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
   const [categoryId, setCategoryId] = useState('');
   const [showCategories, setShowCategories] = useState(false);
+  const [transferProductId, setTransferProductId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<EditableMasterRecord | undefined>(undefined);
 
@@ -184,10 +186,15 @@ export function MastersPage({
         isProducts={isProducts}
         currencyPrefix={currencyPrefix}
         onEdit={handleOpenEdit}
+        onTransfer={(row) => setTransferProductId(row.id)}
         onToggleStatus={(row) => void handleToggle(row)}
       />
 
       {activeTab !== 'units' && <PaginationBar page={page} pageSize={PAGE_SIZE} total={tabTotal} onPageChange={setPage} />}
+
+      {transferProductId && (
+        <StockTransferDrawer isOpen initialProductId={transferProductId} onClose={() => setTransferProductId(null)} />
+      )}
 
       {isDrawerOpen && (
         <MasterCreateDrawer
