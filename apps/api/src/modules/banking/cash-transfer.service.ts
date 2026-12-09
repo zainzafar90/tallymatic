@@ -10,6 +10,8 @@ import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
+import { QUICK_EXPENSE_CODES } from '../ledger/nominal-codes.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
@@ -117,6 +119,11 @@ export async function postCashVoucher(
         }
 
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+
+        if (payload.docType === 'EP' && QUICK_EXPENSE_CODES.includes(payload.offsetAccountCode)) {
+          await ensureDefaultCoaAccountsTx(tx, organizationId, [payload.offsetAccountCode]);
+        }
+
         const [bankAcct] = await tx
           .select()
           .from(accounts)
