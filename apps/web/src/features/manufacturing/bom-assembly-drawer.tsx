@@ -82,8 +82,8 @@ export function BomAssemblyDrawer({
               <Input label={t('bom.code')} value={code} onChange={(e) => setCode(e.target.value)} required />
               <Input label={t('bom.recipeName')} value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
-            <Select searchable label={t('bom.finishedGood')} placeholder={t('bom.finishedGoodPlaceholder')} value={finishedProductId} onChange={setFinishedProductId} options={productOptions} />
-            <Select searchable label={t('bom.component')} placeholder={t('bom.componentPlaceholder')} value={componentProductId} onChange={setComponentProductId} options={productOptions} />
+            <Select searchable clearable label={t('bom.finishedGood')} placeholder={t('bom.finishedGoodPlaceholder')} value={finishedProductId} onChange={setFinishedProductId} options={productOptions} />
+            <Select searchable clearable label={t('bom.component')} placeholder={t('bom.componentPlaceholder')} value={componentProductId} onChange={setComponentProductId} options={productOptions} />
             <div className="grid grid-cols-3 gap-3">
               <Input label={t('bom.qtyPerBatch')} type="number" step="0.01" value={qtyPerBatch} onChange={(e) => setQtyPerBatch(e.target.value)} required />
               <Input label={t('bom.labor')} isMono value={laborMajor} onChange={(e) => setLaborMajor(e.target.value)} required />

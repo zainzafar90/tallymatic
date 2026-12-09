@@ -2,11 +2,13 @@
   "combobox": {
     "placeholder": "Talaash ke liye likhein...",
     "toggleOptions": "Options kholein/band karein",
+    "clear": "Intikhab hatayein",
     "noMatches": "“{{query}}” ke liye kuch nahi mila",
     "showingLimit": "{{total}} mein se {{shown}} dikh rahe hain — mehdood karne ke liye likhein"
   },
   "select": {
-    "placeholder": "Muntakhib karein..."
+    "placeholder": "Muntakhib karein...",
+    "clear": "Intikhab hatayein"
   },
   "datePicker": {
     "placeholder": "Tareekh chunein",

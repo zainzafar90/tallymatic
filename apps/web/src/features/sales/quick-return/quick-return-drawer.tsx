@@ -31,18 +31,13 @@ export interface QuickReturnDrawerProps {
   onPostedCredit?: (creditId: string) => void;
 }
 
-export function QuickReturnDrawer({
-  isOpen,
-  initialCustomerId = '',
-  initialInvoiceId = '',
-  onClose,
-  onPostedCredit,
-}: QuickReturnDrawerProps) {
+export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', onClose, onPostedCredit }: QuickReturnDrawerProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const qc = useQueryClient();
 
   const [customerId, setCustomerId] = useState(initialCustomerId);
+  const [invoiceFilterId, setInvoiceFilterId] = useState(initialInvoiceId);
   const [search, setSearch] = useState('');
   const [selectedLineId, setSelectedLineId] = useState('');
   const [mode, setMode] = useState<'return_good' | 'warranty_claim'>('return_good');
@@ -57,12 +52,12 @@ export function QuickReturnDrawer({
   const idemRef = useRef(crypto.randomUUID());
 
   const debouncedQ = useDebouncedValue(search, 160);
-  const enabled = isOpen && Boolean(customerId || initialInvoiceId || debouncedQ.trim().length >= 2);
+  const enabled = isOpen && Boolean(customerId || invoiceFilterId || debouncedQ.trim().length >= 2);
   const linesQuery = useQuery({
-    queryKey: ['returnable-lines', customerId, initialInvoiceId, debouncedQ],
+    queryKey: ['returnable-lines', customerId, invoiceFilterId, debouncedQ],
     queryFn: () => fetchReturnableLines({
       customerId: customerId || undefined,
-      invoiceId: initialInvoiceId || undefined,
+      invoiceId: invoiceFilterId || undefined,
       q: debouncedQ || undefined,
       limit: 40,
     }),
@@ -70,8 +65,12 @@ export function QuickReturnDrawer({
   });
 
   const lines = linesQuery.data?.lines ?? [];
+  const matchedCustLine = customerId ? lines.find((l) => l.customerId === customerId) : undefined;
+  const customerFallback = matchedCustLine
+    ? { value: matchedCustLine.customerId, label: matchedCustLine.customerName }
+    : undefined;
   const selectedLine: ReturnableLineDto | undefined =
-    lines.find((l) => l.lineId === selectedLineId) ?? (initialInvoiceId && lines.length === 1 ? lines[0] : undefined);
+    lines.find((l) => l.lineId === selectedLineId) ?? (invoiceFilterId && lines.length === 1 ? lines[0] : undefined);
   const selectedLineKey = selectedLine?.lineId ?? '';
   const selectedLineMax = selectedLine?.returnableQty ?? 1;
   const selectedLineRate = selectedLine?.unitNetRate ?? 0;
@@ -159,10 +158,12 @@ export function QuickReturnDrawer({
             <AsyncEntityCombobox<SearchPartyHit>
               entityType="customers"
               value={customerId}
+              fallbackOption={customerFallback}
               placeholder={t('header.customerPlaceholder')}
               mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
               onSelect={(id) => {
                 setCustomerId(id);
+                setInvoiceFilterId('');
                 setSelectedLineId('');
               }}
             />

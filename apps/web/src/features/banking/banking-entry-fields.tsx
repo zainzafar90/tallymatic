@@ -45,9 +45,9 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
             onChange={(v) => onChange('direction', v as BankingEntryForm['direction'])}
           />
           {form.direction === 'PDCR' ? (
-            <Select searchable label={t('common:fields.customer')} placeholder={t('banking:drawer.searchCustomer')} value={form.customerId} options={customerOptions} onChange={(v) => onChange('customerId', v)} />
+            <Select searchable clearable label={t('common:fields.customer')} placeholder={t('banking:drawer.searchCustomer')} value={form.customerId} options={customerOptions} onChange={(v) => onChange('customerId', v)} />
           ) : (
-            <Select searchable label={t('common:fields.supplier')} placeholder={t('banking:drawer.searchSupplier')} value={form.supplierId} options={supplierOptions} onChange={(v) => onChange('supplierId', v)} />
+            <Select searchable clearable label={t('common:fields.supplier')} placeholder={t('banking:drawer.searchSupplier')} value={form.supplierId} options={supplierOptions} onChange={(v) => onChange('supplierId', v)} />
           )}
           <div className="grid grid-cols-2 gap-3">
             <Input id="pdc-no" label={t('banking:drawer.chequeNumber')} value={form.chequeNumber} onChange={(e) => onChange('chequeNumber', e.target.value)} isMono required />
@@ -77,6 +77,7 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
           />
           <Select
             searchable
+            clearable
             label={mode === 'receipt' ? t('banking:drawer.incomeCategory') : t('banking:drawer.expenseCategory')}
             placeholder={t('banking:drawer.searchAccount')}
             value={form.offsetCode}
@@ -88,8 +89,8 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
 
       {mode === 'contra' && (
         <>
-          <Select searchable label={t('banking:drawer.contraCustomer')} placeholder={t('banking:drawer.searchCustomer')} value={form.customerId} options={customerOptions} onChange={(v) => onChange('customerId', v)} />
-          <Select searchable label={t('banking:drawer.contraSupplier')} placeholder={t('banking:drawer.searchSupplier')} value={form.supplierId} options={supplierOptions} onChange={(v) => onChange('supplierId', v)} />
+          <Select searchable clearable label={t('banking:drawer.contraCustomer')} placeholder={t('banking:drawer.searchCustomer')} value={form.customerId} options={customerOptions} onChange={(v) => onChange('customerId', v)} />
+          <Select searchable clearable label={t('banking:drawer.contraSupplier')} placeholder={t('banking:drawer.searchSupplier')} value={form.supplierId} options={supplierOptions} onChange={(v) => onChange('supplierId', v)} />
         </>
       )}
 

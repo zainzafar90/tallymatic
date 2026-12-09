@@ -7,7 +7,7 @@ import {
   ComboboxOptions,
 } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, Plus, Search } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import { cn } from './cn';
 import { filterComboboxOptions, type ComboboxOption } from './combobox-filter';
 
@@ -21,6 +21,7 @@ export interface ComboboxProps {
   options: ComboboxOption[];
   placeholder?: string;
   compact?: boolean;
+  clearable?: boolean;
   disabled?: boolean;
   loading?: boolean;
   totalCount?: number;
@@ -42,6 +43,7 @@ export function Combobox({
   options,
   placeholder,
   compact = false,
+  clearable = true,
   disabled = false,
   loading = false,
   totalCount,
@@ -66,9 +68,10 @@ export function Combobox({
     return filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS, value);
   }, [options, query, value, serverFiltered, totalCount]);
 
-  const inputPad = compact
-    ? 'h-8 py-1 ps-7 pe-7 text-xs font-medium'
-    : 'py-2.5 ps-9 pe-9 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/6';
+  const showClear = clearable && !disabled && Boolean(value);
+  const compactPad = showClear ? 'h-8 py-1 ps-7 pe-12 text-xs font-medium' : 'h-8 py-1 ps-7 pe-7 text-xs font-medium';
+  const regularPad = showClear ? 'py-2.5 ps-9 pe-14 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/6' : 'py-2.5 ps-9 pe-9 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/6';
+  const inputPad = compact ? compactPad : regularPad;
 
   const control = (
     <HeadlessCombobox
@@ -116,6 +119,25 @@ export function Combobox({
               inputPad
             )}
           />
+          {showClear && (
+            <button
+              type="button"
+              aria-label={t('combobox.clear')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuery('');
+                onSearchChange?.('');
+                onChange('');
+              }}
+              className={cn(
+                'absolute top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200',
+                compact ? 'end-6' : 'end-8'
+              )}
+            >
+              <X className="size-3" />
+            </button>
+          )}
           <ComboboxButton
             aria-label={t('combobox.toggleOptions')}
             className={cn(

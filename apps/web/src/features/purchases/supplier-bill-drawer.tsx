@@ -91,8 +91,8 @@ export function SupplierBillDrawer({ isOpen, data, onClose }: SupplierBillDrawer
       onClose={onClose}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Select searchable label={t('common:fields.supplier')} placeholder={t('billDrawer.searchSupplier')} value={supplierId} options={supplierOptions} onChange={setSupplierId} />
-        <Select searchable label={t('common:fields.product')} placeholder={t('billDrawer.searchProduct')} value={productId} options={productOptions} onChange={handleSelectProduct} />
+        <Select searchable clearable label={t('common:fields.supplier')} placeholder={t('billDrawer.searchSupplier')} value={supplierId} options={supplierOptions} onChange={setSupplierId} />
+        <Select searchable clearable label={t('common:fields.product')} placeholder={t('billDrawer.searchProduct')} value={productId} options={productOptions} onChange={handleSelectProduct} />
 
         <div className="grid grid-cols-3 gap-3">
           <Input id="vi-qty" type="number" min={1} step="1" inputMode="numeric" label={t('billDrawer.qty')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />

@@ -81,6 +81,10 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
       setCashMajor(chosen.balanceDue > 0 ? String(chosen.balanceDue) : '');
       setWhtPreset('0');
       setWhtMajor('0');
+    } else {
+      setCashMajor('');
+      setWhtPreset('0');
+      setWhtMajor('0');
     }
   }
 

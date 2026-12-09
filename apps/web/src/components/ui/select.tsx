@@ -5,7 +5,7 @@ import {
   ListboxOptions,
 } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { cn } from './cn';
 import { Combobox } from './combobox';
 
@@ -26,6 +26,7 @@ export interface SelectProps {
   compact?: boolean;
   inline?: boolean;
   searchable?: boolean;
+  clearable?: boolean;
   disabled?: boolean;
   className?: string;
   onChange: (value: string) => void;
@@ -43,12 +44,14 @@ export function Select({
   compact = false,
   inline = false,
   searchable,
+  clearable,
   disabled = false,
   className,
   onChange,
 }: SelectProps) {
   const { t } = useTranslation('ui');
   const resolvedPlaceholder = placeholder ?? t('select.placeholder');
+  const canClear = clearable ?? options.some((opt) => opt.value === '');
   const useSearch = searchable === true || (searchable !== false && !inline && options.length > AUTO_SEARCH_THRESHOLD);
 
   if (useSearch) {
@@ -61,6 +64,7 @@ export function Select({
         options={options}
         placeholder={placeholder}
         compact={compact}
+        clearable={canClear}
         disabled={disabled}
         className={className}
         onChange={onChange}
@@ -69,9 +73,16 @@ export function Select({
   }
 
   const selected = options.find((opt) => opt.value === value);
-  const triggerSize = compact
+  const showClear = canClear && !disabled && Boolean(value);
+  let triggerSize = compact
     ? 'h-8 py-1 ps-2.5 pe-7 text-xs font-medium'
     : 'py-2.5 ps-3.5 pe-9 text-base/6 sm:py-1.5 sm:ps-3 sm:text-sm/6';
+
+  if (showClear) {
+    triggerSize = compact
+      ? 'h-8 py-1 ps-2.5 pe-12 text-xs font-medium'
+      : 'py-2.5 ps-3.5 pe-14 text-base/6 sm:py-1.5 sm:ps-3 sm:text-sm/6';
+  }
 
   const controlNode = (
     <Listbox value={value} disabled={disabled} onChange={onChange}>
@@ -112,6 +123,23 @@ export function Select({
             />
           </span>
         </ListboxButton>
+
+        {showClear && (
+          <button
+            type="button"
+            aria-label={t('select.clear')}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange('');
+            }}
+            className={cn(
+              'absolute top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200',
+              compact ? 'end-6' : 'end-8'
+            )}
+          >
+            <X className="size-3" />
+          </button>
+        )}
 
         <ListboxOptions
           transition

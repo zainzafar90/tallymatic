@@ -2,11 +2,13 @@
   "combobox": {
     "placeholder": "Type to search...",
     "toggleOptions": "Toggle options",
+    "clear": "Clear selection",
     "noMatches": "No matches for “{{query}}”",
     "showingLimit": "Showing {{shown}} of {{total}} — type to narrow"
   },
   "select": {
-    "placeholder": "Select..."
+    "placeholder": "Select...",
+    "clear": "Clear selection"
   },
   "datePicker": {
     "placeholder": "Pick a date",

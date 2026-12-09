@@ -17,14 +17,7 @@ export interface WarrantyClaimDrawerProps {
   onSubmit: (payload: LogClaimPayload) => void;
 }
 
-export function WarrantyClaimDrawer({
-  customerId,
-  invoices,
-  today,
-  isSubmitting,
-  onCancel,
-  onSubmit,
-}: WarrantyClaimDrawerProps) {
+export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting, onCancel, onSubmit }: WarrantyClaimDrawerProps) {
   const { t } = useTranslation(['ledger', 'common']);
   const { currencyPrefix } = useLocale();
   const firstInvoice = invoices[0];
@@ -39,10 +32,19 @@ export function WarrantyClaimDrawer({
   const [isOverrideExpired, setIsOverrideExpired] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
 
-  const targetInvoice = invoices.find((inv) => inv.id === invoiceId) ?? firstInvoice;
-  const targetLine = targetInvoice?.lines.find((line) => line.id === lineId) ?? targetInvoice?.lines[0];
+  const targetInvoice = invoiceId ? invoices.find((inv) => inv.id === invoiceId) : undefined;
+  const targetLine = targetInvoice && lineId ? targetInvoice.lines.find((line) => line.id === lineId) : undefined;
 
   function handleTargetChange(compoundKey: string) {
+    if (!compoundKey) {
+      setInvoiceId('');
+      setLineId('');
+      setAmountInput('');
+      setIdempotencyKey(crypto.randomUUID());
+
+      return;
+    }
+
     const [nextInvId, nextLineId] = compoundKey.split('::');
     const inv = invoices.find((item) => item.id === nextInvId);
     const line = inv?.lines.find((item) => item.id === nextLineId);
@@ -94,7 +96,7 @@ export function WarrantyClaimDrawer({
     });
   }
 
-  if (!targetInvoice || !targetLine) {
+  if (!firstInvoice || !firstLine) {
     return (
       <div className="space-y-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
         <p>{t('claim.noInvoices')}</p>
@@ -128,9 +130,10 @@ export function WarrantyClaimDrawer({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
           searchable
+          clearable
           label={t('claim.invoiceItem')}
           placeholder={t('claim.searchInvoiceItem')}
-          value={`${targetInvoice.id}::${targetLine.id}`}
+          value={targetInvoice && targetLine ? `${targetInvoice.id}::${targetLine.id}` : ''}
           options={itemOptions}
           onChange={handleTargetChange}
         />
@@ -164,29 +167,31 @@ export function WarrantyClaimDrawer({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[4%]">
-        <span className="text-zinc-600 dark:text-zinc-300">
-          <Trans
-            t={t}
-            i18nKey="claim.lotInfo"
-            values={{
-              lot: targetLine.lotCode ?? t('claim.na'),
-              claimUntil: targetLine.claimExpiresAt ?? t('claim.noWarranty'),
-              supplier: targetLine.lotSupplierWarrantyUntil ?? t('claim.none'),
-            }}
-            components={{ bold: <strong /> }}
-          />
-        </span>
-        <label className="inline-flex items-center gap-2 font-medium text-rose-700 dark:text-rose-400">
-          <input
-            type="checkbox"
-            checked={isOverrideExpired}
-            onChange={(e) => setIsOverrideExpired(e.target.checked)}
-            className="size-5 rounded sm:size-4"
-          />
-          {t('claim.managerOverride')}
-        </label>
-      </div>
+      {targetLine && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[4%]">
+          <span className="text-zinc-600 dark:text-zinc-300">
+            <Trans
+              t={t}
+              i18nKey="claim.lotInfo"
+              values={{
+                lot: targetLine.lotCode ?? t('claim.na'),
+                claimUntil: targetLine.claimExpiresAt ?? t('claim.noWarranty'),
+                supplier: targetLine.lotSupplierWarrantyUntil ?? t('claim.none'),
+              }}
+              components={{ bold: <strong /> }}
+            />
+          </span>
+          <label className="inline-flex items-center gap-2 font-medium text-rose-700 dark:text-rose-400">
+            <input
+              type="checkbox"
+              checked={isOverrideExpired}
+              onChange={(e) => setIsOverrideExpired(e.target.checked)}
+              className="size-5 rounded sm:size-4"
+            />
+            {t('claim.managerOverride')}
+          </label>
+        </div>
+      )}
 
       <Input
         label={t('claim.defectNote')}
@@ -200,7 +205,7 @@ export function WarrantyClaimDrawer({
         <Button variant="outline" onClick={onCancel}>
           {t('common:actions.cancel')}
         </Button>
-        <Button variant="danger" disabled={isSubmitting} onClick={handleConfirm}>
+        <Button variant="danger" disabled={isSubmitting || !targetInvoice || !targetLine} onClick={handleConfirm}>
           {isSubmitting ? t('common:states.posting') : t('claim.post')}
         </Button>
       </div>

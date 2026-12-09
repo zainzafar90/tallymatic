@@ -110,7 +110,6 @@
     "division": "Business Division",
     "preferredSupplier": "Preferred Supplier",
     "supplierPlaceholder": "None (type to search)...",
-    "clearSupplier": "Clear supplier",
     "warrantyRule": "Warranty Rule",
     "capPolicy": {
       "capped_by_supplier": "Capped by Supplier Warranty",

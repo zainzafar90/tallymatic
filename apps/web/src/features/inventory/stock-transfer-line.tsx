@@ -40,6 +40,7 @@ export function StockTransferLine({ line, data, fromId, toId, canRemove, onChang
       <div className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
         <Select
           searchable
+          clearable
           label={t('common:fields.product')}
           placeholder={t('drawers.transfer.productPlaceholder')}
           value={line.productId}

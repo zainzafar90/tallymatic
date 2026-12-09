@@ -116,6 +116,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
                 <div>
                   <Select
                     searchable
+                    clearable
                     label={idx === 0 ? t('common:fields.customer') : undefined}
                     placeholder={t('header.customerPlaceholder')}
                     value={row.customerId}
@@ -126,6 +127,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
                 <div>
                   <Select
                     searchable
+                    clearable
                     label={idx === 0 ? t('common:fields.product') : undefined}
                     placeholder={t('lines.productPlaceholder')}
                     value={row.productId}

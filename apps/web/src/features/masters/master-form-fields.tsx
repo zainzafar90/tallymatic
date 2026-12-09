@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { WarrantyCapPolicy } from '@tallymatic/shared';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
@@ -134,15 +133,6 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
                 mapOption={mapSupplierOption}
                 onSelect={(v) => onChange('preferredSupplierId', v)}
               />
-              {form.preferredSupplierId && (
-                <button
-                  type="button"
-                  onClick={() => onChange('preferredSupplierId', '')}
-                  className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-                >
-                  <X className="size-3" /> {t('masters:form.clearSupplier')}
-                </button>
-              )}
             </div>
             <Select label={t('masters:form.warrantyRule')} value={form.capPolicy} options={capPolicyOptions} onChange={(v) => onChange('capPolicy', v as WarrantyCapPolicy)} />
           </div>

@@ -16,6 +16,7 @@ export interface AsyncEntityComboboxProps<T extends { id: string }> {
   fallbackOption?: ComboboxOption;
   placeholder?: string;
   compact?: boolean;
+  clearable?: boolean;
   disabled?: boolean;
   className?: string;
   createLabel?: string;
@@ -54,6 +55,7 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   fallbackOption,
   placeholder,
   compact = false,
+  clearable = true,
   disabled = false,
   className,
   createLabel,
@@ -85,12 +87,20 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
       serverFiltered
       placeholder={placeholder}
       compact={compact}
+      clearable={clearable}
       disabled={disabled}
       className={className}
       createLabel={createLabel}
       onCreate={onCreate}
       onSearchChange={setSearchText}
       onChange={(nextId) => {
+        if (!nextId) {
+          setPinned(null);
+          onSelect('', undefined);
+
+          return;
+        }
+
         const hit = itemById.get(nextId);
 
         if (hit) {

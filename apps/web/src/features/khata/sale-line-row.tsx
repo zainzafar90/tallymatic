@@ -111,6 +111,7 @@ export function SaleLineRow({
         <div className="sm:col-span-4">
           <Select
             searchable
+            clearable
             label={t('line.lot')}
             placeholder={t('line.lotPlaceholder')}
             value={line.lotId}
