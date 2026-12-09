@@ -8,7 +8,15 @@ Decisions made while the owner was asleep, 2026-12-09. Each is reversible; say w
 7. **Octal import:** no "force" override for a second opening import (409 `OPENING_ALREADY_IMPORTED`); cutover date must be entered.
 8. **Tax annex:** period (from/to) now required; products without HS code show `MISSING`; export disabled without NTN/STRN; PDFs say "Tax" (not GST) when unregistered. Buyer NTN and rate not printed yet.
 9. **Security headers:** HSTS, nosniff, X-Frame-Options DENY, Referrer-Policy, frame-ancestors 'none', `no-store` on `/api/*`. Full CSP skipped (inline styles + Google Fonts need review).
-10. **Still pre-filling first item (follow-up):** PO drawer, supplier credit/payment drawers, FX drawer, inline-receipt bank fallback.
+10. **Pre-filled pickers:** cleared everywhere found, including PO, supplier credit/payment and FX drawers. Pay Supplier: Cash pays from cash; Bank/IBFT/Cheque must pick a bank account. Quotation workbench still has a `230901` fallback (untouched).
+11. **Quick Expense heads:** Salary advance removed (it isn't an expense). The seeded chart only has "Shop Rent & Utilities", so Rent and Electricity map there; Tea, Courier and Other are hidden until matching expense accounts exist. **Want me to add those expense accounts to the chart?**
+12. **Navigation:** Task Center moved to the Settings menu; Warehouses under Settings; banking sub-views are tabs in Cash & Bank; Workforce has Employees · Targets · Recurring tabs. ⌘K finds customers, suppliers and products, not document numbers yet (needs an API).
+13. **Smart Modules:** new keys (quotations, orders, purchase orders, PDC) default ON for existing orgs, so nothing disappears.
+14. **Receive Payment:** Cash | Bank | Cheque at the top; Bank/Cheque must pick a bank. A post-dated cheque can't carry WHT or bill picks (they apply oldest-first when cleared). Full balance = net balance after unapplied credits. After a lost response it retries the exact same request until you press "Start over".
+15. **Onboarding:** sign-up asks language + shop type; "Business Unit Label" removed (first Division = "General"). Presets: Retail → POS; Wholesale → quotes/orders/POs, POS off; Mobile & electronics → POS + warranty; Manufacturer → manufacturing.
+16. **Stock Transfer:** base unit only (UoM picker dropped). Multiple lines post one by one, each idempotent.
+17. **Bank ledger:** real paging, 50 rows per page, each page shows its own opening and closing.
+18. **Khata:** biggest balance first, zero balances hidden (chip to show; search includes them). Running balance is a new ledger timeline above the existing invoice/receipt feed.
 4. **Cash-basis P&L:** each side of an unbalanced Division subset is scaled by the same settled ratio (keeps totals equal; possible 1-paisa rounding per subset). Cash toggle stays visible.
 5. **Report party filter:** tax/WHT engines reject a party filter with 400 instead of ignoring it (filter not built for them yet).
 6. **POS:** editing a cart after a failed attempt and retrying returns 409 (idempotency kept strict); Clear Cart starts a fresh sale.
