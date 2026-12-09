@@ -2,13 +2,11 @@
   "title": "Customer Ledger (Khata)",
   "youWillGet": "You’ll Get · Lena Hai",
   "cashCollected": "Wasooli · Cash In",
-  "atRiskLots": "Shelf-Warranty Alerts",
-  "openRmas": "Supplier Claims (RMA)",
-  "searchParties": "Party / shop talaash karein...",
+  "searchParties": "Naam, phone ya code talaash karein...",
   "gotPayment": "Got Payment · Wasooli",
   "newBill": "New Bill · Udhaar",
   "logClaim": "Claim · Wapsi",
-  "whatsAppReminder": "WhatsApp",
+  "whatsAppReminder": "WhatsApp Reminder",
   "liveStatementLink": "Live Statement (Khata)",
   "openLedgerBalance": "Open Balance (Khata)",
   "monthlyLedger": "Mahana Ledger",
@@ -23,9 +21,20 @@
     "invoicePosted": "Naya bill post ho gaya: {{invoiceNumber}}",
     "claimLogged": "Warranty claim darj ho gaya: {{claimNumber}}"
   },
-  "summary": {
-    "lots_one": "{{count}} lot",
-    "lots_other": "{{count}} lots"
+  "showZeroBalances": "Zero balance bhi dikhayein",
+  "timeline": {
+    "title": "Hisaab ki tafseel",
+    "empty": "Abhi koi entry nahin.",
+    "billed": "Bill",
+    "received": "Wasool",
+    "balance": "Balance"
+  },
+  "reminder": {
+    "title": "WhatsApp Reminder",
+    "preview": "Paigham ka preview",
+    "send": "WhatsApp par bhejein",
+    "cancel": "Cancel",
+    "message": "Assalam-o-Alaikum {{name}}, yeh {{org}} ki taraf se narm yaad-dehani hai. Aap ka baqaya {{amount}} hai. Meherbani karke jab mumkin ho ada kar dein. Shukriya."
   },
   "header": {
     "more": "Mazeed",

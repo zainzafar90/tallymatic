@@ -1,16 +1,19 @@
 import { ArrowDownLeft, ArrowLeft, ExternalLink, FileText, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { canRemind } from './khata-reminder';
 import type { CustomerKhataView } from './khata.types';
+import { ReminderSheet } from './reminder-sheet';
 
 export type KhataDrawerKind = 'none' | 'tranche' | 'sale' | 'claim' | 'share';
 
 export interface PartyHeaderProps {
   customer: CustomerKhataView;
-  whatsAppUrl: string;
+  orgName: string;
   onBackMobile: () => void;
   onOpenDrawer: (kind: Exclude<KhataDrawerKind, 'none'>) => void;
   onOpenStatement: () => void;
@@ -18,13 +21,14 @@ export interface PartyHeaderProps {
 
 export function PartyHeader({
   customer,
-  whatsAppUrl,
+  orgName,
   onBackMobile,
   onOpenDrawer,
   onOpenStatement,
 }: PartyHeaderProps) {
   const { t } = useTranslation('ledger');
   const { currencyPrefix } = useLocale();
+  const [isReminderOpen, setIsReminderOpen] = useState(false);
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -73,6 +77,10 @@ export function PartyHeader({
           <Plus className="size-3.5" />
           {t('newBill')}
         </Button>
+        <Button size="sm" variant="outline" disabled={!canRemind(customer.openReceivable)} onClick={() => setIsReminderOpen(true)}>
+          <MessageCircle className="size-3.5 text-emerald-500" />
+          {t('whatsAppReminder')}
+        </Button>
         <Button size="sm" variant="outline" onClick={onOpenStatement}>
           <FileText className="size-3.5" />
           {t('monthlyLedger')}
@@ -83,12 +91,16 @@ export function PartyHeader({
             label={t('header.more')}
             items={[
               { label: t('logClaim'), icon: <ShieldAlert className="size-3.5 text-rose-500" />, onClick: () => onOpenDrawer('claim') },
-              { label: t('whatsAppReminder'), icon: <MessageCircle className="size-3.5 text-emerald-500" />, href: whatsAppUrl },
               { label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share') },
             ]}
           />
         </div>
       </div>
+      <ReminderSheet
+        open={isReminderOpen}
+        input={{ name: customer.businessName, org: orgName, netBalance: customer.openReceivable, phone: customer.phone }}
+        onClose={() => setIsReminderOpen(false)}
+      />
     </div>
   );
 }

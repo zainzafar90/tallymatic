@@ -1,10 +1,11 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
-import { NotFoundError } from '../../infra/errors.js';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getKhataOverview } from './khata-overview.query.js';
 import { getKhataOverviewSlim } from './khata-paginated.query.js';
+import { getKhataPartyTimeline } from './khata-timeline.query.js';
 import { getPublicKhataByToken } from './public-khata.query.js';
 
 export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
@@ -28,12 +29,22 @@ export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
         permissions: c.get('permissions'),
       };
       const overview = page.isActive
-        ? await getKhataOverviewSlim(db, c.get('organizationId'), todayIsoDate(), { limit: page.limit ?? 50, offset: page.offset, q: page.q, slim: page.slim, customerId: page.customerId }, actor)
+        ? await getKhataOverviewSlim(db, c.get('organizationId'), todayIsoDate(), { limit: page.limit ?? 50, offset: page.offset, q: page.q, slim: page.slim, customerId: page.customerId, showZero: c.req.query('showZero') === '1' }, actor)
         : await getKhataOverview(db, c.get('organizationId'), todayIsoDate(), actor);
 
       return c.json(overview);
     }
   );
+
+  router.get('/api/khata/customers/:id/timeline', async (c) => {
+    const id = c.req.param('id');
+
+    if (!z.string().uuid().safeParse(id).success) {
+      throw new DomainError('Invalid customer id', 400, 'INVALID_CUSTOMER_ID');
+    }
+
+    return c.json(await getKhataPartyTimeline(db, c.get('organizationId'), id));
+  });
 
   router.get('/api/public/khata/:token', async (c) => {
     const token = c.req.param('token');

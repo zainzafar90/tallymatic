@@ -10,7 +10,9 @@ export interface PartyListProps {
   customers: CustomerKhataView[];
   selectedId: string;
   searchQuery: string;
+  showZero: boolean;
   onSearchChange: (value: string) => void;
+  onToggleZero: () => void;
   onSelectCustomer: (customerId: string) => void;
 }
 
@@ -18,7 +20,9 @@ export function PartyList({
   customers,
   selectedId,
   searchQuery,
+  showZero,
   onSearchChange,
+  onToggleZero,
   onSelectCustomer,
 }: PartyListProps) {
   const { t } = useTranslation('ledger');
@@ -36,6 +40,20 @@ export function PartyList({
           hasLeadingIcon
         />
       </div>
+
+      <button
+        type="button"
+        aria-pressed={showZero}
+        onClick={onToggleZero}
+        className={cn(
+          'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+          showZero
+            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            : 'border-zinc-950/10 text-zinc-600 hover:bg-zinc-950/[2.5%] dark:border-white/10 dark:text-zinc-300'
+        )}
+      >
+        {t('showZeroBalances')}
+      </button>
 
       <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
         {customers.map((customer) => {

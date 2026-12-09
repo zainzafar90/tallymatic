@@ -4,6 +4,7 @@ import type {
   ClaimResolutionKind,
   ClaimSurplusMode,
   KhataOverviewResponse,
+  PartyTimelineResponse,
   TrancheMode,
 } from './khata.types';
 
@@ -67,6 +68,7 @@ export interface KhataOverviewParams {
   q?: string;
   slim?: boolean;
   customerId?: string;
+  showZero?: boolean;
 }
 
 export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataOverviewResponse> {
@@ -96,9 +98,17 @@ export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataO
     qs.set('customerId', params.customerId);
   }
 
+  if (params.showZero) {
+    qs.set('showZero', '1');
+  }
+
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
   return requestJson<KhataOverviewResponse>(`/api/khata/overview${suffix}`);
+}
+
+export function fetchPartyTimeline(customerId: string): Promise<PartyTimelineResponse> {
+  return requestJson<PartyTimelineResponse>(`/api/khata/customers/${encodeURIComponent(customerId)}/timeline`);
 }
 
 export function postCombinedInvoice(

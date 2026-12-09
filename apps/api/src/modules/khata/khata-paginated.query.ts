@@ -8,19 +8,19 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { queryDashboardDivisionCashSqlTx } from '../dashboard/dashboard-metrics-sql.helper.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
+import { queryKhataPartyPageTx } from './khata-party-page.query.js';
 
 export async function getKhataOverviewSlim(
   db: TallymaticDb,
   organizationId: string,
   todayIso: string,
-  opts: { limit?: number; offset?: number; q?: string; slim?: boolean; customerId?: string },
+  opts: { limit?: number; offset?: number; q?: string; slim?: boolean; customerId?: string; showZero?: boolean },
   actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
@@ -36,19 +36,17 @@ export async function getKhataOverviewSlim(
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
       const hideTokens = actor?.actorRole === 'viewer';
-      const tokenSql = buildSearchTextTokenSql(q);
-      const custWhere = tokenSql
-        ? and(eq(customers.organizationId, organizationId), tokenSql)
-        : eq(customers.organizationId, organizationId);
+      const partyPage = await queryKhataPartyPageTx(tx, { organizationId, q, showZero: opts.showZero ?? false, limit, offset });
 
       const [
-        [org], unitRows, [custCountRow], customerRows, rawClearingRows, unitPlRows,
+        [org], unitRows, pageCustomerRows, rawClearingRows, unitPlRows,
         unitBilledOpen, cashByUnit, ledgerBalanceByPartyId, [rcpSum], [claimCnt], atRiskRes,
       ] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere),
-        tx.select().from(customers).where(custWhere).orderBy(asc(customers.accountNumber), asc(customers.id)).limit(limit).offset(offset),
+        partyPage.ids.length > 0
+          ? tx.select().from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, partyPage.ids)))
+          : Promise.resolve([]),
         tx.select().from(interUnitClearingEntries).where(eq(interUnitClearingEntries.organizationId, organizationId)),
         tx
           .select({
@@ -87,6 +85,8 @@ export async function getKhataOverviewSlim(
         throw new NotFoundError(`Organization not found: ${organizationId}`);
       }
 
+      const pageOrder = new Map(partyPage.ids.map((id, i) => [id, i]));
+      const customerRows = [...pageCustomerRows].sort((a, b) => (pageOrder.get(a.id) ?? 0) - (pageOrder.get(b.id) ?? 0));
       let effectiveCustomers = customerRows;
 
       if (opts.customerId && !customerRows.some((c) => c.id === opts.customerId)) {
@@ -159,21 +159,15 @@ export async function getKhataOverviewSlim(
         clearings: clearingRows, products: productRows, lots: lotRows, ledgerBalanceByPartyId,
       });
 
-      let totalYouWillGet = 0n;
-
-      for (const bal of ledgerBalanceByPartyId.values()) {
-        totalYouWillGet += bal;
-      }
-
       return {
-        totalCustomers: custCountRow?.cnt ?? customerRows.length,
+        totalCustomers: partyPage.total,
         org: {
           id: org.id, name: org.name, baseCurrency: org.baseCurrency, fiscalMode: org.fiscalMode,
           planCode: 'executive', businessUnitLabel: org.businessUnitLabel, trancheDefaultMode: org.trancheDefaultMode,
         },
         today: todayIso,
         summary: {
-          youWillGet: minorToNumber(totalYouWillGet),
+          youWillGet: minorToNumber(partyPage.balanceMinor),
           cashCollected: minorToNumber(BigInt(rcpSum?.total ?? '0')),
           activeClaims: claimCnt?.cnt ?? 0,
           atRiskLots: (atRiskRes.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0,

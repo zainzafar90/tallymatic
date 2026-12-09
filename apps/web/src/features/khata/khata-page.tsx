@@ -18,8 +18,8 @@ import { KhataSummaryStrip } from './khata-summary-strip';
 import { KhataDrawers } from './khata-drawers';
 import { PartyHeader, type KhataDrawerKind } from './party-header';
 import { PartyList } from './party-list';
+import { PartyTimeline } from './party-timeline';
 import { ReceiptsClaimsFeed } from './receipts-claims-feed';
-import { buildWhatsAppReminderUrl } from './tranche-preview';
 
 export interface KhataPageProps {
   data: KhataOverviewResponse;
@@ -35,11 +35,13 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   const { t } = useTranslation('ledger');
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
   const [selectedId, setSelectedId] = useUrlParam('party', '');
+  const [showZeroParam, setShowZeroParam] = useUrlParam('zero', '');
+  const showZero = showZeroParam === '1';
   const [page, setPage] = useState(0);
   const debouncedSearch = useDebouncedValue(searchQuery, 180);
   const validSelectedId = UUID_RE.test(selectedId) ? selectedId : undefined;
   const pageQuery = useKhataOverview(true, {
-    limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true,
+    limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch, slim: true, showZero,
   });
   const viewData = pageQuery.data ?? data;
   const pageCustomer = validSelectedId ? viewData.customers.find((cust) => cust.id === validSelectedId) : undefined;
@@ -54,7 +56,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, showZero]);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -107,7 +109,9 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
             customers={viewData.customers}
             selectedId={activeCustomer?.id ?? ''}
             searchQuery={searchQuery}
+            showZero={showZero}
             onSearchChange={setSearchQuery}
+            onToggleZero={() => setShowZeroParam(showZero ? '' : '1')}
             onSelectCustomer={handleSelectCustomer}
           />
           <PaginationBar page={page} pageSize={PAGE_SIZE} total={viewData.totalCustomers ?? viewData.customers.length} onPageChange={setPage} />
@@ -117,11 +121,12 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
           <section className={cn('space-y-4 pb-16 lg:col-span-8 lg:pb-0', !isMobileDetailOpen && 'max-lg:hidden')}>
             <PartyHeader
               customer={activeCustomer}
-              whatsAppUrl={buildWhatsAppReminderUrl(activeCustomer, viewData.org.name, t)}
+              orgName={viewData.org.name}
               onBackMobile={() => setIsMobileDetailOpen(false)}
               onOpenDrawer={(kind) => setDrawer(kind)}
               onOpenStatement={() => setStatementCustomerId(activeCustomer.id)}
             />
+            <PartyTimeline customerId={activeCustomer.id} />
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

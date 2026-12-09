@@ -160,6 +160,7 @@ export async function queryPartyStatementFromLedgerTx(
     debit: number;
     credit: number;
     balance: number;
+    balanceMinor: string;
   }> = [];
 
   for (const item of grouped.values()) {
@@ -190,6 +191,7 @@ export async function queryPartyStatementFromLedgerTx(
       debit: minorToNumber(item.debitMinor),
       credit: minorToNumber(item.creditMinor),
       balance: minorToNumber(runningMinor),
+      balanceMinor: runningMinor.toString(),
     });
   }
 

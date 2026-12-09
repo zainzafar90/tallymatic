@@ -2,13 +2,11 @@
   "title": "Customer Ledger",
   "youWillGet": "Money to Receive",
   "cashCollected": "Payments Collected",
-  "atRiskLots": "Expiring Stock Warranty",
-  "openRmas": "Open Supplier Claims",
-  "searchParties": "Search customer ledger...",
+  "searchParties": "Search name, phone or code...",
   "gotPayment": "Receive Payment",
   "newBill": "New Bill",
   "logClaim": "Log Claim",
-  "whatsAppReminder": "WhatsApp",
+  "whatsAppReminder": "WhatsApp Reminder",
   "liveStatementLink": "Live Statement Link",
   "openLedgerBalance": "Open Ledger Balance",
   "monthlyLedger": "Monthly Ledger",
@@ -23,9 +21,20 @@
     "invoicePosted": "Posted combined invoice: {{invoiceNumber}}",
     "claimLogged": "Logged warranty claim: {{claimNumber}}"
   },
-  "summary": {
-    "lots_one": "{{count}} lot",
-    "lots_other": "{{count}} lots"
+  "showZeroBalances": "Show zero balances",
+  "timeline": {
+    "title": "Account history",
+    "empty": "No entries yet.",
+    "billed": "Billed",
+    "received": "Received",
+    "balance": "Balance"
+  },
+  "reminder": {
+    "title": "WhatsApp Reminder",
+    "preview": "Message preview",
+    "send": "Send on WhatsApp",
+    "cancel": "Cancel",
+    "message": "Assalam-o-Alaikum {{name}}, this is a gentle reminder from {{org}}. Your balance with us is {{amount}}. Please pay when you can. Thank you."
   },
   "header": {
     "more": "More",

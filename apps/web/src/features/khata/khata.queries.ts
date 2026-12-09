@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchKhataOverview,
+  fetchPartyTimeline,
   type KhataOverviewParams,
   postCombinedInvoice,
   postWarrantyClaim,
@@ -12,11 +13,19 @@ import { apiErrorMessage } from '../../app/api-error-message';
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
   return useQuery({
     queryKey: params
-      ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0, params.customerId ?? '']
+      ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0, params.customerId ?? '', params.showZero ? 1 : 0]
       : queryKeys.khata,
     queryFn: () => fetchKhataOverview(params),
     enabled,
     placeholderData: params?.customerId ? undefined : (prev) => prev,
+  });
+}
+
+export function usePartyTimeline(customerId: string | undefined) {
+  return useQuery({
+    queryKey: [...queryKeys.khata, 'timeline', customerId ?? ''],
+    queryFn: () => fetchPartyTimeline(customerId ?? ''),
+    enabled: Boolean(customerId),
   });
 }
 

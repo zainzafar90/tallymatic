@@ -57,7 +57,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
       getReq(app, '/api/masters?limit=20&offset=0&stockFilter=in_stock').then((r) => r.json() as Promise<{ totals: { products: number }; products: unknown[] }>),
       getReq(app, '/api/sales/invoices?limit=20&slim=1&docType=SI&statusFilter=open').then((r) => r.json() as Promise<{ totalInvoices: number; invoices: unknown[]; products: unknown[] }>),
       getReq(app, '/api/purchases/overview?limit=20&slim=1').then((r) => r.json() as Promise<{ totalBills: number; totalOrders: number; totalPayments: number; products: unknown[] }>),
-      getReq(app, '/api/khata/overview?limit=15&slim=1').then((r) => r.json() as Promise<{ totalCustomers: number; customers: unknown[]; products: unknown[] }>),
+      getReq(app, '/api/khata/overview?limit=15&slim=1&showZero=1').then((r) => r.json() as Promise<{ totalCustomers: number; customers: unknown[]; products: unknown[] }>),
     ]);
 
     expect(mPage.totals.products).toBe(300);

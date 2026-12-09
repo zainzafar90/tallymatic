@@ -137,6 +137,23 @@ export interface ProductOption {
   lots: ProductLotOption[];
 }
 
+export interface PartyTimelineRow {
+  journalId: string;
+  date: string;
+  docType: string;
+  details: string;
+  voucherNo: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  balanceMinor: string;
+}
+
+export interface PartyTimelineResponse {
+  closingBalance: number;
+  rows: PartyTimelineRow[];
+}
+
 export interface KhataOverviewResponse {
   totalCustomers?: number;
   org: {
