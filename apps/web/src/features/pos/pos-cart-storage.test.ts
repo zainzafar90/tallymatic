@@ -49,6 +49,13 @@ describe('pos cart storage', () => {
     expect(loadPosCart('o1').cart).toEqual([]);
   });
 
+  it('carries a v1 cart and its retry id into v2 and deletes the v1 key', () => {
+    window.sessionStorage.setItem('tallymatic_pos_cart_v1:o1', JSON.stringify({ cart, clientOfflineId: 'pos-old' }));
+
+    expect(loadPosCart('o1')).toMatchObject({ cart, clientOfflineId: 'pos-old', submitted: null });
+    expect(window.sessionStorage.getItem('tallymatic_pos_cart_v1:o1')).toBeNull();
+  });
+
   it('reuses the cart id on retry and only creates one when none exists', () => {
     const first = reuseOrCreateClientOfflineId(null);
 

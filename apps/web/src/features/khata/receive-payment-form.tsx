@@ -66,6 +66,7 @@ export function ReceivePaymentForm({ partyId, invoiceId, onClose }: ReceivePayme
   const totalMinor = parseMinorOrZero(values.amount) + parseMinorOrZero(values.wht);
   const plan = buildReceivePlan(openInvoices, totalMinor, splitMode ?? 'pro_rata', hasPicks ? picks : undefined);
   const route = resolveReceiptRoute(values.method, activeChequeDate, today);
+  const pdcBlocked = route === 'pdc' && (hasPicks || parseMinorOrZero(values.wht) > 0n);
   const effective = { ...values, chequeDate: activeChequeDate, splitMode: splitMode ?? values.splitMode };
   const ready = isReceiveReady({ values: effective, plan, route, keepAdvance, hasPicks, splitKnown: splitMode !== undefined }) && today !== '' && !mutation.isPending;
   const unitCount = new Set(openInvoices.flatMap((inv) => inv.unitSlices.map((s) => s.businessUnitId))).size;
@@ -84,17 +85,12 @@ export function ReceivePaymentForm({ partyId, invoiceId, onClose }: ReceivePayme
 
   function patch(next: Partial<ReceiveFormValues>) {
     const merged = { ...values, ...next };
-    const toPdc = resolveReceiptRoute(merged.method, merged.chequeDate || today, today) === 'pdc';
 
     if (next.splitMode) {
       setSplitChoice(next.splitMode);
     }
 
-    if (toPdc) {
-      setPicks({});
-    }
-
-    setValues(toPdc ? { ...merged, wht: '' } : merged);
+    setValues(merged);
     setKeepAdvance(false);
   }
 
@@ -191,13 +187,15 @@ export function ReceivePaymentForm({ partyId, invoiceId, onClose }: ReceivePayme
         keepAdvance={keepAdvance} onKeepAdvance={setKeepAdvance}
       />
 
+      {pdcBlocked && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{t('receive.chequeRemoveExtras')}</p>}
+
       <Button type="button" size="xs" variant="ghost" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
         {moreOpen ? t('receive.fewerOptions') : t('receive.moreOptions')}
       </Button>
 
       {moreOpen && (
         <ReceivePaymentMoreOptions
-          values={effective} isPdc={route === 'pdc'} openInvoices={openInvoices} picks={picks}
+          values={effective} isPdc={route === 'pdc' && !pdcBlocked} openInvoices={openInvoices} picks={picks}
           showSplit={unitCount > 1} onPatch={patch} onPick={handlePick}
         />
       )}

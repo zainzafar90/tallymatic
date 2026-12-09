@@ -55,6 +55,19 @@ describe('pos offline queue', () => {
   });
 });
 
+describe('intermediate v3 array queue', () => {
+  it('moves array entries for this org and user into per-sale keys and deletes the array', () => {
+    const arrayKey = 'tallymatic_pos_offline_queue_v3:o1:u1';
+
+    window.localStorage.setItem(arrayKey, JSON.stringify([order('x'), order('y')]));
+
+    const queue = createPosOfflineQueue('o1', 'u1');
+
+    expect(queue.list().map((i) => i.clientOfflineId)).toEqual(['x', 'y']);
+    expect(window.localStorage.getItem(arrayKey)).toBeNull();
+  });
+});
+
 describe('legacy v2 pos queue', () => {
   beforeEach(() => {
     window.localStorage.setItem(LEGACY_POS_QUEUE_KEY, JSON.stringify([order('old1'), order('old2')]));

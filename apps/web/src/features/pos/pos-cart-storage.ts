@@ -39,12 +39,30 @@ export function posCartStorageKey(orgId: string): string {
   return `tallymatic_pos_cart_v2:${orgId}`;
 }
 
-export function loadPosCart(orgId: string, storage: Pick<Storage, 'getItem'> = window.sessionStorage): PersistedPosCart {
+function loadV1Cart(orgId: string, storage: Pick<Storage, 'getItem' | 'removeItem'>): PersistedPosCart | null {
+  const key = `tallymatic_pos_cart_v1:${orgId}`;
+
+  try {
+    const old = JSON.parse(storage.getItem(key) ?? 'null') as { cart?: PosCartLine[]; clientOfflineId?: string | null } | null;
+
+    if (!old || !Array.isArray(old.cart)) {
+      return null;
+    }
+
+    storage.removeItem(key);
+
+    return { ...EMPTY, cart: old.cart, clientOfflineId: old.clientOfflineId ?? null };
+  } catch {
+    return null;
+  }
+}
+
+export function loadPosCart(orgId: string, storage: Pick<Storage, 'getItem' | 'removeItem'> = window.sessionStorage): PersistedPosCart {
   try {
     const parsed = JSON.parse(storage.getItem(posCartStorageKey(orgId)) ?? 'null') as Partial<PersistedPosCart> | null;
 
     if (!parsed || !Array.isArray(parsed.cart)) {
-      return EMPTY;
+      return loadV1Cart(orgId, storage) ?? EMPTY;
     }
 
     return {

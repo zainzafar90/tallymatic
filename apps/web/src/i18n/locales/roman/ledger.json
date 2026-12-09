@@ -155,6 +155,7 @@
     "chequeNo": "Cheque number",
     "chequeBank": "Cheque ka bank",
     "chequeDate": "Cheque ki tareekh",
+    "chequeRemoveExtras": "Post-dated cheque ke saath tax withheld ya chune hue bills nahi ho sakte. Unhein More options mein hata dein, ya aaj ki date use karein.",
     "chequeLater": "{{date}} ka cheque post-dated cheque ke taur par save hoga aur clear hone par post hoga.",
     "chequeSaved": "Post-dated cheque {{chequeNo}} save ho gaya",
     "overPicked": "Chune hue bills ka jama raqam se zyada hai.",

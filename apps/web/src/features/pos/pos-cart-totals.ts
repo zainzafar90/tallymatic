@@ -54,12 +54,18 @@ function splitDiscount(totalMinor: MinorUnits, grosses: MinorUnits[]): MinorUnit
   return shares;
 }
 
-function flatDiscountMinor(type: 'amount' | 'pct', value: number, subtotalMinor: MinorUnits): MinorUnits {
-  if (type !== 'amount' || value <= 0) {
+export function parseFlatDiscountMinor(value: string): MinorUnits {
+  const trimmed = value.trim();
+
+  return /^\d+(\.\d{1,2})?$/.test(trimmed) ? toMinor(trimmed) : 0n;
+}
+
+function flatDiscountMinor(type: 'amount' | 'pct', value: string, subtotalMinor: MinorUnits): MinorUnits {
+  if (type !== 'amount') {
     return 0n;
   }
 
-  const wanted = toMinor(String(value));
+  const wanted = parseFlatDiscountMinor(value);
 
   return wanted > subtotalMinor ? subtotalMinor : wanted;
 }
@@ -74,7 +80,7 @@ export function computePosCartTotals(
   const taxBps = pctToBps(taxRatePct);
   const grosses = cart.map((line) => linePricing(line, 0, {}).grossMinor);
   const subtotalMinor = grosses.reduce((acc, g) => acc + g, 0n);
-  const shares = splitDiscount(flatDiscountMinor(discountType, parsedDiscount, subtotalMinor), grosses);
+  const shares = splitDiscount(flatDiscountMinor(discountType, discountValue, subtotalMinor), grosses);
   const pctBps = pctToBps(Math.min(parsedDiscount, 100));
   const lines = cart.map((line, idx) =>
     linePricing(line, taxBps, discountType === 'pct' ? { bps: pctBps } : { minor: shares[idx] ?? 0n })

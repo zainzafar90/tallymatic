@@ -1,6 +1,8 @@
+import { minorToNumber } from '@tallymatic/shared';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 import type { PosCheckoutDraft } from './pos-cart-storage';
+import { parseFlatDiscountMinor } from './pos-cart-totals';
 
 export function buildPosCheckoutPayload(
   draft: PosCheckoutDraft,
@@ -9,7 +11,7 @@ export function buildPosCheckoutPayload(
   clientOfflineId: string
 ): PosCheckoutPayload {
   const parsed = Math.max(0, Number(draft.discountValue) || 0);
-  const discount = draft.discountType === 'pct' ? Math.min(parsed, 100) : Math.round(parsed * 100) / 100;
+  const discount = draft.discountType === 'pct' ? Math.min(parsed, 100) : minorToNumber(parseFlatDiscountMinor(draft.discountValue));
 
   return {
     customerId: draft.customerId || undefined,

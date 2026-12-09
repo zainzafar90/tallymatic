@@ -155,6 +155,7 @@
     "chequeNo": "Cheque no.",
     "chequeBank": "Cheque bank",
     "chequeDate": "Cheque date",
+    "chequeRemoveExtras": "A post-dated cheque cannot carry tax withheld or picked bills. Remove them under More options, or use today's date.",
     "chequeLater": "Cheque dated {{date}} is saved as a post-dated cheque and posts when it clears.",
     "chequeSaved": "Saved post-dated cheque {{chequeNo}}",
     "overPicked": "The bills you picked add up to more than the amount.",

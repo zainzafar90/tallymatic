@@ -31,6 +31,30 @@ function parseQueuedOrder(raw: string | null): QueuedPosOrder | null {
   }
 }
 
+function migrateArrayQueue(storage: PosQueueStorage, orgId: string, userId: string, prefix: string): void {
+  const arrayKey = `tallymatic_pos_offline_queue_v3:${orgId}:${userId}`;
+
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(arrayKey) ?? 'null');
+
+    if (parsed === null) {
+      return;
+    }
+
+    for (const item of Array.isArray(parsed) ? parsed : []) {
+      const order = parseQueuedOrder(JSON.stringify(item));
+
+      if (order && storage.getItem(`${prefix}${order.clientOfflineId}`) === null) {
+        storage.setItem(`${prefix}${order.clientOfflineId}`, JSON.stringify(order));
+      }
+    }
+
+    storage.removeItem(arrayKey);
+  } catch {
+    /* Unreadable array stays for later retry */
+  }
+}
+
 export function createPosOfflineQueue(
   orgId: string,
   userId: string,
@@ -38,6 +62,8 @@ export function createPosOfflineQueue(
 ): PosOfflineQueue {
   const prefix = posQueuePrefix(orgId, userId);
   const keyOf = (id: string) => `${prefix}${id}`;
+
+  migrateArrayQueue(storage, orgId, userId, prefix);
 
   function list(): QueuedPosOrder[] {
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(

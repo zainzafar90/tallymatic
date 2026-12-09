@@ -12,6 +12,14 @@ export interface PosCartDiscountProps {
   onValueChange: (val: string) => void;
 }
 
+const FLAT_INPUT_RE = /^\d*(\.\d{0,2})?$/;
+
+function acceptDiscountInput(type: 'amount' | 'pct', value: string, apply: (val: string) => void): void {
+  if (type === 'pct' || FLAT_INPUT_RE.test(value)) {
+    apply(value);
+  }
+}
+
 export function PosCartDiscount({
   currencyPrefix,
   discountType,
@@ -57,11 +65,11 @@ export function PosCartDiscount({
             type="number"
             min="0"
             max={discountType === 'pct' ? '100' : undefined}
-            step="any"
+            step={discountType === 'pct' ? 'any' : '0.01'}
             isMono
             placeholder="0"
             value={discountValue}
-            onChange={(e) => onValueChange(e.target.value)}
+            onChange={(e) => acceptDiscountInput(discountType, e.target.value, onValueChange)}
             className="h-7 w-24 text-end text-xs"
           />
         </div>
