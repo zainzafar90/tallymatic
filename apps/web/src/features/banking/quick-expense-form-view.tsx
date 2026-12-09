@@ -6,13 +6,13 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { usePostingForm } from '../../components/ui/use-posting-form';
-import type { BankingOverviewDto } from './banking.types';
+import type { ExpenseFormDto } from './banking.types';
 import { buildExpenseVoucher, canPostExpense, type QuickExpenseDraft } from './quick-expense-form';
 import { resolveExpenseHeadOptions } from './quick-expense-heads';
 import { useQuickExpenseMutation } from './quick-expense.queries';
 
 export interface QuickExpenseFormProps {
-  data: BankingOverviewDto;
+  data: ExpenseFormDto;
   onClose: () => void;
 }
 
@@ -26,10 +26,7 @@ export function QuickExpenseForm({ data, onClose }: QuickExpenseFormProps) {
     headValue: '',
     note: '',
   });
-  const heads = useMemo(
-    () => resolveExpenseHeadOptions(data.expenseAccounts, data.defaults.generalExpenseCode),
-    [data.expenseAccounts, data.defaults.generalExpenseCode]
-  );
+  const heads = useMemo(() => resolveExpenseHeadOptions(data.expenseAccounts), [data.expenseAccounts]);
   const selected = heads.find((h) => h.value === draft.headValue);
   const headLabel = selected?.headKey ? t(`banking:quickExpense.heads.${selected.headKey}`) : (selected?.accountName ?? '');
   const canSave = canPostExpense(draft, selected?.code ?? null) && !mutation.isPending;
@@ -70,7 +67,7 @@ export function QuickExpenseForm({ data, onClose }: QuickExpenseFormProps) {
       <Select
         label={t('banking:quickExpense.paidFrom')}
         value={draft.paidFromCode}
-        options={data.bankAccounts.map((b) => ({ value: b.code, label: b.name }))}
+        options={data.paymentAccounts.map((b) => ({ value: b.code, label: b.name }))}
         onChange={(v) => update('paidFromCode', v)}
       />
       {!data.defaults.cashAccountCode && (

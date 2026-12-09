@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { useBankingOverview } from './banking.queries';
 import { QuickExpenseForm } from './quick-expense-form-view';
+import { useExpenseForm } from './quick-expense.queries';
 
 export interface QuickExpenseDrawerProps {
   open: boolean;
@@ -11,7 +11,7 @@ export interface QuickExpenseDrawerProps {
 
 export function QuickExpenseDrawer({ open, onClose }: QuickExpenseDrawerProps) {
   const { t } = useTranslation('banking');
-  const overview = useBankingOverview();
+  const overview = useExpenseForm();
 
   return (
     <SheetDialog isOpen={open} title={t('quickExpense.title')} size="md" onClose={onClose}>

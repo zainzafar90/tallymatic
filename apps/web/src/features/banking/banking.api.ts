@@ -12,10 +12,15 @@ import type {
   BankLedgerDto,
   BankReconciliationWorkspaceDto,
   BankingOverviewDto,
+  ExpenseFormDto,
 } from './banking.types';
 
 export function fetchBankingOverview(): Promise<BankingOverviewDto> {
   return requestJson<BankingOverviewDto>('/api/banking/overview');
+}
+
+export function fetchExpenseForm(): Promise<ExpenseFormDto> {
+  return requestJson<ExpenseFormDto>('/api/banking/expense-form');
 }
 
 export function postCreatePdc(payload: CreatePdcInput) {

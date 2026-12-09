@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { RecurringDrawer } from './recurring-drawer';
 import { RecurringTemplatesTable } from './recurring-templates-table';
 import { SalespersonsTable } from './salespersons-table';
+import { WorkforceTabs } from './workforce-tabs';
 import { WorkforceDrawer, type WorkforceDrawerKind } from './workforce-drawer';
 import { useRecurringOverview, useWorkforceOverview, useWorkforceRecurringMutations } from './workforce-recurring.queries';
 import { WorkforceTargetsPanel } from './workforce-targets-panel';
@@ -134,6 +135,12 @@ export function WorkforceRecurringPage({ initialTab = 'employees', actionSeq }: 
           </Button>
         </div>
       </div>
+
+      <WorkforceTabs
+        active={tab}
+        labels={{ employees: t('tabNav.employees'), targets: t('tabNav.targets'), recurring: t('tabNav.recurring') }}
+        onChange={setTab}
+      />
 
       {tab === 'employees' && <SalespersonsTable employees={wf.employees} />}
       {tab === 'targets' && <WorkforceTargetsPanel targets={wf.targets} payouts={wf.payouts} onPayCommission={(id) => void handlePayCommission(id)} />}

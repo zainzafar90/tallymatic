@@ -6,6 +6,11 @@
     "targets": "Sales Targets aur Commission",
     "recurring": "Recurring Entries"
   },
+  "tabNav": {
+    "employees": "Employees",
+    "targets": "Targets",
+    "recurring": "Recurring"
+  },
   "primary": {
     "employees": "Employee Shamil karein",
     "targets": "Target Set karein",

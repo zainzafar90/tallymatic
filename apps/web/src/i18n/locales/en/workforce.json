@@ -6,6 +6,11 @@
     "targets": "Sales Targets & Commissions",
     "recurring": "Recurring Entries"
   },
+  "tabNav": {
+    "employees": "Employees",
+    "targets": "Targets",
+    "recurring": "Recurring"
+  },
   "primary": {
     "employees": "Add Employee",
     "targets": "Set Target",

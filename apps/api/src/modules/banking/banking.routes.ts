@@ -9,6 +9,7 @@ import {
 } from '@tallymatic/shared';
 import { assertActorPermission, assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listActiveBankAccounts } from '../ledger/accounts.query.js';
+import { getExpenseFormLookup } from './banking-expense-form.query.js';
 import { getBankingOverview } from './banking.query.js';
 import { postBankTransfer, postCashVoucher } from './cash-transfer.service.js';
 import { postContraPayment } from './contra-payment.service.js';
@@ -71,6 +72,20 @@ export function createBankingRoutes(db: TallymaticDb) {
       });
 
       return c.json(data);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/banking/expense-form',
+      tags: ['Banking & PDC'],
+      responses: { 200: { description: 'Payment and expense nominals for the quick expense form' } },
+    }),
+    async (c) => {
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'expense_vouchers', 'add');
+
+      return c.json(await getExpenseFormLookup(db, c.get('organizationId')));
     }
   );
 

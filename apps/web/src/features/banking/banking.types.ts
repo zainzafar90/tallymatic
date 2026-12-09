@@ -120,3 +120,10 @@ export interface BankReconciliationWorkspaceDto {
     matchedCount: number;
   }>;
 }
+
+export interface ExpenseFormDto {
+  today: string;
+  paymentAccounts: Array<{ code: string; name: string }>;
+  expenseAccounts: Array<{ code: string; name: string; category: string }>;
+  defaults: { cashAccountCode: string | null };
+}

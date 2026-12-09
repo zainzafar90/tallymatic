@@ -10,6 +10,7 @@ import type { FxOverviewDto } from './fx.api';
 import { useFxMutations } from './fx.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { isolateLtr } from '../../app/format-currency';
+import { isSignedNonZeroForeignAmount } from './fx-signed-amount';
 
 export type FxActionKind = 'rate' | 'revalue';
 
@@ -29,7 +30,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
   const { saveRate, runRevaluation } = useFxMutations();
 
   async function handlePost() {
-    const missing = !currencyCode || !(Number(rateToBase) > 0) || (kind === 'revalue' && (!accountCode || !(Number(foreignBalance) > 0)));
+    const missing = !currencyCode || !(Number(rateToBase) > 0) || (kind === 'revalue' && (!accountCode || !isSignedNonZeroForeignAmount(foreignBalance)));
 
     if (missing) {
       toast.error(t(kind === 'revalue' && !accountCode ? 'drawer.selectAccount' : 'drawer.validation'));

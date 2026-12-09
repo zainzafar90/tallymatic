@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildExpenseVoucher, canPostExpense, isExpenseAmountValid } from './quick-expense-form';
-import { resolveExpenseHeadOptions } from './quick-expense-heads';
+import { EXPENSE_HEAD_KEYS, resolveExpenseHeadOptions } from './quick-expense-heads';
 
 const accounts = [
   { code: 'A1', name: 'Shop Rent & Utilities', category: 'expense' },
@@ -10,23 +10,32 @@ const accounts = [
 ];
 
 describe('expense heads', () => {
-  it('maps matching heads and falls back to the general expense account', () => {
-    const options = resolveExpenseHeadOptions(accounts, 'A1');
+  it('maps only heads that match a real nominal', () => {
+    const options = resolveExpenseHeadOptions(accounts);
     const byValue = Object.fromEntries(options.map((o) => [o.value, o.code]));
 
     expect(byValue['head:rent']).toBe('A1');
-    expect(byValue['head:courier']).toBe('A1');
-    expect(byValue['head:other']).toBe('A1');
+    expect(byValue['head:electricity']).toBe('A1');
+    expect(byValue['head:courier']).toBeUndefined();
+    expect(byValue['head:tea']).toBeUndefined();
+    expect(byValue['head:other']).toBeUndefined();
   });
 
-  it('lists only expense accounts outside cost of sales as extras', () => {
-    const extras = resolveExpenseHeadOptions(accounts, 'A1').filter((o) => o.headKey === null);
+  it('never offers a salary advance head or falls back to a general expense', () => {
+    const options = resolveExpenseHeadOptions([...accounts, { code: 'S1', name: 'Salary Expense', category: 'expense' }]);
+
+    expect(options.some((o) => o.value === 'head:salaryAdvance')).toBe(false);
+    expect(EXPENSE_HEAD_KEYS).not.toContain('salaryAdvance');
+  });
+
+  it('lists every expense account outside cost of sales as an explicit pick', () => {
+    const extras = resolveExpenseHeadOptions(accounts).filter((o) => o.headKey === null);
 
     expect(extras.map((o) => o.code)).toEqual(['A1', 'A2']);
   });
 
-  it('drops heads that have no nominal and no general fallback', () => {
-    expect(resolveExpenseHeadOptions([], null)).toEqual([]);
+  it('offers nothing without expense nominals', () => {
+    expect(resolveExpenseHeadOptions([])).toEqual([]);
   });
 });
 

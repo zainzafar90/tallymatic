@@ -1,7 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PostCashVoucherInput } from '@tallymatic/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
-import { postCashVoucher } from './banking.api';
+import { fetchExpenseForm, postCashVoucher } from './banking.api';
+
+export function useExpenseForm() {
+  return useQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: fetchExpenseForm });
+}
 
 export function useQuickExpenseMutation() {
   const queryClient = useQueryClient();
