@@ -30,11 +30,19 @@ export function exceedsCombinedStock(
 
   for (const line of lines) {
     if (!attempts.has(line.key)) {
-      wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + Number(line.qty));
+      wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + toTenThousandths(line.qty));
     }
   }
 
-  return [...wanted].some(([productId, qty]) => qty > onHandAt(rows, productId, fromId));
+  return [...wanted].some(([productId, qty]) => qty > toTenThousandths(onHandAt(rows, productId, fromId)));
+}
+
+export function toTenThousandths(value: string | number): number {
+  const [whole = '0', fraction = ''] = String(value).trim().split('.');
+  const digits = `${whole}${fraction.padEnd(4, '0').slice(0, 4)}`;
+  const parsed = Number.parseInt(digits, 10);
+
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export function attemptFor(attempts: TransferAttempts, line: TransferLine, draft: TransferDraft): TransferAttempt {

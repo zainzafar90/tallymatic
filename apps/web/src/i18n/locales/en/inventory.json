@@ -189,7 +189,8 @@
       "toast": {
         "transferred_one": "Transferred {{count}} unit ({{number}})",
         "transferred_other": "Transferred {{count}} units ({{number}})"
-      }
+      },
+      "pendingRetry": "A transfer may already be saved. Press Post Transfer again to finish it; it will not post twice."
     },
     "uom": {
       "title": "Add Unit of Measure",

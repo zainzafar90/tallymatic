@@ -30,3 +30,12 @@ describe('attemptFor', () => {
     expect(replay).toMatchObject({ qty: 6, transferDate: '2026-12-09', idempotencyKey: 'a' });
   });
 });
+
+describe('toTenThousandths', () => {
+  it('sums fractional duplicate lines without float drift', () => {
+    const fractional = [{ productId: 'p', warehouseId: 'w1', qty: 0.3 }];
+
+    expect(exceedsCombinedStock([line('a', '0.10'), line('b', '0.20')], fractional, 'w1', new Map())).toBe(false);
+    expect(exceedsCombinedStock([line('a', '0.10'), line('b', '0.21')], fractional, 'w1', new Map())).toBe(true);
+  });
+});

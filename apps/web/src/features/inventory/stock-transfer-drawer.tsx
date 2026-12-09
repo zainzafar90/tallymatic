@@ -40,19 +40,30 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
     lines.every((l) => l.productId && Number(l.qty) > 0) &&
     !hasOverQty;
 
+  const isLocked = attempts.current.size > 0;
+
   function changeHeader(apply: () => void) {
-    if (attempts.current.size > 0) {
-      attempts.current.clear();
-      setLines((prev) => prev.map((l) => ({ ...l, key: crypto.randomUUID() })));
+    if (isLocked) {
+      return;
     }
 
     apply();
   }
 
   function changeLine(line: TransferLine, next: TransferLine) {
-    const rekeyed = attempts.current.delete(line.key) ? { ...next, key: crypto.randomUUID() } : next;
+    if (isLocked) {
+      return;
+    }
 
-    setLines((prev) => prev.map((l) => (l.key === line.key ? rekeyed : l)));
+    setLines((prev) => prev.map((l) => (l.key === line.key ? next : l)));
+  }
+
+  function removeLine(line: TransferLine) {
+    if (isLocked) {
+      return;
+    }
+
+    setLines((prev) => prev.filter((l) => l.key !== line.key));
   }
 
   async function postLines() {
@@ -112,13 +123,11 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
               toId={toId}
               canRemove={lines.length > 1}
               onChange={(next) => changeLine(line, next)}
-              onRemove={() => {
-                attempts.current.delete(line.key);
-                setLines((prev) => prev.filter((l) => l.key !== line.key));
-              }}
+              onRemove={() => removeLine(line)}
             />
           ))}
-          <Button type="button" size="xs" variant="outline" onClick={() => setLines((prev) => [...prev, newLine()])}>
+          {isLocked && <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{t('drawers.transfer.pendingRetry')}</p>}
+          <Button type="button" size="xs" variant="outline" disabled={isLocked} onClick={() => setLines((prev) => [...prev, newLine()])}>
             <Plus className="size-3" /> {t('drawers.transfer.addProduct')}
           </Button>
           <Input label={t('common:fields.notes')} value={notes} onChange={(e) => changeHeader(() => setNotes(e.target.value))} placeholder={t('drawers.transfer.notesPlaceholder')} />

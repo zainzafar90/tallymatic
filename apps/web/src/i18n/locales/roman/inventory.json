@@ -189,7 +189,8 @@
       "toast": {
         "transferred_one": "{{count}} unit transfer ho gaya ({{number}})",
         "transferred_other": "{{count}} units transfer ho gaye ({{number}})"
-      }
+      },
+      "pendingRetry": "Transfer shayad pehle save ho chuka hai. Mukammal karne ke liye dobara Post Transfer dabayein; ye do dafa post nahi hoga."
     },
     "uom": {
       "title": "Unit of Measure Shamil Karein",
