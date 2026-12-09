@@ -84,7 +84,10 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const org = sessionQuery.data?.organization;
   const hasTaxId = Boolean(org?.ntn?.trim() || org?.stn?.trim());
   const preview = previewQuery.data;
-  const fallbackCust = selectedCustomer ? { creditLimit: selectedCustomer.creditLimit ?? 0 } : null;
+  const balanceQuery = useCustomerStatement(customerId || null, todayPktIsoDate(), todayPktIsoDate());
+  const fallbackCust = selectedCustomer
+    ? { creditLimit: selectedCustomer.creditLimit ?? 0, openBalance: balanceQuery.data?.closingBalance }
+    : null;
   const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
   const estimatedTotal = preview ? preview.total : sumDraftLinesTotal(lines, (id) => selectedProducts.get(id)?.salePrice ?? 0);
   const { post, isPending } = useInvoicePost(
