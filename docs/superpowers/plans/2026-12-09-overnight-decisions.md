@@ -16,6 +16,8 @@ Decisions made while the owner was asleep, 2026-12-09. Each is reversible; say w
 15. **Onboarding:** sign-up asks language + shop type; "Business Unit Label" removed (first Division = "General"). Presets: Retail → POS; Wholesale → quotes/orders/POs, POS off; Mobile & electronics → POS + warranty; Manufacturer → manufacturing.
 16. **Stock Transfer:** base unit only (UoM picker dropped). Multiple lines post one by one, each idempotent.
 17. **Bank ledger:** real paging, 50 rows per page, each page shows its own opening and closing.
+19. **Invoice / Bill toggle defaults to Credit** (not Cash) so nothing is recorded as paid by accident. Cash posts the full amount into the cash drawer; Bank needs an explicit bank account. Clicking the "last rate" hint fills the rate. Discount and Tax stay per line, under More options.
+20. **Staging sign-in:** production users were copied into staging, but I can't sign in as you. For browser testing I created a separate test login on staging only (never on production).
 18. **Khata:** biggest balance first, zero balances hidden (chip to show; search includes them). Running balance is a new ledger timeline above the existing invoice/receipt feed.
 4. **Cash-basis P&L:** each side of an unbalanced Division subset is scaled by the same settled ratio (keeps totals equal; possible 1-paisa rounding per subset). Cash toggle stays visible.
 5. **Report party filter:** tax/WHT engines reject a party filter with 400 instead of ignoring it (filter not built for them yet).
