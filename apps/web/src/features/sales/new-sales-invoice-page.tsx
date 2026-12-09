@@ -97,6 +97,8 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     { onSaveAndNew: () => resetForm(true), onPosted: setPosted }
   );
 
+  const { formProps } = usePostingForm(() => post('sheet'));
+
   if (regQuery.isError && !regQuery.data) {
     return <QueryErrorState title={t('newInvoice.loadFailed')} error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
   }
@@ -106,7 +108,6 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   }
 
   const data = regQuery.data;
-  const { formProps } = usePostingForm(() => post('sheet'));
 
   function resetForm(keepParty: boolean) {
     idemKeyRef.current = crypto.randomUUID();

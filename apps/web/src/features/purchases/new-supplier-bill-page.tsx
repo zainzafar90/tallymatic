@@ -88,6 +88,8 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
     { onSaveAndNew: () => resetForm(true), onPosted: setPosted }
   );
 
+  const { formProps, postButtonProps } = usePostingForm(() => post('sheet'));
+
   if (ovQuery.isPending || !ovQuery.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">{t('newBill.loading')}</div>;
   }
@@ -100,7 +102,6 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   );
   const org = sessionQuery.data?.organization;
   const hasTaxId = Boolean(org?.ntn?.trim() || org?.stn?.trim());
-  const { formProps, postButtonProps } = usePostingForm(() => post('sheet'));
 
   function handleSelectPo(nextPoId: string) {
     setSourcePoId(nextPoId);
