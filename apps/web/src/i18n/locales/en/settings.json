@@ -89,8 +89,8 @@
           "description": "Compact receipt"
         },
         "urdu": {
-          "label": "Urdu Invoice (RTL)",
-          "description": "Urdu shop print"
+          "label": "Bilingual Invoice (Roman Urdu)",
+          "description": "English with Roman Urdu labels"
         },
         "a4En": {
           "label": "A4 English",

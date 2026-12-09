@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ERP_NAV_MENUS, getQuickCreateColumns, SECTION_LABELS } from '../app/nav-items';
 import { SETTINGS_COLUMNS } from '../app/settings-menu';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { formatLocaleDate, formatLocaleMoney, formatLocaleNumber, getCurrencyPrefix } from './format';
-import { APP_LOCALES, i18n, LOCALE_META, LOCALE_RESOURCES, nextLocaleInCycle, type AppLocale } from './index';
+import { APP_LOCALES, i18n, LOCALE_META, LOCALE_RESOURCES, LOCALE_STORAGE_KEY, nextLocaleInCycle, normalizeLocale, type AppLocale } from './index';
+import { readStoredLocale } from './locale-meta';
 
 type Tree = { [key: string]: string | Tree };
 
@@ -48,7 +49,7 @@ describe('i18n catalog parity', () => {
     }
   });
 
-  it.each(['roman', 'ur'] as const)('%s has exact deep key parity with en', (locale) => {
+  it.each(['roman'] as const)('%s has exact deep key parity with en', (locale) => {
     const other = catalog(locale);
 
     expect([...other.keys()].filter((k) => !EN.has(k))).toEqual([]);
@@ -61,7 +62,7 @@ describe('i18n catalog parity', () => {
     expect(empty).toEqual([]);
   });
 
-  it.each(['roman', 'ur'] as const)('%s keeps every {{placeholder}} identical to en', (locale) => {
+  it.each(['roman'] as const)('%s keeps every {{placeholder}} identical to en', (locale) => {
     const other = catalog(locale);
     const mismatched = [...EN].filter(([k, v]) => placeholders(v).join() !== placeholders(other.get(k) ?? '').join());
 
@@ -78,7 +79,6 @@ describe('Customer Ledger naming', () => {
     const expected: Record<AppLocale, string> = {
       en: 'Customer Ledger',
       roman: 'Customer Ledger (Khata)',
-      ur: 'کسٹمر لیجر (کھاتہ)',
     };
 
     for (const locale of APP_LOCALES) {
@@ -109,18 +109,31 @@ describe('navigation keys resolve in every locale', () => {
 });
 
 describe('locale behaviour and formatting', () => {
-  it('cycles en -> roman -> ur -> en and flags RTL only for ur', () => {
+  it('cycles en -> roman -> en and offers no RTL locale', () => {
+    expect(APP_LOCALES).toEqual(['en', 'roman']);
     expect(nextLocaleInCycle('en')).toBe('roman');
-    expect(nextLocaleInCycle('roman')).toBe('ur');
-    expect(nextLocaleInCycle('ur')).toBe('en');
-    expect(APP_LOCALES.filter((l) => LOCALE_META[l].isRtl)).toEqual(['ur']);
+    expect(nextLocaleInCycle('roman')).toBe('en');
+  });
+
+  it('resolves a stored ur locale to roman', () => {
+    expect(normalizeLocale('ur')).toBe('roman');
+    expect(normalizeLocale('en')).toBe('en');
+    expect(normalizeLocale('bogus')).toBe('en');
+    expect(normalizeLocale(null)).toBe('en');
+  });
+
+  it('reads and loads a stored ur locale as roman', () => {
+    const store = new Map([[LOCALE_STORAGE_KEY, 'ur']]);
+
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null } });
+    expect(readStoredLocale()).toBe('roman');
+    vi.unstubAllGlobals();
   });
 
   it('uses localized PKR prefixes and keeps foreign codes', () => {
     expect(getCurrencyPrefix('en')).toBe('PKR');
     expect(getCurrencyPrefix('roman')).toBe('Rs.');
-    expect(getCurrencyPrefix('ur')).toBe('روپے');
-    expect(getCurrencyPrefix('ur', 'USD')).toBe('USD');
+    expect(getCurrencyPrefix('roman', 'USD')).toBe('USD');
     expect(formatLocaleMoney(1250.5, 'en')).toBe('PKR 1,250.50');
     expect(formatLocaleMoney(-1250.5, 'roman')).toBe('Rs. -1,250.50');
   });

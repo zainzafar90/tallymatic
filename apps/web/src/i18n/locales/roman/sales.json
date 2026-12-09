@@ -98,7 +98,7 @@
     "templates": {
       "a4En": "A4 English",
       "mini": "80mm Thermal",
-      "urdu": "Do Zubaani / Urdu",
+      "urdu": "Do Zubaani (Roman Urdu)",
       "deliveryNote": "Delivery Note",
       "journalFifo": "Journal aur FIFO"
     },
@@ -150,7 +150,7 @@
   },
   "rowActions": {
     "printMini": "Mini Slip Print Karein (80mm)",
-    "printUrdu": "Urdu Invoice Print Karein",
+    "printUrdu": "Do Zubaani Invoice Print Karein",
     "printA4": "A4 English Print Karein",
     "costBreakdown": "Accounting aur Stock Cost ki Tafseel",
     "duplicate": "Invoice ki Copy Banayein",

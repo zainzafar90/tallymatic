@@ -29,8 +29,8 @@ describe('formatDisplayCurrency on-screen isolation', () => {
   });
 });
 
-describe('Urdu share text', () => {
-  const tSales = i18n.getFixedT('ur', 'sales');
+describe('Roman Urdu share text', () => {
+  const tSales = i18n.getFixedT('ur-Latn', 'sales');
   const summary = tSales('statement.shareSummary', { name: 'علی', account: 'C-001', balance: formatCurrency(-1250.5, 'روپے') });
 
   it('builds clipboard summaries without bidi controls', () => {

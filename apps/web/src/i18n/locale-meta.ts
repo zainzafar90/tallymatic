@@ -1,4 +1,4 @@
-export type AppLocale = 'en' | 'roman' | 'ur';
+export type AppLocale = 'en' | 'roman';
 
 export interface LocaleMeta {
   code: AppLocale;
@@ -7,11 +7,10 @@ export interface LocaleMeta {
   intlTag: string;
   nativeName: string;
   shortLabel: string;
-  isRtl: boolean;
   currencyPrefix: string;
 }
 
-export const APP_LOCALES: readonly AppLocale[] = ['en', 'roman', 'ur'];
+export const APP_LOCALES: readonly AppLocale[] = ['en', 'roman'];
 export const LOCALE_STORAGE_KEY = 'tallymatic-locale';
 
 /* ur-Latn pins Urdu plural rules for Roman Urdu */
@@ -23,7 +22,6 @@ export const LOCALE_META: Record<AppLocale, LocaleMeta> = {
     intlTag: 'en-PK',
     nativeName: 'English',
     shortLabel: 'EN',
-    isRtl: false,
     currencyPrefix: 'PKR',
   },
   roman: {
@@ -33,29 +31,25 @@ export const LOCALE_META: Record<AppLocale, LocaleMeta> = {
     intlTag: 'en-PK',
     nativeName: 'Roman Urdu',
     shortLabel: 'Roman',
-    isRtl: false,
     currencyPrefix: 'Rs.',
-  },
-  ur: {
-    code: 'ur',
-    i18nCode: 'ur',
-    htmlLang: 'ur',
-    intlTag: 'ur-PK-u-nu-latn',
-    nativeName: 'اردو',
-    shortLabel: 'اردو',
-    isRtl: true,
-    currencyPrefix: 'روپے',
   },
 };
 
-export function documentAttributes(locale: AppLocale): { dir: 'rtl' | 'ltr'; lang: string } {
-  const meta = LOCALE_META[locale];
+export function documentAttributes(locale: AppLocale): { dir: 'ltr'; lang: string } {
+  return { dir: 'ltr', lang: LOCALE_META[locale].htmlLang };
+}
 
-  return { dir: meta.isRtl ? 'rtl' : 'ltr', lang: meta.htmlLang };
+/* legacy stored 'ur' resolves to roman */
+export function normalizeLocale(value: unknown): AppLocale {
+  if (value === 'ur') {
+    return 'roman';
+  }
+
+  return isAppLocale(value) ? value : 'en';
 }
 
 export function isAppLocale(value: unknown): value is AppLocale {
-  return value === 'en' || value === 'roman' || value === 'ur';
+  return value === 'en' || value === 'roman';
 }
 
 export function getLocaleMeta(locale: AppLocale): LocaleMeta {
@@ -79,7 +73,5 @@ export function readStoredLocale(): AppLocale {
     return 'en';
   }
 
-  const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-
-  return isAppLocale(saved) ? saved : 'en';
+  return normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY));
 }

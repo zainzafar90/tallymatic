@@ -11,20 +11,20 @@ describe('formatApiError', () => {
     expect(empty.code).toBe('emptyResponse');
   });
 
-  it('translates client codes in en and ur', () => {
+  it('translates client codes in en and roman', () => {
     expect(formatApiError(empty, i18n.getFixedT('en', 'common'))).toBe('Server sent an empty response (502)');
-    expect(formatApiError(empty, i18n.getFixedT('ur', 'common'))).toBe('سرور نے خالی جواب بھیجا (502)');
+    expect(formatApiError(empty, i18n.getFixedT(LOCALE_META.roman.i18nCode, 'common'))).toBe('Server ne khaali jawab diya (502)');
   });
 
   it('shows server messages as-is', () => {
-    expect(formatApiError(new ApiHttpError('Period locked', 409), i18n.getFixedT('ur', 'common'))).toBe('Period locked');
+    expect(formatApiError(new ApiHttpError('Period locked', 409), i18n.getFixedT('en', 'common'))).toBe('Period locked');
   });
 
   it('apiErrorMessage translates in the active language and keeps other errors', async () => {
     const previous = i18n.language;
 
-    await i18n.changeLanguage('ur');
-    expect(apiErrorMessage(empty)).toBe('سرور نے خالی جواب بھیجا (502)');
+    await i18n.changeLanguage(LOCALE_META.roman.i18nCode);
+    expect(apiErrorMessage(empty)).toBe('Server ne khaali jawab diya (502)');
     expect(apiErrorMessage(new Error('Period locked'))).toBe('Period locked');
     await i18n.changeLanguage(previous);
   });
@@ -44,11 +44,10 @@ describe('requestJson network errors', () => {
     );
   }
 
-  it('tags fetch rejections and translates them in ur and roman', async () => {
+  it('tags fetch rejections and translates them in en and roman', async () => {
     const error = await requestError(new TypeError('Failed to fetch'));
 
     expect(error).toMatchObject({ status: 0, code: 'networkError', message: 'Failed to fetch' });
-    expect(formatApiError(error, i18n.getFixedT('ur', 'common'))).toBe('نیٹ ورک کا مسئلہ۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔');
     expect(formatApiError(error, i18n.getFixedT(LOCALE_META.roman.i18nCode, 'common'))).toBe('Network ka masla. Connection check kar ke dobara koshish karein.');
   });
 
@@ -63,6 +62,6 @@ describe('requestJson network errors', () => {
 
     const error = await requestJson('/api/x').catch((e: unknown) => e);
 
-    expect(formatApiError(error, i18n.getFixedT('ur', 'common'))).toBe('Period locked');
+    expect(formatApiError(error, i18n.getFixedT('en', 'common'))).toBe('Period locked');
   });
 });

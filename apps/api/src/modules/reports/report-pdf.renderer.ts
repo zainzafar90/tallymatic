@@ -10,5 +10,5 @@ export function renderReportPdfBuffer(report: ReportExecutionResult, locale: Rep
 
   const labels = buildReportExportLabels(report, locale, new Date().toISOString().slice(0, 10));
 
-  return renderUnicodeTabularPdfBuffer({ ...labels, title: report.title, columns: report.columns, rows: report.rows, rtl: locale === 'ur' });
+  return renderUnicodeTabularPdfBuffer({ ...labels, title: report.title, columns: report.columns, rows: report.rows, rtl: false });
 }

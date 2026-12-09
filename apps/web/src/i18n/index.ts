@@ -2,7 +2,6 @@ import i18next, { type i18n as I18nInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { enResources, type AppResources } from './locales/en';
 import { romanResources } from './locales/roman';
-import { urResources } from './locales/ur';
 import { documentAttributes, LOCALE_META, readStoredLocale, type AppLocale } from './locale-meta';
 
 export {
@@ -13,6 +12,7 @@ export {
   getLocaleMeta,
   isAppLocale,
   localeFromI18nCode,
+  normalizeLocale,
   nextLocaleInCycle,
   type AppLocale,
   type LocaleMeta,
@@ -22,7 +22,6 @@ export type { AppResources } from './locales/en';
 export const LOCALE_RESOURCES: Record<AppLocale, AppResources> = {
   en: enResources,
   roman: romanResources,
-  ur: urResources,
 };
 
 export const i18n: I18nInstance = i18next.createInstance();
@@ -31,7 +30,6 @@ void i18n.use(initReactI18next).init({
   resources: {
     [LOCALE_META.en.i18nCode]: enResources,
     [LOCALE_META.roman.i18nCode]: romanResources,
-    [LOCALE_META.ur.i18nCode]: urResources,
   },
   lng: LOCALE_META[readStoredLocale()].i18nCode,
   fallbackLng: LOCALE_META.en.i18nCode,

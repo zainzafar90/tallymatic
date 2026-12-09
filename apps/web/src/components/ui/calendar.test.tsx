@@ -16,7 +16,7 @@ describe('Calendar language attributes', () => {
 
     expect(i18n.language).toBe(meta.i18nCode);
     expect(html).toContain(`lang="${meta.htmlLang}"`);
-    expect(html).toContain(`dir="${meta.isRtl ? 'rtl' : 'ltr'}"`);
+    expect(html).toContain(`dir="${'ltr'}"`);
     expect(html).not.toContain('lang="en-US"');
   });
 });

@@ -13,7 +13,6 @@ import {
 
 export interface LocaleState {
   locale: AppLocale;
-  isRtl: boolean;
   shortLabel: string;
   nativeName: string;
   currencyPrefix: string;
@@ -52,7 +51,6 @@ export function useLocale(): LocaleState {
 
   return {
     locale,
-    isRtl: meta.isRtl,
     shortLabel: meta.shortLabel,
     nativeName: meta.nativeName,
     currencyPrefix: meta.currencyPrefix,

@@ -70,14 +70,14 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5">
+      <div className="mt-3 grid grid-cols-1 gap-3 border-b @sm:grid-cols-3 border-zinc-950/5 pb-3 dark:border-white/5">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
             <span className="truncate">{t('cashflow.in')}</span>
           </p>
-          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
-            {formatDisplayCurrency(active ? active.cashIn : totalIn, currencyPrefix)}
+          <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            <bdi dir="ltr">{formatDisplayCurrency(active ? active.cashIn : totalIn, currencyPrefix)}</bdi>
           </p>
         </div>
         <div className="min-w-0">
@@ -85,8 +85,8 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
             <span className="size-2 shrink-0 rounded-full bg-rose-500" />
             <span className="truncate">{t('cashflow.out')}</span>
           </p>
-          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
-            {formatDisplayCurrency(active ? active.cashOut : totalOut, currencyPrefix)}
+          <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            <bdi dir="ltr">{formatDisplayCurrency(active ? active.cashOut : totalOut, currencyPrefix)}</bdi>
           </p>
         </div>
         <div className="min-w-0">
@@ -94,8 +94,8 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
             <span className="h-0.5 w-3 shrink-0 rounded-full bg-zinc-900 dark:bg-zinc-100" />
             <span className="truncate">{t('cashflow.net')}</span>
           </p>
-          <p className={cn('font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums @sm:text-sm', shownNet >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
-            {formatDisplayCurrency(shownNet, currencyPrefix)}
+          <p className={cn('font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums @sm:text-sm', shownNet >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+            <bdi dir="ltr">{formatDisplayCurrency(shownNet, currencyPrefix)}</bdi>
           </p>
         </div>
       </div>

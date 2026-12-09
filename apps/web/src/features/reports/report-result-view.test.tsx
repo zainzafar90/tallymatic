@@ -16,9 +16,9 @@ const result: ReportRunResult = {
   totals: { totalDebit: -1250.5, balanced: 'Unbalanced' },
 };
 
-describe('ReportResultView number isolation (ur)', () => {
+describe('ReportResultView number isolation (roman)', () => {
   beforeAll(async () => {
-    await changeAppLocale('ur');
+    await changeAppLocale('roman');
   });
 
   afterAll(async () => {
@@ -30,7 +30,7 @@ describe('ReportResultView number isolation (ur)', () => {
 
     expect(html).toContain('<bdi dir="ltr">-1250.5</bdi>');
     expect(html.match(/<bdi dir="ltr">-1250.5<\/bdi>/g)).toHaveLength(2);
-    expect(html).toContain('غیر متوازن');
-    expect(html).not.toContain('<bdi dir="ltr">غیر متوازن</bdi>');
+    expect(html).toContain('Unbalanced');
+    expect(html).not.toContain('<bdi dir="ltr">Unbalanced</bdi>');
   });
 });

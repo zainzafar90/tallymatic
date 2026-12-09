@@ -24,7 +24,7 @@ export function Calendar({
   className,
 }: CalendarProps) {
   const { t } = useTranslation(['ui', 'common']);
-  const { locale, isRtl } = useLocale();
+  const { locale } = useLocale();
   const { intlTag, htmlLang } = LOCALE_META[locale];
   const labels = useMemo(() => buildCalendarLabels(t, intlTag), [t, intlTag]);
   const monthOptions = useMemo(() => buildMonthOptions(intlTag), [intlTag]);
@@ -87,7 +87,7 @@ export function Calendar({
         month={month}
         today={todayDate}
         showOutsideDays
-        dir={isRtl ? 'rtl' : 'ltr'}
+        dir="ltr"
         lang={htmlLang}
         labels={labels}
         formatters={{

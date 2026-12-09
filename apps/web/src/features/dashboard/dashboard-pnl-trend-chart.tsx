@@ -60,14 +60,14 @@ export function DashboardPnlTrendChart({ series, months, currencyPrefix }: Dashb
         )}
       </div>
 
-      <div className={cn('mt-3 grid gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5', hasCostData ? 'grid-cols-3' : 'grid-cols-1')}>
+      <div className={cn('mt-3 grid gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5', hasCostData ? 'grid-cols-1 @sm:grid-cols-3' : 'grid-cols-1')}>
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
             <span className="truncate">{t('pnlTrend.revenue')}</span>
           </p>
-          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
-            {formatDisplayCurrency(shownRev, currencyPrefix)}
+          <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            <bdi dir="ltr">{formatDisplayCurrency(shownRev, currencyPrefix)}</bdi>
           </p>
         </div>
         {hasCostData && (
@@ -77,8 +77,8 @@ export function DashboardPnlTrendChart({ series, months, currencyPrefix }: Dashb
                 <span className="size-2 shrink-0 rounded-full bg-amber-500" />
                 <span className="truncate">{t('pnlTrend.expenses')}</span>
               </p>
-              <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
-                {formatDisplayCurrency(active ? active.expenses : totalExp, currencyPrefix)}
+              <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+                <bdi dir="ltr">{formatDisplayCurrency(active ? active.expenses : totalExp, currencyPrefix)}</bdi>
               </p>
             </div>
             <div className="min-w-0">
@@ -86,8 +86,8 @@ export function DashboardPnlTrendChart({ series, months, currencyPrefix }: Dashb
                 <span className="h-0.5 w-3 shrink-0 rounded-full bg-zinc-900 dark:bg-zinc-100" />
                 <span className="truncate">{t('pnlTrend.netProfit')}</span>
               </p>
-              <p className={cn('font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums @sm:text-sm', shownProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
-                {formatDisplayCurrency(shownProfit, currencyPrefix)}
+              <p className={cn('font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums @sm:text-sm', shownProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                <bdi dir="ltr">{formatDisplayCurrency(shownProfit, currencyPrefix)}</bdi>
               </p>
             </div>
           </>

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { REPORT_LOCALES } from './report-i18n/report-catalogs.js';
+import { normalizeReportLocale, REPORT_LOCALES } from './report-i18n/report-catalogs.js';
 import { decimalMoneySchema, isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
 export const runReportSchema = z.object({
@@ -17,7 +17,7 @@ export const runReportSchema = z.object({
 
 export const exportReportSchema = runReportSchema.extend({
   format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx'),
-  locale: z.enum(REPORT_LOCALES).optional(),
+  locale: z.preprocess(normalizeReportLocale, z.enum(REPORT_LOCALES)).optional(),
 });
 
 export const salesPipelineLineSchema = z.object({

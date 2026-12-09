@@ -57,18 +57,18 @@ export function DashboardSalesReturnsChart({ series, months, currencyPrefix, onV
         </div>
 
         <button type="button" onClick={onViewInvoices} className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
-          {t('salesReturns.viewInvoices')} <ArrowRight className="size-3 rtl:rotate-180" />
+          {t('salesReturns.viewInvoices')} <ArrowRight className="size-3 " />
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-3 border-b border-zinc-950/5 pb-3 dark:border-white/5">
+      <div className="mt-3 grid grid-cols-1 gap-3 border-b @sm:grid-cols-3 border-zinc-950/5 pb-3 dark:border-white/5">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="size-2 shrink-0 rounded-full bg-emerald-600" />
             <span className="truncate">{t('salesReturns.netSales')}</span>
           </p>
-          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
-            {formatDisplayCurrency(shownNet, currencyPrefix)}
+          <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-zinc-950 @sm:text-sm dark:text-white">
+            <bdi dir="ltr">{formatDisplayCurrency(shownNet, currencyPrefix)}</bdi>
           </p>
         </div>
         <div className="min-w-0">
@@ -76,15 +76,15 @@ export function DashboardSalesReturnsChart({ series, months, currencyPrefix, onV
             <span className="size-2 shrink-0 rounded-full bg-rose-500" />
             <span className="truncate">{t('salesReturns.returns')}</span>
           </p>
-          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-rose-600 @sm:text-sm dark:text-rose-400">
-            {formatDisplayCurrency(shownReturns, currencyPrefix)}
+          <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-rose-600 @sm:text-sm dark:text-rose-400">
+            <bdi dir="ltr">{formatDisplayCurrency(shownReturns, currencyPrefix)}</bdi>
           </p>
         </div>
         <div className="min-w-0">
-          <p className="font-mono-num truncate text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+          <p className="font-mono-num break-words text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
             {shownRetCount} / {shownInvCount}
           </p>
-          <p className="font-mono-num mt-0.5 truncate text-xs font-semibold tabular-nums text-rose-600 @sm:text-sm dark:text-rose-400">
+          <p className="font-mono-num mt-0.5 break-words text-xs font-semibold tabular-nums text-rose-600 @sm:text-sm dark:text-rose-400">
             {t('salesReturns.returnRate', { pct: returnRatePct })}
           </p>
         </div>

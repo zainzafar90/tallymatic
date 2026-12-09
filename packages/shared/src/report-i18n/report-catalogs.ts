@@ -1,18 +1,22 @@
 import en from './reports-en.json';
 import roman from './reports-roman.json';
-import ur from './reports-ur.json';
 
-export const REPORT_LOCALES = ['en', 'roman', 'ur'] as const;
+export const REPORT_LOCALES = ['en', 'roman'] as const;
 export type ReportLocale = (typeof REPORT_LOCALES)[number];
 export type ReportsCatalog = typeof en;
+/* legacy ur exports resolve to roman */
+export function normalizeReportLocale(value: unknown): unknown {
+  return value === 'ur' ? 'roman' : value;
+}
+
 export type ReportLookupParams = Record<string, string | number>;
 export type ReportLookup = (key: string, fallback: string, params?: ReportLookupParams) => string;
 
 type CatalogTree = { [key: string]: string | CatalogTree };
 
-export const REPORT_CATALOGS = { en, roman, ur } satisfies Record<ReportLocale, ReportsCatalog>;
+export const REPORT_CATALOGS = { en, roman } satisfies Record<ReportLocale, ReportsCatalog>;
 
-const PLURAL_TAGS: Record<ReportLocale, string> = { en: 'en', roman: 'ur', ur: 'ur' };
+const PLURAL_TAGS: Record<ReportLocale, string> = { en: 'en', roman: 'ur' };
 
 function resolveCatalogKey(tree: CatalogTree, key: string): string | undefined {
   let node: string | CatalogTree | undefined = tree;

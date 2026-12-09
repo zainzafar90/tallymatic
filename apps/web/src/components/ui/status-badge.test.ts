@@ -3,14 +3,14 @@ import { i18n, LOCALE_RESOURCES, APP_LOCALES } from '../../i18n';
 import { resolveStatusBadge } from './status-badge';
 import { STATUS_MAP } from './status-badge-map';
 
-const tUr = i18n.getFixedT('ur', 'common');
+const tUr = i18n.getFixedT('ur-Latn', 'common');
 
 describe('StatusBadge localization', () => {
-  it.each(['partially_fulfilled', 'fulfilled', 'standard', 'in_transit'])('translates %s to Urdu', (status) => {
+  it.each(['partially_fulfilled', 'fulfilled', 'standard', 'in_transit'])('translates %s to Roman Urdu', (status) => {
     const label = resolveStatusBadge(status, tUr).label;
 
     expect(label).toBe(tUr(STATUS_MAP[status]?.key ?? 'status.unknown'));
-    expect(label).toMatch(/[؀-ۿ]/);
+    expect(label).not.toMatch(/[؀-ۿ]/);
   });
 
   it('humanizes unknown values', () => {

@@ -19,9 +19,9 @@ async function renderWithError(error: Error): Promise<string> {
   );
 }
 
-describe('PublicKhataPage load error (ur)', () => {
+describe('PublicKhataPage load error (roman)', () => {
   beforeAll(async () => {
-    await changeAppLocale('ur');
+    await changeAppLocale('roman');
   });
 
   afterAll(async () => {
@@ -33,7 +33,7 @@ describe('PublicKhataPage load error (ur)', () => {
       new ApiHttpError('API error (502): empty response', 502, { code: 'emptyResponse', params: { status: 502 } }),
     );
 
-    expect(html).toContain('سرور نے خالی جواب بھیجا (502)');
+    expect(html).toContain('Server ne khaali jawab diya (502)');
     expect(html).not.toContain('API error (502)');
   });
 
@@ -50,7 +50,7 @@ describe('PublicKhataPage load error (ur)', () => {
     );
     const html = await renderWithError(error);
 
-    expect(html).toContain('نیٹ ورک کا مسئلہ');
+    expect(html).toContain('Network ka masla');
     expect(html).not.toContain('Failed to fetch');
   });
 

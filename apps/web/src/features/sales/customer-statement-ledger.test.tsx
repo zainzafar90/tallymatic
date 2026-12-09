@@ -14,9 +14,9 @@ const data: CustomerStatementResponse = {
   rows: [{ date: '2026-01-01', docType: 'SR', details: 'Receipt', reference: '', voucherNo: 'SR-1', debit: 0, credit: 1000.5, balance: -1250.5 }],
 };
 
-describe('CustomerStatementLedger number isolation (ur)', () => {
+describe('CustomerStatementLedger number isolation (roman)', () => {
   beforeAll(async () => {
-    await changeAppLocale('ur');
+    await changeAppLocale('roman');
   });
 
   afterAll(async () => {
@@ -24,11 +24,11 @@ describe('CustomerStatementLedger number isolation (ur)', () => {
   });
 
   it('isolates prefixless statement numbers and balances', () => {
-    const html = renderToStaticMarkup(<CustomerStatementLedger data={data} currencyPrefix="روپے" />);
+    const html = renderToStaticMarkup(<CustomerStatementLedger data={data} currencyPrefix="Rs." />);
 
     expect(html).toContain('<bdi dir="ltr">-500.00</bdi>');
     expect(html).toContain('<bdi dir="ltr">-1,250.50</bdi>');
     expect(html).toContain('<bdi dir="ltr">1,000.50</bdi>');
-    expect(html).toContain('روپے \u2066-1,250.50\u2069');
+    expect(html).toContain('Rs. -1,250.50');
   });
 });

@@ -10,14 +10,13 @@ describe('ProfitLossPanel negative expenses', () => {
     await changeAppLocale('en');
   });
 
-  it('keeps the minus inside the isolated Urdu number', async () => {
-    await changeAppLocale('ur');
+  it('keeps the sign after the Roman Urdu prefix', async () => {
+    await changeAppLocale('roman');
 
     const html = renderToStaticMarkup(<ProfitLossPanel basis="accrual" profitAndLoss={profitAndLoss} />);
 
-    expect(html).toContain('روپے \u2066-1,250.50\u2069');
-    expect(html).toContain('روپے \u20660.00\u2069');
-    expect(html).not.toMatch(/-روپے/);
+    expect(html).toContain('Rs. -1,250.50');
+    expect(html).not.toContain('-Rs.');
   });
 
   it('formats English expenses with the sign after the prefix', async () => {

@@ -4,7 +4,7 @@ import { ApiHttpError } from '../../app/http-client';
 import { i18n, LOCALE_META } from '../../i18n';
 import { downloadReportExport } from './reports.api';
 
-const payload = { engineId: 'trial_balance', basis: 'accrual', format: 'pdf', locale: 'ur' } as const;
+const payload = { engineId: 'trial_balance', basis: 'accrual', format: 'pdf', locale: 'roman' } as const;
 
 function stubExportResponse(body: string, status: number): void {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));
@@ -29,7 +29,7 @@ describe('downloadReportExport errors', () => {
 
     expect(error).toBeInstanceOf(ApiHttpError);
     expect(error).toMatchObject({ status: 403, code: 'httpStatus', params: { status: 403 } });
-    expect(formatApiError(error, i18n.getFixedT('ur', 'common'))).toBe('درخواست ناکام (403)');
+    expect(formatApiError(error, i18n.getFixedT(LOCALE_META.roman.i18nCode, 'common'))).toBe('Request nakaam (403)');
   });
 
   it('keeps the server JSON message', async () => {
@@ -47,7 +47,6 @@ describe('downloadReportExport errors', () => {
     const error = await exportError();
 
     expect(error).toMatchObject({ status: 0, code: 'networkError', message: 'Failed to fetch' });
-    expect(formatApiError(error, i18n.getFixedT('ur', 'common'))).not.toContain('Failed to fetch');
     expect(formatApiError(error, i18n.getFixedT(LOCALE_META.roman.i18nCode, 'common'))).toBe('Network ka masla. Connection check kar ke dobara koshish karein.');
   });
 

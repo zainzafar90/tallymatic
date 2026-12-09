@@ -98,7 +98,7 @@
     "templates": {
       "a4En": "A4 English",
       "mini": "80mm Thermal",
-      "urdu": "Bilingual / Urdu",
+      "urdu": "Bilingual (Roman Urdu)",
       "deliveryNote": "Delivery Note",
       "journalFifo": "Journal & FIFO"
     },
@@ -150,7 +150,7 @@
   },
   "rowActions": {
     "printMini": "Print Mini Slip (80mm)",
-    "printUrdu": "Print Urdu Invoice",
+    "printUrdu": "Print Bilingual Invoice",
     "printA4": "Print A4 English",
     "costBreakdown": "Accounting & Stock Cost Breakdown",
     "duplicate": "Duplicate Invoice",

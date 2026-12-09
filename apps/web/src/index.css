@@ -8,28 +8,14 @@
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  /* Inter first keeps Latin/digits crisp; Urdu falls through to Noto Naskh Arabic */
   html {
-    font-family: "Inter", "Noto Naskh Arabic", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   .font-mono-num {
     font-variant-numeric: tabular-nums;
     unicode-bidi: isolate;
   }
-}
-
-/* Unlayered so Urdu Naskh line-height beats leading utilities */
-html[lang="ur"] {
-  --urdu-leading: 1.55;
-}
-
-html[lang="ur"] body :where(p, span, a, button, label, legend, li, dt, dd, th, td, h1, h2, h3, h4, input, select, textarea, [role="menuitem"], [role="option"], [role="tab"]) {
-  line-height: var(--urdu-leading);
-}
-
-html[lang="ur"] body .truncate {
-  padding-block: 0.05em;
 }
 
 @media (prefers-reduced-motion: reduce) {
