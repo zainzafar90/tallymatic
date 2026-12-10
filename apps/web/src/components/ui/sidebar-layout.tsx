@@ -2,6 +2,7 @@ import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { Menu, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from './cn';
 
 export interface SidebarLayoutProps {
   isMobileSidebarOpen: boolean;
@@ -9,6 +10,7 @@ export interface SidebarLayoutProps {
   mobileHeader: ReactNode;
   sidebar: ReactNode;
   mobileBottomNav?: ReactNode;
+  fillViewport?: boolean;
   children: ReactNode;
 }
 
@@ -18,12 +20,18 @@ export function SidebarLayout({
   mobileHeader,
   sidebar,
   mobileBottomNav,
+  fillViewport = false,
   children,
 }: SidebarLayoutProps) {
   const { t } = useTranslation('ui');
 
   return (
-    <div className="relative isolate flex min-h-dvh w-full bg-white max-lg:flex-col lg:bg-zinc-100 dark:bg-zinc-900 dark:lg:bg-zinc-950">
+    <div
+      className={cn(
+        'relative isolate flex min-h-dvh w-full bg-white max-lg:flex-col lg:bg-zinc-100 dark:bg-zinc-900 dark:lg:bg-zinc-950',
+        fillViewport && 'lg:h-dvh'
+      )}
+    >
       <div className="fixed inset-y-0 start-0 w-64 max-lg:hidden">{sidebar}</div>
 
       <Dialog
@@ -71,9 +79,22 @@ export function SidebarLayout({
         <div className="min-w-0 flex-1">{mobileHeader}</div>
       </header>
 
-      <main className="flex min-w-0 flex-1 flex-col pb-20 lg:ps-64 lg:pe-2 lg:pt-2 lg:pb-2">
-        <div className="min-w-0 grow px-4 py-5 sm:px-6 lg:rounded-lg lg:bg-white lg:p-8 lg:shadow-xs lg:ring-1 lg:ring-zinc-950/5 dark:lg:bg-zinc-900 dark:lg:ring-white/10">
-          <div className="mx-auto min-w-0 max-w-6xl">{children}</div>
+      <main className={cn('flex min-w-0 flex-1 flex-col pb-20 lg:ps-64 lg:pe-2 lg:pt-2 lg:pb-2', fillViewport && 'lg:min-h-0')}>
+        <div
+          className={cn(
+            'min-w-0 grow px-4 py-5 sm:px-6 lg:rounded-lg lg:bg-white lg:shadow-xs lg:ring-1 lg:ring-zinc-950/5 dark:lg:bg-zinc-900 dark:lg:ring-white/10',
+            fillViewport ? 'lg:flex lg:min-h-0 lg:flex-col lg:p-5' : 'lg:p-8'
+          )}
+        >
+          <div
+            className={
+              fillViewport
+                ? 'min-w-0 lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col'
+                : 'mx-auto min-w-0 max-w-6xl'
+            }
+          >
+            {children}
+          </div>
         </div>
       </main>
 

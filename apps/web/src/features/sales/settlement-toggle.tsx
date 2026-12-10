@@ -6,10 +6,11 @@ export interface SettlementToggleProps {
   nowLabel: string;
   laterLabel: string;
   ariaLabel: string;
+  disabled?: boolean;
   onChange: (value: Settlement) => void;
 }
 
-export function SettlementToggle({ value, nowLabel, laterLabel, ariaLabel, onChange }: SettlementToggleProps) {
+export function SettlementToggle({ value, nowLabel, laterLabel, ariaLabel, disabled = false, onChange }: SettlementToggleProps) {
   const options: Array<{ id: Settlement; label: string }> = [
     { id: 'now', label: nowLabel },
     { id: 'later', label: laterLabel },
@@ -23,11 +24,12 @@ export function SettlementToggle({ value, nowLabel, laterLabel, ariaLabel, onCha
           type="button"
           role="radio"
           aria-checked={value === opt.id}
+          disabled={disabled}
           onClick={() => onChange(opt.id)}
           className={cn(
-            'cursor-pointer rounded-md px-4 py-1.5 text-sm font-semibold transition-colors sm:text-xs',
+            'cursor-pointer rounded-md px-3.5 py-1 text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50',
             value === opt.id
-              ? 'bg-white text-emerald-700 shadow-xs dark:bg-zinc-800 dark:text-emerald-400'
+              ? 'bg-white text-emerald-700 shadow-xs hover:bg-white dark:bg-zinc-800 dark:text-emerald-400 dark:hover:bg-zinc-800'
               : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
           )}
         >

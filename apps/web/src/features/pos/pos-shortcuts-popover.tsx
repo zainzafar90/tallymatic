@@ -66,7 +66,7 @@ export function PosShortcutsPopover() {
   }, [open]);
 
   return (
-    <div ref={wrapRef} className="relative inline-block">
+    <div ref={wrapRef} className="relative hidden sm:inline-block">
       <Button
         size="sm"
         variant="outline"

@@ -110,9 +110,12 @@ export function AppShell() {
     );
   }
 
+  const isPos = activeSection === 'pos';
+
   return (
     <>
       <SidebarLayout
+        fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
         onMobileSidebarChange={setIsMobileSidebarOpen}
         mobileHeader={
@@ -169,12 +172,14 @@ export function AppShell() {
           />
         }
       >
-        <TopBar
-          activeSection={displaySection}
-          modules={modules}
-          onNavigate={handleNavigate}
-          onOpenCommandPalette={() => setIsPaletteOpen(true)}
-        />
+        {!isPos && (
+          <TopBar
+            activeSection={displaySection}
+            modules={modules}
+            onNavigate={handleNavigate}
+            onOpenCommandPalette={() => setIsPaletteOpen(true)}
+          />
+        )}
 
         {isNavigating && (
           <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />
@@ -209,7 +214,7 @@ export function AppShell() {
         onClose={() => setIsPaletteOpen(false)}
         onNavigate={handleNavigate}
       />
-      <Toaster richColors position="bottom-right" mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
+      <Toaster richColors position={isPos ? 'top-center' : 'bottom-right'} mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
     </>
   );
 }

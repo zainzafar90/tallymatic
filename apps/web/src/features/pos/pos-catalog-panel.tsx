@@ -155,11 +155,12 @@ export function PosCatalogPanel({
     : -1;
 
   return (
-    <div className="space-y-3 lg:col-span-7">
-      <div className="flex flex-col gap-2 sm:flex-row">
+    <div className="flex min-w-0 flex-col gap-3 @container lg:min-h-0">
+      <div className="flex shrink-0 flex-col gap-2 max-lg:sticky max-lg:top-[57px] max-lg:z-20 max-lg:-mx-4 max-lg:bg-white/95 max-lg:px-4 max-lg:py-2 max-lg:backdrop-blur sm:flex-row sm:max-lg:-mx-6 sm:max-lg:px-6 dark:max-lg:bg-zinc-900/95">
         <div className="relative flex-1">
           <Input
             ref={searchInputRef}
+            data-pos-search="true"
             placeholder={t('page.searchPlaceholder')}
             value={search}
             onFocus={() => setSearchFocused(true)}
@@ -189,15 +190,22 @@ export function PosCatalogPanel({
           />
         )}
       </div>
-      <PosCatalogGrid
-        catalog={catalog}
-        cartQtyById={cartQtyById}
-        currencyPrefix={currencyPrefix}
-        highlightedIndex={activeIndex}
-        externalFlash={flashSeq}
-        onAdd={(prod) => commitAdd(prod, parsed.qty, parsed.qty > 1)}
-      />
-      <PaginationBar page={page} pageSize={POS_PAGE_SIZE} total={totalCatalog} onPageChange={setPage} />
+      <div
+        data-pos-catalog-scroll="true"
+        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pe-1"
+      >
+        <PosCatalogGrid
+          catalog={catalog}
+          cartQtyById={cartQtyById}
+          currencyPrefix={currencyPrefix}
+          highlightedIndex={activeIndex}
+          externalFlash={flashSeq}
+          onAdd={(prod) => commitAdd(prod, parsed.qty, parsed.qty > 1)}
+        />
+      </div>
+      <div className="shrink-0">
+        <PaginationBar page={page} pageSize={POS_PAGE_SIZE} total={totalCatalog} onPageChange={setPage} />
+      </div>
     </div>
   );
 }

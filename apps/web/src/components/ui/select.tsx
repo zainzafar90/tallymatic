@@ -75,12 +75,12 @@ export function Select({
   const selected = options.find((opt) => opt.value === value);
   const showClear = canClear && !disabled && Boolean(value);
   let triggerSize = compact
-    ? 'h-8 py-1 ps-2.5 pe-7 text-xs font-medium'
+    ? 'h-9 py-1 ps-2.5 pe-7 text-xs font-medium sm:h-8'
     : 'py-2.5 ps-3.5 pe-9 text-base/6 sm:py-1.5 sm:ps-3 sm:text-sm/6';
 
   if (showClear) {
     triggerSize = compact
-      ? 'h-8 py-1 ps-2.5 pe-12 text-xs font-medium'
+      ? 'h-9 py-1 ps-2.5 pe-12 text-xs font-medium sm:h-8'
       : 'py-2.5 ps-3.5 pe-14 text-base/6 sm:py-1.5 sm:ps-3 sm:text-sm/6';
   }
 

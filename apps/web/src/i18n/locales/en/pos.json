@@ -1,16 +1,13 @@
 {
   "page": {
     "title": "Point of Sale Counter",
-    "subtitle": "Fast counter checkout with automatic stock cost, warranty dates, and offline backup.",
     "taxRateLabel": "Counter tax rate",
     "tax": {
       "none": "Tax 0%",
       "sales": "Sales Tax 18%",
       "reduced": "Tax 5%"
     },
-    "online": "Online",
-    "offlineMode": "Offline Mode",
-    "goOnline": "Go Online",
+    "offlineBadge": "Offline",
     "syncQueue": "Sync Queue ({{count}})",
     "clearCart": "Clear Cart",
     "searchPlaceholder": "Scan barcode or search stocked items...",
@@ -30,7 +27,6 @@
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales"
     },
-    "branchBadge": "Branch: {{name}}",
     "categoriesCount": "{{count}} categories",
     "clearCategories": "Show all categories"
   },
@@ -47,7 +43,8 @@
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Optional)",
     "customerRequired": "Customer",
-    "walkInPlaceholder": "Walk-In Customer...",
+    "walkInPlaceholder": "Walk-In",
+    "emptyHint": "Scan a barcode or tap an item to start a sale",
     "tillAccount": "Till / Bank Account",
     "decrease": "Decrease {{name}}",
     "increase": "Increase {{name}}",
@@ -77,7 +74,8 @@
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale",
     "completeCreditSale": "Post Credit Sale",
-    "changeDue": "Change Due"
+    "changeDue": "Change Due",
+    "viewCartCount": "View Cart ({{count}})"
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",

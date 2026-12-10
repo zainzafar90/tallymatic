@@ -90,7 +90,7 @@ export function PosCatalogGrid({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 pt-2.5 pe-2.5 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 pt-2.5 pe-2.5 pb-10 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
       {catalog.map((prod, idx) => {
         const cartQty = cartQtyById.get(prod.id) ?? 0;
         const isFlashing = flashingIds.has(prod.id);
@@ -120,13 +120,13 @@ export function PosCatalogGrid({
             data-pos-flashing={isFlashing ? '1' : '0'}
             data-pos-highlighted={isHighlighted ? '1' : '0'}
             onClick={() => handleCardTap(prod)}
-            className={`group relative flex min-h-[76px] cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3.5 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
+            className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
           >
             <span
               role="tooltip"
               aria-hidden="true"
               data-pos-tooltip={prod.id}
-              className="pointer-events-none invisible absolute bottom-full start-2 z-30 mb-2 max-w-[280px] rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium leading-snug break-words text-white opacity-0 shadow-lg ring-1 ring-white/10 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 dark:bg-zinc-800 dark:text-zinc-50"
+              className="pointer-events-none invisible absolute top-full start-2 z-30 mt-2 hidden max-w-[280px] rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium leading-snug break-words text-white opacity-0 shadow-lg ring-1 ring-white/10 sm:pointer-fine:block group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 dark:bg-zinc-800 dark:text-zinc-50"
             >
               {prod.name}
             </span>
@@ -138,17 +138,10 @@ export function PosCatalogGrid({
                 ×{cartQty}
               </span>
             )}
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 break-words text-sm font-semibold leading-snug text-zinc-950 dark:text-white">{prod.name}</p>
-              <p className="mt-1 truncate text-xs text-zinc-500">
-                <span className="font-mono-num">{prod.code}</span>
-                <span> · {t('page.inStock', { stock: prod.stockOnHand })}</span>
+            <div className="flex w-full items-start justify-between gap-2">
+              <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-zinc-950 dark:text-white">
+                {prod.name}
               </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                {formatDisplayCurrency(prod.salePrice, currencyPrefix)}
-              </span>
               <span
                 aria-hidden="true"
                 className={
@@ -158,6 +151,15 @@ export function PosCatalogGrid({
                 }
               >
                 {isFlashing ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
+              </span>
+            </div>
+            <div className="flex w-full items-baseline justify-between gap-1.5">
+              <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono-num">{prod.code}</span>
+                <span> · {t('page.inStock', { stock: prod.stockOnHand })}</span>
+              </p>
+              <span className="font-mono-num shrink-0 whitespace-nowrap text-[13px] font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+                {formatDisplayCurrency(prod.salePrice, currencyPrefix)}
               </span>
             </div>
           </button>

@@ -71,7 +71,14 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
           )}
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('receipt.thermalTitle')}</p>
         </div>
-        <Button size="xs" variant="primary" disabled={downloading} onClick={() => void handleDownloadThermalPdf()}>
+        <Button
+          size="xs"
+          variant="primary"
+          disabled={downloading}
+          className="shrink-0 whitespace-nowrap"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void handleDownloadThermalPdf()}
+        >
           <Download className="size-3.5" />
           <span>{downloading ? t('receipt.building') : t('receipt.pdfButton')}</span>
         </Button>

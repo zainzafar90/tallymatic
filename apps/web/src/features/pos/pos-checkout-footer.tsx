@@ -11,20 +11,22 @@ export interface PosCartLinesProps {
   onRemoveItem: (productId: string) => void;
 }
 
+const STEP_BTN_CLS = 'flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border border-zinc-950/10 transition-colors hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10';
+
 export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem }: PosCartLinesProps) {
   const { t } = useTranslation('pos');
 
   return (
-    <>
+    <div className="divide-y divide-zinc-950/5 dark:divide-white/5">
       {cart.map((item) => (
-        <div key={item.productId} className="flex items-center justify-between gap-2 border-t border-zinc-950/5 pt-2 text-xs dark:border-white/5">
-          <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
-          <div className="flex items-center gap-1.5">
+        <div key={item.productId} className="flex items-center justify-between gap-2 py-2 first:pt-0 text-xs">
+          <span className="min-w-0 flex-1 truncate font-medium text-zinc-900 dark:text-zinc-100">{item.name}</span>
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               aria-label={t('cart.decrease', { name: item.name })}
               onClick={() => onChangeQty(item.productId, -1)}
-              className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
+              className={STEP_BTN_CLS}
             >
               <Minus className="size-3" />
             </button>
@@ -33,23 +35,25 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem }
               type="button"
               aria-label={t('cart.increase', { name: item.name })}
               onClick={() => onChangeQty(item.productId, 1)}
-              className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
+              className={STEP_BTN_CLS}
             >
               <Plus className="size-3" />
             </button>
-            <span className="font-mono-num ms-1 w-20 text-end" dir="ltr">{formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}</span>
+            <span className="font-mono-num ms-1 shrink-0 whitespace-nowrap text-end font-semibold" dir="ltr">
+              {formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}
+            </span>
             <button
               type="button"
               aria-label={t('cart.removeItem')}
               onClick={() => onRemoveItem(item.productId)}
-              className="cursor-pointer text-zinc-400 hover:text-rose-500"
+              className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
             >
               <Trash2 className="size-3.5" />
             </button>
           </div>
         </div>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -99,14 +103,10 @@ export function PosCheckoutFooter({
       >
         {isBusy ? <Loader2 className="size-5 shrink-0 animate-spin" /> : <CheckCircle2 className="size-5 shrink-0" />}
         <span className="truncate">{isOfflineQueue ? t('cart.queueOffline') : submitLabel}</span>
-        {!isOfflineQueue && (
-          <>
-            <span className="h-4 w-px shrink-0 bg-white/30" aria-hidden="true" />
-            <span className="font-mono-num shrink-0 text-base font-extrabold tracking-tight" dir="ltr">
-              {formatDisplayCurrency(cartTotal, currencyPrefix)}
-            </span>
-          </>
-        )}
+        <span className="h-4 w-px shrink-0 bg-white/30" aria-hidden="true" />
+        <span className="font-mono-num shrink-0 text-base font-extrabold tracking-tight" dir="ltr">
+          {formatDisplayCurrency(cartTotal, currencyPrefix)}
+        </span>
       </Button>
     </div>
   );

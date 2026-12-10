@@ -78,7 +78,6 @@ describe('POS credit UI and receipt preview', () => {
             isOffline={false}
             creditLimit={0}
             overrideCreditLimit={false}
-            simulateOffline={false}
             hasPendingRetry={false}
             pendingRetryIsCredit={false}
             isBusy={false}

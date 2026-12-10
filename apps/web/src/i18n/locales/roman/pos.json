@@ -1,16 +1,13 @@
 {
   "page": {
     "title": "Point of Sale Counter",
-    "subtitle": "Tez counter checkout, khud-ba-khud stock cost, warranty tareekhon aur offline backup ke saath.",
     "taxRateLabel": "Counter tax rate",
     "tax": {
       "none": "Tax 0%",
       "sales": "Sales Tax 18%",
       "reduced": "Tax 5%"
     },
-    "online": "Online",
-    "offlineMode": "Offline Mode",
-    "goOnline": "Online Ho Jayein",
+    "offlineBadge": "Offline",
     "syncQueue": "Queue Sync Karein ({{count}})",
     "clearCart": "Cart Saaf Karein",
     "searchPlaceholder": "Barcode scan karein ya stock ke items talaash karein...",
@@ -30,7 +27,6 @@
       "synced_one": "{{count}} offline sale sync ho gayi",
       "synced_other": "{{count}} offline sales sync ho gayin"
     },
-    "branchBadge": "Branch: {{name}}",
     "categoriesCount": "{{count}} categories",
     "clearCategories": "Tamam categories dikhayein"
   },
@@ -47,7 +43,8 @@
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Zaroori Nahi)",
     "customerRequired": "Customer",
-    "walkInPlaceholder": "Walk-In Customer...",
+    "walkInPlaceholder": "Walk-In",
+    "emptyHint": "Sale shuru karne ke liye barcode scan ya item tap karein",
     "tillAccount": "Gallay / Bank Account",
     "decrease": "{{name}} kam karein",
     "increase": "{{name}} barhayein",
@@ -77,7 +74,8 @@
     "queueOffline": "Offline Sale Queue Karein",
     "completeSale": "Sale Mukammal Karein",
     "completeCreditSale": "Khata Sale Post Karein",
-    "changeDue": "Baaqi Wapas"
+    "changeDue": "Baaqi Wapas",
+    "viewCartCount": "Cart Dekhein ({{count}})"
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",
