@@ -3,14 +3,14 @@ import {
   splitForeignSlicesToBase,
   transitionInvoiceSettlement,
   type JournalLineInput,
-} from '@tallymatic/accounting-core';
-import { invoiceUnitSlices, supplierBills, type TallymaticTx } from '@tallymatic/db';
+} from '@tezaccount/accounting-core';
+import { invoiceUnitSlices, supplierBills, type TezAccountTx } from '@tezaccount/db';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { computeStrictCarryingRelief } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export async function reconcileLcLinkedBillTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     linkedBillId: string;

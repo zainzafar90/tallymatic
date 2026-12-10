@@ -7,7 +7,7 @@ import {
   reportValueCatalogKeys,
   slugifyColumnLabel,
   type ReportLocale,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { i18n } from '../../i18n';
 import type { ReportRunResult } from './reports.types';
 

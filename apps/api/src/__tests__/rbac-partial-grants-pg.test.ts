@@ -2,16 +2,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
-import { createDb, orgMemberPolicies, rolePermissions, roles, users, withTenantTx } from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+import { createDb, orgMemberPolicies, rolePermissions, roles, users, withTenantTx } from '@tezaccount/db';
+import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { createApp } from '../app.js';
 import type { AuthenticatedContext } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { resolveActiveMembershipTx } from '../modules/tenant/session-membership.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function permMap(roleName: string): Record<string, string[]> {
   return Object.fromEntries(getDefaultRolePermissions(roleName).map((p) => [p.resourceKey, p.actions]));
@@ -177,7 +177,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC partial-grant section filtering
 
     /* Execute actual SQL migration block: strips once, preserves future owner grants */
     const sqlText = readFileSync(resolve(process.cwd(), '../../packages/db/src/sql/rls-and-invariants.sql'), 'utf8');
-    const migSql = sqlText.slice(sqlText.indexOf('CREATE SCHEMA IF NOT EXISTS tallymatic_meta;'));
+    const migSql = sqlText.slice(sqlText.indexOf('-- One-time data migrations preserved across schema push'));
     const regrantViewerKhata = () => withTenantTx(adminDb, orgId, async (tx) => {
       const [vr] = await tx.select({ id: roles.id }).from(roles).where(and(eq(roles.organizationId, orgId), eq(roles.name, 'Viewer / Auditor'))).limit(1);
 
@@ -187,7 +187,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC partial-grant section filtering
     });
 
     await regrantViewerKhata();
-    await adminDb.execute(sql`DELETE FROM tallymatic_meta.applied_data_migrations WHERE id = '2026_12_strip_viewer_public_khata'`);
+    await adminDb.execute(sql`DELETE FROM tezaccount_meta.applied_data_migrations WHERE id = '2026_12_strip_viewer_public_khata'`);
     await adminDb.execute(sql.raw(migSql));
     const resolvedViewer = await resolveActiveMembershipTx(adminDb, staffId, orgId);
 

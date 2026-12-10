@@ -1,10 +1,10 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
-import { branches, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { addDaysIso } from '@tezaccount/accounting-core';
+import { branches, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 
-export function createShellSummaryRoutes(db: TallymaticDb) {
+export function createShellSummaryRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(

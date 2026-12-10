@@ -2,11 +2,11 @@
 
 **Date:** 2026-12-09
 **Status:** Draft, awaiting approval
-**Supersedes:** navigation and RTL parts of `2026-12-06-tallymatic-v2-ui-ux-design.md`
+**Supersedes:** navigation and RTL parts of `2026-12-06-tezaccount-v2-ui-ux-design.md`
 
 ## 1. Intent
 
-Tallymatic was built to make accounts and business management simple for Pakistani traders, inspired by Octal Accounts. Today it does too much at once: 46 sections, 30 sidebar links, 15 "New" items, the same job reachable through 3 to 5 doors with different screens, and forms that show every field and engine term up front.
+TezAccount was built to make accounts and business management simple for Pakistani traders, inspired by Octal Accounts. Today it does too much at once: 46 sections, 30 sidebar links, 15 "New" items, the same job reachable through 3 to 5 doors with different screens, and forms that show every field and engine term up front.
 
 The first real user owns mobile, battery and accessory shops across 3 Branches. He manages suppliers, stock per Branch, customer and supplier balances, invoicing and balance sheets. Other businesses will use features he doesn't (manufacturing, FX, fixed assets, projects, workforce, PDC), so features stay, but out of sight until needed.
 
@@ -35,7 +35,7 @@ Users are shop owners and counter staff who are not accountants and not heavy re
 ## 3. Constraints
 
 - Canonical terms from `CONTEXT.md`: Branch, Business Unit, Khata, Claim, PDC, Nominal.
-- Repo gates: 220 lines per file, `pnpm check`, money in `bigint` minor units, previews via `@tallymatic/accounting-core`.
+- Repo gates: 220 lines per file, `pnpm check`, money in `bigint` minor units, previews via `@tezaccount/accounting-core`.
 - Locales: English and Roman Urdu only. Urdu script and RTL are removed.
 - Fontec Distribution is live; no data is changed except through app flows.
 

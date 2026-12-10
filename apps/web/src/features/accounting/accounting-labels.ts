@@ -1,5 +1,5 @@
 import type { ParseKeys, TFunction } from 'i18next';
-import type { JournalStatus } from '@tallymatic/shared';
+import type { JournalStatus } from '@tezaccount/shared';
 
 type AccountingKey = ParseKeys<['accounting', 'common']>;
 export type AccountingTFunction = TFunction<['accounting', 'common']>;

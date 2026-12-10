@@ -1,11 +1,11 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import { requirePermission, type ApiEnv } from '../../infra/tenant-context.js';
 import { getInvoiceLineContext } from './invoice-line-context.query.js';
 
 const querySchema = z.object({ productId: z.string().uuid(), customerId: z.string().uuid().optional() });
 
-export function createInvoiceLineContextRoutes(db: TallymaticDb) {
+export function createInvoiceLineContextRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/sales/line-context', requirePermission('sales_invoices', 'add'));

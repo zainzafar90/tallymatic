@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { transitionInvoiceSettlement } from '@tallymatic/accounting-core';
+import { transitionInvoiceSettlement } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   customers,
@@ -7,9 +7,9 @@ import {
   salesInvoiceLines,
   salesInvoices,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { isWalkInCustomerName, minorToNumber, type CreateSalesCreditInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { isWalkInCustomerName, minorToNumber, type CreateSalesCreditInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -25,7 +25,7 @@ import {
 } from './sales-credit-refund.helper.js';
 
 export async function createSalesCreditNote(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateSalesCreditInput & {
     organizationId: string;
     actorId?: string;

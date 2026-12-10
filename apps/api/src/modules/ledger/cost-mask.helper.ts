@@ -1,4 +1,4 @@
-import type { JournalEntryRecord } from '@tallymatic/accounting-core';
+import type { JournalEntryRecord } from '@tezaccount/accounting-core';
 import { NOMINAL_CODES } from './nominal-codes.js';
 
 export const COST_SENSITIVE_NOMINAL_CODES = new Set<string>([

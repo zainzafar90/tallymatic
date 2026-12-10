@@ -3,10 +3,10 @@ import { apiReference } from '@scalar/hono-api-reference';
 import { sql } from 'drizzle-orm';
 import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import { loadApiConfig } from './config/env.js';
 import { createPublicRateLimiter } from './infra/public-rate-limit.js';
-import { createAuth, type TallymaticAuth } from './infra/auth.js';
+import { createAuth, type TezAccountAuth } from './infra/auth.js';
 import { createClientErrorRoutes } from './infra/client-error.routes.js';
 import { csrfOriginGuard } from './infra/csrf-origin.middleware.js';
 import { handleApiError } from './infra/errors.js';
@@ -60,11 +60,11 @@ import { createTranchesRoutes } from './modules/tranches/tranches.routes.js';
 import { createWorkforceRoutes } from './modules/workforce/workforce.routes.js';
 
 export interface CreateAppOptions {
-  db: TallymaticDb;
-  adminDb: TallymaticDb;
+  db: TezAccountDb;
+  adminDb: TezAccountDb;
   nodeEnv?: 'development' | 'test' | 'production';
   corsOrigins?: string[];
-  auth?: TallymaticAuth | null;
+  auth?: TezAccountAuth | null;
   authConfig?: { databaseUrl: string; secret: string; baseUrl: string; trustedOrigins?: string[]; isProduction?: boolean };
   resolveSession?: SessionResolver;
   devFallbackSession?: AuthenticatedContext;

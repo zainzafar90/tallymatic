@@ -1,7 +1,7 @@
 import { desc } from 'drizzle-orm';
-import { computeAgingBuckets } from '@tallymatic/accounting-core';
-import { customers, salesInvoices, supplierBills, suppliers, type TallymaticTx } from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+import { computeAgingBuckets } from '@tezaccount/accounting-core';
+import { customers, salesInvoices, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
@@ -20,7 +20,7 @@ function inDateRange(date: string, fromDate?: string, toDate?: string): boolean 
 }
 
 export async function runSalesAndPurchasesEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest,
   hideCost = false
 ): Promise<ReportExecutionResult> {

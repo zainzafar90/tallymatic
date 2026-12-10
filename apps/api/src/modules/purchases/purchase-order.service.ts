@@ -1,5 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { orderMachine, transition } from '@tallymatic/accounting-core';
+import { orderMachine, transition } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   products,
@@ -7,14 +7,14 @@ import {
   purchaseOrders,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorStringToBigInt,
   mulQtyMinor,
   toMinor,
   type CreatePurchaseOrderInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -28,7 +28,7 @@ export interface CreatePurchaseOrderCommand extends CreatePurchaseOrderInput {
   idempotencyKey?: string;
 }
 
-export async function createPurchaseOrder(db: TallymaticDb, input: CreatePurchaseOrderCommand) {
+export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchaseOrderCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {

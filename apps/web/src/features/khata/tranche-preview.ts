@@ -3,8 +3,8 @@ import {
   allocateLumpSumAcrossInvoices,
   allocateTranche,
   type DivisionSlice,
-} from '@tallymatic/accounting-core';
-import { minorStringToBigInt, minorToNumber, toMinor, type MinorUnits } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import { minorStringToBigInt, minorToNumber, toMinor, type MinorUnits } from '@tezaccount/shared';
 import { formatPkr } from '../../app/format-currency';
 import type { CustomerKhataView, InvoiceView, TrancheMode } from './khata.types';
 

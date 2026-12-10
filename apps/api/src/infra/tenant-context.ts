@@ -1,7 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import type { TallymaticDb } from '@tallymatic/db';
-import type { TallymaticAuth } from './auth.js';
-import { withTenantTx } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
+import type { TezAccountAuth } from './auth.js';
+import { withTenantTx } from '@tezaccount/db';
 import { loadApiConfig } from '../config/env.js';
 import { ForbiddenError, UnauthorizedError } from './errors.js';
 import { assertOrgBranchTx, runWithRequestBranch } from './request-branch.js';
@@ -50,8 +50,8 @@ export interface ApiEnv {
 export type SessionResolver = (c: Context<ApiEnv>) => Promise<AuthenticatedContext | null>;
 
 export interface TenantMiddlewareOptions {
-  auth?: TallymaticAuth | null;
-  adminDb: TallymaticDb;
+  auth?: TezAccountAuth | null;
+  adminDb: TezAccountDb;
   resolveSession?: SessionResolver;
   devFallbackSession?: AuthenticatedContext;
 }

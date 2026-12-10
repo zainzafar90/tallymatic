@@ -1,5 +1,5 @@
-import { salesInvoices, salesReceipts, supplierBills, supplierPayments, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+import { salesInvoices, salesReceipts, supplierBills, supplierPayments, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { queryIrisAnnexH1Tx, queryIrisAnnexJTx } from '../tax/iris-annex.query.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -16,7 +16,7 @@ function inDateRange(date: string, fromDate?: string, toDate?: string): boolean 
 }
 
 export async function runTaxAndWhtEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   if (req.engineId === 'tax_compliance') {

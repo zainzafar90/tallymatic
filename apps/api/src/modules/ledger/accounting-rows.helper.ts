@@ -1,6 +1,6 @@
-import type { JournalEntryRecord } from '@tallymatic/accounting-core';
-import type { journalEntries, journalLines } from '@tallymatic/db';
-import { minorToNumber, type AccountingBasis, type JournalStatus, type VoucherType } from '@tallymatic/shared';
+import type { JournalEntryRecord } from '@tezaccount/accounting-core';
+import type { journalEntries, journalLines } from '@tezaccount/db';
+import { minorToNumber, type AccountingBasis, type JournalStatus, type VoucherType } from '@tezaccount/shared';
 
 export function assembleJournalEntries(
   entryRows: Array<typeof journalEntries.$inferSelect>,

@@ -1,6 +1,6 @@
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { REPORT_ENGINES } from '@tallymatic/shared';
+import { REPORT_ENGINES } from '@tezaccount/shared';
 import type { ReportEngineItem } from './reports.types';
 
 type ReportsKey = ParseKeys<'reports'>;

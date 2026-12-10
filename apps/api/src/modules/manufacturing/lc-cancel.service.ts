@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { lcMachine, transition, type LcStatus } from '@tallymatic/accounting-core';
-import { accounts, lettersOfCredit, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import type { CancelLcInput } from '@tallymatic/shared';
+import { lcMachine, transition, type LcStatus } from '@tezaccount/accounting-core';
+import { accounts, lettersOfCredit, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { CancelLcInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -10,7 +10,7 @@ import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export async function cancelLc(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CancelLcInput & { organizationId: string; lcId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

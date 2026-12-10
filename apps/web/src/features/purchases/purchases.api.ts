@@ -1,4 +1,4 @@
-import type { CreateSupplierBillInput, RecordSupplierPaymentInput } from '@tallymatic/shared';
+import type { CreateSupplierBillInput, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type { PurchasesOverviewDto } from './purchases.types';
 

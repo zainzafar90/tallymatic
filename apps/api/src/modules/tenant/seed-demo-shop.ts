@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import {
   businessUnits,
   customers,
@@ -10,9 +10,9 @@ import {
   stockLots,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { toMinor } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { toMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -25,11 +25,11 @@ import { seedDemoShopSubscription } from './seed-demo-subscription.helper.js';
 export const DEMO_ORG_SLUG = 'al-noor-electronics-hallroad';
 
 export async function ensureDemoShopSeeded(
-  adminDb: TallymaticDb,
-  appDb: TallymaticDb,
+  adminDb: TezAccountDb,
+  appDb: TezAccountDb,
   slug = DEMO_ORG_SLUG
 ): Promise<{ orgId: string; ownerUserId: string }> {
-  const ownerEmail = `owner+${slug}@tallymatic.local`;
+  const ownerEmail = `owner+${slug}@tezaccount.local`;
   const existing = await adminDb
     .select({ id: organizations.id })
     .from(organizations)

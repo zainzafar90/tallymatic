@@ -4,9 +4,9 @@ import {
   costLayerConsumptions,
   inventoryCostLayers,
   stockLots,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 
 export interface PersistAssemblyParams {
   organizationId: string;
@@ -34,7 +34,7 @@ export interface PersistAssemblyParams {
   allSplits: Array<{ layerId: string; qtyConsumed: number; unitTotalCostMinor: bigint; totalCostMinor: bigint }>;
 }
 
-export async function persistAssemblyOutputTx(tx: TallymaticTx, p: PersistAssemblyParams) {
+export async function persistAssemblyOutputTx(tx: TezAccountTx, p: PersistAssemblyParams) {
   const [outLot] = await tx
     .insert(stockLots)
     .values({

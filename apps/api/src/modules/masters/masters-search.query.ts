@@ -1,9 +1,9 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   customers, inventoryCostLayers, products, stockLots, suppliers, warehouses,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { currentRequestBranchId } from '../../infra/request-branch.js';
 import { canActorViewPublicKhata, resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -21,7 +21,7 @@ export interface MastersSearchInput {
 }
 
 export async function searchMastersEntity(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   input: MastersSearchInput,
   actor?: MastersActorContext

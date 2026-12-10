@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { isWalkInCustomerName, type SalesCreditRefundMode } from '@tallymatic/shared';
+import { isWalkInCustomerName, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';

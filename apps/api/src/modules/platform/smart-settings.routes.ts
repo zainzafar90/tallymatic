@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { updateOrganizationProfileSchema, updateSmartSettingsSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { updateOrganizationProfileSchema, updateSmartSettingsSchema } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getOrganizationProfile, updateOrganizationProfile } from './organization-profile.service.js';
 import {
@@ -11,7 +11,7 @@ import {
 
 const toggleFavBody = z.object({ reportKey: z.string().min(2).max(160) });
 
-export function createSmartSettingsRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
+export function createSmartSettingsRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.put('/api/settings/smart', requireRoles('owner', 'manager'));

@@ -8,10 +8,10 @@ import {
   supplierBills,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { AccountingValidationError } from '@tallymatic/accounting-core';
-import type { PostContraPaymentInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { AccountingValidationError } from '@tezaccount/accounting-core';
+import type { PostContraPaymentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -28,7 +28,7 @@ import {
 import { groupSlicesByDocument } from './pdc-settlement-ap.js';
 
 export async function postContraPayment(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PostContraPaymentInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

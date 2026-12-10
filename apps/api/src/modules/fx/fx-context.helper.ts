@@ -1,6 +1,6 @@
 import { and, desc, eq, lte } from 'drizzle-orm';
-import { AccountingValidationError } from '@tallymatic/accounting-core';
-import { exchangeRates, organizations, type TallymaticTx } from '@tallymatic/db';
+import { AccountingValidationError } from '@tezaccount/accounting-core';
+import { exchangeRates, organizations, type TezAccountTx } from '@tezaccount/db';
 import {
   CURRENCY_BY_CODE,
   FX_RATE_SCALE,
@@ -8,7 +8,7 @@ import {
   normalizeExchangeRateString,
   type ExchangeRateInput,
   type ExchangeRateScaled,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export {
@@ -88,7 +88,7 @@ export function deriveUnitRateString(
 }
 
 export async function resolveOrgBaseCurrencyTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string
 ): Promise<{ baseCurrency: string; baseDigits: number }> {
   const [org] = await tx
@@ -103,7 +103,7 @@ export async function resolveOrgBaseCurrencyTx(
 }
 
 export async function resolveEffectiveExchangeRateTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     currencyCode?: string | null;

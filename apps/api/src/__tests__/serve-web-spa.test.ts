@@ -7,7 +7,7 @@ import { registerWebSpaFallback } from '../infra/serve-web-spa.js';
 import type { ApiEnv } from '../infra/tenant-context.js';
 
 describe('registerWebSpaFallback', () => {
-  const tempRoot = mkdtempSync(join(tmpdir(), 'tallymatic-spa-test-'));
+  const tempRoot = mkdtempSync(join(tmpdir(), 'tezaccount-spa-test-'));
   const distDir = join(tempRoot, 'dist');
   const assetsDir = join(distDir, 'assets');
 

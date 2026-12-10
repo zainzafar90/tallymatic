@@ -7,13 +7,13 @@ import {
   journalLines,
   salesInvoices,
   salesReceipts,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
 export async function resolveEffectiveCreditConsumedTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   creditDoc: typeof salesInvoices.$inferSelect
 ): Promise<bigint> {
@@ -66,7 +66,7 @@ export async function resolveEffectiveCreditConsumedTx(
 }
 
 export async function resolveAuthoritativeNonReceiptCreditTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   customerId: string
 ): Promise<bigint> {
@@ -103,7 +103,7 @@ export async function resolveAuthoritativeNonReceiptCreditTx(
 }
 
 export async function resolveRemainingCreditByUnitTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   customerId: string
 ): Promise<Map<string, bigint>> {

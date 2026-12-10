@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
-import { AccountingValidationError, convertTxnToBaseMinor } from '@tallymatic/accounting-core';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import type { ExchangeRateInput } from '@tallymatic/shared';
+import { AccountingValidationError, convertTxnToBaseMinor } from '@tezaccount/accounting-core';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import type { ExchangeRateInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { computeStrictCarryingRelief, deriveUnitRateString, resolveEffectiveExchangeRateTx } from './fx-context.helper.js';
 
@@ -17,7 +17,7 @@ export function notPairedFxrSql() {
 
 /* Call only after locking accounts row FOR UPDATE */
 export async function queryForeignBankPoolTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   bankAccountId: string,
   asOfDate?: string
@@ -49,7 +49,7 @@ export async function queryForeignBankPoolTx(
 }
 
 export async function assertNoLaterForeignBankTxnTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; bankAccountId: string; bankCode: string; currencyCode: string; asOfDate: string }
 ): Promise<void> {
   const [laterRow] = await tx
@@ -78,7 +78,7 @@ export async function assertNoLaterForeignBankTxnTx(
 }
 
 export async function resolveForeignBankOutflowTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     bankAccount: typeof accounts.$inferSelect;
@@ -150,7 +150,7 @@ export async function resolveForeignBankOutflowTx(
 }
 
 export async function planForeignBankInflowTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     bankAccount: typeof accounts.$inferSelect;

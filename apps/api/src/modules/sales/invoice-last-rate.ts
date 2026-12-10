@@ -1,4 +1,4 @@
-import { toMinor, type MinorUnits } from '@tallymatic/shared';
+import { toMinor, type MinorUnits } from '@tezaccount/shared';
 
 export function perBaseUnitMinor(unitPriceMinor: MinorUnits, qtyUom: string, qtyBase: string): MinorUnits {
   const uomQty = toMinor(qtyUom, 4);

@@ -5,7 +5,7 @@ import {
   journalMachine,
   transition,
   type JournalLineInput,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
@@ -13,9 +13,9 @@ import {
   journalEntries,
   journalLines,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { JournalStatus, ReverseJournalInput, VoucherType } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { JournalStatus, ReverseJournalInput, VoucherType } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
@@ -25,7 +25,7 @@ import { postJournalInTx, resolveActorLockPolicyTx } from './journal-writer.js';
 const REVERSIBLE_STANDALONE_VOUCHERS = new Set<string>(['JN', 'EP', 'ER', 'TRI', 'TRO', 'FXR']);
 
 export async function reverseJournalEntry(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: ReverseJournalInput & {
     organizationId: string;
     journalId: string;

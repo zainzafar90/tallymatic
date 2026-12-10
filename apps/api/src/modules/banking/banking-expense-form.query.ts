@@ -1,5 +1,5 @@
 import { asc } from 'drizzle-orm';
-import { accounts, DEFAULT_COA_ACCOUNTS, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { accounts, DEFAULT_COA_ACCOUNTS, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES, QUICK_EXPENSE_CODES } from '../ledger/nominal-codes.js';
 
@@ -17,7 +17,7 @@ function withQuickExpenseSeeds(existing: ExpenseAccountDto[], allCodes: Set<stri
   return [...existing, ...seeds].sort((a, b) => a.code.localeCompare(b.code));
 }
 
-export async function getExpenseFormLookup(db: TallymaticDb, organizationId: string) {
+export async function getExpenseFormLookup(db: TezAccountDb, organizationId: string) {
   return withTenantTx(
     db,
     organizationId,

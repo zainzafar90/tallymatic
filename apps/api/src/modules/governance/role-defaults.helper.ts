@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
-import { rolePermissions, type TallymaticTx } from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+import { rolePermissions, type TezAccountTx } from '@tezaccount/db';
+import { getDefaultRolePermissions } from '@tezaccount/shared';
 
 export async function materializeBuiltInRolePermissionsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   role: { id: string; name: string; isSystemTemplate: boolean }
 ): Promise<void> {

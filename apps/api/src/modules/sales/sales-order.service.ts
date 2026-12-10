@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import { orderMachine, transition, type OrderDocStatus } from '@tallymatic/accounting-core';
+import { orderMachine, transition, type OrderDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -8,15 +8,15 @@ import {
   salesOrderLines,
   salesOrders,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorStringToBigInt,
   minorToNumber,
   mulQtyMinor,
   toMinor,
   type CreateSalesOrderInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -24,7 +24,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
-export async function listSalesOrders(db: TallymaticDb, organizationId: string) {
+export async function listSalesOrders(db: TezAccountDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [orders, custRows] = await Promise.all([
       tx.select().from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), eq(salesOrders.docType, 'SO'))).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
@@ -50,7 +50,7 @@ export async function listSalesOrders(db: TallymaticDb, organizationId: string) 
 }
 
 export async function createSalesOrder(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateSalesOrderInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -190,7 +190,7 @@ export async function createSalesOrder(
 }
 
 export async function markSalesOrderFulfilled(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; orderId: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

@@ -10,7 +10,7 @@ import {
   journalLines,
   salesInvoices,
   withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { createJobQueue, JOB_QUEUES } from '../infra/jobs.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../modules/ledger/document-sequence.js';
@@ -19,8 +19,8 @@ import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 import { expectPgReject } from './pg-test-helpers.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs, Immutable Triggers & Concurrency', () => {
   const adminDb = createDb(ADMIN_URL);

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateAccountInput, UpdateAccountInput } from '@tallymatic/shared';
+import type { CreateAccountInput, UpdateAccountInput } from '@tezaccount/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchActiveBankAccounts,

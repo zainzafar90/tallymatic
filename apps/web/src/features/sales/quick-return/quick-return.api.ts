@@ -1,4 +1,4 @@
-import type { SalesCreditRefundMode } from '@tallymatic/shared';
+import type { SalesCreditRefundMode } from '@tezaccount/shared';
 import { requestJson } from '../../../app/http-client';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 

@@ -4,8 +4,8 @@ import {
   orgMemberPolicies,
   users,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import { ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -18,7 +18,7 @@ export interface AuditLogActor {
 }
 
 export async function queryAuditLogs(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     entityType?: string;

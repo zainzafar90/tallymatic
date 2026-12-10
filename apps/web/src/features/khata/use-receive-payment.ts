@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { minorToDecimalString, toMinor } from '@tallymatic/shared';
+import { minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useKhataOverview } from './khata.queries';

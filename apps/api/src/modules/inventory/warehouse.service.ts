@@ -1,11 +1,11 @@
-import { auditLogs, warehouses, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import type { CreateWarehouseInput } from '@tallymatic/shared';
+import { auditLogs, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { CreateWarehouseInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 
 export async function createWarehouse(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateWarehouseInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

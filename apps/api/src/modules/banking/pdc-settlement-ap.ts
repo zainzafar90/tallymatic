@@ -7,9 +7,9 @@ import {
   type accounts,
   type businessUnits,
   type postDatedCheques,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { TrancheAllocationMode } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { TrancheAllocationMode } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -37,7 +37,7 @@ export function groupSlicesByDocument(
 }
 
 export async function settleClearedPdcpInTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     branchId: string;

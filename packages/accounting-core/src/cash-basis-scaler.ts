@@ -1,4 +1,4 @@
-import type { MinorUnits } from '@tallymatic/shared';
+import type { MinorUnits } from '@tezaccount/shared';
 import type { JournalLineInput } from './journal.js';
 
 export interface UnitCashSettlementRatio {

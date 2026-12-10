@@ -1,4 +1,4 @@
-import type { ReportHintCode, ReportTitleParams, RunReportInput } from '@tallymatic/shared';
+import type { ReportHintCode, ReportTitleParams, RunReportInput } from '@tezaccount/shared';
 import type { SheetColumn } from './ooxml-xlsx.js';
 
 export interface ReportExecutionResult {

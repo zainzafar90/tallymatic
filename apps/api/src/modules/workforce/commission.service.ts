@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
-import { computeSalesCommission } from '@tallymatic/accounting-core';
+import { computeSalesCommission } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   commissionPayouts,
@@ -7,13 +7,13 @@ import {
   organizations,
   salesInvoices,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorToNumber,
   type AccrueCommissionInput,
   type CommissionTaxBasis,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -26,7 +26,7 @@ export { paySalesCommission } from './commission-payout.service.js';
 const POSTED_SI_STATUSES = ['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
 
 export async function accrueSalesCommission(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: AccrueCommissionInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

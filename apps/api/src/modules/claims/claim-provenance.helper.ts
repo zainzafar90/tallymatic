@@ -5,9 +5,9 @@ import {
   stockLots,
   type products,
   type salesInvoiceLines,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { MinorUnits } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { MinorUnits } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
 
@@ -28,7 +28,7 @@ export interface ClaimedStockProvenance {
 }
 
 export async function resolveClaimedStockProvenanceTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     invoiceDate: string;
     line: typeof salesInvoiceLines.$inferSelect;

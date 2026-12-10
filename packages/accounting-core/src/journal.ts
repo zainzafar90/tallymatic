@@ -6,7 +6,7 @@ import {
   type LockDateMode,
   type MinorUnits,
   type VoucherType,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface LedgerAccount {

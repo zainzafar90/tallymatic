@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { accounts, createDb, fixedAssets, organizations, users, withTenantTx } from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+import { accounts, createDb, fixedAssets, organizations, users, withTenantTx } from '@tezaccount/db';
+import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { createApp } from '../app.js';
 import type { AuthenticatedContext } from '../infra/tenant-context.js';
 import { assertTenantInvariants } from './tenant-invariants.oracle.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function permMap(roleName: string): Record<string, string[]> {
   return Object.fromEntries(getDefaultRolePermissions(roleName).map((p) => [p.resourceKey, p.actions]));

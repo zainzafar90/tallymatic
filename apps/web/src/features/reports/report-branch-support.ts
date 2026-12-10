@@ -1,4 +1,4 @@
-import { resolveReportVariant } from '@tallymatic/shared';
+import { resolveReportVariant } from '@tezaccount/shared';
 
 const BRANCH_ENGINES = new Set(['financial_statements', 'ledger_activity']);
 

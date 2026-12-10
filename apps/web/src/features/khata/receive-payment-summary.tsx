@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { minorToNumber } from '@tallymatic/shared';
+import { minorToNumber } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { ReceivePlan } from './receive-payment-plan';

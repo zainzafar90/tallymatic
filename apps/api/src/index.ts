@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from './app.js';
 import { loadApiConfig } from './config/env.js';
 import { createJobQueue } from './infra/jobs.js';

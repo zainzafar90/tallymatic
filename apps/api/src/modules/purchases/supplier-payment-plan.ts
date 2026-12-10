@@ -4,16 +4,16 @@ import {
   allocateTranche,
   transitionInvoiceSettlement,
   type DivisionSlice,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   interUnitClearingEntries,
   invoiceUnitSlices,
   receiptUnitAllocations,
   supplierBills,
   type businessUnits,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { RecordSupplierPaymentInput } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { allocateWhtShares } from '../tranches/tranche-journal.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -86,7 +86,7 @@ export function buildSupplierPaymentPlan(params: {
 }
 
 export async function applySupplierPaymentPlansTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     paymentDate: string;

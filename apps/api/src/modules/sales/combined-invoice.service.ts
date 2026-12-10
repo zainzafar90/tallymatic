@@ -1,10 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import {
   auditLogs, costLayerConsumptions, customers, invoiceUnitSlices,
-  salesInvoiceLines, salesInvoices, withTenantTx, type TallymaticDb, type TallymaticTx,
-} from '@tallymatic/db';
-import type { CreateCombinedInvoiceInput } from '@tallymatic/shared';
+  salesInvoiceLines, salesInvoices, withTenantTx, type TezAccountDb, type TezAccountTx,
+} from '@tezaccount/db';
+import type { CreateCombinedInvoiceInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -27,7 +27,7 @@ export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, '
   idempotencyKey?: string;
 }
 
-export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateInvoiceCommand) {
+export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateInvoiceCommand) {
   const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
   const branchId = await resolveInvoiceBranchIdTx(tx, input.organizationId, defaults.branchId, input.branchId);
   const warehouseId = input.warehouseId ?? defaults.mainWarehouseId;
@@ -185,7 +185,7 @@ export async function createCombinedInvoiceInTx(tx: TallymaticTx, input: CreateI
   return { invoice, insertedLines, preparedLines: prepared.preparedLines, inlineReceiptResult };
 }
 
-export async function createCombinedInvoice(db: TallymaticDb, input: CreateInvoiceCommand) {
+export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoiceCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, statusCode, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,

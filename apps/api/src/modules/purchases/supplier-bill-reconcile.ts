@@ -2,16 +2,16 @@ import { and, asc, eq } from 'drizzle-orm';
 import {
   applyClaimCreditToSlices, deriveThreeWayOrderStatus, orderMachine, transition,
   transitionInvoiceSettlement, type OrderDocStatus,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   interUnitClearingEntries, invoiceUnitSlices, purchaseOrderLines, purchaseOrders,
-  receiptUnitAllocations, supplierBills, type TallymaticTx,
-} from '@tallymatic/db';
+  receiptUnitAllocations, supplierBills, type TezAccountTx,
+} from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import type { PreparedBillLotLine } from './supplier-bill-helpers.js';
 
 export async function reconcileLinkedPurchaseOrderTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { sourcePoId: string; supplierId: string; allowOverbilling: boolean; lines: PreparedBillLotLine[] }
 ): Promise<void> {
   if (params.lines.length === 0) {
@@ -97,7 +97,7 @@ export interface PlannedBillCredit {
 }
 
 export async function planCreditAgainstSupplierBillTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { billId: string; supplierId: string; unitId: string; totalMinor: bigint; baseCurrency?: string }
 ): Promise<PlannedBillCredit> {
   const [bill] = await tx
@@ -155,7 +155,7 @@ export async function planCreditAgainstSupplierBillTx(
 }
 
 export async function persistSupplierBillCreditTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   plan: PlannedBillCredit,
   meta: { organizationId: string; creditDate: string; creditId: string; voucherNo: string; journalId: string; unitId: string }
 ): Promise<void> {

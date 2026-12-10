@@ -1,7 +1,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
-import { inventoryCostLayers, stockLots, suppliers, warehouses, type TallymaticTx } from '@tallymatic/db';
-import type { SettleSupplierRmaInput } from '@tallymatic/shared';
+import { addDaysIso } from '@tezaccount/accounting-core';
+import { inventoryCostLayers, stockLots, suppliers, warehouses, type TezAccountTx } from '@tezaccount/db';
+import type { SettleSupplierRmaInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { toScaledQty } from './claim-validation.js';
@@ -28,7 +28,7 @@ export function formatScaledQty(scaled: bigint): string {
 }
 
 export async function resolveQuarantineBranchAndWarehouseTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   quarantineWarehouseId: string | null,
   fallbackBranchId: string,
@@ -51,7 +51,7 @@ export async function resolveQuarantineBranchAndWarehouseTx(
 }
 
 export async function resolveEffectiveSupplierTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   outcome: SettleSupplierRmaInput['outcome'],
   overrideSupplierId?: string,
@@ -76,7 +76,7 @@ export async function resolveEffectiveSupplierTx(
 }
 
 export async function relieveQuarantineLotTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; lotId: string; qtyScaled?: bigint; fallbackUnitCostMinor: bigint }
 ): Promise<{ qLot: typeof stockLots.$inferSelect; relievedQtyScaled: bigint; relievedCostMinor: bigint }> {
   const [qLot] = await tx.select().from(stockLots)
@@ -139,7 +139,7 @@ export async function relieveQuarantineLotTx(
 }
 
 export async function createReplacementStockLotTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     productId: string;

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import {
   accounts, createDb, customers, inventoryCostLayers, journalEntries, journalLines,
   products, salesInvoices, stockLots, withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { resolveTenantDefaultsTx } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -25,7 +25,7 @@ export async function getReq(app: ReturnType<typeof createApp>, path: string): P
 export async function createStressApp(adminDb: ReturnType<typeof createDb>, appDb: ReturnType<typeof createDb>, tag: string) {
   const suffix = `${tag}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const { org } = await bootstrapTenantOrg(adminDb, { name: `Perf ${suffix}`, slug: suffix });
-  const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `${suffix}@tallymatic.pk`);
+  const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `${suffix}@tezaccount.pk`);
   const app = createApp({
     db: appDb,
     adminDb,

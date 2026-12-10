@@ -1,16 +1,16 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   businessUnits, customers, organizations, products, salesInvoices, salesOrderLines,
-  salesOrders, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  salesOrders, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
 export async function getSalesQuotationDetail(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   quoteId: string,
   actor?: { actorRole?: ActorRole; isOrgAdmin?: boolean; permissions?: Record<string, string[]> }

@@ -1,4 +1,4 @@
-import type { ClaimStatus } from '@tallymatic/shared';
+import type { ClaimStatus } from '@tezaccount/shared';
 import type { StateMachineDef } from './machine.js';
 
 export type ClaimEvent = 'INSPECT' | 'APPROVE' | 'REJECT' | 'SETTLE_RMA';

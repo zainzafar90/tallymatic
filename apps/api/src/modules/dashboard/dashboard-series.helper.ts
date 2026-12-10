@@ -1,5 +1,5 @@
-import type { JournalEntryRecord } from '@tallymatic/accounting-core';
-import { minorToNumber } from '@tallymatic/shared';
+import type { JournalEntryRecord } from '@tezaccount/accounting-core';
+import { minorToNumber } from '@tezaccount/shared';
 import { buildRecentMonthKeys, monthShortLabel } from './dashboard-pnl-series.helper.js';
 
 export type DashboardPeriod = 'week' | 'last_week' | 'month' | 'last_month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';

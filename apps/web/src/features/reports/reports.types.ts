@@ -1,4 +1,4 @@
-import type { ReportHintCode, ReportTitleParams } from '@tallymatic/shared';
+import type { ReportHintCode, ReportTitleParams } from '@tezaccount/shared';
 
 export interface ReportEngineItem {
   id: string;

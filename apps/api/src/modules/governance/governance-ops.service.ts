@@ -5,17 +5,17 @@ import {
   orgMemberPolicies,
   tasks,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import type {
   CreateApprovalRequestInput,
   CreateTaskInput,
   DecideApprovalInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 
 export async function createApprovalRequest(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateApprovalRequestInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -66,7 +66,7 @@ export async function createApprovalRequest(
 }
 
 export async function decideApprovalRequest(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: DecideApprovalInput & { organizationId: string; approvalId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -122,7 +122,7 @@ export async function decideApprovalRequest(
 }
 
 export async function createTask(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateTaskInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

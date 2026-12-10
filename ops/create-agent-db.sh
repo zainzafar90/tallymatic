@@ -5,16 +5,16 @@ set -eu
 # Usage: ./ops/create-agent-db.sh <lane_name> [base_db] [--reset]
 
 LANE_NAME="${1:?Usage: create-agent-db.sh <lane_name> [base_db] [--reset]}"
-BASE_DB="${2:-tallymatic}"
+BASE_DB="${2:-tezaccount}"
 RESET_FLAG="${3:-}"
 
 if [ "${BASE_DB}" = "--reset" ]; then
-  BASE_DB="tallymatic"
+  BASE_DB="tezaccount"
   RESET_FLAG="--reset"
 fi
 
-NEW_DB="tallymatic_${LANE_NAME}"
-PG_URL="${POSTGRES_ADMIN_URL:-postgresql://tallymatic_admin@127.0.0.1:5435/postgres}"
+NEW_DB="tezaccount_${LANE_NAME}"
+PG_URL="${POSTGRES_ADMIN_URL:-postgresql://tezaccount_admin@127.0.0.1:5435/postgres}"
 EXISTS="$(psql "${PG_URL}" -tAc "SELECT 1 FROM pg_database WHERE datname = '${NEW_DB}';")"
 
 if [ "${EXISTS}" = "1" ]; then

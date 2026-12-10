@@ -1,9 +1,9 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createApprovalRequestSchema, createRoleSchema, createTaskSchema, decideApprovalSchema,
   setRolePermissionsSchema, updateMemberPolicySchema, updateTaskStatusSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { assertPermissionOrRole, requireAnyPermission, requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createApprovalRequest, createTask, decideApprovalRequest } from './governance-ops.service.js';
 import { createRole, setRolePermissions, updateMemberPolicy } from './governance-rbac.service.js';
@@ -13,7 +13,7 @@ import { getGovernanceOverview } from './governance.query.js';
 const idParam = z.object({ id: z.string().uuid() });
 const userIdParam = z.object({ userId: z.string().uuid() });
 
-export function createGovernanceRoutes(db: TallymaticDb) {
+export function createGovernanceRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/governance/overview', requireAnyPermission(['roles_rbac', 'user_policies'], 'view', ['owner', 'manager']));

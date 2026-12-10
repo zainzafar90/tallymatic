@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { postFxRevaluationSchema, runMonthEndRevaluationSchema, upsertExchangeRateSchema } from '@tallymatic/shared';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { postFxRevaluationSchema, runMonthEndRevaluationSchema, upsertExchangeRateSchema } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -8,7 +8,7 @@ import { listFxExposures, runMonthEndFxRevaluation } from './fx-month-end.servic
 import { getFxOverview } from './fx.query.js';
 import { postFxRevaluation, upsertExchangeRate } from './fx.service.js';
 
-export function createFxRoutes(db: TallymaticDb) {
+export function createFxRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/fx/*', requireRoles('owner', 'manager'));

@@ -8,8 +8,8 @@ import {
   landedCosts,
   stockTransfers,
   supplierBills,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { tryFastCurrentStockLayersTx } from './historical-fastpath.helper.js';
 
 export interface HistoricalLayer {
@@ -31,7 +31,7 @@ interface LndAllocEntry {
 }
 
 export async function reconstructHistoricalLayersTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   orgId: string,
   asOfDate: string
 ): Promise<HistoricalLayer[]> {

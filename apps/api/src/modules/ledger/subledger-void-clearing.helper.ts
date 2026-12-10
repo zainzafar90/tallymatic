@@ -5,11 +5,11 @@ import {
   inventoryCostLayers,
   invoiceUnitSlices,
   stockLots,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 
 export async function restoreFifoConsumptionsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   consumerType: string,
   consumerId: string
@@ -56,7 +56,7 @@ export async function restoreFifoConsumptionsTx(
 }
 
 export async function restoreAllocatedSlicesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   allocs: Array<{ documentId: string; businessUnitId: string; allocatedAmountMinor: bigint; allocatedTxnMinor?: bigint }>,
   sliceRows: Array<typeof invoiceUnitSlices.$inferSelect>
 ): Promise<void> {
@@ -94,7 +94,7 @@ export async function restoreAllocatedSlicesTx(
 }
 
 export async function reverseInterUnitClearingsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     sourceEntityType: string;

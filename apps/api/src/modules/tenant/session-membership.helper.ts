@@ -4,9 +4,9 @@ import {
   orgMemberPolicies,
   rolePermissions,
   roles,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { mapRoleCapabilities, type ActorRole } from '../../infra/tenant-context.js';
 
 export interface ResolvedTenantMembership {
@@ -19,7 +19,7 @@ export interface ResolvedTenantMembership {
 }
 
 export async function resolveActiveMembershipTx(
-  adminDb: TallymaticDb,
+  adminDb: TezAccountDb,
   userId: string,
   requestedOrgId?: string | null,
   sessionId?: string | null

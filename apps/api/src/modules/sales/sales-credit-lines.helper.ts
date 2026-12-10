@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
 import {
   claims,
   costLayerConsumptions,
@@ -7,8 +7,8 @@ import {
   products,
   salesInvoiceLines,
   stockLots,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
@@ -36,7 +36,7 @@ export interface PreparedCreditLine {
 }
 
 export async function prepareSalesCreditLinesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string; invoiceId: string; invoiceNumber: string;
     restockType: 'good_stock' | 'quarantine_claim';

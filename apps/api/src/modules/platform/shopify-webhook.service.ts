@@ -6,9 +6,9 @@ import {
   organizations,
   products,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { shopifyOrderWebhookSchema } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { shopifyOrderWebhookSchema } from '@tezaccount/shared';
 import { loadApiConfig } from '../../config/env.js';
 import { DomainError, NotFoundError, UnauthorizedError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -67,8 +67,8 @@ function verifyShopifyHmac(secret: string, rawBody: string, signatureHeader?: st
 }
 
 export async function ingestShopifyWebhookOrder(
-  adminDb: TallymaticDb,
-  appDb: TallymaticDb,
+  adminDb: TezAccountDb,
+  appDb: TezAccountDb,
   params: { orgSlug: string; rawBody: string; signatureHeader?: string }
 ) {
   const [org] = await adminDb.select().from(organizations).where(eq(organizations.slug, params.orgSlug)).limit(1);

@@ -1,12 +1,12 @@
 import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import { formatMinor } from '@tallymatic/shared';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import { formatMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { notPairedFxrSql } from '../fx/fx-bank-pool.helper.js';
 
 export async function assertAccountsAndCashGuardTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     baseCurrency: string;

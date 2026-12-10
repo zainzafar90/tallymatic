@@ -7,9 +7,9 @@ import {
   invoiceUnitSlices,
   salesInvoices,
   salesReceipts,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { RecordTranchePaymentInput } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { RecordTranchePaymentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -26,7 +26,7 @@ export interface RecordTrancheCommand extends RecordTranchePaymentInput {
   idempotencyKey?: string;
 }
 
-export async function recordTranchePaymentInTx(tx: TallymaticTx, input: RecordTrancheCommand) {
+export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTrancheCommand) {
   const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
   const branchId = input.branchId ?? defaults.branchId;
   const cashMinor = resolveMoneyMinor(input.amountMinor, input.amountMajor, 'payment');

@@ -3,12 +3,12 @@ import {
   accounts,
   accountSections,
   DEFAULT_COA_ACCOUNTS,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 
 /* Provision missing default COA accounts */
 export async function ensureDefaultCoaAccountsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   requiredCodes: string[]
 ): Promise<Map<string, string>> {

@@ -1,10 +1,10 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createRecurringTemplateSchema,
   executeRecurringSchema,
   updateRecurringStatusSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { executeRecurringTemplate, runDueRecurringForOrg } from './recurring-executor.service.js';
 import { createRecurringTemplate, updateRecurringTemplateStatus } from './recurring-template.service.js';
@@ -12,7 +12,7 @@ import { getRecurringOverview } from './recurring.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createRecurringRoutes(db: TallymaticDb) {
+export function createRecurringRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/recurring/*', requireRoles('owner', 'manager'));

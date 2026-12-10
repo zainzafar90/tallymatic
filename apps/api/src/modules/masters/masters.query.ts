@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, categories, customers, inventoryCostLayers,
-  products, suppliers, uoms, warehouses, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
+  products, suppliers, uoms, warehouses, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { canActorViewPublicKhata } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -35,7 +35,7 @@ export interface MastersOverviewOptions {
 }
 
 export async function getMastersOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: MastersActorContext,
   opts?: MastersOverviewOptions

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { createReportTranslator } from '@tallymatic/shared';
+import { createReportTranslator } from '@tezaccount/shared';
 import { Badge } from '../../components/ui/badge';
 import { useReportLabels } from './report-labels';
 import type { ReportRunResult } from './reports.types';

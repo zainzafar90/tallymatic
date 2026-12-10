@@ -1,4 +1,4 @@
-# Tallymatic ERP — Multi-Division Khata & Accounting Platform
+# TezAccount ERP — Multi-Division Khata & Accounting Platform
 
 Clean-room, multi-tenant SaaS accounting ERP built for **100% Octal Accounts Executive parity** plus **two industry-agnostic differentiators** and an **Easy Khata × Linear Dual-Lens UI**.
 
@@ -11,7 +11,7 @@ Clean-room, multi-tenant SaaS accounting ERP built for **100% Octal Accounts Exe
   - **Differentiator #2 (Generic):** Dual-Clock Lot Expiry & Supplier Shelf-Warranty (`capped_by_supplier`, `sale_relative`, `lot_fixed`), claim eligibility evaluation, and Quarantine Stock / Supplier RMA flows
   - Per-lot FIFO / FEFO cost-layer consumption & proportional Landed Cost allocation
 - `packages/db` — Complete multi-tenant Drizzle PostgreSQL schema (`organization_id` + RLS SQL + immutable posted-journal DB trigger) + Octal-verified 6-digit COA seed.
-- `apps/api` — Hono + `@hono/zod-openapi` + Scalar OpenAPI 3.1 docs (`/docs`) powered by `@tallymatic/accounting-core`.
+- `apps/api` — Hono + `@hono/zod-openapi` + Scalar OpenAPI 3.1 docs (`/docs`) powered by `@tezaccount/accounting-core`.
 - `apps/web` — React 19 + Vite 6 + Tailwind CSS v4 **Dual-Lens UI**:
   - **Khata / Counter Mode** (Easy Khata-inspired green/red party timeline, 2-tap Tranche Payments with live division preview, Combined Multi-Division Billing with live Shelf-Warranty warnings, Warranty Claims, 1-tap WhatsApp reminder, Live Shareable Khata Link, English/Urdu toggle)
   - **Accountant / ERP Mode** (Trial Balance & P&L with Accrual/Cash toggle, Division Cashbox Settlement, Shelf-Warranty & Supplier RMA Board, 413-Preset Reports Center, `⌘K` Command Palette)
@@ -45,5 +45,5 @@ psql "$DATABASE_ADMIN_URL" -f packages/db/src/sql/rls-and-invariants.sql
 
 Restore verification from Cloudflare R2:
 ```bash
-./ops/restore-from-r2.sh tallymatic-YYYY-MM-DDTHH-MM-SSZ.dump.enc tallymatic_verify
+./ops/restore-from-r2.sh tezaccount-YYYY-MM-DDTHH-MM-SSZ.dump.enc tezaccount_verify
 ```

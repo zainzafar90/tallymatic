@@ -6,18 +6,18 @@ import {
   taxRates,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   pctToBps,
   type CreateChequeBookInput,
   type UpdateEmployeeInput,
   type UpdateTaxRateInput,
   type UpdateWarehouseInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
-export async function updateWarehouse(db: TallymaticDb, orgId: string, id: string, input: UpdateWarehouseInput) {
+export async function updateWarehouse(db: TezAccountDb, orgId: string, id: string, input: UpdateWarehouseInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select().from(warehouses)
       .where(and(eq(warehouses.id, id), eq(warehouses.organizationId, orgId))).limit(1);
@@ -57,7 +57,7 @@ export async function updateWarehouse(db: TallymaticDb, orgId: string, id: strin
   });
 }
 
-export async function updateTaxRate(db: TallymaticDb, orgId: string, id: string, input: UpdateTaxRateInput) {
+export async function updateTaxRate(db: TezAccountDb, orgId: string, id: string, input: UpdateTaxRateInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select().from(taxRates)
       .where(and(eq(taxRates.id, id), eq(taxRates.organizationId, orgId))).limit(1);
@@ -78,7 +78,7 @@ export async function updateTaxRate(db: TallymaticDb, orgId: string, id: string,
   });
 }
 
-export async function listChequeBooks(db: TallymaticDb, orgId: string) {
+export async function listChequeBooks(db: TezAccountDb, orgId: string) {
   return withTenantTx(db, orgId, async (tx) => {
     const [books, accts] = await Promise.all([
       tx.select().from(chequeBooks).where(eq(chequeBooks.organizationId, orgId)).orderBy(asc(chequeBooks.bookNumber)),
@@ -97,7 +97,7 @@ export async function listChequeBooks(db: TallymaticDb, orgId: string) {
   });
 }
 
-export async function createChequeBook(db: TallymaticDb, orgId: string, input: CreateChequeBookInput) {
+export async function createChequeBook(db: TezAccountDb, orgId: string, input: CreateChequeBookInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [bank] = await tx.select().from(accounts)
       .where(and(eq(accounts.organizationId, orgId), eq(accounts.code, input.bankAccountCode))).limit(1);
@@ -115,7 +115,7 @@ export async function createChequeBook(db: TallymaticDb, orgId: string, input: C
   });
 }
 
-export async function updateEmployee(db: TallymaticDb, orgId: string, id: string, input: UpdateEmployeeInput) {
+export async function updateEmployee(db: TezAccountDb, orgId: string, id: string, input: UpdateEmployeeInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select().from(employees)
       .where(and(eq(employees.id, id), eq(employees.organizationId, orgId))).limit(1);

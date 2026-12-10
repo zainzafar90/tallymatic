@@ -1,4 +1,4 @@
-import type { JournalLineInput } from '@tallymatic/accounting-core';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { allocateWhtShares } from './tranche-journal.js';
 import type { PlannedInvoiceAllocation } from './tranche-plan.js';

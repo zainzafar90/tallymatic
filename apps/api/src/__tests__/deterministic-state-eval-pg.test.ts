@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { accounts, businessUnits, createDb, customers, fxRevaluations, products, suppliers, withTenantTx } from '@tallymatic/db';
+import { accounts, businessUnits, createDb, customers, fxRevaluations, products, suppliers, withTenantTx } from '@tezaccount/db';
 import { postBankTransfer } from '../modules/banking/cash-transfer.service.js';
 import { postContraPayment } from '../modules/banking/contra-payment.service.js';
 import { createPdc, transitionPdc } from '../modules/banking/pdc.service.js';
@@ -22,8 +22,8 @@ import { createCombinedInvoice } from '../modules/sales/combined-invoice.service
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 import { assertTenantInvariants } from './tenant-invariants.oracle.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Deterministic Multi-Workflow Accounting State Evaluator (PG 17)', () => {
   const adminDb = createDb(ADMIN_URL);

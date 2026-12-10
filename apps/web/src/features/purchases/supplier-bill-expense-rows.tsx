@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { SupplierBillLineRole } from '@tallymatic/shared';
+import type { SupplierBillLineRole } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';

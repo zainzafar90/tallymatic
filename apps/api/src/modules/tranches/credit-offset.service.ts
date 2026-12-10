@@ -1,14 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { allocateTranche, transitionInvoiceSettlement } from '@tallymatic/accounting-core';
+import { allocateTranche, transitionInvoiceSettlement } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   customers,
   invoiceUnitSlices,
   salesInvoices,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, toMinor } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -24,7 +24,7 @@ import {
 } from './credit-offset-gl.helper.js';
 
 export async function offsetSalesCreditNote(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     creditId: string;

@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { calculateDocumentLine, computeEffectiveSaleWarranty, type JournalLineInput, type LayerConsumptionSplit } from '@tallymatic/accounting-core';
-import { businessUnits, products, stockLots, type TallymaticTx } from '@tallymatic/db';
-import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tallymatic/shared';
+import { calculateDocumentLine, computeEffectiveSaleWarranty, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
+import { businessUnits, products, stockLots, type TezAccountTx } from '@tezaccount/db';
+import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
@@ -74,7 +74,7 @@ function resolveLineUnitPriceMinor(line: InvoiceLineRequest, fallbackPriceMinor:
 }
 
 export async function prepareInvoiceLinesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     invoiceNumber: string;

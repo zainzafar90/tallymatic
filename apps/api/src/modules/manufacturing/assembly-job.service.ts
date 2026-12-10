@@ -4,9 +4,9 @@ import {
   explodeBomLeafComponents,
   type BomGraphNode,
   type JournalLineInput,
-} from '@tallymatic/accounting-core';
-import { boms, products, warehouses, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { mulQtyMinor, toMinor, type RunAssemblyJobInput } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import { boms, products, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { mulQtyMinor, toMinor, type RunAssemblyJobInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -17,7 +17,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { persistAssemblyOutputTx } from './assembly-persistence.js';
 
 export async function runAssemblyJob(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: RunAssemblyJobInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

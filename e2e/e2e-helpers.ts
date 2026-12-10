@@ -5,10 +5,10 @@ import { assertTenantInvariants } from '../apps/api/src/__tests__/tenant-invaria
 
 const E2E_PG_HOST = process.env.E2E_PG_HOST ?? '127.0.0.1';
 const E2E_PG_PORT = process.env.E2E_PG_PORT ?? '5432';
-const E2E_DB_NAME = process.env.E2E_DB_NAME ?? 'tallymatic_e2e_pw';
+const E2E_DB_NAME = process.env.E2E_DB_NAME ?? 'tezaccount_e2e_pw';
 const E2E_APP_DB_URL =
   process.env.E2E_DATABASE_URL ??
-  `postgresql://tallymatic_app:tallymatic_app_dev@${E2E_PG_HOST}:${E2E_PG_PORT}/${E2E_DB_NAME}`;
+  `postgresql://tezaccount_app:tezaccount_app_dev@${E2E_PG_HOST}:${E2E_PG_PORT}/${E2E_DB_NAME}`;
 
 let sharedAppDb: ReturnType<typeof createDb> | null = null;
 

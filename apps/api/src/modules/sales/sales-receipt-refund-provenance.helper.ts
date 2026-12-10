@@ -5,8 +5,8 @@ import {
   receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 import { resolveCreditNoteUnitBalanceTx } from '../tranches/credit-note-units.helper.js';
 import { resolveEffectiveCreditConsumedTx } from '../tranches/credit-offset-credit.helper.js';
@@ -25,7 +25,7 @@ export interface ConsumedRefundProvenance {
 }
 
 export async function consumeRefundProvenanceTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     customerId: string;
@@ -173,7 +173,7 @@ export async function consumeRefundProvenanceTx(
 }
 
 export async function persistRefundLinksTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     refundDate: string;

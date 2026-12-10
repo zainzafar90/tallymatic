@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createDb, journalEntries, journalLines, withTenantTx } from '@tallymatic/db';
+import { createDb, journalEntries, journalLines, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate, type ActorRole } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 type App = ReturnType<typeof createApp>;
 
@@ -27,7 +27,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Dashboard null masking and quick exp
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Dash ${sfx}`, slug: `dash-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `dash-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `dash-${sfx}@tezaccount.pk`);
     let sess = {
       organizationId: org.id, actorId: ownerId, actorRole: 'owner' as ActorRole,
       canOverrideWarranty: true, isOrgAdmin: true, hideCostAndMargin: false,

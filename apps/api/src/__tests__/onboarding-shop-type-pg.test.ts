@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { businessUnits, createDb, orgSmartSettings, users, withTenantTx } from '@tallymatic/db';
-import { SHOP_TYPES, type ShopType } from '@tallymatic/shared';
+import { businessUnits, createDb, orgSmartSettings, users, withTenantTx } from '@tezaccount/db';
+import { SHOP_TYPES, type ShopType } from '@tezaccount/shared';
 import { onboardUserOrganization } from '../modules/tenant/onboarding.service.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
 
 const EXPECTED: Record<ShopType, Record<string, boolean>> = {
   retail: { pos: true },
@@ -21,7 +21,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Onboarding shop-type presets', () =>
     const suffix = `${shopType}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const [user] = await adminDb
       .insert(users)
-      .values({ email: `preset-${suffix}@tallymatic.pk`, name: 'Preset Owner' })
+      .values({ email: `preset-${suffix}@tezaccount.pk`, name: 'Preset Owner' })
       .returning();
     const userId = user?.id ?? '';
     const result = await onboardUserOrganization(adminDb, {

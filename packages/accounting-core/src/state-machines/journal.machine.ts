@@ -1,4 +1,4 @@
-import type { JournalStatus } from '@tallymatic/shared';
+import type { JournalStatus } from '@tezaccount/shared';
 import type { StateMachineDef } from './machine.js';
 
 export type JournalEvent =

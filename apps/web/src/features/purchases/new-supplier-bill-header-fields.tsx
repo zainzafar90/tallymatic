@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { CURRENCIES_148 } from '@tallymatic/shared';
+import { CURRENCIES_148 } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Combobox } from '../../components/ui/combobox';

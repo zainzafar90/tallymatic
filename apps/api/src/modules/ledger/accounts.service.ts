@@ -1,9 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { convertTxnToBaseMinor } from '@tallymatic/accounting-core';
+import { convertTxnToBaseMinor } from '@tezaccount/accounting-core';
 import {
-  accountSections, accounts, auditLogs, businessUnits, postDatedCheques, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { toMinor, type CreateAccountInput, type UpdateAccountInput } from '@tallymatic/shared';
+  accountSections, accounts, auditLogs, businessUnits, postDatedCheques, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { toMinor, type CreateAccountInput, type UpdateAccountInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { assertActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
@@ -20,7 +20,7 @@ export interface CreateAccountCommand extends CreateAccountInput {
   idempotencyKey?: string;
 }
 
-export async function createAccount(db: TallymaticDb, input: CreateAccountCommand) {
+export async function createAccount(db: TezAccountDb, input: CreateAccountCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId, scope: 'coa_create_account', idempotencyKey: input.idempotencyKey,
@@ -131,7 +131,7 @@ export interface UpdateAccountCommand extends UpdateAccountInput {
   actorPermissions?: Record<string, string[]>;
 }
 
-export async function updateAccount(db: TallymaticDb, input: UpdateAccountCommand) {
+export async function updateAccount(db: TezAccountDb, input: UpdateAccountCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const [existing] = await tx
       .select()

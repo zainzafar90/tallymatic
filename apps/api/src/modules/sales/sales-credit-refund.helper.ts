@@ -1,21 +1,21 @@
 import { and, eq } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
   interUnitClearingEntries,
   receiptUnitAllocations,
   warehouses,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { SalesCreditRefundMode } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { SalesCreditRefundMode } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export async function resolveBranchQuarantineWarehouseTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   branchId: string,
   fallbackWarehouseId: string
@@ -69,7 +69,7 @@ export function resolveCreditRefundDecision(params: {
 }
 
 export async function postSalesCreditCashRefundTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     branchId: string;

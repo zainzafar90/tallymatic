@@ -3,7 +3,7 @@ import {
   computeEffectiveSaleWarranty,
   evaluateLotDualClockRisk,
   SHELF_SEVERITY_RANK,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   businessUnits,
   claims,
@@ -14,9 +14,9 @@ import {
   suppliers,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, type WarrantyCapPolicy } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
@@ -36,7 +36,7 @@ function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
 }
 
 export async function getShelfWarrantyBoard(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   todayIso: string,
   actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },

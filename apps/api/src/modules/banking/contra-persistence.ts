@@ -1,20 +1,20 @@
 import { and, eq } from 'drizzle-orm';
-import { transitionInvoiceSettlement } from '@tallymatic/accounting-core';
+import { transitionInvoiceSettlement } from '@tezaccount/accounting-core';
 import {
   interUnitClearingEntries,
   invoiceUnitSlices,
   receiptUnitAllocations,
   salesInvoices,
   supplierBills,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { StateConflictError } from '../../infra/errors.js';
 import type { PlannedBillAllocation } from '../purchases/supplier-payment-plan.js';
 import type { PlannedInvoiceAllocation } from '../tranches/tranche-plan.js';
 import type { ContraClearingPair } from './contra-helpers.js';
 
 export async function applyContraDocumentUpdatesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     contraDate: string;

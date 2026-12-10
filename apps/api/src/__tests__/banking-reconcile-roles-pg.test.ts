@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, idem?: string) {
   const headers: Record<string, string> = {};
@@ -29,7 +29,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Bank Reconciliation, Ledger, Members
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Bank Role Shop ${suffix}`, slug: `br-${suffix}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `br-owner-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `br-owner-${suffix}@tezaccount.pk`);
     let actorId = ownerId;
     let role: 'owner' | 'clerk' = 'owner';
     const app = createApp({
@@ -113,7 +113,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Bank Reconciliation, Ledger, Members
     expect((await send(app, 'PATCH', `/api/governance/roles/${roleId}`, { name: 'Counter Staff' })).status).toBe(200);
 
     const addMem = await send(app, 'POST', '/api/governance/members', {
-      name: 'Bilal Clerk', email: `bilal-${suffix}@tallymatic.pk`, roleId,
+      name: 'Bilal Clerk', email: `bilal-${suffix}@tezaccount.pk`, roleId,
       fixedSaleRate: true, fixedDiscount: true, restrictAboveCreditLimit: true, hideCostAndMargin: true,
     });
 

@@ -1,5 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { isCostOnlyJournalEntry, resolveEffectiveVoucherType } from '../ledger/cost-mask.helper.js';
 
 export const BANK_VOUCHER_LABELS: Record<string, string> = {
@@ -18,7 +18,7 @@ export const BANK_VOUCHER_LABELS: Record<string, string> = {
 };
 
 export async function loadHiddenEntryIdsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   rows: Array<{ entryId: string; voucherType: string; reversalOfEntryId: string | null }>
 ): Promise<Set<string>> {
@@ -72,7 +72,7 @@ export async function loadHiddenEntryIdsTx(
 }
 
 /* Narrow id-only scan; paging itself stays in SQL. */
-export async function loadHiddenLedgerEntryIdsTx(tx: TallymaticTx, organizationId: string, accountId: string): Promise<string[]> {
+export async function loadHiddenLedgerEntryIdsTx(tx: TezAccountTx, organizationId: string, accountId: string): Promise<string[]> {
   const rows = await tx
     .select({ entryId: journalEntries.id, voucherType: journalEntries.voucherType, reversalOfEntryId: journalEntries.reversalOfEntryId })
     .from(journalLines)

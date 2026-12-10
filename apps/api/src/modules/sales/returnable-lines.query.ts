@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   businessUnits, claims, customers, invoiceUnitSlices, products, salesInvoiceLines, salesInvoices,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 
@@ -69,7 +69,7 @@ export interface ReturnableLineDto {
 }
 
 export async function listReturnableInvoiceLines(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   opts?: ListReturnableLinesOptions
 ): Promise<{ lines: ReturnableLineDto[] }> {

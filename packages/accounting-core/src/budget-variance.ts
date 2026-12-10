@@ -1,4 +1,4 @@
-import type { AccountCategory, MinorUnits } from '@tallymatic/shared';
+import type { AccountCategory, MinorUnits } from '@tezaccount/shared';
 
 export interface BudgetLineInput {
   accountCode: string;

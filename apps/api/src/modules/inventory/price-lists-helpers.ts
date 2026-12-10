@@ -5,13 +5,13 @@ import {
   priceListItems,
   priceLists,
   products,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { toMinor, type MinorUnits } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
 export async function upsertPriceListItemsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   priceListId: string,
   items: Array<{ productId: string; customPriceMajor: string | number; overrideDiscounts: boolean }>
@@ -51,7 +51,7 @@ export async function upsertPriceListItemsTx(
 }
 
 export async function replacePriceListCustomersTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   priceListId: string,
   customerIds: string[]
@@ -85,7 +85,7 @@ export async function replacePriceListCustomersTx(
 }
 
 export async function lookupCustomerPriceOverridesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   customerId: string
 ): Promise<Map<string, { customPriceMinor: MinorUnits; overrideDiscounts: boolean }>> {

@@ -7,9 +7,9 @@ import {
   supplierBills,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { mulBps, pctToBps, type CreateSupplierCreditInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { mulBps, pctToBps, type CreateSupplierCreditInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -29,7 +29,7 @@ export interface CreateSupplierCreditCommand extends CreateSupplierCreditInput {
   idempotencyKey?: string;
 }
 
-export async function createSupplierCredit(db: TallymaticDb, input: CreateSupplierCreditCommand) {
+export async function createSupplierCredit(db: TezAccountDb, input: CreateSupplierCreditCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {

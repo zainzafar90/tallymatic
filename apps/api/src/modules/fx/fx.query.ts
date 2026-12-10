@@ -7,14 +7,14 @@ import {
   journalLines,
   organizations,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCIES_148, minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCIES_148, minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getFxOverview(db: TallymaticDb, organizationId: string, actor?: CostActorContext) {
+export async function getFxOverview(db: TezAccountDb, organizationId: string, actor?: CostActorContext) {
   return withTenantTx(
     db,
     organizationId,

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, fixedAssets, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, pctToBps, type CreateFixedAssetInput } from '@tallymatic/shared';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, auditLogs, fixedAssets, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, pctToBps, type CreateFixedAssetInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -15,7 +15,7 @@ import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 export { runMonthlyDepreciation } from './depreciation.service.js';
 
 export async function registerFixedAsset(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateFixedAssetInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

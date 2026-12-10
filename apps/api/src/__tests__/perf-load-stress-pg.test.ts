@@ -1,17 +1,17 @@
 import { performance } from 'node:perf_hooks';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount } from '@tallymatic/accounting-core';
-import { createDb, journalEntries, journalLines, stockLots, withTenantTx } from '@tallymatic/db';
-import type { AccountCategory } from '@tallymatic/shared';
+import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount } from '@tezaccount/accounting-core';
+import { createDb, journalEntries, journalLines, stockLots, withTenantTx } from '@tezaccount/db';
+import type { AccountCategory } from '@tezaccount/shared';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { assembleJournalEntries } from '../modules/ledger/accounting-rows.helper.js';
 import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../modules/ledger/ledger-sql-aggregate.helper.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { createStressApp, getReq, postJson, seedScaleTenant } from './perf-load-stress.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Performance, Concurrent Load & Stress Suite', () => {
   const adminDb = createDb(ADMIN_URL);

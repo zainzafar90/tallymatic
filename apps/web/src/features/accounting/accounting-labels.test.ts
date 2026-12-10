@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JOURNAL_STATUSES } from '@tallymatic/shared';
+import { JOURNAL_STATUSES } from '@tezaccount/shared';
 import { i18n } from '../../i18n';
 import { journalStatusLabel, type AccountingTFunction } from './accounting-labels';
 

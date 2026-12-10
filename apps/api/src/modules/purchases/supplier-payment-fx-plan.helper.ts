@@ -5,9 +5,9 @@ import {
   splitForeignSlicesToBase,
   type DivisionSlice,
   type JournalLineInput,
-} from '@tallymatic/accounting-core';
-import type { businessUnits, invoiceUnitSlices, supplierBills } from '@tallymatic/db';
-import type { RecordSupplierPaymentInput } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import type { businessUnits, invoiceUnitSlices, supplierBills } from '@tezaccount/db';
+import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { computeStrictCarryingRelief } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';

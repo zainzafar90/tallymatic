@@ -1,8 +1,8 @@
 import { and, eq, inArray, lte, ne } from 'drizzle-orm';
 import {
-  accounts, journalEntries, journalLines, suppliers, withTenantTx, type TallymaticDb, type TallymaticTx,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
+  accounts, journalEntries, journalLines, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveOrgBaseCurrencyTx } from './fx-context.helper.js';
@@ -21,7 +21,7 @@ export interface FxExposureItem {
 }
 
 export async function collectFxExposuresTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   asOfDate: string,
   canViewBanks: boolean
@@ -164,7 +164,7 @@ export async function collectFxExposuresTx(
 }
 
 export async function listFxExposures(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; asOfDate?: string; canViewBanks?: boolean }
 ) {
   const cutoff = params.asOfDate ?? todayIsoDate();

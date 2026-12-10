@@ -5,9 +5,9 @@ import {
   journalEntries,
   journalLines,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
@@ -21,7 +21,7 @@ import {
 export type LedgerActorContext = CostActorContext;
 
 export async function listJournalEntriesAndAccounts(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: LedgerActorContext,
   opts?: JournalListOptions
@@ -137,7 +137,7 @@ export async function listJournalEntriesAndAccounts(
 }
 
 export async function getJournalEntryDetail(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   journalId: string,
   actor?: LedgerActorContext

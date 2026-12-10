@@ -4,9 +4,9 @@ import {
   validateAndBuildJournalEntry,
   type JournalLineInput,
   type LockDatePolicy,
-} from '@tallymatic/accounting-core';
-import { accounts, businessUnits, journalEntries, journalLines, orgMemberPolicies, organizations, projects, type TallymaticTx } from '@tallymatic/db';
-import { normalizeExchangeRateString, type LockDateMode, type VoucherType } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import { accounts, businessUnits, journalEntries, journalLines, orgMemberPolicies, organizations, projects, type TezAccountTx } from '@tezaccount/db';
+import { normalizeExchangeRateString, type LockDateMode, type VoucherType } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assertAccountsAndCashGuardTx } from './cash-overdraft-guard.js';
@@ -33,7 +33,7 @@ export interface PostJournalInput {
 }
 
 export async function resolveActorLockPolicyTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   actorId?: string
 ): Promise<LockDatePolicy | undefined> {
@@ -63,7 +63,7 @@ export async function resolveActorLockPolicyTx(
 }
 
 export async function getAccountIdMapTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string
 ): Promise<Map<string, string>> {
   const rows = await tx
@@ -75,7 +75,7 @@ export async function getAccountIdMapTx(
 }
 
 export async function postJournalInTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   input: PostJournalInput
 ): Promise<{ id: string; voucherNo: string }> {
   const [orgRow] = await tx.select({ baseCurrency: organizations.baseCurrency }).from(organizations).where(eq(organizations.id, input.organizationId)).limit(1);

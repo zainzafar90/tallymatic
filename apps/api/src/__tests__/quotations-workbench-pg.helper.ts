@@ -3,8 +3,8 @@ import { expect } from 'vitest';
 import {
   orgMemberPolicies,
   organizations,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 
@@ -39,8 +39,8 @@ export async function verifyQuotationPdfFormats(
 }
 
 export async function verifyOrgSwitcherFlow(
-  adminDb: TallymaticDb,
-  appDb: TallymaticDb,
+  adminDb: TezAccountDb,
+  appDb: TezAccountDb,
   authUrl: string,
   suffix: string
 ) {
@@ -54,7 +54,7 @@ export async function verifyOrgSwitcherFlow(
     },
   });
   const signUp = await sendReq(authApp, 'POST', '/api/auth/sign-up/email', {
-    email: `orgsw-${suffix}@tallymatic.pk`,
+    email: `orgsw-${suffix}@tezaccount.pk`,
     password: 'StrongPassword123!',
     name: 'Switcher Merchant',
   });

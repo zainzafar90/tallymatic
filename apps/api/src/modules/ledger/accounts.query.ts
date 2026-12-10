@@ -5,10 +5,10 @@ import {
   journalEntries,
   journalLines,
   withTenantTx,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import {
@@ -18,7 +18,7 @@ import {
 } from './cost-mask.helper.js';
 
 export async function queryAccountBalancesMapTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   accountIds?: string[]
 ): Promise<Map<string, { balanceMinor: bigint; balanceTxnMinor: bigint; lineCount: number }>> {
@@ -52,7 +52,7 @@ export async function queryAccountBalancesMapTx(
 }
 
 export async function queryMaskedAccountBalancesMapTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   codeByAcctId: Map<string, string>
 ): Promise<Map<string, { balanceMinor: bigint; balanceTxnMinor: bigint; lineCount: number }>> {
@@ -109,7 +109,7 @@ export async function queryMaskedAccountBalancesMapTx(
 }
 
 export async function listChartOfAccounts(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: CostActorContext
 ) {
@@ -168,7 +168,7 @@ export async function listChartOfAccounts(
 }
 
 export async function listActiveBankAccounts(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: CostActorContext,
   includeFinancialDetails = true

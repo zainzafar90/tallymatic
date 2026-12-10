@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, notInArray } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
@@ -10,14 +10,14 @@ import {
   stockLots,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorStringToBigInt,
   minorToNumber,
   toMinor,
   type StockAdjustmentInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -32,7 +32,7 @@ export interface StockAdjustmentCommand extends StockAdjustmentInput {
   idempotencyKey?: string;
 }
 
-export async function recordStockAdjustment(db: TallymaticDb, input: StockAdjustmentCommand) {
+export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjustmentCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, statusCode, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,

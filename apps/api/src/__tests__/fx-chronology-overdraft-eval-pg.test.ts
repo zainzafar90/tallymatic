@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
   accounts, businessUnits, createDb, journalLines, organizations, products, suppliers, withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { postBankTransfer } from '../modules/banking/cash-transfer.service.js';
 import { listFxExposures, runMonthEndFxRevaluation } from '../modules/fx/fx-month-end.service.js';
 import { postFxRevaluation } from '../modules/fx/fx.service.js';
@@ -17,8 +17,8 @@ import { recordSupplierPayment } from '../modules/purchases/supplier-payment.ser
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 import { assertTenantInvariants } from './tenant-invariants.oracle.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('FX Overdraft Repayment, Chronology, Historical IFRIC 22 & Non-PKR Base Eval (PG 17)', () => {
   const adminDb = createDb(ADMIN_URL);

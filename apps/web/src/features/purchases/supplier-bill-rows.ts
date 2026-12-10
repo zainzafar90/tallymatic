@@ -1,5 +1,5 @@
-import { convertTxnToBaseMinor } from '@tallymatic/accounting-core';
-import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor } from '@tallymatic/shared';
+import { convertTxnToBaseMinor } from '@tezaccount/accounting-core';
+import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor } from '@tezaccount/shared';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 import type { BillProdRow } from './supplier-bill-lines-section';
 

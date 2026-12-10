@@ -1,4 +1,4 @@
-import type { ReportLocale } from '@tallymatic/shared';
+import type { ReportLocale } from '@tezaccount/shared';
 import { ApiHttpError, fetchWithNetworkError, requestJson, serverErrorMessage } from '../../app/http-client';
 import type { ReportRunResult, ReportsCatalogResponse } from './reports.types';
 

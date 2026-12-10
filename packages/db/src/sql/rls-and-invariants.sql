@@ -2,14 +2,33 @@
 -- Always executed via `pnpm db:push` with `-v ON_ERROR_STOP=1 -v app_password=...` as DB admin.
 
 -- 0. Least-privilege non-superuser roles so FORCE RLS is ALWAYS enforced (separate passwords)
-SELECT set_config('app.bootstrap_password', :'app_password', false);
-SELECT set_config('app.bootstrap_auth_password', :'auth_password', false);
+\if :{?app_role}
+\else
+  \set app_role tezaccount_app
+\endif
+\if :{?auth_role}
+\else
+  \set auth_role tezaccount_auth
+\endif
+SELECT 'ok' AS bootstrap_roles_configured
+WHERE set_config('app.bootstrap_app_role', :'app_role', false) IS NOT NULL
+  AND set_config('app.bootstrap_auth_role', :'auth_role', false) IS NOT NULL
+  AND set_config('app.bootstrap_password', :'app_password', false) IS NOT NULL
+  AND set_config('app.bootstrap_auth_password', :'auth_password', false) IS NOT NULL;
 
 DO $$
 DECLARE
+  app_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_app_role', true), ''), 'tezaccount_app');
+  auth_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_auth_role', true), ''), 'tezaccount_auth');
   app_pw TEXT := current_setting('app.bootstrap_password', true);
   auth_pw TEXT := current_setting('app.bootstrap_auth_password', true);
 BEGIN
+  IF app_role !~ '^[a-z_][a-z0-9_]*$' THEN
+    RAISE EXCEPTION 'Invalid app_role identifier: %', app_role;
+  END IF;
+  IF auth_role !~ '^[a-z_][a-z0-9_]*$' THEN
+    RAISE EXCEPTION 'Invalid auth_role identifier: %', auth_role;
+  END IF;
   IF app_pw IS NULL OR length(app_pw) = 0 THEN
     RAISE EXCEPTION 'app_password psql variable must be set (via POSTGRES_APP_PASSWORD).';
   END IF;
@@ -17,44 +36,49 @@ BEGIN
     RAISE EXCEPTION 'auth_password psql variable must be set (via POSTGRES_AUTH_PASSWORD).';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_app') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
     EXECUTE format(
-      'CREATE ROLE tallymatic_app LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      app_role,
       app_pw
     );
   ELSE
-    EXECUTE format('ALTER ROLE tallymatic_app WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', app_pw);
+    EXECUTE format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', app_role, app_pw);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_auth') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = auth_role) THEN
     EXECUTE format(
-      'CREATE ROLE tallymatic_auth LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      auth_role,
       auth_pw
     );
   ELSE
-    EXECUTE format('ALTER ROLE tallymatic_auth WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', auth_pw);
+    EXECUTE format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', auth_role, auth_pw);
   END IF;
 
   -- Bound total transaction wall-clock lifetime well below the 24h GL snapshot grace on PG 17+
   IF current_setting('server_version_num')::int >= 170000 THEN
-    EXECUTE 'ALTER ROLE tallymatic_app SET transaction_timeout = ''300s''';
-    EXECUTE 'ALTER ROLE tallymatic_auth SET transaction_timeout = ''300s''';
+    EXECUTE format('ALTER ROLE %I SET transaction_timeout = ''300s''', app_role);
+    EXECUTE format('ALTER ROLE %I SET transaction_timeout = ''300s''', auth_role);
   END IF;
+
+  EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', app_role);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I', app_role);
+  EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I', app_role);
+  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', app_role);
+  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO %I', app_role);
+
+  -- Least-privilege isolation: Better Auth uses auth_role; app_role cannot read/mutate auth_*, password_hash, or mutate users/plans
+  EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE auth_sessions, auth_accounts, auth_verifications, auth_two_factors, users FROM %I', app_role);
+  EXECUTE format(
+    'GRANT SELECT (id, email, email_verified, name, image, phone, two_factor_enabled, preferred_lens, preferred_locale, created_at, updated_at) ON TABLE users TO %I',
+    app_role
+  );
+  EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE plans, plan_entitlements FROM %I', app_role);
+  EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', auth_role);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users, auth_sessions, auth_accounts, auth_verifications, auth_two_factors TO %I', auth_role);
 END $$;
 
-GRANT USAGE ON SCHEMA public TO tallymatic_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO tallymatic_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tallymatic_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO tallymatic_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO tallymatic_app;
-
--- Least-privilege isolation: Better Auth uses tallymatic_auth; tallymatic_app cannot read/mutate auth_*, password_hash, or mutate users/plans
-REVOKE ALL PRIVILEGES ON TABLE auth_sessions, auth_accounts, auth_verifications, auth_two_factors, users FROM tallymatic_app;
-GRANT SELECT (id, email, email_verified, name, image, phone, two_factor_enabled, preferred_lens, preferred_locale, created_at, updated_at) ON TABLE users TO tallymatic_app;
-REVOKE INSERT, UPDATE, DELETE ON TABLE plans, plan_entitlements FROM tallymatic_app;
-GRANT USAGE ON SCHEMA public TO tallymatic_auth;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users, auth_sessions, auth_accounts, auth_verifications, auth_two_factors TO tallymatic_auth;
-
--- Seed canonical SaaS plan catalog as admin so tallymatic_app only needs SELECT on plans
+-- Seed canonical SaaS plan catalog as admin so tezaccount_app only needs SELECT on plans
 INSERT INTO plans (code, name, monthly_price_minor, annual_price_minor, max_users, max_locations)
 VALUES
   ('starter', 'Starter Khata', 499900, 4999000, 3, 1),
@@ -1277,32 +1301,34 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_docseq_org_branchless
   ON document_sequences (organization_id, fiscal_year, doc_type)
   WHERE branch_id IS NULL;
 
--- Strict FORCE RLS on organizations itself so tallymatic_app only sees its active tenant row
+-- Strict FORCE RLS on organizations and users scoped to configured app/auth roles
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organizations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation_org ON organizations;
-CREATE POLICY tenant_isolation_org ON organizations
-  FOR ALL TO tallymatic_app
-  USING (id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)
-  WITH CHECK (id = NULLIF(current_setting('app.current_org_id', true), '')::uuid);
 
--- Strict FORCE RLS on users: tallymatic_app only sees members of active tenant (no password_hash); tallymatic_auth handles auth
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS users_tenant_members_read ON users;
-CREATE POLICY users_tenant_members_read ON users
-  FOR SELECT TO tallymatic_app
-  USING (
-    id IN (
-      SELECT user_id FROM org_member_policies
-      WHERE organization_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid
-    )
-  );
 DROP POLICY IF EXISTS users_auth_full ON users;
-CREATE POLICY users_auth_full ON users
-  FOR ALL TO tallymatic_auth
-  USING (true)
-  WITH CHECK (true);
+
+DO $$
+DECLARE
+  app_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_app_role', true), ''), 'tezaccount_app');
+  auth_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_auth_role', true), ''), 'tezaccount_auth');
+BEGIN
+  EXECUTE format(
+    'CREATE POLICY tenant_isolation_org ON organizations FOR ALL TO %I USING (id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid) WITH CHECK (id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid)',
+    app_role
+  );
+  EXECUTE format(
+    'CREATE POLICY users_tenant_members_read ON users FOR SELECT TO %I USING (id IN (SELECT user_id FROM org_member_policies WHERE organization_id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid))',
+    app_role
+  );
+  EXECUTE format(
+    'CREATE POLICY users_auth_full ON users FOR ALL TO %I USING (true) WITH CHECK (true)',
+    auth_role
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION prevent_audit_log_mutation() RETURNS TRIGGER AS $$
 BEGIN
@@ -1460,9 +1486,15 @@ BEGIN
   END IF;
 END $$;
 
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON TABLE account_month_epochs, account_month_snapshot_manifests, account_monthly_snapshots
-  TO tallymatic_app;
+DO $$
+DECLARE
+  app_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_app_role', true), ''), 'tezaccount_app');
+BEGIN
+  EXECUTE format(
+    'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE account_month_epochs, account_month_snapshot_manifests, account_monthly_snapshots TO %I',
+    app_role
+  );
+END $$;
 
 -- Bump month epoch ONLY for past months (< current UTC month) so hot current-month checkouts never contend on epoch rows
 CREATE OR REPLACE FUNCTION bump_account_month_epoch()
@@ -1490,6 +1522,7 @@ EXECUTE FUNCTION bump_account_month_epoch();
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
 DECLARE
+  app_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_app_role', true), ''), 'tezaccount_app');
   tbl TEXT;
   tenant_tables TEXT[] := ARRAY[
     'org_subscriptions', 'org_addons',
@@ -1519,23 +1552,44 @@ BEGIN
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', tbl);
     EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %I', tbl);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I FOR ALL TO tallymatic_app USING (organization_id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid) WITH CHECK (organization_id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid)',
-      tbl
+      'CREATE POLICY tenant_isolation ON %I FOR ALL TO %I USING (organization_id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid) WITH CHECK (organization_id = NULLIF(current_setting(''app.current_org_id'', true), '''')::uuid)',
+      tbl,
+      app_role
     );
   END LOOP;
 END $$;
 
 -- One-time data migrations preserved across schema push
-CREATE SCHEMA IF NOT EXISTS tallymatic_meta;
-CREATE TABLE IF NOT EXISTS tallymatic_meta.applied_data_migrations (
-  id text PRIMARY KEY,
-  applied_at timestamptz NOT NULL DEFAULT now()
-);
+DO $$
+DECLARE
+  legacy_schema TEXT;
+BEGIN
+  IF to_regclass('tezaccount_meta.applied_data_migrations') IS NULL THEN
+    SELECT table_schema INTO legacy_schema
+    FROM information_schema.tables
+    WHERE table_name = 'applied_data_migrations'
+      AND table_schema NOT IN ('tezaccount_meta', 'pg_catalog', 'information_schema')
+    LIMIT 1;
+  END IF;
+
+  CREATE SCHEMA IF NOT EXISTS tezaccount_meta;
+  CREATE TABLE IF NOT EXISTS tezaccount_meta.applied_data_migrations (
+    id text PRIMARY KEY,
+    applied_at timestamptz NOT NULL DEFAULT now()
+  );
+
+  IF legacy_schema IS NOT NULL THEN
+    EXECUTE format(
+      'INSERT INTO tezaccount_meta.applied_data_migrations (id, applied_at) SELECT id, applied_at FROM %I.applied_data_migrations ON CONFLICT (id) DO NOTHING',
+      legacy_schema
+    );
+  END IF;
+END $$;
 
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM tallymatic_meta.applied_data_migrations WHERE id = '2026_12_strip_viewer_public_khata'
+    SELECT 1 FROM tezaccount_meta.applied_data_migrations WHERE id = '2026_12_strip_viewer_public_khata'
   ) THEN
     DELETE FROM role_permissions rp
     USING roles r
@@ -1545,6 +1599,6 @@ BEGIN
       AND LOWER(TRIM(r.name)) IN ('viewer / auditor', 'viewer')
       AND rp.resource_key = 'public_khata';
 
-    INSERT INTO tallymatic_meta.applied_data_migrations (id) VALUES ('2026_12_strip_viewer_public_khata');
+    INSERT INTO tezaccount_meta.applied_data_migrations (id) VALUES ('2026_12_strip_viewer_public_khata');
   END IF;
 END $$;

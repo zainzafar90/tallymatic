@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { createMemberSchema, isoDateSchema, updateRoleSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { createMemberSchema, isoDateSchema, updateRoleSchema } from '@tezaccount/shared';
 import { requireAnyPermission, requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { addOrgMember, deleteCustomRole, updateRoleDetails } from './governance-members.service.js';
 import { deleteTask, getTasksWorkspace, queryAuditLogs } from './governance-tasks.service.js';
@@ -15,7 +15,7 @@ const auditQuery = z.object({
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
 });
 
-export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
+export function createGovernanceExtRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/governance/members', requireOrgAdmin());

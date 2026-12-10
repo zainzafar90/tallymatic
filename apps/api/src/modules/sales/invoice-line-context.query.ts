@@ -1,9 +1,9 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import {
   inventoryCostLayers, products, salesInvoiceLines, salesInvoices, uoms, warehouses,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { perBaseUnitMinor } from './invoice-last-rate.js';
 
 export interface InvoiceLineContext {
@@ -14,7 +14,7 @@ export interface InvoiceLineContext {
 }
 
 export async function getInvoiceLineContext(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   productId: string,
   customerId: string | null

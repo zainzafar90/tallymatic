@@ -12,9 +12,9 @@ import {
   users,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export interface BootstrapTenantInput {
@@ -23,7 +23,7 @@ export interface BootstrapTenantInput {
   businessUnitLabel?: string;
 }
 
-export async function bootstrapTenantOrg(adminDb: TallymaticDb, input: BootstrapTenantInput) {
+export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: BootstrapTenantInput) {
   const [org] = await adminDb
     .insert(organizations)
     .values({
@@ -157,7 +157,7 @@ export async function bootstrapTenantOrg(adminDb: TallymaticDb, input: Bootstrap
 }
 
 export async function ensureOrgOwnerUser(
-  adminDb: TallymaticDb,
+  adminDb: TezAccountDb,
   organizationId: string,
   email: string
 ): Promise<string> {

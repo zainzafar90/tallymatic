@@ -1,5 +1,5 @@
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tallymatic/shared';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
@@ -33,7 +33,7 @@ type ReportActorMeta = {
   actorPermissions?: Record<string, string[]>;
 };
 
-export async function getEntitledReportCatalog(db: TallymaticDb, organizationId: string) {
+export async function getEntitledReportCatalog(db: TezAccountDb, organizationId: string) {
   return withTenantTx(
     db,
     organizationId,
@@ -57,7 +57,7 @@ export async function getEntitledReportCatalog(db: TallymaticDb, organizationId:
 }
 
 export async function executeReportEngine(
-  db: TallymaticDb,
+  db: TezAccountDb,
   req: ReportRunRequest & ReportActorMeta
 ): Promise<ReportExecutionResult> {
   const engine = requireEngineForRequest(req);
@@ -182,7 +182,7 @@ export async function executeReportEngine(
 }
 
 export async function exportReportFile(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: ExportReportInput & { organizationId: string } & ReportActorMeta
 ): Promise<{ filename: string; contentType: string; body: Buffer }> {
   const locale = input.locale ?? 'en';

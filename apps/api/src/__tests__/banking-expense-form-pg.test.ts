@@ -1,20 +1,20 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accounts, createDb } from '@tallymatic/db';
+import { accounts, createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import type { ActorRole } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Banking expense form lookup', () => {
   it('serves add-only clerks without balances and rejects others', async () => {
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const adminDb = createDb(ADMIN_URL);
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Exp ${sfx}`, slug: `exp-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `exp-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `exp-${sfx}@tezaccount.pk`);
     let sess = {
       organizationId: org.id, actorId: ownerId, actorRole: 'clerk' as ActorRole,
       canOverrideWarranty: false, isOrgAdmin: false, hideCostAndMargin: true,
@@ -46,7 +46,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Banking expense form lookup', () => 
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const adminDb = createDb(ADMIN_URL);
     const { org } = await bootstrapTenantOrg(adminDb, { name: `ExpSeed ${sfx}`, slug: `exps-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `exps-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `exps-${sfx}@tezaccount.pk`);
     const teaWhere = and(eq(accounts.organizationId, org.id), eq(accounts.code, NOMINAL_CODES.TEA_REFRESHMENTS));
     const app = createApp({
       db: createDb(APP_URL),

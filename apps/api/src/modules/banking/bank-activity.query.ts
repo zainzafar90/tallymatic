@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
-  accounts, journalEntries, journalLines, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
+  accounts, journalEntries, journalLines, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { BANK_VOUCHER_LABELS, loadHiddenEntryIdsTx, loadHiddenLedgerEntryIdsTx } from './bank-hidden-entries.helper.js';
 import { queryBankLedgerPageTx } from './bank-ledger-page.query.js';
 
@@ -12,7 +12,7 @@ import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export async function getRecentBankActivity(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: CostActorContext
 ) {
@@ -73,7 +73,7 @@ export async function getRecentBankActivity(
 }
 
 export async function getBankAccountLedger(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; bankAccountId: string; fromDate?: string; toDate?: string; maxVisible?: number; limit?: number; offset?: number; actor?: CostActorContext }
 ) {
   return withTenantTx(

@@ -7,14 +7,14 @@ import {
   tasks,
   users,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { UpdateTaskStatusInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { UpdateTaskStatusInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 
 export async function getTasksWorkspace(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: { actorRole: ActorRole; isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
 ) {
@@ -79,7 +79,7 @@ export async function getTasksWorkspace(
 }
 
 export async function updateTask(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateTaskStatusInput & { organizationId: string; taskId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -141,7 +141,7 @@ export async function updateTask(
 }
 
 export async function deleteTask(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; taskId: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

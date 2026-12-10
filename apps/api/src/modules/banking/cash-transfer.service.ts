@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { convertTxnToBaseMinor, type JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { CURRENCY_BY_CODE, type PostBankTransferInput } from '@tallymatic/shared';
+import { convertTxnToBaseMinor, type JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, auditLogs, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { CURRENCY_BY_CODE, type PostBankTransferInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -19,7 +19,7 @@ import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 export { postCashVoucher } from './cash-voucher.service.js';
 
 export async function postBankTransfer(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PostBankTransferInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

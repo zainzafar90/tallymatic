@@ -1,9 +1,9 @@
 import { and, eq, notInArray } from 'drizzle-orm';
 import {
   auditLogs, claims, products, salesInvoiceLines, stockLots, warehouses,
-  withTenantTx, type TallymaticDb, type TallymaticTx,
-} from '@tallymatic/db';
-import type { SettleQuarantineLotInput } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb, type TezAccountTx,
+} from '@tezaccount/db';
+import type { SettleQuarantineLotInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -24,7 +24,7 @@ export interface SettleQuarantineLotCommand extends SettleQuarantineLotInput {
 }
 
 async function resolveQuarantineLotUnitIdTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; lot: typeof stockLots.$inferSelect; productDefaultUnitId: string | null; requestedUnitId?: string }
 ): Promise<string | undefined> {
   if (params.lot.sourceDocType === 'SC' && params.lot.sourceDocId) {
@@ -52,7 +52,7 @@ async function resolveQuarantineLotUnitIdTx(
   return params.requestedUnitId ?? params.productDefaultUnitId ?? undefined;
 }
 
-export async function settleQuarantineLot(db: TallymaticDb, input: SettleQuarantineLotCommand) {
+export async function settleQuarantineLot(db: TezAccountDb, input: SettleQuarantineLotCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,

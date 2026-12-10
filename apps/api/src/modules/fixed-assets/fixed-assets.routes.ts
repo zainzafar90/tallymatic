@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { createFixedAssetSchema, disposeFixedAssetSchema, runDepreciationSchema } from '@tallymatic/shared';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { createFixedAssetSchema, disposeFixedAssetSchema, runDepreciationSchema } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { requireAnyPermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -10,7 +10,7 @@ import { getFixedAssetsOverview } from './fixed-assets.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createFixedAssetsRoutes(db: TallymaticDb) {
+export function createFixedAssetsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/fixed-assets/overview', requireAnyPermission(['asset_register', 'depreciation_runs', 'asset_disposals', 'asset_reports'], 'view'));

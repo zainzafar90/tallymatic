@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { approveQuotationSchema, isoDateSchema, updateQuotationSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { approveQuotationSchema, isoDateSchema, updateQuotationSchema } from '@tezaccount/shared';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getOrRenderCachedPdf, hashPdfCacheKey } from '../pdf/pdf-cache.helper.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
@@ -39,7 +39,7 @@ function normalizeQuotePdfTemplate(raw: z.infer<typeof quotePdfQuery>['template'
   return raw === 'urdu' ? 'urdu' : 'a4';
 }
 
-export function createQuotationRoutes(db: TallymaticDb) {
+export function createQuotationRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.patch('/api/sales/quotes/*', requireRoles('owner', 'manager', 'clerk'));

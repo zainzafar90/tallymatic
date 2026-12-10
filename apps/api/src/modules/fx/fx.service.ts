@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, lte } from 'drizzle-orm';
-import { computeFxRevaluationDeltaMinor } from '@tallymatic/accounting-core';
+import { computeFxRevaluationDeltaMinor } from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
@@ -8,9 +8,9 @@ import {
   journalLines,
   organizations,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, normalizeExchangeRateString, type PostFxRevaluationInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, normalizeExchangeRateString, type PostFxRevaluationInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -22,7 +22,7 @@ import { resolveSignedForeignMinor } from './fx-rate.service.js';
 export { upsertExchangeRate } from './fx-rate.service.js';
 
 export async function postFxRevaluation(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PostFxRevaluationInput & { organizationId: string; actorId?: string; canViewBanks?: boolean; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

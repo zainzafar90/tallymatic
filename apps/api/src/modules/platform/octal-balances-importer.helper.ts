@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, importBatches, type TallymaticTx } from '@tallymatic/db';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, importBatches, type TezAccountTx } from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -16,7 +16,7 @@ const BLOCKED_RAW_TB_CONTROLS = new Set<string>([
   NOMINAL_CODES.QUARANTINE_STOCK,
 ]);
 
-async function assertNoPriorOpeningImportTx(tx: TallymaticTx, organizationId: string): Promise<void> {
+async function assertNoPriorOpeningImportTx(tx: TezAccountTx, organizationId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:octal-opening`}, 0))`);
 
   const [prior] = await tx
@@ -31,7 +31,7 @@ async function assertNoPriorOpeningImportTx(tx: TallymaticTx, organizationId: st
 }
 
 export async function importOpeningBalancesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     branchId: string;

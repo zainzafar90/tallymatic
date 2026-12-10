@@ -9,9 +9,9 @@ import {
   uoms,
   users,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { OnboardOrganizationInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { OnboardOrganizationInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import {
   DEFAULT_FAVOURITE_REPORTS,
@@ -31,7 +31,7 @@ function slugifyName(name: string): string {
 }
 
 export async function onboardUserOrganization(
-  adminDb: TallymaticDb,
+  adminDb: TezAccountDb,
   input: OnboardOrganizationInput & { userId: string; sessionId?: string }
 ) {
   const slug = input.slug ?? slugifyName(input.name);

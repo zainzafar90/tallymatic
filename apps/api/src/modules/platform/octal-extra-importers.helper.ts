@@ -7,8 +7,8 @@ import {
   priceListItems,
   priceLists,
   products,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { sanitizeMoneyCsv } from './csv-parser.helper.js';
 import type { ImportRowError } from './octal-opening-importer.helper.js';
 
@@ -17,7 +17,7 @@ export { importPartyOpeningBalancesTx } from './octal-party-opening.helper.js';
 const VALID_CATEGORIES = new Set(['asset', 'liability', 'equity', 'income', 'expense']);
 
 export async function importCoaAccountsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; dryRun: boolean; parsed: Array<Record<string, string>> }
 ): Promise<{ importedRows: number; skippedRows: number; errors: ImportRowError[] }> {
   const existingSections = await tx.select().from(accountSections).where(eq(accountSections.organizationId, params.organizationId));
@@ -81,7 +81,7 @@ export async function importCoaAccountsTx(
 }
 
 export async function importPriceListsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; dryRun: boolean; parsed: Array<Record<string, string>> }
 ): Promise<{ importedRows: number; skippedRows: number; errors: ImportRowError[] }> {
   const [prodRows, custRows, existingLists] = await Promise.all([

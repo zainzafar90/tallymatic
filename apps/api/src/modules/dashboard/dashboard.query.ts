@@ -1,9 +1,9 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, organizations, postDatedCheques,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
@@ -26,7 +26,7 @@ import { queryMonthlySalesReturnsSqlTx } from './dashboard-trend-sql.helper.js';
 const EMPTY_AGING_BUCKETS = { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
 
 export async function getExecutiveDashboard(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   roleView = 'executive',
   period: DashboardPeriod = 'fy',

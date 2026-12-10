@@ -1,4 +1,4 @@
-import type { WarrantyCapPolicy } from '@tallymatic/shared';
+import type { WarrantyCapPolicy } from '@tezaccount/shared';
 
 export function addDaysIso(isoDate: string, days: number): string {
   const dt = new Date(`${isoDate}T00:00:00Z`);

@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { accounts, commissionPayouts, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, type PayCommissionInput } from '@tallymatic/shared';
+import { accounts, commissionPayouts, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, type PayCommissionInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -8,7 +8,7 @@ import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export async function paySalesCommission(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PayCommissionInput & { organizationId: string; payoutId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

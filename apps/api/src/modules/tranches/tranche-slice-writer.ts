@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import { transitionInvoiceSettlement } from '@tallymatic/accounting-core';
+import { transitionInvoiceSettlement } from '@tezaccount/accounting-core';
 import {
   interUnitClearingEntries,
   invoiceUnitSlices,
   receiptUnitAllocations,
   salesInvoices,
   type businessUnits,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { StateConflictError } from '../../infra/errors.js';
 import type { PlannedInvoiceAllocation } from './tranche-plan.js';
 import { allocateWhtShares } from './tranche-journal.js';
@@ -29,7 +29,7 @@ export interface ApplyTrancheSlicesParams {
 }
 
 export async function applyPlannedSlicesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: ApplyTrancheSlicesParams
 ): Promise<void> {
   const flatAllocs = params.plans.flatMap((plan) =>

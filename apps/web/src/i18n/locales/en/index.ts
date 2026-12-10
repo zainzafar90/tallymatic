@@ -18,7 +18,7 @@ import warranty from './warranty.json';
 import manufacturing from './manufacturing.json';
 import pos from './pos.json';
 import workforce from './workforce.json';
-import { REPORT_CATALOGS } from '@tallymatic/shared';
+import { REPORT_CATALOGS } from '@tezaccount/shared';
 import governance from './governance.json';
 import fixedAssets from './fixed-assets.json';
 import projects from './projects.json';

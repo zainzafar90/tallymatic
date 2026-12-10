@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
   businessUnits, createDb, fixedAssets, inventoryCostLayers, products, supplierBills, suppliers, withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { registerFixedAsset, runMonthlyDepreciation } from '../modules/fixed-assets/fixed-asset.service.js';
 import { getFixedAssetsOverview } from '../modules/fixed-assets/fixed-assets.query.js';
@@ -17,8 +17,8 @@ import { voidSupplierBill } from '../modules/purchases/purchase-void.service.js'
 import { createSupplierBill } from '../modules/purchases/supplier-bill.service.js';
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Phase 2 & 3 Imports (LC + Exact Landed Cost + Clearing Bill) & Fixed Assets (PG 17)', () => {
   const adminDb = createDb(ADMIN_URL);

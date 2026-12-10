@@ -1,13 +1,13 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { createBudgetSchema, createProjectSchema, updateProjectStatusSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { createBudgetSchema, createProjectSchema, updateProjectStatusSchema } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createBudget, createProject, updateProjectStatus } from './project-budget.service.js';
 import { getProjectsBudgetsOverview } from './projects-budgets.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createProjectsBudgetsRoutes(db: TallymaticDb) {
+export function createProjectsBudgetsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/projects-budgets/*', requireRoles('owner', 'manager'));

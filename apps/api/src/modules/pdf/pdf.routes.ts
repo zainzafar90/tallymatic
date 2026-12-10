@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { customers, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { isoDateSchema } from '@tallymatic/shared';
+import { customers, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { isoDateSchema } from '@tezaccount/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { assertActorPermission, assertActorRole, assertAnyPermission, requireAnyPermission, requirePermission, todayIsoDate, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
 import { getSupplierBillDetail, getSupplierPaymentDetail } from '../purchases/purchase-detail-and-statement.query.js';
@@ -33,7 +33,7 @@ const normalizeVoucherTemplate = (raw: z.infer<typeof voucherTemplateQuery>['tem
 const isTruthyFlag = (raw: string | undefined): boolean => raw === '1' || raw === 'true';
 const pdfResponse = (bytes: Buffer, filenameBase: string, download: boolean) => new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
 
-async function assertCostAccess(db: TallymaticDb, orgId: string, actor: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }) {
+async function assertCostAccess(db: TezAccountDb, orgId: string, actor: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }) {
   if (actor.permissions === undefined) {
     assertActorRole(actor.actorRole, 'owner', 'manager');
   }
@@ -45,7 +45,7 @@ async function assertCostAccess(db: TallymaticDb, orgId: string, actor: { actorI
   }
 }
 
-export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
+export function createPdfRoutes(db: TezAccountDb, adminDb?: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/sales/invoices/:id/pdf', requireAnyPermission(['sales_invoices', 'sales_credits'], 'view'));

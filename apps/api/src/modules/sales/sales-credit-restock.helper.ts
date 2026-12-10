@@ -4,8 +4,8 @@ import {
   salesInvoiceLines,
   stockLots,
   type costLayerConsumptions,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 
 const QTY_SCALE = 10_000n;
 
@@ -90,7 +90,7 @@ export function buildRestockBuckets(params: {
 }
 
 export async function persistCreditRestockLotsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     scDocId: string;

@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { computeEffectiveSaleWarranty, type LayerConsumptionSplit } from '@tallymatic/accounting-core';
-import { stockLots, type products, type TallymaticTx } from '@tallymatic/db';
-import type { WarrantyCapPolicy } from '@tallymatic/shared';
+import { computeEffectiveSaleWarranty, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
+import { stockLots, type products, type TezAccountTx } from '@tezaccount/db';
+import type { WarrantyCapPolicy } from '@tezaccount/shared';
 
 export interface SplitWarrantySnapshot {
   claimExpiresAt: string | null;
@@ -9,7 +9,7 @@ export interface SplitWarrantySnapshot {
 }
 
 export async function computeSplitWarrantiesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     invoiceDate: string;

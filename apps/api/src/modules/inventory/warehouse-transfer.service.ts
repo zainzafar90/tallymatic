@@ -1,5 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { assertEntryDateUnlocked, convertQtyToBaseUnits } from '@tallymatic/accounting-core';
+import { assertEntryDateUnlocked, convertQtyToBaseUnits } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   costLayerConsumptions,
@@ -10,9 +10,9 @@ import {
   stockTransfers,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { CreateStockTransferInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { CreateStockTransferInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
@@ -23,7 +23,7 @@ import { consumeInventoryTx } from './lot-consumption.js';
 export { createWarehouse } from './warehouse.service.js';
 
 export async function transferStockBetweenWarehouses(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateStockTransferInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

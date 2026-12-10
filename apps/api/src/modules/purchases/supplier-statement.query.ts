@@ -6,15 +6,15 @@ import {
   supplierBills,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { queryPartyStatementFromLedgerTx } from '../ledger/party-ledger.query.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
 export async function getSupplierStatement(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   supplierId: string,
   dateRange?: { fromDate?: string; toDate?: string }

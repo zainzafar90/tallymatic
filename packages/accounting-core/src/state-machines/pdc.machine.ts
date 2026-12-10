@@ -1,4 +1,4 @@
-import type { PdcStatus } from '@tallymatic/shared';
+import type { PdcStatus } from '@tezaccount/shared';
 import type { StateMachineDef } from './machine.js';
 
 export type PdcEvent = 'PRESENT' | 'CLEAR' | 'BOUNCE' | 'STOP' | 'VOID';

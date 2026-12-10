@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { FiscalMode } from '@tallymatic/shared';
+import type { FiscalMode } from '@tezaccount/shared';
 import { Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';

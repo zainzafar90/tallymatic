@@ -1,5 +1,5 @@
 import { desc } from 'drizzle-orm';
-import { computeProfitAndLoss, type LedgerAccount } from '@tallymatic/accounting-core';
+import { computeProfitAndLoss, type LedgerAccount } from '@tezaccount/accounting-core';
 import {
   accounts,
   assemblyJobs,
@@ -11,15 +11,15 @@ import {
   projects,
   salesInvoices,
   salesTargets,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tezaccount/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runErpAndAnalyticsEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   if (req.engineId === 'workforce_commissions') {

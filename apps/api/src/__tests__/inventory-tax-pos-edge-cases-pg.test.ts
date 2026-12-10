@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createDb, salesInvoices, withTenantTx } from '@tallymatic/db';
+import { createDb, salesInvoices, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { mapRoleCapabilities, todayIsoDate, type ActorRole } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -11,8 +11,8 @@ import { createProduct } from '../modules/masters/product-masters.service.js';
 import { createSupplier } from '../modules/masters/supplier-masters.service.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function sendJson(app: ReturnType<typeof createApp>, method: string, path: string, body: unknown) {
   return app.request(path, {
@@ -31,9 +31,9 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Inventory, Tax & POS Edge-Case Regre
     const today = todayIsoDate();
     const tenantA = await bootstrapTenantOrg(adminDb, { name: `W2HardA ${suffix}`, slug: `w2ha-${suffix}` });
     const tenantB = await bootstrapTenantOrg(adminDb, { name: `W2HardB ${suffix}`, slug: `w2hb-${suffix}` });
-    const ownerA = await ensureOrgOwnerUser(adminDb, tenantA.org.id, `w2ha-${suffix}@tallymatic.pk`);
+    const ownerA = await ensureOrgOwnerUser(adminDb, tenantA.org.id, `w2ha-${suffix}@tezaccount.pk`);
     await adminDb.execute(sql`UPDATE organizations SET ntn = '1234567-8', stn = '1234567890123' WHERE id = ${tenantA.org.id}`);
-    const ownerB = await ensureOrgOwnerUser(adminDb, tenantB.org.id, `w2hb-${suffix}@tallymatic.pk`);
+    const ownerB = await ensureOrgOwnerUser(adminDb, tenantB.org.id, `w2hb-${suffix}@tezaccount.pk`);
 
     let actorId = ownerA;
     let actorRole: ActorRole = 'owner';

@@ -2,12 +2,12 @@ import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import {
   computeProfitAndLoss, computeTrialBalance, type LedgerAccount,
   type ProfitAndLossReport, type TrialBalanceReport,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   claims, invoiceUnitSlices, journalEntries, journalLines,
-  salesInvoices, salesOrders, type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber, type AccountCategory } from '@tallymatic/shared';
+  salesInvoices, salesOrders, type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber, type AccountCategory } from '@tezaccount/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
 import { queryHybridAccountTotalsTx } from '../ledger/ledger-month-snapshots.helper.js';
@@ -34,7 +34,7 @@ export interface DashboardCashFlowPoint {
 }
 
 export async function queryMonthlyBankCashflowSqlTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; todayIso: string; monthsCount: number; activeBankIds: string[]; branchId?: string }
 ): Promise<DashboardCashFlowPoint[]> {
   const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);
@@ -86,7 +86,7 @@ export async function queryMonthlyBankCashflowSqlTx(
 }
 
 export async function loadDashboardLedgerTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     acctRows: Array<SqlTbAccountMeta & { status: string }>;
@@ -182,7 +182,7 @@ export async function loadDashboardLedgerTx(
   return { tb, periodPnl, cashFlowSeries, pnlSeries };
 }
 
-export async function queryDashboardUnitReceivablesSqlTx(tx: TallymaticTx, organizationId: string): Promise<Map<string, bigint>> {
+export async function queryDashboardUnitReceivablesSqlTx(tx: TezAccountTx, organizationId: string): Promise<Map<string, bigint>> {
   const rows = await tx
     .select({ businessUnitId: invoiceUnitSlices.businessUnitId, remaining: sql<string>`COALESCE(SUM(${invoiceUnitSlices.remainingAmountMinor}), 0)::text` })
     .from(invoiceUnitSlices)
@@ -193,7 +193,7 @@ export async function queryDashboardUnitReceivablesSqlTx(tx: TallymaticTx, organ
   return new Map(rows.map((r) => [r.businessUnitId, BigInt(r.remaining)]));
 }
 
-export async function queryDashboardCountsSqlTx(tx: TallymaticTx, organizationId: string, branchId?: string) {
+export async function queryDashboardCountsSqlTx(tx: TezAccountTx, organizationId: string, branchId?: string) {
   const [[orderRow], [claimRow]] = await Promise.all([
     tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), notInArray(salesOrders.status, ['completed', 'cancelled']), branchId ? eq(salesOrders.branchId, branchId) : undefined)),
     tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), notInArray(claims.claimStatus, ['settled', 'rejected']))),

@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function sendJson(app: ReturnType<typeof createApp>, method: 'POST' | 'PATCH' | 'PUT', path: string, body: unknown, idemKey?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -32,7 +32,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Stock Provenance, Dual-Clock Unifica
     const suffix = `${Date.now().toString().slice(-6)}f6`;
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Prov Shop ${suffix}`, slug: `f6-${suffix}` });
     await adminDb.execute(sql`UPDATE organizations SET stn = '1234567890123' WHERE id = ${org.id}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `f6-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `f6-${suffix}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

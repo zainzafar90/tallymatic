@@ -1,10 +1,10 @@
-# Tallymatic v2 Engineering Standards
+# TezAccount v2 Engineering Standards
 
 Read `CONTEXT.md` first and use canonical domain terms everywhere. Never invent synonyms.
 
 ## Commands (Run Before Claiming Done)
 - Full check: `pnpm check` (`lint:structure` + `lint` + `typecheck` + accounting-core tests + web tests + web build)
-- Real PostgreSQL 17 suite: `RUN_PG_TESTS=1 pnpm --filter @tallymatic/api test`
+- Real PostgreSQL 17 suite: `RUN_PG_TESTS=1 pnpm --filter @tezaccount/api test`
 - Schema push + RLS + triggers: `pnpm db:push` (never run raw `drizzle-kit push` alone; Drizzle drops unmanaged RLS policies and `CHECK` constraints)
 - Isolated parallel worktree DB (~80ms): `./ops/create-agent-db.sh <lane_name>` (pass `--reset` to recreate an existing DB)
 
@@ -25,7 +25,7 @@ Read `CONTEXT.md` first and use canonical domain terms everywhere. Never invent 
 - **Auth & Tenant Scoping:** `organizationId`, `actorId`, and RBAC flags (`actorRole`, `canOverrideWarranty`) come ONLY from the verified session (`Better Auth` + `org_member_policies`) or non-production dev fallback. Never read `X-Org-Id` or any client-supplied org header.
 - **Error Handling:** Services throw `DomainError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `StateConflictError`, `AccountingValidationError`, or `InvalidTransitionError`. Route handlers never wrap calls in `try/catch`; `app.onError(handleApiError)` maps domain, transition, and Postgres `23505`/`23503` errors to clean HTTP status codes without leaking internal traces.
 - **Idempotency:** Every money- or stock-mutating service runs inside `runIdempotentTx` with a SHA-256 request payload hash. Identical retries replay cleanly; same key with different payload returns `409`.
-- **Exact Money Wire Format:** Accept exact decimal strings (`"1250.50"`) or integer minor-unit strings (`"125050"`) parsed via `@tallymatic/shared` (`toMinor` / `minorStringToBigInt`). Frontend split previews import `@tallymatic/accounting-core` directly (never re-implement float math).
+- **Exact Money Wire Format:** Accept exact decimal strings (`"1250.50"`) or integer minor-unit strings (`"125050"`) parsed via `@tezaccount/shared` (`toMinor` / `minorStringToBigInt`). Frontend split previews import `@tezaccount/accounting-core` directly (never re-implement float math).
 
 ## Code Quality & Style
 - **Boring, concrete code first:** prefer ordinary functions and vertical slices (`apps/api/src/modules/<domain>/`, `apps/web/src/features/<feature>/`, `packages/db/src/schema/<aggregate>.schema.ts`). No `BaseService`, speculative DI, or catch-all `utils`/`common` files. Rule of three before abstracting.
@@ -35,8 +35,8 @@ Read `CONTEXT.md` first and use canonical domain terms everywhere. Never invent 
 - **React:** anatomy order `types -> constants -> hooks -> derived -> handlers -> multiline guards -> render`; TanStack Query owns server data (`apps/web/src/app/query-keys.ts`), URL owns filters/nav (`useUrlParam`), local/form owns UI state, derive instead of syncing.
 
 ## Financial & Multi-Tenant Invariants
-- Exact `bigint` minor units from `@tallymatic/shared` for all money math (zero JS floats).
-- Every tenant DB call runs inside `withTenantTx(db, organizationId, ...)` as non-superuser `tallymatic_app`.
+- Exact `bigint` minor units from `@tezaccount/shared` for all money math (zero JS floats).
+- Every tenant DB call runs inside `withTenantTx(db, organizationId, ...)` as non-superuser `tezaccount_app`.
 - Every posted journal writes as `draft`, inserts lines, and finalizes atomically to `posted`; never mutate or delete posted journals; reversals must link a valid same-org posted `reversed_by_entry_id`.
 - Never mock Postgres to claim a DB, RLS, trigger, or concurrency guarantee; prove it under `RUN_PG_TESTS=1`.
 - Never commit `.env` or secrets. One-line imperative commits, empty body, zero AI attribution.

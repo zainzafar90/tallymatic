@@ -12,6 +12,6 @@ export default defineConfig({
     url:
       process.env.DATABASE_ADMIN_URL ??
       process.env.DATABASE_URL ??
-      'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic',
+      'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount',
   },
 });

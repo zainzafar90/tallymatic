@@ -1,4 +1,4 @@
-import { isWalkInCustomerName } from '@tallymatic/shared';
+import { isWalkInCustomerName } from '@tezaccount/shared';
 import type { Settlement } from './settlement-plan';
 
 export { isWalkInCustomerName };

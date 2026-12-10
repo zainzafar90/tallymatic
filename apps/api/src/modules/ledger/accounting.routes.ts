@@ -1,12 +1,12 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createAccountSchema,
   createManualJournalSchema,
   reportQuerySchema,
   reverseJournalSchema,
   updateAccountSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { getJournalEntryDetail, listJournalEntriesAndAccounts } from './accounting-journals.query.js';
@@ -17,7 +17,7 @@ import { postManualJournal, reverseJournalEntry } from './manual-journal.service
 
 const journalIdParam = z.object({ id: z.string().uuid() });
 
-export function createAccountingRoutes(db: TallymaticDb) {
+export function createAccountingRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/accounting/*', requireRoles('owner', 'manager'));

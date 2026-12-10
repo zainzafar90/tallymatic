@@ -1,16 +1,16 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import { organizations, users, type TallymaticDb } from '@tallymatic/db';
-import { onboardOrganizationSchema } from '@tallymatic/shared';
-import type { TallymaticAuth } from '../../infra/auth.js';
+import { organizations, users, type TezAccountDb } from '@tezaccount/db';
+import { onboardOrganizationSchema } from '@tezaccount/shared';
+import type { TezAccountAuth } from '../../infra/auth.js';
 import { UnauthorizedError } from '../../infra/errors.js';
 import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js';
 import { onboardUserOrganization } from './onboarding.service.js';
 import { resolveActiveMembershipTx } from './session-membership.helper.js';
 
 export interface SessionRoutesOptions {
-  auth: TallymaticAuth | null;
-  adminDb: TallymaticDb;
+  auth: TezAccountAuth | null;
+  adminDb: TezAccountDb;
   devFallbackSession?: AuthenticatedContext;
 }
 
@@ -119,7 +119,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           authenticated: true,
           hasOrganization: Boolean(orgRow),
           devMode: true,
-          user: userRow ?? { id: options.devFallbackSession.actorId, email: 'demo@tallymatic.local', name: 'Demo Owner' },
+          user: userRow ?? { id: options.devFallbackSession.actorId, email: 'demo@tezaccount.local', name: 'Demo Owner' },
           organization: orgRow
             ? {
                 id: orgRow.id,

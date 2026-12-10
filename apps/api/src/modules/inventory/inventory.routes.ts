@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { stockAdjustmentSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { stockAdjustmentSchema } from '@tezaccount/shared';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { assertActorPermission, requireRoles, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
 import { getProductCostInsight } from './product-cost-insight.query.js';
@@ -9,7 +9,7 @@ import { recordStockAdjustment } from './stock-adjustment.service.js';
 
 const prodIdParam = z.object({ id: z.string().uuid() });
 
-export function createInventoryRoutes(db: TallymaticDb) {
+export function createInventoryRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/inventory/adjustments', requireRoles('owner', 'manager'));

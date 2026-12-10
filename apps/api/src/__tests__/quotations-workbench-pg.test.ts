@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDb, customers, journalEntries, products, suppliers, withTenantTx } from '@tallymatic/db';
+import { createDb, customers, journalEntries, products, suppliers, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate, type AuthenticatedContext } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -7,9 +7,9 @@ import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 import { sendReq, verifyOrgSwitcherFlow, verifyQuotationPdfFormats } from './quotations-workbench-pg.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
-const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tallymatic_auth:tallymatic_auth_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
+const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tezaccount_auth:tezaccount_auth_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation Workbench, Cost Insight RBAC, Void Reopen & Org Switcher', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -19,7 +19,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation Workbench, Cost Insight RB
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `qw-${suffix}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `qw-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `qw-${suffix}@tezaccount.pk`);
 
     let sessionCtx: AuthenticatedContext = {
       organizationId: orgId,

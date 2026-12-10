@@ -6,8 +6,8 @@ import {
   salesInvoices,
   supplierBills,
   suppliers,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -25,7 +25,7 @@ interface ValidPartyObRow {
 }
 
 export async function importPartyOpeningBalancesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string; branchId: string; actorId?: string;
     entryDate: string; dryRun: boolean; side: 'customer' | 'supplier';

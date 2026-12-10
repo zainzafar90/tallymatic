@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { products, salesInvoiceLines, warehouses, type TallymaticTx } from '@tallymatic/db';
+import { products, salesInvoiceLines, warehouses, type TezAccountTx } from '@tezaccount/db';
 
 export interface SalesCreditLineSummaryItem {
   productCode: string;
@@ -13,7 +13,7 @@ export interface SalesCreditRowSummary {
 }
 
 export async function loadSalesCreditSummariesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   creditIds: string[]
 ): Promise<Map<string, SalesCreditRowSummary>> {

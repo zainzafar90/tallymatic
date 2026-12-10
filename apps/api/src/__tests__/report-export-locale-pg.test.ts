@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
-import { createCatalogLookup } from '@tallymatic/shared';
+import { createDb } from '@tezaccount/db';
+import { createCatalogLookup } from '@tezaccount/shared';
 import { createApp } from '../app.js';
 import { verifyZipEntries } from '../modules/reports/zip-store.js';
 import { localizeReport } from '../modules/reports/report-localize.helper.js';
@@ -10,8 +10,8 @@ import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 const RM = createCatalogLookup('roman');
 const BOM = String.fromCharCode(0xfeff);
 
@@ -84,7 +84,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Report export localization (PostgreS
   it('exports CSV, XLSX and PDF in en and roman, with legacy ur resolving to roman', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `i18n-exp-${suffix}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `i18n-exp-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `i18n-exp-${suffix}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

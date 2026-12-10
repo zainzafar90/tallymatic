@@ -1,12 +1,12 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: tallymatic-pg-prod
+    container_name: tezaccount-pg-prod
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-tallymatic_admin}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-tezaccount_admin}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-tallymatic}
+      POSTGRES_DB: ${POSTGRES_DB:-tezaccount}
     command:
       - postgres
       - -c
@@ -28,7 +28,7 @@ services:
     volumes:
       - pg_prod_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-tallymatic_admin} -d ${POSTGRES_DB:-tallymatic}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-tezaccount_admin} -d ${POSTGRES_DB:-tezaccount}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -41,13 +41,13 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       target: builder
-    container_name: tallymatic-db-migrate
+    container_name: tezaccount-db-migrate
     restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tallymatic_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tezaccount_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tezaccount}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
       POSTGRES_AUTH_PASSWORD: ${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}
     command:
@@ -57,7 +57,7 @@ services:
       - |
         apk add --no-cache postgresql17-client >/dev/null
         psql "$${DATABASE_ADMIN_URL}" -v ON_ERROR_STOP=1 -f packages/db/src/sql/pre-push.sql
-        pnpm --filter @tallymatic/db drizzle-kit push --force
+        pnpm --filter @tezaccount/db drizzle-kit push --force
         psql "$${DATABASE_ADMIN_URL}" -v ON_ERROR_STOP=1 \
           -v "app_password=$${POSTGRES_APP_PASSWORD}" \
           -v "auth_password=$${POSTGRES_AUTH_PASSWORD}" \
@@ -69,7 +69,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    container_name: tallymatic-api
+    container_name: tezaccount-api
     restart: unless-stopped
     depends_on:
       postgres:
@@ -79,10 +79,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4001
-      # Separate credentials for least-privilege tallymatic_app (FORCE RLS) and isolated tallymatic_auth
-      DATABASE_URL: postgresql://tallymatic_app:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
-      DATABASE_AUTH_URL: postgresql://tallymatic_auth:${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
-      DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tallymatic_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tallymatic}
+      # Separate credentials for least-privilege tezaccount_app (FORCE RLS) and isolated tezaccount_auth
+      DATABASE_URL: postgresql://tezaccount_app:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-tezaccount}
+      DATABASE_AUTH_URL: postgresql://tezaccount_auth:${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}@postgres:5432/${POSTGRES_DB:-tezaccount}
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_ADMIN_USER:-tezaccount_admin}:${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}@postgres:5432/${POSTGRES_DB:-tezaccount}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:?set WEBHOOK_ENCRYPTION_KEY}
       BILLING_ADMIN_SECRET: ${BILLING_ADMIN_SECRET:?set BILLING_ADMIN_SECRET}
@@ -99,7 +99,7 @@ services:
   # Automated encrypted PostgreSQL -> Cloudflare R2 backup sidecar (runs every 6 hours + verified restore)
   r2-backup:
     image: postgres:17-alpine
-    container_name: tallymatic-r2-backup
+    container_name: tezaccount-r2-backup
     restart: unless-stopped
     depends_on:
       postgres:
@@ -109,14 +109,14 @@ services:
     environment:
       PGHOST: postgres
       PGPORT: 5432
-      PGUSER: ${POSTGRES_ADMIN_USER:-tallymatic_admin}
+      PGUSER: ${POSTGRES_ADMIN_USER:-tezaccount_admin}
       PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB:-tallymatic}
+      PGDATABASE: ${POSTGRES_DB:-tezaccount}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
       POSTGRES_AUTH_PASSWORD: ${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}
       BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?set BACKUP_ENCRYPTION_PASSPHRASE}
       R2_ENDPOINT: ${R2_ENDPOINT:?set R2_ENDPOINT}
-      R2_BUCKET: ${R2_BUCKET:-tallymatic-backups}
+      R2_BUCKET: ${R2_BUCKET:-tezaccount-backups}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?set R2_ACCESS_KEY_ID}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?set R2_SECRET_ACCESS_KEY}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}

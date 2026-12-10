@@ -7,18 +7,18 @@ import {
   organizations,
   roles,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { switchActiveOrganizationSchema } from '@tallymatic/shared';
-import type { TallymaticAuth } from '../../infra/auth.js';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { switchActiveOrganizationSchema } from '@tezaccount/shared';
+import type { TezAccountAuth } from '../../infra/auth.js';
 import { ForbiddenError, UnauthorizedError } from '../../infra/errors.js';
 import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js';
 import { resolveActiveMembershipTx } from './session-membership.helper.js';
 
 export interface SessionOrgRoutesOptions {
-  auth: TallymaticAuth | null;
-  adminDb: TallymaticDb;
-  db: TallymaticDb;
+  auth: TezAccountAuth | null;
+  adminDb: TezAccountDb;
+  db: TezAccountDb;
   devFallbackSession?: AuthenticatedContext;
 }
 

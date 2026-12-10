@@ -1,8 +1,8 @@
 import type {
   ClaimSliceAdjustmentResult,
   JournalLineInput,
-} from '@tallymatic/accounting-core';
-import type { ClaimResolution, MinorUnits } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import type { ClaimResolution, MinorUnits } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export interface CreditClaimJournalParams {

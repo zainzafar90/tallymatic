@@ -1,17 +1,17 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { quotationMachine, transition, type QuotationDocStatus } from '@tallymatic/accounting-core';
+import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs, customers, salesInvoices, salesOrderLines, salesOrders,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, type ApproveQuotationInput } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, type ApproveQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 
 export async function approveQuotationToInvoice(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: ApproveQuotationInput & { organizationId: string; quoteId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

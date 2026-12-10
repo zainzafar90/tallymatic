@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { handleApiError } from '../infra/errors.js';
 import { redactLogPath, redactLogText, setLogSinkForTest, type LogRecord } from '../infra/logger.js';
 import { requestObservabilityMiddleware } from '../infra/request-observability.middleware.js';
 import type { ApiEnv } from '../infra/tenant-context.js';
 
-const db = createDb('postgresql://tallymatic_app:x@127.0.0.1:1/none');
+const db = createDb('postgresql://tezaccount_app:x@127.0.0.1:1/none');
 
 describe('observability and exception tracking', () => {
   afterEach(() => {

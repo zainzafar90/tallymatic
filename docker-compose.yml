@@ -1,19 +1,19 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: tallymatic-pg
+    container_name: tezaccount-pg
     restart: unless-stopped
     environment:
-      POSTGRES_USER: tallymatic
-      POSTGRES_PASSWORD: tallymatic_dev_password
-      POSTGRES_DB: tallymatic
+      POSTGRES_USER: tezaccount
+      POSTGRES_PASSWORD: tezaccount_dev_password
+      POSTGRES_DB: tezaccount
     ports:
       - "5432:5432"
     volumes:
       # Dedicated PG 17 volume so any older PG 16 pg_data volume stays intact for pg_dump migration
       - pg17_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tallymatic -d tallymatic"]
+      test: ["CMD-SHELL", "pg_isready -U tezaccount -d tezaccount"]
       interval: 5s
       timeout: 5s
       retries: 5

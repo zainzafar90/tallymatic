@@ -1,12 +1,12 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
-export function createClaimsRoutes(db: TallymaticDb) {
+export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));

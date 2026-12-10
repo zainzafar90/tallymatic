@@ -1,4 +1,4 @@
-import { minorToNumber } from '@tallymatic/shared';
+import { minorToNumber } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';

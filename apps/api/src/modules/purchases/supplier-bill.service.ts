@@ -1,9 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import {
-  auditLogs, businessUnits, invoiceUnitSlices, products, supplierBills, suppliers, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import type { CreateSupplierBillInput } from '@tallymatic/shared';
+  auditLogs, businessUnits, invoiceUnitSlices, products, supplierBills, suppliers, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import type { CreateSupplierBillInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -22,7 +22,7 @@ export interface CreateSupplierBillCommand extends CreateSupplierBillInput {
   idempotencyKey?: string;
 }
 
-export async function createSupplierBill(db: TallymaticDb, input: CreateSupplierBillCommand) {
+export async function createSupplierBill(db: TezAccountDb, input: CreateSupplierBillCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {

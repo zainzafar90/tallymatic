@@ -1,5 +1,5 @@
 {
-  "name": "@tallymatic/db",
+  "name": "@tezaccount/db",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,12 +13,12 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
-    "push": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -f src/sql/pre-push.sql && drizzle-kit push && psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_password=\"${POSTGRES_APP_PASSWORD:-tallymatic_app_dev}\" -v auth_password=\"${POSTGRES_AUTH_PASSWORD:-tallymatic_auth_dev}\" -f src/sql/rls-and-invariants.sql",
-    "apply-rls": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_password=\"${POSTGRES_APP_PASSWORD:-tallymatic_app_dev}\" -v auth_password=\"${POSTGRES_AUTH_PASSWORD:-tallymatic_auth_dev}\" -f src/sql/rls-and-invariants.sql",
+    "push": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -f src/sql/pre-push.sql && drizzle-kit push && psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_role=\"${POSTGRES_APP_ROLE:-tezaccount_app}\" -v auth_role=\"${POSTGRES_AUTH_ROLE:-tezaccount_auth}\" -v app_password=\"${POSTGRES_APP_PASSWORD:-tezaccount_app_dev}\" -v auth_password=\"${POSTGRES_AUTH_PASSWORD:-tezaccount_auth_dev}\" -f src/sql/rls-and-invariants.sql",
+    "apply-rls": "psql \"${DATABASE_ADMIN_URL:-$DATABASE_URL}\" -v ON_ERROR_STOP=1 -v app_role=\"${POSTGRES_APP_ROLE:-tezaccount_app}\" -v auth_role=\"${POSTGRES_AUTH_ROLE:-tezaccount_auth}\" -v app_password=\"${POSTGRES_APP_PASSWORD:-tezaccount_app_dev}\" -v auth_password=\"${POSTGRES_AUTH_PASSWORD:-tezaccount_auth_dev}\" -f src/sql/rls-and-invariants.sql",
     "studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@tallymatic/shared": "workspace:*",
+    "@tezaccount/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.14.1"
   },

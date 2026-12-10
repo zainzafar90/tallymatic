@@ -6,9 +6,9 @@ import {
   type products,
   type salesInvoiceLines,
   type salesInvoices,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { isWalkInCustomerName, minorToDecimalString, minorToNumber, type PosCheckoutInput, type PosSaleType } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { isWalkInCustomerName, minorToDecimalString, minorToNumber, type PosCheckoutInput, type PosSaleType } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import type { InvoiceLineRequest } from '../sales/invoice-line-builder.js';
@@ -124,7 +124,7 @@ export interface ExecutePosCreditSaleParams {
 }
 
 export async function executePosCreditSaleTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: ExecutePosCreditSaleParams
 ): Promise<PosReceiptDto> {
   const { organizationId, actorId, payload, customer, checkoutBranchId, bankCode, acctRows, discountedLines, prodById } = params;

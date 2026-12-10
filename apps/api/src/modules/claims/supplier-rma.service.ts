@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import { claimMachine, transition } from '@tallymatic/accounting-core';
+import { claimMachine, transition } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   claims,
   products,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { ClaimStatus, SettleSupplierRmaInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { ClaimStatus, SettleSupplierRmaInput } from '@tezaccount/shared';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -30,7 +30,7 @@ export interface SettleRmaCommand extends SettleSupplierRmaInput {
   idempotencyKey?: string;
 }
 
-export async function settleSupplierRma(db: TallymaticDb, input: SettleRmaCommand) {
+export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,

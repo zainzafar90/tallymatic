@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeDocumentLinePricing } from '@tallymatic/accounting-core';
+import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -8,9 +8,9 @@ import {
   products,
   salesOrderLines,
   salesOrders,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -19,7 +19,7 @@ import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
 export async function createSalesPipelineDocTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string }
 ) {
   const { organizationId, actorId, ...payload } = input;

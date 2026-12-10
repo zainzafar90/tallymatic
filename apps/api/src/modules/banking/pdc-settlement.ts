@@ -7,9 +7,9 @@ import {
   salesInvoices,
   salesReceipts,
   type postDatedCheques,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { TrancheAllocationMode } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { TrancheAllocationMode } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -20,7 +20,7 @@ import { applyPlannedSlicesTx } from '../tranches/tranche-slice-writer.js';
 import { groupSlicesByDocument, settleClearedPdcpInTx } from './pdc-settlement-ap.js';
 
 export async function settleClearedPdcInTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     actorId?: string;

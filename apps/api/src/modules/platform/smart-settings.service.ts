@@ -5,10 +5,10 @@ import {
   withTenantTx,
   type SmartModulesConfig,
   type SmartPreferencesConfig,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { UpdateSmartSettingsInput } from '@tallymatic/shared';
+  type TezAccountDb,
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { UpdateSmartSettingsInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import {
@@ -49,7 +49,7 @@ function normalizePrefs(raw?: Partial<SmartPreferencesConfig>): SmartPreferences
   return { ...merged, defaultInvoiceTemplate: normalizedTpl };
 }
 
-async function lockOrSeedSmartSettingsTx(tx: TallymaticTx, organizationId: string) {
+async function lockOrSeedSmartSettingsTx(tx: TezAccountTx, organizationId: string) {
   await tx
     .insert(orgSmartSettings)
     .values({
@@ -70,7 +70,7 @@ async function lockOrSeedSmartSettingsTx(tx: TallymaticTx, organizationId: strin
   return locked;
 }
 
-export async function getOrgSmartSettings(db: TallymaticDb, organizationId: string) {
+export async function getOrgSmartSettings(db: TezAccountDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [row] = await tx
       .select()
@@ -87,7 +87,7 @@ export async function getOrgSmartSettings(db: TallymaticDb, organizationId: stri
 }
 
 export async function updateOrgSmartSettings(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: UpdateSmartSettingsInput & { organizationId: string; actorId?: string; actorRole?: ActorRole; isOrgAdmin?: boolean }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
@@ -147,7 +147,7 @@ export async function updateOrgSmartSettings(
 }
 
 export async function toggleFavouriteReport(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; reportKey: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

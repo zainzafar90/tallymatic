@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { isValidYearMonth, lastDayOfYearMonth } from './gl-month-range.helper.js';
 
 const inFlightMonthKeys = new Set<string>();
@@ -18,7 +18,7 @@ function isSerializationError(err: unknown): boolean {
 }
 
 async function buildSingleMonthSnapshot(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   ym: string,
   wait: boolean
@@ -115,7 +115,7 @@ async function buildSingleMonthSnapshot(
 }
 
 export async function buildClosedMonthSnapshots(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   yearMonths: string[],
   opts?: { wait?: boolean }
@@ -138,7 +138,7 @@ export async function buildClosedMonthSnapshots(
 }
 
 export function scheduleSnapshotRefresh(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   staleMonths: string[]
 ): void {

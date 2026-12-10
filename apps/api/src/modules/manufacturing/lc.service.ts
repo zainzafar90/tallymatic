@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
-import { lcMachine, transition, type LcStatus } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, businessUnits, lettersOfCredit, organizations, supplierBills, suppliers, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { lcMachine, transition, type LcStatus } from '@tezaccount/accounting-core';
+import { accounts, auditLogs, businessUnits, lettersOfCredit, organizations, supplierBills, suppliers, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor, type FundLcMarginInput, type OpenLcInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -13,7 +13,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildLcMarginJournalLines, resolveLcOpenAmounts } from './lc-journal.helper.js';
 
 export async function openLetterOfCredit(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: OpenLcInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -148,7 +148,7 @@ export async function openLetterOfCredit(
 }
 
 export async function fundLcMargin(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: FundLcMarginInput & { organizationId: string; lcId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

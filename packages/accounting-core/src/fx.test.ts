@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatExchangeRateScaled, parseExchangeRateScaled } from '@tallymatic/shared';
+import { formatExchangeRateScaled, parseExchangeRateScaled } from '@tezaccount/shared';
 import {
   computeForeignBankRelief,
   computeFxRevaluationDeltaMinor,

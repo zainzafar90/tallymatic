@@ -1,6 +1,6 @@
 import type { PosOfflineQueue, QueuedPosOrder } from './pos-offline-queue';
 
-export const LEGACY_POS_QUEUE_KEY = 'tallymatic_pos_offline_queue_v2';
+export const LEGACY_POS_QUEUE_KEY = 'tezaccount_pos_offline_queue_v2';
 
 function readLegacy(storage: Storage): QueuedPosOrder[] {
   try {

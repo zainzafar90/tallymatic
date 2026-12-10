@@ -2,7 +2,7 @@
 
 > [!IMPORTANT]
 > **Status:** Architecture & Contract Lock (Phase 0 Deliverable)  
-> **Grounded In:** 50-file live Octal Accounts trial audit ([SUMMARY.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/SUMMARY.md), [FEATURE-GUIDE.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/FEATURE-GUIDE.md), [11-gl-posting-matrix.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/11-gl-posting-matrix.md), [01-role-permissions.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/01-role-permissions.md), [10-reports-catalog.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/10-reports-catalog.md)) + existing `zainzafar90/tallymatic` audit.  
+> **Grounded In:** 50-file live Octal Accounts trial audit ([SUMMARY.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/SUMMARY.md), [FEATURE-GUIDE.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/FEATURE-GUIDE.md), [11-gl-posting-matrix.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/11-gl-posting-matrix.md), [01-role-permissions.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/01-role-permissions.md), [10-reports-catalog.md](file:///Users/zainzafar/Documents/Codex/2026-12-06/https-o1-octalaccounts-com-index-php-2/outputs/specs/10-reports-catalog.md)) + existing `zainzafar90/tezaccount` audit.  
 > **Intended Review Gate:** Hand this spec to **Opus 5.5** (accounting/schema verification) and **Codex GPT-6 Sol** (adversarial invariant & multi-tenant security audit) before spawning Wave 1 implementation worktrees.
 
 ---
@@ -36,7 +36,7 @@ Directly addressing all 10 findings from the live trial audit ([12-ux-redesign-o
 
 ## 2. Modernized Multi-Tenant SaaS Stack
 
-Clean monorepo bootstrapped with `pnpm` + Turborepo (cherry-picking reusable conventions/currency data from `tallymatic` while retiring Express 4, Joi, Passport, Swagger JSDoc YAML, Yarn 1, Jest/Vitest split, and Redis):
+Clean monorepo bootstrapped with `pnpm` + Turborepo (cherry-picking reusable conventions/currency data from `tezaccount` while retiring Express 4, Joi, Passport, Swagger JSDoc YAML, Yarn 1, Jest/Vitest split, and Redis):
 
 ```mermaid
 flowchart LR
@@ -93,7 +93,7 @@ flowchart LR
 * `account_categories`: `asset | liability | equity | income | expense` (normal balance `debit` or `credit`)
 * `account_sections`: 78 seeded reporting sections (`id`, `organization_id`, `category`, `code`, `name`, `display_order`)
 * `accounts` (Chart of Accounts / Nominals): 221 seeded 6-digit accounts per new org (matching verified codes like `110101 Accruals`, `120101 Trade Creditors`, `120301 General Sales Tax`, `120401 WHT Deductions`, `230101 Stock`, `230102 Quarantine/Claim Stock`, `230201 Debtors`, `230901 Cash on hand`, `230902 Current account 1`, `230990 Inter-Division Clearing`, `310201 General Reserves`, `410101 Sales of Product Income`, `510201 Supplies and materials`, `510205 Cost of Goods Sold`, `711901 Office Machine Maintenance`, plus flags `is_bank_or_cash`, `is_control_account`, `allow_payment_receipt`, `currency_code`).
-* `document_sequences`: PostgreSQL row-locked atomic sequence counter per `(organization_id, branch_id, doc_type, fiscal_year)` — replaces Tallymatic's racy `COUNT(*)+1`.
+* `document_sequences`: PostgreSQL row-locked atomic sequence counter per `(organization_id, branch_id, doc_type, fiscal_year)` — replaces TezAccount's racy `COUNT(*)+1`.
 * `journal_entries` (Immutable Header):
   * `id`, `organization_id`, `branch_id`, `voucher_type`, `voucher_no`, `entry_date`, `reference`, `memo`, `source_entity_type`, `source_entity_id`, `status` (`draft | pending_approval | posted | reversed`), `reversed_by_entry_id`, `reversal_of_entry_id`, `currency_code`, `exchange_rate`, `created_by`, `approved_by`, `posted_by`, `posted_at`
 * `journal_lines` (Immutable Lines — **Every Future-Proof Hook Baked In**):
@@ -271,4 +271,4 @@ All **399 directory entries across 33 families** from [10-reports-catalog.md](fi
 ## Next Step (Before Writing Code)
 
 1. **Review & sign off on this spec** — or forward it straight to **Opus 5.5 + Codex GPT-6 Sol** for one adversarial review pass on the ledger, Pro-Rata rounding, late-claim Inter-Division Clearing, and PostgreSQL RLS isolation rules.
-2. Once signed off, **Wave 1 Day 1** bootstraps the clean monorepo (`pnpm` + Hono + Zod-OpenAPI + Drizzle/Neon + Better Auth + `pg-boss` + React 19/Tailwind v4/shadcn) inside a dedicated project workspace and ships the immutable Ledger Core + `tallymatic` port first.
+2. Once signed off, **Wave 1 Day 1** bootstraps the clean monorepo (`pnpm` + Hono + Zod-OpenAPI + Drizzle/Neon + Better Auth + `pg-boss` + React 19/Tailwind v4/shadcn) inside a dedicated project workspace and ships the immutable Ledger Core + `tezaccount` port first.

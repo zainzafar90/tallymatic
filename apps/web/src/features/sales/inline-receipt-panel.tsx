@@ -1,4 +1,4 @@
-import { minorToDecimalString, toMinor } from '@tallymatic/shared';
+import { minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';

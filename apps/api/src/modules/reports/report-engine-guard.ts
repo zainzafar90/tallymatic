@@ -1,4 +1,4 @@
-import { REPORT_ENGINES } from '@tallymatic/shared';
+import { REPORT_ENGINES } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import type { ReportRunRequest } from './report-types.js';
 

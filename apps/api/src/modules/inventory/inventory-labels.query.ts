@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, ne, sql, type SQL } from 'drizzle-orm';
-import { products, stockLots, warehouses, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { products, stockLots, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 
 export interface LabelLotOptions {
@@ -28,7 +28,7 @@ function labelFilter(organizationId: string, q?: string): SQL | undefined {
   return and(...clauses);
 }
 
-export async function listLabelLots(db: TallymaticDb, organizationId: string, opts?: LabelLotOptions) {
+export async function listLabelLots(db: TezAccountDb, organizationId: string, opts?: LabelLotOptions) {
   const where = labelFilter(organizationId, opts?.q);
   const offset = Math.max(opts?.offset ?? 0, 0);
   const limit = opts?.limit === undefined ? undefined : Math.min(Math.max(opts.limit, 1), 500);

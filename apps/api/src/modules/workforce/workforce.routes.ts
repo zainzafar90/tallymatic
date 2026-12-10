@@ -1,11 +1,11 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   accrueCommissionSchema,
   createEmployeeSchema,
   createSalesTargetSchema,
   payCommissionSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { accrueSalesCommission, paySalesCommission } from './commission.service.js';
 import { createEmployee, createSalesTarget } from './employee-target.service.js';
@@ -13,7 +13,7 @@ import { getWorkforceOverview } from './workforce.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createWorkforceRoutes(db: TallymaticDb) {
+export function createWorkforceRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/workforce/*', requireRoles('owner', 'manager'));

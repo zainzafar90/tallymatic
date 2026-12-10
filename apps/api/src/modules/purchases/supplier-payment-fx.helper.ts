@@ -2,12 +2,12 @@ import { and, eq } from 'drizzle-orm';
 import {
   convertTxnToBaseMinor,
   transitionInvoiceSettlement,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   accounts, auditLogs, businessUnits, invoiceUnitSlices, receiptUnitAllocations,
-  supplierBills, supplierPayments, type TallymaticTx,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, type RecordSupplierPaymentInput } from '@tallymatic/shared';
+  supplierBills, supplierPayments, type TezAccountTx,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, type RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { resolveEffectiveExchangeRateTx, resolveForeignBankOutflowTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -16,7 +16,7 @@ import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { buildForeignSupplierPaymentPlan } from './supplier-payment-fx-plan.helper.js';
 
 export async function recordForeignSupplierPaymentTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     branchId: string;

@@ -3,14 +3,14 @@ import {
   branches,
   categories,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import type {
   CreateBranchInput,
   CreateCategoryInput,
   UpdateBranchInput,
   UpdateCategoryInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { createBranchWarehousesTx } from './branch-warehouses.helper.js';
 
@@ -22,7 +22,7 @@ export {
   updateWarehouse,
 } from './entity-crud-ops.service.js';
 
-export async function createCategory(db: TallymaticDb, orgId: string, input: CreateCategoryInput) {
+export async function createCategory(db: TezAccountDb, orgId: string, input: CreateCategoryInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select({ id: categories.id }).from(categories)
       .where(and(eq(categories.organizationId, orgId), sql`LOWER(${categories.name}) = LOWER(${input.name})`)).limit(1);
@@ -37,7 +37,7 @@ export async function createCategory(db: TallymaticDb, orgId: string, input: Cre
   });
 }
 
-export async function updateCategory(db: TallymaticDb, orgId: string, id: string, input: UpdateCategoryInput) {
+export async function updateCategory(db: TezAccountDb, orgId: string, id: string, input: UpdateCategoryInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select().from(categories)
       .where(and(eq(categories.id, id), eq(categories.organizationId, orgId)))
@@ -78,7 +78,7 @@ export async function updateCategory(db: TallymaticDb, orgId: string, id: string
   });
 }
 
-export async function listBranches(db: TallymaticDb, orgId: string) {
+export async function listBranches(db: TezAccountDb, orgId: string) {
   return withTenantTx(db, orgId, async (tx) => {
     const rows = await tx.select().from(branches)
       .where(eq(branches.organizationId, orgId))
@@ -88,7 +88,7 @@ export async function listBranches(db: TallymaticDb, orgId: string) {
   });
 }
 
-export async function createBranch(db: TallymaticDb, orgId: string, input: CreateBranchInput) {
+export async function createBranch(db: TezAccountDb, orgId: string, input: CreateBranchInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [dup] = await tx.select({ id: branches.id }).from(branches)
       .where(and(eq(branches.organizationId, orgId), eq(branches.code, input.code))).limit(1);
@@ -117,7 +117,7 @@ export async function createBranch(db: TallymaticDb, orgId: string, input: Creat
   });
 }
 
-export async function updateBranch(db: TallymaticDb, orgId: string, id: string, input: UpdateBranchInput) {
+export async function updateBranch(db: TezAccountDb, orgId: string, id: string, input: UpdateBranchInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select().from(branches)
       .where(and(eq(branches.id, id), eq(branches.organizationId, orgId))).limit(1);

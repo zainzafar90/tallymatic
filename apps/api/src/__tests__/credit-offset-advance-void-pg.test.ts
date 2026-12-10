@@ -7,13 +7,13 @@ import {
   receiptUnitAllocations,
   salesInvoices,
   withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'POST' | 'PATCH', path: string, body: unknown, idem?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -33,7 +33,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Credit Offsets, Advance WHT & Void, 
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Audit Acct ${sfx}`, slug: `aa-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `aa-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `aa-${sfx}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

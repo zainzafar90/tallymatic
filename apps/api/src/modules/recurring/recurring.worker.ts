@@ -1,7 +1,7 @@
 import { and, eq, lte } from 'drizzle-orm';
 import type PgBoss from 'pg-boss';
-import { computeMissedScheduledDates, type RecurrencePattern } from '@tallymatic/accounting-core';
-import { recurringTemplates, type TallymaticDb } from '@tallymatic/db';
+import { computeMissedScheduledDates, type RecurrencePattern } from '@tezaccount/accounting-core';
+import { recurringTemplates, type TezAccountDb } from '@tezaccount/db';
 import { JOB_QUEUES } from '../../infra/jobs.js';
 import { logError } from '../../infra/logger.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -13,7 +13,7 @@ export interface RecurrenceJobPayload {
   scheduledDate?: string;
 }
 
-async function enqueueDueTemplates(boss: PgBoss, adminDb: TallymaticDb): Promise<void> {
+async function enqueueDueTemplates(boss: PgBoss, adminDb: TezAccountDb): Promise<void> {
   const today = todayIsoDate();
   const due = await adminDb
     .select()
@@ -48,8 +48,8 @@ async function enqueueDueTemplates(boss: PgBoss, adminDb: TallymaticDb): Promise
 /* Registers pg-boss scanner and tenant-safe recurring executor */
 export async function registerRecurringWorker(
   boss: PgBoss,
-  adminDb: TallymaticDb,
-  appDb: TallymaticDb
+  adminDb: TezAccountDb,
+  appDb: TezAccountDb
 ): Promise<void> {
   boss.on('error', (err) => {
     logError('worker.queue_error', 'pg-boss queue error', err, { queue: JOB_QUEUES.RECURRENCE_EXECUTE });

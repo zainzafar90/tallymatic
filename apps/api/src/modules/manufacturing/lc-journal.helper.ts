@@ -1,5 +1,5 @@
-import { convertTxnToBaseMinor, type JournalLineInput, type LcSettlementResult } from '@tallymatic/accounting-core';
-import { CURRENCY_BY_CODE, minorStringToBigInt, toMinor, type ExchangeRateInput } from '@tallymatic/shared';
+import { convertTxnToBaseMinor, type JournalLineInput, type LcSettlementResult } from '@tezaccount/accounting-core';
+import { CURRENCY_BY_CODE, minorStringToBigInt, toMinor, type ExchangeRateInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 

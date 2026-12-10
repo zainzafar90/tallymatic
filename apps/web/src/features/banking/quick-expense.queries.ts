@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PostCashVoucherInput } from '@tallymatic/shared';
+import type { PostCashVoucherInput } from '@tezaccount/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { fetchExpenseForm, postCashVoucher } from './banking.api';
 

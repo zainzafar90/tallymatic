@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
-import type { ProfitAndLossReport, TrialBalanceReport, TrialBalanceRow } from '@tallymatic/accounting-core';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber, type AccountCategory, type MinorUnits } from '@tallymatic/shared';
+import type { ProfitAndLossReport, TrialBalanceReport, TrialBalanceRow } from '@tezaccount/accounting-core';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber, type AccountCategory, type MinorUnits } from '@tezaccount/shared';
 import { queryHybridAccountTotalsTx } from './ledger-month-snapshots.helper.js';
 
 export interface SqlTbAccountMeta {
@@ -69,7 +69,7 @@ export function buildTrialBalanceFromTotals(
 }
 
 export async function queryAccrualTrialBalanceSqlTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     acctRows: SqlTbAccountMeta[];
@@ -138,7 +138,7 @@ export function deriveProfitAndLossFromTb(tb: TrialBalanceReport, businessUnitId
 }
 
 export async function queryNominalActivitySqlTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     businessUnitId?: string;

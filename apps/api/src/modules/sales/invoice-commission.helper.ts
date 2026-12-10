@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm';
-import { computeSalesCommission } from '@tallymatic/accounting-core';
-import { employees, organizations, type TallymaticTx } from '@tallymatic/db';
-import type { CommissionTaxBasis } from '@tallymatic/shared';
+import { computeSalesCommission } from '@tezaccount/accounting-core';
+import { employees, organizations, type TezAccountTx } from '@tezaccount/db';
+import type { CommissionTaxBasis } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 
 export async function resolveInvoiceCommissionTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     salespersonId?: string;

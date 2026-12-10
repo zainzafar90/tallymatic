@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import type { organizations } from '@tallymatic/db';
+import type { organizations } from '@tezaccount/db';
 
 export type PdfDoc = PDFKit.PDFDocument;
 

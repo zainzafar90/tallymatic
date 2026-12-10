@@ -5,10 +5,10 @@ set -euo pipefail
 # Validates SHA-256 checksum, verifies pg_restore --list, ensures least-privilege roles exist
 # BEFORE pg_restore (so archived CREATE POLICY statements succeed on clean DR clusters),
 # restores data, and re-applies RLS policies and least-privilege grants.
-# Usage: ./ops/restore-from-r2.sh tallymatic-2026-12-06T06-00-00Z.dump.enc [target_db]
+# Usage: ./ops/restore-from-r2.sh tezaccount-2026-12-06T06-00-00Z.dump.enc [target_db]
 
 BACKUP_KEY="${1:?Usage: restore-from-r2.sh <filename.dump.enc> [target_db]}"
-TARGET_DB="${2:-tallymatic_restore_verify}"
+TARGET_DB="${2:-tezaccount_restore_verify}"
 RLS_SQL="${RLS_SQL_PATH:-/sql/rls-and-invariants.sql}"
 
 if [[ ! "${TARGET_DB}" =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,62}$ ]]; then
@@ -16,12 +16,12 @@ if [[ ! "${TARGET_DB}" =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,62}$ ]]; then
   exit 1
 fi
 
-if [[ ! "${BACKUP_KEY}" =~ ^tallymatic-[0-9T:-]+Z\.dump\.enc$ ]]; then
+if [[ ! "${BACKUP_KEY}" =~ ^tezaccount-[0-9T:-]+Z\.dump\.enc$ ]]; then
   echo "[restore] ERROR: Invalid backup filename: ${BACKUP_KEY}" >&2
   exit 1
 fi
 
-WORK_DIR="$(mktemp -d /tmp/tallymatic-restore-XXXXXX)"
+WORK_DIR="$(mktemp -d /tmp/tezaccount-restore-XXXXXX)"
 TMP_ENC="${WORK_DIR}/${BACKUP_KEY}"
 TMP_SHA="${TMP_ENC}.sha256"
 TMP_DUMP="${WORK_DIR}/restore.dump"
@@ -50,7 +50,7 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
 echo "[restore] Verifying archive table of contents..."
 pg_restore --list "${TMP_DUMP}" >/dev/null
 
-# Ensure tallymatic_app and tallymatic_auth exist BEFORE pg_restore runs CREATE POLICY statements
+# Ensure tezaccount_app and tezaccount_auth exist BEFORE pg_restore runs CREATE POLICY statements
 echo "[restore] Ensuring least-privilege roles exist on cluster..."
 psql -d postgres -v ON_ERROR_STOP=1 \
   -v "app_pw=${POSTGRES_APP_PASSWORD:?Missing POSTGRES_APP_PASSWORD}" \
@@ -59,11 +59,11 @@ SELECT set_config('app.restore_app_pw', :'app_pw', false);
 SELECT set_config('app.restore_auth_pw', :'auth_pw', false);
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_app') THEN
-    EXECUTE format('CREATE ROLE tallymatic_app LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', current_setting('app.restore_app_pw'));
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tezaccount_app') THEN
+    EXECUTE format('CREATE ROLE tezaccount_app LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', current_setting('app.restore_app_pw'));
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tallymatic_auth') THEN
-    EXECUTE format('CREATE ROLE tallymatic_auth LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', current_setting('app.restore_auth_pw'));
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tezaccount_auth') THEN
+    EXECUTE format('CREATE ROLE tezaccount_auth LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', current_setting('app.restore_auth_pw'));
   END IF;
 END $$;
 SQL

@@ -1,6 +1,6 @@
-import { CASH_BASIS_VOUCHER_TYPES } from '@tallymatic/accounting-core';
-import type { journalEntries, journalLines } from '@tallymatic/db';
-import { minorToNumber, type VoucherType } from '@tallymatic/shared';
+import { CASH_BASIS_VOUCHER_TYPES } from '@tezaccount/accounting-core';
+import type { journalEntries, journalLines } from '@tezaccount/db';
+import { minorToNumber, type VoucherType } from '@tezaccount/shared';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export function buildLedgerActivityReport(params: {

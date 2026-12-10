@@ -1,9 +1,9 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import {
   inventoryCostLayers, products, supplierBills, suppliers, warehouses,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { canActorViewCostInsightTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
@@ -27,7 +27,7 @@ export interface ProductCostInsightResult {
 }
 
 export async function getProductCostInsight(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   productId: string,
   actor?: CostActorContext

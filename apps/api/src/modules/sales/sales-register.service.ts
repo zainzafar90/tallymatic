@@ -2,9 +2,9 @@ import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, customers, employees, invoiceUnitSlices,
   products, salesInvoiceLines, salesInvoices, stockLots,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { hasActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
@@ -36,7 +36,7 @@ function calcDaysPastDue(todayIso: string, dueDate: string, docType: string, sta
 }
 
 export async function listSalesInvoicesRegister(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   opts?: SalesRegisterQueryOptions,
   actor?: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> }

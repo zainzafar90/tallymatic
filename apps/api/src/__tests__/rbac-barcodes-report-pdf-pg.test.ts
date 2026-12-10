@@ -2,7 +2,7 @@ import { verifyPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { authAccounts, createDb } from '@tallymatic/db';
+import { authAccounts, createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { mapRoleCapabilities, todayIsoDate } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -10,8 +10,8 @@ import { decodeCode128BModules, encodeCode128B } from '../modules/pdf/code128.he
 import { renderReportPdfBuffer } from '../modules/reports/report-pdf.renderer.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, idem?: string) {
   const headers: Record<string, string> = {};
@@ -80,7 +80,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC Enforcement, Order Guardrails, 
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Audit Sec ${sfx}`, slug: `as-${sfx}` });
     const { org: org2 } = await bootstrapTenantOrg(adminDb, { name: `Audit Sec2 ${sfx}`, slug: `as2-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `as-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `as-${sfx}@tezaccount.pk`);
     let sess = {
       organizationId: org.id,
       actorId: ownerId,
@@ -117,7 +117,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC Enforcement, Order Guardrails, 
     })).status).toBe(200);
 
     /* Add team member with initialPassword -> verify BetterAuth credential hash and cross-org hijack block */
-    const staffEmail = `staff-${sfx}@tallymatic.pk`;
+    const staffEmail = `staff-${sfx}@tezaccount.pk`;
     const addMem = await send(app, 'POST', '/api/governance/members', {
       name: 'Zara Biller', email: staffEmail, initialPassword: 'StaffPass!123', roleId: billingRoleId,
       fixedSaleRate: true, fixedDiscount: true, restrictAboveCreditLimit: true, hideCostAndMargin: true,
@@ -131,7 +131,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC Enforcement, Order Guardrails, 
     expect(await verifyPassword({ hash: cred?.password ?? '', password: 'StaffPass!123' })).toBe(true);
 
     /* Same email cannot be hijacked into org2 */
-    const org2OwnerId = await ensureOrgOwnerUser(adminDb, org2.id, `as2-${sfx}@tallymatic.pk`);
+    const org2OwnerId = await ensureOrgOwnerUser(adminDb, org2.id, `as2-${sfx}@tezaccount.pk`);
     const app2 = createApp({
       db: appDb,
       adminDb,

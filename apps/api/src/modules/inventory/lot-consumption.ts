@@ -1,11 +1,11 @@
 import { and, eq, gt, sql } from 'drizzle-orm';
-import { consumeCostLayers } from '@tallymatic/accounting-core';
+import { consumeCostLayers } from '@tezaccount/accounting-core';
 import {
   inventoryCostLayers,
   stockLots,
   warehouses,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 
 export interface ConsumeInventoryParams {
@@ -20,7 +20,7 @@ export interface ConsumeInventoryParams {
   excludeLotIds?: Set<string>;
 }
 
-export async function consumeInventoryTx(tx: TallymaticTx, params: ConsumeInventoryParams) {
+export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInventoryParams) {
   if (!params.allowQuarantine) {
     const [wh] = await tx
       .select({ warehouseType: warehouses.warehouseType })

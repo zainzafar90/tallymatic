@@ -1,4 +1,4 @@
-import type { FiscalMode, UpdateOrganizationProfileInput } from '@tallymatic/shared';
+import type { FiscalMode, UpdateOrganizationProfileInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export interface OrganizationProfileDto {

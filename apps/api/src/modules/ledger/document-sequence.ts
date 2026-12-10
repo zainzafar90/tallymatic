@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { branches, documentSequences, type TallymaticTx } from '@tallymatic/db';
-import type { VoucherType } from '@tallymatic/shared';
+import { branches, documentSequences, type TezAccountTx } from '@tezaccount/db';
+import type { VoucherType } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { currentFiscalYear } from '../../infra/tenant-context.js';
 
@@ -40,7 +40,7 @@ function formatBranchTag(code: string | undefined, branchId: string): string {
 }
 
 export async function nextDocumentNumberTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   branchId: string,
   docType: VoucherType | 'TRF',
@@ -96,7 +96,7 @@ export async function nextDocumentNumberTx(
 }
 
 export async function nextMasterCodeTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   entityCode: 'CUST' | 'SUP' | 'SKU'
 ): Promise<string> {

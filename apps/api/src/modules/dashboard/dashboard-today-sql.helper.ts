@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import type { TallymaticTx } from '@tallymatic/db';
+import type { TezAccountTx } from '@tezaccount/db';
 
-export async function queryDashboardTodaySqlTx(tx: TallymaticTx, organizationId: string, today: string, branchId?: string) {
+export async function queryDashboardTodaySqlTx(tx: TezAccountTx, organizationId: string, today: string, branchId?: string) {
   const branchSql = branchId ? sql`AND branch_id = ${branchId}::uuid` : sql``;
   const res = await tx.execute(sql`
     SELECT

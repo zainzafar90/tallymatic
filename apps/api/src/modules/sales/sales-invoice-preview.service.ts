@@ -1,26 +1,26 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { calculateDocumentLine } from '@tallymatic/accounting-core';
+import { calculateDocumentLine } from '@tezaccount/accounting-core';
 import {
   businessUnits,
   customers,
   orgSmartSettings,
   products,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorStringToBigInt,
   minorToNumber,
   pctToBps,
   toMinor,
   type PreviewSalesInvoiceInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
 export async function previewSalesInvoice(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   input: PreviewSalesInvoiceInput
 ) {

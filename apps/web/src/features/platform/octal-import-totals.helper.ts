@@ -1,4 +1,4 @@
-import { minorToDecimalString, toMinor } from '@tallymatic/shared';
+import { minorToDecimalString, toMinor } from '@tezaccount/shared';
 
 const DEBIT_HEADERS = ['debit', 'closingdebit', 'openingdebit'];
 const CREDIT_HEADERS = ['credit', 'closingcredit', 'openingcredit'];

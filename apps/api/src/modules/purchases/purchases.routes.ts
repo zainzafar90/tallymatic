@@ -1,11 +1,11 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   createPurchaseOrderSchema,
   createSupplierBillSchema,
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
@@ -16,7 +16,7 @@ import { createSupplierBill } from './supplier-bill.service.js';
 import { createSupplierCredit } from './supplier-credit.service.js';
 import { recordSupplierPayment } from './supplier-payment.service.js';
 
-export function createPurchasesRoutes(db: TallymaticDb) {
+export function createPurchasesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/purchases/overview', requireAnyPermission(['suppliers', 'purchase_orders', 'supplier_bills', 'supplier_payments', 'supplier_credits'], 'view'));

@@ -3,9 +3,9 @@ import {
   accounts,
   journalEntries,
   journalLines,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NOMINAL_CODES } from './nominal-codes.js';
 
 const VOUCHER_LABELS: Record<string, string> = {
@@ -29,7 +29,7 @@ function controlCodesFor(partyType: 'customer' | 'supplier'): string[] {
 }
 
 export async function queryPartyBalancesAsOfTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   partyType: 'customer' | 'supplier',
   asOfDate?: string
@@ -75,7 +75,7 @@ export async function queryPartyBalancesAsOfTx(
 }
 
 export async function queryPartyStatementFromLedgerTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   partyType: 'customer' | 'supplier',
   partyId: string,

@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next';
-import type { ClaimResolution } from '@tallymatic/shared';
+import type { ClaimResolution } from '@tezaccount/shared';
 
 const RESOLUTION_KEYS: Record<ClaimResolution, ParseKeys<'ledger'>> = {
   direct_swap: 'resolution.direct_swap',

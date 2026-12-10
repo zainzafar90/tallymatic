@@ -3,7 +3,7 @@ import {
   applyClaimCreditToSlices,
   transitionInvoiceSettlement,
   type ClaimSliceAdjustmentResult,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -11,13 +11,13 @@ import {
   interUnitClearingEntries,
   invoiceUnitSlices,
   salesInvoices,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { ClaimStatus, LateClaimSurplusMode, MinorUnits } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { ClaimStatus, LateClaimSurplusMode, MinorUnits } from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
 
 export async function applyClaimCreditSlicesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     invoice: typeof salesInvoices.$inferSelect;
     lockedSlices: Array<typeof invoiceUnitSlices.$inferSelect>;
@@ -82,7 +82,7 @@ export async function applyClaimCreditSlicesTx(
 }
 
 export async function persistClaimAndClearingsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     claimNumber: string;

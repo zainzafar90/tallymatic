@@ -1,11 +1,11 @@
 import { and, eq, gte, lte, ne } from 'drizzle-orm';
-import { quotationMachine, transition, type QuotationDocStatus } from '@tallymatic/accounting-core';
+import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs, claims, commissionPayouts, customers, fiscalOutboxEvents, fulfillmentNotes,
   invoiceUnitSlices, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import type { VoidDocumentInput } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import type { VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -14,7 +14,7 @@ import { restoreFifoConsumptionsTx } from '../ledger/subledger-void-clearing.hel
 export { voidSalesReceipt } from './sales-receipt-void.service.js';
 
 export async function voidSalesInvoice(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: VoidDocumentInput & { organizationId: string; invoiceId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

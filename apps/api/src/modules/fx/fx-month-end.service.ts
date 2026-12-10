@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, or } from 'drizzle-orm';
-import { computeFxRevaluationDeltaMinor, type JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, fxRevaluations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, normalizeExchangeRateString, type RunMonthEndRevaluationInput } from '@tallymatic/shared';
+import { computeFxRevaluationDeltaMinor, type JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, auditLogs, fxRevaluations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, normalizeExchangeRateString, type RunMonthEndRevaluationInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -14,7 +14,7 @@ import { collectFxExposuresTx } from './fx-exposures.query.js';
 export { listFxExposures } from './fx-exposures.query.js';
 
 export async function runMonthEndFxRevaluation(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: RunMonthEndRevaluationInput & { organizationId: string; actorId?: string; canViewBanks?: boolean; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

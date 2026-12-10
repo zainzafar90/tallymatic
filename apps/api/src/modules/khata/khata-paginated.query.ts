@@ -1,12 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import {
   accounts, businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices,
   journalEntries, journalLines, organizations, products, receiptUnitAllocations,
   salesInvoiceLines, salesInvoices, salesReceipts, stockLots,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { queryDashboardDivisionCashSqlTx } from '../dashboard/dashboard-metrics-sql.helper.js';
@@ -17,7 +17,7 @@ import { mapCustomersForKhata } from './khata-customer-mapper.js';
 import { queryKhataPartyPageTx } from './khata-party-page.query.js';
 
 export async function getKhataOverviewSlim(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   todayIso: string,
   opts: { limit?: number; offset?: number; q?: string; slim?: boolean; customerId?: string; showZero?: boolean },

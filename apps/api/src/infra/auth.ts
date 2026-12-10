@@ -9,7 +9,7 @@ import {
   authVerifications,
   createDb,
   users,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { logError, logWarn, redactLogText } from './logger.js';
 
 export interface AuthSessionResult {
@@ -17,7 +17,7 @@ export interface AuthSessionResult {
   session?: { id?: string; activeOrganizationId?: string | null };
 }
 
-export interface TallymaticAuth {
+export interface TezAccountAuth {
   handler: (request: Request) => Promise<Response>;
   getSession: (headers: Headers) => Promise<AuthSessionResult | null>;
 }
@@ -28,7 +28,7 @@ export function createAuth(options: {
   baseUrl: string;
   trustedOrigins?: string[];
   isProduction?: boolean;
-}): TallymaticAuth {
+}): TezAccountAuth {
   const authDb = createDb(options.databaseUrl);
   const instance = betterAuth({
     database: drizzleAdapter(authDb, {

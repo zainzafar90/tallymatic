@@ -8,8 +8,8 @@ import {
   salesOrders,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
@@ -17,7 +17,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 export async function dispatchSalesOrderGdn(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; orderId: string; docDate: string; warehouseId?: string; notes?: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

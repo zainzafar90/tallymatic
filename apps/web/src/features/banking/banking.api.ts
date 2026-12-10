@@ -5,7 +5,7 @@ import type {
   PostCashVoucherInput,
   PostContraPaymentInput,
   TransitionPdcInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type {
   BankActivityRowDto,

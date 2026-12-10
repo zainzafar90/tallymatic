@@ -1,5 +1,5 @@
 {
-  "name": "@tallymatic/web",
+  "name": "@tezaccount/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",
-    "@tallymatic/accounting-core": "workspace:*",
-    "@tallymatic/shared": "workspace:*",
+    "@tezaccount/accounting-core": "workspace:*",
+    "@tezaccount/shared": "workspace:*",
     "@tanstack/react-query": "^5.66.0",
     "i18next": "^27.2.11",
     "lucide-react": "^0.475.0",

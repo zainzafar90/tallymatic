@@ -8,14 +8,14 @@ import {
   orgMemberPolicies,
   stockLots,
   withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { reconstructHistoricalLayersTx } from '../modules/reports/historical-stock.helper.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { seedDemoShopSubscription } from '../modules/tenant/seed-demo-subscription.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'GET' | 'POST', path: string, body?: unknown, key?: string) {
   return app.request(path, {
@@ -32,7 +32,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Zero-Cost Claim & RMA Lock-Date Enfo
   it('enforces fixed and rolling lock dates on zero-cost swaps and RMAs and dates historical swaps cleanly', async () => {
     const suffix = `${Date.now().toString().slice(-6)}zl`;
     const { org } = await bootstrapTenantOrg(adminDb, { name: `ZeroLock ${suffix}`, slug: `zl-${suffix}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `zl-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `zl-${suffix}@tezaccount.pk`);
 
     await seedDemoShopSubscription(adminDb, org.id);
 

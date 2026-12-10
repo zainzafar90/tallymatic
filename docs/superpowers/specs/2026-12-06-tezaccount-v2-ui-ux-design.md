@@ -1,10 +1,10 @@
-# Tallymatic v2 UI/UX Design Spec
+# TezAccount v2 UI/UX Design Spec
 
 **Date:** 2026-12-06
 **Status:** Approved by user
 
 ## 1. Design Direction
-Unite **legacy Tallymatic's Tailwind Catalyst visual language** (zinc outer canvas, elevated white/dark rounded desktop sheet, hairline `<Divider />` metrics, tactile beveled buttons, crisp badges, `@headlessui/react` accessible menus/dialogs, `sonner` toasts, Light + Dark mode) with **Pakistani mobile-first Khata ergonomics** (Easy Khata / DigiKhata thumb-zone workflows) while remaining 100% industry-agnostic for multi-tenant SaaS commercialization.
+Unite **legacy TezAccount's Tailwind Catalyst visual language** (zinc outer canvas, elevated white/dark rounded desktop sheet, hairline `<Divider />` metrics, tactile beveled buttons, crisp badges, `@headlessui/react` accessible menus/dialogs, `sonner` toasts, Light + Dark mode) with **Pakistani mobile-first Khata ergonomics** (Easy Khata / DigiKhata thumb-zone workflows) while remaining 100% industry-agnostic for multi-tenant SaaS commercialization.
 
 ## 2. Visual System (Catalyst on Tailwind v4 + React 19)
 - **Surfaces:**
@@ -20,7 +20,7 @@ Unite **legacy Tallymatic's Tailwind Catalyst visual language** (zinc outer canv
   - `sonner` toasts for transaction feedback; `prefers-reduced-motion` respected.
 
 ## 3. Adaptive Hybrid Responsive Architecture
-- **Desktop (`>= 1024px / lg`):** Legacy Tallymatic `SidebarLayout` (`w-64` fixed sidebar with Org/Branch header + `FBR: OFF` badge, grouped nav for Khata, Shelf-Warranty & RMA, General Ledger & Division Cashbox, Reports Center 413; footer account dropdown with Light/Dark theme, 3-mode locale, `⌘K`, and `/docs`). Khata renders clean Master-Detail.
+- **Desktop (`>= 1024px / lg`):** Legacy TezAccount `SidebarLayout` (`w-64` fixed sidebar with Org/Branch header + `FBR: OFF` badge, grouped nav for Khata, Shelf-Warranty & RMA, General Ledger & Division Cashbox, Reports Center 413; footer account dropdown with Light/Dark theme, 3-mode locale, `⌘K`, and `/docs`). Khata renders clean Master-Detail.
 - **Mobile (`< 1024px`):**
   - Compact top bar (`Org`, 1-tap locale cycle, Light/Dark toggle, sidebar drawer button).
   - Pinned 4-tab bottom bar (`Khata`, `Stock/RMA`, `Ledger`, `Reports`, 48px touch targets, safe-area inset).

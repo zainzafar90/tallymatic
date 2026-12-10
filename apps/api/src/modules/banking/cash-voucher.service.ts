@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { accounts, auditLogs, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import type { PostCashVoucherInput } from '@tallymatic/shared';
+import { accounts, auditLogs, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { PostCashVoucherInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -12,7 +12,7 @@ import { QUICK_EXPENSE_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
 export async function postCashVoucher(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PostCashVoucherInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

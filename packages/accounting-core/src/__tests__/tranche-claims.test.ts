@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minorToDecimalString, toMinor } from '@tallymatic/shared';
+import { minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { allocateTranche, type DivisionSlice } from '../tranche-allocator.js';
 import { allocateLumpSumAcrossInvoices } from '../tranche-lump-sum.js';
 import { applyClaimCreditToSlices } from '../claim-slice-adjuster.js';

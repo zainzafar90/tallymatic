@@ -1,5 +1,5 @@
-import type { TallymaticTx } from '@tallymatic/db';
-import { minorStringToBigInt, mulQtyMinor, toMinor, type MinorUnits } from '@tallymatic/shared';
+import type { TezAccountTx } from '@tezaccount/db';
+import { minorStringToBigInt, mulQtyMinor, toMinor, type MinorUnits } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import type { InvoiceLineRequest } from '../sales/invoice-line-builder.js';
@@ -31,7 +31,7 @@ function lineGrossMinor(
 }
 
 export async function applyPosCartDiscountTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   input: PosDiscountInput
 ): Promise<InvoiceLineRequest[]> {
   const value = input.discountValue ?? 0;

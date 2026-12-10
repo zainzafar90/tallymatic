@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { refundSalesReceiptSchema, voidDocumentSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { refundSalesReceiptSchema, voidDocumentSchema } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { voidSupplierBill, voidSupplierPayment } from '../purchases/purchase-void.service.js';
 import { refundSalesReceipt } from '../sales/sales-receipt-refund.service.js';
@@ -8,7 +8,7 @@ import { voidSalesInvoice, voidSalesReceipt } from '../sales/sales-void-refund.s
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createVoidRefundRoutes(db: TallymaticDb) {
+export function createVoidRefundRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/sales/invoices/:id/void', requireRoles('owner', 'manager'));

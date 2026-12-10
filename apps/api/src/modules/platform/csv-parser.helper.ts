@@ -1,4 +1,4 @@
-import { toMinor } from '@tallymatic/shared';
+import { toMinor } from '@tezaccount/shared';
 
 export function sanitizeMoneyCsv(raw: string | undefined): bigint | null {
   if (!raw || raw.trim() === '') {

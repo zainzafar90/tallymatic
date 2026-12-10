@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorStringToBigInt, toMinor, type CreateManualJournalInput } from '@tallymatic/shared';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, auditLogs, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorStringToBigInt, toMinor, type CreateManualJournalInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -23,7 +23,7 @@ function resolveSideMinor(minorStr: string | undefined, major: string | number |
 }
 
 export async function postManualJournal(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateManualJournalInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { customers, suppliers, withTenantTx, type TallymaticDb, type TallymaticTx } from '@tallymatic/db';
+import { customers, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import {
   minorStringToBigInt,
   toMinor,
   type CreateCustomerInput,
   type UpdateCustomerInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
@@ -25,7 +25,7 @@ function resolveOptionalMinor(minorStr: string | undefined, major: string | numb
 }
 
 async function assertLinkedSupplierTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   supplierId: string | null | undefined
 ): Promise<void> {
@@ -45,7 +45,7 @@ async function assertLinkedSupplierTx(
 }
 
 export async function createCustomer(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateCustomerInput & { organizationId: string; idempotencyKey?: string; hidePortalToken?: boolean }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -100,7 +100,7 @@ export async function createCustomer(
 }
 
 export async function updateCustomer(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateCustomerInput & { organizationId: string; customerId: string; hidePortalToken?: boolean }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

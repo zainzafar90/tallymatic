@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -9,8 +9,8 @@ import { createProduct } from '../modules/masters/product-masters.service.js';
 import { createSupplier } from '../modules/masters/supplier-masters.service.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function sendJson(app: ReturnType<typeof createApp>, method: string, path: string, body: unknown) {
   return app.request(path, {
@@ -29,7 +29,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Operations Modules Edge-Case Regress
     const today = todayIsoDate();
     const tenantA = await bootstrapTenantOrg(adminDb, { name: `W3HardA ${suffix}`, slug: `w3ha-${suffix}` });
     const tenantB = await bootstrapTenantOrg(adminDb, { name: `W3HardB ${suffix}`, slug: `w3hb-${suffix}` });
-    const ownerA = await ensureOrgOwnerUser(adminDb, tenantA.org.id, `w3ha-${suffix}@tallymatic.pk`);
+    const ownerA = await ensureOrgOwnerUser(adminDb, tenantA.org.id, `w3ha-${suffix}@tezaccount.pk`);
     const { customer: custB } = await createCustomer(appDb, { organizationId: tenantB.org.id, businessName: 'Org B Cust', termDays: 0, defaultDiscountPct: 0, isTaxFiler: true });
     const { businessUnit: unitB } = await createBusinessUnit(appDb, { organizationId: tenantB.org.id, code: 'UB', name: 'Unit B', colorHex: '#111111', priorityRank: 1, isDefault: true });
 

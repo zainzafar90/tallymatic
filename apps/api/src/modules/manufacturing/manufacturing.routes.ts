@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   cancelLcSchema,
   createBomSchema,
@@ -9,7 +9,7 @@ import {
   runAssemblyJobSchema,
   settleLcSchema,
   utilizeLcSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { runAssemblyJob } from './assembly-job.service.js';
 import { createBom } from './bom.service.js';
@@ -20,7 +20,7 @@ import { getManufacturingOverview } from './manufacturing.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createManufacturingRoutes(db: TallymaticDb) {
+export function createManufacturingRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/manufacturing/boms', requireRoles('owner', 'manager'));

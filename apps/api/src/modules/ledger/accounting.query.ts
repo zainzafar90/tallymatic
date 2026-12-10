@@ -1,10 +1,10 @@
 import { desc, eq } from 'drizzle-orm';
-import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tallymatic/accounting-core';
+import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tezaccount/accounting-core';
 import {
   accounts, auditLogs, businessUnits, interUnitClearingEntries,
-  journalEntries, journalLines, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, type AccountCategory, type AccountingBasis } from '@tallymatic/shared';
+  journalEntries, journalLines, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, type AccountCategory, type AccountingBasis } from '@tezaccount/shared';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
@@ -13,7 +13,7 @@ import { scheduleSnapshotRefresh } from './ledger-month-snapshot-builder.helper.
 import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx, queryNominalActivitySqlTx } from './ledger-sql-aggregate.helper.js';
 
 export async function getTrialBalanceFromPg(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   options?: { basis?: AccountingBasis; businessUnitId?: string; fromDate?: string; toDate?: string }
 ) {
@@ -67,7 +67,7 @@ export async function getTrialBalanceFromPg(
 }
 
 export async function getAccountingStatements(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   basis: AccountingBasis = 'accrual',
   businessUnitId?: string,

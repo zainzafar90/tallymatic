@@ -1,4 +1,4 @@
-import type { AccountCategory } from '@tallymatic/shared';
+import type { AccountCategory } from '@tezaccount/shared';
 
 export interface SeedAccount {
   code: string;

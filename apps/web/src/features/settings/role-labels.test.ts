@@ -1,4 +1,4 @@
-import { RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
+import { RBAC_PERMISSION_CATALOG } from '@tezaccount/shared';
 import { describe, expect, it } from 'vitest';
 import { APP_LOCALES } from '../../i18n';
 import { LOCALE_RESOURCES } from '../../i18n/locale-catalog';

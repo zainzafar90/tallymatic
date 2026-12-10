@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { requireAnyPermission, todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
@@ -8,7 +8,7 @@ import { getKhataOverviewSlim } from './khata-paginated.query.js';
 import { getKhataPartyTimeline } from './khata-timeline.query.js';
 import { getPublicKhataByToken } from './public-khata.query.js';
 
-export function createKhataRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
+export function createKhataRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/khata/overview', requireAnyPermission(['sales_invoices', 'tranche_receipts', 'combined_statements'], 'view'));

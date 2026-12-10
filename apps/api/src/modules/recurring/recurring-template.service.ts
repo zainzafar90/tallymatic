@@ -1,14 +1,14 @@
 import { and, eq } from 'drizzle-orm';
-import { assertEntryDateUnlocked } from '@tallymatic/accounting-core';
-import { auditLogs, recurringTemplates, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { toMinor, type CreateRecurringTemplateInput, type UpdateRecurringStatusInput } from '@tallymatic/shared';
+import { assertEntryDateUnlocked } from '@tezaccount/accounting-core';
+import { auditLogs, recurringTemplates, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { toMinor, type CreateRecurringTemplateInput, type UpdateRecurringStatusInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { resolveActorLockPolicyTx } from '../ledger/journal-writer.js';
 import { assertRecurringAccountsValidTx, buildRecurringLines } from './recurring-draft.helper.js';
 
 export async function createRecurringTemplate(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateRecurringTemplateInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -93,7 +93,7 @@ export async function createRecurringTemplate(
 }
 
 export async function updateRecurringTemplateStatus(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateRecurringStatusInput & { organizationId: string; templateId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

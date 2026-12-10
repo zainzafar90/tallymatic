@@ -1,4 +1,4 @@
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -7,7 +7,7 @@ import { recordTranchePaymentInTx, type RecordTrancheCommand } from './tranche-p
 
 export type { RecordTrancheCommand } from './tranche-payment-tx.js';
 
-export async function recordTranchePayment(db: TallymaticDb, input: RecordTrancheCommand) {
+export async function recordTranchePayment(db: TezAccountDb, input: RecordTrancheCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, statusCode, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,

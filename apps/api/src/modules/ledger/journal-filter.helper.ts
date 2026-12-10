@@ -1,5 +1,5 @@
 import { and, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
-import { journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
+import { journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 
 export interface JournalListOptions {
@@ -38,7 +38,7 @@ export function journalFilterClauses(organizationId: string, opts?: JournalListO
   return and(...clauses);
 }
 
-export async function sumFilteredDebit(tx: TallymaticTx, where: SQL | undefined): Promise<bigint> {
+export async function sumFilteredDebit(tx: TezAccountTx, where: SQL | undefined): Promise<bigint> {
   const [row] = await tx
     .select({ total: sql<string>`COALESCE(SUM(${journalLines.debitBaseMinor}), 0)::text` })
     .from(journalLines)

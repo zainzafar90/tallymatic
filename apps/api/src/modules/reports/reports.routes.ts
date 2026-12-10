@@ -1,10 +1,10 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { exportReportSchema, runReportSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { exportReportSchema, runReportSchema } from '@tezaccount/shared';
 import type { ApiEnv } from '../../infra/tenant-context.js';
 import { executeReportEngine, exportReportFile, getEntitledReportCatalog } from './report-runner.service.js';
 
-export function createReportsRoutes(db: TallymaticDb) {
+export function createReportsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(

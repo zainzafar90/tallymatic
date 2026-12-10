@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { auditLogs, exchangeRates, organizations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { auditLogs, exchangeRates, organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   minorStringToBigInt,
   normalizeExchangeRateString,
   toMinor,
   type PostFxRevaluationInput,
   type UpsertExchangeRateInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export function resolveSignedForeignMinor(
@@ -44,7 +44,7 @@ export function resolveSignedForeignMinor(
 }
 
 export async function upsertExchangeRate(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpsertExchangeRateInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

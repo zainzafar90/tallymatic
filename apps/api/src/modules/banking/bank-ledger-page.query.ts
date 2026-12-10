@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { TallymaticTx } from '@tallymatic/db';
+import type { TezAccountTx } from '@tezaccount/db';
 
 export interface BankLedgerPageParams {
   organizationId: string;
@@ -87,7 +87,7 @@ function rangeSql(p: BankLedgerPageParams) {
 }
 
 /* Ledger pages count from the newest row; offset skips newest rows. */
-export async function queryBankLedgerPageTx(tx: TallymaticTx, p: BankLedgerPageParams): Promise<BankLedgerPage> {
+export async function queryBankLedgerPageTx(tx: TezAccountTx, p: BankLedgerPageParams): Promise<BankLedgerPage> {
   const lines = visibleLinesSql(p);
   const range = rangeSql(p);
   const upper = p.offset + p.limit;

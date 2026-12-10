@@ -9,14 +9,14 @@ import {
   tasks,
   users,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { getDefaultRolePermissions, RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { getDefaultRolePermissions, RBAC_PERMISSION_CATALOG } from '@tezaccount/shared';
 import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
 export async function getGovernanceOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {

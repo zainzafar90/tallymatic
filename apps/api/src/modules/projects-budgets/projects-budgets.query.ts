@@ -3,7 +3,7 @@ import {
   computeBudgetVariance,
   computeProfitAndLoss,
   type LedgerAccount,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   accounts,
   budgets,
@@ -12,19 +12,19 @@ import {
   journalLines,
   projects,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorStringToBigInt,
   minorToNumber,
   type AccountCategory,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { currentFiscalYear, todayIsoDate } from '../../infra/tenant-context.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export async function getProjectsBudgetsOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: CostActorContext
 ) {

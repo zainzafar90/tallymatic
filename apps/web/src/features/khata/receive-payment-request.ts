@@ -1,4 +1,4 @@
-import type { CreatePdcInput } from '@tallymatic/shared';
+import type { CreatePdcInput } from '@tezaccount/shared';
 import type { RecordTranchePayload } from './khata.api';
 import { resolveReceiptRoute, type ReceivePlan, type ReceiptMethod, type SplitMode } from './receive-payment-plan';
 

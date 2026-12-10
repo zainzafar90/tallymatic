@@ -13,15 +13,15 @@ import {
   salesReceipts,
   stockLots,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 /* Scoped single-party public statement lookup by unguessable token */
 export async function getPublicKhataByToken(
-  adminDb: TallymaticDb,
-  appDb: TallymaticDb,
+  adminDb: TezAccountDb,
+  appDb: TezAccountDb,
   token: string
 ) {
   const [match] = await adminDb

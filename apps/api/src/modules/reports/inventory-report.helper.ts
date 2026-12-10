@@ -5,14 +5,14 @@ import {
   products,
   stockLots,
   warehouses,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { reconstructHistoricalLayersTx } from './historical-stock.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runInventoryVariantTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest,
   variant: string,
   asOfDate: string

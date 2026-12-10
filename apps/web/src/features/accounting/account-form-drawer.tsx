@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { CURRENCIES_148 } from '@tallymatic/shared';
+import { CURRENCIES_148 } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';

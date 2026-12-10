@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { inferRoleFromPermissions } from '@tallymatic/shared';
+import { inferRoleFromPermissions } from '@tezaccount/shared';
 import { ForbiddenError } from './errors.js';
 import type { ActorRole, ApiEnv } from './tenant-context.js';
 

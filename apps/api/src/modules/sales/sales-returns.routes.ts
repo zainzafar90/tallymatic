@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import { assertActorPermission, type ApiEnv } from '../../infra/tenant-context.js';
 import { listReturnableInvoiceLines } from './returnable-lines.query.js';
 
@@ -11,7 +11,7 @@ const returnableLinesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
-export function createSalesReturnsRoutes(db: TallymaticDb) {
+export function createSalesReturnsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(

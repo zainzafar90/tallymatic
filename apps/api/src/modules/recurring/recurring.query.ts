@@ -1,5 +1,5 @@
 import { asc, desc } from 'drizzle-orm';
-import { computeMissedScheduledDates, type RecurrencePattern } from '@tallymatic/accounting-core';
+import { computeMissedScheduledDates, type RecurrencePattern } from '@tezaccount/accounting-core';
 import {
   accounts,
   businessUnits,
@@ -8,11 +8,11 @@ import {
   recurringExecutions,
   recurringTemplates,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 
-export async function getRecurringOverview(db: TallymaticDb, organizationId: string) {
+export async function getRecurringOverview(db: TezAccountDb, organizationId: string) {
   return withTenantTx(
     db,
     organizationId,

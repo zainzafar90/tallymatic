@@ -1,4 +1,4 @@
-import { createCatalogLookup, createReportTranslator, type ReportLocale } from '@tallymatic/shared';
+import { createCatalogLookup, createReportTranslator, type ReportLocale } from '@tezaccount/shared';
 import type { ReportExecutionResult } from './report-types.js';
 
 export function localizeReport(report: ReportExecutionResult, locale: ReportLocale): ReportExecutionResult {

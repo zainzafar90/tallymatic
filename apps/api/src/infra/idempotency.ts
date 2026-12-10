@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { idempotencyKeys, type TallymaticTx } from '@tallymatic/db';
+import { idempotencyKeys, type TezAccountTx } from '@tezaccount/db';
 import { StateConflictError } from './errors.js';
 import { currentRequestBranchId } from './request-branch.js';
 
@@ -41,7 +41,7 @@ function hashPayload(payload: unknown): string {
 }
 
 export async function runIdempotentTx<T extends Record<string, unknown>>(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   options: IdempotentTxOptions<T>
 ): Promise<{ result: T; statusCode: number; replayed: boolean }> {
   const key = options.idempotencyKey?.trim();

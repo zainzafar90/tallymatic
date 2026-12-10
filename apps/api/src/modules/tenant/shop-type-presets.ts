@@ -1,5 +1,5 @@
-import type { SmartModulesConfig } from '@tallymatic/db';
-import type { ShopType } from '@tallymatic/shared';
+import type { SmartModulesConfig } from '@tezaccount/db';
+import type { ShopType } from '@tezaccount/shared';
 import { DEFAULT_SMART_MODULES } from '../platform/smart-settings.service.js';
 
 const PRESET_OVERRIDES: Record<ShopType, Partial<SmartModulesConfig>> = {

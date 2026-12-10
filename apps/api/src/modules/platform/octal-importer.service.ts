@@ -5,9 +5,9 @@ import {
   importBatches,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { pctToBps, type OctalImportInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { pctToBps, type OctalImportInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
@@ -21,7 +21,7 @@ import {
 } from './octal-opening-importer.helper.js';
 
 export async function runOctalDataImport(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: OctalImportInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   const parsed = parseCsvTable(input.csvText);

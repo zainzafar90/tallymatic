@@ -1,4 +1,4 @@
-import type { CreateAccountInput, UpdateAccountInput } from '@tallymatic/shared';
+import type { CreateAccountInput, UpdateAccountInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export interface AccountSectionDto {

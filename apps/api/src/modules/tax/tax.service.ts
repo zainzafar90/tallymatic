@@ -5,9 +5,9 @@ import {
   taxRates,
   taxRegions,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { pctToBps, type CreateTaxRateInput, type RemitWhtPaymentInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { pctToBps, type CreateTaxRateInput, type RemitWhtPaymentInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -26,7 +26,7 @@ const TAX_ACCOUNT_BY_TYPE: Record<CreateTaxRateInput['taxType'], string> = {
 };
 
 export async function createTaxRate(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateTaxRateInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -104,7 +104,7 @@ export async function createTaxRate(
 }
 
 export async function remitWhtToFbr(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: RemitWhtPaymentInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

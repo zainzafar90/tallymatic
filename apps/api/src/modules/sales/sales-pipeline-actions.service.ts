@@ -1,13 +1,13 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { quotationMachine, transition, type QuotationDocStatus } from '@tallymatic/accounting-core';
+import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   salesOrderLines,
   salesOrders,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -18,7 +18,7 @@ export { convertSalesOrderToInvoice } from './sales-order-invoice.service.js';
 export { dispatchSalesOrderGdn } from './sales-order-dispatch.service.js';
 
 export async function convertQuoteToSalesOrder(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; quoteId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

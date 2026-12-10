@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { claims, costLayerConsumptions, createDb, inventoryCostLayers, salesInvoiceLines, stockLots, withTenantTx } from '@tallymatic/db';
+import { claims, costLayerConsumptions, createDb, inventoryCostLayers, salesInvoiceLines, stockLots, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { seedDemoShopSubscription } from '../modules/tenant/seed-demo-subscription.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'GET' | 'POST', path: string, body?: unknown, key?: string) {
   return app.request(path, {
@@ -23,7 +23,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Null Split Warranty Snapshots & Frac
   it('preserves null split warranties across SI and SO->GDN->SI and conserves fractional carrying cost', async () => {
     const suffix = `${Date.now().toString().slice(-6)}nw`;
     const { org } = await bootstrapTenantOrg(adminDb, { name: `NullWarr ${suffix}`, slug: `nw-${suffix}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `nw-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `nw-${suffix}@tezaccount.pk`);
 
     await seedDemoShopSubscription(adminDb, org.id);
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { branches, createDb, withTenantTx } from '@tallymatic/db';
+import { branches, createDb, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function sendJson(app: ReturnType<typeof createApp>, method: 'POST' | 'PATCH', path: string, body: unknown, idemKey?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -25,7 +25,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Ledger-True Party Engine (230201/120
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Ledger True ${suffix}`, slug: `f3-${suffix}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `f3-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `f3-${suffix}@tezaccount.pk`);
     let role: 'owner' | 'clerk' = 'owner';
     const app = createApp({
       db: appDb,
@@ -113,7 +113,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Ledger-True Party Engine (230201/120
     expect((await sendJson(app, 'POST', `/api/sales/invoices/${inv.invoiceId}/void`, { voidDate: '2020-01-01', reason: 'Backdated void' })).status).toBe(400);
     expect((await sendJson(app, 'POST', `/api/sales/receipts/${advSr.receiptId}/void`, { voidDate: today, reason: 'Already refunded' })).status).toBe(409);
     const { org: org2 } = await bootstrapTenantOrg(adminDb, { name: `Other Tenant ${suffix}`, slug: `f3-other-${suffix}` });
-    const otherOwnerId = await ensureOrgOwnerUser(adminDb, org2.id, `f3-other-${suffix}@tallymatic.pk`);
+    const otherOwnerId = await ensureOrgOwnerUser(adminDb, org2.id, `f3-other-${suffix}@tezaccount.pk`);
     const otherApp = createApp({
       db: appDb,
       adminDb,

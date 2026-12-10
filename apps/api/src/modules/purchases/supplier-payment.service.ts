@@ -1,9 +1,9 @@
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import {
   accounts, auditLogs, businessUnits, invoiceUnitSlices, supplierBills, supplierPayments,
-  suppliers, withTenantTx, type TallymaticDb, type TallymaticTx,
-} from '@tallymatic/db';
-import type { RecordSupplierPaymentInput } from '@tallymatic/shared';
+  suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
+} from '@tezaccount/db';
+import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -26,7 +26,7 @@ export interface RecordSupplierPaymentCommand extends RecordSupplierPaymentInput
 }
 
 export async function recordSupplierPaymentInTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   input: Omit<RecordSupplierPaymentCommand, 'idempotencyKey'>
 ) {
   const { organizationId, actorId, ...payload } = input;
@@ -199,7 +199,7 @@ export async function recordSupplierPaymentInTx(
   };
 }
 
-export async function recordSupplierPayment(db: TallymaticDb, input: RecordSupplierPaymentCommand) {
+export async function recordSupplierPayment(db: TezAccountDb, input: RecordSupplierPaymentCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {

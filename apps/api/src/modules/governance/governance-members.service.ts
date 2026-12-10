@@ -8,16 +8,16 @@ import {
   roles,
   users,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { CreateMemberInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { CreateMemberInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 
 export { deleteCustomRole, updateRoleDetails } from './governance-role-crud.service.js';
 
 export async function addOrgMember(
-  db: TallymaticDb,
-  adminDb: TallymaticDb,
+  db: TezAccountDb,
+  adminDb: TezAccountDb,
   input: CreateMemberInput & { organizationId: string; actorId?: string; actorIsOrgAdmin?: boolean }
 ) {
   if (input.actorIsOrgAdmin === false) {

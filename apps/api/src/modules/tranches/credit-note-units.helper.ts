@@ -4,8 +4,8 @@ import {
   invoiceUnitSlices,
   salesInvoiceLines,
   salesInvoices,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 
 function parseUnitBigIntRecord(raw: unknown): Map<string, bigint> | null {
@@ -29,7 +29,7 @@ function parseUnitBigIntRecord(raw: unknown): Map<string, bigint> | null {
 }
 
 async function resolveLegacyCreditNoteUnitsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   creditDoc: typeof salesInvoices.$inferSelect,
   postDiff: Record<string, unknown> | null | undefined
@@ -129,7 +129,7 @@ async function resolveLegacyCreditNoteUnitsTx(
 }
 
 export async function resolveCreditNoteUnitBalanceTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   creditDoc: typeof salesInvoices.$inferSelect
 ): Promise<Map<string, bigint>> {

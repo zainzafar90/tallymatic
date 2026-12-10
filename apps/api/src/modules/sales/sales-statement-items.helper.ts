@@ -5,10 +5,10 @@ import {
   salesInvoiceLines,
   salesInvoices,
   withTenantTx,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
@@ -21,7 +21,7 @@ export interface StatementLineItemDto {
 }
 
 export async function loadStatementInvoiceItemsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   customerId: string,
   journalIds: string[]
@@ -93,7 +93,7 @@ export async function loadStatementInvoiceItemsTx(
 }
 
 export async function listSalesCustomersRegister(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   opts?: { limit?: number; offset?: number; q?: string }
 ) {

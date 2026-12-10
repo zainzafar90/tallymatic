@@ -3,8 +3,8 @@ import {
   advanceRecurrenceDate,
   computeMissedScheduledDates,
   type RecurrencePattern,
-} from '@tallymatic/accounting-core';
-import { recurringExecutions, recurringTemplates, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+} from '@tezaccount/accounting-core';
+import { recurringExecutions, recurringTemplates, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -17,7 +17,7 @@ import {
 } from './recurring-draft.helper.js';
 
 export async function executeRecurringTemplate(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: { organizationId: string; templateId: string; scheduledDate?: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -151,7 +151,7 @@ export async function executeRecurringTemplate(
   });
 }
 
-export async function runDueRecurringForOrg(db: TallymaticDb, organizationId: string, asOfDate = todayIsoDate(), actorId?: string) {
+export async function runDueRecurringForOrg(db: TezAccountDb, organizationId: string, asOfDate = todayIsoDate(), actorId?: string) {
   const templates = await withTenantTx(db, organizationId, async (tx) =>
     tx.select().from(recurringTemplates).where(and(eq(recurringTemplates.organizationId, organizationId), eq(recurringTemplates.status, 'active')))
   );

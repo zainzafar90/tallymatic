@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minorToDecimalString, toMinor } from '@tallymatic/shared';
+import { minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { applyLandedCostAllocation, consumeCostLayers, type CostLayer } from '../fifo.js';
 
 describe('FIFO / FEFO Cost-Layer Valuation & Landed Cost Allocation', () => {

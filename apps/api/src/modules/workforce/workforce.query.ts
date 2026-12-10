@@ -1,5 +1,5 @@
 import { asc, desc, inArray } from 'drizzle-orm';
-import { computeTargetAttainmentPct } from '@tallymatic/accounting-core';
+import { computeTargetAttainmentPct } from '@tezaccount/accounting-core';
 import {
   accounts,
   businessUnits,
@@ -8,14 +8,14 @@ import {
   salesInvoices,
   salesTargets,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 
 const POSTED_STATUSES = ['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
 
-export async function getWorkforceOverview(db: TallymaticDb, organizationId: string) {
+export async function getWorkforceOverview(db: TezAccountDb, organizationId: string) {
   return withTenantTx(
     db,
     organizationId,

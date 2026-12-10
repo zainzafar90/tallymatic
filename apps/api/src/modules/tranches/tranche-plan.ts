@@ -2,14 +2,14 @@ import {
   allocateLumpSumAcrossInvoices,
   allocateTranche,
   type DivisionSlice,
-} from '@tallymatic/accounting-core';
-import type { accounts, businessUnits, invoiceUnitSlices, salesInvoices } from '@tallymatic/db';
+} from '@tezaccount/accounting-core';
+import type { accounts, businessUnits, invoiceUnitSlices, salesInvoices } from '@tezaccount/db';
 import {
   minorStringToBigInt,
   toMinor,
   type MinorUnits,
   type TrancheAllocationMode,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export function assertActiveUnitCashboxes(

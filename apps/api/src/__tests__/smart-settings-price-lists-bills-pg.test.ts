@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Smart Settings, Price Lists, Dual Supplier Bills, Sales Register & Graphs', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -14,7 +14,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Smart Settings, Price Lists, Dual Su
   it('persists Smart Settings & favourites, applies Wholesale Price Lists on SI, posts dual-grid VI, and serves Dashboard series', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `w5-erp-${suffix}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `w5-erp-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `w5-erp-${suffix}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

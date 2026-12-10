@@ -1,16 +1,16 @@
 import { and, eq } from 'drizzle-orm';
-import { auditLogs, employees, salesTargets, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { auditLogs, employees, salesTargets, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   minorToNumber,
   pctToBps,
   toMinor,
   type CreateEmployeeInput,
   type CreateSalesTargetInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
 export async function createEmployee(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateEmployeeInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -55,7 +55,7 @@ export async function createEmployee(
 }
 
 export async function createSalesTarget(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateSalesTargetInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

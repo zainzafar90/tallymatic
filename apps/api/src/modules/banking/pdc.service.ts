@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { pdcMachine, transition } from '@tallymatic/accounting-core';
+import { pdcMachine, transition } from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
@@ -7,9 +7,9 @@ import {
   postDatedCheques,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { assertPermissionOrRole, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
@@ -19,7 +19,7 @@ import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { settleClearedPdcInTx } from './pdc-settlement.js';
 
 export async function createPdc(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreatePdcInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -117,7 +117,7 @@ export async function createPdc(
 }
 
 export async function transitionPdc(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: TransitionPdcInput & {
     organizationId: string;
     pdcId: string;

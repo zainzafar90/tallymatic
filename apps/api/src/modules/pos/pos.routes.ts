@@ -1,10 +1,10 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { posCheckoutSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { posCheckoutSchema } from '@tezaccount/shared';
 import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { runPosCheckout } from './pos-checkout.service.js';
 
-export function createPosRoutes(db: TallymaticDb) {
+export function createPosRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/pos/*', requireRoles('owner', 'manager', 'clerk'));

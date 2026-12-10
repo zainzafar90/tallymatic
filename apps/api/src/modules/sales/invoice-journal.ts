@@ -1,5 +1,5 @@
-import type { JournalLineInput } from '@tallymatic/accounting-core';
-import type { MinorUnits } from '@tallymatic/shared';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
+import type { MinorUnits } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export interface InvoiceLineJournalParams {

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { TransitionPdcInput } from '@tallymatic/shared';
+import type { TransitionPdcInput } from '@tezaccount/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchBankAccountLedger,

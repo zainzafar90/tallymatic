@@ -3,16 +3,16 @@ import {
   accounts,
   businessUnits,
   withTenantTx,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { CreateBusinessUnitInput, UpdateBusinessUnitInput } from '@tallymatic/shared';
+  type TezAccountDb,
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { CreateBusinessUnitInput, UpdateBusinessUnitInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { serializeBusinessUnit } from './masters.query.js';
 
 async function assertValidCashAccountTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   accountId: string | null | undefined
 ): Promise<void> {
@@ -36,7 +36,7 @@ async function assertValidCashAccountTx(
 }
 
 export async function createBusinessUnit(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateBusinessUnitInput & { organizationId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -82,7 +82,7 @@ export async function createBusinessUnit(
 }
 
 export async function updateBusinessUnit(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateBusinessUnitInput & { organizationId: string; unitId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
-import { CURRENCIES_148, CURRENCY_BY_CODE, minorToDecimalString, toMinor, type PaymentMode, type TrancheAllocationMode } from '@tallymatic/shared';
+import { CURRENCIES_148, CURRENCY_BY_CODE, minorToDecimalString, toMinor, type PaymentMode, type TrancheAllocationMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';

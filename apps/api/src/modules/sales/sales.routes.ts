@@ -1,9 +1,9 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   batchCreateInvoicesSchema, createCombinedInvoiceSchema, createSalesCreditSchema,
   createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
@@ -16,7 +16,7 @@ import { batchCreateInvoices, getSalesInvoiceDetail, listSalesInvoicesRegister }
 const docIdParam = z.object({ id: z.string().uuid() });
 const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional() });
 
-export function createSalesRoutes(db: TallymaticDb) {
+export function createSalesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/sales/pipeline', requireAnyPermission(['sales_quotations', 'sales_orders', 'gdn', 'sales_invoices', 'sales_credits'], 'view'));

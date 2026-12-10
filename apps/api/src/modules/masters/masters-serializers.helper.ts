@@ -4,8 +4,8 @@ import {
   type customers,
   products,
   type suppliers,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 
 export function serializeCustomer(row: typeof customers.$inferSelect, hidePortalToken = false) {
   return {

@@ -1,5 +1,5 @@
-import type { SmartModulesConfig, SmartPreferencesConfig } from '@tallymatic/db';
-import { REPORT_ENGINES } from '@tallymatic/shared';
+import type { SmartModulesConfig, SmartPreferencesConfig } from '@tezaccount/db';
+import { REPORT_ENGINES } from '@tezaccount/shared';
 
 export const MAX_FAVOURITES = 80;
 export const VALID_REPORT_ENGINE_IDS = new Set(REPORT_ENGINES.map((e) => e.id));

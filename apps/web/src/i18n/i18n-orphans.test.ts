@@ -14,7 +14,7 @@ import {
   TRANCHE_ALLOCATION_MODES,
   updateOrgPlanSchema,
   WARRANTY_CAP_POLICIES,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { BANKING_TABS, VALID_VIEWS } from '../features/banking/banking-view-config';
 import { MASTER_TABS } from '../features/masters/masters-directory-rows';
 import { LOCALE_RESOURCES } from './locale-catalog';

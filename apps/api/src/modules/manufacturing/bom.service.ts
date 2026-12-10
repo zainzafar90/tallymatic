@@ -1,12 +1,12 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { explodeBomLeafComponents, type BomGraphNode } from '@tallymatic/accounting-core';
-import { auditLogs, boms, products, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { pctToBps, type CreateBomInput } from '@tallymatic/shared';
+import { explodeBomLeafComponents, type BomGraphNode } from '@tezaccount/accounting-core';
+import { auditLogs, boms, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { pctToBps, type CreateBomInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
 export async function createBom(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateBomInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

@@ -19,7 +19,7 @@ export interface PosOfflineQueue {
 }
 
 export function posQueuePrefix(orgId: string, userId: string): string {
-  return `tallymatic_pos_offline_v3:${orgId}:${userId}:`;
+  return `tezaccount_pos_offline_v3:${orgId}:${userId}:`;
 }
 
 function parseQueuedOrder(raw: string | null): QueuedPosOrder | null {
@@ -33,7 +33,7 @@ function parseQueuedOrder(raw: string | null): QueuedPosOrder | null {
 }
 
 function migrateArrayQueue(storage: PosQueueStorage, orgId: string, userId: string, prefix: string): void {
-  const arrayKey = `tallymatic_pos_offline_queue_v3:${orgId}:${userId}`;
+  const arrayKey = `tezaccount_pos_offline_queue_v3:${orgId}:${userId}`;
 
   try {
     const parsed: unknown = JSON.parse(storage.getItem(arrayKey) ?? 'null');

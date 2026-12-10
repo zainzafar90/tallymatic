@@ -10,14 +10,14 @@ import {
   salesInvoices,
   stockLots,
   withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Sales Credits, Dashboard & Report Engines', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -28,7 +28,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sales Credits, Dashboard & Report En
     const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `w4-hs1-${suffix}`);
     const { orgId: otherOrgId } = await ensureDemoShopSeeded(adminDb, appDb, `w4-hs2-${suffix}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `w4-hs-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `w4-hs-${suffix}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

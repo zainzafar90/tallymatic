@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accounts, createDb } from '@tallymatic/db';
+import { accounts, createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate, type ActorRole } from '../infra/tenant-context.js';
 import { getBankAccountLedger } from '../modules/banking/bank-activity.query.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Read guards, khata totals past the end, SQL bank ledger paging', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -17,7 +17,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Read guards, khata totals past the e
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Guard Lane ${suffix}`, slug: `gd-${suffix}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `gd-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `gd-${suffix}@tezaccount.pk`);
     let sess = {
       organizationId: org.id, actorId: ownerId, actorRole: 'owner' as ActorRole, canOverrideWarranty: true,
       isOrgAdmin: true, permissions: undefined as Record<string, string[]> | undefined,

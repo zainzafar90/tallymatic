@@ -1,5 +1,5 @@
 import { desc } from 'drizzle-orm';
-import { evaluateLotDualClockRisk } from '@tallymatic/accounting-core';
+import { evaluateLotDualClockRisk } from '@tezaccount/accounting-core';
 import {
   claims,
   landedCosts,
@@ -8,15 +8,15 @@ import {
   stockLots,
   suppliers,
   warehouses,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { generatedValueField, minorToNumber, resolveReportVariant, type GeneratedValueCode } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { generatedValueField, minorToNumber, resolveReportVariant, type GeneratedValueCode } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { runInventoryVariantTx } from './inventory-report.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runOpsAndTaxEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   const asOfDate = req.toDate ?? todayIsoDate();

@@ -5,16 +5,16 @@ import {
   type ClaimSliceAdjustmentResult,
   type JournalLineInput,
   type LayerConsumptionSplit,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   accounts,
   businessUnits,
   costLayerConsumptions,
   invoiceUnitSlices,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { LogWarrantyClaimInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { LogWarrantyClaimInput } from '@tezaccount/shared';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
@@ -41,7 +41,7 @@ export interface LogClaimCommand extends LogWarrantyClaimInput {
   idempotencyKey?: string;
 }
 
-export async function logWarrantyClaim(db: TallymaticDb, input: LogClaimCommand) {
+export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, statusCode, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,

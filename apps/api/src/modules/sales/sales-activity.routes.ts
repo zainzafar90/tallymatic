@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { isoDateSchema, previewSalesInvoiceSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { isoDateSchema, previewSalesInvoiceSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { previewSalesInvoice } from './sales-invoice-preview.service.js';
@@ -19,7 +19,7 @@ const stmtQuerySchema = z.object({
   message: 'fromDate must be on or before toDate',
 });
 
-export function createSalesActivityRoutes(db: TallymaticDb) {
+export function createSalesActivityRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/sales/receipts', requirePermission('tranche_receipts', 'view'));

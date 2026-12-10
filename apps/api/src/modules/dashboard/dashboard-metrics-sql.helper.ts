@@ -1,7 +1,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
-import { addDaysIso } from '@tallymatic/accounting-core';
-import { receiptUnitAllocations, salesReceipts, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { addDaysIso } from '@tezaccount/accounting-core';
+import { receiptUnitAllocations, salesReceipts, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 
 export interface DashboardAgingResult {
@@ -13,7 +13,7 @@ export interface DashboardAgingResult {
 
 const ZERO_BUCKETS = { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
 
-export async function queryDashboardStockSqlTx(tx: TallymaticTx, organizationId: string, today: string, branchId?: string) {
+export async function queryDashboardStockSqlTx(tx: TezAccountTx, organizationId: string, today: string, branchId?: string) {
   const branchSql = branchId ? sql`AND w.branch_id = ${branchId}::uuid` : sql``;
   const cutoff30 = addDaysIso(today, 30);
   const [valAndHealthRes, riskRes] = await Promise.all([
@@ -78,7 +78,7 @@ export async function queryDashboardStockSqlTx(tx: TallymaticTx, organizationId:
 }
 
 export async function queryDashboardAgingAndTopSqlTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; today: string; kind: 'ar' | 'ap' }
 ): Promise<DashboardAgingResult> {
   const isAr = params.kind === 'ar';
@@ -180,7 +180,7 @@ export async function queryDashboardAgingAndTopSqlTx(
   };
 }
 
-export async function queryDashboardDivisionCashSqlTx(tx: TallymaticTx, organizationId: string): Promise<Map<string, bigint>> {
+export async function queryDashboardDivisionCashSqlTx(tx: TezAccountTx, organizationId: string): Promise<Map<string, bigint>> {
   const fastRes = await tx.execute(sql`
     SELECT a.business_unit_id,
            COALESCE(SUM(a.cash_amount_minor), 0)::text AS cash_minor,

@@ -48,16 +48,16 @@ describe('pos cart storage', () => {
   });
 
   it('falls back to an empty cart on corrupt data', () => {
-    window.sessionStorage.setItem('tallymatic_pos_cart_v2:o1', '{nope');
+    window.sessionStorage.setItem('tezaccount_pos_cart_v2:o1', '{nope');
 
     expect(loadPosCart('o1').cart).toEqual([]);
   });
 
   it('carries a v1 cart and its retry id into v2 and deletes the v1 key', () => {
-    window.sessionStorage.setItem('tallymatic_pos_cart_v1:o1', JSON.stringify({ cart, clientOfflineId: 'pos-old' }));
+    window.sessionStorage.setItem('tezaccount_pos_cart_v1:o1', JSON.stringify({ cart, clientOfflineId: 'pos-old' }));
 
     expect(loadPosCart('o1')).toMatchObject({ cart, clientOfflineId: 'pos-old', submitted: null });
-    expect(window.sessionStorage.getItem('tallymatic_pos_cart_v1:o1')).toBeNull();
+    expect(window.sessionStorage.getItem('tezaccount_pos_cart_v1:o1')).toBeNull();
   });
 
   it('keeps the branch a submitted sale was frozen at and defaults old ones to none', () => {
@@ -67,7 +67,7 @@ describe('pos cart storage', () => {
 
     const legacy = { summaryTotal: 9.5, payload: saved.submitted?.payload };
 
-    window.sessionStorage.setItem('tallymatic_pos_cart_v2:o1', JSON.stringify({ ...saved, submitted: legacy }));
+    window.sessionStorage.setItem('tezaccount_pos_cart_v2:o1', JSON.stringify({ ...saved, submitted: legacy }));
 
     expect(loadPosCart('o1').submitted?.branchId).toBeNull();
   });

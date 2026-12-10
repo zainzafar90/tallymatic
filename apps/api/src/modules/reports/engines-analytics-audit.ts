@@ -1,5 +1,5 @@
 import { desc } from 'drizzle-orm';
-import { buildMonthlyCrosstab, type MonthlyMetricPoint } from '@tallymatic/accounting-core';
+import { buildMonthlyCrosstab, type MonthlyMetricPoint } from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
@@ -9,16 +9,16 @@ import {
   salesInvoices,
   supplierBills,
   suppliers,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
 
 export async function runAnalyticsAndAuditEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest,
   canViewBanks = true
 ): Promise<ReportExecutionResult> {

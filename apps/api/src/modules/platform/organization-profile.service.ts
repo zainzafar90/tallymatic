@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { auditLogs, organizations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import type { FiscalMode, UpdateOrganizationProfileInput } from '@tallymatic/shared';
+import { auditLogs, organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { FiscalMode, UpdateOrganizationProfileInput } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,7 +26,7 @@ function mapOrganizationProfile(org: typeof organizations.$inferSelect) {
   };
 }
 
-export async function getOrganizationProfile(adminDb: TallymaticDb, organizationId: string) {
+export async function getOrganizationProfile(adminDb: TezAccountDb, organizationId: string) {
   const [org] = await adminDb
     .select()
     .from(organizations)
@@ -46,8 +46,8 @@ export interface UpdateOrganizationProfileCommand extends UpdateOrganizationProf
 }
 
 export async function updateOrganizationProfile(
-  adminDb: TallymaticDb,
-  _appDb: TallymaticDb,
+  adminDb: TezAccountDb,
+  _appDb: TezAccountDb,
   input: UpdateOrganizationProfileCommand
 ) {
   return withTenantTx(adminDb, input.organizationId, async (tx) => {

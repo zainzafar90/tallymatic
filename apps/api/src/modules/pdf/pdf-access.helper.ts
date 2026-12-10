@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { orgMemberPolicies, type TallymaticTx } from '@tallymatic/db';
+import { orgMemberPolicies, type TezAccountTx } from '@tezaccount/db';
 import type { ActorRole } from '../../infra/tenant-context.js';
 
 export interface CostActorContext {
@@ -23,7 +23,7 @@ export function canActorViewBankDetails(actor?: CostActorContext): boolean {
 }
 
 export async function isCostHiddenForActorTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   actorId: string | undefined,
   actorRole: ActorRole,
@@ -58,7 +58,7 @@ export async function isCostHiddenForActorTx(
 }
 
 export async function canActorViewCostInsightTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   actor?: CostActorContext
 ): Promise<boolean> {

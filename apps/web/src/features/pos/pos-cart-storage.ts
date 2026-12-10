@@ -43,11 +43,11 @@ export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
 const EMPTY: PersistedPosCart = { cart: [], clientOfflineId: null, draft: EMPTY_POS_DRAFT, submitted: null };
 
 export function posCartStorageKey(orgId: string): string {
-  return `tallymatic_pos_cart_v2:${orgId}`;
+  return `tezaccount_pos_cart_v2:${orgId}`;
 }
 
 function loadV1Cart(orgId: string, storage: Pick<Storage, 'getItem' | 'removeItem'>): PersistedPosCart | null {
-  const key = `tallymatic_pos_cart_v1:${orgId}`;
+  const key = `tezaccount_pos_cart_v1:${orgId}`;
 
   try {
     const old = JSON.parse(storage.getItem(key) ?? 'null') as { cart?: PosCartLine[]; clientOfflineId?: string | null } | null;

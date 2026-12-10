@@ -9,9 +9,9 @@ import {
   salesInvoices,
   salesReceipts,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { queryPartyStatementFromLedgerTx } from '../ledger/party-ledger.query.js';
@@ -19,7 +19,7 @@ import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 import { loadStatementInvoiceItemsTx, type StatementLineItemDto } from './sales-statement-items.helper.js';
 
 export async function listSalesReceiptsRegister(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   opts?: { limit?: number; offset?: number; q?: string }
 ) {
@@ -134,7 +134,7 @@ export async function listSalesReceiptsRegister(
 }
 
 export async function getCustomerStatement(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   customerId: string,
   dateRange?: { fromDate?: string; toDate?: string; detailed?: boolean }

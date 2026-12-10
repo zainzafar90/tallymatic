@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { minorToNumber } from '@tallymatic/shared';
+import { minorToNumber } from '@tezaccount/shared';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';

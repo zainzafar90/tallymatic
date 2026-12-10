@@ -7,16 +7,16 @@ import {
   portalPaymentNotifications,
   salesInvoices,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, toMinor } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { encryptWebhookSecret } from './shopify-webhook.service.js';
 
 export { ingestShopifyWebhookOrder } from './shopify-webhook.service.js';
 
 export async function configureIntegration(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     provider: string;
@@ -78,7 +78,7 @@ export async function configureIntegration(
 }
 
 export async function queueOutboundMessage(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     channel: 'whatsapp' | 'email' | 'sms';
@@ -120,8 +120,8 @@ export async function queueOutboundMessage(
 }
 
 export async function submitPublicPortalPaymentProof(
-  adminDb: TallymaticDb,
-  appDb: TallymaticDb,
+  adminDb: TezAccountDb,
+  appDb: TezAccountDb,
   params: { token: string; invoiceId?: string; provider: string; referenceNo: string; amountMajor: string | number; notes?: string }
 ) {
   const [match] = await adminDb

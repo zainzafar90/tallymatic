@@ -1,11 +1,11 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   createTaxRateSchema,
   enqueueFiscalOutboxSchema,
   irisAnnexQuerySchema,
   remitWhtPaymentSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
@@ -13,7 +13,7 @@ import { getIrisAnnexH1, getIrisAnnexJ, rowsToCsv } from './iris-annex.query.js'
 import { getTaxOverview } from './tax.query.js';
 import { createTaxRate, enqueueFiscalInvoiceOutbox, remitWhtToFbr } from './tax.service.js';
 
-async function assertTaxExportAccess(db: TallymaticDb, orgId: string, actor: CostActorContext) {
+async function assertTaxExportAccess(db: TezAccountDb, orgId: string, actor: CostActorContext) {
   const hidden = await withTenantTx(
     db,
     orgId,
@@ -26,7 +26,7 @@ async function assertTaxExportAccess(db: TallymaticDb, orgId: string, actor: Cos
   }
 }
 
-export function createTaxRoutes(db: TallymaticDb) {
+export function createTaxRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/tax/rates', requireRoles('owner', 'manager'));

@@ -1,8 +1,8 @@
-import { inventoryCostLayers, stockLots, type TallymaticTx } from '@tallymatic/db';
-import type { MinorUnits } from '@tallymatic/shared';
+import { inventoryCostLayers, stockLots, type TezAccountTx } from '@tezaccount/db';
+import type { MinorUnits } from '@tezaccount/shared';
 
 export async function createQuarantineStockLotTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     productId: string;

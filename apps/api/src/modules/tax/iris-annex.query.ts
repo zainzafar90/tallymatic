@@ -9,10 +9,10 @@ import {
   suppliers,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { assertIrisAnnexAllowedTx } from './iris-annex-guard.js';
 
 export const HS_CODE_MISSING = 'MISSING';
@@ -44,7 +44,7 @@ export function rowsToCsv<T extends Record<string, string | number | boolean | n
   return [headers.join(','), ...body].join('\n');
 }
 
-export async function queryIrisAnnexH1Tx(tx: TallymaticTx, opts?: { fromDate?: string; toDate?: string }) {
+export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string }) {
   await assertIrisAnnexAllowedTx(tx, 'H1', opts);
 
   const invFilters = [
@@ -123,7 +123,7 @@ export async function queryIrisAnnexH1Tx(tx: TallymaticTx, opts?: { fromDate?: s
 }
 
 export async function getIrisAnnexH1(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   opts?: { fromDate?: string; toDate?: string }
 ) {
@@ -133,7 +133,7 @@ export async function getIrisAnnexH1(
   });
 }
 
-export async function queryIrisAnnexJTx(tx: TallymaticTx, opts?: { fromDate?: string; toDate?: string }) {
+export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string }) {
   await assertIrisAnnexAllowedTx(tx, 'J', opts);
 
   const billFilters = [
@@ -197,7 +197,7 @@ export async function queryIrisAnnexJTx(tx: TallymaticTx, opts?: { fromDate?: st
 }
 
 export async function getIrisAnnexJ(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   opts?: { fromDate?: string; toDate?: string }
 ) {

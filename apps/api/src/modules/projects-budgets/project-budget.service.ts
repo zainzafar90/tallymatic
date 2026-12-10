@@ -6,19 +6,19 @@ import {
   customers,
   projects,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import {
   minorToNumber,
   toMinor,
   type CreateBudgetInput,
   type CreateProjectInput,
   type UpdateProjectStatusInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
 export async function createProject(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateProjectInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -74,7 +74,7 @@ export async function createProject(
 }
 
 export async function updateProjectStatus(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateProjectStatusInput & { organizationId: string; projectId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -93,7 +93,7 @@ export async function updateProjectStatus(
 }
 
 export async function createBudget(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateBudgetInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

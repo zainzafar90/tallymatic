@@ -75,7 +75,7 @@ export function loadApiConfig(rawEnv: Record<string, string | undefined> = proce
   }
 
   const databaseAdminUrl =
-    parsed.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
+    parsed.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
   const betterAuthSecret =
     parsed.BETTER_AUTH_SECRET ?? 'dev-only-insecure-secret-replace-before-prod-32chars';
 
@@ -83,7 +83,7 @@ export function loadApiConfig(rawEnv: Record<string, string | undefined> = proce
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
     databaseUrl:
-      parsed.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic',
+      parsed.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount',
     databaseAdminUrl,
     databaseAuthUrl: parsed.DATABASE_AUTH_URL ?? databaseAdminUrl,
     betterAuthSecret,

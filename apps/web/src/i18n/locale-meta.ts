@@ -11,7 +11,7 @@ export interface LocaleMeta {
 }
 
 export const APP_LOCALES: readonly AppLocale[] = ['en', 'roman'];
-export const LOCALE_STORAGE_KEY = 'tallymatic-locale';
+export const LOCALE_STORAGE_KEY = 'tezaccount-locale';
 
 /* ur-Latn pins Urdu plural rules for Roman Urdu */
 export const LOCALE_META: Record<AppLocale, LocaleMeta> = {

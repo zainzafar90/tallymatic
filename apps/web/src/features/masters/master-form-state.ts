@@ -1,4 +1,4 @@
-import type { WarrantyCapPolicy } from '@tallymatic/shared';
+import type { WarrantyCapPolicy } from '@tezaccount/shared';
 import type { MasterEntityTab } from './master-create-drawer';
 import type {
   BusinessUnitMasterDto,

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { minorToDecimalString } from '@tallymatic/shared';
+import { minorToDecimalString } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';

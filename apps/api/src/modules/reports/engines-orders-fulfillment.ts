@@ -7,13 +7,13 @@ import {
   salesOrderLines,
   salesOrders,
   suppliers,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runOrdersAndFulfillmentEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
   const variant = resolveReportVariant(req.engineId, req.presetName);

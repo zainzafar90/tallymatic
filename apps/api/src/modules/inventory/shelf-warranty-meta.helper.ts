@@ -5,8 +5,8 @@ import {
   inventoryCostLayers,
   salesInvoices,
   stockLots,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 
 const QTY_SCALE = 10000n;
 
@@ -24,7 +24,7 @@ export interface QuarantineBoardMeta {
 }
 
 export async function loadShelfWarrantyMetaTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     lotRows: Array<typeof stockLots.$inferSelect>;

@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import { customers, suppliers, withTenantTx, type TallymaticDb, type TallymaticTx } from '@tallymatic/db';
-import type { CreateSupplierInput, UpdateSupplierInput } from '@tallymatic/shared';
+import { customers, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
+import type { CreateSupplierInput, UpdateSupplierInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeSupplier } from './masters.query.js';
 
 async function assertLinkedCustomerTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   customerId: string | null | undefined
 ): Promise<void> {
@@ -27,7 +27,7 @@ async function assertLinkedCustomerTx(
 }
 
 export async function createSupplier(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateSupplierInput & { organizationId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -77,7 +77,7 @@ export async function createSupplier(
 }
 
 export async function updateSupplier(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateSupplierInput & { organizationId: string; supplierId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

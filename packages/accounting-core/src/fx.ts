@@ -3,7 +3,7 @@ import {
   parseExchangeRateScaled,
   type ExchangeRateInput,
   type MinorUnits,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export function convertTxnToBaseMinor(

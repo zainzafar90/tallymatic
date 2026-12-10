@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { addDaysIso } from '@tallymatic/accounting-core';
-import { accountSections, businessUnits, createDb, products, supplierBills, suppliers, withTenantTx } from '@tallymatic/db';
+import { addDaysIso } from '@tezaccount/accounting-core';
+import { accountSections, businessUnits, createDb, products, supplierBills, suppliers, withTenantTx } from '@tezaccount/db';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { getBankAccountLedger } from '../modules/banking/bank-activity.query.js';
 import { getBankReconciliationWorkspace, saveBankReconciliation } from '../modules/banking/bank-reconciliation.service.js';
@@ -21,8 +21,8 @@ import { recordSupplierPayment } from '../modules/purchases/supplier-payment.ser
 import { getSupplierStatement } from '../modules/purchases/supplier-statement.query.js';
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Phase 1 Multi-Currency Purchases, USD Bank & Auto-Reversing FX Reval (PG 17)', () => {
   const adminDb = createDb(ADMIN_URL);

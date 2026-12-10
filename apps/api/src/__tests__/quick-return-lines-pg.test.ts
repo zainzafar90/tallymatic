@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function req(
   app: ReturnType<typeof createApp>,
@@ -36,7 +36,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Quick Return & Claim Returnable Line
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `qr-${suffix}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `qr-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `qr-${suffix}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,
@@ -190,7 +190,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Quick Return & Claim Returnable Line
 
     /* 4. Cross-tenant RLS isolation */
     const { org: otherOrg } = await bootstrapTenantOrg(adminDb, { name: `Other ${suffix}`, slug: `qro-${suffix}` });
-    const otherOwnerId = await ensureOrgOwnerUser(adminDb, otherOrg.id, `qro-${suffix}@tallymatic.pk`);
+    const otherOwnerId = await ensureOrgOwnerUser(adminDb, otherOrg.id, `qro-${suffix}@tezaccount.pk`);
     const otherApp = createApp({
       db: appDb,
       adminDb,

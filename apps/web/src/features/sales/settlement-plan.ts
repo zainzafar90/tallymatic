@@ -1,4 +1,4 @@
-import { minorToDecimalString, toMinor } from '@tallymatic/shared';
+import { minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { resolvePayAccount } from './payment-method-account';
 
 export type Settlement = 'now' | 'later';

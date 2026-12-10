@@ -1,4 +1,4 @@
-import { mulBps, type MinorUnits } from '@tallymatic/shared';
+import { mulBps, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface LayeredTaxInput {

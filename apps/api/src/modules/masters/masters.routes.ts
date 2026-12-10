@@ -1,9 +1,9 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createBusinessUnitSchema, createCustomerSchema, createProductSchema, createSupplierSchema,
   updateBusinessUnitSchema, updateCustomerSchema, updateProductSchema, updateSupplierSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { canActorViewPublicKhata, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createBusinessUnit, updateBusinessUnit } from './business-unit-masters.service.js';
@@ -14,7 +14,7 @@ import { createSupplier, updateSupplier } from './supplier-masters.service.js';
 
 const idParamSchema = z.object({ id: z.string().uuid() });
 
-export function createMastersRoutes(db: TallymaticDb) {
+export function createMastersRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/masters/*', requireRoles('owner', 'manager'));

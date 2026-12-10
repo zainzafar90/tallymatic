@@ -8,9 +8,9 @@ import {
   salesInvoices,
   salesReceipts,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -24,7 +24,7 @@ import { buildTranchePlan } from './tranche-plan.js';
 import { applyPlannedSlicesTx } from './tranche-slice-writer.js';
 
 export async function allocateReceiptAdvance(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     receiptId: string;

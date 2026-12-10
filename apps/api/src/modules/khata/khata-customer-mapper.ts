@@ -10,8 +10,8 @@ import type {
   salesInvoices,
   salesReceipts,
   stockLots,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 
 export interface CustomerMapperTables {
   customers: Array<typeof customers.$inferSelect>;

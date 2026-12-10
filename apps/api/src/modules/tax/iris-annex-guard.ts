@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm';
-import type { TallymaticTx } from '@tallymatic/db';
+import type { TezAccountTx } from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
 
 export type IrisAnnexKind = 'H1' | 'J';
 
 export async function assertIrisAnnexAllowedTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   kind: IrisAnnexKind,
   opts?: { fromDate?: string; toDate?: string }
 ): Promise<void> {

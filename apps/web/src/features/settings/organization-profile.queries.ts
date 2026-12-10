@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { UpdateOrganizationProfileInput } from '@tallymatic/shared';
+import type { UpdateOrganizationProfileInput } from '@tezaccount/shared';
 import { queryKeys } from '../../app/query-keys';
 import { fetchOrganizationProfile, patchOrganizationProfile } from './organization-profile.api';
 

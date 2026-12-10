@@ -1,14 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accounts, auditLogs, createDb, invoiceUnitSlices, journalEntries, journalLines, orgMemberPolicies, roles, salesInvoiceLines, salesInvoices, withTenantTx } from '@tallymatic/db';
+import { accounts, auditLogs, createDb, invoiceUnitSlices, journalEntries, journalLines, orgMemberPolicies, roles, salesInvoiceLines, salesInvoices, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate, type ActorRole } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { resolveCreditNoteUnitBalanceTx } from '../modules/tranches/credit-note-units.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, idem?: string) {
   const headers: Record<string, string> = {};
@@ -32,7 +32,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Governance Audit Mask, Legacy SC Pro
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `R5 Audit ${sfx}`, slug: `r5-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `r5-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `r5-${sfx}@tezaccount.pk`);
     let sess = {
       organizationId: org.id, actorId: ownerId, actorRole: 'owner' as ActorRole,
       canOverrideWarranty: true, isOrgAdmin: true, hideCostAndMargin: false,
@@ -160,7 +160,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Governance Audit Mask, Legacy SC Pro
     expect((await send(app, 'PUT', `/api/inventory/price-lists/${plId}/rates`, { items: [{ productId: pA, customPriceMajor: '800', overrideDiscounts: true }] })).status).toBe(200);
 
     const [cashierRole] = await adminDb.select({ id: roles.id }).from(roles).where(and(eq(roles.organizationId, org.id), eq(roles.name, 'Counter Cashier'))).limit(1);
-    const staffId = await ensureOrgOwnerUser(adminDb, org.id, `staff5-${sfx}@tallymatic.pk`);
+    const staffId = await ensureOrgOwnerUser(adminDb, org.id, `staff5-${sfx}@tezaccount.pk`);
 
     await adminDb.update(orgMemberPolicies).set({ isOrgAdmin: false, roleId: cashierRole?.id, fixedSaleRate: true, fixedDiscount: true })
       .where(and(eq(orgMemberPolicies.organizationId, org.id), eq(orgMemberPolicies.userId, staffId)));

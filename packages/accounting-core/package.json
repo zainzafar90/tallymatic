@@ -1,5 +1,5 @@
 {
-  "name": "@tallymatic/accounting-core",
+  "name": "@tezaccount/accounting-core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tallymatic/shared": "workspace:*"
+    "@tezaccount/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

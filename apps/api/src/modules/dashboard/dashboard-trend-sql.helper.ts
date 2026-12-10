@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import type { TallymaticTx } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import type { TezAccountTx } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import type { SqlTbAccountMeta } from '../ledger/ledger-sql-aggregate.helper.js';
 import {
   buildRecentMonthKeys,
@@ -10,7 +10,7 @@ import {
 } from './dashboard-pnl-series.helper.js';
 
 export async function queryMonthlyPnlSeriesSqlTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     todayIso: string;
@@ -121,7 +121,7 @@ export async function queryMonthlyPnlSeriesSqlTx(
 }
 
 export async function queryMonthlySalesReturnsSqlTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; todayIso: string; monthsCount: number; branchId?: string }
 ): Promise<DashboardSalesReturnsPoint[]> {
   const keys = buildRecentMonthKeys(params.todayIso, params.monthsCount);

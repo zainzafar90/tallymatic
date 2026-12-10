@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { TallymaticTx } from '@tallymatic/db';
+import type { TezAccountTx } from '@tezaccount/db';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
@@ -27,7 +27,7 @@ interface TotalsRow extends Record<string, unknown> {
 }
 
 /* Sort and zero-filter run here, before limit/offset. */
-export async function queryKhataPartyPageTx(tx: TallymaticTx, opts: KhataPartyPageOpts): Promise<KhataPartyPage> {
+export async function queryKhataPartyPageTx(tx: TezAccountTx, opts: KhataPartyPageOpts): Promise<KhataPartyPage> {
   const search = buildSearchTextTokenSql(opts.q, 'c.search_text') ?? sql`TRUE`;
   const includeZero = opts.showZero || opts.q.length > 0;
   const zeroFilter = includeZero ? sql`TRUE` : sql`COALESCE(b.bal, 0) <> 0`;

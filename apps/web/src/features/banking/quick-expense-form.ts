@@ -1,4 +1,4 @@
-import type { PostCashVoucherInput } from '@tallymatic/shared';
+import type { PostCashVoucherInput } from '@tezaccount/shared';
 
 export interface QuickExpenseDraft {
   amount: string;

@@ -1,10 +1,10 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   allocateReceiptAdvanceSchema,
   offsetSalesCreditSchema,
   recordTranchePaymentSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { offsetSalesCreditNote } from './credit-offset.service.js';
 import { allocateReceiptAdvance } from './receipt-advance-allocate.service.js';
@@ -12,7 +12,7 @@ import { recordTranchePayment } from './tranche-payment.service.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createTranchesRoutes(db: TallymaticDb) {
+export function createTranchesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/sales/tranches', requireRoles('owner', 'manager', 'clerk'), requirePermission('tranche_receipts', 'add'));

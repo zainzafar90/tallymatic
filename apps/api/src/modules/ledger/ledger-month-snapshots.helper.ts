@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { TallymaticTx } from '@tallymatic/db';
+import type { TezAccountTx } from '@tezaccount/db';
 import { planMonthSnapshotSplit, type LiveDateRange } from './gl-month-range.helper.js';
 
 export interface HybridAccountTotalsResult {
@@ -29,7 +29,7 @@ function buildRangePredicate(ranges: LiveDateRange[]) {
 }
 
 async function queryLiveRangeTotalsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     liveRanges: LiveDateRange[];
@@ -81,7 +81,7 @@ async function queryLiveRangeTotalsTx(
 }
 
 export async function queryHybridAccountTotalsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     fromDate?: string;

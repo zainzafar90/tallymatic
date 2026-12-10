@@ -1,9 +1,9 @@
 import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   customers, salesInvoices, salesOrderLines, salesOrders,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 
 export interface QuotationListOptions {
@@ -17,7 +17,7 @@ export interface QuotationListOptions {
   dateTo?: string;
 }
 
-export async function listSalesQuotations(db: TallymaticDb, organizationId: string, opts?: QuotationListOptions) {
+export async function listSalesQuotations(db: TezAccountDb, organizationId: string, opts?: QuotationListOptions) {
   const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 500);
   const offset = Math.max(opts?.offset ?? 0, 0);
   const q = (opts?.q ?? '').trim();

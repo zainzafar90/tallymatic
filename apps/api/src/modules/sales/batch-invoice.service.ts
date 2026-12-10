@@ -1,10 +1,10 @@
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, type BatchCreateInvoicesInput } from '@tallymatic/shared';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, type BatchCreateInvoicesInput } from '@tezaccount/shared';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 
 export async function batchCreateInvoices(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: BatchCreateInvoicesInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

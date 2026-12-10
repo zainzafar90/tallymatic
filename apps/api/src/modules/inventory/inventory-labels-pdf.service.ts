@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { organizations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { encodeCode128B } from '../pdf/code128.helper.js';
 import { formatMoney, renderPdfBuffer, safeText } from '../pdf/pdf-core.helper.js';
 import { listLabelLots } from './inventory-labels.query.js';
@@ -24,7 +24,7 @@ function drawCode128Barcode(doc: PDFKit.PDFDocument, rawCode: string, x: number,
   return encoded.text;
 }
 
-export async function renderShelfLabelsPdf(db: TallymaticDb, organizationId: string): Promise<Buffer> {
+export async function renderShelfLabelsPdf(db: TezAccountDb, organizationId: string): Promise<Buffer> {
   const [lots, orgRow] = await Promise.all([
     listLabelLots(db, organizationId),
     withTenantTx(db, organizationId, async (tx) => {

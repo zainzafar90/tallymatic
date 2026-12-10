@@ -1,12 +1,12 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createPdcSchema,
   postBankTransferSchema,
   postCashVoucherSchema,
   postContraPaymentSchema,
   transitionPdcSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { assertActorPermission, assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listActiveBankAccounts } from '../ledger/accounts.query.js';
 import { getExpenseFormLookup } from './banking-expense-form.query.js';
@@ -17,7 +17,7 @@ import { createPdc, transitionPdc } from './pdc.service.js';
 
 const pdcParamSchema = z.object({ id: z.string().uuid() });
 
-export function createBankingRoutes(db: TallymaticDb) {
+export function createBankingRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/banking/pdcs', requireRoles('owner', 'manager', 'clerk'));

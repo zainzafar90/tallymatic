@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { convertTxnToBaseMinor, type JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, supplierBillExpenseLines, type TallymaticTx } from '@tallymatic/db';
-import { mulBps, pctToBps, toMinor, type CreateSupplierBillInput } from '@tallymatic/shared';
+import { convertTxnToBaseMinor, type JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, supplierBillExpenseLines, type TezAccountTx } from '@tezaccount/db';
+import { mulBps, pctToBps, toMinor, type CreateSupplierBillInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import type { PendingBillFixedAsset } from '../fixed-assets/bill-asset-persist.helper.js';
 import type { ResolvedDocumentFx } from '../fx/fx-context.helper.js';
@@ -28,7 +28,7 @@ export interface PreparedBillExpenseLine {
 }
 
 export async function prepareSupplierBillExpenseLinesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     billNumber: string;
@@ -167,7 +167,7 @@ export async function prepareSupplierBillExpenseLinesTx(
 }
 
 export async function persistSupplierBillExpenseLinesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: { organizationId: string; billId: string; expenses: PreparedBillExpenseLine[] }
 ): Promise<void> {
   if (params.expenses.length === 0) {

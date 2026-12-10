@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import { branches, orgMemberPolicies, orgSmartSettings, organizations, type TallymaticTx } from '@tallymatic/db';
-import { toMinor } from '@tallymatic/shared';
+import { branches, orgMemberPolicies, orgSmartSettings, organizations, type TezAccountTx } from '@tezaccount/db';
+import { toMinor } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function loadActorInvoicePolicyTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   actorId?: string
 ) {
@@ -30,7 +30,7 @@ export async function loadActorInvoicePolicyTx(
 }
 
 export async function assertActorInvoiceGuardrailsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     actorId?: string;
@@ -96,7 +96,7 @@ export async function assertActorInvoiceGuardrailsTx(
 }
 
 export async function resolveInvoiceBranchIdTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   orgId: string,
   defaultBranchId: string,
   requestedBranchId?: string
@@ -118,7 +118,7 @@ export async function resolveInvoiceBranchIdTx(
 }
 
 export async function assertCustomerCreditLimitTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     customerId: string;
@@ -177,7 +177,7 @@ export async function assertCustomerCreditLimitTx(
 }
 
 export async function assertBaseCurrencySalesDocTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   currencyCode?: string | null
 ): Promise<void> {

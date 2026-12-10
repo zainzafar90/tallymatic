@@ -10,14 +10,14 @@ import {
   salesOrders,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, type CreateSalesPipelineDocInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createSalesPipelineDocTx } from './sales-pipeline-create.helper.js';
 
 export async function getSalesPipelineOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
 ) {
@@ -127,7 +127,7 @@ export async function getSalesPipelineOverview(
 }
 
 export async function createSalesPipelineDoc(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

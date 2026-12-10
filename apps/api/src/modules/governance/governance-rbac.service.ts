@@ -5,18 +5,18 @@ import {
   rolePermissions,
   roles,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
+  type TezAccountDb,
+} from '@tezaccount/db';
 import type {
   CreateRoleInput,
   SetRolePermissionsInput,
   UpdateMemberPolicyInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { materializeBuiltInRolePermissionsTx } from './role-defaults.helper.js';
 
 export async function createRole(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateRoleInput & { organizationId: string; actorId?: string; actorIsOrgAdmin?: boolean }
 ) {
   if (input.actorIsOrgAdmin === false) {
@@ -52,7 +52,7 @@ export async function createRole(
 }
 
 export async function setRolePermissions(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: SetRolePermissionsInput & {
     organizationId: string;
     roleId: string;
@@ -107,7 +107,7 @@ export async function setRolePermissions(
 }
 
 export async function updateMemberPolicy(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateMemberPolicyInput & {
     organizationId: string;
     targetUserId: string;

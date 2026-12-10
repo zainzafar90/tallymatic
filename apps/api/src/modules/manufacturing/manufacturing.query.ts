@@ -15,14 +15,14 @@ import {
   suppliers,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export async function getManufacturingOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: CostActorContext
 ) {

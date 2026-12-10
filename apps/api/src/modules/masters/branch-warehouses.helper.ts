@@ -1,5 +1,5 @@
 import { eq, like } from 'drizzle-orm';
-import { branches, warehouses, type TallymaticTx } from '@tallymatic/db';
+import { branches, warehouses, type TezAccountTx } from '@tezaccount/db';
 
 const CODE_MAX = 32;
 
@@ -15,7 +15,7 @@ function pickFreeCode(base: string, suffix: string, taken: Set<string>): string 
 }
 
 export async function createBranchWarehousesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   branch: { id: string; code: string; name: string }
 ): Promise<string> {

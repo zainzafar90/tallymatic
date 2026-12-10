@@ -1,12 +1,12 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function sendJson(app: ReturnType<typeof createApp>, method: 'POST' | 'PATCH', path: string, body: unknown, idemKey?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -43,8 +43,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Real Backend-Generated Vector PDF En
     const today = todayIsoDate();
     const { org: orgA } = await bootstrapTenantOrg(adminDb, { name: `PDF Shop A ${suffix}`, slug: `f2-a-${suffix}` });
     const { org: orgB } = await bootstrapTenantOrg(adminDb, { name: `PDF Shop B ${suffix}`, slug: `f2-b-${suffix}` });
-    const ownerA = await ensureOrgOwnerUser(adminDb, orgA.id, `f2-a-${suffix}@tallymatic.pk`);
-    const ownerB = await ensureOrgOwnerUser(adminDb, orgB.id, `f2-b-${suffix}@tallymatic.pk`);
+    const ownerA = await ensureOrgOwnerUser(adminDb, orgA.id, `f2-a-${suffix}@tezaccount.pk`);
+    const ownerB = await ensureOrgOwnerUser(adminDb, orgB.id, `f2-b-${suffix}@tezaccount.pk`);
 
     const makeApp = (orgId: string, actorId: string, actorRole: 'owner' | 'clerk' = 'owner') =>
       createApp({

@@ -5,9 +5,9 @@ import {
   transition,
   type DepreciationMethod,
   type FixedAssetStatus,
-} from '@tallymatic/accounting-core';
-import { accounts, depreciationRuns, fixedAssets, journalEntries, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, type RunDepreciationInput } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import { accounts, depreciationRuns, fixedAssets, journalEntries, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, type RunDepreciationInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
@@ -31,7 +31,7 @@ function computeProRataDays(acquisitionDate: string, periodYm: string): { active
 }
 
 export async function runMonthlyDepreciation(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: RunDepreciationInput & { organizationId: string; actorId?: string }
 ) {
   if (input.periodYm > input.runDate.slice(0, 7)) {

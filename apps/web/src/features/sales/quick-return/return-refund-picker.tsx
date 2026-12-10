@@ -1,4 +1,4 @@
-import { minorToNumber, toMinor, type SalesCreditRefundMode } from '@tallymatic/shared';
+import { minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Select } from '../../../components/ui/select';

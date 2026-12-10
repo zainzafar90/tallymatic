@@ -11,7 +11,7 @@ import {
   roles,
   stockLots,
   withTenantTx,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { consumeInventoryTx } from '../modules/inventory/lot-consumption.js';
@@ -22,9 +22,9 @@ import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 import { recordTranchePayment } from '../modules/tranches/tranche-payment.service.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
-const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tallymatic_auth:tallymatic_auth_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
+const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tezaccount_auth:tezaccount_auth_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Better Auth, WHT Cashbox, Per-Unit Cash P&L, FIFO Cost', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -43,7 +43,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Better Auth, WHT Cashbox, Per-Unit C
       },
     });
 
-    const email = `owner-${suffix}@tallymatic.pk`;
+    const email = `owner-${suffix}@tezaccount.pk`;
     const signUpRes = await authApp.request('/api/auth/sign-up/email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

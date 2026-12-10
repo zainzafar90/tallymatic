@@ -1,5 +1,5 @@
-import { calculateDocumentLine } from '@tallymatic/accounting-core';
-import { mulBps, pctToBps, toMinor } from '@tallymatic/shared';
+import { calculateDocumentLine } from '@tezaccount/accounting-core';
+import { mulBps, pctToBps, toMinor } from '@tezaccount/shared';
 import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
 
 const MONEY_PATTERN = /^\d+(\.\d+)?$/;

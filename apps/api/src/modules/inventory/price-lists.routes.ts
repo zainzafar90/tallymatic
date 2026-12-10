@@ -1,10 +1,10 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   assignPriceListCustomersSchema,
   createPriceListSchema,
   upsertPriceListRatesSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { serializeSafeCsv } from '../reports/ooxml-xlsx.js';
@@ -17,7 +17,7 @@ import {
 
 const idParam = z.object({ id: z.string().uuid() });
 
-export function createPriceListsRoutes(db: TallymaticDb) {
+export function createPriceListsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/inventory/price-lists', requireRoles('owner', 'manager'));

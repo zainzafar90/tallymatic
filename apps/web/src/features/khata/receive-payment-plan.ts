@@ -1,5 +1,5 @@
-import { allocateLumpSumAcrossInvoices, allocateTranche, type TrancheAllocationResult } from '@tallymatic/accounting-core';
-import { minorToDecimalString, toMinor, type MinorUnits } from '@tallymatic/shared';
+import { allocateLumpSumAcrossInvoices, allocateTranche, type TrancheAllocationResult } from '@tezaccount/accounting-core';
+import { minorToDecimalString, toMinor, type MinorUnits } from '@tezaccount/shared';
 import type { InvoiceView, TrancheMode } from './khata.types';
 import { CASH_ACCOUNT_CODE } from '../sales/payment-method-account';
 import { toCoreSlices } from './tranche-preview';

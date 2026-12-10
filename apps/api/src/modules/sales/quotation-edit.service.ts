@@ -1,17 +1,17 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeDocumentLinePricing, quotationMachine, transition, type QuotationDocStatus } from '@tallymatic/accounting-core';
+import { computeDocumentLinePricing, quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs, businessUnits, customers, employees, products,
-  salesOrderLines, salesOrders, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tallymatic/shared';
+  salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
 export async function updateSalesQuotation(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateQuotationInput & { organizationId: string; quoteId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -172,7 +172,7 @@ export async function updateSalesQuotation(
 }
 
 export async function transitionSalesQuotationStatus(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; quoteId: string; action: 'reject' | 'reopen'; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

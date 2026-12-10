@@ -1,5 +1,5 @@
 import { and, eq, gte, lte, ne } from 'drizzle-orm';
-import type { CashBasisSettlementLink, UnitCashSettlementRatio } from '@tallymatic/accounting-core';
+import type { CashBasisSettlementLink, UnitCashSettlementRatio } from '@tezaccount/accounting-core';
 import {
   invoiceUnitSlices,
   journalEntries,
@@ -9,9 +9,9 @@ import {
   salesReceipts,
   supplierBills,
   supplierPayments,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import type { MinorUnits } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import type { MinorUnits } from '@tezaccount/shared';
 
 interface UnitSliceSummary {
   documentId: string;
@@ -85,7 +85,7 @@ function buildLinksForDocuments(params: {
 }
 
 export async function buildCashSettlementLinksTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   options?: { fromDate?: string; toDate?: string }
 ): Promise<CashBasisSettlementLink[]> {
   const receiptFilters = [ne(salesReceipts.status, 'voided')];

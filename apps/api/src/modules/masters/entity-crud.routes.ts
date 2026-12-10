@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createBranchSchema,
   createCategorySchema,
@@ -9,7 +9,7 @@ import {
   updateEmployeeSchema,
   updateTaxRateSchema,
   updateWarehouseSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import {
   createBranch,
@@ -48,7 +48,7 @@ const mastersSearchQuery = z.object({
     .optional(),
 });
 
-export function createEntityCrudRoutes(db: TallymaticDb) {
+export function createEntityCrudRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/masters/categories', requireRoles('owner', 'manager'));

@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { AccountingValidationError, InvalidTransitionError } from '@tallymatic/accounting-core';
+import { AccountingValidationError, InvalidTransitionError } from '@tezaccount/accounting-core';
 import { extractPgErrorDetails, logError, logWarn, redactLogPath } from './logger.js';
 
 export class DomainError extends Error {

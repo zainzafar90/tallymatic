@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   auditLogs, costLayerConsumptions, fulfillmentNotes, salesInvoices,
-  salesOrderLines, salesOrders, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
+  salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
@@ -70,7 +70,7 @@ function buildPreConsumedByLine(
 }
 
 export async function convertSalesOrderToInvoice(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     orderId: string;

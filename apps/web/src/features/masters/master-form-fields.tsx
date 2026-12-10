@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { WarrantyCapPolicy } from '@tallymatic/shared';
+import type { WarrantyCapPolicy } from '@tezaccount/shared';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';

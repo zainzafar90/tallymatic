@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addDaysIso } from '@tallymatic/accounting-core';
-import { createDb } from '@tallymatic/db';
+import { addDaysIso } from '@tezaccount/accounting-core';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 interface OverviewShape {
   org: { id: string };

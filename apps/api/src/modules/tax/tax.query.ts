@@ -8,14 +8,14 @@ import {
   taxRates,
   taxRegions,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export async function getTaxOverview(db: TallymaticDb, organizationId: string, actor?: CostActorContext) {
+export async function getTaxOverview(db: TezAccountDb, organizationId: string, actor?: CostActorContext) {
   return withTenantTx(
     db,
     organizationId,

@@ -1,4 +1,4 @@
-import { CLAIM_RESOLUTIONS } from '@tallymatic/shared';
+import { CLAIM_RESOLUTIONS } from '@tezaccount/shared';
 import { describe, expect, it } from 'vitest';
 import { APP_LOCALES } from '../../i18n';
 import { LOCALE_RESOURCES } from '../../i18n/locale-catalog';

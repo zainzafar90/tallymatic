@@ -1,16 +1,16 @@
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, invoiceUnitSlices, products, purchaseOrderLines,
-  purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
+  purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
 export async function getPurchasesOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
   opts?: { limit?: number; offset?: number; slim?: boolean }

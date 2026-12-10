@@ -1,4 +1,4 @@
-import { mulBps, type CommissionTaxBasis, type MinorUnits } from '@tallymatic/shared';
+import { mulBps, type CommissionTaxBasis, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface CommissionCalcInput {

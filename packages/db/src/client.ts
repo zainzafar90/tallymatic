@@ -3,8 +3,8 @@ import { sql } from 'drizzle-orm';
 import { Pool } from 'pg';
 import * as schema from './schema/index.js';
 
-export type TallymaticDb = NodePgDatabase<typeof schema>;
-export type TallymaticTx = Parameters<Parameters<TallymaticDb['transaction']>[0]>[0];
+export type TezAccountDb = NodePgDatabase<typeof schema>;
+export type TezAccountTx = Parameters<Parameters<TezAccountDb['transaction']>[0]>[0];
 
 export function createPgPool(connectionString: string): Pool {
   if (!connectionString) {
@@ -21,7 +21,7 @@ export function createPgPool(connectionString: string): Pool {
   });
 }
 
-export function createDb(connectionString: string): TallymaticDb {
+export function createDb(connectionString: string): TezAccountDb {
   return drizzle(createPgPool(connectionString), { schema });
 }
 
@@ -32,9 +32,9 @@ export interface TenantTxOptions {
 
 /* Sets PostgreSQL transaction-local RLS tenant variable */
 export async function withTenantTx<T>(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
-  fn: (tx: TallymaticTx) => Promise<T>,
+  fn: (tx: TezAccountTx) => Promise<T>,
   options?: TenantTxOptions
 ): Promise<T> {
   return db.transaction(

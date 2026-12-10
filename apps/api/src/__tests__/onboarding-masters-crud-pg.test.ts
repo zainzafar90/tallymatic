@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accounts, createDb, withTenantTx } from '@tallymatic/db';
+import { accounts, createDb, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
-const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tallymatic_auth:tallymatic_auth_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
+const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tezaccount_auth:tezaccount_auth_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Session Onboarding & Masters CRUD', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -35,7 +35,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Session Onboarding & Masters CRUD', 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: `w1-${suffix}@tallymatic.pk`,
+        email: `w1-${suffix}@tezaccount.pk`,
         password: 'StrongPassword123!',
         name: 'Wave 1 Merchant',
       }),
@@ -191,7 +191,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Session Onboarding & Masters CRUD', 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: `w1-other-${suffix}@tallymatic.pk`,
+        email: `w1-other-${suffix}@tezaccount.pk`,
         password: 'StrongPassword123!',
         name: 'Other Tenant',
       }),

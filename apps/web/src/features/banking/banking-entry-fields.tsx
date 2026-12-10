@@ -1,5 +1,5 @@
-import { convertTxnToBaseMinor } from '@tallymatic/accounting-core';
-import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor } from '@tallymatic/shared';
+import { convertTxnToBaseMinor } from '@tezaccount/accounting-core';
+import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Input } from '../../components/ui/input';

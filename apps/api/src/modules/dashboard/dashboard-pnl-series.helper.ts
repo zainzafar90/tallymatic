@@ -1,5 +1,5 @@
-import type { JournalEntryRecord } from '@tallymatic/accounting-core';
-import { minorToNumber } from '@tallymatic/shared';
+import type { JournalEntryRecord } from '@tezaccount/accounting-core';
+import { minorToNumber } from '@tezaccount/shared';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

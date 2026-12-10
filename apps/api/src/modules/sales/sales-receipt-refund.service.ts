@@ -1,14 +1,14 @@
 import { and, eq } from 'drizzle-orm';
-import type { JournalLineInput } from '@tallymatic/accounting-core';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
 import {
   accounts,
   auditLogs,
   customers,
   salesReceipts,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { toMinor, type RefundSalesReceiptInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { toMinor, type RefundSalesReceiptInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -19,7 +19,7 @@ import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { consumeRefundProvenanceTx, persistRefundLinksTx } from './sales-receipt-refund-provenance.helper.js';
 
 export async function refundSalesReceipt(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: RefundSalesReceiptInput & { organizationId: string; receiptId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

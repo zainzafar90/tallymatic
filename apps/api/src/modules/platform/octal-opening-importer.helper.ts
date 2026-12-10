@@ -4,9 +4,9 @@ import {
   inventoryCostLayers,
   products,
   stockLots,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { mulQtyMinor } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { mulQtyMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -40,7 +40,7 @@ interface ValidOpeningStockRow {
 }
 
 export async function importProductsOpeningStockTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string; branchId: string; warehouseId: string;
     actorId?: string; entryDate: string; dryRun: boolean;

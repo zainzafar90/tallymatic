@@ -1,14 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accounts, createDb, journalEntries, journalLines, withTenantTx } from '@tallymatic/db';
-import { getDefaultRolePermissions } from '@tallymatic/shared';
+import { accounts, createDb, journalEntries, journalLines, withTenantTx } from '@tezaccount/db';
+import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { createApp } from '../app.js';
 import { mapRoleCapabilities, todayIsoDate, type ActorRole } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, idem?: string) {
   const headers: Record<string, string> = {};
@@ -32,7 +32,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Strict RBAC, Per-Unit Credit Provena
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const { org } = await bootstrapTenantOrg(adminDb, { name: `R2 Audit ${sfx}`, slug: `r2-${sfx}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `r2-${sfx}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `r2-${sfx}@tezaccount.pk`);
     let sess = {
       organizationId: org.id,
       actorId: ownerId,

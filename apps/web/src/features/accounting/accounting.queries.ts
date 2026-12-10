@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReverseJournalInput } from '@tallymatic/shared';
+import type { ReverseJournalInput } from '@tezaccount/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchAccountingStatements,

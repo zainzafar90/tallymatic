@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toMinor } from '@tallymatic/shared';
+import { toMinor } from '@tezaccount/shared';
 import type { InvoiceView } from './khata.types';
 import {
   buildReceivePlan, describeFullBalance, resolveReceiptRoute, resolveSplitMode, selectableBankAccounts, sumOpenMinor,

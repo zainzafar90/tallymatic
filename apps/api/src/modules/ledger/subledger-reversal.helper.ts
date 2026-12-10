@@ -5,16 +5,16 @@ import {
   journalMachine,
   transition,
   type JournalLineInput,
-} from '@tallymatic/accounting-core';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import type { JournalStatus, VoucherType } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import type { JournalStatus, VoucherType } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
 import { postJournalInTx, resolveActorLockPolicyTx } from './journal-writer.js';
 
 export async function reverseSubledgerJournalTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     journalEntryId: string | null;
@@ -124,7 +124,7 @@ export async function reverseSubledgerJournalTx(
 }
 
 export async function reverseLinkedJournalsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     sourceEntityType: string;

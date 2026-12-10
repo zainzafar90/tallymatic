@@ -1,11 +1,11 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   createStockTransferSchema,
   createUomSchema,
   createWarehouseSchema,
   upsertProductUomSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
@@ -16,7 +16,7 @@ import { createWarehouse, transferStockBetweenWarehouses } from './warehouse-tra
 
 const prodParam = z.object({ id: z.string().uuid() });
 
-export function createWarehouseRoutes(db: TallymaticDb) {
+export function createWarehouseRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/inventory/warehouses', requireRoles('owner', 'manager'));

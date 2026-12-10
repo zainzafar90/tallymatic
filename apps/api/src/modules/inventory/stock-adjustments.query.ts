@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { journalEntries, journalLines, products, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { journalEntries, journalLines, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { sumFilteredDebit } from '../ledger/journal-filter.helper.js';
@@ -39,7 +39,7 @@ function adjustmentFilter(organizationId: string, opts?: StockAdjustmentListOpti
   return and(...clauses);
 }
 
-export async function listStockAdjustments(db: TallymaticDb, organizationId: string, actor?: Actor, opts?: StockAdjustmentListOptions) {
+export async function listStockAdjustments(db: TezAccountDb, organizationId: string, actor?: Actor, opts?: StockAdjustmentListOptions) {
   const where = adjustmentFilter(organizationId, opts);
   const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 500);
   const offset = Math.max(opts?.offset ?? 0, 0);

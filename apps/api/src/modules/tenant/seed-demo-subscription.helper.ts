@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { orgSubscriptions, plans, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { orgSubscriptions, plans, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { ensureSaasPlansSeededTx } from '../reports/report-entitlements.js';
 
-export async function seedDemoShopSubscription(adminDb: TallymaticDb, organizationId: string): Promise<void> {
+export async function seedDemoShopSubscription(adminDb: TezAccountDb, organizationId: string): Promise<void> {
   await adminDb.transaction(async (tx) => {
     await ensureSaasPlansSeededTx(tx);
   });

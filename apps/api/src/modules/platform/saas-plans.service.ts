@@ -11,9 +11,9 @@ import {
   plans,
   portalPaymentNotifications,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { loadApiConfig } from '../../config/env.js';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import {
@@ -43,7 +43,7 @@ function redactIntegrationConfig(raw: unknown): Record<string, string | number |
   return out;
 }
 
-export async function getPlatformOverview(db: TallymaticDb, organizationId: string) {
+export async function getPlatformOverview(db: TezAccountDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [entitlements, planRows, intRows, msgRows, impRows, portalRows, custRows] = await Promise.all([
       resolveOrgEntitlementsTx(tx, organizationId),
@@ -108,8 +108,8 @@ function verifyBillingAdminToken(provided: string | undefined, expected: string 
 }
 
 export async function updateOrganizationPlan(
-  adminDb: TallymaticDb,
-  db: TallymaticDb,
+  adminDb: TezAccountDb,
+  db: TezAccountDb,
   params: { organizationId: string; planCode: string; billingCycle: 'monthly' | 'annual'; actorId?: string; billingAdminToken?: string }
 ) {
   const cfg = loadApiConfig();
@@ -119,7 +119,7 @@ export async function updateOrganizationPlan(
     throw new ForbiddenError('Enterprise All-Unlocked requires verified billing administration');
   }
 
-  /* Seed plan catalog via adminDb so tallymatic_app never needs INSERT on plans */
+  /* Seed plan catalog via adminDb so tezaccount_app never needs INSERT on plans */
   await adminDb.transaction(async (adminTx) => {
     await ensureSaasPlansSeededTx(adminTx);
   });
@@ -166,7 +166,7 @@ export async function updateOrganizationPlan(
 }
 
 export async function toggleOrganizationAddon(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; addonKey: string; enabled: boolean; actorId?: string; billingAdminToken?: string }
 ) {
   const cfg = loadApiConfig();

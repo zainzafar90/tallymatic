@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { addDaysIso, convertTxnToBaseMinor, type JournalLineInput } from '@tallymatic/accounting-core';
+import { addDaysIso, convertTxnToBaseMinor, type JournalLineInput } from '@tezaccount/accounting-core';
 import {
   inventoryCostLayers,
   products,
   stockLots,
   type suppliers,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import {
   minorStringToBigInt,
   mulBps,
@@ -14,7 +14,7 @@ import {
   pctToBps,
   toMinor,
   type CreateSupplierBillInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import type { ResolvedDocumentFx } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
@@ -162,7 +162,7 @@ export function appendCreditorJournalLines(params: {
 }
 
 export async function createDualClockLotsAndLayersTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     warehouseId: string;

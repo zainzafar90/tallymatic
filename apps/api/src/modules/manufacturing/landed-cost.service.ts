@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { applyLandedCostAllocation, type JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, inventoryCostLayers, landedCosts, products, warehouses, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, toMinor, type PostLandedCostInput } from '@tallymatic/shared';
+import { applyLandedCostAllocation, type JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, auditLogs, inventoryCostLayers, landedCosts, products, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, toMinor, type PostLandedCostInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -13,7 +13,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
 export async function postLandedCost(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PostLandedCostInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

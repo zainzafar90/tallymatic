@@ -1,4 +1,4 @@
-import { buildReportExportLabels, type ReportLocale } from '@tallymatic/shared';
+import { buildReportExportLabels, type ReportLocale } from '@tezaccount/shared';
 import { renderFastTabularPdfBuffer } from '../pdf/fast-tabular-pdf.helper.js';
 import { renderUnicodeTabularPdfBuffer } from '../pdf/unicode-tabular-pdf.helper.js';
 import type { ReportExecutionResult } from './report-types.js';

@@ -1,11 +1,11 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { requirePermission, type ApiEnv } from '../../infra/tenant-context.js';
 import { listLabelLots } from './inventory-labels.query.js';
 import { listStockTransfersPage, listWarehousesPage } from './warehouses-list.query.js';
 
-export function createInventoryListRoutes(db: TallymaticDb) {
+export function createInventoryListRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/inventory/warehouses', requirePermission('warehouses', 'view'));

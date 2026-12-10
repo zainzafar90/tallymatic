@@ -9,7 +9,7 @@ import type {
   UpdateCustomerInput,
   UpdateProductInput,
   UpdateSupplierInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type { CustomerMasterDto, MastersOverviewDto, ProductMasterDto, SupplierMasterDto } from './masters.types';
 

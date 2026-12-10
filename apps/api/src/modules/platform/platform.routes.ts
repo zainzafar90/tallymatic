@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import type { TezAccountDb } from '@tezaccount/db';
 import {
   configureIntegrationSchema,
   octalImportSchema,
@@ -7,7 +7,7 @@ import {
   queueOutboundMessageSchema,
   toggleOrgAddonSchema,
   updateOrgPlanSchema,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getPublicKhataByToken } from '../khata/public-khata.query.js';
@@ -24,7 +24,7 @@ import { getPlatformOverview, toggleOrganizationAddon, updateOrganizationPlan } 
 const tokenParam = z.object({ token: z.string().min(8).max(128) });
 const slugParam = z.object({ orgSlug: z.string().min(2).max(120) });
 
-export function createPlatformRoutes(db: TallymaticDb, adminDb: TallymaticDb) {
+export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/platform/overview', requireRoles('owner', 'manager'));

@@ -1,4 +1,4 @@
-import type { MinorUnits, TrancheAllocationMode } from '@tallymatic/shared';
+import type { MinorUnits, TrancheAllocationMode } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface DivisionSlice {

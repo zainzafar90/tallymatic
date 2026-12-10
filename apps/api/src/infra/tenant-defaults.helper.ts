@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { branches, warehouses, type TallymaticTx } from '@tallymatic/db';
+import { branches, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { DomainError } from './errors.js';
 import { currentRequestBranchId } from './request-branch.js';
 
@@ -10,7 +10,7 @@ export interface TenantDefaults {
 }
 
 export async function resolveTenantDefaultsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string
 ): Promise<TenantDefaults> {
   const branchRows = await tx.select().from(branches).where(eq(branches.organizationId, organizationId));

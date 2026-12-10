@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
+import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 
-const db = createDb('postgresql://tallymatic_app:x@127.0.0.1:1/none');
+const db = createDb('postgresql://tezaccount_app:x@127.0.0.1:1/none');
 
 describe('security headers', () => {
   const app = createApp({ db, adminDb: db, nodeEnv: 'test' });

@@ -2,9 +2,9 @@ import { and, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import {
   accounts, fixedAssets, fxRevaluations, inventoryCostLayers, invoiceUnitSlices, journalEntries,
   journalLines, organizations, salesInvoices, salesReceipts, supplierBills,
-  supplierPayments, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { mulQtyMinor } from '@tallymatic/shared';
+  supplierPayments, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { mulQtyMinor } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { assertApSubledgerInvariants, assertArSubledgerInvariants } from './tenant-invariants-subledger.oracle.js';
 
@@ -15,7 +15,7 @@ function assertEq(actual: bigint, expected: bigint, message: string): void {
 }
 
 export async function assertTenantInvariants(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   stage = 'check'
 ): Promise<void> {

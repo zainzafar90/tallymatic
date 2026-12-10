@@ -1,14 +1,14 @@
 import { asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createDb, customers, products, withTenantTx } from '@tallymatic/db';
-import { addDaysIso } from '@tallymatic/accounting-core';
+import { createDb, customers, products, withTenantTx } from '@tezaccount/db';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 interface ContextPayload {
   lastRate: { unitPrice: number; invoiceNumber: string } | null;
@@ -21,7 +21,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Invoice line context: last rate and 
 
   async function bootstrap(tag: string) {
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, tag);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `${tag}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `${tag}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

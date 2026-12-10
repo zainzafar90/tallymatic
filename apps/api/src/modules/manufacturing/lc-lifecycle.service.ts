@@ -1,14 +1,14 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   computeLcSettlement, lcMachine, transition, type JournalLineInput, type LcStatus,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
-  accounts, auditLogs, lettersOfCredit, organizations, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
+  accounts, auditLogs, lettersOfCredit, organizations, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
 import {
   CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor,
   type SettleLcInput, type UtilizeLcInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -21,7 +21,7 @@ import { buildLcSettlementJournalLines } from './lc-journal.helper.js';
 export { cancelLc } from './lc-cancel.service.js';
 
 export async function utilizeLc(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UtilizeLcInput & { organizationId: string; lcId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -101,7 +101,7 @@ export async function utilizeLc(
 }
 
 export async function settleLc(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: SettleLcInput & { organizationId: string; lcId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

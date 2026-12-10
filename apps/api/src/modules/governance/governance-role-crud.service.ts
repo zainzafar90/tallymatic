@@ -5,13 +5,13 @@ import {
   rolePermissions,
   roles,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { UpdateRoleInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { UpdateRoleInput } from '@tezaccount/shared';
 import { ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 
 export async function updateRoleDetails(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateRoleInput & { organizationId: string; roleId: string; actorId?: string; actorIsOrgAdmin?: boolean }
 ) {
   if (input.actorIsOrgAdmin === false) {
@@ -53,7 +53,7 @@ export async function updateRoleDetails(
 }
 
 export async function deleteCustomRole(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; roleId: string; actorId?: string; actorIsOrgAdmin?: boolean }
 ) {
   if (params.actorIsOrgAdmin === false) {

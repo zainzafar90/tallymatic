@@ -8,9 +8,9 @@ import {
   projects,
   supplierBills,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { hasActorPermission, todayIsoDate } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
@@ -24,7 +24,7 @@ const EXCLUDED_ASSET_CODES = new Set<string>([
 ]);
 
 export async function getFixedAssetsOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   actor?: CostActorContext & { isOrgAdmin?: boolean }
 ) {

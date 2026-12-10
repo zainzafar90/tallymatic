@@ -1,4 +1,4 @@
-# Tallymatic
+# TezAccount
 
 Multi-tenant accounting, inventory, and shop-counter ledger platform combining double-entry bookkeeping with multi-division settlement and dual-clock warranty tracking.
 

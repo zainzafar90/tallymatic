@@ -1,5 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { convertQtyToBaseUnits } from '@tallymatic/accounting-core';
+import { convertQtyToBaseUnits } from '@tezaccount/accounting-core';
 import {
   accounts,
   customers,
@@ -7,9 +7,9 @@ import {
   productUoms,
   warehouses,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, type PosCheckoutInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, type PosCheckoutInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -25,7 +25,7 @@ import {
 import { applyPosCartDiscountTx } from './pos-discount.helper.js';
 
 export async function runPosCheckout(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: PosCheckoutInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

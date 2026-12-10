@@ -1,4 +1,4 @@
-import type { ExchangeRateInput, MinorUnits } from '@tallymatic/shared';
+import type { ExchangeRateInput, MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 import { convertTxnToBaseMinor } from './fx.js';
 

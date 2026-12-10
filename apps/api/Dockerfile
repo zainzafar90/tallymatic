@@ -9,12 +9,12 @@ COPY packages/accounting-core/package.json ./packages/accounting-core/
 COPY packages/db/package.json ./packages/db/
 COPY apps/api/package.json ./apps/api/
 
-RUN pnpm install --frozen-lockfile --filter @tallymatic/api...
+RUN pnpm install --frozen-lockfile --filter @tezaccount/api...
 
 COPY packages ./packages
 COPY apps/api ./apps/api
 
-RUN pnpm --filter @tallymatic/api... build
+RUN pnpm --filter @tezaccount/api... build
 
 FROM node:22-alpine AS runner
 WORKDIR /app

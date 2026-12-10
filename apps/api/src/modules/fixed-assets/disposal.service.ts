@@ -5,9 +5,9 @@ import {
   transition,
   type FixedAssetStatus,
   type JournalLineInput,
-} from '@tallymatic/accounting-core';
-import { accounts, auditLogs, fixedAssets, journalEntries, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, type DisposeFixedAssetInput } from '@tallymatic/shared';
+} from '@tezaccount/accounting-core';
+import { accounts, auditLogs, fixedAssets, journalEntries, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber, type DisposeFixedAssetInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
@@ -18,7 +18,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
 export async function disposeFixedAsset(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: DisposeFixedAssetInput & { organizationId: string; fixedAssetId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

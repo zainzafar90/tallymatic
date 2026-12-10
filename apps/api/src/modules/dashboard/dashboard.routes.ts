@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
-import { dashboardPeriodSchema } from '@tallymatic/shared';
+import type { TezAccountDb } from '@tezaccount/db';
+import { dashboardPeriodSchema } from '@tezaccount/shared';
 import type { ApiEnv } from '../../infra/tenant-context.js';
 import { getExecutiveDashboard } from './dashboard.query.js';
 
@@ -11,7 +11,7 @@ const dashboardQuery = z.object({
   months: z.coerce.number().int().min(3).max(24).default(12),
 });
 
-export function createDashboardRoutes(db: TallymaticDb) {
+export function createDashboardRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(

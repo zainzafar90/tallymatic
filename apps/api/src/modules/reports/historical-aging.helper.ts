@@ -9,8 +9,8 @@ import {
   salesReceipts,
   supplierBills,
   supplierPayments,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { tryFastCurrentOpenDocsTx } from './historical-fastpath.helper.js';
 
@@ -21,7 +21,7 @@ export interface HistoricalOpenDoc {
 }
 
 export async function loadHistoricalOpenDocsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   orgId: string,
   partyType: 'customer' | 'supplier',
   asOfDate: string

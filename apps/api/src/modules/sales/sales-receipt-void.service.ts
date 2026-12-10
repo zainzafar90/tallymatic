@@ -1,18 +1,18 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   auditLogs, customers, invoiceUnitSlices, journalEntries,
-  receiptUnitAllocations, salesInvoices, salesReceipts, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import type { VoidDocumentInput } from '@tallymatic/shared';
+  receiptUnitAllocations, salesInvoices, salesReceipts, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import type { VoidDocumentInput } from '@tezaccount/shared';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { reverseLinkedJournalsTx, reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import { restoreAllocatedSlicesTx, reverseInterUnitClearingsTx } from '../ledger/subledger-void-clearing.helper.js';
-import { salesInvoiceLines } from '@tallymatic/db';
+import { salesInvoiceLines } from '@tezaccount/db';
 
 export async function voidSalesReceipt(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: VoidDocumentInput & { organizationId: string; receiptId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

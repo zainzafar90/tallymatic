@@ -1,5 +1,5 @@
-import { calculateDocumentLine } from '@tallymatic/accounting-core';
-import { minorToNumber, pctToBps, toMinor, type MinorUnits } from '@tallymatic/shared';
+import { calculateDocumentLine } from '@tezaccount/accounting-core';
+import { minorToNumber, pctToBps, toMinor, type MinorUnits } from '@tezaccount/shared';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosCartTotals {

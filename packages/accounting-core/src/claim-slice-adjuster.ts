@@ -1,4 +1,4 @@
-import type { LateClaimSurplusMode, MinorUnits } from '@tallymatic/shared';
+import type { LateClaimSurplusMode, MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 import { allocateTranche, type DivisionSlice } from './tranche-allocator.js';
 

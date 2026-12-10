@@ -13,13 +13,13 @@
 ## Global Constraints
 
 - Follow `CLAUDE.md` exactly: ≤220 lines per TS/TSX file, kebab-case, zero `any`, zero `console.log`, zero `//` comments (use `/* */`, ≤8 words, only when needed), no `try/catch` in `*.routes.ts`, braces on every block, blank lines between groups, no nested ternaries, no non-null `!`, named exports only.
-- Money is `bigint` minor units via `@tallymatic/shared`; browser previews use `@tallymatic/accounting-core`. Zero float money math.
+- Money is `bigint` minor units via `@tezaccount/shared`; browser previews use `@tezaccount/accounting-core`. Zero float money math.
 - Every tenant DB call inside `withTenantTx`; money/stock mutations inside `runIdempotentTx`. Posted journals never mutated.
 - UI copy uses common accounting-software words (Sales, Purchases, Invoice, Bill, Receive Payment, Khata, Post Invoice). No Dr/Cr, nominal codes, "Tranche", "Waterfall", "Slice", "Exact Paisa Math" outside Accounts screens.
 - Locales: `en` and `roman` only after Task 6.
 - Never pre-select a party, product or nominal. `Enter` never posts; it advances. `Ctrl+Enter` posts.
-- Isolated DB per lane: `./ops/create-agent-db.sh <lane>` then `DATABASE_URL` pointing at `tallymatic_<lane>`; never the shared DB.
-- Done means: `pnpm check` green, plus `RUN_PG_TESTS=1 pnpm --filter @tallymatic/api test` green when the task touches API posting/queries.
+- Isolated DB per lane: `./ops/create-agent-db.sh <lane>` then `DATABASE_URL` pointing at `tezaccount_<lane>`; never the shared DB.
+- Done means: `pnpm check` green, plus `RUN_PG_TESTS=1 pnpm --filter @tezaccount/api test` green when the task touches API posting/queries.
 - One-line imperative commit messages, empty body, no AI attribution.
 
 ## Review Focus
@@ -54,7 +54,7 @@
 
 **Files:** `apps/web/src/features/pos/pos-page.tsx`, `pos-offline-queue.ts`, `pos.api.ts`, `en/pos.json`, `roman/pos.json`, tests beside them.
 
-**Interfaces:** Produces `createPosOfflineQueue(orgId: string, userId: string)` with `enqueue`, `list`, `remove`, `markFailed(id, message)`; storage key `tallymatic_pos_offline_queue_v3:<orgId>:<userId>`; read-merge-write so two tabs don't overwrite.
+**Interfaces:** Produces `createPosOfflineQueue(orgId: string, userId: string)` with `enqueue`, `list`, `remove`, `markFailed(id, message)`; storage key `tezaccount_pos_offline_queue_v3:<orgId>:<userId>`; read-merge-write so two tabs don't overwrite.
 
 - [ ] Failing tests: retrying the same cart reuses the same `clientOfflineId`; it resets only after success or Clear; queue keys differ per org/user; two enqueues from two "tabs" both survive.
 - [ ] Implement: `clientOfflineId` in a `useRef` per cart; queue per org/user; auto-sync on `window` `online`; failed items stay listed under "Needs attention" with the server message; no silent `catch {}`; toast copy matches behaviour.
@@ -69,7 +69,7 @@
 - Modify: `khata-page`/party page, `sales-invoices-page.tsx` receipt action, `record-receipt-page.tsx` (becomes a thin page that opens the drawer or redirects), quick-create entry, `apps/api/src/modules/khata/khata-paginated.query.ts:107` (oldest first), `tranche-payment-drawer.tsx` (delete after replacement).
 - API: `POST /api/sales/tranches` stays the single posting path; `POST /api/banking/pdcs` for future-dated cheques.
 
-**Interfaces:** Produces `<ReceivePaymentDrawer partyId?: string, invoiceId?: string, open, onClose />`. Fields: Customer (empty unless passed), Amount, Received into (Cash drawer default, or a bank account), `Full balance` button. More options: pick bills, WHT, cheque (no., bank, date), notes, keep as advance. Split across Divisions shown as one plain line, e.g. `Panels 3,000 · Batteries 2,280`, computed by `@tallymatic/accounting-core` oldest-first.
+**Interfaces:** Produces `<ReceivePaymentDrawer partyId?: string, invoiceId?: string, open, onClose />`. Fields: Customer (empty unless passed), Amount, Received into (Cash drawer default, or a bank account), `Full balance` button. More options: pick bills, WHT, cheque (no., bank, date), notes, keep as advance. Split across Divisions shown as one plain line, e.g. `Panels 3,000 · Batteries 2,280`, computed by `@tezaccount/accounting-core` oldest-first.
 
 - [ ] Failing tests: default allocation is oldest bill first; `Full balance` fills the party's open balance; when the amount exceeds open bills the user must choose "Keep as advance"; a cheque dated after today calls the PDC endpoint, not tranches; a cheque dated today posts as a bank receipt; double click posts once (one idempotency key per drawer session).
 - [ ] Implement drawer; route every receive door (Khata, Invoices, New menu, ⌘K, Record Receipt route) to it. Remove "Exact Paisa Math", "Allocation Mode", "Target Invoice" wording from this flow.

@@ -5,13 +5,13 @@ import {
   organizations,
   salesInvoices,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import type { EnqueueFiscalOutboxInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import type { EnqueueFiscalOutboxInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
 export async function enqueueFiscalInvoiceOutbox(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: EnqueueFiscalOutboxInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

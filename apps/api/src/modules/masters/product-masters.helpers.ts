@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { businessUnits, categories, suppliers, uoms, type TallymaticTx } from '@tallymatic/db';
-import { minorStringToBigInt, toMinor } from '@tallymatic/shared';
+import { businessUnits, categories, suppliers, uoms, type TezAccountTx } from '@tezaccount/db';
+import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export function resolveProductMinor(
@@ -19,7 +19,7 @@ export function resolveProductMinor(
   return fallback;
 }
 
-export async function resolveDefaultUnitIdTx(tx: TallymaticTx, orgId: string, requested?: string): Promise<string | null> {
+export async function resolveDefaultUnitIdTx(tx: TezAccountTx, orgId: string, requested?: string): Promise<string | null> {
   if (requested) {
     const [unit] = await tx.select({ id: businessUnits.id }).from(businessUnits)
       .where(and(eq(businessUnits.id, requested), eq(businessUnits.organizationId, orgId))).limit(1);
@@ -37,7 +37,7 @@ export async function resolveDefaultUnitIdTx(tx: TallymaticTx, orgId: string, re
   return fallback?.id ?? null;
 }
 
-export async function resolveBaseUomIdTx(tx: TallymaticTx, orgId: string, requested?: string): Promise<string | null> {
+export async function resolveBaseUomIdTx(tx: TezAccountTx, orgId: string, requested?: string): Promise<string | null> {
   if (requested) {
     const [uom] = await tx.select({ id: uoms.id }).from(uoms)
       .where(and(eq(uoms.id, requested), eq(uoms.organizationId, orgId))).limit(1);
@@ -55,7 +55,7 @@ export async function resolveBaseUomIdTx(tx: TallymaticTx, orgId: string, reques
   return fallback?.id ?? null;
 }
 
-export async function assertCategoryTx(tx: TallymaticTx, orgId: string, categoryId?: string | null): Promise<void> {
+export async function assertCategoryTx(tx: TezAccountTx, orgId: string, categoryId?: string | null): Promise<void> {
   if (!categoryId) {
     return;
   }
@@ -68,7 +68,7 @@ export async function assertCategoryTx(tx: TallymaticTx, orgId: string, category
   }
 }
 
-export async function assertSupplierTx(tx: TallymaticTx, orgId: string, supplierId?: string | null): Promise<void> {
+export async function assertSupplierTx(tx: TezAccountTx, orgId: string, supplierId?: string | null): Promise<void> {
   if (!supplierId) {
     return;
   }

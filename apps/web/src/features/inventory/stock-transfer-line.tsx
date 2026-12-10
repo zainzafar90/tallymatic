@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { isFractionalUom, qtyInputAttrs } from '@tallymatic/shared';
+import { isFractionalUom, qtyInputAttrs } from '@tezaccount/shared';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';

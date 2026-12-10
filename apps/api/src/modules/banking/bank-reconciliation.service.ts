@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import {
-  accounts, auditLogs, bankReconciliations, journalEntries, journalLines, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber, toMinor, type CreateBankReconciliationInput } from '@tallymatic/shared';
+  accounts, auditLogs, bankReconciliations, journalEntries, journalLines, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber, toMinor, type CreateBankReconciliationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -18,7 +18,7 @@ function parseSignedMinor(raw: string, digits = 2): bigint {
 }
 
 export async function getBankReconciliationWorkspace(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; bankAccountId: string; asOfDate?: string }
 ) {
   const cutoff = params.asOfDate ?? todayIsoDate();
@@ -103,7 +103,7 @@ export async function getBankReconciliationWorkspace(
 }
 
 export async function saveBankReconciliation(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateBankReconciliationInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

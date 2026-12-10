@@ -9,13 +9,13 @@ import {
   salesInvoices,
   salesReceipts,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
-export async function getSalesReceiptDetail(db: TallymaticDb, organizationId: string, receiptId: string) {
+export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: string, receiptId: string) {
   return withTenantTx(
     db,
     organizationId,

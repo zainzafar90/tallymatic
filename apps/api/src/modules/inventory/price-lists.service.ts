@@ -7,15 +7,15 @@ import {
   priceLists,
   products,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber, type CreatePriceListInput } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber, type CreatePriceListInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { replacePriceListCustomersTx, upsertPriceListItemsTx } from './price-lists-helpers.js';
 
 export { lookupCustomerPriceOverridesTx } from './price-lists-helpers.js';
 
-export async function getPriceListsOverview(db: TallymaticDb, organizationId: string) {
+export async function getPriceListsOverview(db: TezAccountDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [listRows, itemRows, custLinkRows, prodRows, custRows] = await Promise.all([
       tx.select().from(priceLists).where(eq(priceLists.organizationId, organizationId)).orderBy(asc(priceLists.name)),
@@ -77,7 +77,7 @@ export async function getPriceListsOverview(db: TallymaticDb, organizationId: st
 }
 
 export async function createPriceList(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: CreatePriceListInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
@@ -118,7 +118,7 @@ export async function createPriceList(
 }
 
 export async function upsertPriceListRates(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: {
     organizationId: string;
     priceListId: string;
@@ -152,7 +152,7 @@ export async function upsertPriceListRates(
 }
 
 export async function assignPriceListCustomers(
-  db: TallymaticDb,
+  db: TezAccountDb,
   params: { organizationId: string; priceListId: string; customerIds: string[]; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {

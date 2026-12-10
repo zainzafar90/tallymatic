@@ -4,7 +4,7 @@ import {
   computeProfitAndLoss,
   computeTrialBalance,
   type LedgerAccount,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   accounts,
   bankReconciliations,
@@ -12,9 +12,9 @@ import {
   journalEntries,
   journalLines,
   postDatedCheques,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tezaccount/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
 import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
@@ -22,7 +22,7 @@ import { runBusinessUnitSettlementReportTx } from './engines-treasury-units.help
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runTreasuryAndBudgetEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest,
   hideCost = false
 ): Promise<ReportExecutionResult> {

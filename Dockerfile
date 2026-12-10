@@ -16,7 +16,7 @@ COPY packages ./packages
 COPY apps ./apps
 COPY ops ./ops
 
-RUN pnpm --filter @tallymatic/web build && pnpm --filter @tallymatic/api... build
+RUN pnpm --filter @tezaccount/web build && pnpm --filter @tezaccount/api... build
 
 FROM node:22-alpine AS runner
 RUN apk add --no-cache postgresql17-client

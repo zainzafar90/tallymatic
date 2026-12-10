@@ -1,6 +1,6 @@
-import type { JournalLineInput } from '@tallymatic/accounting-core';
-import type { businessUnits } from '@tallymatic/db';
-import type { MinorUnits } from '@tallymatic/shared';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
+import type { businessUnits } from '@tezaccount/db';
+import type { MinorUnits } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import type { PlannedInvoiceAllocation } from './tranche-plan.js';
 

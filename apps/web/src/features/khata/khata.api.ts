@@ -1,4 +1,4 @@
-import type { CreatePdcInput } from '@tallymatic/shared';
+import type { CreatePdcInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type {
   ClaimResolutionKind,

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { accounts, auditLogs, fixedAssets, type TallymaticTx } from '@tallymatic/db';
-import { pctToBps, toMinor, type CreateSupplierBillInput } from '@tallymatic/shared';
+import { accounts, auditLogs, fixedAssets, type TezAccountTx } from '@tezaccount/db';
+import { pctToBps, toMinor, type CreateSupplierBillInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
@@ -17,7 +17,7 @@ export interface PendingBillFixedAsset {
 }
 
 export async function persistBillFixedAssetsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     branchId: string;

@@ -1,9 +1,9 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 import {
   auditLogs, fixedAssets, inventoryCostLayers, invoiceUnitSlices, lettersOfCredit,
-  purchaseOrderLines, purchaseOrders, stockLots, supplierBills, suppliers, withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import type { VoidDocumentInput } from '@tallymatic/shared';
+  purchaseOrderLines, purchaseOrders, stockLots, supplierBills, suppliers, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import type { VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -12,7 +12,7 @@ import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.j
 export { voidSupplierPayment } from './supplier-payment-void.service.js';
 
 export async function voidSupplierBill(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: VoidDocumentInput & { organizationId: string; billId: string; actorId?: string; idempotencyKey?: string; canDeleteLinkedAssets?: boolean }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

@@ -1,4 +1,4 @@
-import type { CreateManualJournalInput, ReverseJournalInput } from '@tallymatic/shared';
+import type { CreateManualJournalInput, ReverseJournalInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type { AccountingBasis, AccountingStatementsResponse } from './accounting.types';
 

@@ -6,15 +6,15 @@ import {
   receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { generatedValueField, minorToNumber, type GeneratedValueCode } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { generatedValueField, minorToNumber, type GeneratedValueCode } from '@tezaccount/shared';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runBusinessUnitSettlementReportTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest,
   variant: string,
   hideCost = false

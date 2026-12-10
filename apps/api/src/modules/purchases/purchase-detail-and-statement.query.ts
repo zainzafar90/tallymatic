@@ -15,15 +15,15 @@ import {
   supplierPayments,
   suppliers,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber, mulQtyMinor } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber, mulQtyMinor } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { assertActorPermission } from '../../infra/tenant-context.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
 export async function getSupplierBillDetail(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   billId: string,
   actor?: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
@@ -149,7 +149,7 @@ export async function getSupplierBillDetail(
   );
 }
 
-export async function getSupplierPaymentDetail(db: TallymaticDb, organizationId: string, paymentId: string) {
+export async function getSupplierPaymentDetail(db: TezAccountDb, organizationId: string, paymentId: string) {
   return withTenantTx(
     db,
     organizationId,

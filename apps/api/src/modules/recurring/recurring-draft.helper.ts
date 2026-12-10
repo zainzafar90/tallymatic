@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { validateAndBuildJournalEntry, type JournalLineInput } from '@tallymatic/accounting-core';
-import { accounts, businessUnits, journalEntries, journalLines, projects, type TallymaticTx } from '@tallymatic/db';
-import { toMinor, type CreateRecurringTemplateInput } from '@tallymatic/shared';
+import { validateAndBuildJournalEntry, type JournalLineInput } from '@tezaccount/accounting-core';
+import { accounts, businessUnits, journalEntries, journalLines, projects, type TezAccountTx } from '@tezaccount/db';
+import { toMinor, type CreateRecurringTemplateInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
@@ -46,7 +46,7 @@ export function buildRecurringLines(
 }
 
 export async function assertRecurringAccountsValidTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   templateType: string,
   payload: TemplatePayload,
@@ -84,7 +84,7 @@ export async function assertRecurringAccountsValidTx(
 }
 
 export async function createDraftJournalTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     branchId: string;

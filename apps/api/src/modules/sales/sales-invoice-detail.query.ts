@@ -12,9 +12,9 @@ import {
   salesInvoices,
   stockLots,
   withTenantTx,
-  type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, hasActorPermission, type ActorRole } from '../../infra/tenant-context.js';
 import { COST_SENSITIVE_NOMINAL_CODES } from '../ledger/cost-mask.helper.js';
@@ -30,7 +30,7 @@ export interface InvoiceDetailActor {
 }
 
 export async function getSalesInvoiceDetail(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   invoiceId: string,
   actor?: InvoiceDetailActor

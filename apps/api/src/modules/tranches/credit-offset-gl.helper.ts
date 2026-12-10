@@ -1,16 +1,16 @@
-import type { JournalLineInput } from '@tallymatic/accounting-core';
+import type { JournalLineInput } from '@tezaccount/accounting-core';
 import {
   interUnitClearingEntries,
   receiptUnitAllocations,
   type salesInvoices,
-  type TallymaticTx,
-} from '@tallymatic/db';
+  type TezAccountTx,
+} from '@tezaccount/db';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveCreditNoteUnitBalanceTx } from './credit-note-units.helper.js';
 import { allocateWhtShares } from './tranche-journal.js';
 
 export async function buildCreditOffsetJournalLinesTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     creditDoc: typeof salesInvoices.$inferSelect;
@@ -133,7 +133,7 @@ export async function buildCreditOffsetJournalLinesTx(
 }
 
 export async function persistCreditOffsetLinksTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   params: {
     organizationId: string;
     offsetDate: string;

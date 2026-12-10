@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
-import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tallymatic/accounting-core';
-import { accounts, journalEntries, journalLines, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tallymatic/shared';
+import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tezaccount/accounting-core';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
@@ -11,7 +11,7 @@ import { buildLedgerActivityReport } from './engines-ledger-activity.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runFinancialStatementsEngine(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   req: ReportRunRequest,
   canViewBanks = true,
   staleMonthsOut?: Set<string>

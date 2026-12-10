@@ -1,10 +1,10 @@
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import { salesInvoices, supplierBills, type TallymaticTx } from '@tallymatic/db';
+import { salesInvoices, supplierBills, type TezAccountTx } from '@tezaccount/db';
 import type { HistoricalOpenDoc } from './historical-aging.helper.js';
 import type { HistoricalLayer } from './historical-stock.helper.js';
 
 export async function tryFastCurrentOpenDocsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   orgId: string,
   partyType: 'customer' | 'supplier',
   asOfDate: string
@@ -37,7 +37,7 @@ export async function tryFastCurrentOpenDocsTx(
 }
 
 export async function tryFastCurrentStockLayersTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   orgId: string,
   asOfDate: string
 ): Promise<HistoricalLayer[] | null> {

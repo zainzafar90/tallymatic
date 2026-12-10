@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { changeAppLocale, localeFromI18nCode } from '../../i18n';
-import { SHOP_TYPES, type ShopType } from '@tallymatic/shared';
+import { SHOP_TYPES, type ShopType } from '@tezaccount/shared';
 import type { SessionResponse } from './auth.api';
 import { useOnboardOrgMutation, useSignInMutation, useSignOutMutation, useSignUpMutation } from './auth.queries';
 import { apiErrorMessage } from '../../app/api-error-message';

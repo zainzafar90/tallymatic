@@ -2,16 +2,16 @@ import { and, eq, ne } from 'drizzle-orm';
 import {
   evaluateClaimEligibility,
   type ClaimEligibilityCheck,
-} from '@tallymatic/accounting-core';
+} from '@tezaccount/accounting-core';
 import {
   claims,
   customers,
   products,
   salesInvoiceLines,
   salesInvoices,
-  type TallymaticTx,
-} from '@tallymatic/db';
-import { minorStringToBigInt, toMinor, type LogWarrantyClaimInput, type MinorUnits } from '@tallymatic/shared';
+  type TezAccountTx,
+} from '@tezaccount/db';
+import { minorStringToBigInt, toMinor, type LogWarrantyClaimInput, type MinorUnits } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { resolveClaimedStockProvenanceTx } from './claim-provenance.helper.js';
 
@@ -76,7 +76,7 @@ export function resolveApprovedClaimAmountMinor(
 }
 
 export async function loadAndValidateClaimTargetTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   input: LogWarrantyClaimInput & { organizationId: string; actorCanOverrideWarranty?: boolean }
 ): Promise<ValidatedClaimTarget> {
   /* Lock customer before invoice */

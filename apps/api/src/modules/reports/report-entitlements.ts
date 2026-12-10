@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { orgAddons, orgSubscriptions, plans, type TallymaticTx } from '@tallymatic/db';
-import type { ReportEngineDefinition } from '@tallymatic/shared';
+import { orgAddons, orgSubscriptions, plans, type TezAccountTx } from '@tezaccount/db';
+import type { ReportEngineDefinition } from '@tezaccount/shared';
 
 export const SAAS_PLAN_RANK: Record<string, number> = {
   starter: 1,
@@ -18,7 +18,7 @@ export const DEFAULT_SAAS_PLANS = [
   { code: 'enterprise_all_unlocked', name: 'Enterprise All-Unlocked', monthlyPriceMinor: 0, annualPriceMinor: 0, maxUsers: 500, maxLocations: 100 },
 ] as const;
 
-export async function ensureSaasPlansSeededTx(tx: TallymaticTx): Promise<void> {
+export async function ensureSaasPlansSeededTx(tx: TezAccountTx): Promise<void> {
   for (const plan of DEFAULT_SAAS_PLANS) {
     await tx.insert(plans).values(plan).onConflictDoNothing({ target: plans.code });
   }
@@ -32,7 +32,7 @@ export interface OrgEntitlementContext {
 }
 
 export async function resolveOrgEntitlementsTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string
 ): Promise<OrgEntitlementContext> {
   const [subRows, addonRows, planRows] = await Promise.all([

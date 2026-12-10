@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createDb } from '@tallymatic/db';
-import { REPORT_ENGINES } from '@tallymatic/shared';
+import { createDb } from '@tezaccount/db';
+import { REPORT_ENGINES } from '@tezaccount/shared';
 import { createApp } from '../app.js';
 import { verifyZipEntries } from '../modules/reports/ooxml-xlsx.js';
 import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { ensureDemoShopSeeded } from '../modules/tenant/seed-demo-shop.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Dashboard, 23 SQL Report Engines, Entitlements & Strict XLSX', () => {
   const adminDb = createDb(ADMIN_URL);
@@ -16,7 +16,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Dashboard, 23 SQL Report Engines, En
   it('serves live Executive Dashboard, runs all 23 SQL report engines, verifies strict XLSX/CSV, and enforces SaaS plan gates', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const { orgId } = await ensureDemoShopSeeded(adminDb, appDb, `w4-rep-${suffix}`);
-    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `w4-rep-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, orgId, `w4-rep-${suffix}@tezaccount.pk`);
     const app = createApp({
       db: appDb,
       adminDb,

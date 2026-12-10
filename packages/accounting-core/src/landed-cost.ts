@@ -1,4 +1,4 @@
-import type { MinorUnits } from '@tallymatic/shared';
+import type { MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 import type { CostLayer } from './fifo.js';
 

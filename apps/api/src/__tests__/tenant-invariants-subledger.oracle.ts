@@ -4,7 +4,7 @@ import type {
   salesReceipts,
   supplierBills,
   supplierPayments,
-} from '@tallymatic/db';
+} from '@tezaccount/db';
 
 function assertEq(actual: bigint, expected: bigint, message: string): void {
   if (actual !== expected) {

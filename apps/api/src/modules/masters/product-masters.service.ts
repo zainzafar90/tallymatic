@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { products, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import type { CreateProductInput, UpdateProductInput } from '@tallymatic/shared';
+import { products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { CreateProductInput, UpdateProductInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
@@ -14,7 +14,7 @@ import {
 } from './product-masters.helpers.js';
 
 export async function createProduct(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: CreateProductInput & { organizationId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
@@ -73,7 +73,7 @@ export async function createProduct(
 }
 
 export async function updateProduct(
-  db: TallymaticDb,
+  db: TezAccountDb,
   input: UpdateProductInput & { organizationId: string; productId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {

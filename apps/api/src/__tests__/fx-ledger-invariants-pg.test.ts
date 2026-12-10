@@ -1,14 +1,14 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accountSections, accounts, createDb, journalEntries, journalLines, withTenantTx } from '@tallymatic/db';
+import { accountSections, accounts, createDb, journalEntries, journalLines, withTenantTx } from '@tezaccount/db';
 import { todayIsoDate } from '../infra/tenant-context.js';
 import { createAccount } from '../modules/ledger/accounts.service.js';
 import { postJournalInTx } from '../modules/ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { bootstrapTenantOrg } from '../modules/tenant/bootstrap-tenant.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Phase 0 Multi-Currency DB & Ledger Invariants (PG 17)', () => {
   const adminDb = createDb(ADMIN_URL);

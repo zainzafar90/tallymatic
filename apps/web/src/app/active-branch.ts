@@ -14,7 +14,7 @@ let boundOrgId = '';
 let activeBranchId: string | null = null;
 
 export function branchStorageKey(orgId: string): string {
-  return `tallymatic_branch:${orgId}`;
+  return `tezaccount_branch:${orgId}`;
 }
 
 export function readStoredBranchId(orgId: string, storage?: Pick<Storage, 'getItem'>): string | null {

@@ -1,13 +1,13 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { createBankReconciliationSchema, isoDateSchema } from '@tallymatic/shared';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { createBankReconciliationSchema, isoDateSchema } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { getBankAccountLedger, getRecentBankActivity } from './bank-activity.query.js';
 import { getBankReconciliationWorkspace, saveBankReconciliation } from './bank-reconciliation.service.js';
 
-async function assertReconciliationCostAccess(db: TallymaticDb, orgId: string, actor: CostActorContext) {
+async function assertReconciliationCostAccess(db: TezAccountDb, orgId: string, actor: CostActorContext) {
   const hideCost = await withTenantTx(
     db,
     orgId,
@@ -31,7 +31,7 @@ const reconcileQuerySchema = z.object({
   asOfDate: isoDateSchema.optional(),
 });
 
-export function createBankReconciliationRoutes(db: TallymaticDb) {
+export function createBankReconciliationRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/banking/reconciliations', requireRoles('owner', 'manager'), requirePermission('bank_reconciliation', 'add'));

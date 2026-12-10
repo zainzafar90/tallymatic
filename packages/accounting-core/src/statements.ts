@@ -1,4 +1,4 @@
-import type { AccountCategory, AccountingBasis, MinorUnits, VoucherType } from '@tallymatic/shared';
+import type { AccountCategory, AccountingBasis, MinorUnits, VoucherType } from '@tezaccount/shared';
 import {
   addAccountTotals,
   applySettledCashLines,

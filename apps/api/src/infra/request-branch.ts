@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { and, eq } from 'drizzle-orm';
-import { branches, type TallymaticTx } from '@tallymatic/db';
+import { branches, type TezAccountTx } from '@tezaccount/db';
 import { z } from 'zod';
 import { DomainError } from './errors.js';
 
@@ -16,7 +16,7 @@ export function currentRequestBranchId(): string | undefined {
 }
 
 export async function assertOrgBranchTx(
-  tx: TallymaticTx,
+  tx: TezAccountTx,
   organizationId: string,
   branchId: string,
   options: { activeOnly: boolean }

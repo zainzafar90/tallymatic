@@ -5,7 +5,7 @@ import type {
   UpdateCustomerInput,
   UpdateProductInput,
   UpdateSupplierInput,
-} from '@tallymatic/shared';
+} from '@tezaccount/shared';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   createBusinessUnitMaster,

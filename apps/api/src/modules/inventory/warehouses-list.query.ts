@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { products, stockTransfers, warehouses, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { products, stockTransfers, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
@@ -14,7 +14,7 @@ function clampPage(opts?: PageOptions) {
   return { limit: Math.min(Math.max(opts?.limit ?? 50, 1), 500), offset: Math.max(opts?.offset ?? 0, 0) };
 }
 
-export async function listWarehousesPage(db: TallymaticDb, organizationId: string, opts?: PageOptions) {
+export async function listWarehousesPage(db: TezAccountDb, organizationId: string, opts?: PageOptions) {
   const { limit, offset } = clampPage(opts);
   const needle = opts?.q?.trim().toLowerCase();
   const esc = needle ? `%${escapeLikeToken(needle)}%` : null;
@@ -63,7 +63,7 @@ export async function listWarehousesPage(db: TallymaticDb, organizationId: strin
   );
 }
 
-export async function listStockTransfersPage(db: TallymaticDb, organizationId: string, opts: PageOptions & { actor?: CostActorContext }) {
+export async function listStockTransfersPage(db: TezAccountDb, organizationId: string, opts: PageOptions & { actor?: CostActorContext }) {
   const { limit, offset } = clampPage(opts);
   const needle = opts.q?.trim().toLowerCase();
   const esc = needle ? `%${escapeLikeToken(needle)}%` : null;

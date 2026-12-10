@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { claims, createDb, orgMemberPolicies, withTenantTx } from '@tallymatic/db';
+import { claims, createDb, orgMemberPolicies, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import type { ActorRole } from '../infra/tenant-context.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { seedDemoShopSubscription } from '../modules/tenant/seed-demo-subscription.helper.js';
 
-const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tallymatic_admin@127.0.0.1:5435/tallymatic';
-const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tallymatic_app:tallymatic_app_dev@127.0.0.1:5435/tallymatic';
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezaccount_admin@127.0.0.1:5435/tezaccount';
+const APP_URL = process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount';
 
 function send(app: ReturnType<typeof createApp>, method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, key?: string) {
   return app.request(path, {
@@ -24,7 +24,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Cost Privacy, WHT Cashbox, Mixed Cla
   it('closes all 6 P1 defects end-to-end against PostgreSQL 17', async () => {
     const suffix = `${Date.now().toString().slice(-6)}cx`;
     const { org } = await bootstrapTenantOrg(adminDb, { name: `Codex P1 ${suffix}`, slug: `cx-${suffix}` });
-    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `cx-${suffix}@tallymatic.pk`);
+    const ownerId = await ensureOrgOwnerUser(adminDb, org.id, `cx-${suffix}@tezaccount.pk`);
 
     await seedDemoShopSubscription(adminDb, org.id);
 

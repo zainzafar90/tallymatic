@@ -1,12 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { evaluateLotDualClockRisk } from '@tallymatic/accounting-core';
+import { evaluateLotDualClockRisk } from '@tezaccount/accounting-core';
 import {
   accounts, businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices,
   journalEntries, journalLines, organizations, products, receiptUnitAllocations,
   salesInvoiceLines, salesInvoices, salesReceipts, stockLots, warehouses,
-  withTenantTx, type TallymaticDb,
-} from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+  withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
@@ -16,7 +16,7 @@ import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helpe
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
 
 export async function getKhataOverview(
-  db: TallymaticDb,
+  db: TezAccountDb,
   organizationId: string,
   todayIso: string,
   actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
