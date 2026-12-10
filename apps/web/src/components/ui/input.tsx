@@ -1,4 +1,4 @@
-import { useId, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { useId, type ChangeEvent, type InputHTMLAttributes, type Ref } from 'react';
 import { cn } from './cn';
 import { DatePicker } from './date-picker';
 import { MonthSelect } from './month-select';
@@ -7,6 +7,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   isMono?: boolean;
   hasLeadingIcon?: boolean;
+  ref?: Ref<HTMLInputElement>;
 }
 
 export function Input({
@@ -21,6 +22,7 @@ export function Input({
   disabled,
   className,
   onChange,
+  ref,
   ...props
 }: InputProps) {
   const generatedId = useId();
@@ -72,6 +74,7 @@ export function Input({
 
   const inputNode = (
     <input
+      ref={ref}
       id={inputId}
       type={type}
       value={value}

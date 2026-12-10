@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Input } from '../../components/ui/input';
@@ -8,6 +9,8 @@ export interface PosCartDiscountProps {
   discountValue: string;
   cartSubtotal: number;
   cartDiscount: number;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onSubmitShortcut?: () => void;
   onTypeChange: (val: 'amount' | 'pct') => void;
   onValueChange: (val: string) => void;
 }
@@ -26,6 +29,8 @@ export function PosCartDiscount({
   discountValue,
   cartSubtotal,
   cartDiscount,
+  inputRef,
+  onSubmitShortcut,
   onTypeChange,
   onValueChange,
 }: PosCartDiscountProps) {
@@ -61,6 +66,7 @@ export function PosCartDiscount({
             </button>
           </div>
           <Input
+            ref={inputRef}
             aria-label={t('cart.discount')}
             type="number"
             min="0"
@@ -69,6 +75,12 @@ export function PosCartDiscount({
             isMono
             placeholder="0"
             value={discountValue}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && onSubmitShortcut) {
+                e.preventDefault();
+                onSubmitShortcut();
+              }
+            }}
             onChange={(e) => acceptDiscountInput(discountType, e.target.value, onValueChange)}
             className="h-7 w-24 text-end text-xs"
           />

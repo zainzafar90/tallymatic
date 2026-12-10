@@ -76,7 +76,21 @@
     "subtotalDiscount": "Subtotal {{subtotal}}",
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale",
-    "completeCreditSale": "Post Credit Sale"
+    "completeCreditSale": "Post Credit Sale",
+    "changeDue": "Change Due"
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "toggleHint": "Press ?",
+    "search": "Focus search / barcode",
+    "multiply": "Multiply quantity",
+    "browseAdd": "Browse & add item",
+    "adjustQty": "Adjust last item qty",
+    "tender": "Amount received",
+    "discount": "Counter discount",
+    "mode": "Switch Cash / Credit",
+    "sell": "Complete sale",
+    "clearSearch": "Clear search"
   },
   "settlement": {
     "label": "Payment",

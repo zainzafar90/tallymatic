@@ -76,7 +76,21 @@
     "subtotalDiscount": "Subtotal {{subtotal}}",
     "queueOffline": "Offline Sale Queue Karein",
     "completeSale": "Sale Mukammal Karein",
-    "completeCreditSale": "Khata Sale Post Karein"
+    "completeCreditSale": "Khata Sale Post Karein",
+    "changeDue": "Baaqi Wapas"
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "toggleHint": "? dabayein",
+    "search": "Search / barcode par jayein",
+    "multiply": "Tadaad ke saath scan (3*code)",
+    "browseAdd": "Item chunein aur shamil karein",
+    "adjustQty": "Aakhri item ki tadaad badlein",
+    "tender": "Wasool shuda raqam",
+    "discount": "Counter discount",
+    "mode": "Cash / Udhaar tabdeel karein",
+    "sell": "Sale mukammal karein",
+    "clearSearch": "Search saaf karein"
   },
   "settlement": {
     "label": "Adaigi",

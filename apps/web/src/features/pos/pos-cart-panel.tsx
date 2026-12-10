@@ -1,16 +1,17 @@
-import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import type { RefObject } from 'react';
+import { ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
-import { Button } from '../../components/ui/button';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Select } from '../../components/ui/select';
 import type { SearchPartyHit } from '../masters/masters-search.api';
 import { SettlementToggle } from '../sales/settlement-toggle';
 import { PosCartDiscount } from './pos-cart-discount';
 import type { PosCheckoutDraft } from './pos-cart-storage';
+import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
 import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
 import { PosCustomerCreditBadge, PosPaymentSection } from './pos-payment-section';
 
@@ -40,6 +41,8 @@ export interface PosCartPanelProps {
   hasPendingRetry: boolean;
   pendingRetryIsCredit: boolean;
   isBusy: boolean;
+  discountInputRef?: RefObject<HTMLInputElement | null>;
+  tenderInputRef?: RefObject<HTMLInputElement | null>;
   onCustomerChange: (val: string, hit?: SearchPartyHit) => void;
   onPatchDraft: (patch: Partial<PosCheckoutDraft>) => void;
   onOverrideCreditLimitChange: (val: boolean) => void;
@@ -61,7 +64,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const {
     cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
     allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
-    simulateOffline, hasPendingRetry, pendingRetryIsCredit, isBusy,
+    simulateOffline, hasPendingRetry, pendingRetryIsCredit, isBusy, discountInputRef, tenderInputRef,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCheckout,
   } = props;
   const { currencyPrefix } = useLocale();
@@ -69,7 +72,9 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const isCredit = draft.saleType === 'credit';
   const showTopTill = !isCredit && bankAccounts.length > 0;
   const invalidTender = isInvalidPosTender(draft.tendered);
-  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && parsePosTendered(draft.tendered) >= cartTotal;
+  const paidNow = parsePosTendered(draft.tendered);
+  const changeDue = !isCredit && !invalidTender && cartTotal > 0 && paidNow > cartTotal ? paidNow - cartTotal : 0;
+  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const disableCheckout = isBusy
@@ -140,39 +145,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         )}
       </div>
 
-      {cart.map((item) => (
-        <div key={item.productId} className="flex items-center justify-between gap-2 border-t border-zinc-950/5 pt-2 text-xs dark:border-white/5">
-          <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label={t('cart.decrease', { name: item.name })}
-              onClick={() => onChangeQty(item.productId, -1)}
-              className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
-            >
-              <Minus className="size-3" />
-            </button>
-            <span className="font-mono-num w-6 text-center font-semibold">{item.qty}</span>
-            <button
-              type="button"
-              aria-label={t('cart.increase', { name: item.name })}
-              onClick={() => onChangeQty(item.productId, 1)}
-              className="flex size-6 cursor-pointer items-center justify-center rounded border border-zinc-950/10 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10"
-            >
-              <Plus className="size-3" />
-            </button>
-            <span className="font-mono-num ms-1 w-20 text-end" dir="ltr">{formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}</span>
-            <button
-              type="button"
-              aria-label={t('cart.removeItem')}
-              onClick={() => onRemoveItem(item.productId)}
-              className="cursor-pointer text-zinc-400 hover:text-rose-500"
-            >
-              <Trash2 className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      ))}
+      <PosCartLines cart={cart} currencyPrefix={currencyPrefix} onChangeQty={onChangeQty} onRemoveItem={onRemoveItem} />
 
       <PosCartDiscount
         currencyPrefix={currencyPrefix}
@@ -180,6 +153,12 @@ export function PosCartPanel(props: PosCartPanelProps) {
         discountValue={draft.discountValue}
         cartSubtotal={cartSubtotal}
         cartDiscount={cartDiscount}
+        inputRef={discountInputRef}
+        onSubmitShortcut={() => {
+          if (!disableCheckout) {
+            onCheckout();
+          }
+        }}
         onTypeChange={(val) => onPatchDraft({ discountType: val })}
         onValueChange={(val) => onPatchDraft({ discountValue: val })}
       />
@@ -197,20 +176,27 @@ export function PosCartPanel(props: PosCartPanelProps) {
         blockZeroCreditLimit={blockZeroCreditLimit}
         overrideCreditLimit={overrideCreditLimit}
         currencyPrefix={currencyPrefix}
+        tenderInputRef={tenderInputRef}
+        onSubmitShortcut={() => {
+          if (!disableCheckout) {
+            onCheckout();
+          }
+        }}
         onPatchDraft={onPatchDraft}
         onOverrideCreditLimitChange={onOverrideCreditLimitChange}
       />
       </fieldset>
 
-      <Button className="w-full" disabled={disableCheckout} onClick={onCheckout}>
-        {simulateOffline && !isCredit && !hasPendingRetry ? (
-          t('cart.queueOffline')
-        ) : (
-          <>
-            {submitLabel} · <span dir="ltr">{formatDisplayCurrency(cartTotal, currencyPrefix)}</span>
-          </>
-        )}
-      </Button>
+      <PosCheckoutFooter
+        submitLabel={submitLabel}
+        cartTotal={cartTotal}
+        changeDue={changeDue}
+        currencyPrefix={currencyPrefix}
+        isOfflineQueue={simulateOffline && !isCredit && !hasPendingRetry}
+        isBusy={isBusy}
+        disabled={disableCheckout}
+        onCheckout={onCheckout}
+      />
     </div>
   );
 }

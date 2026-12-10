@@ -1,34 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { MultiSelect } from '../../components/ui/multi-select';
-import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import { fetchMastersSearch, useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { useMastersOverview } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
+import { parsePosSearchQuery } from './use-pos-shortcuts';
 
 export interface PosCatalogPanelProps {
   cartQtyById: ReadonlyMap<string, number>;
   currencyPrefix: string;
-  onAdd: (prod: SearchProductHit) => void;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
+  onAdd: (prod: SearchProductHit, qty?: number) => void;
+  onAdjustLastQty?: (delta: number) => void;
 }
 
 const POS_PAGE_SIZE = 24;
 
-export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatalogPanelProps) {
+function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+  const needle = term.trim().toLowerCase();
+
+  if (!needle) {
+    return undefined;
+  }
+
+  return items.find((p) => p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle);
+}
+
+export function PosCatalogPanel({
+  cartQtyById,
+  currencyPrefix,
+  searchInputRef,
+  onAdd,
+  onAdjustLastQty,
+}: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
   const [search, setSearch] = useState('');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
-  const debouncedSearch = useDebouncedValue(search, 150);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [flashSeq, setFlashSeq] = useState<{ id: string; seq: number } | null>(null);
+  const parsed = parsePosSearchQuery(search);
+  const debouncedTerm = useDebouncedValue(parsed.term, 150);
 
   const mastersCatsQuery = useMastersOverview({ limit: 1, entity: 'products' });
   const activeCategories = (mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
   const catalogQuery = useMastersSearch<SearchProductHit>(
     'products',
-    debouncedSearch,
+    debouncedTerm,
     true,
     POS_PAGE_SIZE,
     { inStock: true, categoryIds },
@@ -39,13 +62,119 @@ export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatal
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch, categoryIds]);
+    setHighlightedIndex(0);
+  }, [debouncedTerm, categoryIds]);
+
+  useEffect(() => {
+    searchInputRef?.current?.focus();
+  }, [searchInputRef]);
+
+  function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean) {
+    onAdd(prod, qty);
+    setFlashSeq((prev) => ({ id: prod.id, seq: (prev?.seq ?? 0) + 1 }));
+
+    if (clearInput) {
+      setSearch('');
+      setHighlightedIndex(0);
+    }
+  }
+
+  async function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape' && search) {
+      event.preventDefault();
+      setSearch('');
+      setHighlightedIndex(0);
+
+      return;
+    }
+
+    if (!search && (event.key === '+' || event.key === '=')) {
+      event.preventDefault();
+      onAdjustLastQty?.(1);
+
+      return;
+    }
+
+    if (!search && event.key === '-') {
+      event.preventDefault();
+      onAdjustLastQty?.(-1);
+
+      return;
+    }
+
+    if (event.key === 'ArrowDown' && catalog.length > 0) {
+      event.preventDefault();
+      setHighlightedIndex((idx) => (idx + 1) % catalog.length);
+
+      return;
+    }
+
+    if (event.key === 'ArrowUp' && catalog.length > 0) {
+      event.preventDefault();
+      setHighlightedIndex((idx) => (idx - 1 + catalog.length) % catalog.length);
+
+      return;
+    }
+
+    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey) {
+      return;
+    }
+
+    event.preventDefault();
+    const exactLocal = findExactBarcodeHit(catalog, parsed.term);
+
+    if (exactLocal) {
+      commitAdd(exactLocal, parsed.qty, true);
+
+      return;
+    }
+
+    if (parsed.term && parsed.term !== debouncedTerm) {
+      const fresh = await fetchMastersSearch<SearchProductHit>('products', parsed.term, 8, 0, {
+        inStock: true,
+        categoryIds,
+      }).catch(() => null);
+      const hit = fresh ? (findExactBarcodeHit(fresh.items, parsed.term) ?? fresh.items[0]) : undefined;
+
+      if (hit) {
+        commitAdd(hit, parsed.qty, true);
+      }
+
+      return;
+    }
+
+    const picked = catalog[Math.min(highlightedIndex, Math.max(catalog.length - 1, 0))];
+
+    if (picked) {
+      commitAdd(picked, parsed.qty, Boolean(search));
+    }
+  }
+
+  const activeIndex = searchFocused && catalog.length > 0
+    ? Math.min(highlightedIndex, catalog.length - 1)
+    : -1;
 
   return (
     <div className="space-y-3 lg:col-span-7">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="flex-1">
-          <Input placeholder={t('page.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="relative flex-1">
+          <Input
+            ref={searchInputRef}
+            placeholder={t('page.searchPlaceholder')}
+            value={search}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            onKeyDown={(e) => void handleSearchKeyDown(e)}
+            onChange={(e) => setSearch(e.target.value)}
+            className={parsed.qty > 1 ? 'pe-12' : undefined}
+          />
+          {parsed.qty > 1 && (
+            <div className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center">
+              <span className="font-mono-num rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                ×{parsed.qty}
+              </span>
+            </div>
+          )}
         </div>
         {activeCategories.length > 0 && (
           <MultiSelect
@@ -60,7 +189,14 @@ export function PosCatalogPanel({ cartQtyById, currencyPrefix, onAdd }: PosCatal
           />
         )}
       </div>
-      <PosCatalogGrid catalog={catalog} cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onAdd={onAdd} />
+      <PosCatalogGrid
+        catalog={catalog}
+        cartQtyById={cartQtyById}
+        currencyPrefix={currencyPrefix}
+        highlightedIndex={activeIndex}
+        externalFlash={flashSeq}
+        onAdd={(prod) => commitAdd(prod, parsed.qty, parsed.qty > 1)}
+      />
       <PaginationBar page={page} pageSize={POS_PAGE_SIZE} total={totalCatalog} onPageChange={setPage} />
     </div>
   );

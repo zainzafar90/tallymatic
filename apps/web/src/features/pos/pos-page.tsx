@@ -1,9 +1,7 @@
-import { useMemo, useState } from 'react';
-import { CloudOff, RefreshCw } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
 import { useActiveBranch } from '../../app/use-active-branch';
-import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -17,11 +15,12 @@ import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
 import { loadPosCart, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
-import { PosHeaderBadges, PosTaxSelect } from './pos-header-badges';
+import { PosHeaderActions, PosHeaderBadges } from './pos-header-badges';
 import { PosQueueAttention } from './pos-queue-attention';
 import { PosReceiptPreview } from './pos-receipt-preview';
 import { usePosCheckout } from './use-pos-checkout';
 import { usePosOfflineSync } from './use-pos-offline-sync';
+import { usePosShortcuts } from './use-pos-shortcuts';
 
 export interface PosPageProps {
   data: KhataOverviewResponse;
@@ -41,6 +40,10 @@ export function PosPage({ data }: PosPageProps) {
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const discountInputRef = useRef<HTMLInputElement | null>(null);
+  const tenderInputRef = useRef<HTMLInputElement | null>(null);
+  const lastAddedIdRef = useRef<string | null>(null);
   const offline = usePosOfflineSync(orgId, userId, setLastReceipt);
 
   const isOffline = simulateOffline || !offline.isOnline;
@@ -71,8 +74,10 @@ export function PosPage({ data }: PosPageProps) {
 
   function resetFields() {
     setCart([]);
+    lastAddedIdRef.current = null;
     setOverrideCreditLimit(false);
     setDraftState((prev) => ({ ...prev, discountValue: '', tendered: '', saleType: 'paid' }));
+    globalThis.requestAnimationFrame(() => searchInputRef.current?.focus());
   }
 
   const posCheckout = usePosCheckout({
@@ -91,25 +96,51 @@ export function PosPage({ data }: PosPageProps) {
     setDraftState((prev) => ({ ...prev, ...patch }));
   }
 
-  function addToCart(prod: SearchProductHit) {
+  function addToCart(prod: SearchProductHit, qty = 1) {
     if (posCheckout.hasPendingRetry) {
       return;
     }
 
+    const step = Math.max(1, Math.floor(qty));
+
+    lastAddedIdRef.current = prod.id;
     setOverrideCreditLimit(false);
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === prod.id);
 
       return idx >= 0
-        ? prev.map((item, i) => (i === idx ? { ...item, qty: item.qty + 1 } : item))
-        : [...prev, { productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: 1 }];
+        ? prev.map((item, i) => (i === idx ? { ...item, qty: item.qty + step } : item))
+        : [...prev, { productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: step }];
     });
   }
 
   function changeQty(productId: string, delta: number) {
+    lastAddedIdRef.current = productId;
     setOverrideCreditLimit(false);
     setCart((prev) => prev.map((i) => (i.productId === productId ? { ...i, qty: i.qty + delta } : i)).filter((i) => i.qty > 0));
   }
+
+  function adjustLastQty(delta: number) {
+    const targetId = lastAddedIdRef.current ?? cart[cart.length - 1]?.productId;
+
+    if (targetId && !posCheckout.hasPendingRetry) {
+      changeQty(targetId, delta);
+    }
+  }
+
+  usePosShortcuts({
+    searchInputRef, tenderInputRef, discountInputRef,
+    onToggleSaleType: () => {
+      if (allowPosCreditSales && !posCheckout.hasPendingRetry) {
+        patchDraft(effectiveSaleType === 'credit' ? { saleType: 'paid' } : { saleType: 'credit', tendered: '' });
+      }
+    },
+    onCheckout: () => {
+      if (!posCheckout.isBusy) {
+        void posCheckout.checkout();
+      }
+    },
+  });
 
   function removeItem(productId: string) {
     setOverrideCreditLimit(false);
@@ -144,43 +175,34 @@ export function PosPage({ data }: PosPageProps) {
         subtitle={t('page.subtitle')}
         badge={<PosHeaderBadges simulateOffline={simulateOffline} branch={activeBranch} />}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <PosTaxSelect taxRatePct={draft.taxRatePct} onTaxRateChange={(v) => patchDraft({ taxRatePct: v })} />
-            <Button size="sm" variant="outline" onClick={handleToggleOffline}>
-              <CloudOff className="size-4" />
-              <span>{simulateOffline ? t('page.goOnline') : t('page.offlineMode')}</span>
-            </Button>
-            {cart.length > 0 && (
-              <Button size="sm" variant="outline" disabled={posCheckout.isBusy} onClick={handleClearCart}>
-                <span>{t('page.clearCart')}</span>
-              </Button>
-            )}
-            {offline.items.length > 0 && (
-              <Button size="sm" disabled={posCheckout.isBusy || offline.isSyncing} onClick={() => void offline.sync()}>
-                <RefreshCw className="size-4" />
-                <span>{t('page.syncQueue', { count: offline.items.length })}</span>
-              </Button>
-            )}
-          </div>
+          <PosHeaderActions
+            taxRatePct={draft.taxRatePct}
+            simulateOffline={simulateOffline}
+            cartCount={cart.length}
+            offlineCount={offline.items.length}
+            isBusy={posCheckout.isBusy}
+            isSyncing={offline.isSyncing}
+            onTaxRateChange={(v) => patchDraft({ taxRatePct: v })}
+            onToggleOffline={handleToggleOffline}
+            onClearCart={handleClearCart}
+            onSync={() => void offline.sync()}
+          />
         }
       />
 
       <PosQueueAttention items={offline.items} legacyItems={offline.legacyItems} onDiscard={offline.remove} onAdoptLegacy={offline.adoptLegacy} onDiscardLegacy={offline.discardLegacy} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <PosCatalogPanel cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onAdd={addToCart} />
+        <PosCatalogPanel cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef} onAdd={addToCart} onAdjustLastQty={adjustLastQty} />
         <div className="space-y-4 lg:col-span-5">
           <PosCartPanel
             cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
             draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
             allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
             openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
-            simulateOffline={simulateOffline}
-            hasPendingRetry={posCheckout.hasPendingRetry}
-            pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
-            isBusy={posCheckout.isBusy}
-            onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft}
-            onOverrideCreditLimitChange={setOverrideCreditLimit}
+            simulateOffline={simulateOffline} hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit} isBusy={posCheckout.isBusy}
+            discountInputRef={discountInputRef} tenderInputRef={tenderInputRef}
+            onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit}
             onChangeQty={changeQty} onRemoveItem={removeItem} onCheckout={() => void posCheckout.checkout()}
           />
           {lastReceipt && <PosReceiptPreview orgName={data.org.name} branch={branches.find((b) => b.id === lastReceipt.branchId) ?? null} receipt={lastReceipt} />}

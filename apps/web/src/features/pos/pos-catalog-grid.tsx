@@ -8,15 +8,57 @@ export interface PosCatalogGridProps {
   catalog: SearchProductHit[];
   cartQtyById: ReadonlyMap<string, number>;
   currencyPrefix: string;
+  highlightedIndex?: number;
+  externalFlash?: { id: string; seq: number } | null;
   onAdd: (prod: SearchProductHit) => void;
 }
 
 const TAP_FLASH_MS = 280;
 
-export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, onAdd }: PosCatalogGridProps) {
+export function PosCatalogGrid({
+  catalog,
+  cartQtyById,
+  currencyPrefix,
+  highlightedIndex = -1,
+  externalFlash = null,
+  onAdd,
+}: PosCatalogGridProps) {
   const { t } = useTranslation('pos');
   const [flashingIds, setFlashingIds] = useState<ReadonlySet<string>>(() => new Set());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const cardRefs = useRef<Map<number, HTMLButtonElement | null>>(new Map());
+
+  const triggerFlash = (prodId: string) => {
+    const existing = timersRef.current.get(prodId);
+
+    if (existing) {
+      clearTimeout(existing);
+    }
+
+    setFlashingIds((prev) => {
+      const next = new Set(prev);
+
+      next.add(prodId);
+
+      return next;
+    });
+    const timer = setTimeout(() => {
+      timersRef.current.delete(prodId);
+      setFlashingIds((prev) => {
+        if (!prev.has(prodId)) {
+          return prev;
+        }
+
+        const next = new Set(prev);
+
+        next.delete(prodId);
+
+        return next;
+      });
+    }, TAP_FLASH_MS);
+
+    timersRef.current.set(prodId, timer);
+  };
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -30,50 +72,38 @@ export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, onAdd }: 
     };
   }, []);
 
+  useEffect(() => {
+    if (externalFlash?.id) {
+      triggerFlash(externalFlash.id);
+    }
+  }, [externalFlash]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0) {
+      cardRefs.current.get(highlightedIndex)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [highlightedIndex]);
+
   const handleCardTap = (prod: SearchProductHit) => {
     onAdd(prod);
-    const existing = timersRef.current.get(prod.id);
-
-    if (existing) {
-      clearTimeout(existing);
-    }
-
-    setFlashingIds((prev) => {
-      const next = new Set(prev);
-
-      next.add(prod.id);
-
-      return next;
-    });
-    const timer = setTimeout(() => {
-      timersRef.current.delete(prod.id);
-      setFlashingIds((prev) => {
-        if (!prev.has(prod.id)) {
-          return prev;
-        }
-
-        const next = new Set(prev);
-
-        next.delete(prod.id);
-
-        return next;
-      });
-    }, TAP_FLASH_MS);
-
-    timersRef.current.set(prod.id, timer);
+    triggerFlash(prod.id);
   };
 
   return (
     <div className="grid grid-cols-1 gap-3 pt-2.5 pe-2.5 sm:grid-cols-2">
-      {catalog.map((prod) => {
+      {catalog.map((prod, idx) => {
         const cartQty = cartQtyById.get(prod.id) ?? 0;
         const isFlashing = flashingIds.has(prod.id);
+        const isHighlighted = idx === highlightedIndex;
         let cardTone =
           'border-zinc-950/10 bg-white hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-900/60';
 
         if (isFlashing) {
           cardTone =
             'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
+        } else if (isHighlighted) {
+          cardTone =
+            'border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
         } else if (cartQty > 0) {
           cardTone =
             'border-emerald-500/40 bg-white hover:border-emerald-500/60 dark:border-emerald-400/35 dark:bg-zinc-900/60';
@@ -82,9 +112,13 @@ export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, onAdd }: 
         return (
           <button
             key={prod.id}
+            ref={(el) => {
+              cardRefs.current.set(idx, el);
+            }}
             type="button"
             data-pos-product-id={prod.id}
             data-pos-flashing={isFlashing ? '1' : '0'}
+            data-pos-highlighted={isHighlighted ? '1' : '0'}
             onClick={() => handleCardTap(prod)}
             className={`group relative flex min-h-[76px] cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3.5 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
           >

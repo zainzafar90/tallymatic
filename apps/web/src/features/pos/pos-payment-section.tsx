@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
@@ -51,6 +52,8 @@ export interface PosPaymentSectionProps {
   blockZeroCreditLimit?: boolean;
   overrideCreditLimit: boolean;
   currencyPrefix: string;
+  tenderInputRef?: RefObject<HTMLInputElement | null>;
+  onSubmitShortcut?: () => void;
   onPatchDraft: (patch: Partial<PosCheckoutDraft>) => void;
   onOverrideCreditLimitChange: (val: boolean) => void;
 }
@@ -68,6 +71,8 @@ export function PosPaymentSection({
   blockZeroCreditLimit = false,
   overrideCreditLimit,
   currencyPrefix,
+  tenderInputRef,
+  onSubmitShortcut,
   onPatchDraft,
   onOverrideCreditLimitChange,
 }: PosPaymentSectionProps) {
@@ -94,9 +99,16 @@ export function PosPaymentSection({
     <div className="space-y-2.5 pt-1">
       {isCredit ? (
         <Input
+          ref={tenderInputRef}
           label={t('cart.paidNowOptional')}
           isMono
           value={draft.tendered}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && onSubmitShortcut) {
+              e.preventDefault();
+              onSubmitShortcut();
+            }
+          }}
           onChange={(e) => onPatchDraft({ tendered: e.target.value })}
           placeholder="0"
         />
@@ -109,9 +121,16 @@ export function PosPaymentSection({
             options={baseModes}
           />
           <Input
+            ref={tenderInputRef}
             label={t('cart.amountReceived')}
             isMono
             value={draft.tendered}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && onSubmitShortcut) {
+                e.preventDefault();
+                onSubmitShortcut();
+              }
+            }}
             onChange={(e) => onPatchDraft({ tendered: e.target.value })}
             placeholder={String(cartTotal || 0)}
           />
