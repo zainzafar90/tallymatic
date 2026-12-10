@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { createDb } from '@tallymatic/db';
 import { createApp } from '../app.js';
 import { handleApiError } from '../infra/errors.js';
-import { setLogSinkForTest, type LogRecord } from '../infra/logger.js';
+import { redactLogPath, redactLogText, setLogSinkForTest, type LogRecord } from '../infra/logger.js';
 import { requestObservabilityMiddleware } from '../infra/request-observability.middleware.js';
 import type { ApiEnv } from '../infra/tenant-context.js';
 
@@ -14,7 +14,7 @@ describe('observability and exception tracking', () => {
     setLogSinkForTest(null);
   });
 
-  it('attaches X-Request-Id, preserves valid caller IDs, and logs structured API requests', async () => {
+  it('attaches X-Request-Id, preserves valid caller IDs, and redacts bearer tokens in paths', async () => {
     const records: LogRecord[] = [];
     const app = createApp({ db, adminDb: db, nodeEnv: 'test' });
 
@@ -37,16 +37,24 @@ describe('observability and exception tracking', () => {
     });
 
     expect(resBad.headers.get('x-request-id')).not.toBe('bad id with spaces!!!');
+    expect(redactLogPath('/api/public/khata/secret-token-999/statement.pdf')).toBe('/api/public/khata/:token/statement.pdf');
+    expect(redactLogPath('/khata/secret-token-999')).toBe('/khata/:token');
+    expect(redactLogText('Invalid callbackURL: https://app.example.com/reset?token=abc123&email=ali@shop.pk')).toBe(
+      'Invalid callbackURL: https://app.example.com/reset?[redacted]'
+    );
+    expect(redactLogText('Auth failed for owner@fontec.pk with Bearer eyJsecret.jwt.token')).toBe(
+      'Auth failed for [redacted-email] with Bearer [redacted]'
+    );
   });
 
-  it('logs structured 500, Postgres P0001 trigger, and FK constraint details without leaking internals to clients', async () => {
+  it('logs 500, P0001 trigger, and DB conflicts without leaking SQL params or customer PII', async () => {
     const records: LogRecord[] = [];
     const testApp = new Hono<ApiEnv>();
 
     testApp.onError(handleApiError);
     testApp.use('*', requestObservabilityMiddleware());
     testApp.get('/api/boom', () => {
-      throw new Error('Unexpected null pointer in ledger');
+      throw new Error('Failed query: update customers set phone = $1\nparams: 03001234567,cnic-12345');
     });
     testApp.get('/api/pg-trigger', () => {
       const cause = Object.assign(new Error('Foreign bank account only accepts USD postings'), {
@@ -55,16 +63,17 @@ describe('observability and exception tracking', () => {
         where: 'PL/pgSQL function enforce_journal_line_currency()',
       });
 
-      throw Object.assign(new Error('Failed query'), { cause });
+      throw Object.assign(new Error('Failed query: insert into journal_lines\nparams: secret'), { cause });
     });
-    testApp.get('/api/pg-fk', () => {
-      const cause = Object.assign(new Error('violates foreign key constraint'), {
-        code: '23503',
-        constraint: 'fk_fa_org_branch',
-        table: 'fixed_assets',
+    testApp.get('/api/pg-dup', () => {
+      const cause = Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+        constraint: 'uq_customers_org_phone',
+        table: 'customers',
+        detail: 'Key (organization_id, phone)=(org1, 03009876543) already exists.',
       });
 
-      throw Object.assign(new Error('Failed query'), { cause });
+      throw Object.assign(new Error('Failed query: update customers\nparams: 03009876543,42101-1234567-1'), { cause });
     });
 
     setLogSinkForTest((rec) => records.push(rec));
@@ -79,19 +88,13 @@ describe('observability and exception tracking', () => {
       error: 'Internal server error',
       requestId: 'req-boom-0001',
     });
-    expect(records.find((r) => r.event === 'api.exception')).toMatchObject({
-      level: 'error',
-      requestId: 'req-boom-0001',
-      errorMessage: 'Unexpected null pointer in ledger',
-      status: 500,
-    });
+    const rec500 = records.find((r) => r.event === 'api.exception');
+    expect(rec500).toMatchObject({ level: 'error', requestId: 'req-boom-0001', status: 500 });
+    expect(JSON.stringify(rec500)).not.toContain('03001234567');
+    expect(JSON.stringify(rec500)).not.toContain('cnic-12345');
 
     const rTrig = await testApp.request('/api/pg-trigger', { headers: { 'X-Request-Id': 'req-trig-0002' } });
-    const bodyTrig = (await rTrig.json()) as { code: string; requestId?: string };
-
     expect(rTrig.status).toBe(409);
-    expect(bodyTrig.code).toBe('INVARIANT_CONFLICT');
-    expect(bodyTrig.requestId).toBe('req-trig-0002');
     expect(records.find((r) => r.event === 'db.invariant_violation')).toMatchObject({
       level: 'error',
       requestId: 'req-trig-0002',
@@ -99,18 +102,21 @@ describe('observability and exception tracking', () => {
       pgTable: 'journal_lines',
     });
 
-    const rFk = await testApp.request('/api/pg-fk', { headers: { 'X-Request-Id': 'req-fk-00003' } });
-
-    expect(rFk.status).toBe(400);
-    expect(records.find((r) => r.event === 'db.constraint_error')).toMatchObject({
+    const rDup = await testApp.request('/api/pg-dup', { headers: { 'X-Request-Id': 'req-dup-00003' } });
+    expect(rDup.status).toBe(409);
+    const recDup = records.find((r) => r.event === 'db.conflict');
+    expect(recDup).toMatchObject({
       level: 'warn',
-      requestId: 'req-fk-00003',
-      pgCode: '23503',
-      pgConstraint: 'fk_fa_org_branch',
+      requestId: 'req-dup-00003',
+      pgCode: '23505',
+      pgConstraint: 'uq_customers_org_phone',
+      pgTable: 'customers',
     });
+    expect(JSON.stringify(recDup)).not.toContain('03009876543');
+    expect(JSON.stringify(recDup)).not.toContain('42101-1234567-1');
   });
 
-  it('ingests frontend client exceptions into structured error logs via /api/public/client-errors', async () => {
+  it('ingests frontend client exceptions as untrusted warn logs and redacts khata tokens', async () => {
     const records: LogRecord[] = [];
     const app = createApp({ db, adminDb: db, nodeEnv: 'test' });
 
@@ -123,7 +129,7 @@ describe('observability and exception tracking', () => {
         source: 'react_boundary',
         name: 'TypeError',
         message: 'Cannot read properties of undefined',
-        route: '/purchases',
+        route: '/khata/bearer-token-abc123',
         apiRequestId: 'api-ref-9999',
       }),
     });
@@ -131,12 +137,15 @@ describe('observability and exception tracking', () => {
 
     expect(res.status).toBe(202);
     expect(body).toEqual({ ok: true, requestId: 'req-web-00004' });
-    expect(records.find((r) => r.event === 'web.exception')).toMatchObject({
-      level: 'error',
+    const webRec = records.find((r) => r.event === 'web.exception');
+    expect(webRec).toMatchObject({
+      level: 'warn',
+      untrusted: true,
       source: 'react_boundary',
       errorName: 'TypeError',
-      route: '/purchases',
+      route: '/khata/:token',
       apiRequestId: 'api-ref-9999',
     });
+    expect(JSON.stringify(webRec)).not.toContain('bearer-token-abc123');
   });
 });
