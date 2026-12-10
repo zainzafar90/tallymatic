@@ -89,12 +89,15 @@ export function createVoidRefundRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Voided supplier bill, cleared unconsumed lots, posted reversing JN' } },
     }),
     async (c) => {
+      const perms = c.get('permissions');
+      const canDeleteLinkedAssets = Boolean(c.get('isOrgAdmin')) || perms === undefined || Boolean(perms.asset_register?.includes('delete'));
       const data = await voidSupplierBill(db, {
         ...c.req.valid('json'),
         organizationId: c.get('organizationId'),
         billId: c.req.valid('param').id,
         actorId: c.get('actorId'),
         idempotencyKey: c.req.header('Idempotency-Key'),
+        canDeleteLinkedAssets,
       });
 
       return c.json({ ok: true, ...data });

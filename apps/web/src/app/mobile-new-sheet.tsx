@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useSessionQuery } from '../features/auth/auth.queries';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { getQuickCreateColumns, type NavigateFn } from './nav-items';
 
@@ -11,6 +12,7 @@ export interface MobileNewSheetProps {
 
 export function MobileNewSheet({ isOpen, modules, onClose, onNavigate }: MobileNewSheetProps) {
   const { t } = useTranslation('nav');
+  const { data: session } = useSessionQuery();
 
   if (!isOpen) {
     return null;
@@ -23,7 +25,7 @@ export function MobileNewSheet({ isOpen, modules, onClose, onNavigate }: MobileN
         className="absolute inset-x-0 bottom-0 max-h-[75vh] space-y-4 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] dark:bg-zinc-900"
         onClick={(e) => e.stopPropagation()}
       >
-        {getQuickCreateColumns(modules).map((col) => (
+        {getQuickCreateColumns(modules, session).map((col) => (
           <section key={col.headingKey}>
             <h2 className="mb-1.5 text-[11px] font-semibold uppercase text-zinc-500">{t(col.headingKey)}</h2>
             <div className="grid grid-cols-2 gap-1.5">

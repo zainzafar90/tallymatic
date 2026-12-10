@@ -6,8 +6,9 @@ import {
 import { minorToNumber } from '@tallymatic/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { currentRequestBranchId } from '../../infra/request-branch.js';
-import { resolveTenantDefaultsTx, type ActorRole } from '../../infra/tenant-context.js';
+import { canActorViewPublicKhata, resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { assertMastersSearchAccess, type MastersActorContext } from './masters-access.helper.js';
 
 export interface MastersSearchInput {
   type: 'products' | 'customers' | 'suppliers';
@@ -23,8 +24,10 @@ export async function searchMastersEntity(
   db: TallymaticDb,
   organizationId: string,
   input: MastersSearchInput,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: MastersActorContext
 ) {
+  assertMastersSearchAccess(actor, input.type);
+
   const limit = Math.min(Math.max(input.limit ?? 40, 1), 100);
   const offset = Math.max(input.offset ?? 0, 0);
   const q = (input.q ?? '').trim();
@@ -38,7 +41,7 @@ export async function searchMastersEntity(
     organizationId,
     async (tx) => {
       if (input.type === 'customers') {
-        const hideTokens = actor?.actorRole === 'viewer';
+        const hideTokens = !canActorViewPublicKhata(actor);
         const clauses = [eq(customers.organizationId, organizationId)];
 
         if (ids) {

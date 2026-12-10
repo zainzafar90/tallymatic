@@ -24,6 +24,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Fixed Assets, SLM/WDV Depreciation &
   it('capitalizes an asset, runs idempotent monthly DEP, disposes with gain, blocks post-disposal edits, and ties TB', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
+    const currentYm = today.slice(0, 7);
     const tenant = await bootstrapTenantOrg(adminDb, { name: `AssetCo ${suffix}`, slug: `fa-${suffix}` });
     const ownerId = await ensureOrgOwnerUser(adminDb, tenant.org.id, `fa-${suffix}@tallymatic.pk`);
     const app = createApp({
@@ -54,7 +55,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Fixed Assets, SLM/WDV Depreciation &
     const { asset } = (await regRes.json()) as { asset: { id: string } };
 
     /* Month 1 SLM depreciation */
-    const run1 = await postJson(app, '/api/fixed-assets/depreciation/run', { periodYm: '2026-12', runDate: today });
+    const run1 = await postJson(app, '/api/fixed-assets/depreciation/run', { periodYm: currentYm, runDate: today });
     expect(run1.status).toBe(201);
     const body1 = (await run1.json()) as { processedCount: number; runs: Array<{ depreciation: number; nbvAfter: number }> };
     expect(body1.processedCount).toBe(1);
@@ -62,7 +63,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Fixed Assets, SLM/WDV Depreciation &
     expect(body1.runs[0]?.nbvAfter).toBe(110000);
 
     /* Duplicate period run is idempotent */
-    const runDup = await postJson(app, '/api/fixed-assets/depreciation/run', { periodYm: '2026-12', runDate: today });
+    const runDup = await postJson(app, '/api/fixed-assets/depreciation/run', { periodYm: currentYm, runDate: today });
     expect(((await runDup.json()) as { processedCount: number }).processedCount).toBe(0);
 
     /* Dispose above NBV for 5k gain */

@@ -6,7 +6,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
-import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
+import { hasActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadSalesCreditSummariesTx } from './sales-register-credit-summary.helper.js';
 export { batchCreateInvoices } from './batch-invoice.service.js';
@@ -35,7 +35,15 @@ function calcDaysPastDue(todayIso: string, dueDate: string, docType: string, sta
   return diff >= 0 ? diff : null;
 }
 
-export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId: string, opts?: SalesRegisterQueryOptions) {
+export async function listSalesInvoicesRegister(
+  db: TallymaticDb,
+  organizationId: string,
+  opts?: SalesRegisterQueryOptions,
+  actor?: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
+) {
+  const canSi = hasActorPermission(actor, 'sales_invoices', 'view');
+  const canSc = hasActorPermission(actor, 'sales_credits', 'view');
+  const allowedDocTypes: Array<'SI' | 'SC'> = [...(canSi ? ['SI' as const] : []), ...(canSc ? ['SC' as const] : [])];
   const hasFilter = Boolean(opts?.q?.trim() || opts?.docType || opts?.customerId || opts?.customerIds || opts?.dateFrom || opts?.dateTo || (opts?.statusFilter && opts.statusFilter !== 'all'));
   const isPaginated = opts?.limit !== undefined || opts?.slim === true || hasFilter;
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
@@ -47,6 +55,12 @@ export async function listSalesInvoicesRegister(db: TallymaticDb, organizationId
   return withTenantTx(db, organizationId, async (tx) => {
     const defaults = await resolveTenantDefaultsTx(tx, organizationId);
     const invClauses = [eq(salesInvoices.organizationId, organizationId)];
+
+    if (allowedDocTypes.length === 0) {
+      invClauses.push(sql`FALSE`);
+    } else if (allowedDocTypes.length === 1) {
+      invClauses.push(eq(salesInvoices.docType, allowedDocTypes[0] ?? 'SI'));
+    }
 
     if (q) {
       const esc = `%${escapeLikeToken(q.toLowerCase())}%`;

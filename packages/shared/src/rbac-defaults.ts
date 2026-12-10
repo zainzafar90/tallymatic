@@ -107,7 +107,7 @@ export function getDefaultRolePermissions(roleName: string): RolePermissionTempl
 
   if (key === 'viewer / auditor' || key === 'viewer') {
     return RBAC_PERMISSION_CATALOG.flatMap((s) => {
-      if (s.resourceKey === 'cost_visibility') {
+      if (s.resourceKey === 'cost_visibility' || s.resourceKey === 'public_khata') {
         return [];
       }
 

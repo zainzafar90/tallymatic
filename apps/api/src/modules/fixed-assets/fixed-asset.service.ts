@@ -5,6 +5,7 @@ import { minorToNumber, pctToBps, type CreateFixedAssetInput } from '@tallymatic
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -26,14 +27,15 @@ export async function registerFixedAsset(
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
-        const costMinor = resolveMoneyMinor(payload.costMinor, payload.costMajor, 'asset cost');
+        const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
+        const costMinor = resolveMoneyMinor(payload.costMinor, payload.costMajor, 'asset cost', baseDigits);
         const salvageMinor =
           payload.salvageMinor !== undefined || payload.salvageMajor !== undefined
-            ? resolveMoneyMinor(payload.salvageMinor, payload.salvageMajor, 'salvage value')
+            ? resolveMoneyMinor(payload.salvageMinor, payload.salvageMajor, 'salvage value', baseDigits)
             : 0n;
         const openingAccumMinor =
           payload.openingAccumulatedDepMinor !== undefined || payload.openingAccumulatedDepMajor !== undefined
-            ? resolveMoneyMinor(payload.openingAccumulatedDepMinor, payload.openingAccumulatedDepMajor, 'opening accumulated depreciation')
+            ? resolveMoneyMinor(payload.openingAccumulatedDepMinor, payload.openingAccumulatedDepMajor, 'opening accumulated depreciation', baseDigits)
             : 0n;
 
         if (costMinor <= 0n || salvageMinor < 0n || salvageMinor > costMinor) {
@@ -150,9 +152,9 @@ export async function registerFixedAsset(
           assetCode: asset.assetCode,
           name: asset.name,
           category: asset.category,
-          cost: minorToNumber(costMinor),
-          openingAccumulatedDep: minorToNumber(openingAccumMinor),
-          netBookValue: minorToNumber(costMinor - openingAccumMinor),
+          cost: minorToNumber(costMinor, baseDigits),
+          openingAccumulatedDep: minorToNumber(openingAccumMinor, baseDigits),
+          netBookValue: minorToNumber(costMinor - openingAccumMinor, baseDigits),
         };
       },
     });

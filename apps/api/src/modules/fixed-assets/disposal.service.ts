@@ -10,6 +10,7 @@ import { accounts, auditLogs, fixedAssets, journalEntries, withTenantTx, type Ta
 import { minorToNumber, type DisposeFixedAssetInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -40,9 +41,10 @@ export async function disposeFixedAsset(
     }
 
     const nextStatus = transition(fixedAssetMachine, asset.status as FixedAssetStatus, 'DISPOSE', {}).to;
+    const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, input.organizationId);
     const proceedsMinor =
       input.proceedsMinor !== undefined || input.proceedsMajor !== undefined
-        ? resolveMoneyMinor(input.proceedsMinor, input.proceedsMajor, 'disposal proceeds')
+        ? resolveMoneyMinor(input.proceedsMinor, input.proceedsMajor, 'disposal proceeds', baseDigits)
         : 0n;
     const calc = computeAssetDisposal({
       costMinor: asset.costMinor,
@@ -174,7 +176,7 @@ export async function disposeFixedAsset(
       eventType: 'dispose',
       entityType: 'fixed_asset',
       entityId: asset.id,
-      diffJson: { assetCode: asset.assetCode, proceeds: minorToNumber(proceedsMinor), gainLoss: minorToNumber(calc.signedGainLossMinor) },
+      diffJson: { assetCode: asset.assetCode, proceeds: minorToNumber(proceedsMinor, baseDigits), gainLoss: minorToNumber(calc.signedGainLossMinor, baseDigits) },
     });
 
     return {
@@ -182,8 +184,8 @@ export async function disposeFixedAsset(
         id: asset.id,
         assetCode: asset.assetCode,
         status: nextStatus,
-        netBookValue: minorToNumber(calc.netBookValueMinor),
-        gainLoss: minorToNumber(calc.signedGainLossMinor),
+        netBookValue: minorToNumber(calc.netBookValueMinor, baseDigits),
+        gainLoss: minorToNumber(calc.signedGainLossMinor, baseDigits),
         voucherNo,
       },
     };

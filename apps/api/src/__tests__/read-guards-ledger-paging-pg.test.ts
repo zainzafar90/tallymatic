@@ -62,6 +62,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Read guards, khata totals past the e
     }
 
     sess = { ...sess, permissions: { warehouses: ['view'], stock_transfers: ['view'], barcode_labels: ['view'], customers: ['view'] } };
+    expect((await send('GET', `/api/khata/customers/${cust.customer.id}/timeline`)).status).toBe(403);
+    sess = { ...sess, permissions: { warehouses: ['view'], stock_transfers: ['view'], barcode_labels: ['view'], customers: ['view'], sales_invoices: ['view'] } };
 
     for (const path of paths) {
       expect((await send('GET', path)).status, path).toBe(200);

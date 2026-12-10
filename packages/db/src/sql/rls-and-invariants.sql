@@ -1524,3 +1524,27 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+-- One-time data migrations preserved across schema push
+CREATE SCHEMA IF NOT EXISTS tallymatic_meta;
+CREATE TABLE IF NOT EXISTS tallymatic_meta.applied_data_migrations (
+  id text PRIMARY KEY,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM tallymatic_meta.applied_data_migrations WHERE id = '2026_12_strip_viewer_public_khata'
+  ) THEN
+    DELETE FROM role_permissions rp
+    USING roles r
+    WHERE rp.role_id = r.id
+      AND rp.organization_id = r.organization_id
+      AND r.is_system_template = true
+      AND LOWER(TRIM(r.name)) IN ('viewer / auditor', 'viewer')
+      AND rp.resource_key = 'public_khata';
+
+    INSERT INTO tallymatic_meta.applied_data_migrations (id) VALUES ('2026_12_strip_viewer_public_khata');
+  END IF;
+END $$;

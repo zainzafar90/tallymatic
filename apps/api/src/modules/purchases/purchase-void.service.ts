@@ -4,7 +4,7 @@ import {
   purchaseOrderLines, purchaseOrders, stockLots, supplierBills, suppliers, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import type { VoidDocumentInput } from '@tallymatic/shared';
-import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
@@ -13,7 +13,7 @@ export { voidSupplierPayment } from './supplier-payment-void.service.js';
 
 export async function voidSupplierBill(
   db: TallymaticDb,
-  input: VoidDocumentInput & { organizationId: string; billId: string; actorId?: string; idempotencyKey?: string }
+  input: VoidDocumentInput & { organizationId: string; billId: string; actorId?: string; idempotencyKey?: string; canDeleteLinkedAssets?: boolean }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const voidDate = input.voidDate ?? todayIsoDate();
@@ -59,6 +59,10 @@ export async function voidSupplierBill(
 
         const linkedAssets = await tx.select().from(fixedAssets)
           .where(and(eq(fixedAssets.organizationId, input.organizationId), eq(fixedAssets.sourceBillId, bill.id))).for('update');
+
+        if (linkedAssets.length > 0 && input.canDeleteLinkedAssets === false) {
+          throw new ForbiddenError('Permission "asset_register:delete" is required to void a bill with linked fixed assets');
+        }
 
         if (linkedAssets.some((a) => a.accumulatedDepMinor > 0n || a.status === 'disposed')) {
           throw new StateConflictError('Cannot void supplier bill linked to a depreciated or disposed fixed asset', 'BILL_ASSET_IN_USE');

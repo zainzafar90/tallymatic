@@ -11,16 +11,29 @@ import {
 } from '@tallymatic/db';
 import type { UpdateTaskStatusInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
-import { todayIsoDate } from '../../infra/tenant-context.js';
+import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 
-export async function getTasksWorkspace(db: TallymaticDb, organizationId: string) {
+export async function getTasksWorkspace(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { actorRole: ActorRole; isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
+) {
+  const canViewApprovals =
+    !actor ||
+    actor.isOrgAdmin === true ||
+    (actor.permissions !== undefined
+      ? Boolean(actor.permissions.approvals_config?.includes('view'))
+      : actor.actorRole === 'owner' || actor.actorRole === 'manager');
+
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
       const [taskRows, approvalRows, policyRows, roleRows] = await Promise.all([
         tx.select().from(tasks).orderBy(asc(tasks.dueDate), desc(tasks.createdAt)).limit(100),
-        tx.select().from(approvalRequests).orderBy(desc(approvalRequests.createdAt)).limit(50),
+        canViewApprovals
+          ? tx.select().from(approvalRequests).orderBy(desc(approvalRequests.createdAt)).limit(50)
+          : Promise.resolve([]),
         tx.select().from(orgMemberPolicies).orderBy(asc(orgMemberPolicies.createdAt)),
         tx.select({ id: roles.id, name: roles.name }).from(roles),
       ]);

@@ -8,7 +8,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import type { ActorRole } from '../../infra/tenant-context.js';
+import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -19,7 +19,7 @@ export async function getKhataOverview(
   db: TallymaticDb,
   organizationId: string,
   todayIso: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(
     db,
@@ -28,7 +28,7 @@ export async function getKhataOverview(
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
-      const hideTokens = actor?.actorRole === 'viewer';
+      const hideTokens = !canActorViewPublicKhata(actor);
       const [
         orgRows, unitRows, customerRows, invoiceRows, invoiceLineRows, sliceRows,
         receiptRows, allocRows, claimRows, rawClearingRows, productRows, lotRows,

@@ -4,7 +4,7 @@ import {
   purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
-import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -12,12 +12,23 @@ import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 export async function getPurchasesOverview(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
+  actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
   opts?: { limit?: number; offset?: number; slim?: boolean }
 ) {
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const slim = Boolean(opts?.slim);
+  const canSup = hasActorPermission(actor, 'suppliers', 'view');
+  const canPo = hasActorPermission(actor, 'purchase_orders', 'view');
+  const canVi = hasActorPermission(actor, 'supplier_bills', 'view');
+  const canVc = hasActorPermission(actor, 'supplier_credits', 'view');
+  const canPay = hasActorPermission(actor, 'supplier_payments', 'view');
+  const canProd = hasActorPermission(actor, 'products', 'view');
+  const canUnits = canPo || canVi || canVc || hasActorPermission(actor, 'divisions', 'view');
+  const canBanks = hasActorPermission(actor, 'bank_accounts', 'view') || hasActorPermission(actor, 'supplier_payments', 'add') || hasActorPermission(actor, 'supplier_bills', 'add');
+  const canExpAccts = canVi || hasActorPermission(actor, 'coa_nominals', 'view');
+  const canFaAccts = hasActorPermission(actor, 'asset_register', 'add') || hasActorPermission(actor, 'coa_nominals', 'view');
+  const billTypes: Array<'VI' | 'VC'> = [...(canVi ? ['VI' as const] : []), ...(canVc ? ['VC' as const] : [])];
 
   return withTenantTx(
     db,
@@ -27,23 +38,37 @@ export async function getPurchasesOverview(
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
       const poBase = tx.select().from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId)).orderBy(desc(purchaseOrders.orderDate), desc(purchaseOrders.createdAt), desc(purchaseOrders.id));
-      const billBase = tx.select().from(supplierBills).where(eq(supplierBills.organizationId, organizationId)).orderBy(desc(supplierBills.billDate), desc(supplierBills.createdAt), desc(supplierBills.id));
+      const billWhere = billTypes.length === 1
+        ? and(eq(supplierBills.organizationId, organizationId), eq(supplierBills.docType, billTypes[0] ?? 'VI'))
+        : eq(supplierBills.organizationId, organizationId);
+      const billBase = tx.select().from(supplierBills).where(billWhere).orderBy(desc(supplierBills.billDate), desc(supplierBills.createdAt), desc(supplierBills.id));
       const payBase = tx.select().from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId)).orderBy(desc(supplierPayments.paymentDate), desc(supplierPayments.createdAt), desc(supplierPayments.id));
+      const poQ = limit !== undefined ? poBase.limit(limit).offset(offset) : poBase;
+      const billQ = limit !== undefined ? billBase.limit(limit).offset(offset) : billBase;
+      const payQ = limit !== undefined ? payBase.limit(limit).offset(offset) : payBase;
 
       const [supRows, poRows, billRows, payRows, prodRows, unitRows, acctRows, payableBySup, [billSummary], [poSummary], [paySummary], [payAllCount]] =
         await Promise.all([
           tx.select().from(suppliers).where(eq(suppliers.organizationId, organizationId)).orderBy(asc(suppliers.businessName)),
-          limit !== undefined ? poBase.limit(limit).offset(offset) : poBase,
-          limit !== undefined ? billBase.limit(limit).offset(offset) : billBase,
-          limit !== undefined ? payBase.limit(limit).offset(offset) : payBase,
-          slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.name)),
-          tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-          tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
-          queryPartyBalancesAsOfTx(tx, organizationId, 'supplier'),
-          tx.select({ openBills: sql<number>`COUNT(*) FILTER (WHERE ${supplierBills.docType} = 'VI' AND ${supplierBills.status} NOT IN ('voided', 'draft') AND ${supplierBills.balanceDueMinor} > 0)::int`, totalBills: sql<number>`COUNT(*)::int` }).from(supplierBills).where(eq(supplierBills.organizationId, organizationId)),
-          tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId)),
-          tx.select({ totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}), 0)::text`, totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(and(eq(supplierPayments.organizationId, organizationId), ne(supplierPayments.status, 'voided'))),
-          tx.select({ totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId)),
+          canPo ? poQ : Promise.resolve([]),
+          billTypes.length > 0 ? billQ : Promise.resolve([]),
+          canPay ? payQ : Promise.resolve([]),
+          slim || !canProd ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.name)),
+          canUnits ? tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)) : Promise.resolve([]),
+          canBanks || canExpAccts || canFaAccts ? tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)) : Promise.resolve([]),
+          canSup && (canVi || canVc || canPay) ? queryPartyBalancesAsOfTx(tx, organizationId, 'supplier') : Promise.resolve(new Map<string, bigint>()),
+          billTypes.length > 0
+            ? tx.select({ openBills: sql<number>`COUNT(*) FILTER (WHERE ${supplierBills.docType} = 'VI' AND ${supplierBills.status} NOT IN ('voided', 'draft') AND ${supplierBills.balanceDueMinor} > 0)::int`, totalBills: sql<number>`COUNT(*)::int` }).from(supplierBills).where(billWhere)
+            : Promise.resolve([{ openBills: 0, totalBills: 0 }]),
+          canPo
+            ? tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(eq(purchaseOrders.organizationId, organizationId))
+            : Promise.resolve([{ openOrders: 0, totalOrders: 0 }]),
+          canPay
+            ? tx.select({ totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}), 0)::text`, totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(and(eq(supplierPayments.organizationId, organizationId), ne(supplierPayments.status, 'voided')))
+            : Promise.resolve([{ totalPaid: '0', totalPayments: 0 }]),
+          canPay
+            ? tx.select({ totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(eq(supplierPayments.organizationId, organizationId))
+            : Promise.resolve([{ totalPayments: 0 }]),
         ]);
 
       const poIds = poRows.map((p) => p.id);
@@ -57,19 +82,12 @@ export async function getPurchasesOverview(
           : Promise.resolve([]),
       ]);
 
-      const poProdIds = slim ? [...new Set(poLineRows.map((l) => l.productId))] : [];
-      const slimPoProds =
-        poProdIds.length > 0
-          ? await tx
-              .select({ id: products.id, name: products.name })
-              .from(products)
-              .where(and(eq(products.organizationId, organizationId), inArray(products.id, poProdIds)))
-          : [];
-
-    const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
-    const prodNameById = new Map(
-      (slim ? slimPoProds : prodRows).map((p) => [p.id, p.name])
-    );
+      const poProdIds = slim || !canProd ? [...new Set(poLineRows.map((l) => l.productId))] : [];
+      const slimPoProds = poProdIds.length > 0
+        ? await tx.select({ id: products.id, name: products.name }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, poProdIds)))
+        : [];
+      const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
+      const prodNameById = new Map((slim || !canProd ? slimPoProds : prodRows).map((p) => [p.id, p.name]));
     const unitMap = new Map(unitRows.map((u) => [u.id, u]));
 
     const linesByPo = new Map<string, Array<typeof purchaseOrderLines.$inferSelect>>();
@@ -97,121 +115,86 @@ export async function getPurchasesOverview(
     }
 
     const totalPaidMinor = BigInt(paySummary?.totalPaid ?? '0');
+    const m = (v: bigint, d = 2) => (hideCost ? 0 : minorToNumber(v, d));
+    const ms = (v: bigint) => (hideCost ? '0' : v.toString());
 
     return {
       today: todayIsoDate(),
+      hideCostAndMargin: hideCost,
       totalBills: billSummary?.totalBills ?? billRows.length,
       totalOrders: poSummary?.totalOrders ?? poRows.length,
       totalPayments: payAllCount?.totalPayments ?? payRows.length,
       summary: {
-        totalPayables: minorToNumber(totalPayablesMinor),
-        totalPayablesMinor: totalPayablesMinor.toString(),
-        totalPaid: minorToNumber(totalPaidMinor),
-        openBills: billSummary?.openBills ?? 0,
-        openOrders: poSummary?.openOrders ?? 0,
+        totalPayables: m(totalPayablesMinor), totalPayablesMinor: ms(totalPayablesMinor),
+        totalPaid: m(totalPaidMinor), openBills: billSummary?.openBills ?? 0, openOrders: poSummary?.openOrders ?? 0,
       },
-      suppliers: supRows.map((s) => {
-        const balanceMinor = payableBySup.get(s.id) ?? 0n;
+      suppliers: canSup
+        ? supRows.map((s) => {
+            const balanceMinor = payableBySup.get(s.id) ?? 0n;
 
-        return {
-          id: s.id,
-          accountNumber: s.accountNumber,
-          businessName: s.businessName,
-          phone: s.phone,
-          termDays: s.termDays,
-          defaultSupplierWarrantyDays: s.defaultSupplierWarrantyDays,
-          balanceDueMinor: balanceMinor.toString(),
-          balanceDue: minorToNumber(balanceMinor),
-          status: s.status,
-        };
-      }),
+            return {
+              id: s.id, accountNumber: s.accountNumber, businessName: s.businessName, phone: s.phone,
+              termDays: s.termDays, defaultSupplierWarrantyDays: s.defaultSupplierWarrantyDays,
+              balanceDueMinor: ms(balanceMinor), balanceDue: m(balanceMinor), status: s.status,
+            };
+          })
+        : [],
       purchaseOrders: poRows.map((po) => ({
-        id: po.id,
-        poNumber: po.poNumber,
-        supplierId: po.supplierId,
+        id: po.id, poNumber: po.poNumber, supplierId: po.supplierId,
         supplierName: supNameById.get(po.supplierId) ?? 'Supplier',
-        orderDate: po.orderDate,
-        expectedDate: po.expectedDate,
-        total: minorToNumber(po.totalMinor),
-        totalMinor: po.totalMinor.toString(),
-        status: po.status,
+        orderDate: po.orderDate, expectedDate: po.expectedDate,
+        total: m(po.totalMinor), totalMinor: ms(po.totalMinor), status: po.status,
         lines: (linesByPo.get(po.id) ?? []).map((l) => ({
-          id: l.id,
-          productId: l.productId,
-          productName: prodNameById.get(l.productId) ?? 'Product',
-          qtyOrdered: Number(l.qtyOrderedBase),
-          qtyReceived: Number(l.qtyReceivedBase),
-          qtyBilled: Number(l.qtyBilledBase),
-          unitCost: hideCost ? 0 : minorToNumber(l.unitCostMinor),
-          unitCostMinor: hideCost ? '0' : l.unitCostMinor.toString(),
+          id: l.id, productId: l.productId, productName: prodNameById.get(l.productId) ?? 'Product',
+          qtyOrdered: Number(l.qtyOrderedBase), qtyReceived: Number(l.qtyReceivedBase), qtyBilled: Number(l.qtyBilledBase),
+          unitCost: m(l.unitCostMinor), unitCostMinor: ms(l.unitCostMinor),
         })),
       })),
-      bills: billRows.map((bill) => ({
-        id: bill.id,
-        docType: bill.docType,
-        billNumber: bill.billNumber,
-        sourcePoId: bill.sourcePoId,
-        supplierId: bill.supplierId,
-        supplierName: supNameById.get(bill.supplierId) ?? 'Supplier',
-        billDate: bill.billDate,
-        dueDate: bill.dueDate,
-        currencyCode: bill.currencyCode,
-        exchangeRate: Number(bill.exchangeRate),
-        shipmentRef: bill.shipmentRef,
-        totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
-        balanceDueTxn: minorToNumber(bill.balanceDueTxnMinor || bill.balanceDueMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
-        total: minorToNumber(bill.totalMinor),
-        totalMinor: bill.totalMinor.toString(),
-        paid: minorToNumber(bill.paidMinor),
-        balanceDue: minorToNumber(bill.balanceDueMinor),
-        balanceDueMinor: bill.balanceDueMinor.toString(),
-        status: bill.status,
-        slices: (slicesByBill.get(bill.id) ?? []).map((sl) => {
-          const unit = unitMap.get(sl.businessUnitId);
+      bills: billRows.map((bill) => {
+        const ccyDigits = CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2;
 
-          return {
-            businessUnitId: sl.businessUnitId, unitCode: unit?.code ?? 'GEN', unitName: unit?.name ?? 'General',
-            colorHex: unit?.colorHex ?? '#0F766E', original: minorToNumber(sl.originalAmountMinor),
-            paid: minorToNumber(sl.paidAmountMinor), remaining: minorToNumber(sl.remainingAmountMinor),
-            remainingMinor: sl.remainingAmountMinor.toString(), remainingTxn: minorToNumber(sl.remainingTxnMinor || sl.remainingAmountMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
-          };
-        }),
-      })),
-      payments: payRows.map((p) => ({
-        id: p.id, docType: p.docType, status: p.status, voucherNo: p.voucherNo, supplierId: p.supplierId,
-        supplierName: supNameById.get(p.supplierId) ?? 'Supplier', paymentDate: p.paymentDate,
-        currencyCode: p.currencyCode, exchangeRate: Number(p.exchangeRate),
-        cashAmountTxn: minorToNumber(p.cashAmountTxnMinor || p.cashAmountMinor, CURRENCY_BY_CODE.get(p.currencyCode.toUpperCase())?.minorDigits ?? 2),
-        realizedFxGainLoss: minorToNumber(p.realizedFxGainLossMinor),
-        cashAmount: minorToNumber(p.cashAmountMinor), whtAmount: minorToNumber(p.whtAmountMinor),
-        totalSettled: minorToNumber(p.totalSettledMinor), unallocated: minorToNumber(p.unallocatedMinor),
-      })),
-      products: prodRows.map((p) => ({
-        id: p.id,
-        code: p.code,
-        name: p.name,
-        defaultBusinessUnitId: p.defaultBusinessUnitId,
-        purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor),
-        purchaseCostMinor: hideCost ? '0' : p.purchaseCostMinor.toString(),
-        defaultShelfLifeDays: p.defaultShelfLifeDays,
-        defaultSupplierWarrantyDays: p.defaultSupplierWarrantyDays,
-      })),
-      businessUnits: unitRows.map((u) => ({
-        id: u.id,
-        code: u.code,
-        name: u.name,
-        colorHex: u.colorHex,
-        priorityRank: u.priorityRank,
-      })),
-      bankAccounts: acctRows
-        .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currencyCode: a.currencyCode })),
-      expenseAccounts: acctRows
-        .filter((a) => a.category === 'expense' && a.status === 'active' && !a.isControlAccount)
-        .map((a) => ({ id: a.id, code: a.code, name: a.name })),
-      fixedAssetAccounts: acctRows
-        .filter((a) => a.category === 'asset' && a.status === 'active' && !a.isControlAccount && !a.isBankOrCash)
-        .map((a) => ({ id: a.id, code: a.code, name: a.name })),
+        return {
+          id: bill.id, docType: bill.docType, billNumber: bill.billNumber, sourcePoId: bill.sourcePoId,
+          supplierId: bill.supplierId, supplierName: supNameById.get(bill.supplierId) ?? 'Supplier',
+          billDate: bill.billDate, dueDate: bill.dueDate, currencyCode: bill.currencyCode,
+          exchangeRate: Number(bill.exchangeRate), shipmentRef: bill.shipmentRef,
+          totalTxn: m(bill.totalTxnMinor || bill.totalMinor, ccyDigits),
+          balanceDueTxn: m(bill.balanceDueTxnMinor || bill.balanceDueMinor, ccyDigits),
+          total: m(bill.totalMinor), totalMinor: ms(bill.totalMinor), paid: m(bill.paidMinor),
+          balanceDue: m(bill.balanceDueMinor), balanceDueMinor: ms(bill.balanceDueMinor), status: bill.status,
+          slices: (slicesByBill.get(bill.id) ?? []).map((sl) => {
+            const unit = unitMap.get(sl.businessUnitId);
+
+            return {
+              businessUnitId: sl.businessUnitId, unitCode: unit?.code ?? 'GEN', unitName: unit?.name ?? 'General',
+              colorHex: unit?.colorHex ?? '#0F766E', original: m(sl.originalAmountMinor),
+              paid: m(sl.paidAmountMinor), remaining: m(sl.remainingAmountMinor),
+              remainingMinor: ms(sl.remainingAmountMinor), remainingTxn: m(sl.remainingTxnMinor || sl.remainingAmountMinor, ccyDigits),
+            };
+          }),
+        };
+      }),
+      payments: payRows.map((p) => {
+        const ccyDigits = CURRENCY_BY_CODE.get(p.currencyCode.toUpperCase())?.minorDigits ?? 2;
+
+        return {
+          id: p.id, docType: p.docType, status: p.status, voucherNo: p.voucherNo, supplierId: p.supplierId,
+          supplierName: supNameById.get(p.supplierId) ?? 'Supplier', paymentDate: p.paymentDate,
+          currencyCode: p.currencyCode, exchangeRate: Number(p.exchangeRate),
+          cashAmountTxn: m(p.cashAmountTxnMinor || p.cashAmountMinor, ccyDigits),
+          realizedFxGainLoss: m(p.realizedFxGainLossMinor), cashAmount: m(p.cashAmountMinor),
+          whtAmount: m(p.whtAmountMinor), totalSettled: m(p.totalSettledMinor), unallocated: m(p.unallocatedMinor),
+        };
+      }),
+      products: canProd ? prodRows.map((p) => ({
+        id: p.id, code: p.code, name: p.name, defaultBusinessUnitId: p.defaultBusinessUnitId,
+        purchaseCost: m(p.purchaseCostMinor), purchaseCostMinor: ms(p.purchaseCostMinor),
+        defaultShelfLifeDays: p.defaultShelfLifeDays, defaultSupplierWarrantyDays: p.defaultSupplierWarrantyDays,
+      })) : [],
+      businessUnits: canUnits ? unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name, colorHex: u.colorHex, priorityRank: u.priorityRank })) : [],
+      bankAccounts: canBanks ? acctRows.filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt).map((a) => ({ id: a.id, code: a.code, name: a.name, currencyCode: a.currencyCode })) : [],
+      expenseAccounts: canExpAccts ? acctRows.filter((a) => a.category === 'expense' && a.status === 'active' && !a.isControlAccount).map((a) => ({ id: a.id, code: a.code, name: a.name })) : [],
+      fixedAssetAccounts: canFaAccts ? acctRows.filter((a) => a.category === 'asset' && a.status === 'active' && !a.isControlAccount && !a.isBankOrCash).map((a) => ({ id: a.id, code: a.code, name: a.name })) : [],
       clearingAccountCode: NOMINAL_CODES.LANDED_COST_CLEARING,
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });

@@ -115,6 +115,29 @@ export function requireOrgAdmin(): MiddlewareHandler<ApiEnv> {
   };
 }
 
+export function assertAnyPermission(
+  perms: Record<string, string[]> | undefined,
+  isOrgAdmin: boolean | undefined,
+  resourceKeys: readonly string[],
+  action: string
+): void {
+  if (isOrgAdmin || perms === undefined) {
+    return;
+  }
+
+  const ok = resourceKeys.some((key) => {
+    const allowed = perms[key] ?? [];
+
+    return allowed.includes(action) || (action === 'create' && allowed.includes('add'));
+  });
+
+  if (!ok) {
+    const needed = resourceKeys.map((key) => `${key}:${action}`).join(' or ');
+
+    throw new ForbiddenError(`Permission "${needed}" is required for this operation`);
+  }
+}
+
 export function requirePermission(resourceKey: string, action: string): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     if (c.get('isOrgAdmin')) {
@@ -133,6 +156,62 @@ export function requirePermission(resourceKey: string, action: string): Middlewa
       if (!ok) {
         throw new ForbiddenError(`Permission "${resourceKey}:${action}" is required for this operation`);
       }
+    }
+
+    await next();
+  };
+}
+
+export function hasActorPermission(
+  actor: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> } | undefined,
+  resourceKey: string,
+  action: string
+): boolean {
+  if (!actor || actor.isOrgAdmin || actor.permissions === undefined) {
+    return true;
+  }
+
+  const allowed = actor.permissions[resourceKey] ?? [];
+
+  return allowed.includes(action) || (action === 'create' && allowed.includes('add'));
+}
+
+export function canActorViewPublicKhata(
+  actor: { actorRole?: ActorRole; isOrgAdmin?: boolean; permissions?: Record<string, string[]> } | undefined
+): boolean {
+  if (!actor) {
+    return false;
+  }
+
+  if (actor.isOrgAdmin) {
+    return true;
+  }
+
+  if (actor.permissions !== undefined) {
+    return Boolean(actor.permissions.public_khata?.includes('view'));
+  }
+
+  return actor.actorRole !== 'viewer';
+}
+
+export function requireAnyPermission(
+  resourceKeys: readonly string[],
+  action: string,
+  fallbackRoles?: readonly ActorRole[]
+): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    if (c.get('isOrgAdmin')) {
+      await next();
+
+      return;
+    }
+
+    const perms = c.get('permissions');
+
+    if (perms !== undefined) {
+      assertAnyPermission(perms, false, resourceKeys, action);
+    } else if (fallbackRoles && fallbackRoles.length > 0) {
+      assertActorRole(c.get('actorRole'), ...fallbackRoles);
     }
 
     await next();

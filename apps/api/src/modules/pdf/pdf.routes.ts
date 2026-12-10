@@ -3,7 +3,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { customers, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { isoDateSchema } from '@tallymatic/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
-import { assertActorPermission, assertActorRole, todayIsoDate, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertActorRole, assertAnyPermission, requireAnyPermission, requirePermission, todayIsoDate, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
 import { getSupplierBillDetail, getSupplierPaymentDetail } from '../purchases/purchase-detail-and-statement.query.js';
 import { getSupplierStatement } from '../purchases/supplier-statement.query.js';
 import { getSalesInvoiceDetail } from '../sales/sales-invoice-detail.query.js';
@@ -18,32 +18,20 @@ import { renderSalesReceiptPdf, renderSupplierBillPdf, renderSupplierPaymentPdf,
 
 const idParam = z.object({ id: z.string().uuid() });
 const tokenParam = z.object({ token: z.string().min(8).max(128) });
-const invTemplateQuery = z.object({
-  template: z.enum(['a4', 'a4_en', 'mini', 'mini80mm', 'urdu', 'delivery_note', 'journal_fifo']).default('a4'),
-  download: z.enum(['0', '1', 'true', 'false']).optional(),
-});
-const voucherTemplateQuery = z.object({
-  template: z.enum(['a4', 'mini', 'mini80mm']).default('a4'),
-  download: z.enum(['0', '1', 'true', 'false']).optional(),
-});
+const boolFlag = z.enum(['0', '1', 'true', 'false']).optional();
+const invTemplateQuery = z.object({ template: z.enum(['a4', 'a4_en', 'mini', 'mini80mm', 'urdu', 'delivery_note', 'journal_fifo']).default('a4'), download: boolFlag });
+const voucherTemplateQuery = z.object({ template: z.enum(['a4', 'mini', 'mini80mm']).default('a4'), download: boolFlag });
 const stmtQuery = z
-  .object({ fromDate: isoDateSchema.optional(), toDate: isoDateSchema.optional(), detailed: z.enum(['0', '1', 'true', 'false']).optional(), download: z.enum(['0', '1', 'true', 'false']).optional() })
+  .object({ fromDate: isoDateSchema.optional(), toDate: isoDateSchema.optional(), detailed: boolFlag, download: boolFlag })
   .refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate, { message: 'fromDate must be on or before toDate' });
 
-function normalizeInvTemplate(raw: z.infer<typeof invTemplateQuery>['template']): InvoicePdfTemplate {
-  if (raw === 'a4_en') {
-    return 'a4';
-  }
-
-  return raw === 'mini' ? 'mini80mm' : raw;
-}
-const normalizeVoucherTemplate = (raw: z.infer<typeof voucherTemplateQuery>['template']): VoucherPdfTemplate =>
-  raw === 'mini' || raw === 'mini80mm' ? 'mini80mm' : 'a4';
+const INV_TEMPLATE_MAP: Record<z.infer<typeof invTemplateQuery>['template'], InvoicePdfTemplate> = {
+  a4: 'a4', a4_en: 'a4', mini: 'mini80mm', mini80mm: 'mini80mm', urdu: 'urdu', delivery_note: 'delivery_note', journal_fifo: 'journal_fifo',
+};
+const normalizeInvTemplate = (raw: z.infer<typeof invTemplateQuery>['template']): InvoicePdfTemplate => INV_TEMPLATE_MAP[raw];
+const normalizeVoucherTemplate = (raw: z.infer<typeof voucherTemplateQuery>['template']): VoucherPdfTemplate => (raw === 'mini' || raw === 'mini80mm' ? 'mini80mm' : 'a4');
 const isTruthyFlag = (raw: string | undefined): boolean => raw === '1' || raw === 'true';
-
-function pdfResponse(bytes: Buffer, filenameBase: string, download: boolean) {
-  return new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
-}
+const pdfResponse = (bytes: Buffer, filenameBase: string, download: boolean) => new Response(new Uint8Array(bytes), { status: 200, headers: buildPdfHeaders(filenameBase, download) });
 
 async function assertCostAccess(db: TallymaticDb, orgId: string, actor: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }) {
   if (actor.permissions === undefined) {
@@ -59,6 +47,10 @@ async function assertCostAccess(db: TallymaticDb, orgId: string, actor: { actorI
 
 export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.get('/api/sales/invoices/:id/pdf', requireAnyPermission(['sales_invoices', 'sales_credits'], 'view'));
+  router.get('/api/sales/receipts/:id/*', requirePermission('tranche_receipts', 'view'));
+  router.get('/api/sales/customers/:id/statement/pdf', requireAnyPermission(['sales_invoices', 'tranche_receipts', 'combined_statements'], 'view'));
 
   if (adminDb) {
     router.openapi(
@@ -93,7 +85,7 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const tpl = normalizeInvTemplate(template);
-      const actor = { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') };
+      const actor = { actorId: c.get('actorId'), actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') };
 
       if (tpl === 'journal_fifo') {
         await assertCostAccess(db, c.get('organizationId'), actor);
@@ -142,22 +134,22 @@ export function createPdfRoutes(db: TallymaticDb, adminDb?: TallymaticDb) {
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/bills/{id}/detail', tags: ['Purchases & Payables'], request: { params: idParam }, responses: { 200: { description: 'Supplier bill detail' } } }),
     async (c) => {
-      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_bills', 'view');
+      assertAnyPermission(c.get('permissions'), c.get('isOrgAdmin'), ['supplier_bills', 'supplier_credits'], 'view');
       await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
 
-      return c.json(await getSupplierBillDetail(db, c.get('organizationId'), c.req.valid('param').id));
+      return c.json(await getSupplierBillDetail(db, c.get('organizationId'), c.req.valid('param').id, { isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') }));
     }
   );
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/purchases/bills/{id}/pdf', tags: ['Documents & PDF'], request: { params: idParam, query: voucherTemplateQuery }, responses: { 200: { description: 'Backend vector PDF for Supplier Bill / Credit (VI/VC)' } } }),
     async (c) => {
-      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_bills', 'view');
+      assertAnyPermission(c.get('permissions'), c.get('isOrgAdmin'), ['supplier_bills', 'supplier_credits'], 'view');
       await assertCostAccess(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') });
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const tpl = normalizeVoucherTemplate(template);
-      const d = await getSupplierBillDetail(db, c.get('organizationId'), id);
+      const d = await getSupplierBillDetail(db, c.get('organizationId'), id, { isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const key = hashPdfCacheKey('vi', c.get('organizationId'), { tpl, d });
 
       return pdfResponse(await getOrRenderCachedPdf(key, () => renderSupplierBillPdf(d, tpl)), d.bill.billNumber, isTruthyFlag(download));

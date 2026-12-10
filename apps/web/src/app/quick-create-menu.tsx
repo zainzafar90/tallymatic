@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
+import { useSessionQuery } from '../features/auth/auth.queries';
 import { useTranslation } from 'react-i18next';
 import { getQuickCreateColumns, type NavigateFn } from './nav-items';
 import { prefetchSection } from './section-loaders';
@@ -15,8 +16,9 @@ export interface QuickCreateMenuProps {
 
 export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate }: QuickCreateMenuProps) {
   const { t } = useTranslation('nav');
+  const { data: session } = useSessionQuery();
   const wrapRef = useRef<HTMLDivElement>(null);
-  const columns = getQuickCreateColumns(modules);
+  const columns = getQuickCreateColumns(modules, session);
 
   useEffect(() => {
     if (!isOpen) {
@@ -43,6 +45,10 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
       document.removeEventListener('keydown', handleKey);
     };
   }, [isOpen, onClose]);
+
+  if (columns.length === 0) {
+    return null;
+  }
 
   return (
     <div ref={wrapRef} className="relative">

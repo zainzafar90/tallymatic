@@ -8,7 +8,9 @@ import {
 } from '@tallymatic/accounting-core';
 import { accounts, depreciationRuns, fixedAssets, journalEntries, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { minorToNumber, type RunDepreciationInput } from '@tallymatic/shared';
+import { DomainError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
@@ -32,6 +34,14 @@ export async function runMonthlyDepreciation(
   db: TallymaticDb,
   input: RunDepreciationInput & { organizationId: string; actorId?: string }
 ) {
+  if (input.periodYm > input.runDate.slice(0, 7)) {
+    throw new DomainError(
+      `Depreciation period ${input.periodYm} cannot be later than run date month ${input.runDate.slice(0, 7)}`,
+      400,
+      'FUTURE_DEPRECIATION_PERIOD'
+    );
+  }
+
   return withTenantTx(db, input.organizationId, async (tx) => {
     /* Acquire deterministic FOR UPDATE locks before reading depreciation_runs */
     const targetAssets = input.fixedAssetId
@@ -48,16 +58,34 @@ export async function runMonthlyDepreciation(
           .orderBy(asc(fixedAssets.id))
           .for('update');
 
-    const [defaults, acctRows, existingRuns] = await Promise.all([
+    const targetIds = targetAssets.map((a) => a.id);
+    const [defaults, { baseDigits }, acctRows, priorRuns] = await Promise.all([
       resolveTenantDefaultsTx(tx, input.organizationId),
+      resolveOrgBaseCurrencyTx(tx, input.organizationId),
       tx.select().from(accounts).where(eq(accounts.organizationId, input.organizationId)),
-      tx
-        .select({ fixedAssetId: depreciationRuns.fixedAssetId })
-        .from(depreciationRuns)
-        .where(and(eq(depreciationRuns.organizationId, input.organizationId), eq(depreciationRuns.periodYm, input.periodYm))),
+      targetIds.length > 0
+        ? tx
+            .select({ fixedAssetId: depreciationRuns.fixedAssetId, periodYm: depreciationRuns.periodYm })
+            .from(depreciationRuns)
+            .where(and(eq(depreciationRuns.organizationId, input.organizationId), inArray(depreciationRuns.fixedAssetId, targetIds)))
+        : Promise.resolve([]),
     ]);
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
-    const alreadyRunIds = new Set(existingRuns.map((r) => r.fixedAssetId));
+    const alreadyRunIds = new Set<string>();
+    const latestPeriodByAsset = new Map<string, string>();
+
+    for (const run of priorRuns) {
+      if (run.periodYm === input.periodYm) {
+        alreadyRunIds.add(run.fixedAssetId);
+      }
+
+      const prevLatest = latestPeriodByAsset.get(run.fixedAssetId);
+
+      if (!prevLatest || run.periodYm > prevLatest) {
+        latestPeriodByAsset.set(run.fixedAssetId, run.periodYm);
+      }
+    }
+
     const acqJeIds = [...new Set(targetAssets.map((a) => a.acquisitionJournalEntryId).filter((id): id is string => Boolean(id)))];
     const acqBranchRows = acqJeIds.length > 0
       ? await tx.select({ id: journalEntries.id, branchId: journalEntries.branchId }).from(journalEntries)
@@ -74,6 +102,24 @@ export async function runMonthlyDepreciation(
         asset.acquisitionDate > input.runDate
       ) {
         continue;
+      }
+
+      const latestPeriod = latestPeriodByAsset.get(asset.id);
+
+      if (latestPeriod && latestPeriod > input.periodYm) {
+        throw new DomainError(
+          `Cannot post depreciation for ${input.periodYm} before already-posted period ${latestPeriod} on ${asset.assetCode}`,
+          409,
+          'DEPRECIATION_OUT_OF_ORDER'
+        );
+      }
+
+      if (asset.lastDepreciationDate && input.runDate < asset.lastDepreciationDate) {
+        throw new DomainError(
+          `Depreciation run date ${input.runDate} cannot precede last run date ${asset.lastDepreciationDate} on ${asset.assetCode}`,
+          409,
+          'DEPRECIATION_OUT_OF_ORDER'
+        );
       }
 
       const proRataDays = asset.depreciationStartPolicy === 'pro_rata'
@@ -140,8 +186,8 @@ export async function runMonthlyDepreciation(
       posted.push({
         assetCode: asset.assetCode,
         voucherNo,
-        depreciation: minorToNumber(calc.depreciationMinor),
-        nbvAfter: minorToNumber(calc.nbvAfterMinor),
+        depreciation: minorToNumber(calc.depreciationMinor, baseDigits),
+        nbvAfter: minorToNumber(calc.nbvAfterMinor, baseDigits),
       });
     }
 

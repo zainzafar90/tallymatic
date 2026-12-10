@@ -10,10 +10,11 @@ import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 export interface PurchaseOrdersTableProps {
   orders: PurchasesOverviewDto['purchaseOrders'];
   currencyPrefix: string;
+  hideCost?: boolean;
   onConvertToBill?: (po: PurchaseOrderDto) => void;
 }
 
-export function PurchaseOrdersTable({ orders, currencyPrefix, onConvertToBill }: PurchaseOrdersTableProps) {
+export function PurchaseOrdersTable({ orders, currencyPrefix, hideCost = false, onConvertToBill }: PurchaseOrdersTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
 
   return (
@@ -51,7 +52,7 @@ export function PurchaseOrdersTable({ orders, currencyPrefix, onConvertToBill }:
                   <td className="px-4 py-3 text-end font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
                     <span dir="ltr">{billedQty} / {orderedQty}</span>
                   </td>
-                  <td className="px-4 py-3 text-end font-mono-num font-semibold">{formatDisplayCurrency(po.total, currencyPrefix)}</td>
+                  <td className="px-4 py-3 text-end font-mono-num font-semibold">{hideCost ? 'Hidden' : formatDisplayCurrency(po.total, currencyPrefix)}</td>
                   <td className="px-4 py-3"><StatusBadge status={po.status} /></td>
                   <td className="px-4 py-3 text-end">
                     {canBill && onConvertToBill && (

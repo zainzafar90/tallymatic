@@ -5,7 +5,7 @@ import {
   updateBusinessUnitSchema, updateCustomerSchema, updateProductSchema, updateSupplierSchema,
 } from '@tallymatic/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { canActorViewPublicKhata, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createBusinessUnit, updateBusinessUnit } from './business-unit-masters.service.js';
 import { createCustomer, updateCustomer } from './customer-masters.service.js';
 import { getMastersOverview } from './masters.query.js';
@@ -26,7 +26,7 @@ export function createMastersRoutes(db: TallymaticDb) {
       const page = parseListPageQuery(c.req.query());
 
       return c.json(
-        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }, page.isActive ? page : undefined)
+        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }, page.isActive ? page : undefined)
       );
     }
   );
@@ -41,10 +41,12 @@ export function createMastersRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
+      const hidePortalToken = !canActorViewPublicKhata({ actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const { customer, replayed } = await createCustomer(db, {
         ...body,
         organizationId: c.get('organizationId'),
         idempotencyKey: c.req.header('Idempotency-Key'),
+        hidePortalToken,
       });
 
       return c.json({ ok: true, customer, replayed }, 201);
@@ -65,10 +67,12 @@ export function createMastersRoutes(db: TallymaticDb) {
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
+      const hidePortalToken = !canActorViewPublicKhata({ actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const customer = await updateCustomer(db, {
         ...body,
         organizationId: c.get('organizationId'),
         customerId: id,
+        hidePortalToken,
       });
 
       return c.json({ ok: true, customer });

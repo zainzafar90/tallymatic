@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { hasAnySessionPermission, type SessionResponse } from '../features/auth/auth.api';
 import type { MastersSearchResponse, SearchPartyHit, SearchProductHit } from '../features/masters/masters-search.api';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { getQuickCreateColumns, SECTION_LABELS, type AppSection, type NavParams, type SectionLabel } from './nav-items';
@@ -25,8 +26,12 @@ const CREATE_PAGE_SECTIONS = new Set<AppSection>([
   'sales-quotation-workbench',
 ]);
 
-export function buildPaletteEntries(modules: SmartModulesDto, t: TFunction<'nav'>): PaletteEntry[] {
-  const createItems: PaletteEntry[] = getQuickCreateColumns(modules).flatMap((col) =>
+export function buildPaletteEntries(
+  modules: SmartModulesDto,
+  t: TFunction<'nav'>,
+  session?: SessionResponse | null
+): PaletteEntry[] {
+  const createItems: PaletteEntry[] = getQuickCreateColumns(modules, session).flatMap((col) =>
     col.items.map((item) => ({
       key: `create-${item.labelKey}`,
       section: item.section,
@@ -37,7 +42,12 @@ export function buildPaletteEntries(modules: SmartModulesDto, t: TFunction<'nav'
   );
 
   const navItems: PaletteEntry[] = (Object.entries(SECTION_LABELS) as Array<[AppSection, SectionLabel]>)
-    .filter(([section, meta]) => !CREATE_PAGE_SECTIONS.has(section) && (!meta.moduleKey || modules[meta.moduleKey]))
+    .filter(
+      ([section, meta]) =>
+        !CREATE_PAGE_SECTIONS.has(section) &&
+        (!meta.moduleKey || modules[meta.moduleKey]) &&
+        (!session || !meta.viewResources || hasAnySessionPermission(session, meta.viewResources, 'view'))
+    )
     .map(([section, meta]) => ({
       key: `nav-${section}`,
       section,

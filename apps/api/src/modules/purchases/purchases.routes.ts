@@ -1,13 +1,15 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import {
   createPurchaseOrderSchema,
   createSupplierBillSchema,
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
 } from '@tallymatic/shared';
+import { ForbiddenError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { createPurchaseOrder } from './purchase-order.service.js';
 import { getPurchasesOverview } from './purchases.query.js';
 import { createSupplierBill } from './supplier-bill.service.js';
@@ -17,7 +19,23 @@ import { recordSupplierPayment } from './supplier-payment.service.js';
 export function createPurchasesRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/purchases/overview', requireAnyPermission(['suppliers', 'purchase_orders', 'supplier_bills', 'supplier_payments', 'supplier_credits'], 'view'));
   router.post('/api/purchases/*', requireRoles('owner', 'manager', 'clerk'));
+  router.post('/api/purchases/*', async (c, next) => {
+    const orgId = c.get('organizationId');
+    const hideCost = await withTenantTx(
+      db,
+      orgId,
+      (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
+      { accessMode: 'read only' }
+    );
+
+    if (hideCost) {
+      throw new ForbiddenError('Purchasing cost transactions are restricted by role or member cost policy');
+    }
+
+    await next();
+  });
   router.post('/api/purchases/orders', requirePermission('purchase_orders', 'add'));
   router.post('/api/purchases/bills', requirePermission('supplier_bills', 'add'));
   router.post('/api/purchases/payments', requirePermission('supplier_payments', 'add'));
@@ -35,6 +53,7 @@ export function createPurchasesRoutes(db: TallymaticDb) {
       const data = await getPurchasesOverview(db, c.get('organizationId'), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
+        isOrgAdmin: c.get('isOrgAdmin'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
       }, page.isActive ? page : undefined);
@@ -81,6 +100,10 @@ export function createPurchasesRoutes(db: TallymaticDb) {
 
       if (body.inlinePayment) {
         assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'supplier_payments', 'add');
+      }
+
+      if (body.expenseLines?.some((line) => Boolean(line.assetMeta) || line.lineRole === 'fixed_asset')) {
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'asset_register', 'add');
       }
 
       const { bill, replayed } = await createSupplierBill(db, {

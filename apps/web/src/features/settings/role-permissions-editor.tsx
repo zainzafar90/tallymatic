@@ -11,9 +11,10 @@ import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface RolePermissionsEditorProps {
   data: GovernanceOverviewDto;
+  canManage?: boolean;
 }
 
-export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
+export function RolePermissionsEditor({ data, canManage = true }: RolePermissionsEditorProps) {
   const { t } = useTranslation(['settings', 'common']);
   const [selectedRoleId, setSelectedRoleId] = useState(data.roles[0]?.id ?? '');
   const [selectedGroup, setSelectedGroup] = useState('sales');
@@ -125,6 +126,7 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
         roles={data.roles}
         selectedId={selectedRole?.id}
         isAdding={createRole.isPending}
+        canManage={canManage}
         onSelect={setSelectedRoleId}
         onDelete={(id, name) => void handleDeleteRole(id, name)}
         onAdd={handleAddRole}
@@ -138,10 +140,12 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
             </p>
             <p className="text-xs text-zinc-500">{t('roles.hint')}</p>
           </div>
-          <Button size="sm" onClick={() => void handleSavePermissions()} disabled={saveRolePermissions.isPending || !selectedRole}>
-            <Save className="size-3.5" />
-            <span>{saveRolePermissions.isPending ? t('common:states.saving') : t('roles.saveSection')}</span>
-          </Button>
+          {canManage && (
+            <Button size="sm" onClick={() => void handleSavePermissions()} disabled={saveRolePermissions.isPending || !selectedRole}>
+              <Save className="size-3.5" />
+              <span>{saveRolePermissions.isPending ? t('common:states.saving') : t('roles.saveSection')}</span>
+            </Button>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -174,6 +178,7 @@ export function RolePermissionsEditor({ data }: RolePermissionsEditorProps) {
                       <input
                         type="checkbox"
                         checked={activeSet.has(action)}
+                        disabled={!canManage}
                         onChange={() => toggleAction(scope.resourceKey, action)}
                         className="size-3.5 accent-emerald-600"
                       />

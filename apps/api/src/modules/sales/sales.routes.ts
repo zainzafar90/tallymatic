@@ -5,7 +5,7 @@ import {
   createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema,
 } from '@tallymatic/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
 import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
@@ -19,6 +19,10 @@ const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDate
 export function createSalesRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/sales/pipeline', requireAnyPermission(['sales_quotations', 'sales_orders', 'gdn', 'sales_invoices', 'sales_credits'], 'view'));
+  router.get('/api/sales/invoices', requireAnyPermission(['sales_invoices', 'sales_credits'], 'view'));
+  router.get('/api/sales/invoices/:id/detail', requireAnyPermission(['sales_invoices', 'sales_credits'], 'view'));
+  router.get('/api/sales/orders', requirePermission('sales_orders', 'view'));
   router.post('/api/sales/*', requireRoles('owner', 'manager', 'clerk'));
   router.post('/api/sales/invoices', requirePermission('sales_invoices', 'add'));
   router.post('/api/sales/invoices/batch', requirePermission('sales_invoices', 'add'));
@@ -28,17 +32,11 @@ export function createSalesRoutes(db: TallymaticDb) {
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/sales/pipeline', tags: ['Sales & Tranches'], responses: { 200: { description: 'SQ/SO/GDN/SI pipeline overview' } } }),
-    async (c) => c.json(await getSalesPipelineOverview(db, c.get('organizationId')))
+    async (c) => c.json(await getSalesPipelineOverview(db, c.get('organizationId'), { isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') }))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/pipeline',
-      tags: ['Sales & Tranches'],
-      request: { body: { content: { 'application/json': { schema: createSalesPipelineDocSchema } } } },
-      responses: { 201: { description: 'Created SQ quotation or SO order with 3-way lines' } },
-    }),
+    createRoute({ method: 'post', path: '/api/sales/pipeline', tags: ['Sales & Tranches'], request: { body: { content: { 'application/json': { schema: createSalesPipelineDocSchema } } } }, responses: { 201: { description: 'Created SQ quotation or SO order with 3-way lines' } } }),
     async (c) => {
       const body = c.req.valid('json');
 
@@ -121,7 +119,7 @@ export function createSalesRoutes(db: TallymaticDb) {
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
-      return c.json(await listSalesInvoicesRegister(db, c.get('organizationId'), page.isActive ? page : undefined));
+      return c.json(await listSalesInvoicesRegister(db, c.get('organizationId'), page.isActive ? page : undefined, { isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') }));
     }
   );
 
@@ -130,7 +128,7 @@ export function createSalesRoutes(db: TallymaticDb) {
     async (c) => {
       const { id } = c.req.valid('param');
 
-      return c.json(await getSalesInvoiceDetail(db, c.get('organizationId'), id, { actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }));
+      return c.json(await getSalesInvoiceDetail(db, c.get('organizationId'), id, { actorId: c.get('actorId'), actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }));
     }
   );
 

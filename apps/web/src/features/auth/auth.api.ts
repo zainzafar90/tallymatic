@@ -23,6 +23,37 @@ export interface SessionResponse {
   isOrgAdmin?: boolean;
   canOverrideWarranty: boolean;
   canViewCost?: boolean;
+  permissions?: Record<string, string[]>;
+}
+
+export function hasSessionPermission(
+  session: SessionResponse | null | undefined,
+  resourceKey: string,
+  action: string
+): boolean {
+  if (!session || !session.authenticated) {
+    return false;
+  }
+
+  if (session.isOrgAdmin || session.actorRole === 'owner') {
+    return true;
+  }
+
+  if (!session.permissions) {
+    return false;
+  }
+
+  const actions = session.permissions[resourceKey] ?? [];
+
+  return actions.includes(action) || (action === 'create' && actions.includes('add'));
+}
+
+export function hasAnySessionPermission(
+  session: SessionResponse | null | undefined,
+  resourceKeys: readonly string[],
+  action = 'view'
+): boolean {
+  return resourceKeys.some((key) => hasSessionPermission(session, key, action));
 }
 
 export async function fetchSession(): Promise<SessionResponse | null> {

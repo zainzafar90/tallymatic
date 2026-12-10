@@ -10,8 +10,12 @@ import { resolveActiveMembershipTx } from '../modules/tenant/session-membership.
 export {
   assertActorPermission,
   assertActorRole,
+  assertAnyPermission,
   assertPermissionOrRole,
+  canActorViewPublicKhata,
+  hasActorPermission,
   mapRoleCapabilities,
+  requireAnyPermission,
   requireOrgAdmin,
   requirePermission,
   requireRoles,

@@ -19,9 +19,15 @@ import {
 } from '@tallymatic/db';
 import { CURRENCY_BY_CODE, minorToNumber, mulQtyMinor } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import { assertActorPermission } from '../../infra/tenant-context.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
-export async function getSupplierBillDetail(db: TallymaticDb, organizationId: string, billId: string) {
+export async function getSupplierBillDetail(
+  db: TallymaticDb,
+  organizationId: string,
+  billId: string,
+  actor?: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
+) {
   return withTenantTx(
     db,
     organizationId,
@@ -36,6 +42,11 @@ export async function getSupplierBillDetail(db: TallymaticDb, organizationId: st
       }
 
       const isVc = bill.docType === 'VC';
+
+      if (actor) {
+        assertActorPermission(actor.permissions, actor.isOrgAdmin, isVc ? 'supplier_credits' : 'supplier_bills', 'view');
+      }
+
       const [[sup], layerRows, vcConsumptions, expRows, sliceRows, jLines] = await Promise.all([
         tx.select().from(suppliers).where(and(eq(suppliers.id, bill.supplierId), eq(suppliers.organizationId, organizationId))).limit(1),
         isVc ? Promise.resolve([]) : tx.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.organizationId, organizationId), eq(inventoryCostLayers.sourceType, 'VI'), eq(inventoryCostLayers.sourceId, bill.id))),

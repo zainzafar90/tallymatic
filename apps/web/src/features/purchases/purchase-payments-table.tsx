@@ -22,6 +22,8 @@ interface PurchasePaymentsTableProps {
   supById: Map<string, PurchasesOverviewDto['suppliers'][number]>;
   currencyPrefix: string;
   today: string;
+  hideCost?: boolean;
+  canVoid?: boolean;
   onOpenPdf: (target: PurchasePdfTarget) => void;
   onOpenVoid: (target: VoidDocumentTarget) => void;
 }
@@ -31,6 +33,8 @@ export function PurchasePaymentsTable({
   supById,
   currencyPrefix,
   today,
+  hideCost = false,
+  canVoid = true,
   onOpenPdf,
   onOpenVoid,
 }: PurchasePaymentsTableProps) {
@@ -64,6 +68,13 @@ export function PurchasePaymentsTable({
               const isForeign = Boolean(pay.currencyCode && pay.currencyCode !== 'PKR');
               const payPrefix = isForeign ? (pay.currencyCode ?? currencyPrefix) : currencyPrefix;
               const fxGl = pay.realizedFxGainLoss ?? 0;
+              let whtDisplay = '—';
+
+              if (hideCost) {
+                whtDisplay = 'Hidden';
+              } else if (pay.whtAmount > 0) {
+                whtDisplay = formatCurrency(pay.whtAmount, '');
+              }
 
               return (
                 <tr key={pay.id} className={isVoided ? 'opacity-55' : ''}>
@@ -79,15 +90,15 @@ export function PurchasePaymentsTable({
                   <td className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={pay.supplierName}>{pay.supplierName}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={pay.paymentDate} /></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs">
-                    <div>{formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix)}</div>
-                    {isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</div>}
+                    <div>{hideCost ? 'Hidden' : formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix)}</div>
+                    {!hideCost && isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</div>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
-                    {pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—'}
+                    {whtDisplay}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    <div>{formatDisplayCurrency(pay.totalSettled, currencyPrefix)}</div>
-                    {fxGl !== 0 && (
+                    <div>{hideCost ? 'Hidden' : formatDisplayCurrency(pay.totalSettled, currencyPrefix)}</div>
+                    {!hideCost && fxGl !== 0 && (
                       <div className={`text-[10px] font-medium ${fxGl > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                         FX {fxGl > 0 ? '+' : ''}{formatDisplayCurrency(fxGl, currencyPrefix)}
                       </div>
@@ -115,7 +126,7 @@ export function PurchasePaymentsTable({
                       >
                         <FileText className="size-3.5" /> {t('actions.paymentPdf')}
                       </Button>
-                      {!isVoided && (
+                      {canVoid && !isVoided && (
                         <Button
                           size="xs"
                           variant="dangerOutline"

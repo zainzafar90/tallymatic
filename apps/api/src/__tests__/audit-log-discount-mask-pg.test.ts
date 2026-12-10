@@ -127,9 +127,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Governance Audit Mask, Legacy SC Pro
     expect(arByUnit.get(buD) ?? 0n).toBe(0n);
     expect(arByUnit.get('NULL') ?? 0n).toBe(0n);
 
-    /* 2. Codex P1#1 + Opus P1: Governance audit-logs & overview enforce audit_log:view and hideCostAndMargin */
+    /* 2. Codex P1#1 + Opus P1: Governance audit-logs & overview enforce roles_rbac/audit_log:view and hideCostAndMargin */
     sess = { organizationId: org.id, actorId: ownerId, actorRole: 'manager', canOverrideWarranty: false, isOrgAdmin: false, hideCostAndMargin: true, permissions: {} };
     expect((await app.request('/api/governance/audit-logs?entityType=stock_adjustment')).status).toBe(403);
+    expect((await app.request('/api/governance/overview')).status).toBe(403);
+    sess = { ...sess, permissions: { roles_rbac: ['view'] } };
     const govMasked = (await (await app.request('/api/governance/overview')).json()) as { auditLogs: unknown[] };
 
     expect(govMasked.auditLogs.length).toBe(0);

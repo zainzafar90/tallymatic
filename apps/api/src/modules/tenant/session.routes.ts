@@ -56,6 +56,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
             isOrgAdmin: false,
             canOverrideWarranty: false,
             canViewCost: false,
+            permissions: {},
           });
         }
 
@@ -90,6 +91,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           isOrgAdmin: resolvedMember.membership.isOrgAdmin,
           canOverrideWarranty: resolvedMember.canOverrideWarranty,
           canViewCost: resolvedMember.canViewCost,
+          permissions: resolvedMember.permissions,
         });
       }
 
@@ -138,6 +140,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           isOrgAdmin: Boolean(options.devFallbackSession.isOrgAdmin ?? options.devFallbackSession.actorRole === 'owner'),
           canOverrideWarranty: options.devFallbackSession.canOverrideWarranty,
           canViewCost: devCanViewCost,
+          permissions: options.devFallbackSession.permissions ?? {},
         });
       }
 

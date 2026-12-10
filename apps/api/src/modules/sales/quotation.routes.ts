@@ -73,7 +73,7 @@ export function createQuotationRoutes(db: TallymaticDb) {
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'view');
 
-      return c.json(await getSalesQuotationDetail(db, c.get('organizationId'), c.req.valid('param').id));
+      return c.json(await getSalesQuotationDetail(db, c.get('organizationId'), c.req.valid('param').id, { actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') }));
     }
   );
 
@@ -90,7 +90,7 @@ export function createQuotationRoutes(db: TallymaticDb) {
       const { id } = c.req.valid('param');
       const { template, download } = c.req.valid('query');
       const tpl = normalizeQuotePdfTemplate(template);
-      const detail = await getSalesQuotationDetail(db, c.get('organizationId'), id);
+      const detail = await getSalesQuotationDetail(db, c.get('organizationId'), id, { actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const key = hashPdfCacheKey('sq', c.get('organizationId'), { tpl, version: detail.quotation.version, detail });
       const bytes = await getOrRenderCachedPdf(key, () => renderSalesQuotationPdf(detail, tpl));
       const isDownload = download === '1' || download === 'true';

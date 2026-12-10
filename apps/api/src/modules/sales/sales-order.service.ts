@@ -27,7 +27,7 @@ import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 export async function listSalesOrders(db: TallymaticDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [orders, custRows] = await Promise.all([
-      tx.select().from(salesOrders).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
+      tx.select().from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), eq(salesOrders.docType, 'SO'))).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
       tx.select().from(customers),
     ]);
     const custById = new Map(custRows.map((c) => [c.id, c.businessName]));

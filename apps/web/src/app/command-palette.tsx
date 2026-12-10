@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../components/ui/cn';
+import { useSessionQuery } from '../features/auth/auth.queries';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import type { NavigateFn } from './nav-items';
 import { buildPaletteEntries, buildSearchEntries, type PaletteEntry } from './palette-entries';
@@ -16,11 +17,12 @@ export interface CommandPaletteProps {
 /* Zero animation on keyboard-invoked palette per emil-design-eng */
 export function CommandPalette({ isOpen, modules, onClose, onNavigate }: CommandPaletteProps) {
   const { t } = useTranslation('nav');
+  const { data: session } = useSessionQuery();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const allEntries = useMemo(() => buildPaletteEntries(modules, t), [modules, t]);
-  const hits = usePaletteSearch(query, isOpen);
+  const allEntries = useMemo(() => buildPaletteEntries(modules, t, session), [modules, t, session]);
+  const hits = usePaletteSearch(query, isOpen, session);
   const searchEntries = useMemo(() => buildSearchEntries(hits, t), [hits, t]);
 
   const filtered = useMemo(() => {

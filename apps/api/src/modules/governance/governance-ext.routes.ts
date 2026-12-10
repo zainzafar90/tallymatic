@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { createMemberSchema, isoDateSchema, updateRoleSchema } from '@tallymatic/shared';
-import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requireAnyPermission, requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { addOrgMember, deleteCustomRole, updateRoleDetails } from './governance-members.service.js';
 import { deleteTask, getTasksWorkspace, queryAuditLogs } from './governance-tasks.service.js';
 
@@ -21,7 +21,7 @@ export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticD
   router.post('/api/governance/members', requireOrgAdmin());
   router.patch('/api/governance/roles/*', requireOrgAdmin());
   router.delete('/api/governance/roles/*', requireOrgAdmin());
-  router.get('/api/governance/tasks', requireRoles('owner', 'manager', 'clerk'));
+  router.get('/api/governance/tasks', requireAnyPermission(['task_center'], 'view', ['owner', 'manager', 'clerk']));
   router.delete('/api/governance/tasks/*', requireRoles('owner', 'manager'));
 
   router.openapi(
@@ -94,7 +94,14 @@ export function createGovernanceExtRoutes(db: TallymaticDb, adminDb: TallymaticD
       tags: ['Task Center'],
       responses: { 200: { description: 'Tasks and pending approvals for Task Center' } },
     }),
-    async (c) => c.json(await getTasksWorkspace(db, c.get('organizationId')))
+    async (c) =>
+      c.json(
+        await getTasksWorkspace(db, c.get('organizationId'), {
+          actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

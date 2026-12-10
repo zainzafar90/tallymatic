@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { accounts, auditLogs, fixedAssets, type TallymaticTx } from '@tallymatic/db';
 import { pctToBps, toMinor, type CreateSupplierBillInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
@@ -40,12 +41,15 @@ export async function persistBillFixedAssetsTx(
   }
 
   await ensureDefaultCoaAccountsTx(tx, params.organizationId, [...neededCodes]);
-  const acctRows = await tx.select().from(accounts).where(eq(accounts.organizationId, params.organizationId));
+  const [{ baseDigits }, acctRows] = await Promise.all([
+    resolveOrgBaseCurrencyTx(tx, params.organizationId),
+    tx.select().from(accounts).where(eq(accounts.organizationId, params.organizationId)),
+  ]);
   const byCode = new Map(acctRows.map((a) => [a.code, a]));
 
   for (const item of params.pendingAssets) {
     const meta = item.assetMeta;
-    const salvageMinor = meta.salvageMajor !== undefined ? toMinor(meta.salvageMajor) : 0n;
+    const salvageMinor = meta.salvageMajor !== undefined ? toMinor(meta.salvageMajor, baseDigits) : 0n;
 
     if (salvageMinor < 0n || salvageMinor > item.costBaseMinor) {
       throw new DomainError(`Invalid salvage value for asset ${meta.assetCode}`, 400, 'INVALID_ASSET_COST');

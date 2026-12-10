@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { TableContainer } from '../../components/ui/table-container';
 import type { GovernanceMemberDto } from '../governance/governance.api';
 import { useGovernanceOverview } from '../governance/governance.queries';
+import { useSessionQuery } from '../auth/auth.queries';
 import { MemberAccessDrawer } from './member-access-drawer';
 import { RolePermissionsEditor } from './role-permissions-editor';
 
@@ -36,9 +37,11 @@ function controlKeys(m: GovernanceMemberDto): SettingsKey[] {
 
 export function SettingsUsersRolesPanel() {
   const { t } = useTranslation(['settings', 'common']);
+  const { data: session } = useSessionQuery();
   const query = useGovernanceOverview();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<GovernanceMemberDto | null>(null);
+  const isOrgAdmin = Boolean(session?.isOrgAdmin || session?.actorRole === 'owner');
 
   if (query.isPending && !query.data) {
     return <div className="py-10 text-center text-sm text-zinc-500">{t('users.loading')}</div>;
@@ -97,10 +100,12 @@ export function SettingsUsersRolesPanel() {
               </p>
             </div>
           </div>
-          <Button size="sm" onClick={openAdd}>
-            <UserPlus className="size-4" />
-            <span>{t('users.add')}</span>
-          </Button>
+          {isOrgAdmin && (
+            <Button size="sm" onClick={openAdd}>
+              <UserPlus className="size-4" />
+              <span>{t('users.add')}</span>
+            </Button>
+          )}
         </div>
 
         <TableContainer>
@@ -112,27 +117,27 @@ export function SettingsUsersRolesPanel() {
                 <th className="px-1.5 py-2 text-start">{t('users.columns.dateLock')}</th>
                 <th className="px-1.5 py-2 text-start">{t('users.columns.billingPrivacy')}</th>
                 <th className="px-1.5 py-2 text-start">{t('common:fields.status')}</th>
-                <th className="py-2 ps-1.5 pe-3 text-end">{t('users.columns.action')}</th>
+                {isOrgAdmin && <th className="py-2 ps-1.5 pe-3 text-end">{t('users.columns.action')}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {data.members.map((m) => (
                 <tr key={m.policyId} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                  <td className="py-2 ps-3 pe-1.5">
-                    <p className="max-w-[136px] truncate font-semibold text-zinc-950 dark:text-white" title={m.name}>
+                  <td className="max-w-[148px] py-2 ps-3 pe-1.5">
+                    <p className="truncate font-semibold text-zinc-950 dark:text-white" title={m.name}>
                       {m.name}
                     </p>
-                    <p className="max-w-[136px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={m.email}>
+                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={m.email}>
                       {m.email}
                     </p>
                   </td>
-                  <td className="px-1.5 py-2 whitespace-nowrap">
-                    <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'}>{m.roleName}</Badge>
+                  <td className="max-w-[136px] px-1.5 py-2">
+                    <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'} className="max-w-full whitespace-normal text-start leading-tight">{m.roleName}</Badge>
                   </td>
-                  <td className="px-1.5 py-2 font-mono-num text-zinc-700 dark:text-zinc-300">
+                  <td className="max-w-[108px] whitespace-normal px-1.5 py-2 font-mono-num leading-snug text-zinc-700 dark:text-zinc-300">
                     {lockLabel(m)}
                   </td>
-                  <td className="px-1.5 py-2 text-zinc-600 dark:text-zinc-300">
+                  <td className="max-w-[168px] whitespace-normal px-1.5 py-2 leading-snug text-zinc-600 dark:text-zinc-300">
                     {controlsLabel(m)}
                   </td>
                   <td className="px-1.5 py-2 whitespace-nowrap">
@@ -140,12 +145,14 @@ export function SettingsUsersRolesPanel() {
                       {m.status === 'active' ? t('common:status.active') : t('users.suspended')}
                     </Badge>
                   </td>
-                  <td className="py-2 ps-1.5 pe-3 text-end">
-                    <Button size="xs" variant="outline" className="whitespace-nowrap" onClick={() => openEdit(m)}>
-                      <Pencil className="size-3" />
-                      <span>{t('users.editAccess')}</span>
-                    </Button>
-                  </td>
+                  {isOrgAdmin && (
+                    <td className="py-2 ps-1.5 pe-3 text-end whitespace-nowrap">
+                      <Button size="xs" variant="outline" className="whitespace-nowrap" onClick={() => openEdit(m)}>
+                        <Pencil className="size-3" />
+                        <span>{t('users.editAccess')}</span>
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -153,7 +160,7 @@ export function SettingsUsersRolesPanel() {
         </TableContainer>
       </div>
 
-      <RolePermissionsEditor data={data} />
+      <RolePermissionsEditor data={data} canManage={isOrgAdmin} />
 
       <MemberAccessDrawer
         isOpen={drawerOpen}

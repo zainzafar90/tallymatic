@@ -2,6 +2,7 @@ import { requestJson } from '../../app/http-client';
 
 export interface FixedAssetsOverviewDto {
   today: string;
+  hideCostAndMargin?: boolean;
   currentPeriodYm: string;
   summary: {
     assetCount: number;

@@ -14,6 +14,8 @@ import { FixedAssetDrawer, type FixedAssetDrawerKind } from './fixed-asset-drawe
 import type { FixedAssetsOverviewDto } from './fixed-assets.api';
 import { useFixedAssetsMutations, useFixedAssetsOverview } from './fixed-assets.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
 
 type AssetRow = FixedAssetsOverviewDto['assets'][number];
 
@@ -25,6 +27,7 @@ export function FixedAssetsPage() {
   const [disposalDate, setDisposalDate] = useState('');
   const [proceedsMajor, setProceedsMajor] = useState('');
   const query = useFixedAssetsOverview();
+  const { data: session } = useSessionQuery();
   const { dispose } = useFixedAssetsMutations();
 
   if (query.isPending && !query.data) {
@@ -40,6 +43,23 @@ export function FixedAssetsPage() {
   }
 
   const data = query.data;
+  const hideCost = Boolean(data.hideCostAndMargin);
+  const canRegister = hasSessionPermission(session, 'asset_register', 'add');
+  const canRunDep = hasSessionPermission(session, 'depreciation_runs', 'add') && !hideCost;
+  const canDispose = hasSessionPermission(session, 'asset_disposals', 'add') && !hideCost;
+  const formatAmount = (value: number) => (hideCost ? 'Hidden' : formatDisplayCurrency(value, currencyPrefix));
+
+  function renderStatusCell(a: AssetRow) {
+    if (a.status === 'disposed') {
+      return <Badge color="zinc">{t('disposed')}</Badge>;
+    }
+
+    if (canDispose) {
+      return <Button size="sm" variant="dangerOutline" onClick={() => openDispose(a)}>{t('dispose')}</Button>;
+    }
+
+    return <Badge color="emerald">{a.status === 'fully_depreciated' ? 'Fully Depreciated' : t('common:status.active')}</Badge>;
+  }
 
   function openDispose(asset: AssetRow) {
     setDisposing(asset);
@@ -78,29 +98,35 @@ export function FixedAssetsPage() {
           </Badge>
         }
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setDrawerKind('depreciation')}>
-              <Calculator className="size-4" /> {t('runDepreciation')}
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => setDrawerKind('register')}>
-              <Plus className="size-4" /> {t('registerAsset')}
-            </Button>
-          </div>
+          (canRunDep || canRegister) ? (
+            <div className="flex flex-wrap gap-2">
+              {canRunDep && (
+                <Button size="sm" variant="outline" onClick={() => setDrawerKind('depreciation')}>
+                  <Calculator className="size-4" /> {t('runDepreciation')}
+                </Button>
+              )}
+              {canRegister && (
+                <Button size="sm" variant="primary" onClick={() => setDrawerKind('register')}>
+                  <Plus className="size-4" /> {t('registerAsset')}
+                </Button>
+              )}
+            </div>
+          ) : undefined
         }
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('summary.grossCost')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{formatDisplayCurrency(data.summary.totalCost, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">{formatAmount(data.summary.totalCost)}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('summary.accumulatedDep')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold text-amber-600">{formatDisplayCurrency(data.summary.totalAccumulatedDep, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-amber-600">{formatAmount(data.summary.totalAccumulatedDep)}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('summary.bookValue')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold text-emerald-600">{formatDisplayCurrency(data.summary.totalNetBookValue, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-emerald-600">{formatAmount(data.summary.totalNetBookValue)}</div>
         </div>
       </div>
 
@@ -139,21 +165,15 @@ export function FixedAssetsPage() {
                     <div>{a.method} ({a.usefulLifeMonths}m)</div>
                     {a.depreciationStartPolicy === 'pro_rata' && <div className="text-[10px] normal-case text-zinc-400">Pro-rata first month</div>}
                   </td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{formatDisplayCurrency(a.cost, currencyPrefix)}</td>
+                  <td className="px-4 py-2.5 text-end font-mono-num">{formatAmount(a.cost)}</td>
                   <td className="px-4 py-2.5 text-end font-mono-num">
-                    <div>{formatDisplayCurrency(a.accumulatedDep, currencyPrefix)}</div>
-                    {(a.openingAccumulatedDep ?? 0) > 0 && (
+                    <div>{formatAmount(a.accumulatedDep)}</div>
+                    {!hideCost && (a.openingAccumulatedDep ?? 0) > 0 && (
                       <div className="text-[10px] text-zinc-400">Opening: {formatDisplayCurrency(a.openingAccumulatedDep ?? 0, currencyPrefix)}</div>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatDisplayCurrency(a.netBookValue, currencyPrefix)}</td>
-                  <td className="px-4 py-2.5 text-end">
-                    {a.status !== 'disposed' ? (
-                      <Button size="sm" variant="dangerOutline" onClick={() => openDispose(a)}>{t('dispose')}</Button>
-                    ) : (
-                      <Badge color="zinc">{t('disposed')}</Badge>
-                    )}
-                  </td>
+                  <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatAmount(a.netBookValue)}</td>
+                  <td className="px-4 py-2.5 text-end">{renderStatusCell(a)}</td>
                 </tr>
               ))
             )}

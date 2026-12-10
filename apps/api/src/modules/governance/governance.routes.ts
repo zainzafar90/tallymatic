@@ -1,15 +1,10 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import {
-  createApprovalRequestSchema,
-  createRoleSchema,
-  createTaskSchema,
-  decideApprovalSchema,
-  setRolePermissionsSchema,
-  updateMemberPolicySchema,
-  updateTaskStatusSchema,
+  createApprovalRequestSchema, createRoleSchema, createTaskSchema, decideApprovalSchema,
+  setRolePermissionsSchema, updateMemberPolicySchema, updateTaskStatusSchema,
 } from '@tallymatic/shared';
-import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { assertPermissionOrRole, requireAnyPermission, requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createApprovalRequest, createTask, decideApprovalRequest } from './governance-ops.service.js';
 import { createRole, setRolePermissions, updateMemberPolicy } from './governance-rbac.service.js';
 import { updateTask } from './governance-tasks.service.js';
@@ -21,7 +16,7 @@ const userIdParam = z.object({ userId: z.string().uuid() });
 export function createGovernanceRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
-  router.get('/api/governance/overview', requireRoles('owner', 'manager'));
+  router.get('/api/governance/overview', requireAnyPermission(['roles_rbac', 'user_policies'], 'view', ['owner', 'manager']));
   router.post('/api/governance/roles', requireOrgAdmin());
   router.put('/api/governance/roles/*', requireOrgAdmin());
   router.patch('/api/governance/members/*', requireOrgAdmin());
@@ -42,6 +37,7 @@ export function createGovernanceRoutes(db: TallymaticDb) {
         await getGovernanceOverview(db, c.get('organizationId'), {
           actorId: c.get('actorId'),
           actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
           hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         })
@@ -170,8 +166,14 @@ export function createGovernanceRoutes(db: TallymaticDb) {
       responses: { 201: { description: 'Created Task Center item' } },
     }),
     async (c) => {
+      const body = c.req.valid('json');
+
+      if (body.assigneeId !== undefined && body.assigneeId !== c.get('actorId')) {
+        assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'task_assign', 'modify', 'owner', 'manager');
+      }
+
       const res = await createTask(db, {
-        ...c.req.valid('json'),
+        ...body,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
       });
@@ -193,8 +195,14 @@ export function createGovernanceRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+
+      if (body.assigneeId !== undefined && body.assigneeId !== c.get('actorId')) {
+        assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'task_assign', 'modify', 'owner', 'manager');
+      }
+
       const res = await updateTask(db, {
-        ...c.req.valid('json'),
+        ...body,
         taskId: id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),

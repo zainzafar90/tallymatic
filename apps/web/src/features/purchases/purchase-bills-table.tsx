@@ -14,6 +14,8 @@ export interface PurchaseBillsTableProps {
   supById: Map<string, PurchasesOverviewDto['suppliers'][number]>;
   currencyPrefix: string;
   today: string;
+  hideCost?: boolean;
+  canVoid?: boolean;
   onOpenPdf: (target: PurchasePdfTarget) => void;
   onOpenVoid: (target: VoidDocumentTarget) => void;
 }
@@ -23,6 +25,8 @@ export function PurchaseBillsTable({
   supById,
   currencyPrefix,
   today,
+  hideCost = false,
+  canVoid = true,
   onOpenPdf,
   onOpenVoid,
 }: PurchaseBillsTableProps) {
@@ -73,12 +77,12 @@ export function PurchaseBillsTable({
                   <td className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={bill.supplierName}>{bill.supplierName}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs">
-                    <div>{formatDisplayCurrency(displayTotal, billPrefix)}</div>
-                    {isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(bill.total, currencyPrefix)}</div>}
+                    <div>{hideCost ? 'Hidden' : formatDisplayCurrency(displayTotal, billPrefix)}</div>
+                    {!hideCost && isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(bill.total, currencyPrefix)}</div>}
                   </td>
-                  <td className={`whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs font-semibold ${displayDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-400 dark:text-zinc-500'}`}>
-                    <div>{formatDisplayCurrency(displayDue, billPrefix)}</div>
-                    {isForeign && bill.balanceDue > 0 && <div className="text-[10px] font-normal text-zinc-400">{formatDisplayCurrency(bill.balanceDue, currencyPrefix)}</div>}
+                  <td className={`whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs font-semibold ${!hideCost && displayDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-400 dark:text-zinc-500'}`}>
+                    <div>{hideCost ? 'Hidden' : formatDisplayCurrency(displayDue, billPrefix)}</div>
+                    {!hideCost && isForeign && bill.balanceDue > 0 && <div className="text-[10px] font-normal text-zinc-400">{formatDisplayCurrency(bill.balanceDue, currencyPrefix)}</div>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5"><StatusBadge status={bill.status} /></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end">
@@ -119,7 +123,7 @@ export function PurchaseBillsTable({
                       >
                         {t('actions.statement')}
                       </Button>
-                      {bill.docType === 'VI' && bill.status === 'approved' && bill.paid === 0 && (
+                      {canVoid && bill.docType === 'VI' && bill.status === 'approved' && bill.paid === 0 && (
                         <Button
                           size="xs"
                           variant="dangerOutline"

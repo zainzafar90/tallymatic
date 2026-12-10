@@ -5,10 +5,16 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
-export async function getSalesQuotationDetail(db: TallymaticDb, organizationId: string, quoteId: string) {
+export async function getSalesQuotationDetail(
+  db: TallymaticDb,
+  organizationId: string,
+  quoteId: string,
+  actor?: { actorRole?: ActorRole; isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
+) {
   return withTenantTx(
     db,
     organizationId,
@@ -93,7 +99,9 @@ export async function getSalesQuotationDetail(db: TallymaticDb, organizationId: 
           address: cust?.billingAddress ?? '',
           creditLimit: minorToNumber(cust?.creditLimitMinor ?? 0n),
           openBalance: minorToNumber(balMap.get(quote.customerId) ?? 0n),
-          liveKhataToken: cust?.portalEnabled && cust.status === 'active' ? (cust.liveKhataToken ?? '') : '',
+          liveKhataToken: canActorViewPublicKhata(actor) && cust?.portalEnabled && cust.status === 'active'
+            ? (cust.liveKhataToken ?? '')
+            : '',
         },
         lines: mappedLines,
       };

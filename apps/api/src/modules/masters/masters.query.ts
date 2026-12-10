@@ -4,8 +4,17 @@ import {
   products, suppliers, uoms, warehouses, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
-import type { ActorRole } from '../../infra/tenant-context.js';
+import { canActorViewPublicKhata } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import {
+  assertMastersReadAccess,
+  canReadBanks,
+  canReadCustomers,
+  canReadProducts,
+  canReadSuppliers,
+  canReadUnits,
+  type MastersActorContext,
+} from './masters-access.helper.js';
 import {
   buildStockFilterSql,
   serializeBusinessUnit,
@@ -28,16 +37,24 @@ export interface MastersOverviewOptions {
 export async function getMastersOverview(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
+  actor?: MastersActorContext,
   opts?: MastersOverviewOptions
 ) {
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const q = (opts?.q ?? '').trim();
   const targetEntity = opts?.entity;
-  const loadCustomers = !targetEntity || targetEntity === 'customers';
-  const loadSuppliers = !targetEntity || targetEntity === 'suppliers';
-  const loadProducts = !targetEntity || targetEntity === 'products';
+
+  assertMastersReadAccess(actor, targetEntity);
+
+  const allowCustomers = canReadCustomers(actor);
+  const allowSuppliers = canReadSuppliers(actor);
+  const allowProducts = canReadProducts(actor);
+  const allowUnits = canReadUnits(actor);
+  const allowBanks = canReadBanks(actor);
+  const loadCustomers = allowCustomers && (!targetEntity || targetEntity === 'customers');
+  const loadSuppliers = allowSuppliers && (!targetEntity || targetEntity === 'suppliers');
+  const loadProducts = allowProducts && (!targetEntity || targetEntity === 'products');
 
   return withTenantTx(
     db,
@@ -73,15 +90,17 @@ export async function getMastersOverview(
         loadCustomers ? pagedCustQ : Promise.resolve([]),
         loadSuppliers ? pagedSupQ : Promise.resolve([]),
         loadProducts ? pagedProdQ : Promise.resolve([]),
-        tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank), asc(businessUnits.name)),
-        tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
-        tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
-        tx.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.name)),
-        tx
-          .select({ categoryId: products.categoryId, cnt: sql<number>`COUNT(*)::int` })
-          .from(products)
-          .where(and(eq(products.organizationId, organizationId), sql`${products.categoryId} IS NOT NULL`))
-          .groupBy(products.categoryId),
+        allowUnits ? tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank), asc(businessUnits.name)) : Promise.resolve([]),
+        allowBanks ? tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)) : Promise.resolve([]),
+        allowProducts ? tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)) : Promise.resolve([]),
+        allowProducts ? tx.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.name)) : Promise.resolve([]),
+        allowProducts
+          ? tx
+              .select({ categoryId: products.categoryId, cnt: sql<number>`COUNT(*)::int` })
+              .from(products)
+              .where(and(eq(products.organizationId, organizationId), sql`${products.categoryId} IS NOT NULL`))
+              .groupBy(products.categoryId)
+          : Promise.resolve([]),
         actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin) : Promise.resolve(false),
         loadProducts && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(prodWhere) : Promise.resolve([]),
         loadCustomers && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere) : Promise.resolve([]),
@@ -111,7 +130,7 @@ export async function getMastersOverview(
           .filter((row): row is { categoryId: string; cnt: number } => Boolean(row.categoryId))
           .map((row) => [row.categoryId, row.cnt])
       );
-      const hideTokens = actor?.actorRole === 'viewer';
+      const hideTokens = !canActorViewPublicKhata(actor);
       const bankAccounts = accountRows
         .filter((acct) => acct.isBankOrCash && acct.status === 'active')
         .map((acct) => ({ id: acct.id, code: acct.code, name: acct.name, allowPaymentReceipt: acct.allowPaymentReceipt }));

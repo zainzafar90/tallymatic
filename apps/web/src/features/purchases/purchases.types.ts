@@ -77,6 +77,7 @@ export interface SupplierPaymentDto {
 
 export interface PurchasesOverviewDto {
   today: string;
+  hideCostAndMargin?: boolean;
   totalBills?: number;
   totalOrders?: number;
   totalPayments?: number;

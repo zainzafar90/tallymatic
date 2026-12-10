@@ -8,7 +8,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import type { ActorRole } from '../../infra/tenant-context.js';
+import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { queryDashboardDivisionCashSqlTx } from '../dashboard/dashboard-metrics-sql.helper.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
@@ -21,7 +21,7 @@ export async function getKhataOverviewSlim(
   organizationId: string,
   todayIso: string,
   opts: { limit?: number; offset?: number; q?: string; slim?: boolean; customerId?: string; showZero?: boolean },
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
@@ -35,7 +35,7 @@ export async function getKhataOverviewSlim(
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
-      const hideTokens = actor?.actorRole === 'viewer';
+      const hideTokens = !canActorViewPublicKhata(actor);
       const partyPage = await queryKhataPartyPageTx(tx, { organizationId, q, showZero: opts.showZero ?? false, limit, offset });
 
       const [

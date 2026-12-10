@@ -12,13 +12,13 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { getDefaultRolePermissions, RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
-import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
 export async function getGovernanceOverview(
   db: TallymaticDb,
   organizationId: string,
-  actor?: { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
+  actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> }
 ) {
   return withTenantTx(
     db,
@@ -28,19 +28,24 @@ export async function getGovernanceOverview(
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
         : false;
       const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
+      const canRoles = hasActorPermission(actor, 'roles_rbac', 'view');
+      const canMembers = hasActorPermission(actor, 'user_policies', 'view');
+      const canApprovals = hasActorPermission(actor, 'approvals_config', 'view');
+      const canTasks = hasActorPermission(actor, 'task_center', 'view');
       const canViewAudit =
         !hideCost &&
         (!actor ||
+          actor.isOrgAdmin === true ||
           actor.actorRole === 'owner' ||
           (actor.permissions !== undefined
             ? Boolean(actor.permissions.audit_log?.includes('view'))
             : actor.actorRole === 'manager'));
       const [roleRows, permRows, policyRows, approvalRows, taskRows, auditRows] = await Promise.all([
-        tx.select().from(roles).orderBy(asc(roles.name)),
-        tx.select().from(rolePermissions),
-        tx.select().from(orgMemberPolicies).orderBy(asc(orgMemberPolicies.createdAt)),
-        tx.select().from(approvalRequests).orderBy(desc(approvalRequests.createdAt)).limit(50),
-        tx.select().from(tasks).orderBy(asc(tasks.dueDate), desc(tasks.createdAt)).limit(50),
+        canRoles || canMembers ? tx.select().from(roles).orderBy(asc(roles.name)) : Promise.resolve([]),
+        canRoles ? tx.select().from(rolePermissions) : Promise.resolve([]),
+        canMembers || canApprovals || canTasks || canViewAudit ? tx.select().from(orgMemberPolicies).orderBy(asc(orgMemberPolicies.createdAt)) : Promise.resolve([]),
+        canApprovals ? tx.select().from(approvalRequests).orderBy(desc(approvalRequests.createdAt)).limit(50) : Promise.resolve([]),
+        canTasks ? tx.select().from(tasks).orderBy(asc(tasks.dueDate), desc(tasks.createdAt)).limit(50) : Promise.resolve([]),
         canViewAudit ? tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(60) : Promise.resolve([]),
       ]);
 
@@ -73,42 +78,46 @@ export async function getGovernanceOverview(
         today: todayIsoDate(),
         permissionScopeCount: RBAC_PERMISSION_CATALOG.length,
         permissionCatalog: RBAC_PERMISSION_CATALOG,
-        roles: roleRows.map((r) => {
-          const savedPerms = permsByRole.get(r.id) ?? [];
-          const templateDesc = r.isSystemTemplate
-            ? DEFAULT_ROLE_TEMPLATES.find((t) => t.name === r.name)?.description
-            : undefined;
+        roles: canRoles
+          ? roleRows.map((r) => {
+              const savedPerms = permsByRole.get(r.id) ?? [];
+              const templateDesc = r.isSystemTemplate
+                ? DEFAULT_ROLE_TEMPLATES.find((t) => t.name === r.name)?.description
+                : undefined;
 
-          return {
-            id: r.id,
-            name: r.name,
-            description: templateDesc ?? r.description,
-            isSystemTemplate: r.isSystemTemplate,
-            permissions: savedPerms.length > 0 || !r.isSystemTemplate ? savedPerms : getDefaultRolePermissions(r.name),
-          };
-        }),
-        members: policyRows.map((p) => {
-          const user = userById.get(p.userId);
+              return {
+                id: r.id,
+                name: r.name,
+                description: templateDesc ?? r.description,
+                isSystemTemplate: r.isSystemTemplate,
+                permissions: savedPerms.length > 0 || !r.isSystemTemplate ? savedPerms : getDefaultRolePermissions(r.name),
+              };
+            })
+          : [],
+        members: canMembers
+          ? policyRows.map((p) => {
+              const user = userById.get(p.userId);
 
-          return {
-            policyId: p.id,
-            userId: p.userId,
-            name: user?.name ?? 'Team Member',
-            email: user?.email ?? '',
-            twoFactorEnabled: user?.twoFactorEnabled ?? false,
-            roleId: p.roleId,
-            roleName: roleNameById.get(p.roleId) ?? 'Role',
-            isOrgAdmin: p.isOrgAdmin,
-            lockMode: p.lockMode,
-            fixedLockDate: p.fixedLockDate,
-            rollingUnlockDays: p.rollingUnlockDays,
-            fixedSaleRate: p.fixedSaleRate,
-            fixedDiscount: p.fixedDiscount,
-            restrictAboveCreditLimit: p.restrictAboveCreditLimit,
-            hideCostAndMargin: p.hideCostAndMargin,
-            status: p.status,
-          };
-        }),
+              return {
+                policyId: p.id,
+                userId: p.userId,
+                name: user?.name ?? 'Team Member',
+                email: user?.email ?? '',
+                twoFactorEnabled: user?.twoFactorEnabled ?? false,
+                roleId: p.roleId,
+                roleName: roleNameById.get(p.roleId) ?? 'Role',
+                isOrgAdmin: p.isOrgAdmin,
+                lockMode: p.lockMode,
+                fixedLockDate: p.fixedLockDate,
+                rollingUnlockDays: p.rollingUnlockDays,
+                fixedSaleRate: p.fixedSaleRate,
+                fixedDiscount: p.fixedDiscount,
+                restrictAboveCreditLimit: p.restrictAboveCreditLimit,
+                hideCostAndMargin: p.hideCostAndMargin,
+                status: p.status,
+              };
+            })
+          : [],
         approvals: approvalRows.map((a) => ({
           id: a.id,
           entityType: a.entityType,

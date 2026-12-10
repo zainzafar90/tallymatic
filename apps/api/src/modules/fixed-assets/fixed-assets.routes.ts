@@ -1,7 +1,9 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import type { TallymaticDb } from '@tallymatic/db';
+import { withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { createFixedAssetSchema, disposeFixedAssetSchema, runDepreciationSchema } from '@tallymatic/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { ForbiddenError } from '../../infra/errors.js';
+import { requireAnyPermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { disposeFixedAsset } from './disposal.service.js';
 import { registerFixedAsset, runMonthlyDepreciation } from './fixed-asset.service.js';
 import { getFixedAssetsOverview } from './fixed-assets.query.js';
@@ -11,6 +13,7 @@ const idParam = z.object({ id: z.string().uuid() });
 export function createFixedAssetsRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/fixed-assets/overview', requireAnyPermission(['asset_register', 'depreciation_runs', 'asset_disposals', 'asset_reports'], 'view'));
   router.post('/api/fixed-assets', requireRoles('owner', 'manager'));
   router.post('/api/fixed-assets/*', requireRoles('owner', 'manager'));
 
@@ -26,6 +29,7 @@ export function createFixedAssetsRoutes(db: TallymaticDb) {
         await getFixedAssetsOverview(db, c.get('organizationId'), {
           actorId: c.get('actorId'),
           actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
           hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         })
@@ -61,9 +65,21 @@ export function createFixedAssetsRoutes(db: TallymaticDb) {
       responses: { 201: { description: 'Posted monthly SLM/WDV depreciation run (DEP)' } },
     }),
     async (c) => {
+      const orgId = c.get('organizationId');
+      const hideCost = await withTenantTx(
+        db,
+        orgId,
+        (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
+        { accessMode: 'read only' }
+      );
+
+      if (hideCost) {
+        throw new ForbiddenError('Depreciation posting is restricted by role or member cost policy');
+      }
+
       const res = await runMonthlyDepreciation(db, {
         ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
+        organizationId: orgId,
         actorId: c.get('actorId'),
       });
 
@@ -80,10 +96,22 @@ export function createFixedAssetsRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Disposed fixed asset with gain/loss journal' } },
     }),
     async (c) => {
+      const orgId = c.get('organizationId');
+      const hideCost = await withTenantTx(
+        db,
+        orgId,
+        (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
+        { accessMode: 'read only' }
+      );
+
+      if (hideCost) {
+        throw new ForbiddenError('Asset disposal posting is restricted by role or member cost policy');
+      }
+
       const res = await disposeFixedAsset(db, {
         ...c.req.valid('json'),
         fixedAssetId: c.req.valid('param').id,
-        organizationId: c.get('organizationId'),
+        organizationId: orgId,
         actorId: c.get('actorId'),
       });
 

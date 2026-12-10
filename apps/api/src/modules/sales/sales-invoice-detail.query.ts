@@ -15,8 +15,8 @@ import {
   type TallymaticDb,
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
-import { NotFoundError } from '../../infra/errors.js';
-import type { ActorRole } from '../../infra/tenant-context.js';
+import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
+import { canActorViewPublicKhata, hasActorPermission, type ActorRole } from '../../infra/tenant-context.js';
 import { COST_SENSITIVE_NOMINAL_CODES } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
@@ -24,6 +24,7 @@ import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 export interface InvoiceDetailActor {
   actorId?: string;
   actorRole: ActorRole;
+  isOrgAdmin?: boolean;
   hideCostAndMargin?: boolean;
   permissions?: Record<string, string[]>;
 }
@@ -49,6 +50,12 @@ export async function getSalesInvoiceDetail(
 
       if (!inv) {
         throw new NotFoundError('Sales document not found');
+      }
+
+      const requiredScope = inv.docType === 'SC' ? 'sales_credits' : 'sales_invoices';
+
+      if (actor && !hasActorPermission(actor, requiredScope, 'view')) {
+        throw new ForbiddenError(`Permission "${requiredScope}:view" is required to view this document`);
       }
 
       const [[cust], lines, slices, jLines] = await Promise.all([
@@ -93,6 +100,8 @@ export async function getSalesInvoiceDetail(
         })
         .filter((jl) => !hideCost || !COST_SENSITIVE_NOMINAL_CODES.has(jl.code));
 
+      const canViewKhataLink = canActorViewPublicKhata(actor);
+
       return {
         org: mapOrgLetterhead(org),
         hideCostAndMargin: hideCost,
@@ -107,7 +116,7 @@ export async function getSalesInvoiceDetail(
         customer: {
           id: cust?.id ?? '', name: cust?.businessName ?? 'Customer', accountNumber: cust?.accountNumber ?? '',
           phone: cust?.phone ?? '', address: cust?.billingAddress ?? '',
-          liveKhataToken: actor?.actorRole !== 'viewer' && cust?.portalEnabled && cust.status === 'active'
+          liveKhataToken: canViewKhataLink && cust?.portalEnabled && cust.status === 'active'
             ? (cust.liveKhataToken ?? '')
             : '',
         },

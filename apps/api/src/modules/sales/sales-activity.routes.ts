@@ -2,7 +2,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TallymaticDb } from '@tallymatic/db';
 import { isoDateSchema, previewSalesInvoiceSchema } from '@tallymatic/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { previewSalesInvoice } from './sales-invoice-preview.service.js';
 import {
   getCustomerStatement,
@@ -22,6 +22,9 @@ const stmtQuerySchema = z.object({
 export function createSalesActivityRoutes(db: TallymaticDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/sales/receipts', requirePermission('tranche_receipts', 'view'));
+  router.get('/api/sales/customers', requirePermission('customers', 'view'));
+  router.get('/api/sales/customers/:id/statement', requireAnyPermission(['sales_invoices', 'tranche_receipts', 'combined_statements'], 'view'));
   router.post('/api/sales/invoices/preview', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(

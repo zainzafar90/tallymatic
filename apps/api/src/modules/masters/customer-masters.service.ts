@@ -46,10 +46,10 @@ async function assertLinkedSupplierTx(
 
 export async function createCustomer(
   db: TallymaticDb,
-  input: CreateCustomerInput & { organizationId: string; idempotencyKey?: string }
+  input: CreateCustomerInput & { organizationId: string; idempotencyKey?: string; hidePortalToken?: boolean }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, idempotencyKey, ...payload } = input;
+    const { organizationId, idempotencyKey, hidePortalToken, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       idempotencyKey,
@@ -95,13 +95,13 @@ export async function createCustomer(
       },
     });
 
-    return { customer: result, replayed };
+    return { customer: hidePortalToken ? { ...result, liveKhataToken: null } : result, replayed };
   });
 }
 
 export async function updateCustomer(
   db: TallymaticDb,
-  input: UpdateCustomerInput & { organizationId: string; customerId: string }
+  input: UpdateCustomerInput & { organizationId: string; customerId: string; hidePortalToken?: boolean }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const [existing] = await tx
@@ -154,6 +154,6 @@ export async function updateCustomer(
       throw new NotFoundError('Customer not found');
     }
 
-    return serializeCustomer(updated);
+    return serializeCustomer(updated, input.hidePortalToken);
   });
 }

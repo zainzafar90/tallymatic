@@ -16,13 +16,31 @@ import { minorToNumber, type CreateSalesPipelineDocInput } from '@tallymatic/sha
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createSalesPipelineDocTx } from './sales-pipeline-create.helper.js';
 
-export async function getSalesPipelineOverview(db: TallymaticDb, organizationId: string) {
+export async function getSalesPipelineOverview(
+  db: TallymaticDb,
+  organizationId: string,
+  actor?: { isOrgAdmin?: boolean; permissions?: Record<string, string[]> }
+) {
+  const canView = (keys: string[]) => {
+    if (!actor || actor.isOrgAdmin || actor.permissions === undefined) {
+      return true;
+    }
+
+    return keys.some((k) => (actor.permissions?.[k] ?? []).includes('view'));
+  };
+  const showQuotes = canView(['sales_quotations']);
+  const showOrders = canView(['sales_orders']);
+  const showGdn = canView(['gdn']);
+  const showSi = canView(['sales_invoices']);
+  const showSc = canView(['sales_credits']);
+  const showInvoices = showSi || showSc;
+
   return withTenantTx(db, organizationId, async (tx) => {
     const [orderRows, lineRows, noteRows, invRows, custRows, prodRows, unitRows, empRows, whRows] = await Promise.all([
-      tx.select().from(salesOrders).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
-      tx.select().from(salesOrderLines).orderBy(asc(salesOrderLines.lineNo)),
-      tx.select().from(fulfillmentNotes).where(eq(fulfillmentNotes.docType, 'GDN')).orderBy(desc(fulfillmentNotes.docDate)),
-      tx.select().from(salesInvoices).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)),
+      showQuotes || showOrders ? tx.select().from(salesOrders).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)) : Promise.resolve([]),
+      showQuotes || showOrders ? tx.select().from(salesOrderLines).orderBy(asc(salesOrderLines.lineNo)) : Promise.resolve([]),
+      showGdn ? tx.select().from(fulfillmentNotes).where(eq(fulfillmentNotes.docType, 'GDN')).orderBy(desc(fulfillmentNotes.docDate)) : Promise.resolve([]),
+      showInvoices ? tx.select().from(salesInvoices).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt)) : Promise.resolve([]),
       tx.select().from(customers).orderBy(asc(customers.businessName)),
       tx.select().from(products).orderBy(asc(products.code)),
       tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
@@ -73,8 +91,8 @@ export async function getSalesPipelineOverview(db: TallymaticDb, organizationId:
     });
 
     return {
-      quotes: mappedOrders.filter((o) => o.docType === 'SQ'),
-      orders: mappedOrders.filter((o) => o.docType === 'SO'),
+      quotes: showQuotes ? mappedOrders.filter((o) => o.docType === 'SQ') : [],
+      orders: showOrders ? mappedOrders.filter((o) => o.docType === 'SO') : [],
       dispatches: noteRows.map((n) => ({
         id: n.id,
         docNumber: n.docNumber,
@@ -84,7 +102,10 @@ export async function getSalesPipelineOverview(db: TallymaticDb, organizationId:
         linkedInvoiceId: n.linkedInvoiceId,
         notes: n.notes,
       })),
-      invoices: invRows.slice(0, 40).map((i) => ({
+      invoices: invRows
+        .filter((i) => (i.docType === 'SC' ? showSc : showSi))
+        .slice(0, 40)
+        .map((i) => ({
         id: i.id,
         docType: i.docType,
         invoiceNumber: i.invoiceNumber,

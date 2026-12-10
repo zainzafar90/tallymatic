@@ -86,7 +86,7 @@ export function createEntityCrudRoutes(db: TallymaticDb) {
             ids: ids && ids.length > 0 ? ids : undefined,
           },
           {
-            actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+            actorId: c.get('actorId'), actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'),
             hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
           }
         )
