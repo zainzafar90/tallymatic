@@ -11,7 +11,7 @@ export interface PosCartLinesProps {
   onRemoveItem: (productId: string) => void;
 }
 
-const STEP_BTN_CLS = 'flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border border-zinc-950/10 transition-colors hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-white/10';
+const STEP_BTN_CLS = 'flex size-6 shrink-0 cursor-pointer items-center justify-center text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white';
 
 export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem }: PosCartLinesProps) {
   const { t } = useTranslation('pos');
@@ -19,9 +19,10 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem }
   return (
     <div className="divide-y divide-zinc-950/5 dark:divide-white/5">
       {cart.map((item) => (
-        <div key={item.productId} className="flex items-center justify-between gap-2 py-2 first:pt-0 text-xs">
+        <div key={item.productId} className="flex items-center gap-2 py-2 first:pt-0 text-xs">
           <span className="min-w-0 flex-1 truncate font-medium text-zinc-900 dark:text-zinc-100">{item.name}</span>
-          <div className="flex shrink-0 items-center gap-1.5">
+
+          <div className="inline-flex shrink-0 items-center overflow-hidden rounded-md border border-zinc-950/10 bg-zinc-50/70 dark:border-white/10 dark:bg-white/5">
             <button
               type="button"
               aria-label={t('cart.decrease', { name: item.name })}
@@ -30,7 +31,9 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem }
             >
               <Minus className="size-3" />
             </button>
-            <span className="font-mono-num w-6 text-center font-semibold">{item.qty}</span>
+            <span className="font-mono-num min-w-6 border-x border-zinc-950/10 px-1 text-center font-semibold text-zinc-950 dark:border-white/10 dark:text-white">
+              {item.qty}
+            </span>
             <button
               type="button"
               aria-label={t('cart.increase', { name: item.name })}
@@ -39,18 +42,23 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem }
             >
               <Plus className="size-3" />
             </button>
-            <span className="font-mono-num ms-1 shrink-0 whitespace-nowrap text-end font-semibold" dir="ltr">
-              {formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}
-            </span>
-            <button
-              type="button"
-              aria-label={t('cart.removeItem')}
-              onClick={() => onRemoveItem(item.productId)}
-              className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
-            >
-              <Trash2 className="size-3.5" />
-            </button>
           </div>
+
+          <span
+            className="font-mono-num min-w-[6.25rem] shrink-0 whitespace-nowrap text-end font-semibold text-zinc-900 dark:text-zinc-100"
+            dir="ltr"
+          >
+            {formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}
+          </span>
+
+          <button
+            type="button"
+            aria-label={t('cart.removeItem')}
+            onClick={() => onRemoveItem(item.productId)}
+            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
         </div>
       ))}
     </div>
