@@ -102,7 +102,7 @@ export function AppShell() {
     return (
       <>
         <AuthGatePage session={sessionQuery.data ?? null} />
-        <Toaster richColors position="top-right" theme={isDark ? 'dark' : 'light'} />
+        <Toaster richColors position="bottom-right" theme={isDark ? 'dark' : 'light'} />
       </>
     );
   }
@@ -210,7 +210,7 @@ export function AppShell() {
         onClose={() => setIsPaletteOpen(false)}
         onNavigate={handleNavigate}
       />
-      <Toaster richColors position="top-right" theme={isDark ? 'dark' : 'light'} />
+      <Toaster richColors position="bottom-right" theme={isDark ? 'dark' : 'light'} />
     </>
   );
 }
