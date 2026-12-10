@@ -14,6 +14,7 @@ export * from './ledger-schemas.js';
 export * from './tax-schemas.js';
 export * from './warehouses-inventory-schemas.js';
 export * from './currencies.js';
+export * from './fx-rate.js';
 export * from './fx-schemas.js';
 export * from './rbac-matrix.js';
 export * from './rbac-defaults.js';

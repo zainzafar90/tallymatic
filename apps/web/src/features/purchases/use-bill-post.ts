@@ -15,6 +15,9 @@ export interface BillPostDraft {
   billDate: string;
   dueDate: string;
   reference: string;
+  currencyCode: string;
+  exchangeRate: string;
+  shipmentRef: string;
   prodRows: BillProdRow[];
   expRows: BillExpRow[];
   settlement: Settlement;
@@ -52,7 +55,19 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
 
   async function post(after: 'sheet' | 'new') {
     const validProds = draft.prodRows.filter((r) => r.productId && Number(r.qty) > 0 && Number(r.unitCost) > 0);
-    const validExps = draft.expRows.filter((r) => r.accountCode && r.description.trim() && Number(r.amount) > 0);
+    const validExps = draft.expRows.filter((r) => {
+      const role = r.lineRole ?? 'expense';
+
+      if (role === 'landed_cost_clearing') {
+        return Boolean(r.description.trim() && Number(r.amount) > 0);
+      }
+
+      if (role === 'fixed_asset') {
+        return Boolean(r.accountCode && r.description.trim() && Number(r.amount) > 0 && r.assetCode?.trim());
+      }
+
+      return Boolean(r.accountCode && r.description.trim() && Number(r.amount) > 0);
+    });
     const plan = planSettlement({ settlement: draft.settlement, typedAmount: draft.payment.amount, total: draft.total, mode: draft.payment.mode, bank: draft.payment.bank });
     const errorKey = billPostError(draft, validProds.length + validExps.length, plan.kind === 'missing-bank');
 
@@ -63,12 +78,21 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
     }
 
     try {
+      const isForeign = draft.currencyCode !== 'PKR';
       const res = await createMut.mutateAsync({
         supplierId: draft.supplierId, sourcePoId: draft.sourcePoId || undefined, allowOverbilling: draft.allowOverbilling,
         billDate: draft.billDate, dueDate: draft.dueDate || undefined, reference: draft.reference.trim() || undefined,
+        currencyCode: isForeign ? draft.currencyCode : undefined,
+        exchangeRate: isForeign && draft.exchangeRate.trim() ? draft.exchangeRate.trim() : undefined,
+        shipmentRef: draft.shipmentRef.trim() || undefined,
         idempotencyKey: idemKeyRef.current,
         inlinePayment: plan.kind === 'pay'
-          ? { amountMajor: plan.amountMajor, paymentMode: plan.paymentMode as 'cash' | 'bank_transfer' | 'cheque', bankAccountCode: plan.accountCode }
+          ? {
+              amountMajor: plan.amountMajor,
+              exchangeRate: isForeign && draft.exchangeRate.trim() ? draft.exchangeRate.trim() : undefined,
+              paymentMode: plan.paymentMode as 'cash' | 'bank_transfer' | 'cheque',
+              bankAccountCode: plan.accountCode,
+            }
           : undefined,
         lines: validProds.map((r) => ({
           productId: r.productId, qty: Number(r.qty), unitCostMajor: r.unitCost,
@@ -76,9 +100,28 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
           shelfExpiryDate: r.shelfExpiryDate?.trim() || undefined,
           supplierWarrantyDays: r.warrantyDays.trim() === '' ? undefined : Number(r.warrantyDays),
         })),
-        expenseLines: validExps.map((r) => ({
-          accountCode: r.accountCode, description: r.description.trim(), amountMajor: r.amount, taxRatePct: Number(r.taxRatePct) || 0,
-        })),
+        expenseLines: validExps.map((r) => {
+          const role = r.lineRole ?? 'expense';
+
+          return {
+            accountCode: role === 'landed_cost_clearing' ? undefined : r.accountCode,
+            lineRole: role,
+            description: r.description.trim(),
+            shipmentRef: draft.shipmentRef.trim() || undefined,
+            amountMajor: r.amount,
+            taxRatePct: Number(r.taxRatePct) || 0,
+            assetMeta: role === 'fixed_asset'
+              ? {
+                  assetCode: (r.assetCode ?? '').trim(),
+                  name: r.description.trim(),
+                  category: r.assetCategory ?? 'Equipment',
+                  usefulLifeMonths: Number(r.usefulLifeMonths ?? '60'),
+                  depreciationMethod: r.depreciationMethod ?? 'slm',
+                  depreciationStartPolicy: 'full_month' as const,
+                }
+              : undefined,
+          };
+        }),
       });
 
       toast.success(t(plan.kind === 'pay' ? 'newBill.postedWithPayment' : 'newBill.posted', { number: res.bill.billNumber }));

@@ -43,14 +43,17 @@ export function BankAccountLedgerDrawer({
   }
 
   const acctNoSuffix = data?.account.bankAccountNo ? ` · ${data.account.bankAccountNo}` : '';
-  const ledgerSubtitle = data?.account.bankName ? `${data.account.bankName}${acctNoSuffix}` : undefined;
+  const ccyLabel = data?.account.currencyCode && data.account.currencyCode !== 'PKR' ? data.account.currencyCode : '';
+  const baseSubtitle = data?.account.bankName ? `${data.account.bankName}${acctNoSuffix}` : '';
+  const ledgerSubtitle = [baseSubtitle, ccyLabel].filter(Boolean).join(' · ') || undefined;
+  const displayPrefix = ccyLabel || currencyPrefix;
 
   return (
     <SheetDialog
       isOpen={Boolean(bankAccountId)}
       title={data ? t('banking:ledger.title', { name: data.account.name }) : t('banking:ledger.titleDefault')}
       subtitle={ledgerSubtitle}
-      size="xl"
+      size="2xl"
       onClose={onClose}
     >
       <div className="space-y-4">
@@ -69,22 +72,22 @@ export function BankAccountLedgerDrawer({
               <div>
                 <p className="text-zinc-500">{t('banking:ledger.opening')}</p>
                 <p className="mt-0.5 font-mono-num text-sm font-bold text-zinc-950 dark:text-white">
-                  {formatDisplayCurrency(data.openingBalance, currencyPrefix)}
+                  {formatDisplayCurrency(data.openingBalance, displayPrefix)}
                 </p>
               </div>
               <div className="text-end">
                 <p className="text-zinc-500">{t('banking:ledger.closing')}</p>
                 <p className="mt-0.5 font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                  {formatDisplayCurrency(data.closingBalance, currencyPrefix)}
+                  {formatDisplayCurrency(data.closingBalance, displayPrefix)}
                 </p>
               </div>
             </div>
 
             <p className="font-mono-num text-xs text-zinc-500">
               {t('banking:ledger.totals', {
-                moneyIn: formatDisplayCurrency(data.totalMoneyIn, currencyPrefix),
-                moneyOut: formatDisplayCurrency(data.totalMoneyOut, currencyPrefix),
-                ending: formatDisplayCurrency(data.endingBalance, currencyPrefix),
+                moneyIn: formatDisplayCurrency(data.totalMoneyIn, displayPrefix),
+                moneyOut: formatDisplayCurrency(data.totalMoneyOut, displayPrefix),
+                ending: formatDisplayCurrency(data.endingBalance, displayPrefix),
               })}
             </p>
 
@@ -117,13 +120,13 @@ export function BankAccountLedgerDrawer({
                         </td>
                         <td className="max-w-[200px] truncate px-3 py-2 text-zinc-600 dark:text-zinc-300">{row.description}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-emerald-600 dark:text-emerald-400">
-                          {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, currencyPrefix) : '—'}
+                          {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, displayPrefix) : '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-rose-600 dark:text-rose-400">
-                          {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, currencyPrefix) : '—'}
+                          {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, displayPrefix) : '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num font-semibold text-zinc-950 dark:text-white">
-                          {formatDisplayCurrency(row.runningBalance, currencyPrefix)}
+                          {formatDisplayCurrency(row.runningBalance, displayPrefix)}
                         </td>
                       </tr>
                     ))

@@ -124,7 +124,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 — RLS, Composite FKs
       if (draft && cashAcct) {
         await tx.insert(journalLines).values({
           organizationId: tenant.org.id, journalEntryId: draft.id, lineNo: 1,
-          accountId: cashAcct.id, debitBaseMinor: 500n, creditBaseMinor: 0n,
+          accountId: cashAcct.id, debitTxnMinor: 500n, creditTxnMinor: 0n, debitBaseMinor: 500n, creditBaseMinor: 0n,
         });
       }
 

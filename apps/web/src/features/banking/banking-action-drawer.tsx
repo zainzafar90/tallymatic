@@ -38,7 +38,10 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
     setForm((prev) => ({ ...prev, offsetCode: '', entryDate: data.today, depositDate: data.today }));
   }, [mode, data.today]);
 
-  const canSave = isEntryFormComplete(mode, form) && !isBusy;
+  const fromCcy = (data.bankAccounts.find((b) => b.code === form.fromCode)?.currencyCode ?? 'PKR').toUpperCase();
+  const toCcy = (data.bankAccounts.find((b) => b.code === form.toCode)?.currencyCode ?? 'PKR').toUpperCase();
+  const dualForeignBlocked = mode === 'transfer' && fromCcy !== 'PKR' && toCcy !== 'PKR' && fromCcy !== toCcy;
+  const canSave = isEntryFormComplete(mode, form) && !dualForeignBlocked && !isBusy;
   const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   async function handlePost() {
@@ -66,6 +69,7 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
           fromAccountCode: form.fromCode,
           toAccountCode: form.toCode,
           amountMajor: form.amount,
+          exchangeRate: form.exchangeRate.trim() || undefined,
           memo: form.memo || undefined,
         });
 
@@ -94,7 +98,7 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
         toast.success(t('banking:drawer.contraSaved', { voucherNo: res.contra.voucherNo }));
       }
 
-      setForm((prev) => ({ ...prev, amount: '', chequeNumber: '', memo: '' }));
+      setForm((prev) => ({ ...prev, amount: '', exchangeRate: '', chequeNumber: '', memo: '' }));
       onClose();
     } catch (error) {
       toast.error(apiErrorMessage(error));

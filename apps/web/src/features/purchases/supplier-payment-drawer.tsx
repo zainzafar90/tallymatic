@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
-import type { PaymentMode, TrancheAllocationMode } from '@tallymatic/shared';
+import { CURRENCIES_148, type PaymentMode, type TrancheAllocationMode } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -11,10 +11,14 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { bankOnlyAccounts, resolvePayAccount } from '../sales/payment-method-account';
+import { useSmartSettings } from '../settings/smart-settings.queries';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useRecordSupplierPaymentMutation } from './purchases.queries';
 import type { PurchasesOverviewDto } from './purchases.types';
+import { previewForeignMajorBase, resolveSupplierPaymentDefaults } from './supplier-bill-rows';
 import { apiErrorMessage } from '../../app/api-error-message';
+
+const PAY_CURRENCIES = CURRENCIES_148.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }));
 
 export interface SupplierPaymentDrawerProps {
   isOpen: boolean;
@@ -56,12 +60,17 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const [whtMajor, setWhtMajor] = useState('0');
   const [bankCode, setBankCode] = useState('');
   const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
+  const [currencyCode, setCurrencyCode] = useState('PKR');
+  const [exchangeRate, setExchangeRate] = useState('');
   const [reference, setReference] = useState('');
 
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'common']);
+  const fxEnabled = Boolean(useSmartSettings().data?.modules.fx);
   const payMutation = useRecordSupplierPaymentMutation();
 
+  const isForeign = currencyCode !== 'PKR';
+  const displayPrefix = isForeign ? currencyCode : currencyPrefix;
   const totalSettled = (Number(cashMajor) || 0) + (Number(whtMajor) || 0);
   const supplierOptions = data.suppliers.map((s) => ({
     value: s.id,
@@ -71,20 +80,26 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   }));
   const isCash = paymentMode === 'cash';
   const payAccountCode = resolvePayAccount(paymentMode, bankCode);
-  const bankOptions = bankOnlyAccounts(data.bankAccounts).map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }));
+  const bankCcy = (data.bankAccounts.find((b) => b.code === payAccountCode)?.currencyCode ?? 'PKR').toUpperCase();
+  const isSameForeignBank = isForeign && bankCcy === currencyCode;
+  const bankOptions = bankOnlyAccounts(data.bankAccounts).map((b) => ({
+    value: b.code,
+    label: `${b.code} · ${b.name}${b.currencyCode && b.currencyCode !== 'PKR' ? ` · ${b.currencyCode}` : ''}`,
+  }));
+  const basePreview = isForeign && !isSameForeignBank ? previewForeignMajorBase(cashMajor, currencyCode, exchangeRate) : null;
 
   function handleSelectSupplier(nextId: string) {
     setSupplierId(nextId);
-    const chosen = data.suppliers.find((s) => s.id === nextId);
+    const next = resolveSupplierPaymentDefaults(data, nextId, fxEnabled);
 
-    if (chosen) {
-      setCashMajor(chosen.balanceDue > 0 ? String(chosen.balanceDue) : '');
-      setWhtPreset('0');
-      setWhtMajor('0');
-    } else {
-      setCashMajor('');
-      setWhtPreset('0');
-      setWhtMajor('0');
+    setCurrencyCode(next.currencyCode);
+    setCashMajor(next.amount);
+    setExchangeRate('');
+    setWhtPreset('0');
+    setWhtMajor('0');
+
+    if (next.preferBank) {
+      setPaymentMode('bank_transfer');
     }
   }
 
@@ -122,6 +137,8 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
       const res = await payMutation.mutateAsync({
         supplierId,
         paymentDate,
+        currencyCode: isForeign ? currencyCode : undefined,
+        exchangeRate: isForeign && !isSameForeignBank && exchangeRate.trim() ? exchangeRate.trim() : undefined,
         amountMajor: cashMajor,
         whtMajor: whtMajor || '0',
         paymentMode,
@@ -140,40 +157,38 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   return (
-    <SheetDialog
-      isOpen={isOpen}
-      title={t('payment.title')}
-      subtitle={t('payment.subtitle')}
-      size="xl"
-      onClose={onClose}
-    >
+    <SheetDialog isOpen={isOpen} title={t('payment.title')} subtitle={t('payment.subtitle')} size="xl" onClose={onClose}>
       <form {...formProps} className="space-y-4">
         <Combobox label={t('common:fields.supplier')} value={supplierId} placeholder={t('payment.searchSupplier')} options={supplierOptions} onChange={handleSelectSupplier} />
-
         <div className="grid grid-cols-2 gap-3">
           <Input id="vp-date" type="date" label={t('payment.paymentDate')} value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} required />
-          <Select
-            label={t('payment.method')}
-            value={paymentMode}
-            options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: t(m.labelKey) }))}
-            onChange={(v) => setPaymentMode(v as PaymentMode)}
-          />
+          <Select label={t('payment.method')} value={paymentMode} options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setPaymentMode(v as PaymentMode)} />
         </div>
-
+        {(fxEnabled || isForeign) && (
+          <div className="grid grid-cols-2 gap-3">
+            <Select searchable label="Payment Currency" value={currencyCode} options={PAY_CURRENCIES} onChange={(c) => {
+              setCurrencyCode(c);
+              setExchangeRate('');
+            }} />
+            {isForeign && !isSameForeignBank ? (
+              <Input label={`Exchange Rate (1 ${currencyCode} = PKR)`} value={exchangeRate} onChange={(e) => setExchangeRate(e.target.value)} placeholder="e.g. 280.00" isMono />
+            ) : (
+              <Input label="FX Settlement" value={isSameForeignBank ? `Moving-avg ${currencyCode} bank rate` : 'Base currency (PKR)'} disabled readOnly />
+            )}
+          </div>
+        )}
         <Select label={t('payment.whtRate')} value={whtPreset} options={WHT_PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey) }))} onChange={handlePresetChange} />
-
         <div className="grid grid-cols-2 gap-3">
-          <Input id="vp-cash" label={t('payment.cashBankPayout')} value={cashMajor} onChange={(e) => setCashMajor(e.target.value)} isMono required />
+          <Input id="vp-cash" label={isForeign ? `Cash / Bank Payout (${currencyCode})` : t('payment.cashBankPayout')} value={cashMajor} onChange={(e) => setCashMajor(e.target.value)} isMono required />
           <Input id="vp-wht" label={t('payment.taxWithheld')} value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
         </div>
-
         <div className="flex items-center justify-between rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/5">
           <span className="text-zinc-600 dark:text-zinc-300">{t('payment.formula')}</span>
-          <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
-            {formatDisplayCurrency(totalSettled, currencyPrefix)}
-          </span>
+          <div className="text-end">
+            <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{formatDisplayCurrency(totalSettled, displayPrefix)}</span>
+            {basePreview !== null && <p className="font-mono-num text-[11px] text-zinc-500">≈ {formatDisplayCurrency(basePreview, currencyPrefix)}</p>}
+          </div>
         </div>
-
         <div className="grid grid-cols-2 gap-3">
           {isCash ? (
             <Input id="vp-from" label={t('payment.payFrom')} value={t('payment.cashInHand')} disabled readOnly />
@@ -182,9 +197,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
           )}
           <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
         </div>
-
         <Input id="vp-ref" label={t('payment.referenceLabel')} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('payment.referencePlaceholder')} />
-
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} variant="primary" disabled={payMutation.isPending}>

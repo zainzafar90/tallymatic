@@ -11,6 +11,7 @@ import {
   products,
   projects,
   stockLots,
+  supplierBills,
   suppliers,
   warehouses,
   withTenantTx,
@@ -30,7 +31,7 @@ export async function getManufacturingOverview(
     organizationId,
     async (tx) => {
       const [
-        bomRows, jobRows, lndRows, lcRows, layerRows, lotRows, prodRows, whRows, supRows, acctRows, unitRows, projRows, orgRows, hideCost,
+        bomRows, jobRows, lndRows, lcRows, layerRows, lotRows, billRows, prodRows, whRows, supRows, acctRows, unitRows, projRows, orgRows, hideCost,
       ] = await Promise.all([
         tx.select().from(boms).orderBy(asc(boms.code)),
         tx.select().from(assemblyJobs).orderBy(desc(assemblyJobs.jobDate), desc(assemblyJobs.createdAt)).limit(40),
@@ -38,6 +39,7 @@ export async function getManufacturingOverview(
         tx.select().from(lettersOfCredit).orderBy(desc(lettersOfCredit.openDate), desc(lettersOfCredit.createdAt)).limit(40),
         tx.select().from(inventoryCostLayers).orderBy(desc(inventoryCostLayers.layerDate), asc(inventoryCostLayers.createdAt)).limit(60),
         tx.select().from(stockLots),
+        tx.select({ id: supplierBills.id, billNumber: supplierBills.billNumber, shipmentRef: supplierBills.shipmentRef }).from(supplierBills),
         tx.select().from(products).orderBy(asc(products.name)),
         tx.select().from(warehouses).orderBy(asc(warehouses.code)),
         tx.select().from(suppliers).orderBy(asc(suppliers.businessName)),
@@ -55,6 +57,7 @@ export async function getManufacturingOverview(
       const whById = new Map(whRows.map((w) => [w.id, w]));
       const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
       const lotCodeById = new Map(lotRows.map((l) => [l.id, l.lotCode]));
+      const billById = new Map(billRows.map((b) => [b.id, b]));
       const bomCodeById = new Map(bomRows.map((b) => [b.id, b.code]));
 
       const m = (val: bigint, digits?: number) => (hideCost ? 0 : minorToNumber(val, digits));
@@ -107,6 +110,7 @@ export async function getManufacturingOverview(
           id: r.id,
           voucherNo: r.voucherNo,
           reference: r.reference,
+          shipmentRef: r.shipmentRef,
           date: r.date,
           allocationMethod: r.allocationMethod,
           totalCharges: m(r.totalChargesMinor),
@@ -131,6 +135,8 @@ export async function getManufacturingOverview(
             openDate: lc.openDate,
             maturityDate: lc.maturityDate,
             settledDate: lc.settledDate,
+            shipmentRef: lc.shipmentRef,
+            linkedBillId: lc.linkedBillId,
             status: lc.status,
           };
         }),
@@ -141,6 +147,8 @@ export async function getManufacturingOverview(
             productId: l.productId,
             productName: prodNameById.get(l.productId) ?? 'Product',
             lotCode: l.lotId ? (lotCodeById.get(l.lotId) ?? 'LOT') : l.sourceType,
+            shipmentRef: l.sourceId ? (billById.get(l.sourceId)?.shipmentRef ?? null) : null,
+            billNumber: l.sourceId ? (billById.get(l.sourceId)?.billNumber ?? null) : null,
             layerDate: l.layerDate,
             qtyIn: Number(l.qtyInBase),
             qtyRemaining: Number(l.qtyRemainingBase),

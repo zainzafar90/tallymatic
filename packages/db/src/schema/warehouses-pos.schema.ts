@@ -78,14 +78,18 @@ export const fxRevaluations = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     voucherNo: varchar('voucher_no', { length: 64 }).notNull(),
     revaluationDate: varchar('revaluation_date', { length: 10 }).notNull(),
+    revaluationKind: varchar('revaluation_kind', { length: 24 }).notNull().default('account'),
     accountId: uuid('account_id')
       .notNull()
       .references(() => accounts.id),
+    partyId: uuid('party_id'),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     foreignBalanceMinor: bigint('foreign_balance_minor', { mode: 'bigint' }).notNull(),
     closingRate: numeric('closing_rate', { precision: 18, scale: 8 }).notNull(),
     gainLossMinor: bigint('gain_loss_minor', { mode: 'bigint' }).notNull(),
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
+    reversalDate: varchar('reversal_date', { length: 10 }),
+    reversalJournalEntryId: uuid('reversal_journal_entry_id').references(() => journalEntries.id),
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

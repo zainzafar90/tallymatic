@@ -44,6 +44,7 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
       const activeIds = new Set(entryRows.map((e) => e.id));
       const canViewBanks = canActorViewBankDetails(actor);
       const baseBalByAcctId = new Map<string, bigint>();
+      const txnBalByAcctId = new Map<string, bigint>();
 
       if (!canViewBanks) {
         /* Omit bank balances without bank_accounts:view */
@@ -52,6 +53,7 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
 
         for (const [id, stat] of masked.entries()) {
           baseBalByAcctId.set(id, stat.balanceMinor);
+          txnBalByAcctId.set(id, stat.balanceTxnMinor);
         }
       } else {
         for (const line of lineRows) {
@@ -62,6 +64,10 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
           baseBalByAcctId.set(
             line.accountId,
             (baseBalByAcctId.get(line.accountId) ?? 0n) + line.debitBaseMinor - line.creditBaseMinor
+          );
+          txnBalByAcctId.set(
+            line.accountId,
+            (txnBalByAcctId.get(line.accountId) ?? 0n) + line.debitTxnMinor - line.creditTxnMinor
           );
         }
       }
@@ -91,12 +97,15 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
           .filter((a) => a.isBankOrCash && a.status === 'active')
           .map((a) => {
             const baseMinor = baseBalByAcctId.get(a.id) ?? 0n;
+            const txnMinor = txnBalByAcctId.get(a.id) ?? baseMinor;
 
             return {
               id: a.id,
               code: a.code,
               name: a.name,
               currencyCode: a.currencyCode,
+              foreignBalanceMinor: txnMinor.toString(),
+              foreignBalance: minorToNumber(txnMinor),
               baseBalanceMinor: baseMinor.toString(),
               baseBalance: minorToNumber(baseMinor),
             };
@@ -116,6 +125,8 @@ export async function getFxOverview(db: TallymaticDb, organizationId: string, ac
                   id: rev.id,
                   voucherNo: rev.voucherNo,
                   revaluationDate: rev.revaluationDate,
+                  revaluationKind: rev.revaluationKind,
+                  reversalDate: rev.reversalDate,
                   accountCode: acct?.code ?? '',
                   accountName: acct?.name ?? 'Account',
                   currencyCode: rev.currencyCode,

@@ -79,14 +79,15 @@ function toDomainSlices(rows: SliceRow[], unitById: Map<string, UnitRow>): Divis
 export function resolveMoneyMinor(
   minorStr: string | undefined,
   majorVal: string | number | undefined,
-  field: string
+  field: string,
+  scale = 2
 ): MinorUnits {
   if (minorStr !== undefined) {
     return minorStringToBigInt(minorStr);
   }
 
   if (majorVal !== undefined) {
-    return toMinor(majorVal);
+    return toMinor(majorVal, scale);
   }
 
   throw new DomainError(`Missing ${field} amount`, 400, 'MISSING_AMOUNT');

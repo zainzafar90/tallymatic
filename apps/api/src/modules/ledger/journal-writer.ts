@@ -14,7 +14,7 @@ import {
   projects,
   type TallymaticTx,
 } from '@tallymatic/db';
-import type { LockDateMode, VoucherType } from '@tallymatic/shared';
+import { normalizeExchangeRateString, type LockDateMode, type VoucherType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assertAccountsAndCashGuardTx } from './cash-overdraft-guard.js';
@@ -187,8 +187,8 @@ export async function postJournalInTx(
         lineNo: index + 1,
         accountId,
         description: line.description,
-        currencyCode: line.currencyCode ?? 'PKR',
-        exchangeRate: String(line.exchangeRate ?? 1),
+        currencyCode: (line.currencyCode ?? 'PKR').toUpperCase(),
+        exchangeRate: normalizeExchangeRateString(line.exchangeRate ?? '1.00000000'),
         debitTxnMinor: line.debitTxnMinor ?? line.debitBaseMinor,
         creditTxnMinor: line.creditTxnMinor ?? line.creditBaseMinor,
         debitBaseMinor: line.debitBaseMinor,

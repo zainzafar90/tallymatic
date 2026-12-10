@@ -57,29 +57,35 @@ export async function restoreFifoConsumptionsTx(
 
 export async function restoreAllocatedSlicesTx(
   tx: TallymaticTx,
-  allocs: Array<{ documentId: string; businessUnitId: string; allocatedAmountMinor: bigint }>,
+  allocs: Array<{ documentId: string; businessUnitId: string; allocatedAmountMinor: bigint; allocatedTxnMinor?: bigint }>,
   sliceRows: Array<typeof invoiceUnitSlices.$inferSelect>
 ): Promise<void> {
-  const bySliceKey = new Map<string, bigint>();
+  const bySliceKey = new Map<string, { base: bigint; txn: bigint }>();
 
   for (const alloc of allocs) {
     const key = `${alloc.documentId}::${alloc.businessUnitId}`;
+    const prev = bySliceKey.get(key) ?? { base: 0n, txn: 0n };
+    const txnVal = alloc.allocatedTxnMinor && alloc.allocatedTxnMinor > 0n ? alloc.allocatedTxnMinor : alloc.allocatedAmountMinor;
 
-    bySliceKey.set(key, (bySliceKey.get(key) ?? 0n) + alloc.allocatedAmountMinor);
+    bySliceKey.set(key, { base: prev.base + alloc.allocatedAmountMinor, txn: prev.txn + txnVal });
   }
 
-  for (const [key, totalRestored] of bySliceKey.entries()) {
+  for (const [key, restored] of bySliceKey.entries()) {
     const [docId, unitId] = key.split('::');
     const sl = sliceRows.find((s) => s.documentId === docId && s.businessUnitId === unitId);
 
-    if (sl && totalRestored > 0n) {
-      const nextPaid = sl.paidAmountMinor > totalRestored ? sl.paidAmountMinor - totalRestored : 0n;
+    if (sl && restored.base > 0n) {
+      const nextPaid = sl.paidAmountMinor > restored.base ? sl.paidAmountMinor - restored.base : 0n;
+      const nextPaidTxn = sl.paidTxnMinor > restored.txn ? sl.paidTxnMinor - restored.txn : 0n;
+      const nextRemTxn = sl.originalTxnMinor > 0n ? sl.remainingTxnMinor + restored.txn : 0n;
 
       await tx
         .update(invoiceUnitSlices)
         .set({
           paidAmountMinor: nextPaid,
-          remainingAmountMinor: sl.remainingAmountMinor + totalRestored,
+          remainingAmountMinor: sl.remainingAmountMinor + restored.base,
+          paidTxnMinor: nextPaidTxn,
+          remainingTxnMinor: nextRemTxn,
           updatedAt: new Date(),
         })
         .where(eq(invoiceUnitSlices.id, sl.id));

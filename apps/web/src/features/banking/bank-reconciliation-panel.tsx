@@ -36,6 +36,8 @@ export function BankReconciliationPanel({
   const recQuery = useBankReconciliation(bankId || null, statementDate);
   const { saveReconciliation } = useBankingMutations();
   const ws = recQuery.data;
+  const activeCurrencyPrefix =
+    ws?.account.currencyCode && ws.account.currencyCode !== 'PKR' ? `${ws.account.currencyCode} ` : currencyPrefix;
 
   const selectedSet = new Set(selectedIds);
   const selectedNet = (ws?.unreconciledLines ?? [])
@@ -128,7 +130,7 @@ export function BankReconciliationPanel({
             ].map((k) => (
               <div key={k.label} className="rounded-xl border border-zinc-950/10 bg-white p-3 dark:border-white/10 dark:bg-zinc-900">
                 <p className="text-xs text-zinc-500">{k.label}</p>
-                <p className={`mt-1 font-mono-num text-base font-bold ${k.cls}`}>{formatDisplayCurrency(k.val, currencyPrefix)}</p>
+                <p className={`mt-1 font-mono-num text-base font-bold ${k.cls}`}>{formatDisplayCurrency(k.val, activeCurrencyPrefix)}</p>
               </div>
             ))}
           </div>
@@ -137,7 +139,7 @@ export function BankReconciliationPanel({
             lines={ws.unreconciledLines}
             selectedIds={selectedIds}
             statementDate={statementDate}
-            currencyPrefix={currencyPrefix}
+            currencyPrefix={activeCurrencyPrefix}
             onToggleLine={toggleLine}
             onToggleAll={toggleAll}
           />
@@ -150,7 +152,7 @@ export function BankReconciliationPanel({
                   <div key={h.id} className="flex items-center justify-between rounded-lg border border-zinc-950/10 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-zinc-900">
                     <div>
                       <p className="font-mono-num font-semibold text-zinc-900 dark:text-white"><DateText value={h.statementDate} /></p>
-                      <p className="text-zinc-500">{t('banking:reconcile.historyRow', { count: h.matchedCount, balance: formatDisplayCurrency(h.statementBalance, currencyPrefix) })}</p>
+                      <p className="text-zinc-500">{t('banking:reconcile.historyRow', { count: h.matchedCount, balance: formatDisplayCurrency(h.statementBalance, activeCurrencyPrefix) })}</p>
                     </div>
                     <Badge color={Math.abs(h.difference) < 0.01 ? 'emerald' : 'amber'}>
                       {Math.abs(h.difference) < 0.01 ? t('banking:reconcile.balanced') : t('banking:reconcile.diff', { amount: h.difference })}

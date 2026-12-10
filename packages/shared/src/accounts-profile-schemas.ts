@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FISCAL_MODES } from './enums.js';
+import { exchangeRateInputSchema } from './fx-rate.js';
 import { isoDateSchema } from './schemas.js';
 
 const MAX_OPENING_BALANCE = 1_000_000_000_000;
@@ -53,6 +54,7 @@ export const createAccountSchema = z.object({
   bankAccountNo: z.string().trim().max(80).optional(),
   iban: z.string().trim().max(48).optional(),
   openingBalanceMajor: signedDecimalMoneySchema.optional(),
+  openingExchangeRate: exchangeRateInputSchema.optional(),
   openingDate: isoDateSchema.optional(),
 });
 

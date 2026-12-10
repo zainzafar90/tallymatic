@@ -121,6 +121,8 @@ export async function applySupplierPaymentPlansTx(
         await tx
           .update(invoiceUnitSlices)
           .set({
+            paidTxnMinor: updated.paidAmountMinor,
+            remainingTxnMinor: updated.remainingAmountMinor,
             paidAmountMinor: updated.paidAmountMinor,
             remainingAmountMinor: updated.remainingAmountMinor,
             updatedAt: new Date(),
@@ -138,7 +140,7 @@ export async function applySupplierPaymentPlansTx(
     });
     const updatedBill = await tx
       .update(supplierBills)
-      .set({ paidMinor: nextPaid, balanceDueMinor: nextBal, status: nextStatus })
+      .set({ paidTxnMinor: nextPaid, balanceDueTxnMinor: nextBal, paidMinor: nextPaid, balanceDueMinor: nextBal, status: nextStatus })
       .where(and(eq(supplierBills.id, plan.bill.id), eq(supplierBills.status, plan.bill.status)))
       .returning({ id: supplierBills.id });
 
@@ -163,6 +165,7 @@ export async function applySupplierPaymentPlansTx(
         documentId: plan.bill.id,
         businessUnitId: alloc.businessUnitId,
         allocationMode: params.allocationMode,
+        allocatedTxnMinor: alloc.allocatedMinor,
         allocatedAmountMinor: alloc.allocatedMinor,
         cashAccountId: params.bankAccountId,
       });

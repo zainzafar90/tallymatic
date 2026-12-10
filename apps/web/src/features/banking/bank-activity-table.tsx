@@ -38,6 +38,12 @@ export function BankActivityTable({ rows, currencyPrefix }: BankActivityTablePro
             ) : (
               rows.map((row) => {
                 const typeKey = voucherTypeKey(row.voucherType);
+                const isForeign = Boolean(row.currencyCode && row.currencyCode !== 'PKR');
+                const rowPrefix = isForeign ? (row.currencyCode ?? currencyPrefix) : currencyPrefix;
+                const inPrimary = isForeign && (row.moneyInTxn ?? 0) > 0 ? (row.moneyInTxn ?? 0) : row.moneyIn;
+                const outPrimary = isForeign && (row.moneyOutTxn ?? 0) > 0 ? (row.moneyOutTxn ?? 0) : row.moneyOut;
+                const showInSub = isForeign && (row.moneyInTxn ?? 0) > 0 && row.moneyIn > 0;
+                const showOutSub = isForeign && (row.moneyOutTxn ?? 0) > 0 && row.moneyOut > 0;
 
                 return (
                   <tr key={row.id}>
@@ -49,10 +55,20 @@ export function BankActivityTable({ rows, currencyPrefix }: BankActivityTablePro
                     </td>
                     <td className="max-w-xs truncate px-3 py-2.5 text-zinc-600 dark:text-zinc-300">{row.description}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num font-medium text-emerald-600 dark:text-emerald-400">
-                      {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, currencyPrefix) : '—'}
+                      {inPrimary > 0 ? (
+                        <>
+                          <div>{formatDisplayCurrency(inPrimary, showInSub ? rowPrefix : currencyPrefix)}</div>
+                          {showInSub && <div className="text-[10px] font-normal text-zinc-400">{formatDisplayCurrency(row.moneyIn, currencyPrefix)}</div>}
+                        </>
+                      ) : '—'}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num font-medium text-rose-600 dark:text-rose-400">
-                      {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, currencyPrefix) : '—'}
+                      {outPrimary > 0 ? (
+                        <>
+                          <div>{formatDisplayCurrency(outPrimary, showOutSub ? rowPrefix : currencyPrefix)}</div>
+                          {showOutSub && <div className="text-[10px] font-normal text-zinc-400">{formatDisplayCurrency(row.moneyOut, currencyPrefix)}</div>}
+                        </>
+                      ) : '—'}
                     </td>
                   </tr>
                 );

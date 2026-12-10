@@ -1,5 +1,5 @@
 import { convertTxnToBaseMinor, type JournalLineInput, type LcSettlementResult } from '@tallymatic/accounting-core';
-import { CURRENCY_BY_CODE, minorStringToBigInt, toMinor } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, minorStringToBigInt, toMinor, type ExchangeRateInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
@@ -8,7 +8,7 @@ export function resolveLcOpenAmounts(params: {
   currencyCode: string;
   amountMajor?: string | number;
   amountMinor?: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRateInput;
   marginDepositMajor?: string | number;
   bankChargesMajor?: string | number;
 }) {
@@ -87,6 +87,9 @@ export function buildLcSettlementJournalLines(params: {
   supplierId: string;
   bankCode: string;
   liabilityCode: string;
+  currencyCode?: string;
+  exchangeRate?: string;
+  foreignAmountMinor?: bigint;
   businessUnitId?: string;
   bookedBaseMinor: bigint;
   marginDepositMinor: bigint;
@@ -97,6 +100,10 @@ export function buildLcSettlementJournalLines(params: {
     {
       accountCode: params.liabilityCode,
       description: `${params.lcNumber} settle import liability`,
+      currencyCode: params.currencyCode,
+      exchangeRate: params.exchangeRate,
+      debitTxnMinor: params.foreignAmountMinor ?? params.bookedBaseMinor,
+      creditTxnMinor: 0n,
       debitBaseMinor: params.bookedBaseMinor,
       creditBaseMinor: 0n,
       businessUnitId: params.businessUnitId,

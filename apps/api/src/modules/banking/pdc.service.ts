@@ -13,6 +13,7 @@ import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tallymatic/
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { assertPermissionOrRole, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { settleClearedPdcInTx } from './pdc-settlement.js';
@@ -37,14 +38,19 @@ export async function createPdc(
           throw new DomainError('Cheque amount must be positive', 400, 'INVALID_AMOUNT');
         }
 
-        const [bankAcct] = await tx
-          .select()
-          .from(accounts)
-          .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.bankAccountCode)))
-          .limit(1);
+        const [[bankAcct], { baseCurrency }] = await Promise.all([
+          tx.select().from(accounts)
+            .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.bankAccountCode)))
+            .limit(1),
+          resolveOrgBaseCurrencyTx(tx, organizationId),
+        ]);
 
         if (!bankAcct || !bankAcct.isBankOrCash || bankAcct.status !== 'active' || !bankAcct.allowPaymentReceipt) {
           throw new DomainError(`Invalid bank account ${payload.bankAccountCode}`, 400, 'INVALID_BANK_NOMINAL');
+        }
+
+        if (bankAcct.currencyCode.toUpperCase() !== baseCurrency) {
+          throw new DomainError(`Post-dated cheques require a ${baseCurrency} bank account`, 400, 'FOREIGN_BANK_PDC_UNSUPPORTED');
         }
 
         const partyType = payload.direction === 'PDCR' ? 'customer' : 'supplier';

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { addDaysIso, type JournalLineInput } from '@tallymatic/accounting-core';
+import { addDaysIso, convertTxnToBaseMinor, type JournalLineInput } from '@tallymatic/accounting-core';
 import {
   inventoryCostLayers,
   products,
@@ -16,6 +16,7 @@ import {
   type CreateSupplierBillInput,
 } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
+import type { ResolvedDocumentFx } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export interface PreparedBillLotLine {
@@ -33,13 +34,17 @@ export interface PreparedBillLotLine {
 export function prepareSupplierBillLines(params: {
   billNumber: string;
   billDate: string;
+  fx: ResolvedDocumentFx;
   supplier: typeof suppliers.$inferSelect;
   lines: CreateSupplierBillInput['lines'];
   prodById: Map<string, typeof products.$inferSelect>;
   fallbackUnitId: string;
 }) {
-  const unitTotals = new Map<string, bigint>();
+  const unitTotalsTxn = new Map<string, bigint>();
+  const unitTotalsBase = new Map<string, bigint>();
   const journalLines: JournalLineInput[] = [];
+  let subtotalTxnMinor = 0n;
+  let taxTxnMinor = 0n;
   let subtotalMinor = 0n;
   let taxMinor = 0n;
 
@@ -51,40 +56,55 @@ export function prepareSupplierBillLines(params: {
     }
 
     const unitId = line.businessUnitId ?? product.defaultBusinessUnitId ?? params.fallbackUnitId;
-    let unitCostMinor = product.purchaseCostMinor;
+    let unitCostTxnMinor = product.purchaseCostMinor;
 
     if (line.unitCostMinor !== undefined) {
-      unitCostMinor = minorStringToBigInt(line.unitCostMinor);
+      unitCostTxnMinor = minorStringToBigInt(line.unitCostMinor);
     } else if (line.unitCostMajor !== undefined) {
-      unitCostMinor = toMinor(line.unitCostMajor);
+      unitCostTxnMinor = toMinor(line.unitCostMajor, params.fx.foreignDigits);
+    } else if (params.fx.isForeign) {
+      throw new DomainError(`Foreign-currency bill requires explicit unit cost for ${product.name}`, 400, 'MISSING_FOREIGN_COST');
     }
 
-    if (unitCostMinor <= 0n) {
+    if (unitCostTxnMinor <= 0n) {
       throw new DomainError(`Unit cost must be positive for ${product.name}`, 400, 'INVALID_UNIT_COST');
     }
 
-    const lineSub = mulQtyMinor(line.qty, unitCostMinor);
-    const lineTax = line.taxRatePct > 0 ? mulBps(lineSub, pctToBps(line.taxRatePct)) : 0n;
-
+    const lineSubTxn = mulQtyMinor(line.qty, unitCostTxnMinor);
+    const lineTaxTxn = line.taxRatePct > 0 ? mulBps(lineSubTxn, pctToBps(line.taxRatePct)) : 0n;
+    const lineSubBase = params.fx.isForeign
+      ? convertTxnToBaseMinor(lineSubTxn, params.fx.rateStr, params.fx.foreignDigits, params.fx.baseDigits)
+      : lineSubTxn;
+    const lineTaxBase = params.fx.isForeign
+      ? convertTxnToBaseMinor(lineTaxTxn, params.fx.rateStr, params.fx.foreignDigits, params.fx.baseDigits)
+      : lineTaxTxn;
+    const unitCostBase = params.fx.isForeign
+      ? convertTxnToBaseMinor(unitCostTxnMinor, params.fx.rateStr, params.fx.foreignDigits, params.fx.baseDigits)
+      : unitCostTxnMinor;
     const isStock = product.productType !== 'service';
 
-    subtotalMinor += lineSub;
-    taxMinor += lineTax;
-    unitTotals.set(unitId, (unitTotals.get(unitId) ?? 0n) + lineSub + lineTax);
+    subtotalTxnMinor += lineSubTxn;
+    taxTxnMinor += lineTaxTxn;
+    subtotalMinor += lineSubBase;
+    taxMinor += lineTaxBase;
+    unitTotalsTxn.set(unitId, (unitTotalsTxn.get(unitId) ?? 0n) + lineSubTxn + lineTaxTxn);
+    unitTotalsBase.set(unitId, (unitTotalsBase.get(unitId) ?? 0n) + lineSubBase + lineTaxBase);
     journalLines.push({
       accountCode: isStock ? NOMINAL_CODES.STOCK : NOMINAL_CODES.SUPPLIES_EXPENSE,
       description: `${params.billNumber} ${product.name}`,
-      debitBaseMinor: lineSub,
+      currencyCode: params.fx.baseCurrency,
+      debitBaseMinor: lineSubBase,
       creditBaseMinor: 0n,
       businessUnitId: unitId,
       productId: product.id,
     });
 
-    if (lineTax > 0n) {
+    if (lineTaxBase > 0n) {
       journalLines.push({
         accountCode: NOMINAL_CODES.GST_CONTROL,
         description: `${params.billNumber} Input Tax`,
-        debitBaseMinor: lineTax,
+        currencyCode: params.fx.baseCurrency,
+        debitBaseMinor: lineTaxBase,
         creditBaseMinor: 0n,
         businessUnitId: unitId,
         productId: product.id,
@@ -98,8 +118,8 @@ export function prepareSupplierBillLines(params: {
       productId: product.id,
       isStock,
       qty: line.qty,
-      unitCostMinor,
-      lineSub,
+      unitCostMinor: unitCostBase,
+      lineSub: lineSubBase,
       lotCode: line.lotCode ?? `${params.billNumber}-L${index + 1}`,
       mfgDate: line.mfgDate ?? null,
       shelfExpiryDate:
@@ -111,21 +131,29 @@ export function prepareSupplierBillLines(params: {
     };
   });
 
-  return { prepared, unitTotals, journalLines, subtotalMinor, taxMinor };
+  return { prepared, unitTotalsTxn, unitTotalsBase, journalLines, subtotalTxnMinor, taxTxnMinor, subtotalMinor, taxMinor };
 }
 
 export function appendCreditorJournalLines(params: {
   billNumber: string;
   supplierId: string;
-  unitTotals: Map<string, bigint>;
+  fx: ResolvedDocumentFx;
+  unitTotalsTxn: Map<string, bigint>;
+  unitTotalsBase: Map<string, bigint>;
   journalLines: JournalLineInput[];
 }): void {
-  for (const [unitId, amountMinor] of params.unitTotals) {
+  for (const [unitId, amountBaseMinor] of params.unitTotalsBase) {
+    const amountTxnMinor = params.unitTotalsTxn.get(unitId) ?? amountBaseMinor;
+
     params.journalLines.push({
       accountCode: NOMINAL_CODES.TRADE_CREDITORS,
       description: `${params.billNumber} payable`,
+      currencyCode: params.fx.currencyCode,
+      exchangeRate: params.fx.rateStr,
+      debitTxnMinor: 0n,
+      creditTxnMinor: amountTxnMinor,
       debitBaseMinor: 0n,
-      creditBaseMinor: amountMinor,
+      creditBaseMinor: amountBaseMinor,
       businessUnitId: unitId,
       partyType: 'supplier',
       partyId: params.supplierId,

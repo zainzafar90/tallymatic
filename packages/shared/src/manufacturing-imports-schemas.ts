@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { exchangeRateInputSchema } from './fx-rate.js';
 import { currencyCodeSchema } from './fx-schemas.js';
 import { decimalMoneySchema, isoDateSchema, minQtySchema, minorStringSchema, positiveMoneySchema } from './schemas.js';
 
@@ -41,10 +42,12 @@ export const runAssemblyJobSchema = z.object({
 export const postLandedCostSchema = z.object({
   date: isoDateSchema,
   reference: z.string().trim().min(2).max(64),
-  allocationMethod: z.enum(['by_value', 'by_qty']).default('by_value'),
+  shipmentRef: z.string().trim().max(64).optional(),
+  allocationMethod: z.enum(['by_value', 'by_qty', 'exact']).default('by_value'),
   totalChargesMajor: positiveMoneySchema.optional(),
   totalChargesMinor: minorStringSchema.optional(),
   targetCostLayerIds: z.array(z.string().uuid()).min(1),
+  exactChargesByLayerMajor: z.record(z.string().uuid(), decimalMoneySchema).optional(),
   creditAccountCode: z.string().min(1).optional(),
   supplierId: z.string().uuid().optional(),
   lcId: z.string().uuid().optional(),
@@ -58,12 +61,13 @@ export const openLcSchema = z.object({
   currencyCode: currencyCodeSchema.default('USD'),
   amountMajor: positiveMoneySchema.optional(),
   amountMinor: minorStringSchema.optional(),
-  exchangeRate: z.number().finite().positive().max(1_000_000),
+  exchangeRate: exchangeRateInputSchema,
   marginDepositMajor: decimalMoneySchema.optional(),
   bankChargesMajor: decimalMoneySchema.optional(),
   bankAccountCode: z.string().min(1).optional(),
   businessUnitId: z.string().uuid().optional(),
   linkedBillId: z.string().uuid().optional(),
+  shipmentRef: z.string().trim().max(64).optional(),
   openDate: isoDateSchema,
   maturityDate: isoDateSchema,
   notes: z.string().trim().max(500).optional(),
@@ -85,7 +89,7 @@ export const utilizeLcSchema = z.object({
 
 export const settleLcSchema = z.object({
   settledDate: isoDateSchema,
-  settlementRate: z.number().finite().positive().max(1_000_000),
+  settlementRate: exchangeRateInputSchema,
   bankChargesMajor: decimalMoneySchema.optional(),
   bankAccountCode: z.string().min(1).optional(),
   notes: z.string().trim().max(500).optional(),

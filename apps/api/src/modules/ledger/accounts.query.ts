@@ -21,7 +21,7 @@ export async function queryAccountBalancesMapTx(
   tx: TallymaticTx,
   organizationId: string,
   accountIds?: string[]
-): Promise<Map<string, { balanceMinor: bigint; lineCount: number }>> {
+): Promise<Map<string, { balanceMinor: bigint; balanceTxnMinor: bigint; lineCount: number }>> {
   const filters = [
     eq(journalLines.organizationId, organizationId),
     inArray(journalEntries.status, ['posted', 'reversed']),
@@ -35,6 +35,7 @@ export async function queryAccountBalancesMapTx(
     .select({
       accountId: journalLines.accountId,
       balanceMinor: sql<string>`COALESCE(SUM(${journalLines.debitBaseMinor} - ${journalLines.creditBaseMinor}), 0)`,
+      balanceTxnMinor: sql<string>`COALESCE(SUM(${journalLines.debitTxnMinor} - ${journalLines.creditTxnMinor}), 0)`,
       lineCount: sql<number>`COUNT(*)::int`,
     })
     .from(journalLines)
@@ -43,7 +44,10 @@ export async function queryAccountBalancesMapTx(
     .groupBy(journalLines.accountId);
 
   return new Map(
-    rows.map((r) => [r.accountId, { balanceMinor: BigInt(r.balanceMinor), lineCount: r.lineCount }])
+    rows.map((r) => [
+      r.accountId,
+      { balanceMinor: BigInt(r.balanceMinor), balanceTxnMinor: BigInt(r.balanceTxnMinor), lineCount: r.lineCount },
+    ])
   );
 }
 
@@ -51,7 +55,7 @@ export async function queryMaskedAccountBalancesMapTx(
   tx: TallymaticTx,
   organizationId: string,
   codeByAcctId: Map<string, string>
-): Promise<Map<string, { balanceMinor: bigint; lineCount: number }>> {
+): Promise<Map<string, { balanceMinor: bigint; balanceTxnMinor: bigint; lineCount: number }>> {
   const rows = await tx
     .select({
       entryId: journalEntries.id,
@@ -60,6 +64,8 @@ export async function queryMaskedAccountBalancesMapTx(
       accountId: journalLines.accountId,
       debit: journalLines.debitBaseMinor,
       credit: journalLines.creditBaseMinor,
+      debitTxn: journalLines.debitTxnMinor,
+      creditTxn: journalLines.creditTxnMinor,
     })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
@@ -73,7 +79,7 @@ export async function queryMaskedAccountBalancesMapTx(
     byEntry.set(r.entryId, existing);
   }
 
-  const out = new Map<string, { balanceMinor: bigint; lineCount: number }>();
+  const out = new Map<string, { balanceMinor: bigint; balanceTxnMinor: bigint; lineCount: number }>();
 
   for (const entry of byEntry.values()) {
     const effectiveType = resolveEffectiveVoucherType(entry, byEntry);
@@ -89,9 +95,13 @@ export async function queryMaskedAccountBalancesMapTx(
         continue;
       }
 
-      const prev = out.get(l.accountId) ?? { balanceMinor: 0n, lineCount: 0 };
+      const prev = out.get(l.accountId) ?? { balanceMinor: 0n, balanceTxnMinor: 0n, lineCount: 0 };
 
-      out.set(l.accountId, { balanceMinor: prev.balanceMinor + l.debit - l.credit, lineCount: prev.lineCount + 1 });
+      out.set(l.accountId, {
+        balanceMinor: prev.balanceMinor + l.debit - l.credit,
+        balanceTxnMinor: prev.balanceTxnMinor + l.debitTxn - l.creditTxn,
+        lineCount: prev.lineCount + 1,
+      });
     }
   }
 

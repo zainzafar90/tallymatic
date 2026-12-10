@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { CURRENCIES_148 } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Combobox } from '../../components/ui/combobox';
@@ -6,10 +7,16 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 
+const BILL_CURRENCY_OPTIONS = CURRENCIES_148.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }));
+
 export interface NewSupplierBillHeaderFieldsProps {
   suppliers: PurchasesOverviewDto['suppliers'];
   openPos: PurchaseOrderDto[];
   currencyPrefix: string;
+  fxEnabled?: boolean;
+  currencyCode?: string;
+  exchangeRate?: string;
+  shipmentRef?: string;
   supplierId: string;
   sourcePoId: string;
   billDate: string;
@@ -25,6 +32,9 @@ export interface NewSupplierBillHeaderFieldsProps {
   onDueDateChange: (value: string) => void;
   onReferenceChange: (value: string) => void;
   onOverbillingChange: (value: boolean) => void;
+  onCurrencyChange?: (code: string) => void;
+  onExchangeRateChange?: (value: string) => void;
+  onShipmentRefChange?: (value: string) => void;
 }
 
 export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsProps) {
@@ -43,6 +53,26 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
       />
       <Input type="date" label={t('newBill.billDate')} value={props.billDate} onChange={(e) => props.onBillDateChange(e.target.value)} required />
       <Input label={t('newBill.supplierInvoice')} placeholder={t('newBill.refPlaceholder')} value={props.reference} onChange={(e) => props.onReferenceChange(e.target.value)} />
+      {props.fxEnabled && props.onCurrencyChange && props.onExchangeRateChange && props.onShipmentRefChange && (
+        <>
+          <Select searchable label="Bill Currency" value={props.currencyCode ?? 'PKR'} options={BILL_CURRENCY_OPTIONS} onChange={props.onCurrencyChange} />
+          <Input
+            label={props.currencyCode && props.currencyCode !== 'PKR' ? `Exchange Rate (1 ${props.currencyCode} = PKR)` : 'Exchange Rate'}
+            placeholder={props.currencyCode && props.currencyCode !== 'PKR' ? 'e.g. 280.00 (optional if saved)' : '1.000000'}
+            value={props.currencyCode && props.currencyCode !== 'PKR' ? (props.exchangeRate ?? '') : '1'}
+            disabled={!props.currencyCode || props.currencyCode === 'PKR'}
+            onChange={(e) => props.onExchangeRateChange?.(e.target.value)}
+            isMono
+          />
+          <Input
+            label="Shipment / Container Ref"
+            placeholder="e.g. SHP-2026-01"
+            value={props.shipmentRef ?? ''}
+            onChange={(e) => props.onShipmentRefChange?.(e.target.value)}
+            isMono
+          />
+        </>
+      )}
       <div className="md:col-span-3">
         <button
           type="button"

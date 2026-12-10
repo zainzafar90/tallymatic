@@ -136,6 +136,10 @@ export const supplierBillExpenseLines = pgTable(
       .notNull()
       .references(() => businessUnits.id),
     description: varchar('description', { length: 240 }).notNull(),
+    lineRole: varchar('line_role', { length: 32 }).notNull().default('expense'),
+    shipmentRef: varchar('shipment_ref', { length: 64 }),
+    amountTxnMinor: bigint('amount_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    taxTxnMinor: bigint('tax_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     taxMinor: bigint('tax_minor', { mode: 'bigint' }).notNull().default(sql`0`),
   },

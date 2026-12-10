@@ -50,6 +50,7 @@ export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
   { code: '410102', name: 'Sales Returns & Allowances', category: 'income', sectionCode: '4101', sectionName: 'Sales Revenue', isSystemAccount: true },
   { code: '410201', name: 'FX Realized Gain', category: 'income', sectionCode: '4102', sectionName: 'Other Income' },
   { code: '410202', name: 'Gain on Disposal of Fixed Assets', category: 'income', sectionCode: '4102', sectionName: 'Other Income' },
+  { code: '410203', name: 'FX Unrealized Gain', category: 'income', sectionCode: '4102', sectionName: 'Other Income' },
 
   { code: '510201', name: 'Supplies and materials', category: 'expense', sectionCode: '5102', sectionName: 'Cost of Sales', isSystemAccount: true },
   { code: '510205', name: 'Cost of Goods Sold', category: 'expense', sectionCode: '5102', sectionName: 'Cost of Sales', isSystemAccount: true },
@@ -65,6 +66,7 @@ export const DEFAULT_COA_ACCOUNTS: SeedAccount[] = [
   { code: '712002', name: 'Loss on Disposal of Fixed Assets', category: 'expense', sectionCode: '7120', sectionName: 'Depreciation' },
   { code: '713001', name: 'Bank & LC Commission Charges', category: 'expense', sectionCode: '7130', sectionName: 'Finance & Bank Charges' },
   { code: '719001', name: 'FX Realized Loss', category: 'expense', sectionCode: '7190', sectionName: 'FX Expenses' },
+  { code: '719002', name: 'FX Unrealized Loss', category: 'expense', sectionCode: '7190', sectionName: 'FX Expenses' },
 ];
 
 export const DEFAULT_ROLE_TEMPLATES = [

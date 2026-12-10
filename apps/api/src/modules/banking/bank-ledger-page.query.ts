@@ -9,6 +9,7 @@ export interface BankLedgerPageParams {
   limit: number;
   offset: number;
   hiddenEntryIds: string[];
+  useTxnAmounts?: boolean;
 }
 
 export interface BankLedgerPageRow {
@@ -61,18 +62,21 @@ function visibleLinesSql(p: BankLedgerPageParams) {
   const hidden = p.hiddenEntryIds.length > 0
     ? sql`AND je.id NOT IN (${sql.join(p.hiddenEntryIds.map((id) => sql`${id}`), sql`, `)})`
     : sql``;
+  const debitCol = p.useTxnAmounts ? sql`jl.debit_txn_minor` : sql`jl.debit_base_minor`;
+  const creditCol = p.useTxnAmounts ? sql`jl.credit_txn_minor` : sql`jl.credit_base_minor`;
+  const nonZeroTxn = p.useTxnAmounts ? sql`AND (jl.debit_txn_minor <> 0 OR jl.credit_txn_minor <> 0)` : sql``;
 
   return sql`
     SELECT jl.id, je.entry_date, je.voucher_type, je.voucher_no, je.reference, jl.description, je.memo,
-      jl.debit_base_minor AS debit, jl.credit_base_minor AS credit,
-      jl.debit_base_minor - jl.credit_base_minor AS net,
-      SUM(jl.debit_base_minor - jl.credit_base_minor)
+      ${debitCol} AS debit, ${creditCol} AS credit,
+      ${debitCol} - ${creditCol} AS net,
+      SUM(${debitCol} - ${creditCol})
         OVER (ORDER BY je.entry_date, je.created_at, jl.line_no, jl.id) AS running,
       ROW_NUMBER() OVER (ORDER BY je.entry_date, je.created_at, jl.line_no, jl.id) AS seq
     FROM journal_lines jl
     INNER JOIN journal_entries je ON je.id = jl.journal_entry_id
     WHERE jl.organization_id = ${p.organizationId} AND jl.account_id = ${p.accountId}
-      AND je.status IN ('posted', 'reversed') ${hidden}`;
+      AND je.status IN ('posted', 'reversed') ${nonZeroTxn} ${hidden}`;
 }
 
 function rangeSql(p: BankLedgerPageParams) {

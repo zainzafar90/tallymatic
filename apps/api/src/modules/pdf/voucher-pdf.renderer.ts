@@ -73,12 +73,16 @@ export async function renderSalesReceiptPdf(d: ReceiptPdfDetail, template: Vouch
 }
 
 export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: VoucherPdfTemplate): Promise<Buffer> {
+  const isForeignBill = Boolean(d.bill.currencyCode && d.bill.currencyCode !== d.org.currency);
+  const billCurrencyMeta = isForeignBill ? `${d.bill.currencyCode} @ ${d.bill.exchangeRate}` : d.org.currency;
+
   if (template === 'mini80mm') {
     return renderThermalVoucher(
       d.org, d.bill.docType === 'VC' ? 'SUPPLIER CREDIT NOTE' : 'SUPPLIER BILL VOUCHER',
       d.bill.billNumber, d.bill.billDate, safeText(d.supplier.name, d.supplier.accountNumber),
       [
         ['Due Date', d.bill.dueDate],
+        ...(isForeignBill ? [['Currency', billCurrencyMeta] as [string, string], ['Foreign Total', formatMoney(d.bill.totalTxn, d.bill.currencyCode)] as [string, string]] : []),
         ['Subtotal', formatMoney(d.bill.subtotal, d.org.currency)],
         ['Tax', formatMoney(d.bill.tax, d.org.currency)],
         ['TOTAL BILL', formatMoney(d.bill.total, d.org.currency)],
@@ -96,7 +100,7 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
     y = drawPartyAndMetaBox(
       doc, y, 'Supplier / Vendor',
       [safeText(d.supplier.name, d.supplier.accountNumber), `Account #: ${d.supplier.accountNumber}`, d.supplier.phone ? `Phone: ${d.supplier.phone}` : '', d.supplier.address].filter(Boolean),
-      [['Bill Date', d.bill.billDate], ['Due Date', d.bill.dueDate], ['Currency', d.org.currency], ['Voucher Type', d.bill.docType]]
+      [['Bill Date', d.bill.billDate], ['Due Date', d.bill.dueDate], ['Currency', billCurrencyMeta], ...(d.bill.shipmentRef ? [['Shipment Ref', d.bill.shipmentRef] as [string, string]] : [['Voucher Type', d.bill.docType] as [string, string]])]
     );
     const tableRows = [
       ...d.lines.map((l) => [
@@ -121,6 +125,7 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
     drawTotalsAndSignatures(
       doc, y,
       [
+        ...(isForeignBill ? [{ label: `Foreign Total (${d.bill.currencyCode})`, value: formatMoney(d.bill.totalTxn, d.bill.currencyCode) }] : []),
         { label: 'Subtotal (Ex-Tax)', value: formatMoney(d.bill.subtotal, d.org.currency) },
         ...(d.bill.tax > 0 ? [{ label: taxLabel(d.org, 'Input Tax / GST'), value: formatMoney(d.bill.tax, d.org.currency) }] : []),
         { label: 'Bill Total', value: formatMoney(d.bill.total, d.org.currency), bold: true },
@@ -134,12 +139,16 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
 }
 
 export async function renderSupplierPaymentPdf(d: SupplierPaymentPdfDetail, template: VoucherPdfTemplate): Promise<Buffer> {
+  const isForeignPay = Boolean(d.payment.currencyCode && d.payment.currencyCode !== d.org.currency);
+  const payCurrencyMeta = isForeignPay ? `${d.payment.currencyCode} @ ${d.payment.exchangeRate}` : d.org.currency;
+
   if (template === 'mini80mm') {
     return renderThermalVoucher(
       d.org, 'SUPPLIER PAYMENT VOUCHER', d.payment.voucherNo, d.payment.paymentDate,
       safeText(d.supplier.name, d.supplier.accountNumber),
       [
         ['Paid From', `${d.payment.bankCode} ${d.payment.bankName}`],
+        ...(isForeignPay ? [['Foreign Paid', formatMoney(d.payment.cashAmountTxn, d.payment.currencyCode)] as [string, string]] : []),
         ['Cash / Bank Paid', formatMoney(d.payment.cashAmount, d.org.currency)],
         ...(d.payment.whtAmount > 0 ? [['WHT Withheld', formatMoney(d.payment.whtAmount, d.org.currency)] as [string, string]] : []),
         ...(d.payment.unallocated > 0 ? [['Unapplied Advance', formatMoney(d.payment.unallocated, d.org.currency)] as [string, string]] : []),
@@ -155,7 +164,7 @@ export async function renderSupplierPaymentPdf(d: SupplierPaymentPdfDetail, temp
     y = drawPartyAndMetaBox(
       doc, y, 'Paid To Supplier',
       [safeText(d.supplier.name, d.supplier.accountNumber), `Account #: ${d.supplier.accountNumber}`, d.supplier.phone ? `Phone: ${d.supplier.phone}` : ''].filter(Boolean),
-      [['Payment Date', d.payment.paymentDate], ['Paid From Account', `${d.payment.bankCode} ${d.payment.bankName}`], ['Currency', d.org.currency]]
+      [['Payment Date', d.payment.paymentDate], ['Paid From Account', `${d.payment.bankCode} ${d.payment.bankName}`], ['Currency', payCurrencyMeta]]
     );
     const allocTableRows = d.allocations.map((a) => [a.billNumber, a.unitName, formatMoney(a.allocated, d.org.currency)]);
 
@@ -175,7 +184,9 @@ export async function renderSupplierPaymentPdf(d: SupplierPaymentPdfDetail, temp
     drawTotalsAndSignatures(
       doc, y,
       [
+        ...(isForeignPay ? [{ label: `Foreign Payout (${d.payment.currencyCode})`, value: formatMoney(d.payment.cashAmountTxn, d.payment.currencyCode) }] : []),
         { label: 'Cash / Bank Paid', value: formatMoney(d.payment.cashAmount, d.org.currency) },
+        ...(d.payment.realizedFxGainLoss !== 0 ? [{ label: 'Realized FX Gain / (Loss)', value: formatMoney(d.payment.realizedFxGainLoss, d.org.currency) }] : []),
         ...(d.payment.whtAmount > 0 ? [{ label: 'WHT Withheld', value: formatMoney(d.payment.whtAmount, d.org.currency) }] : []),
         { label: 'Total Settled', value: formatMoney(d.payment.totalSettled, d.org.currency), bold: true, accent: true },
       ],

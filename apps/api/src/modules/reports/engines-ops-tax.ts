@@ -141,12 +141,14 @@ export async function runOpsAndTaxEngine(
   }
 
   const lcMapped = lcRows.map((lc) => ({
-    kind: 'LC', ref: lc.lcNumber, date: lc.openDate, party: suppById.get(lc.supplierId) ?? 'Supplier',
-    currency: lc.currencyCode, amount: minorToNumber(lc.baseAmountMinor), status: lc.status,
+    kind: 'LC', ref: lc.lcNumber, shipmentRef: lc.shipmentRef ?? '-', date: lc.openDate,
+    party: suppById.get(lc.supplierId) ?? 'Supplier', currency: lc.currencyCode,
+    foreignAmount: minorToNumber(lc.amountMinor), amount: minorToNumber(lc.baseAmountMinor), status: lc.status,
   }));
   const lndMapped = lndRows.map((lnd) => ({
-    kind: 'LND', ref: lnd.voucherNo, date: lnd.date, party: lnd.allocationMethod,
-    currency: 'PKR', amount: minorToNumber(lnd.totalChargesMinor), status: 'allocated',
+    kind: 'LND', ref: lnd.voucherNo, shipmentRef: lnd.shipmentRef ?? '-', date: lnd.date,
+    party: lnd.allocationMethod, currency: 'PKR',
+    foreignAmount: minorToNumber(lnd.totalChargesMinor), amount: minorToNumber(lnd.totalChargesMinor), status: 'allocated',
   }));
   const rows = variant === 'landed_cost' ? lndMapped : lcMapped;
 
@@ -159,8 +161,9 @@ export async function runOpsAndTaxEngine(
     hintCode: rows.length === 0 ? 'landed_cost_setup' : undefined,
     columns: [
       { key: 'kind', label: 'Type', type: 'string' }, { key: 'ref', label: 'Reference', type: 'string' },
-      { key: 'date', label: 'Date', type: 'string' }, { key: 'party', label: 'Party / Method', type: 'string' },
-      { key: 'currency', label: 'Currency', type: 'string' }, { key: 'amount', label: 'Base Amount', type: 'number' },
+      { key: 'shipmentRef', label: 'Shipment', type: 'string' }, { key: 'date', label: 'Date', type: 'string' },
+      { key: 'party', label: 'Party / Method', type: 'string' }, { key: 'currency', label: 'Currency', type: 'string' },
+      { key: 'foreignAmount', label: 'Foreign Amount', type: 'number' }, { key: 'amount', label: 'Base Amount', type: 'number' },
       { key: 'status', label: 'Status', type: 'string' },
     ],
     rows,

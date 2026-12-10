@@ -41,13 +41,13 @@ export function PurchasePaymentsTable({
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-4 py-3 text-start">{t('payments.columns.voucher')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.date')}</th>
-            <th className="px-4 py-3 text-end">{t('payments.columns.cashBank')}</th>
-            <th className="px-4 py-3 text-end">{t('payments.columns.wht')}</th>
-            <th className="px-4 py-3 text-end">{t('payments.columns.totalSettled')}</th>
-            <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+            <th className="px-3 py-2.5 text-start">{t('payments.columns.voucher')}</th>
+            <th className="px-3 py-2.5 text-start">{t('common:fields.supplier')}</th>
+            <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
+            <th className="px-3 py-2.5 text-end">{t('payments.columns.cashBank')}</th>
+            <th className="px-3 py-2.5 text-end">{t('payments.columns.wht')}</th>
+            <th className="px-3 py-2.5 text-end">{t('payments.columns.totalSettled')}</th>
+            <th className="px-3 py-2.5 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -60,23 +60,40 @@ export function PurchasePaymentsTable({
           ) : (
             payments.map((pay) => {
               const sup = supById.get(pay.supplierId);
-              const isVoided = (pay as { status?: string }).status === 'voided';
+              const isVoided = pay.status === 'voided';
+              const isForeign = Boolean(pay.currencyCode && pay.currencyCode !== 'PKR');
+              const payPrefix = isForeign ? (pay.currencyCode ?? currencyPrefix) : currencyPrefix;
+              const fxGl = pay.realizedFxGainLoss ?? 0;
 
               return (
                 <tr key={pay.id} className={isVoided ? 'opacity-55' : ''}>
-                  <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
-                    {pay.voucherNo} {isVoided && <StatusBadge status="voided" className="ms-1 text-[10px]" />}
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
+                    {pay.voucherNo}
+                    {isForeign && (
+                      <span className="ms-1 rounded bg-sky-500/10 px-1 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                        {pay.currencyCode}
+                      </span>
+                    )}
+                    {isVoided && <StatusBadge status="voided" className="ms-1 text-[10px]" />}
                   </td>
-                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{pay.supplierName}</td>
-                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={pay.paymentDate} /></td>
-                  <td className="px-4 py-3 text-end font-mono-num">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</td>
-                  <td className="px-4 py-3 text-end font-mono-num text-zinc-500 dark:text-zinc-400">
+                  <td className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={pay.supplierName}>{pay.supplierName}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={pay.paymentDate} /></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs">
+                    <div>{formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix)}</div>
+                    {isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</div>}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
                     {pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—'}
                   </td>
-                  <td className="px-4 py-3 text-end font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">
-                    {formatDisplayCurrency(pay.totalSettled, currencyPrefix)}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <div>{formatDisplayCurrency(pay.totalSettled, currencyPrefix)}</div>
+                    {fxGl !== 0 && (
+                      <div className={`text-[10px] font-medium ${fxGl > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        FX {fxGl > 0 ? '+' : ''}{formatDisplayCurrency(fxGl, currencyPrefix)}
+                      </div>
+                    )}
                   </td>
-                  <td className="px-4 py-3 text-end">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-end">
                     <div className="inline-flex items-center gap-1.5">
                       <Button
                         size="xs"

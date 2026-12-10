@@ -104,28 +104,33 @@ export async function runSalesAndPurchasesEngine(
     };
   }
 
-  if (req.engineId === 'purchase_payables' && variant === 'bills_by_supplier') {
-    const filtered = billRows.filter((b) => b.status !== 'voided' && inDateRange(b.billDate, req.fromDate, req.toDate));
+  if (req.engineId === 'purchase_payables' && (variant === 'bills_by_supplier' || variant === 'fx_bills_detail')) {
+    const fxOnly = variant === 'fx_bills_detail' || (req.presetName ?? '').toLowerCase().includes('fx');
+    const filtered = billRows.filter(
+      (b) => b.status !== 'voided' && inDateRange(b.billDate, req.fromDate, req.toDate) && (!fxOnly || b.currencyCode !== 'PKR')
+    );
     const rows = filtered.map((b) => {
       const sign = b.docType === 'VC' ? -1n : 1n;
 
       return {
         date: b.billDate, docType: b.docType, number: b.billNumber,
-        supplier: suppById.get(b.supplierId) ?? 'Supplier',
-        subtotal: minorToNumber(b.subtotalMinor * sign), tax: minorToNumber(b.taxMinor * sign),
-        total: minorToNumber(b.totalMinor * sign), balance: minorToNumber(b.balanceDueMinor * sign), status: b.status,
+        supplier: suppById.get(b.supplierId) ?? 'Supplier', currency: b.currencyCode,
+        rate: Number(b.exchangeRate), foreignTotal: minorToNumber((b.totalTxnMinor || b.totalMinor) * sign),
+        total: minorToNumber(b.totalMinor * sign), balance: minorToNumber(b.balanceDueMinor * sign),
+        shipmentRef: b.shipmentRef ?? '-', status: b.status,
       };
     });
 
     return {
-      engineId: req.engineId, title: 'Purchase Bills & Credit Notes Register',
+      engineId: req.engineId, title: fxOnly ? 'FX Bills & Credits Detail' : 'Purchase Bills & Credit Notes Register',
       presetName: req.presetName ?? 'Purchase Bills/Credits (By Supplier)', basis: req.basis,
       generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
       columns: [
         { key: 'date', label: 'Date', type: 'string' }, { key: 'docType', label: 'Type', type: 'string' },
         { key: 'number', label: 'Bill #', type: 'string' }, { key: 'supplier', label: 'Supplier', type: 'string' },
-        { key: 'subtotal', label: 'Subtotal', type: 'number' }, { key: 'tax', label: 'Tax', type: 'number' },
-        { key: 'total', label: 'Total', type: 'number' }, { key: 'balance', label: 'Open Balance', type: 'number' },
+        { key: 'currency', label: 'Currency', type: 'string' }, { key: 'rate', label: 'FX Rate', type: 'number' },
+        { key: 'foreignTotal', label: 'Foreign Total', type: 'number' }, { key: 'total', label: 'Base Total', type: 'number' },
+        { key: 'balance', label: 'Open Base', type: 'number' }, { key: 'shipmentRef', label: 'Shipment', type: 'string' },
         { key: 'status', label: 'Status', type: 'string' },
       ],
       rows,

@@ -1,4 +1,6 @@
-import type { PurchaseOrderDto } from './purchases.types';
+import { convertTxnToBaseMinor } from '@tallymatic/accounting-core';
+import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor } from '@tallymatic/shared';
+import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 import type { BillProdRow } from './supplier-bill-lines-section';
 
 export function emptyBillProdRow(key: string): BillProdRow {
@@ -19,4 +21,51 @@ export function buildRowsFromPo(po: PurchaseOrderDto): BillProdRow[] {
     warrantyDays: '90',
     shelfExpiryDate: '',
   }));
+}
+
+export function previewForeignBaseAmount(totalTxnMinor: bigint, currencyCode: string, exchangeRate: string): number | null {
+  if (currencyCode === 'PKR' || totalTxnMinor <= 0n || !exchangeRate.trim()) {
+    return null;
+  }
+
+  try {
+    const digits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits ?? 2;
+    const rateStr = normalizeExchangeRateString(exchangeRate.trim());
+
+    return minorToNumber(convertTxnToBaseMinor(totalTxnMinor, rateStr, digits, 2));
+  } catch {
+    return null;
+  }
+}
+
+export function previewForeignMajorBase(amountMajor: string, currencyCode: string, exchangeRate: string): number | null {
+  if (currencyCode === 'PKR' || !amountMajor.trim() || !exchangeRate.trim()) {
+    return null;
+  }
+
+  try {
+    const digits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits ?? 2;
+
+    return previewForeignBaseAmount(toMinor(amountMajor.trim(), digits), currencyCode, exchangeRate);
+  } catch {
+    return null;
+  }
+}
+
+export function resolveSupplierPaymentDefaults(
+  data: PurchasesOverviewDto,
+  supplierId: string,
+  fxEnabled: boolean
+): { currencyCode: string; amount: string; preferBank: boolean } {
+  const chosen = data.suppliers.find((s) => s.id === supplierId);
+  const openBills = data.bills.filter((b) => b.supplierId === supplierId && b.balanceDue > 0 && b.status !== 'voided');
+  const foreignCcys = [...new Set(openBills.map((b) => b.currencyCode ?? 'PKR').filter((c) => c !== 'PKR'))];
+
+  if (fxEnabled && foreignCcys.length === 1 && openBills.every((b) => (b.currencyCode ?? 'PKR') === foreignCcys[0])) {
+    const sumTxn = openBills.reduce((acc, b) => acc + (b.balanceDueTxn ?? b.balanceDue), 0);
+
+    return { currencyCode: foreignCcys[0] ?? 'PKR', amount: sumTxn > 0 ? String(Number(sumTxn.toFixed(2))) : '', preferBank: true };
+  }
+
+  return { currencyCode: 'PKR', amount: chosen && chosen.balanceDue > 0 ? String(chosen.balanceDue) : '', preferBank: false };
 }

@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { PAYMENT_MODES, TRANCHE_ALLOCATION_MODES } from './enums.js';
+import { exchangeRateInputSchema } from './fx-rate.js';
+import { currencyCodeSchema } from './fx-schemas.js';
 import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
 export const createPurchaseOrderSchema = z.object({
   supplierId: z.string().uuid(),
   orderDate: isoDateSchema,
   expectedDate: isoDateSchema.optional(),
+  currencyCode: currencyCodeSchema.optional(),
+  exchangeRate: exchangeRateInputSchema.optional(),
+  shipmentRef: z.string().trim().max(64).optional(),
   notes: z.string().max(1000).optional(),
   lines: z
     .array(
@@ -19,13 +24,37 @@ export const createPurchaseOrderSchema = z.object({
     .min(1),
 });
 
-export const supplierBillExpenseLineSchema = z.object({
-  accountCode: z.string().trim().min(3).max(32),
-  description: z.string().trim().min(1).max(240),
-  businessUnitId: z.string().uuid().optional(),
-  amountMajor: positiveMoneySchema,
-  taxRatePct: z.number().min(0).max(100).default(0),
+export const SUPPLIER_BILL_LINE_ROLES = ['expense', 'landed_cost_clearing', 'fixed_asset'] as const;
+export type SupplierBillLineRole = (typeof SUPPLIER_BILL_LINE_ROLES)[number];
+
+export const billFixedAssetMetaSchema = z.object({
+  assetCode: z.string().trim().min(2).max(40),
+  name: z.string().trim().min(2).max(200).optional(),
+  category: z.string().trim().min(2).max(64).default('Equipment'),
+  branchId: z.string().uuid().optional(),
+  salvageMajor: decimalMoneySchema.optional(),
+  usefulLifeMonths: z.number().int().min(1).max(600),
+  depreciationMethod: z.enum(['slm', 'wdv']).default('slm'),
+  depreciationStartPolicy: z.enum(['full_month', 'pro_rata']).default('full_month'),
+  wdvRatePct: z.number().min(0).max(100).optional(),
+  depreciationExpenseAccountCode: z.string().min(1).optional(),
+  accumulatedDepAccountCode: z.string().min(1).optional(),
 });
+
+export const supplierBillExpenseLineSchema = z
+  .object({
+    accountCode: z.string().trim().min(3).max(32).optional(),
+    lineRole: z.enum(SUPPLIER_BILL_LINE_ROLES).default('expense'),
+    description: z.string().trim().min(1).max(240),
+    businessUnitId: z.string().uuid().optional(),
+    shipmentRef: z.string().trim().max(64).optional(),
+    amountMajor: positiveMoneySchema,
+    taxRatePct: z.number().min(0).max(100).default(0),
+    assetMeta: billFixedAssetMetaSchema.optional(),
+  })
+  .refine((v) => v.lineRole === 'landed_cost_clearing' || Boolean(v.accountCode), {
+    message: 'Account code is required for expense and fixed asset lines',
+  });
 
 export const createSupplierBillSchema = z
   .object({
@@ -34,6 +63,9 @@ export const createSupplierBillSchema = z
     allowOverbilling: z.boolean().default(false),
     billDate: isoDateSchema,
     dueDate: isoDateSchema.optional(),
+    currencyCode: currencyCodeSchema.optional(),
+    exchangeRate: exchangeRateInputSchema.optional(),
+    shipmentRef: z.string().trim().max(64).optional(),
     reference: z.string().max(120).optional(),
     lines: z
       .array(
@@ -57,6 +89,7 @@ export const createSupplierBillSchema = z
       .object({
         amountMajor: positiveMoneySchema,
         whtMajor: decimalMoneySchema.optional(),
+        exchangeRate: exchangeRateInputSchema.optional(),
         paymentMode: z.enum(PAYMENT_MODES).default('bank_transfer'),
         bankAccountCode: z.string().min(1).optional(),
         reference: z.string().max(120).optional(),
@@ -71,6 +104,8 @@ export const recordSupplierPaymentSchema = z.object({
   supplierId: z.string().uuid(),
   billId: z.string().uuid().optional(),
   paymentDate: isoDateSchema,
+  currencyCode: currencyCodeSchema.optional(),
+  exchangeRate: exchangeRateInputSchema.optional(),
   amountMajor: positiveMoneySchema.optional(),
   amountMinor: minorStringSchema.optional(),
   whtMajor: decimalMoneySchema.optional(),

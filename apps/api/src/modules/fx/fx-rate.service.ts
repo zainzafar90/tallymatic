@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { auditLogs, exchangeRates, organizations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import {
   minorStringToBigInt,
+  normalizeExchangeRateString,
   toMinor,
   type PostFxRevaluationInput,
   type UpsertExchangeRateInput,
@@ -63,18 +64,19 @@ export async function upsertExchangeRate(
       );
     }
 
+    const normalizedRate = normalizeExchangeRateString(input.rateToBase);
     const [row] = await tx
       .insert(exchangeRates)
       .values({
         organizationId: input.organizationId,
         currencyCode: code,
         effectiveDate: input.effectiveDate,
-        rateToBase: input.rateToBase.toFixed(8),
+        rateToBase: normalizedRate,
         source: input.source,
       })
       .onConflictDoUpdate({
         target: [exchangeRates.organizationId, exchangeRates.currencyCode, exchangeRates.effectiveDate],
-        set: { rateToBase: input.rateToBase.toFixed(8), source: input.source },
+        set: { rateToBase: normalizedRate, source: input.source },
       })
       .returning();
 

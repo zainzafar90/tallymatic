@@ -1,4 +1,4 @@
-import type { MinorUnits } from '@tallymatic/shared';
+import type { ExchangeRateInput, MinorUnits } from '@tallymatic/shared';
 import { AccountingValidationError } from './errors.js';
 import { convertTxnToBaseMinor } from './fx.js';
 
@@ -6,7 +6,7 @@ export interface LcSettlementInput {
   foreignAmountMinor: MinorUnits;
   bookedBaseMinor: MinorUnits;
   marginDepositMinor: MinorUnits;
-  settlementRate: number;
+  settlementRate: ExchangeRateInput;
   bankChargesMinor?: MinorUnits;
   foreignMinorDigits?: number;
   baseMinorDigits?: number;

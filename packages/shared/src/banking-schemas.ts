@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TRANCHE_ALLOCATION_MODES } from './enums.js';
+import { exchangeRateInputSchema } from './fx-rate.js';
 import { isoDateSchema, minorStringSchema, positiveMoneySchema } from './schemas.js';
 
 export const createPdcSchema = z.object({
@@ -26,6 +27,7 @@ export const postBankTransferSchema = z.object({
   toAccountCode: z.string().min(1),
   amountMajor: positiveMoneySchema.optional(),
   amountMinor: minorStringSchema.optional(),
+  exchangeRate: exchangeRateInputSchema.optional(),
   businessUnitId: z.string().uuid().optional(),
   reference: z.string().trim().max(120).optional(),
   memo: z.string().trim().max(500).optional(),

@@ -13,6 +13,21 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
+function computeProRataDays(acquisitionDate: string, periodYm: string): { activeDays: number; daysInMonth: number } | undefined {
+  if (acquisitionDate.slice(0, 7) !== periodYm) {
+    return undefined;
+  }
+
+  const [yrStr, moStr, dayStr] = acquisitionDate.split('-');
+  const yr = Number(yrStr);
+  const mo = Number(moStr);
+  const day = Number(dayStr);
+  const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+  const activeDays = Math.max(1, daysInMonth - day + 1);
+
+  return { activeDays, daysInMonth };
+}
+
 export async function runMonthlyDepreciation(
   db: TallymaticDb,
   input: RunDepreciationInput & { organizationId: string; actorId?: string }
@@ -55,6 +70,9 @@ export async function runMonthlyDepreciation(
         continue;
       }
 
+      const proRataDays = asset.depreciationStartPolicy === 'pro_rata'
+        ? computeProRataDays(asset.acquisitionDate, input.periodYm)
+        : undefined;
       const calc = computeMonthlyDepreciation({
         costMinor: asset.costMinor,
         salvageMinor: asset.salvageMinor,
@@ -62,6 +80,7 @@ export async function runMonthlyDepreciation(
         method: asset.depreciationMethod as DepreciationMethod,
         wdvRateBps: asset.wdvRateBps,
         accumulatedDepMinor: asset.accumulatedDepMinor,
+        proRataDays,
       });
 
       if (calc.depreciationMinor <= 0n) {
@@ -70,10 +89,11 @@ export async function runMonthlyDepreciation(
 
       const depExpCode = (asset.depreciationExpenseAccountId && codeById.get(asset.depreciationExpenseAccountId)) || NOMINAL_CODES.DEPRECIATION_EXPENSE;
       const accumCode = (asset.accumulatedDepAccountId && codeById.get(asset.accumulatedDepAccountId)) || NOMINAL_CODES.ACCUMULATED_DEPRECIATION;
-      const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'DEP');
+      const assetBranchId = asset.branchId ?? defaults.branchId;
+      const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, assetBranchId, 'DEP');
       const journal = await postJournalInTx(tx, {
         organizationId: input.organizationId,
-        branchId: defaults.branchId,
+        branchId: assetBranchId,
         actorId: input.actorId,
         voucherType: 'DEP',
         voucherNo,

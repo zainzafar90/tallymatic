@@ -10,7 +10,7 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { CURRENCY_BY_CODE, type PostFxRevaluationInput } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, normalizeExchangeRateString, type PostFxRevaluationInput } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -117,6 +117,11 @@ export async function postFxRevaluation(
 
         const isGain = gainLossMinor > 0n;
         const absDelta = isGain ? gainLossMinor : -gainLossMinor;
+        const normalizedRate = normalizeExchangeRateString(payload.closingRate);
+        const isForeignAcct = acct.currencyCode.toUpperCase() !== baseCurrency;
+        const acctLineFx = isForeignAcct
+          ? { currencyCode: acct.currencyCode.toUpperCase(), exchangeRate: normalizedRate, debitTxnMinor: 0n, creditTxnMinor: 0n }
+          : {};
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'FXR');
         const journal = await postJournalInTx(tx, {
           organizationId,
@@ -125,40 +130,16 @@ export async function postFxRevaluation(
           voucherType: 'FXR',
           voucherNo,
           entryDate: payload.revaluationDate,
-          reference: `${currencyCode}@${payload.closingRate}`,
-          memo: payload.notes ?? `FX Revaluation ${currencyCode} (${acct.code}) @ ${payload.closingRate}`,
+          reference: `${currencyCode}@${normalizedRate}`,
+          memo: payload.notes ?? `FX Revaluation ${currencyCode} (${acct.code}) @ ${normalizedRate}`,
           lines: isGain
             ? [
-                {
-                  accountCode: acct.code,
-                  description: `${voucherNo} FX gain adjustment`,
-                  debitBaseMinor: absDelta,
-                  creditBaseMinor: 0n,
-                  businessUnitId: payload.businessUnitId,
-                },
-                {
-                  accountCode: NOMINAL_CODES.FX_REALIZED_GAIN,
-                  description: `${voucherNo} FX gain ${currencyCode}`,
-                  debitBaseMinor: 0n,
-                  creditBaseMinor: absDelta,
-                  businessUnitId: payload.businessUnitId,
-                },
+                { accountCode: acct.code, description: `${voucherNo} FX gain adjustment`, debitBaseMinor: absDelta, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, ...acctLineFx },
+                { accountCode: NOMINAL_CODES.FX_UNREALIZED_GAIN, description: `${voucherNo} FX unrealized gain ${currencyCode}`, debitBaseMinor: 0n, creditBaseMinor: absDelta, businessUnitId: payload.businessUnitId },
               ]
             : [
-                {
-                  accountCode: NOMINAL_CODES.FX_REALIZED_LOSS,
-                  description: `${voucherNo} FX loss ${currencyCode}`,
-                  debitBaseMinor: absDelta,
-                  creditBaseMinor: 0n,
-                  businessUnitId: payload.businessUnitId,
-                },
-                {
-                  accountCode: acct.code,
-                  description: `${voucherNo} FX loss adjustment`,
-                  debitBaseMinor: 0n,
-                  creditBaseMinor: absDelta,
-                  businessUnitId: payload.businessUnitId,
-                },
+                { accountCode: NOMINAL_CODES.FX_UNREALIZED_LOSS, description: `${voucherNo} FX unrealized loss ${currencyCode}`, debitBaseMinor: absDelta, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId },
+                { accountCode: acct.code, description: `${voucherNo} FX loss adjustment`, debitBaseMinor: 0n, creditBaseMinor: absDelta, businessUnitId: payload.businessUnitId, ...acctLineFx },
               ],
         });
 
@@ -171,7 +152,7 @@ export async function postFxRevaluation(
             accountId: acct.id,
             currencyCode,
             foreignBalanceMinor,
-            closingRate: payload.closingRate.toFixed(8),
+            closingRate: normalizedRate,
             gainLossMinor,
             journalEntryId: journal.id,
             notes: payload.notes ?? null,

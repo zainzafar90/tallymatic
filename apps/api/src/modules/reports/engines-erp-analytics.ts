@@ -183,16 +183,15 @@ export async function runErpAndAnalyticsEngine(
   }
 
   const assetRows = await tx.select().from(fixedAssets);
-  const rows = assetRows.map((a) => ({
-    code: a.assetCode,
-    name: a.name,
-    method: a.depreciationMethod,
-    acquired: a.acquisitionDate,
-    cost: minorToNumber(a.costMinor),
-    accumDep: minorToNumber(a.accumulatedDepMinor),
-    nbv: minorToNumber(a.costMinor - a.accumulatedDepMinor),
-    status: a.status,
-  }));
+  const rows = assetRows
+    .filter((a) => !req.branchId || a.branchId === req.branchId)
+    .map((a) => ({
+      code: a.assetCode, name: a.name, category: a.category, method: a.depreciationMethod,
+      acquired: a.acquisitionDate, cost: minorToNumber(a.costMinor),
+      openingDep: minorToNumber(a.openingAccumulatedDepMinor),
+      accumDep: minorToNumber(a.accumulatedDepMinor),
+      nbv: minorToNumber(a.costMinor - a.accumulatedDepMinor), status: a.status,
+    }));
 
   return {
     engineId: req.engineId,
@@ -202,14 +201,11 @@ export async function runErpAndAnalyticsEngine(
     generatedAt: new Date().toISOString(),
     emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
     columns: [
-      { key: 'code', label: 'Asset Code', type: 'string' },
-      { key: 'name', label: 'Asset Name', type: 'string' },
-      { key: 'method', label: 'Method', type: 'string' },
-      { key: 'acquired', label: 'Acquired', type: 'string' },
-      { key: 'cost', label: 'Cost', type: 'number' },
-      { key: 'accumDep', label: 'Accum Dep', type: 'number' },
-      { key: 'nbv', label: 'Net Book Value', type: 'number' },
-      { key: 'status', label: 'Status', type: 'string' },
+      { key: 'code', label: 'Asset Code', type: 'string' }, { key: 'name', label: 'Asset Name', type: 'string' },
+      { key: 'category', label: 'Category', type: 'string' }, { key: 'method', label: 'Method', type: 'string' },
+      { key: 'acquired', label: 'Acquired', type: 'string' }, { key: 'cost', label: 'Cost', type: 'number' },
+      { key: 'openingDep', label: 'Opening Dep', type: 'number' }, { key: 'accumDep', label: 'Accum Dep', type: 'number' },
+      { key: 'nbv', label: 'Net Book Value', type: 'number' }, { key: 'status', label: 'Status', type: 'string' },
     ],
     rows,
     totals: { assets: rows.length },

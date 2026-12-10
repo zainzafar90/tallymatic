@@ -11,6 +11,8 @@ export interface FxOverviewDto {
     code: string;
     name: string;
     currencyCode: string;
+    foreignBalanceMinor?: string;
+    foreignBalance?: number;
     baseBalanceMinor: string;
     baseBalance: number;
   }>;
@@ -18,6 +20,8 @@ export interface FxOverviewDto {
     id: string;
     voucherNo: string;
     revaluationDate: string;
+    revaluationKind?: string;
+    reversalDate?: string | null;
     accountCode: string;
     accountName: string;
     currencyCode: string;
@@ -29,8 +33,29 @@ export interface FxOverviewDto {
   }>;
 }
 
+export interface FxExposuresDto {
+  asOfDate: string;
+  baseCurrency: string;
+  exposures: Array<{
+    kind: 'bank_account' | 'ap_control' | 'lc_liability';
+    accountCode: string;
+    accountName: string;
+    partyId: string | null;
+    partyName: string | null;
+    currencyCode: string;
+    foreignBalance: number;
+    historicalBase: number;
+  }>;
+}
+
 export function fetchFxOverview(): Promise<FxOverviewDto> {
   return requestJson<FxOverviewDto>('/api/fx/overview');
+}
+
+export function fetchFxExposures(asOfDate?: string): Promise<FxExposuresDto> {
+  const qs = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
+
+  return requestJson<FxExposuresDto>(`/api/fx/exposures${qs}`);
 }
 
 export function postExchangeRate(payload: Record<string, unknown>) {
@@ -43,6 +68,15 @@ export function postExchangeRate(payload: Record<string, unknown>) {
 export function postFxRevaluation(payload: Record<string, unknown>) {
   return requestJson<{ ok: boolean; revaluation: { voucherNo: string } }>('/api/fx/revalue', {
     method: 'POST',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function postMonthEndRevaluation(payload: Record<string, unknown>) {
+  return requestJson<{ ok: boolean; batch: { count: number } }>('/api/fx/revalue-month-end', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(payload),
   });
 }

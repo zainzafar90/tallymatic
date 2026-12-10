@@ -1,7 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { lcMachine, transition, type LcStatus } from '@tallymatic/accounting-core';
 import { accounts, auditLogs, businessUnits, lettersOfCredit, organizations, supplierBills, suppliers, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { CURRENCY_BY_CODE, minorToNumber, toMinor, type FundLcMarginInput, type OpenLcInput } from '@tallymatic/shared';
+import {
+  CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor, type FundLcMarginInput, type OpenLcInput,
+} from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -40,6 +42,12 @@ export async function openLetterOfCredit(
           throw new DomainError(`Invalid LC bank account ${bankCode}`, 400, 'INVALID_BANK_NOMINAL');
         }
 
+        const baseCcy = (org?.baseCurrency ?? 'PKR').toUpperCase();
+
+        if (bank.currencyCode.toUpperCase() !== baseCcy) {
+          throw new DomainError(`LC bank operations require a ${baseCcy} bank account`, 400, 'LC_BASE_BANK_REQUIRED');
+        }
+
         if (payload.maturityDate < payload.openDate) {
           throw new DomainError('LC maturityDate cannot precede openDate', 400, 'INVALID_DATE_RANGE');
         }
@@ -75,22 +83,12 @@ export async function openLetterOfCredit(
         if (marginMinor > 0n || feesMinor > 0n) {
           const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'LC');
           const journal = await postJournalInTx(tx, {
-            organizationId,
-            branchId: defaults.branchId,
-            actorId,
-            voucherType: 'LC',
-            voucherNo,
-            entryDate: payload.openDate,
-            reference: payload.lcNumber,
+            organizationId, branchId: defaults.branchId, actorId, voucherType: 'LC', voucherNo,
+            entryDate: payload.openDate, reference: payload.lcNumber,
             memo: `LC Open ${payload.lcNumber} (${supplier.businessName})`,
             lines: buildLcMarginJournalLines({
-              lcNumber: payload.lcNumber,
-              date: payload.openDate,
-              supplierId: supplier.id,
-              bankCode: bank.code,
-              businessUnitId: payload.businessUnitId,
-              marginMinor,
-              feesMinor,
+              lcNumber: payload.lcNumber, date: payload.openDate, supplierId: supplier.id, bankCode: bank.code,
+              businessUnitId: payload.businessUnitId, marginMinor, feesMinor,
             }),
           });
 
@@ -106,13 +104,14 @@ export async function openLetterOfCredit(
             supplierId: supplier.id,
             currencyCode,
             amountMinor: foreignAmountMinor,
-            exchangeRate: payload.exchangeRate.toFixed(8),
+            exchangeRate: normalizeExchangeRateString(payload.exchangeRate),
             baseAmountMinor,
             marginDepositMinor: marginMinor,
             bankChargesMinor: feesMinor,
             bankAccountId: bank.id,
             businessUnitId: payload.businessUnitId ?? null,
             linkedBillId: payload.linkedBillId ?? null,
+            shipmentRef: payload.shipmentRef?.trim() || null,
             openDate: payload.openDate,
             maturityDate: payload.maturityDate,
             status,
@@ -175,39 +174,32 @@ export async function fundLcMargin(
       throw new DomainError(`Invalid bank account ${bankCode}`, 400, 'INVALID_BANK_NOMINAL');
     }
 
-    const baseDigits = CURRENCY_BY_CODE.get((org?.baseCurrency ?? 'PKR').toUpperCase())?.minorDigits ?? 2;
+    const baseCcy = (org?.baseCurrency ?? 'PKR').toUpperCase();
+
+    if (bank.currencyCode.toUpperCase() !== baseCcy) {
+      throw new DomainError(`LC margin funding requires a ${baseCcy} bank account`, 400, 'LC_BASE_BANK_REQUIRED');
+    }
+
+    const baseDigits = CURRENCY_BY_CODE.get(baseCcy)?.minorDigits ?? 2;
     const addMargin = toMinor(input.marginDepositMajor, baseDigits);
     const addFees = input.bankChargesMajor !== undefined ? toMinor(input.bankChargesMajor, baseDigits) : 0n;
     const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'LC');
     const journal = await postJournalInTx(tx, {
-      organizationId: input.organizationId,
-      branchId: defaults.branchId,
-      actorId: input.actorId,
-      voucherType: 'LC',
-      voucherNo,
-      entryDate: input.date,
-      reference: lc.lcNumber,
+      organizationId: input.organizationId, branchId: defaults.branchId, actorId: input.actorId,
+      voucherType: 'LC', voucherNo, entryDate: input.date, reference: lc.lcNumber,
       memo: input.notes ?? `LC Margin ${lc.lcNumber}`,
       lines: buildLcMarginJournalLines({
-        lcNumber: lc.lcNumber,
-        date: input.date,
-        supplierId: lc.supplierId,
-        bankCode: bank.code,
-        businessUnitId: lc.businessUnitId ?? undefined,
-        marginMinor: addMargin,
-        feesMinor: addFees,
+        lcNumber: lc.lcNumber, date: input.date, supplierId: lc.supplierId, bankCode: bank.code,
+        businessUnitId: lc.businessUnitId ?? undefined, marginMinor: addMargin, feesMinor: addFees,
       }),
     });
 
-    await tx
-      .update(lettersOfCredit)
-      .set({
-        status: nextState,
-        marginDepositMinor: lc.marginDepositMinor + addMargin,
-        bankChargesMinor: lc.bankChargesMinor + addFees,
-        journalEntryId: lc.journalEntryId ?? journal.id,
-      })
-      .where(eq(lettersOfCredit.id, lc.id));
+    await tx.update(lettersOfCredit).set({
+      status: nextState,
+      marginDepositMinor: lc.marginDepositMinor + addMargin,
+      bankChargesMinor: lc.bankChargesMinor + addFees,
+      journalEntryId: lc.journalEntryId ?? journal.id,
+    }).where(eq(lettersOfCredit.id, lc.id));
 
     return { lc: { id: lc.id, lcNumber: lc.lcNumber, status: nextState, marginDeposit: minorToNumber(lc.marginDepositMinor + addMargin, baseDigits) } };
   });

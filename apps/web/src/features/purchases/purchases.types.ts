@@ -38,6 +38,11 @@ export interface SupplierBillDto {
   supplierName: string;
   billDate: string;
   dueDate: string;
+  currencyCode?: string;
+  exchangeRate?: number;
+  shipmentRef?: string | null;
+  totalTxn?: number;
+  balanceDueTxn?: number;
   total: number;
   paid: number;
   balanceDue: number;
@@ -55,10 +60,15 @@ export interface SupplierBillDto {
 export interface SupplierPaymentDto {
   id: string;
   docType: string;
+  status?: string;
   voucherNo: string;
   supplierId: string;
   supplierName: string;
   paymentDate: string;
+  currencyCode?: string;
+  exchangeRate?: number;
+  cashAmountTxn?: number;
+  realizedFxGainLoss?: number;
   cashAmount: number;
   whtAmount: number;
   totalSettled: number;
@@ -91,6 +101,8 @@ export interface PurchasesOverviewDto {
     defaultSupplierWarrantyDays: number | null;
   }>;
   businessUnits: Array<{ id: string; code: string; name: string; colorHex: string }>;
-  bankAccounts: Array<{ id: string; code: string; name: string }>;
+  bankAccounts: Array<{ id: string; code: string; name: string; currencyCode?: string }>;
   expenseAccounts?: Array<{ id: string; code: string; name: string }>;
+  fixedAssetAccounts?: Array<{ id: string; code: string; name: string }>;
+  clearingAccountCode?: string;
 }

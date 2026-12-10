@@ -9,6 +9,7 @@ export interface BankingEntryForm {
   toCode: string;
   offsetCode: string;
   amount: string;
+  exchangeRate: string;
   entryDate: string;
   chequeNumber: string;
   issuingBank: string;
@@ -25,6 +26,7 @@ export function buildInitialEntryForm(data: Pick<BankingOverviewDto, 'today'>): 
     toCode: '',
     offsetCode: '',
     amount: '',
+    exchangeRate: '',
     entryDate: data.today,
     chequeNumber: '',
     issuingBank: 'Meezan Bank',

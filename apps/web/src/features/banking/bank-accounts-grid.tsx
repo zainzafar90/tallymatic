@@ -60,7 +60,10 @@ export function BankAccountsGrid({
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{acct.name}</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{acct.name}</p>
+                    {acct.currencyCode && acct.currencyCode !== 'PKR' && <Badge color="sky">{acct.currencyCode}</Badge>}
+                  </div>
                   <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
                 </div>
                 <button
@@ -72,9 +75,20 @@ export function BankAccountsGrid({
                   <Pencil className="size-3.5" />
                 </button>
               </div>
-              <p className={`mt-3 font-mono-num text-xl font-bold ${balanceToneClass(acct.balance)}`}>
-                {formatDisplayCurrency(acct.balance, currencyPrefix)}
-              </p>
+              {acct.currencyCode && acct.currencyCode !== 'PKR' ? (
+                <div className="mt-3 space-y-0.5">
+                  <p className={`font-mono-num text-xl font-bold ${balanceToneClass(acct.balanceTxn ?? 0)}`}>
+                    {formatDisplayCurrency(acct.balanceTxn ?? 0, acct.currencyCode)}
+                  </p>
+                  <p className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
+                    ≈ {formatDisplayCurrency(acct.balance, currencyPrefix)}
+                  </p>
+                </div>
+              ) : (
+                <p className={`mt-3 font-mono-num text-xl font-bold ${balanceToneClass(acct.balance)}`}>
+                  {formatDisplayCurrency(acct.balance, currencyPrefix)}
+                </p>
+              )}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-950/5 pt-2.5 dark:border-white/10">
               <div className="flex items-center gap-1.5">

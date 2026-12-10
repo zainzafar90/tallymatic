@@ -69,6 +69,8 @@ CREATE OR REPLACE FUNCTION enforce_immutable_posted_journals()
 RETURNS TRIGGER AS $$
 DECLARE
   line_count INT;
+  distinct_currencies INT;
+  has_base_only_fx BOOLEAN;
   sum_dr_base BIGINT;
   sum_cr_base BIGINT;
   sum_dr_txn BIGINT;
@@ -105,20 +107,26 @@ BEGIN
 
     SELECT
       COUNT(*),
+      COUNT(DISTINCT UPPER(currency_code)),
+      COALESCE(BOOL_OR(debit_txn_minor = 0 AND credit_txn_minor = 0), FALSE),
       COALESCE(SUM(debit_base_minor), 0),
       COALESCE(SUM(credit_base_minor), 0),
       COALESCE(SUM(debit_txn_minor), 0),
       COALESCE(SUM(credit_txn_minor), 0)
-    INTO line_count, sum_dr_base, sum_cr_base, sum_dr_txn, sum_cr_txn
+    INTO line_count, distinct_currencies, has_base_only_fx, sum_dr_base, sum_cr_base, sum_dr_txn, sum_cr_txn
     FROM journal_lines
     WHERE journal_entry_id = OLD.id;
 
     IF line_count < 2 THEN
       RAISE EXCEPTION 'Journal entry % requires at least 2 lines before posting.', OLD.id;
     END IF;
-    IF sum_dr_base <= 0 OR sum_dr_base <> sum_cr_base OR sum_dr_txn <> sum_cr_txn THEN
-      RAISE EXCEPTION 'Journal entry % is unbalanced (base dr=% cr=%, txn dr=% cr=%).',
-        OLD.id, sum_dr_base, sum_cr_base, sum_dr_txn, sum_cr_txn;
+    IF sum_dr_base <= 0 OR sum_dr_base <> sum_cr_base THEN
+      RAISE EXCEPTION 'Journal entry % base currency is unbalanced (base dr=% cr=%).',
+        OLD.id, sum_dr_base, sum_cr_base;
+    END IF;
+    IF distinct_currencies = 1 AND NOT has_base_only_fx AND OLD.voucher_type <> 'FXR' AND sum_dr_txn <> sum_cr_txn THEN
+      RAISE EXCEPTION 'Single-currency journal entry % txn amounts are unbalanced (txn dr=% cr=%).',
+        OLD.id, sum_dr_txn, sum_cr_txn;
     END IF;
     RETURN NEW;
   END IF;
@@ -202,6 +210,46 @@ CREATE TRIGGER trg_immutable_journal_lines
 BEFORE INSERT OR UPDATE OR DELETE ON journal_lines
 FOR EACH ROW EXECUTE FUNCTION enforce_immutable_journal_lines();
 
+-- Enforce base-currency identity and currency-locked foreign bank accounts on every journal line
+CREATE OR REPLACE FUNCTION enforce_journal_line_currency()
+RETURNS TRIGGER AS $$
+DECLARE
+  org_base TEXT;
+  acct_currency TEXT;
+  acct_is_bank BOOLEAN;
+  line_currency TEXT := UPPER(NEW.currency_code);
+BEGIN
+  SELECT UPPER(base_currency) INTO org_base
+  FROM organizations
+  WHERE id = NEW.organization_id;
+
+  IF org_base IS NULL THEN
+    org_base := 'PKR';
+  END IF;
+
+  IF line_currency = org_base THEN
+    IF NEW.exchange_rate <> 1 OR NEW.debit_txn_minor <> NEW.debit_base_minor OR NEW.credit_txn_minor <> NEW.credit_base_minor THEN
+      RAISE EXCEPTION 'Base-currency journal line (%) must have exchange_rate=1 and txn=base.', line_currency;
+    END IF;
+  END IF;
+
+  SELECT UPPER(currency_code), is_bank_or_cash INTO acct_currency, acct_is_bank
+  FROM accounts
+  WHERE id = NEW.account_id AND organization_id = NEW.organization_id;
+
+  IF acct_is_bank AND acct_currency IS NOT NULL AND acct_currency <> org_base AND line_currency <> acct_currency THEN
+    RAISE EXCEPTION 'Foreign bank account (%) only accepts % postings (got %).', NEW.account_id, acct_currency, line_currency;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_journal_line_currency ON journal_lines;
+CREATE TRIGGER trg_journal_line_currency
+BEFORE INSERT OR UPDATE ON journal_lines
+FOR EACH ROW EXECUTE FUNCTION enforce_journal_line_currency();
+
 -- 2. Terminal state machine guards for PDCs, Warranty Claims, and Voided Invoices
 CREATE OR REPLACE FUNCTION enforce_terminal_pdc()
 RETURNS TRIGGER AS $$
@@ -252,9 +300,11 @@ FOR EACH ROW EXECUTE FUNCTION enforce_terminal_void_invoice();
 ALTER TABLE journal_lines
   DROP CONSTRAINT IF EXISTS chk_jl_non_negative,
   ADD CONSTRAINT chk_jl_non_negative CHECK (
+    exchange_rate > 0 AND
     debit_base_minor >= 0 AND credit_base_minor >= 0 AND
     debit_txn_minor >= 0 AND credit_txn_minor >= 0 AND
-    NOT (debit_base_minor > 0 AND credit_base_minor > 0)
+    NOT (debit_base_minor > 0 AND credit_base_minor > 0) AND
+    NOT (debit_txn_minor > 0 AND credit_txn_minor > 0)
   );
 
 ALTER TABLE post_dated_cheques
@@ -272,13 +322,17 @@ ALTER TABLE sales_invoices
 ALTER TABLE supplier_bills
   DROP CONSTRAINT IF EXISTS chk_vi_paid_zero_balance,
   ADD CONSTRAINT chk_vi_paid_zero_balance CHECK (
-    balance_due_minor >= 0 AND (status <> 'paid' OR balance_due_minor = 0)
+    exchange_rate > 0 AND
+    balance_due_minor >= 0 AND
+    balance_due_txn_minor >= 0 AND
+    (status <> 'paid' OR (balance_due_minor = 0 AND balance_due_txn_minor = 0))
   );
 
 ALTER TABLE invoice_unit_slices
   DROP CONSTRAINT IF EXISTS chk_slice_non_negative,
   ADD CONSTRAINT chk_slice_non_negative CHECK (
-    remaining_amount_minor >= 0 AND paid_amount_minor >= 0 AND credited_amount_minor >= 0
+    remaining_amount_minor >= 0 AND paid_amount_minor >= 0 AND credited_amount_minor >= 0 AND
+    remaining_txn_minor >= 0 AND paid_txn_minor >= 0 AND credited_txn_minor >= 0
   );
 
 -- Branchless voucher uniqueness (closes PostgreSQL NULL distinctness hole on nullable branch_id)
@@ -442,6 +496,10 @@ BEGIN
     ALTER TABLE fx_revaluations ADD CONSTRAINT fk_fxr_org_je
       FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries (organization_id, id);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fxr_org_rev_je') THEN
+    ALTER TABLE fx_revaluations ADD CONSTRAINT fk_fxr_org_rev_je
+      FOREIGN KEY (organization_id, reversal_journal_entry_id) REFERENCES journal_entries (organization_id, id);
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_foe_org_inv') THEN
     ALTER TABLE fiscal_outbox_events ADD CONSTRAINT fk_foe_org_inv
       FOREIGN KEY (organization_id, invoice_id) REFERENCES sales_invoices (organization_id, id) ON DELETE CASCADE;
@@ -580,6 +638,14 @@ BEGIN
     ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_proj
       FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_branch') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_branch
+      FOREIGN KEY (organization_id, branch_id) REFERENCES branches (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fa_org_bill') THEN
+    ALTER TABLE fixed_assets ADD CONSTRAINT fk_fa_org_bill
+      FOREIGN KEY (organization_id, source_bill_id) REFERENCES supplier_bills (organization_id, id);
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_deprun_org_asset') THEN
     ALTER TABLE depreciation_runs ADD CONSTRAINT fk_deprun_org_asset
       FOREIGN KEY (organization_id, fixed_asset_id) REFERENCES fixed_assets (organization_id, id);
@@ -682,18 +748,20 @@ BEGIN
     ALTER TABLE projects ADD CONSTRAINT chk_projects_valid
       CHECK (budget_minor >= 0 AND status IN ('active', 'on_hold', 'completed', 'cancelled'));
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_fa_valid') THEN
-    ALTER TABLE fixed_assets ADD CONSTRAINT chk_fa_valid
+  ALTER TABLE fixed_assets
+    DROP CONSTRAINT IF EXISTS chk_fa_valid,
+    ADD CONSTRAINT chk_fa_valid
       CHECK (
         cost_minor > 0 AND salvage_minor >= 0 AND salvage_minor <= cost_minor
-        AND useful_life_months > 0 AND accumulated_dep_minor >= 0
+        AND useful_life_months > 0 AND opening_accumulated_dep_minor >= 0
+        AND accumulated_dep_minor >= opening_accumulated_dep_minor
         AND accumulated_dep_minor <= (cost_minor - salvage_minor)
         AND wdv_rate_bps BETWEEN 0 AND 10000
         AND depreciation_method IN ('slm', 'wdv')
+        AND depreciation_start_policy IN ('full_month', 'pro_rata')
         AND (depreciation_method <> 'wdv' OR wdv_rate_bps > 0)
         AND status IN ('active', 'fully_depreciated', 'disposed')
       );
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_deprun_valid') THEN
     ALTER TABLE depreciation_runs ADD CONSTRAINT chk_deprun_valid
       CHECK (depreciation_minor > 0 AND nbv_after_minor >= 0);
@@ -719,14 +787,14 @@ BEGIN
         AND (status <> 'settled' OR settlement_journal_entry_id IS NOT NULL)
       );
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lnd_valid') THEN
-    ALTER TABLE landed_costs ADD CONSTRAINT chk_lnd_valid
+  ALTER TABLE landed_costs
+    DROP CONSTRAINT IF EXISTS chk_lnd_valid,
+    ADD CONSTRAINT chk_lnd_valid
       CHECK (
         total_charges_minor > 0 AND capitalized_minor >= 0 AND cogs_catchup_minor >= 0
         AND capitalized_minor + cogs_catchup_minor = total_charges_minor
-        AND allocation_method IN ('by_value', 'by_qty')
+        AND allocation_method IN ('by_value', 'by_qty', 'exact')
       );
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_emp_comm_bps') THEN
     ALTER TABLE employees ADD CONSTRAINT chk_emp_comm_bps CHECK (commission_rate_bps BETWEEN 0 AND 10000);
   END IF;

@@ -13,6 +13,7 @@ import { mulBps, pctToBps, type CreateSupplierCreditInput } from '@tallymatic/sh
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -38,7 +39,10 @@ export async function createSupplierCredit(db: TallymaticDb, input: CreateSuppli
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
-        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+        const [defaults, { baseCurrency }] = await Promise.all([
+          resolveTenantDefaultsTx(tx, organizationId),
+          resolveOrgBaseCurrencyTx(tx, organizationId),
+        ]);
         /* Lock supplier before stock and bills */
         const [supplier] = await tx
           .select()
@@ -90,6 +94,7 @@ export async function createSupplierCredit(db: TallymaticDb, input: CreateSuppli
               supplierId: supplier.id,
               unitId,
               totalMinor,
+              baseCurrency,
             })
           : null;
         const unappliedMinor = billPlan ? billPlan.unappliedMinor : totalMinor;

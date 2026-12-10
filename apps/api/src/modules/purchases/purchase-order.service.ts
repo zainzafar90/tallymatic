@@ -19,6 +19,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { resolveEffectiveExchangeRateTx } from '../fx/fx-context.helper.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 export interface CreatePurchaseOrderCommand extends CreatePurchaseOrderInput {
@@ -90,6 +91,12 @@ export async function createPurchaseOrder(db: TallymaticDb, input: CreatePurchas
           })),
         }).to;
 
+        const fx = await resolveEffectiveExchangeRateTx(tx, {
+          organizationId,
+          currencyCode: payload.currencyCode,
+          asOfDate: payload.orderDate,
+          explicitRate: payload.exchangeRate,
+        });
         const poNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'PO');
         const [po] = await tx
           .insert(purchaseOrders)
@@ -100,6 +107,9 @@ export async function createPurchaseOrder(db: TallymaticDb, input: CreatePurchas
             supplierId: supplier.id,
             orderDate: payload.orderDate,
             expectedDate: payload.expectedDate ?? null,
+            currencyCode: fx.currencyCode,
+            exchangeRate: fx.rateStr,
+            shipmentRef: payload.shipmentRef?.trim() || null,
             totalMinor,
             status: approvedStatus,
             notes: payload.notes ?? null,

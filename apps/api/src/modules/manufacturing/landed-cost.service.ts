@@ -1,10 +1,11 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { applyLandedCostAllocation, type JournalLineInput } from '@tallymatic/accounting-core';
 import { accounts, auditLogs, inventoryCostLayers, landedCosts, products, warehouses, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import { minorToNumber, type PostLandedCostInput } from '@tallymatic/shared';
+import { minorToNumber, toMinor, type PostLandedCostInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -34,8 +35,9 @@ export async function postLandedCost(
         const creditCode = payload.creditAccountCode ?? NOMINAL_CODES.LANDED_COST_CLEARING;
 
         await ensureDefaultCoaAccountsTx(tx, organizationId, [creditCode, NOMINAL_CODES.LANDED_COST_CLEARING]);
-        const [defaults, layerRows, whRows, [creditAcct]] = await Promise.all([
+        const [defaults, { baseCurrency }, layerRows, whRows, [creditAcct]] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
+          resolveOrgBaseCurrencyTx(tx, organizationId),
           tx.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.organizationId, organizationId), inArray(inventoryCostLayers.id, uniqueIds))).for('update'),
           tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId)),
           tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, creditCode))).limit(1),
@@ -53,6 +55,14 @@ export async function postLandedCost(
           );
         }
 
+        if (creditAcct.currencyCode.toUpperCase() !== baseCurrency) {
+          throw new DomainError(
+            `Landed cost offset account ${creditCode} must be in ${baseCurrency}`,
+            400,
+            'INVALID_CREDIT_ACCOUNT_CURRENCY'
+          );
+        }
+
         const quarantineIds = new Set(whRows.filter((w) => w.warehouseType === 'quarantine_claim').map((w) => w.id));
 
         if (layerRows.some((l) => quarantineIds.has(l.warehouseId))) {
@@ -66,6 +76,9 @@ export async function postLandedCost(
           .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds)));
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
         const layerById = new Map(layerRows.map((l) => [l.id, l]));
+        const exactMap = payload.exactChargesByLayerMajor
+          ? Object.fromEntries(Object.entries(payload.exactChargesByLayerMajor).map(([id, val]) => [id, toMinor(val)]))
+          : undefined;
         const allocated = applyLandedCostAllocation(
           layerRows.map((l) => ({
             id: l.id,
@@ -80,7 +93,8 @@ export async function postLandedCost(
             remainingCostMinor: l.remainingCostMinor ?? undefined,
           })),
           totalChargesMinor,
-          payload.allocationMethod
+          payload.allocationMethod,
+          exactMap
         );
 
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'LND');
@@ -154,6 +168,7 @@ export async function postLandedCost(
             organizationId,
             voucherNo,
             reference: payload.reference,
+            shipmentRef: payload.shipmentRef?.trim() || null,
             date: payload.date,
             allocationMethod: payload.allocationMethod,
             totalChargesMinor,

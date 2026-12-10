@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   index,
@@ -69,6 +70,10 @@ export const bankReconciliations = pgTable(
       .notNull()
       .references(() => accounts.id),
     statementDate: varchar('statement_date', { length: 10 }).notNull(),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('PKR'),
+    statementBalanceTxnMinor: bigint('statement_balance_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    bookBalanceTxnMinor: bigint('book_balance_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    differenceTxnMinor: bigint('difference_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     statementBalanceMinor: bigint('statement_balance_minor', { mode: 'bigint' }).notNull(),
     bookBalanceMinor: bigint('book_balance_minor', { mode: 'bigint' }).notNull(),
     differenceMinor: bigint('difference_minor', { mode: 'bigint' }).notNull(),

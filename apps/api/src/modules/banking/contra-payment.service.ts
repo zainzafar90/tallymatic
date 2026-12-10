@@ -15,6 +15,7 @@ import type { PostContraPaymentInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { buildSupplierPaymentPlan } from '../purchases/supplier-payment-plan.js';
@@ -45,7 +46,10 @@ export async function postContraPayment(
           throw new DomainError('Contra amount must be positive', 400, 'INVALID_AMOUNT');
         }
 
-        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+        const [defaults, { baseCurrency }] = await Promise.all([
+          resolveTenantDefaultsTx(tx, organizationId),
+          resolveOrgBaseCurrencyTx(tx, organizationId),
+        ]);
         /* Lock customer then supplier sequentially before documents */
         const [customer] = await tx
           .select()
@@ -96,11 +100,20 @@ export async function postContraPayment(
                 and(
                   eq(supplierBills.supplierId, supplier.id),
                   eq(supplierBills.docType, 'VI'),
+                  eq(supplierBills.currencyCode, baseCurrency),
                   gt(supplierBills.balanceDueMinor, 0n)
                 )
               )
               .orderBy(asc(supplierBills.billDate), asc(supplierBills.id))
               .for('update');
+
+        if (openBills.some((b) => b.currencyCode.toUpperCase() !== baseCurrency)) {
+          throw new DomainError(
+            `Cross-currency contra payments are not supported; only ${baseCurrency} bills can be offset`,
+            400,
+            'CROSS_CURRENCY_CONTRA_FORBIDDEN'
+          );
+        }
 
         const openAr = openInvoices.reduce((sum, i) => sum + i.balanceDueMinor, 0n);
         const openAp = openBills.reduce((sum, b) => sum + b.balanceDueMinor, 0n);

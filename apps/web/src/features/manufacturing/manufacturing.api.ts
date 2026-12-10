@@ -37,6 +37,7 @@ export interface ManufacturingOverviewDto {
     id: string;
     voucherNo: string;
     reference: string;
+    shipmentRef?: string | null;
     date: string;
     allocationMethod: string;
     totalCharges: number;
@@ -55,12 +56,16 @@ export interface ManufacturingOverviewDto {
     marginDeposit: number;
     openDate: string;
     maturityDate: string;
+    shipmentRef?: string | null;
+    linkedBillId?: string | null;
     status: string;
   }>;
   eligibleCostLayers: Array<{
     id: string;
     productName: string;
     lotCode: string;
+    shipmentRef?: string | null;
+    billNumber?: string | null;
     layerDate: string;
     qtyIn: number;
     qtyRemaining: number;
@@ -79,26 +84,31 @@ export const manufacturingApi = {
   createBom: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; bom: { id: string; code: string } }>('/api/manufacturing/boms', {
       method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
   runAssembly: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; assemblyJob: { jobNumber: string } }>('/api/manufacturing/assembly-jobs', {
       method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
   postLandedCost: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; landedCost: { voucherNo: string } }>('/api/manufacturing/landed-costs', {
       method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
   openLc: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; lc: { lcNumber: string } }>('/api/manufacturing/lcs', {
       method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
   settleLc: (id: string, body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; lc: { lcNumber: string; status: string } }>(`/api/manufacturing/lcs/${id}/settle`, {
       method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
 };

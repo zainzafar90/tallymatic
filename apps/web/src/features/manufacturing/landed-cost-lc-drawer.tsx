@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { ManufacturingOverviewDto } from './manufacturing.api';
 import { useManufacturingMutations } from './manufacturing.queries';
-import { apiErrorMessage } from '../../app/api-error-message';
 
 export type ImportDrawerKind = 'landed' | 'lc';
 
@@ -21,49 +21,61 @@ export function LandedCostLcDrawer({
   onClose: () => void;
 }) {
   const { t } = useTranslation(['manufacturing', 'common']);
-  const [reference, setReference] = useState('BL-KHI-2026');
-  const [chargesMajor, setChargesMajor] = useState('12000');
+  const [reference, setReference] = useState('');
+  const [shipmentRef, setShipmentRef] = useState('');
+  const [chargesMajor, setChargesMajor] = useState('');
   const [layerId, setLayerId] = useState(data.eligibleCostLayers[0]?.id ?? '');
   const [method, setMethod] = useState('by_value');
-  const [lcNumber, setLcNumber] = useState('LC-2026-001');
+  const [lcNumber, setLcNumber] = useState('');
   const [supplierId, setSupplierId] = useState(data.suppliers[0]?.id ?? '');
   const [currencyCode, setCurrencyCode] = useState('USD');
-  const [amountMajor, setAmountMajor] = useState('5000');
-  const [exchangeRate, setExchangeRate] = useState('278.5');
-  const [marginMajor, setMarginMajor] = useState('250000');
+  const [amountMajor, setAmountMajor] = useState('');
+  const [exchangeRate, setExchangeRate] = useState('');
+  const [marginMajor, setMarginMajor] = useState('0');
   const defaultMaturity = new Date(Date.parse(`${data.today}T00:00:00Z`) + 90 * 86_400_000)
     .toISOString()
     .slice(0, 10);
   const [maturityDate, setMaturityDate] = useState(defaultMaturity);
   const { postLandedCost, openLc } = useManufacturingMutations();
+  const filteredLayers = shipmentRef.trim()
+    ? data.eligibleCostLayers.filter((l) => (l.shipmentRef ?? '').toLowerCase().includes(shipmentRef.trim().toLowerCase()))
+    : data.eligibleCostLayers;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
     try {
       if (kind === 'landed') {
+        const chosenLayerId = layerId || filteredLayers[0]?.id || data.eligibleCostLayers[0]?.id;
         const res = await postLandedCost.mutateAsync({
           date: data.today,
           reference,
+          shipmentRef: shipmentRef.trim() || undefined,
           allocationMethod: method,
           totalChargesMajor: chargesMajor,
-          targetCostLayerIds: [layerId || data.eligibleCostLayers[0]?.id],
+          targetCostLayerIds: [chosenLayerId],
+          exactChargesByLayerMajor: method === 'exact' && chosenLayerId ? { [chosenLayerId]: chargesMajor } : undefined,
         });
 
         toast.success(t('landed.toast.landedPosted', { voucherNo: res.landedCost.voucherNo }));
+        setReference('');
+        setChargesMajor('');
       } else if (kind === 'lc') {
         const res = await openLc.mutateAsync({
           lcNumber,
           supplierId: supplierId || data.suppliers[0]?.id,
           currencyCode,
           amountMajor,
-          exchangeRate: Number(exchangeRate),
-          marginDepositMajor: marginMajor,
+          exchangeRate: exchangeRate.trim(),
+          marginDepositMajor: marginMajor || '0',
+          shipmentRef: shipmentRef.trim() || undefined,
           openDate: data.today,
           maturityDate,
         });
 
         toast.success(t('landed.toast.lcOpened', { lcNumber: res.lc.lcNumber }));
+        setLcNumber('');
+        setAmountMajor('');
       }
 
       onClose();
@@ -83,18 +95,19 @@ export function LandedCostLcDrawer({
         {kind === 'landed' ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('landed.reference')} value={reference} onChange={(e) => setReference(e.target.value)} required />
-              <Input label={t('landed.totalCharges')} isMono value={chargesMajor} onChange={(e) => setChargesMajor(e.target.value)} required />
+              <Input label={t('landed.reference')} placeholder="GD-2026-001" value={reference} onChange={(e) => setReference(e.target.value)} required />
+              <Input label="Shipment Ref (Optional)" placeholder="SHP-2026-01" value={shipmentRef} onChange={(e) => setShipmentRef(e.target.value)} />
             </div>
+            <Input label={t('landed.totalCharges')} placeholder="150000.00" isMono value={chargesMajor} onChange={(e) => setChargesMajor(e.target.value)} required />
             <Select
               searchable
               label={t('landed.targetLayer')}
               placeholder={t('landed.targetLayerPlaceholder')}
-              value={layerId || data.eligibleCostLayers[0]?.id || ''}
+              value={layerId || filteredLayers[0]?.id || ''}
               onChange={setLayerId}
-              options={data.eligibleCostLayers.map((l) => ({
+              options={filteredLayers.map((l) => ({
                 value: l.id,
-                label: t('landed.layerOption', { product: l.productName, lot: l.lotCode, remaining: l.qtyRemaining, received: l.qtyIn }),
+                label: `${t('landed.layerOption', { product: l.productName, lot: l.lotCode, remaining: l.qtyRemaining, received: l.qtyIn })}${l.shipmentRef ? ` [${l.shipmentRef}]` : ''}`,
               }))}
             />
             <Select
@@ -104,13 +117,14 @@ export function LandedCostLcDrawer({
               options={[
                 { value: 'by_value', label: t('landed.byValue') },
                 { value: 'by_qty', label: t('landed.byQty') },
+                { value: 'exact', label: 'Exact Per-Line Duty' },
               ]}
             />
           </>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('landed.lcNumber')} value={lcNumber} onChange={(e) => setLcNumber(e.target.value)} required />
+              <Input label={t('landed.lcNumber')} placeholder="LC-2026-001" value={lcNumber} onChange={(e) => setLcNumber(e.target.value)} required />
               <Select
                 searchable
                 label={t('landed.foreignSupplier')}
@@ -122,20 +136,19 @@ export function LandedCostLcDrawer({
             </div>
             <div className="grid grid-cols-3 gap-3">
               <Input label={t('landed.currency')} value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())} required />
-              <Input label={t('landed.lcAmount')} isMono value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} required />
-              <Input label={t('landed.spotRate')} isMono type="number" step="0.0001" value={exchangeRate} onChange={(e) => setExchangeRate(e.target.value)} required />
+              <Input label={t('landed.lcAmount')} placeholder="10000.00" isMono value={amountMajor} onChange={(e) => setAmountMajor(e.target.value)} required />
+              <Input label={t('landed.spotRate')} placeholder="278.50" isMono value={exchangeRate} onChange={(e) => setExchangeRate(e.target.value)} required />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <Input label={t('landed.marginDeposit')} isMono value={marginMajor} onChange={(e) => setMarginMajor(e.target.value)} />
+              <Input label="Shipment Ref" placeholder="SHP-2026-01" value={shipmentRef} onChange={(e) => setShipmentRef(e.target.value)} />
               <Input label={t('landed.maturityDate')} type="date" value={maturityDate} onChange={(e) => setMaturityDate(e.target.value)} required />
             </div>
           </>
         )}
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('common:actions.cancel')}
-          </Button>
-          <Button type="submit" disabled={postLandedCost.isPending || openLc.isPending}>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={postLandedCost.isPending || openLc.isPending}>
             {kind === 'landed' ? t('landed.postLanded') : t('landed.openLc')}
           </Button>
         </div>

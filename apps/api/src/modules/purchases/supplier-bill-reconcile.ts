@@ -1,20 +1,11 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  applyClaimCreditToSlices,
-  deriveThreeWayOrderStatus,
-  orderMachine,
-  transition,
-  transitionInvoiceSettlement,
-  type OrderDocStatus,
+  applyClaimCreditToSlices, deriveThreeWayOrderStatus, orderMachine, transition,
+  transitionInvoiceSettlement, type OrderDocStatus,
 } from '@tallymatic/accounting-core';
 import {
-  interUnitClearingEntries,
-  invoiceUnitSlices,
-  purchaseOrderLines,
-  purchaseOrders,
-  receiptUnitAllocations,
-  supplierBills,
-  type TallymaticTx,
+  interUnitClearingEntries, invoiceUnitSlices, purchaseOrderLines, purchaseOrders,
+  receiptUnitAllocations, supplierBills, type TallymaticTx,
 } from '@tallymatic/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import type { PreparedBillLotLine } from './supplier-bill-helpers.js';
@@ -107,7 +98,7 @@ export interface PlannedBillCredit {
 
 export async function planCreditAgainstSupplierBillTx(
   tx: TallymaticTx,
-  params: { billId: string; supplierId: string; unitId: string; totalMinor: bigint }
+  params: { billId: string; supplierId: string; unitId: string; totalMinor: bigint; baseCurrency?: string }
 ): Promise<PlannedBillCredit> {
   const [bill] = await tx
     .select()
@@ -117,6 +108,16 @@ export async function planCreditAgainstSupplierBillTx(
 
   if (!bill || bill.docType !== 'VI') {
     throw new NotFoundError('Referenced supplier bill not found');
+  }
+
+  const baseCcy = (params.baseCurrency ?? 'PKR').toUpperCase();
+
+  if (bill.currencyCode.toUpperCase() !== baseCcy) {
+    throw new DomainError(
+      `Direct stock return credits against ${bill.currencyCode} supplier bills are unsupported; void the unpaid bill or post a manual adjustment`,
+      400,
+      'FOREIGN_BILL_CREDIT_UNSUPPORTED'
+    );
   }
 
   if (bill.balanceDueMinor <= 0n) {

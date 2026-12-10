@@ -5,6 +5,7 @@ import {
 } from '@tallymatic/db';
 import { minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 
@@ -154,6 +155,11 @@ export async function getPurchasesOverview(
         supplierName: supNameById.get(bill.supplierId) ?? 'Supplier',
         billDate: bill.billDate,
         dueDate: bill.dueDate,
+        currencyCode: bill.currencyCode,
+        exchangeRate: Number(bill.exchangeRate),
+        shipmentRef: bill.shipmentRef,
+        totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor),
+        balanceDueTxn: minorToNumber(bill.balanceDueTxnMinor || bill.balanceDueMinor),
         total: minorToNumber(bill.totalMinor),
         totalMinor: bill.totalMinor.toString(),
         paid: minorToNumber(bill.paidMinor),
@@ -164,29 +170,21 @@ export async function getPurchasesOverview(
           const unit = unitMap.get(sl.businessUnitId);
 
           return {
-            businessUnitId: sl.businessUnitId,
-            unitCode: unit?.code ?? 'GEN',
-            unitName: unit?.name ?? 'General',
-            colorHex: unit?.colorHex ?? '#0F766E',
-            original: minorToNumber(sl.originalAmountMinor),
-            paid: minorToNumber(sl.paidAmountMinor),
-            remaining: minorToNumber(sl.remainingAmountMinor),
-            remainingMinor: sl.remainingAmountMinor.toString(),
+            businessUnitId: sl.businessUnitId, unitCode: unit?.code ?? 'GEN', unitName: unit?.name ?? 'General',
+            colorHex: unit?.colorHex ?? '#0F766E', original: minorToNumber(sl.originalAmountMinor),
+            paid: minorToNumber(sl.paidAmountMinor), remaining: minorToNumber(sl.remainingAmountMinor),
+            remainingMinor: sl.remainingAmountMinor.toString(), remainingTxn: minorToNumber(sl.remainingTxnMinor || sl.remainingAmountMinor),
           };
         }),
       })),
       payments: payRows.map((p) => ({
-        id: p.id,
-        docType: p.docType,
-        status: p.status,
-        voucherNo: p.voucherNo,
-        supplierId: p.supplierId,
-        supplierName: supNameById.get(p.supplierId) ?? 'Supplier',
-        paymentDate: p.paymentDate,
-        cashAmount: minorToNumber(p.cashAmountMinor),
-        whtAmount: minorToNumber(p.whtAmountMinor),
-        totalSettled: minorToNumber(p.totalSettledMinor),
-        unallocated: minorToNumber(p.unallocatedMinor),
+        id: p.id, docType: p.docType, status: p.status, voucherNo: p.voucherNo, supplierId: p.supplierId,
+        supplierName: supNameById.get(p.supplierId) ?? 'Supplier', paymentDate: p.paymentDate,
+        currencyCode: p.currencyCode, exchangeRate: Number(p.exchangeRate),
+        cashAmountTxn: minorToNumber(p.cashAmountTxnMinor || p.cashAmountMinor),
+        realizedFxGainLoss: minorToNumber(p.realizedFxGainLossMinor),
+        cashAmount: minorToNumber(p.cashAmountMinor), whtAmount: minorToNumber(p.whtAmountMinor),
+        totalSettled: minorToNumber(p.totalSettledMinor), unallocated: minorToNumber(p.unallocatedMinor),
       })),
       products: prodRows.map((p) => ({
         id: p.id,
@@ -207,10 +205,14 @@ export async function getPurchasesOverview(
       })),
       bankAccounts: acctRows
         .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)
-        .map((a) => ({ id: a.id, code: a.code, name: a.name })),
+        .map((a) => ({ id: a.id, code: a.code, name: a.name, currencyCode: a.currencyCode })),
       expenseAccounts: acctRows
         .filter((a) => a.category === 'expense' && a.status === 'active' && !a.isControlAccount)
         .map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      fixedAssetAccounts: acctRows
+        .filter((a) => a.category === 'asset' && a.status === 'active' && !a.isControlAccount && !a.isBankOrCash)
+        .map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      clearingAccountCode: NOMINAL_CODES.LANDED_COST_CLEARING,
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

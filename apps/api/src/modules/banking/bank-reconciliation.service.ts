@@ -1,23 +1,18 @@
 import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import {
-  accounts,
-  auditLogs,
-  bankReconciliations,
-  journalEntries,
-  journalLines,
-  withTenantTx,
-  type TallymaticDb,
+  accounts, auditLogs, bankReconciliations, journalEntries, journalLines, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber, toMinor, type CreateBankReconciliationInput } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, minorToNumber, toMinor, type CreateBankReconciliationInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { BANK_VOUCHER_LABELS } from './bank-activity.query.js';
 
-function parseSignedMinor(raw: string): bigint {
+function parseSignedMinor(raw: string, digits = 2): bigint {
   const trimmed = raw.trim();
   const isNeg = trimmed.startsWith('-');
-  const abs = toMinor(isNeg ? trimmed.slice(1) : trimmed);
+  const abs = toMinor(isNeg ? trimmed.slice(1) : trimmed, digits);
 
   return isNeg ? -abs : abs;
 }
@@ -32,22 +27,18 @@ export async function getBankReconciliationWorkspace(
     db,
     params.organizationId,
     async (tx) => {
-      const [[acct], priorRecs, postedLines] = await Promise.all([
+      const [{ baseCurrency }, [acct], priorRecs, postedLines] = await Promise.all([
+        resolveOrgBaseCurrencyTx(tx, params.organizationId),
         tx.select().from(accounts)
           .where(and(eq(accounts.id, params.bankAccountId), eq(accounts.organizationId, params.organizationId))).limit(1),
         tx.select().from(bankReconciliations)
           .where(and(eq(bankReconciliations.bankAccountId, params.bankAccountId), eq(bankReconciliations.organizationId, params.organizationId)))
           .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt)),
         tx.select({
-          id: journalLines.id,
-          entryDate: journalEntries.entryDate,
-          voucherType: journalEntries.voucherType,
-          voucherNo: journalEntries.voucherNo,
-          reference: journalEntries.reference,
-          description: journalLines.description,
-          memo: journalEntries.memo,
-          debitBaseMinor: journalLines.debitBaseMinor,
-          creditBaseMinor: journalLines.creditBaseMinor,
+          id: journalLines.id, entryDate: journalEntries.entryDate, voucherType: journalEntries.voucherType,
+          voucherNo: journalEntries.voucherNo, reference: journalEntries.reference, description: journalLines.description,
+          memo: journalEntries.memo, debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor,
+          debitTxnMinor: journalLines.debitTxnMinor, creditTxnMinor: journalLines.creditTxnMinor,
         })
           .from(journalLines)
           .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
@@ -59,13 +50,22 @@ export async function getBankReconciliationWorkspace(
         throw new NotFoundError('Bank or cash account not found');
       }
 
+      const acctCcy = acct.currencyCode.toUpperCase();
+      const isForeign = acctCcy !== baseCurrency;
+      const digits = CURRENCY_BY_CODE.get(acctCcy)?.minorDigits ?? 2;
       const reconciledSet = new Set(priorRecs.flatMap((r) => r.reconciledLineIds ?? []));
       let bookMinor = 0n;
       let clearedPriorMinor = 0n;
       const unreconciledLines = [];
 
       for (const l of postedLines) {
-        const net = l.debitBaseMinor - l.creditBaseMinor;
+        if (isForeign && l.debitTxnMinor === 0n && l.creditTxnMinor === 0n) {
+          continue;
+        }
+
+        const moneyInMinor = isForeign ? l.debitTxnMinor : l.debitBaseMinor;
+        const moneyOutMinor = isForeign ? l.creditTxnMinor : l.creditBaseMinor;
+        const net = moneyInMinor - moneyOutMinor;
 
         bookMinor += net;
 
@@ -73,32 +73,27 @@ export async function getBankReconciliationWorkspace(
           clearedPriorMinor += net;
         } else {
           unreconciledLines.push({
-            id: l.id,
-            entryDate: l.entryDate,
-            voucherType: l.voucherType,
-            typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
-            voucherNo: l.voucherNo,
-            reference: l.reference ?? '',
-            description: l.description || l.memo || '',
-            moneyIn: minorToNumber(l.debitBaseMinor),
-            moneyOut: minorToNumber(l.creditBaseMinor),
-            netAmount: minorToNumber(net),
+            id: l.id, entryDate: l.entryDate, voucherType: l.voucherType,
+            typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType, voucherNo: l.voucherNo,
+            reference: l.reference ?? '', description: l.description || l.memo || '',
+            moneyIn: minorToNumber(moneyInMinor, digits), moneyOut: minorToNumber(moneyOutMinor, digits), netAmount: minorToNumber(net, digits),
           });
         }
       }
 
       return {
         asOfDate: cutoff,
-        account: { id: acct.id, code: acct.code, name: acct.name },
-        bookBalance: minorToNumber(bookMinor),
-        priorReconciledBalance: minorToNumber(clearedPriorMinor),
+        account: { id: acct.id, code: acct.code, name: acct.name, currencyCode: acctCcy },
+        bookBalance: minorToNumber(bookMinor, digits),
+        priorReconciledBalance: minorToNumber(clearedPriorMinor, digits),
         unreconciledLines,
         history: priorRecs.map((r) => ({
           id: r.id,
           statementDate: r.statementDate,
-          statementBalance: minorToNumber(r.statementBalanceMinor),
-          bookBalance: minorToNumber(r.bookBalanceMinor),
-          difference: minorToNumber(r.differenceMinor),
+          currencyCode: r.currencyCode,
+          statementBalance: minorToNumber(isForeign ? r.statementBalanceTxnMinor : r.statementBalanceMinor, digits),
+          bookBalance: minorToNumber(isForeign ? r.bookBalanceTxnMinor : r.bookBalanceMinor, digits),
+          difference: minorToNumber(isForeign ? r.differenceTxnMinor : r.differenceMinor, digits),
           matchedCount: r.reconciledLineIds.length,
         })),
       };
@@ -114,49 +109,42 @@ export async function saveBankReconciliation(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/banking/reconciliations',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/banking/reconciliations', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         /* Lock bank account row to serialize concurrent reconciliations */
-        const [acct] = await tx
-          .select()
-          .from(accounts)
-          .where(and(eq(accounts.id, payload.bankAccountId), eq(accounts.organizationId, organizationId)))
-          .for('update');
+        const [{ baseCurrency }, [acct]] = await Promise.all([
+          resolveOrgBaseCurrencyTx(tx, organizationId),
+          tx.select().from(accounts).where(and(eq(accounts.id, payload.bankAccountId), eq(accounts.organizationId, organizationId))).for('update'),
+        ]);
 
         if (!acct || !acct.isBankOrCash) {
           throw new NotFoundError('Bank or cash account not found');
         }
 
+        const acctCcy = acct.currencyCode.toUpperCase();
+        const isForeign = acctCcy !== baseCurrency;
+        const digits = CURRENCY_BY_CODE.get(acctCcy)?.minorDigits ?? 2;
         const [priorRecs, postedLines] = await Promise.all([
           tx.select().from(bankReconciliations)
             .where(and(eq(bankReconciliations.bankAccountId, payload.bankAccountId), eq(bankReconciliations.organizationId, organizationId)))
             .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt)),
-          tx.select({ id: journalLines.id, debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor })
+          tx.select({
+            id: journalLines.id, debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor,
+            debitTxnMinor: journalLines.debitTxnMinor, creditTxnMinor: journalLines.creditTxnMinor,
+          })
             .from(journalLines)
             .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-            .where(and(
-              eq(journalLines.accountId, payload.bankAccountId),
-              inArray(journalEntries.status, ['posted', 'reversed']),
-              lte(journalEntries.entryDate, payload.statementDate)
-            )),
+            .where(and(eq(journalLines.accountId, payload.bankAccountId), inArray(journalEntries.status, ['posted', 'reversed']), lte(journalEntries.entryDate, payload.statementDate))),
         ]);
-
         const latestPriorDate = priorRecs[0]?.statementDate;
 
         if (latestPriorDate && payload.statementDate < latestPriorDate) {
-          throw new DomainError(
-            `Statement date cannot precede the latest saved reconciliation (${latestPriorDate})`,
-            400,
-            'RECONCILE_DATE_BACKDATED'
-          );
+          throw new DomainError(`Statement date cannot precede the latest saved reconciliation (${latestPriorDate})`, 400, 'RECONCILE_DATE_BACKDATED');
         }
 
+        const eligibleLines = isForeign ? postedLines.filter((l) => l.debitTxnMinor !== 0n || l.creditTxnMinor !== 0n) : postedLines;
         const alreadyCleared = new Set(priorRecs.flatMap((r) => r.reconciledLineIds ?? []));
-        const lineById = new Map(postedLines.map((l) => [l.id, l]));
+        const lineById = new Map(eligibleLines.map((l) => [l.id, l]));
         const uniqueSelected = [...new Set(payload.reconciledLineIds)];
 
         for (const id of uniqueSelected) {
@@ -169,23 +157,28 @@ export async function saveBankReconciliation(
           }
         }
 
-        const bookBalanceMinor = postedLines.reduce((s, l) => s + l.debitBaseMinor - l.creditBaseMinor, 0n);
-        const priorMinor = postedLines.filter((l) => alreadyCleared.has(l.id)).reduce((s, l) => s + l.debitBaseMinor - l.creditBaseMinor, 0n);
-        const newlyMatchedMinor = uniqueSelected.reduce((s, id) => {
+        const bookBalanceBaseMinor = postedLines.reduce((s, l) => s + l.debitBaseMinor - l.creditBaseMinor, 0n);
+        const bookBalanceTxnMinor = eligibleLines.reduce((s, l) => s + (isForeign ? l.debitTxnMinor - l.creditTxnMinor : l.debitBaseMinor - l.creditBaseMinor), 0n);
+        const priorTxnMinor = eligibleLines
+          .filter((l) => alreadyCleared.has(l.id))
+          .reduce((s, l) => s + (isForeign ? l.debitTxnMinor - l.creditTxnMinor : l.debitBaseMinor - l.creditBaseMinor), 0n);
+        const newlyMatchedTxnMinor = uniqueSelected.reduce((s, id) => {
           const row = lineById.get(id);
 
-          return s + (row ? row.debitBaseMinor - row.creditBaseMinor : 0n);
-        }, 0n);
-        const statementBalanceMinor = parseSignedMinor(payload.statementBalanceMajor);
-        const differenceMinor = statementBalanceMinor - (priorMinor + newlyMatchedMinor);
+          if (!row) {
+            return s;
+          }
 
+          return s + (isForeign ? row.debitTxnMinor - row.creditTxnMinor : row.debitBaseMinor - row.creditBaseMinor);
+        }, 0n);
+        const statementBalanceTxnMinor = parseSignedMinor(payload.statementBalanceMajor, digits);
+        const differenceTxnMinor = statementBalanceTxnMinor - (priorTxnMinor + newlyMatchedTxnMinor);
         const [saved] = await tx.insert(bankReconciliations).values({
-          organizationId,
-          bankAccountId: acct.id,
-          statementDate: payload.statementDate,
-          statementBalanceMinor,
-          bookBalanceMinor,
-          differenceMinor,
+          organizationId, bankAccountId: acct.id, statementDate: payload.statementDate, currencyCode: acctCcy,
+          statementBalanceTxnMinor, bookBalanceTxnMinor, differenceTxnMinor,
+          statementBalanceMinor: isForeign ? bookBalanceBaseMinor : statementBalanceTxnMinor,
+          bookBalanceMinor: bookBalanceBaseMinor,
+          differenceMinor: isForeign ? 0n : differenceTxnMinor,
           reconciledLineIds: uniqueSelected,
         }).returning();
 
@@ -194,20 +187,17 @@ export async function saveBankReconciliation(
         }
 
         await tx.insert(auditLogs).values({
-          organizationId,
-          actorId,
-          eventType: 'post',
-          entityType: 'bank_reconciliation',
-          entityId: saved.id,
-          diffJson: { bankAccount: acct.name, statementDate: payload.statementDate, matchedCount: uniqueSelected.length, differenceMinor: differenceMinor.toString() },
+          organizationId, actorId, eventType: 'post', entityType: 'bank_reconciliation', entityId: saved.id,
+          diffJson: { bankAccount: acct.name, currencyCode: acctCcy, statementDate: payload.statementDate, matchedCount: uniqueSelected.length, differenceTxnMinor: differenceTxnMinor.toString() },
         });
 
         return {
           id: saved.id,
           statementDate: saved.statementDate,
-          statementBalance: minorToNumber(saved.statementBalanceMinor),
-          bookBalance: minorToNumber(saved.bookBalanceMinor),
-          difference: minorToNumber(saved.differenceMinor),
+          currencyCode: acctCcy,
+          statementBalance: minorToNumber(saved.statementBalanceTxnMinor, digits),
+          bookBalance: minorToNumber(saved.bookBalanceTxnMinor, digits),
+          difference: minorToNumber(saved.differenceTxnMinor, digits),
           matchedCount: uniqueSelected.length,
         };
       },

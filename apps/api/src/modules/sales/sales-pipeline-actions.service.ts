@@ -12,6 +12,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertBaseCurrencySalesDocTx } from './invoice-guard.helper.js';
 
 export { convertSalesOrderToInvoice } from './sales-order-invoice.service.js';
 export { dispatchSalesOrderGdn } from './sales-order-dispatch.service.js';
@@ -34,6 +35,8 @@ export async function convertQuoteToSalesOrder(
         if (!quote || quote.docType !== 'SQ') {
           throw new NotFoundError('Sales quotation not found');
         }
+
+        await assertBaseCurrencySalesDocTx(tx, params.organizationId, quote.currencyCode);
 
         const qLines = await tx.select().from(salesOrderLines)
           .where(and(eq(salesOrderLines.orderId, quote.id), eq(salesOrderLines.organizationId, params.organizationId)))

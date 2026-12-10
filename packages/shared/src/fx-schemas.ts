@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { VALID_CURRENCY_CODES } from './currencies.js';
+import { exchangeRateInputSchema } from './fx-rate.js';
 import { isoDateSchema } from './schemas.js';
 
 const signedForeignMoneySchema = z.union([
@@ -21,7 +22,7 @@ export const currencyCodeSchema = z
 export const upsertExchangeRateSchema = z.object({
   currencyCode: currencyCodeSchema,
   effectiveDate: isoDateSchema,
-  rateToBase: z.number().finite().positive().max(1_000_000),
+  rateToBase: exchangeRateInputSchema,
   source: z.string().trim().max(32).default('manual'),
 });
 
@@ -32,10 +33,18 @@ export const postFxRevaluationSchema = z.object({
   foreignBalanceMajor: signedForeignMoneySchema.optional(),
   foreignBalanceMinor: signedMinorStringSchema.optional(),
   balanceSide: z.enum(['debit', 'credit']).optional(),
-  closingRate: z.number().finite().positive().max(1_000_000),
+  closingRate: exchangeRateInputSchema,
   businessUnitId: z.string().uuid().optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const runMonthEndRevaluationSchema = z.object({
+  revaluationDate: isoDateSchema,
+  reversalDate: isoDateSchema,
+  closingRates: z.record(currencyCodeSchema, exchangeRateInputSchema).optional(),
   notes: z.string().trim().max(500).optional(),
 });
 
 export type UpsertExchangeRateInput = z.infer<typeof upsertExchangeRateSchema>;
 export type PostFxRevaluationInput = z.infer<typeof postFxRevaluationSchema>;
+export type RunMonthEndRevaluationInput = z.infer<typeof runMonthEndRevaluationSchema>;

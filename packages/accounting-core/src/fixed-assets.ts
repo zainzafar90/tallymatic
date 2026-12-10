@@ -10,6 +10,7 @@ export interface FixedAssetDepreciationInput {
   method: DepreciationMethod;
   wdvRateBps?: number;
   accumulatedDepMinor: MinorUnits;
+  proRataDays?: { activeDays: number; daysInMonth: number };
 }
 
 export interface PeriodDepreciationResult {
@@ -56,6 +57,13 @@ export function computeMonthlyDepreciation(input: FixedAssetDepreciationInput): 
     const life = BigInt(input.usefulLifeMonths);
 
     raw = (depreciableBase + life / 2n) / life;
+  }
+
+  if (input.proRataDays && input.proRataDays.daysInMonth > 0 && input.proRataDays.activeDays < input.proRataDays.daysInMonth) {
+    const active = BigInt(Math.max(1, input.proRataDays.activeDays));
+    const totalDays = BigInt(input.proRataDays.daysInMonth);
+
+    raw = (raw * active + totalDays / 2n) / totalDays;
   }
 
   const bounded = raw < 1n ? 1n : raw;

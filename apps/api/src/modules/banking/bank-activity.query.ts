@@ -8,6 +8,7 @@ import { queryBankLedgerPageTx } from './bank-ledger-page.query.js';
 
 export { BANK_VOUCHER_LABELS };
 import { NotFoundError } from '../../infra/errors.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export async function getRecentBankActivity(
@@ -20,7 +21,7 @@ export async function getRecentBankActivity(
     organizationId,
     async (tx) => {
       const [bankRows, hideCost] = await Promise.all([
-        tx.select({ id: accounts.id, code: accounts.code, name: accounts.name })
+        tx.select({ id: accounts.id, code: accounts.code, name: accounts.name, currencyCode: accounts.currencyCode })
           .from(accounts).where(and(eq(accounts.organizationId, organizationId), eq(accounts.isBankOrCash, true))),
         actor
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
@@ -37,7 +38,8 @@ export async function getRecentBankActivity(
         .select({
           lineId: journalLines.id, entryId: journalEntries.id, accountId: journalLines.accountId,
           reversalOfEntryId: journalEntries.reversalOfEntryId,
-          description: journalLines.description, debitBaseMinor: journalLines.debitBaseMinor,
+          description: journalLines.description, debitTxnMinor: journalLines.debitTxnMinor,
+          creditTxnMinor: journalLines.creditTxnMinor, debitBaseMinor: journalLines.debitBaseMinor,
           creditBaseMinor: journalLines.creditBaseMinor, entryDate: journalEntries.entryDate,
           voucherType: journalEntries.voucherType, voucherNo: journalEntries.voucherNo,
           reference: journalEntries.reference, memo: journalEntries.memo,
@@ -51,13 +53,19 @@ export async function getRecentBankActivity(
       const lines = rawLines.filter((l) => !hiddenIds.has(l.entryId)).slice(0, 50);
 
       return {
-        rows: lines.map((l) => ({
-          id: l.lineId, entryDate: l.entryDate, bankAccountId: l.accountId,
-          bankAccountName: bankById.get(l.accountId)?.name ?? 'Bank / Cash',
-          voucherType: l.voucherType, typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
-          voucherNo: l.voucherNo, reference: l.reference ?? '', description: l.description || l.memo || '',
-          moneyIn: minorToNumber(l.debitBaseMinor), moneyOut: minorToNumber(l.creditBaseMinor),
-        })),
+        rows: lines.map((l) => {
+          const bank = bankById.get(l.accountId);
+
+          return {
+            id: l.lineId, entryDate: l.entryDate, bankAccountId: l.accountId,
+            bankAccountName: bank?.name ?? 'Bank / Cash',
+            currencyCode: bank?.currencyCode ?? 'PKR',
+            voucherType: l.voucherType, typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
+            voucherNo: l.voucherNo, reference: l.reference ?? '', description: l.description || l.memo || '',
+            moneyInTxn: minorToNumber(l.debitTxnMinor), moneyOutTxn: minorToNumber(l.creditTxnMinor),
+            moneyIn: minorToNumber(l.debitBaseMinor), moneyOut: minorToNumber(l.creditBaseMinor),
+          };
+        }),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
@@ -72,11 +80,12 @@ export async function getBankAccountLedger(
     db,
     params.organizationId,
     async (tx) => {
-      const [[acct], hideCost] = await Promise.all([
+      const [[acct], hideCost, { baseCurrency }] = await Promise.all([
         tx.select().from(accounts).where(and(eq(accounts.id, params.bankAccountId), eq(accounts.organizationId, params.organizationId))).limit(1),
         params.actor
           ? isCostHiddenForActorTx(tx, params.organizationId, params.actor.actorId, params.actor.actorRole, params.actor.permissions, params.actor.hideCostAndMargin)
           : Promise.resolve(false),
+        resolveOrgBaseCurrencyTx(tx, params.organizationId),
       ]);
 
       if (!acct || !acct.isBankOrCash) {
@@ -84,14 +93,16 @@ export async function getBankAccountLedger(
       }
 
       const hiddenEntryIds = hideCost ? await loadHiddenLedgerEntryIdsTx(tx, params.organizationId, acct.id) : [];
+      const isForeign = acct.currencyCode.toUpperCase() !== baseCurrency;
       const page = await queryBankLedgerPageTx(tx, {
         organizationId: params.organizationId, accountId: acct.id, fromDate: params.fromDate, toDate: params.toDate,
         limit: params.limit ?? params.maxVisible ?? 500, offset: params.offset ?? 0, hiddenEntryIds,
+        useTxnAmounts: isForeign,
       });
 
       return {
         account: {
-          id: acct.id, code: acct.code, name: acct.name,
+          id: acct.id, code: acct.code, name: acct.name, currencyCode: acct.currencyCode,
           bankName: acct.bankName ?? null, bankAccountNo: acct.bankAccountNo ?? null, iban: acct.iban ?? null,
         },
         openingBalance: minorToNumber(page.openingMinor),

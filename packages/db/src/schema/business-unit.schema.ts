@@ -50,6 +50,11 @@ export const invoiceUnitSlices = pgTable(
     businessUnitId: uuid('business_unit_id')
       .notNull()
       .references(() => businessUnits.id),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('PKR'),
+    originalTxnMinor: bigint('original_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    creditedTxnMinor: bigint('credited_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    paidTxnMinor: bigint('paid_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    remainingTxnMinor: bigint('remaining_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     originalAmountMinor: bigint('original_amount_minor', { mode: 'bigint' }).notNull(),
     creditedAmountMinor: bigint('credited_amount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     paidAmountMinor: bigint('paid_amount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
@@ -76,6 +81,7 @@ export const receiptUnitAllocations = pgTable(
       .notNull()
       .references(() => businessUnits.id),
     allocationMode: varchar('allocation_mode', { length: 32 }).notNull(),
+    allocatedTxnMinor: bigint('allocated_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     allocatedAmountMinor: bigint('allocated_amount_minor', { mode: 'bigint' }).notNull(),
     cashAmountMinor: bigint('cash_amount_minor', { mode: 'bigint' }),
     cashAccountId: uuid('cash_account_id').references(() => accounts.id),

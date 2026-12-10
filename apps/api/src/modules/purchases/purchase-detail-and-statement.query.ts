@@ -102,6 +102,9 @@ export async function getSupplierBillDetail(db: TallymaticDb, organizationId: st
         bill: {
           id: bill.id, docType: bill.docType, billNumber: bill.billNumber, billDate: bill.billDate,
           dueDate: bill.dueDate, status: bill.status,
+          currencyCode: bill.currencyCode, exchangeRate: Number(bill.exchangeRate), shipmentRef: bill.shipmentRef,
+          totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor),
+          balanceDueTxn: minorToNumber(bill.balanceDueMinor === 0n ? 0n : (bill.balanceDueTxnMinor || bill.balanceDueMinor)),
           subtotal: minorToNumber(bill.subtotalMinor), tax: minorToNumber(bill.taxMinor),
           total: minorToNumber(bill.totalMinor), paid: minorToNumber(bill.paidMinor),
           credited: minorToNumber(creditedMinor), balanceDue: minorToNumber(bill.balanceDueMinor),
@@ -174,6 +177,9 @@ export async function getSupplierPaymentDetail(db: TallymaticDb, organizationId:
         org: mapOrgLetterhead(org),
         payment: {
           id: pay.id, voucherNo: pay.voucherNo, docType: pay.docType, paymentDate: pay.paymentDate,
+          currencyCode: pay.currencyCode, exchangeRate: Number(pay.exchangeRate),
+          cashAmountTxn: minorToNumber(pay.cashAmountTxnMinor || pay.cashAmountMinor),
+          realizedFxGainLoss: minorToNumber(pay.realizedFxGainLossMinor),
           bankCode: bank?.code ?? '', bankName: bank?.name ?? 'Bank',
           cashAmount: minorToNumber(pay.cashAmountMinor), whtAmount: minorToNumber(pay.whtAmountMinor),
           totalSettled: minorToNumber(pay.totalSettledMinor), unallocated: minorToNumber(pay.unallocatedMinor),

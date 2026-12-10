@@ -9,8 +9,25 @@ function isPartialProd(r: BillProdRow): boolean {
 }
 
 function isPartialExp(r: BillExpRow): boolean {
-  if (!r.accountCode && !r.description.trim() && !r.amount.trim()) {
+  const role = r.lineRole ?? 'expense';
+  const hasAny = Boolean(r.accountCode || r.description.trim() || r.amount.trim() || r.assetCode?.trim());
+
+  if (!hasAny) {
     return false;
+  }
+
+  if (role === 'landed_cost_clearing') {
+    return !(r.description.trim() && Number(r.amount) > 0);
+  }
+
+  if (role === 'fixed_asset') {
+    return !(
+      r.accountCode &&
+      r.description.trim() &&
+      Number(r.amount) > 0 &&
+      Boolean(r.assetCode?.trim()) &&
+      Number(r.usefulLifeMonths ?? '60') > 0
+    );
   }
 
   return !(r.accountCode && r.description.trim() && Number(r.amount) > 0);

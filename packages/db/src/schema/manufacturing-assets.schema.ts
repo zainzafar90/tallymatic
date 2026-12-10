@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { businessUnits } from './business-unit.schema';
 import { accounts, journalEntries } from './ledger.schema';
-import { organizations } from './organization.schema';
+import { branches, organizations } from './organization.schema';
 import { customers, suppliers } from './party.schema';
 import { products } from './product.schema';
 import { supplierBills } from './purchase.schema';
@@ -94,12 +94,17 @@ export const fixedAssets = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     assetCode: varchar('asset_code', { length: 40 }).notNull(),
     name: varchar('name', { length: 200 }).notNull(),
+    category: varchar('category', { length: 64 }).notNull().default('Equipment'),
+    branchId: uuid('branch_id').references(() => branches.id),
+    sourceBillId: uuid('source_bill_id').references(() => supplierBills.id),
     acquisitionDate: varchar('acquisition_date', { length: 10 }).notNull(),
     costMinor: bigint('cost_minor', { mode: 'bigint' }).notNull(),
     salvageMinor: bigint('salvage_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     usefulLifeMonths: integer('useful_life_months').notNull(),
     depreciationMethod: varchar('depreciation_method', { length: 24 }).notNull().default('slm'),
+    depreciationStartPolicy: varchar('depreciation_start_policy', { length: 24 }).notNull().default('full_month'),
     wdvRateBps: integer('wdv_rate_bps').notNull().default(0),
+    openingAccumulatedDepMinor: bigint('opening_accumulated_dep_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     accumulatedDepMinor: bigint('accumulated_dep_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     lastDepreciationDate: varchar('last_depreciation_date', { length: 10 }),
     assetAccountId: uuid('asset_account_id').references(() => accounts.id),
@@ -161,6 +166,7 @@ export const lettersOfCredit = pgTable(
     bankAccountId: uuid('bank_account_id').references(() => accounts.id),
     businessUnitId: uuid('business_unit_id').references(() => businessUnits.id),
     linkedBillId: uuid('linked_bill_id').references(() => supplierBills.id),
+    shipmentRef: varchar('shipment_ref', { length: 64 }),
     openDate: varchar('open_date', { length: 10 }).notNull(),
     maturityDate: varchar('maturity_date', { length: 10 }).notNull(),
     settledDate: varchar('settled_date', { length: 10 }),
@@ -184,6 +190,7 @@ export const landedCosts = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     voucherNo: varchar('voucher_no', { length: 64 }).notNull().default('LND-INIT'),
     reference: varchar('reference', { length: 64 }).notNull(),
+    shipmentRef: varchar('shipment_ref', { length: 64 }),
     date: varchar('date', { length: 10 }).notNull(),
     allocationMethod: varchar('allocation_method', { length: 24 }).notNull().default('by_value'),
     totalChargesMinor: bigint('total_charges_minor', { mode: 'bigint' }).notNull(),

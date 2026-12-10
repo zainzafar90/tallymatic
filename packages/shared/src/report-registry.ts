@@ -161,6 +161,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     presets: [
       { label: 'Aged Creditors Summary', variant: 'aged_creditors' },
       { label: 'Purchase Bills/Credits (By Supplier)', variant: 'bills_by_supplier' },
+      { label: 'FX Bills & Credits Detail', variant: 'fx_bills_detail' },
     ],
   }),
   def({

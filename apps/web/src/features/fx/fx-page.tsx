@@ -8,10 +8,12 @@ import { Button } from '../../components/ui/button';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
 import { FxActionDrawer, type FxActionKind } from './fx-action-drawer';
+import { FxMonthEndDrawer } from './fx-month-end-drawer';
 import { useFxOverview } from './fx.queries';
 
 export function FxPage() {
   const [drawerKind, setDrawerKind] = useState<FxActionKind | null>(null);
+  const [monthEndOpen, setMonthEndOpen] = useState(false);
   const { t } = useTranslation(['fx', 'common']);
   const { currencyPrefix } = useLocale();
   const query = useFxOverview();
@@ -46,9 +48,13 @@ export function FxPage() {
               <Plus className="size-4" />
               <span>{t('page.setRate')}</span>
             </Button>
-            <Button size="sm" onClick={() => setDrawerKind('revalue')}>
+            <Button size="sm" variant="outline" onClick={() => setDrawerKind('revalue')}>
               <RefreshCw className="size-4" />
               <span>{t('page.runReval')}</span>
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setMonthEndOpen(true)}>
+              <RefreshCw className="size-4" />
+              <span>Month-End Auto Reval</span>
             </Button>
           </div>
         }
@@ -112,12 +118,17 @@ export function FxPage() {
                 ) : (
                   data.revaluations.map((rev) => (
                     <tr key={rev.id}>
-                      <td className="px-3 py-2.5 font-mono-num font-semibold">{rev.voucherNo}</td>
+                      <td className="px-3 py-2.5 font-mono-num font-semibold">
+                        <div>{rev.voucherNo}</div>
+                        {rev.reversalDate && (
+                          <div className="text-[10px] font-normal text-zinc-500">Auto-rev {rev.reversalDate}</div>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5">
                         {rev.accountCode} {rev.accountName}
                       </td>
                       <td className="px-3 py-2.5 text-end font-mono-num">
-                        {rev.currencyCode} {rev.foreignBalance.toLocaleString()}
+                        {formatDisplayCurrency(rev.foreignBalance, rev.currencyCode)}
                       </td>
                       <td className="px-3 py-2.5 text-end font-mono-num">{rev.closingRate.toFixed(4)}</td>
                       <td className="px-3 py-2.5 text-end font-mono-num">
@@ -136,6 +147,7 @@ export function FxPage() {
       </div>
 
       <FxActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
+      <FxMonthEndDrawer isOpen={monthEndOpen} data={data} onClose={() => setMonthEndOpen(false)} />
     </div>
   );
 }

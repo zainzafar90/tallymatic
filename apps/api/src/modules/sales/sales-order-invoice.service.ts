@@ -1,18 +1,12 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import {
-  auditLogs,
-  costLayerConsumptions,
-  fulfillmentNotes,
-  salesInvoices,
-  salesOrderLines,
-  salesOrders,
-  withTenantTx,
-  type TallymaticDb,
+  auditLogs, costLayerConsumptions, fulfillmentNotes, salesInvoices,
+  salesOrderLines, salesOrders, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
-import { loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
+import { assertBaseCurrencySalesDocTx, loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
 import type { PreConsumedStockLine } from './invoice-line-builder.js';
 
 interface StoredGdnLine {
@@ -104,6 +98,8 @@ export async function convertSalesOrderToInvoice(
         if (order.status === 'completed' || order.status === 'cancelled') {
           throw new StateConflictError(`Sales order ${order.docNumber} is already ${order.status}`, 'ORDER_ALREADY_INVOICED');
         }
+
+        await assertBaseCurrencySalesDocTx(tx, params.organizationId, order.currencyCode);
 
         const [lines, openGdns] = await Promise.all([
           tx.select().from(salesOrderLines)

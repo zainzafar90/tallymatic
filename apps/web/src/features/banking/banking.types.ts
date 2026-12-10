@@ -2,6 +2,7 @@ export interface BankBalanceDto {
   id: string;
   code: string;
   name: string;
+  currencyCode?: string;
   sectionId: string;
   bankName: string | null;
   bankAccountNo: string | null;
@@ -9,6 +10,9 @@ export interface BankBalanceDto {
   allowPaymentReceipt: boolean;
   allowOverdraft: boolean;
   isSystemAccount: boolean;
+  lastReconciledDate?: string | null;
+  balanceTxnMinor?: string;
+  balanceTxn?: number;
   balanceMinor: string;
   balance: number;
 }
@@ -40,6 +44,7 @@ export interface BankingOverviewDto {
     openReceivablePdcs: number;
     openPayablePdcs: number;
     pendingPdcCount: number;
+    fxBalances?: Array<{ currencyCode: string; totalTxn: number; totalBase: number }>;
   };
   bankAccounts: BankBalanceDto[];
   pdcs: PdcDto[];
@@ -55,11 +60,14 @@ export interface BankActivityRowDto {
   entryDate: string;
   bankAccountId: string;
   bankAccountName: string;
+  currencyCode?: string;
   voucherType: string;
   typeLabel: string;
   voucherNo: string;
   reference: string;
   description: string;
+  moneyInTxn?: number;
+  moneyOutTxn?: number;
   moneyIn: number;
   moneyOut: number;
 }
@@ -69,6 +77,7 @@ export interface BankLedgerDto {
     id: string;
     code: string;
     name: string;
+    currencyCode?: string;
     bankName: string | null;
     bankAccountNo: string | null;
     iban: string | null;
@@ -96,7 +105,7 @@ export interface BankLedgerDto {
 
 export interface BankReconciliationWorkspaceDto {
   asOfDate: string;
-  account: { id: string; code: string; name: string };
+  account: { id: string; code: string; name: string; currencyCode?: string };
   bookBalance: number;
   priorReconciledBalance: number;
   unreconciledLines: Array<{

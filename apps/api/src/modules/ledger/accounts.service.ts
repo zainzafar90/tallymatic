@@ -1,21 +1,13 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { convertTxnToBaseMinor } from '@tallymatic/accounting-core';
 import {
-  accountSections,
-  accounts,
-  auditLogs,
-  businessUnits,
-  postDatedCheques,
-  withTenantTx,
-  type TallymaticDb,
+  accountSections, accounts, auditLogs, businessUnits, postDatedCheques, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
-import {
-  toMinor,
-  type CreateAccountInput,
-  type UpdateAccountInput,
-} from '@tallymatic/shared';
+import { toMinor, type CreateAccountInput, type UpdateAccountInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { assertActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
+import { resolveEffectiveExchangeRateTx, resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { queryAccountBalancesMapTx } from './accounts.query.js';
 import { postJournalInTx } from './journal-writer.js';
 import { NOMINAL_CODES } from './nominal-codes.js';
@@ -60,9 +52,10 @@ export async function createAccount(db: TallymaticDb, input: CreateAccountComman
           throw new DomainError('Bank and cash accounts must belong to an Asset section', 400, 'INVALID_BANK_SECTION');
         }
 
+        const currencyCode = input.currencyCode.toUpperCase();
         const [created] = await tx.insert(accounts).values({
           organizationId: input.organizationId, sectionId: section.id, category: section.category,
-          code: input.code, name: input.name, description: input.description, currencyCode: input.currencyCode,
+          code: input.code, name: input.name, description: input.description, currencyCode,
           isBankOrCash: isBank, allowPaymentReceipt: isBank ? input.allowPaymentReceipt : false,
           allowOverdraft: isBank ? input.allowOverdraft : false,
           bankName: input.bankName, bankAccountNo: input.bankAccountNo, iban: input.iban,
@@ -73,23 +66,39 @@ export async function createAccount(db: TallymaticDb, input: CreateAccountComman
           throw new DomainError('Failed to create account', 500, 'ACCOUNT_INSERT_FAILED');
         }
 
-        const openingMinor = input.openingBalanceMajor !== undefined ? toMinor(input.openingBalanceMajor) : 0n;
+        if (input.openingBalanceMajor !== undefined) {
+          const [defaults, baseCtx] = await Promise.all([
+            resolveTenantDefaultsTx(tx, input.organizationId),
+            resolveOrgBaseCurrencyTx(tx, input.organizationId),
+          ]);
+          const openingDate = input.openingDate ?? todayIsoDate();
+          const isForeign = created.currencyCode !== baseCtx.baseCurrency;
+          const fx = isForeign
+            ? await resolveEffectiveExchangeRateTx(tx, { organizationId: input.organizationId, currencyCode: created.currencyCode, asOfDate: openingDate, explicitRate: input.openingExchangeRate })
+            : null;
+          const txnDigits = fx ? fx.foreignDigits : baseCtx.baseDigits;
+          const openingTxn = toMinor(input.openingBalanceMajor, txnDigits);
 
-        if (openingMinor !== 0n) {
-          const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
-          const isDebitNormal = section.category === 'asset' || section.category === 'expense';
-          const absMinor = openingMinor < 0n ? -openingMinor : openingMinor;
-          const postDebit = (isDebitNormal && openingMinor > 0n) || (!isDebitNormal && openingMinor < 0n);
+          if (openingTxn !== 0n) {
+            const isDebitNormal = section.category === 'asset' || section.category === 'expense';
+            const absTxn = openingTxn < 0n ? -openingTxn : openingTxn;
+            const absBase = fx ? convertTxnToBaseMinor(absTxn, fx.rateStr, fx.foreignDigits, baseCtx.baseDigits) : absTxn;
+            const postDebit = (isDebitNormal && openingTxn > 0n) || (!isDebitNormal && openingTxn < 0n);
 
-          await postJournalInTx(tx, {
-            organizationId: input.organizationId, branchId: defaults.branchId, actorId: input.actorId,
-            voucherType: 'JN', entryDate: input.openingDate ?? todayIsoDate(), reference: `OB-${created.code}`,
-            memo: `Opening balance for ${created.code} · ${created.name}`,
-            lines: [
-              { accountCode: created.code, debitBaseMinor: postDebit ? absMinor : 0n, creditBaseMinor: postDebit ? 0n : absMinor },
-              { accountCode: NOMINAL_CODES.GENERAL_RESERVES, debitBaseMinor: postDebit ? 0n : absMinor, creditBaseMinor: postDebit ? absMinor : 0n },
-            ],
-          });
+            await postJournalInTx(tx, {
+              organizationId: input.organizationId, branchId: defaults.branchId, actorId: input.actorId,
+              voucherType: 'JN', entryDate: openingDate, reference: `OB-${created.code}`,
+              memo: `Opening balance for ${created.code} · ${created.name}`,
+              lines: [
+                {
+                  accountCode: created.code, currencyCode: created.currencyCode, exchangeRate: fx?.rateStr,
+                  debitTxnMinor: postDebit ? absTxn : 0n, creditTxnMinor: postDebit ? 0n : absTxn,
+                  debitBaseMinor: postDebit ? absBase : 0n, creditBaseMinor: postDebit ? 0n : absBase,
+                },
+                { accountCode: NOMINAL_CODES.GENERAL_RESERVES, currencyCode: baseCtx.baseCurrency, debitBaseMinor: postDebit ? 0n : absBase, creditBaseMinor: postDebit ? absBase : 0n },
+              ],
+            });
+          }
         }
 
         await tx.insert(auditLogs).values({
@@ -97,7 +106,16 @@ export async function createAccount(db: TallymaticDb, input: CreateAccountComman
           entityType: 'account', entityId: created.id, diffJson: { code: created.code, name: created.name, isBankOrCash: isBank },
         });
 
-        return { account: { id: created.id, code: created.code, name: created.name, category: created.category, isBankOrCash: created.isBankOrCash } };
+        return {
+          account: {
+            id: created.id,
+            code: created.code,
+            name: created.name,
+            category: created.category,
+            currencyCode: created.currencyCode,
+            isBankOrCash: created.isBankOrCash,
+          },
+        };
       },
     });
 

@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { branches, orgMemberPolicies, orgSmartSettings, type TallymaticTx } from '@tallymatic/db';
+import { branches, orgMemberPolicies, orgSmartSettings, organizations, type TallymaticTx } from '@tallymatic/db';
 import { toMinor } from '@tallymatic/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
@@ -172,6 +172,31 @@ export async function assertCustomerCreditLimitTx(
       `Invoice exceeds ${params.customerName}'s credit limit; manager override or immediate payment required`,
       400,
       'CREDIT_LIMIT_EXCEEDED'
+    );
+  }
+}
+
+export async function assertBaseCurrencySalesDocTx(
+  tx: TallymaticTx,
+  organizationId: string,
+  currencyCode?: string | null
+): Promise<void> {
+  if (!currencyCode) {
+    return;
+  }
+
+  const [org] = await tx
+    .select({ baseCurrency: organizations.baseCurrency })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  const baseCurrency = (org?.baseCurrency ?? 'PKR').toUpperCase();
+
+  if (currencyCode.toUpperCase() !== baseCurrency) {
+    throw new DomainError(
+      `Foreign-currency sales documents (${currencyCode.toUpperCase()}) are not yet supported; use ${baseCurrency}`,
+      400,
+      'FOREIGN_SALES_UNSUPPORTED'
     );
   }
 }

@@ -1,9 +1,11 @@
-import type {
-  AccountCategory,
-  JournalStatus,
-  LockDateMode,
-  MinorUnits,
-  VoucherType,
+import {
+  normalizeExchangeRateString,
+  type AccountCategory,
+  type ExchangeRateInput,
+  type JournalStatus,
+  type LockDateMode,
+  type MinorUnits,
+  type VoucherType,
 } from '@tallymatic/shared';
 import { AccountingValidationError } from './errors.js';
 
@@ -18,7 +20,7 @@ export interface JournalLineInput {
   accountCode: string;
   description?: string;
   currencyCode?: string;
-  exchangeRate?: number;
+  exchangeRate?: ExchangeRateInput;
   debitTxnMinor?: MinorUnits;
   creditTxnMinor?: MinorUnits;
   debitBaseMinor: MinorUnits;
@@ -114,16 +116,26 @@ export function validateAndBuildJournalEntry(
   let totalCreditBase = 0n;
   let totalDebitTxn = 0n;
   let totalCreditTxn = 0n;
+  const lineCurrencies = new Set<string>();
+  let hasBaseOnlyFxLine = false;
 
   const normalizedLines: JournalLineInput[] = input.lines.map((line, idx) => {
+    const currencyCode = (line.currencyCode ?? 'PKR').toUpperCase();
     const debitTxn = line.debitTxnMinor ?? line.debitBaseMinor;
     const creditTxn = line.creditTxnMinor ?? line.creditBaseMinor;
+    let exchangeRateStr: string;
+
+    try {
+      exchangeRateStr = normalizeExchangeRateString(line.exchangeRate ?? '1.00000000');
+    } catch {
+      throw new AccountingValidationError(`Invalid exchange rate on line ${idx + 1}`, 'INVALID_FX_RATE');
+    }
 
     if (line.debitBaseMinor < 0n || line.creditBaseMinor < 0n || debitTxn < 0n || creditTxn < 0n) {
       throw new AccountingValidationError(`Negative debit/credit is forbidden on line ${idx + 1}`, 'JOURNAL_NEGATIVE_LINE');
     }
 
-    if (line.debitBaseMinor > 0n && line.creditBaseMinor > 0n) {
+    if ((line.debitBaseMinor > 0n && line.creditBaseMinor > 0n) || (debitTxn > 0n && creditTxn > 0n)) {
       throw new AccountingValidationError(`Line ${idx + 1} cannot carry both debit and credit`, 'JOURNAL_BOTH_SIDES');
     }
 
@@ -131,18 +143,17 @@ export function validateAndBuildJournalEntry(
       throw new AccountingValidationError(`Line ${idx + 1} cannot be zero on both sides`, 'JOURNAL_ZERO_LINE');
     }
 
+    if (debitTxn === 0n && creditTxn === 0n) {
+      hasBaseOnlyFxLine = true;
+    }
+
+    lineCurrencies.add(currencyCode);
     totalDebitBase += line.debitBaseMinor;
     totalCreditBase += line.creditBaseMinor;
     totalDebitTxn += debitTxn;
     totalCreditTxn += creditTxn;
 
-    return {
-      ...line,
-      currencyCode: line.currencyCode ?? 'PKR',
-      exchangeRate: line.exchangeRate ?? 1,
-      debitTxnMinor: debitTxn,
-      creditTxnMinor: creditTxn,
-    };
+    return { ...line, currencyCode, exchangeRate: exchangeRateStr, debitTxnMinor: debitTxn, creditTxnMinor: creditTxn };
   });
 
   if (totalDebitBase !== totalCreditBase) {
@@ -152,7 +163,8 @@ export function validateAndBuildJournalEntry(
     );
   }
 
-  if (totalDebitTxn !== totalCreditTxn) {
+  /* Single-currency non-FXR entries must balance in txn currency too */
+  if (lineCurrencies.size === 1 && !hasBaseOnlyFxLine && input.voucherType !== 'FXR' && totalDebitTxn !== totalCreditTxn) {
     throw new AccountingValidationError(
       `Unbalanced journal ${input.voucherType}-${input.voucherNo}: txn debits (${totalDebitTxn}) !== txn credits (${totalCreditTxn})`,
       'JOURNAL_UNBALANCED'

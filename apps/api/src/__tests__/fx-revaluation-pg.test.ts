@@ -81,7 +81,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('148-Currency FX & Period-End Revalua
 
     const stmts = await getAccountingStatements(appDb, tenant.org.id, 'accrual');
     expect(stmts.trialBalance.isBalanced).toBe(true);
-    const fxGainRow = stmts.trialBalance.rows.find((r) => r.accountCode === NOMINAL_CODES.FX_REALIZED_GAIN);
+    const fxGainRow = stmts.trialBalance.rows.find((r) => r.accountCode === NOMINAL_CODES.FX_UNREALIZED_GAIN);
     expect(fxGainRow?.netCredit).toBe(3500);
     const bankRow = stmts.trialBalance.rows.find((r) => r.accountCode === NOMINAL_CODES.CURRENT_BANK);
     expect(bankRow?.netDebit).toBe(282000);

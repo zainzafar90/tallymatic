@@ -1,20 +1,25 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { CURRENCIES_148 } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { useSmartSettings } from '../settings/smart-settings.queries';
 import { categoryLabel } from './accounting-labels';
 import type { AccountSectionDto } from './accounts.api';
 import { useAccountMutations } from './accounts.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
+
+const CURRENCY_OPTIONS = CURRENCIES_148.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }));
 
 export interface EditableAccountSeed {
   id: string;
   code: string;
   name: string;
   sectionId: string;
+  currencyCode?: string;
   isBankOrCash: boolean;
   allowPaymentReceipt: boolean;
   allowOverdraft: boolean;
@@ -37,29 +42,25 @@ export interface AccountFormDrawerProps {
 }
 
 export function AccountFormDrawer({
-  isOpen,
-  sections,
-  defaultSectionId,
-  suggestedCode = '',
-  isBankOnly = false,
-  today,
-  editing,
-  onClose,
+  isOpen, sections, defaultSectionId, suggestedCode = '', isBankOnly = false, today, editing, onClose,
 }: AccountFormDrawerProps) {
   const { t } = useTranslation(['accounting', 'common']);
   const isEdit = Boolean(editing);
+  const fxEnabled = Boolean(useSmartSettings().data?.modules.fx);
   const mutations = useAccountMutations();
   const idemKeyRef = useRef(crypto.randomUUID());
 
   const [code, setCode] = useState(editing?.code ?? suggestedCode);
   const [name, setName] = useState(editing?.name ?? '');
   const [sectionId, setSectionId] = useState(editing?.sectionId ?? defaultSectionId ?? sections[0]?.id ?? '');
+  const [currencyCode, setCurrencyCode] = useState(editing?.currencyCode ?? 'PKR');
   const [isBankOrCash, setIsBankOrCash] = useState(editing?.isBankOrCash ?? isBankOnly);
   const [bankName, setBankName] = useState(editing?.bankName ?? '');
   const [bankAccountNo, setBankAccountNo] = useState(editing?.bankAccountNo ?? '');
   const [iban, setIban] = useState(editing?.iban ?? '');
   const [allowOverdraft, setAllowOverdraft] = useState(editing?.allowOverdraft ?? false);
   const [openingBalance, setOpeningBalance] = useState('');
+  const [openingExchangeRate, setOpeningExchangeRate] = useState('');
   const [openingDate, setOpeningDate] = useState(today);
   const [status, setStatus] = useState<'active' | 'inactive'>(editing?.status === 'inactive' ? 'inactive' : 'active');
 
@@ -95,8 +96,7 @@ export function AccountFormDrawer({
         await mutations.updateAccount.mutateAsync({
           accountId: editing.id,
           payload: {
-            name: name.trim(),
-            allowOverdraft: showBankFields ? allowOverdraft : undefined,
+            name: name.trim(), allowOverdraft: showBankFields ? allowOverdraft : undefined,
             bankName: showBankFields ? (bankName.trim() || null) : undefined,
             bankAccountNo: showBankFields ? (bankAccountNo.trim() || null) : undefined,
             iban: showBankFields ? (iban.trim() || null) : undefined,
@@ -106,21 +106,18 @@ export function AccountFormDrawer({
         toast.success(t('form.updated', { code: editing.code }));
       } else {
         const cleanedOpening = openingBalance.replace(/,/g, '').trim();
+        const acctCurrency = showBankFields && fxEnabled ? currencyCode : 'PKR';
 
         await mutations.createAccount.mutateAsync({
-          code: code.trim(),
-          name: name.trim(),
-          sectionId,
-          currencyCode: 'PKR',
-          isBankOrCash: showBankFields,
-          allowPaymentReceipt: showBankFields,
+          code: code.trim(), name: name.trim(), sectionId, currencyCode: acctCurrency,
+          isBankOrCash: showBankFields, allowPaymentReceipt: showBankFields,
           allowOverdraft: showBankFields ? allowOverdraft : false,
           bankName: showBankFields && bankName.trim() ? bankName.trim() : undefined,
           bankAccountNo: showBankFields && bankAccountNo.trim() ? bankAccountNo.trim() : undefined,
           iban: showBankFields && iban.trim() ? iban.trim() : undefined,
-          openingBalanceMajor: cleanedOpening ? cleanedOpening : undefined,
-          openingDate: cleanedOpening ? openingDate : undefined,
-          idempotencyKey: idemKeyRef.current,
+          openingBalanceMajor: cleanedOpening || undefined,
+          openingExchangeRate: cleanedOpening && acctCurrency !== 'PKR' && openingExchangeRate.trim() ? openingExchangeRate.trim() : undefined,
+          openingDate: cleanedOpening ? openingDate : undefined, idempotencyKey: idemKeyRef.current,
         });
         idemKeyRef.current = crypto.randomUUID();
         toast.success(t('form.created', { code: code.trim(), name: name.trim() }));
@@ -163,6 +160,9 @@ export function AccountFormDrawer({
 
         {showBankFields && (
           <div className="space-y-3 rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/[3%]">
+            {!isEdit && fxEnabled && (
+              <Select searchable label="Account Currency" value={currencyCode} options={CURRENCY_OPTIONS} onChange={setCurrencyCode} />
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input label={t('form.bankName')} value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={t('form.bankPlaceholder')} />
               <Input label={t('form.accountNo')} value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} placeholder="0281-0104455123" />
@@ -179,9 +179,20 @@ export function AccountFormDrawer({
         )}
 
         {!isEdit && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label={t('form.openingBalance')} inputMode="decimal" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} placeholder="0.00" />
-            <Input label={t('form.openingDate')} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label={showBankFields && fxEnabled && currencyCode !== 'PKR' ? `Opening Balance (${currencyCode}, Optional)` : t('form.openingBalance')}
+                inputMode="decimal" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} placeholder="0.00"
+              />
+              <Input label={t('form.openingDate')} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
+            </div>
+            {showBankFields && fxEnabled && currencyCode !== 'PKR' && openingBalance.trim() !== '' && (
+              <Input
+                label={`Opening Exchange Rate (1 ${currencyCode} = PKR)`}
+                inputMode="decimal" value={openingExchangeRate} onChange={(e) => setOpeningExchangeRate(e.target.value)} placeholder="e.g. 280.0000" isMono
+              />
+            )}
           </div>
         )}
 

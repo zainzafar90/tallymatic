@@ -13,6 +13,7 @@ export const BANK_VOUCHER_LABELS: Record<string, string> = {
   TRO: 'Bank Transfer',
   CN: 'Party Offset',
   JN: 'Journal Entry',
+  LC: 'Letter of Credit',
   CLM: 'Warranty Refund',
 };
 
