@@ -36,7 +36,7 @@ export async function recordSupplierPaymentInTx(
   ]);
   const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CURRENT_BANK;
 
-  /* Lock supplier -> bank account -> bills -> slices */
+  /* Lock supplier -> accounts (asc ID) -> bills -> slices */
   const [sup] = await tx.select({ id: suppliers.id }).from(suppliers)
     .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).for('no key update');
 
@@ -44,9 +44,24 @@ export async function recordSupplierPaymentInTx(
     throw new NotFoundError('Supplier not found');
   }
 
-  const [bankAccount] = await tx.select().from(accounts)
-    .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, bankCode)))
+  const lockedAccts = await tx
+    .select()
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.organizationId, organizationId),
+        inArray(accounts.code, [
+          bankCode,
+          NOMINAL_CODES.TRADE_CREDITORS,
+          NOMINAL_CODES.WHT_DEDUCTIONS,
+          NOMINAL_CODES.FX_REALIZED_GAIN,
+          NOMINAL_CODES.FX_REALIZED_LOSS,
+        ])
+      )
+    )
+    .orderBy(asc(accounts.id))
     .for('update');
+  const bankAccount = lockedAccts.find((a) => a.code === bankCode);
 
   if (!bankAccount || !bankAccount.isBankOrCash || bankAccount.status !== 'active' || !bankAccount.allowPaymentReceipt) {
     throw new DomainError(`Account ${bankCode} is not an active payment nominal`, 400, 'INVALID_BANK_NOMINAL');

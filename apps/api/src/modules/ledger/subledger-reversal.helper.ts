@@ -82,7 +82,7 @@ export async function reverseSubledgerJournalTx(
       accountCode: code,
       description: `Void ${target.voucherNo}: ${params.reason}`,
       currencyCode: line.currencyCode,
-      exchangeRate: Number(line.exchangeRate),
+      exchangeRate: line.exchangeRate,
       debitBaseMinor: line.creditBaseMinor,
       creditBaseMinor: line.debitBaseMinor,
       debitTxnMinor: line.creditTxnMinor,

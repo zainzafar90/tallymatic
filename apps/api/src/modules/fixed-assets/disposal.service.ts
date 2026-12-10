@@ -6,7 +6,7 @@ import {
   type FixedAssetStatus,
   type JournalLineInput,
 } from '@tallymatic/accounting-core';
-import { accounts, auditLogs, fixedAssets, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { accounts, auditLogs, fixedAssets, journalEntries, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { minorToNumber, type DisposeFixedAssetInput } from '@tallymatic/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -131,10 +131,23 @@ export async function disposeFixedAsset(
       });
     }
 
-    const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'DEP');
+    let acqBranchId: string | null = null;
+
+    if (asset.acquisitionJournalEntryId) {
+      const [acqJe] = await tx
+        .select({ branchId: journalEntries.branchId })
+        .from(journalEntries)
+        .where(and(eq(journalEntries.id, asset.acquisitionJournalEntryId), eq(journalEntries.organizationId, input.organizationId)))
+        .limit(1);
+
+      acqBranchId = acqJe?.branchId ?? null;
+    }
+
+    const disposalBranchId = acqBranchId ?? asset.branchId ?? defaults.branchId;
+    const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, disposalBranchId, 'DEP', input.disposalDate);
     const journal = await postJournalInTx(tx, {
       organizationId: input.organizationId,
-      branchId: defaults.branchId,
+      branchId: disposalBranchId,
       actorId: input.actorId,
       voucherType: 'DEP',
       voucherNo,

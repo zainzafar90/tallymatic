@@ -1,7 +1,7 @@
 import {
+  AccountingValidationError,
   allocateLumpSumAcrossInvoices,
   allocateTranche,
-  computeSettlementFxPlug,
   splitForeignSlicesToBase,
   type DivisionSlice,
   type JournalLineInput,
@@ -9,6 +9,7 @@ import {
 import type { businessUnits, invoiceUnitSlices, supplierBills } from '@tallymatic/db';
 import type { RecordSupplierPaymentInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+import { computeStrictCarryingRelief } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
@@ -112,38 +113,31 @@ export function buildForeignSupplierPaymentPlan(params: {
     }
 
     const billSettledBase = settledBaseSplit.get(plan.bill.id) ?? 0n;
-    const plug = computeSettlementFxPlug({
-      settledTxnMinor: appliedTxn,
-      remainingTxnMinor: plan.bill.balanceDueTxnMinor,
-      remainingBaseMinor: plan.bill.balanceDueMinor,
-      settlementBaseMinor: billSettledBase,
-    });
-
-    totalSignedFx += plug.signedFxGainLossMinor;
     const rawSlices = slicesByBill.get(plan.bill.id) ?? [];
     const nonZeroAllocs = plan.allocation.allocations.filter((a) => a.allocatedMinor > 0n);
     const sliceCarryByUnit = new Map<string, { txn: bigint; base: bigint }>();
-    let exactBaseUsed = 0n;
-    const partialSlices: Array<{ id: string; txnMinor: bigint }> = [];
+    let carryingBase = 0n;
 
     for (const a of nonZeroAllocs) {
       const dbSlice = rawSlices.find((r) => r.businessUnitId === a.businessUnitId);
+      let sliceBase = 0n;
 
-      if (dbSlice && a.allocatedMinor === dbSlice.remainingTxnMinor) {
-        sliceCarryByUnit.set(a.businessUnitId, { txn: a.allocatedMinor, base: dbSlice.remainingAmountMinor });
-        exactBaseUsed += dbSlice.remainingAmountMinor;
-      } else {
-        partialSlices.push({ id: a.businessUnitId, txnMinor: a.allocatedMinor });
+      if (dbSlice) {
+        sliceBase = computeStrictCarryingRelief({
+          settledTxnMinor: a.allocatedMinor,
+          remainingTxnMinor: dbSlice.remainingTxnMinor,
+          remainingBaseMinor: dbSlice.remainingAmountMinor,
+          label: `bill ${plan.bill.billNumber} slice`,
+        });
       }
+
+      sliceCarryByUnit.set(a.businessUnitId, { txn: a.allocatedMinor, base: sliceBase });
+      carryingBase += sliceBase;
     }
 
-    if (partialSlices.length > 0) {
-      const remCarry = plug.carryingRelievedBaseMinor - exactBaseUsed;
+    const billFx = carryingBase - billSettledBase;
 
-      for (const s of splitForeignSlicesToBase(partialSlices, remCarry)) {
-        sliceCarryByUnit.set(s.id, { txn: s.txnMinor, base: s.baseMinor });
-      }
-    }
+    totalSignedFx += billFx;
 
     for (const [unitId, carry] of sliceCarryByUnit) {
       journalLines.push({
@@ -162,10 +156,17 @@ export function buildForeignSupplierPaymentPlan(params: {
       });
     }
 
-    billUpdates.push({ bill: plan.bill, appliedTxn, carryingBase: plug.carryingRelievedBaseMinor, sliceCarryByUnit });
+    billUpdates.push({ bill: plan.bill, appliedTxn, carryingBase, sliceCarryByUnit });
   }
 
   if (unallocatedTxnMinor > 0n) {
+    if (unallocatedBaseMinor <= 0n) {
+      throw new AccountingValidationError(
+        `Unallocated ${params.paymentCurrency} supplier advance converts to zero base minor units`,
+        'FX_CARRYING_BASE_TOO_SMALL'
+      );
+    }
+
     journalLines.push({
       accountCode: NOMINAL_CODES.TRADE_CREDITORS,
       description: `${params.voucherNo} supplier advance (${params.paymentCurrency})`,

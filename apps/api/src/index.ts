@@ -9,7 +9,8 @@ import { ensureDemoShopSeeded } from './modules/tenant/seed-demo-shop.js';
 
 function registerProcessErrorHandlers(): void {
   process.on('unhandledRejection', (reason) => {
-    logError('process.unhandled_rejection', 'Unhandled promise rejection', reason);
+    logError('process.unhandled_rejection', 'Unhandled promise rejection; exiting process', reason);
+    process.exit(1);
   });
 
   process.on('uncaughtException', (err) => {

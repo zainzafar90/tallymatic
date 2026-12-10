@@ -1,17 +1,63 @@
-import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
-import {
-  exchangeRates,
-  journalEntries,
-  journalLines,
-  organizations,
-  type TallymaticTx,
-} from '@tallymatic/db';
+import { and, desc, eq, lte } from 'drizzle-orm';
+import { AccountingValidationError } from '@tallymatic/accounting-core';
+import { exchangeRates, organizations, type TallymaticTx } from '@tallymatic/db';
 import {
   CURRENCY_BY_CODE,
+  FX_RATE_SCALE,
+  formatExchangeRateScaled,
   normalizeExchangeRateString,
   type ExchangeRateInput,
+  type ExchangeRateScaled,
 } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+
+export {
+  assertNoLaterForeignBankTxnTx,
+  notPairedFxrSql,
+  planForeignBankInflowTx,
+  queryForeignBankPoolTx,
+  resolveForeignBankOutflowTx,
+} from './fx-bank-pool.helper.js';
+
+export function computeStrictCarryingRelief(params: {
+  settledTxnMinor: bigint;
+  remainingTxnMinor: bigint;
+  remainingBaseMinor: bigint;
+  label: string;
+}): bigint {
+  const { settledTxnMinor, remainingTxnMinor, remainingBaseMinor, label } = params;
+
+  if (settledTxnMinor <= 0n) {
+    return 0n;
+  }
+
+  if (settledTxnMinor === remainingTxnMinor) {
+    if (remainingBaseMinor <= 0n) {
+      throw new AccountingValidationError(`Cannot settle ${label} with zero base carrying amount`, 'FX_CARRYING_BASE_TOO_SMALL');
+    }
+
+    return remainingBaseMinor;
+  }
+
+  if (remainingBaseMinor <= 1n) {
+    throw new AccountingValidationError(
+      `Cannot partially settle ${label} carrying only 1 base minor unit; settle in full`,
+      'FX_CARRYING_BASE_TOO_SMALL'
+    );
+  }
+
+  const raw = (remainingBaseMinor * settledTxnMinor + remainingTxnMinor / 2n) / remainingTxnMinor;
+
+  if (raw < 1n) {
+    return 1n;
+  }
+
+  if (raw >= remainingBaseMinor) {
+    return remainingBaseMinor - 1n;
+  }
+
+  return raw;
+}
 
 export interface ResolvedDocumentFx {
   baseCurrency: string;
@@ -20,6 +66,25 @@ export interface ResolvedDocumentFx {
   foreignDigits: number;
   isForeign: boolean;
   rateStr: string;
+}
+
+export function deriveUnitRateString(
+  baseMinor: bigint,
+  txnMinor: bigint,
+  foreignDigits: number,
+  baseDigits: number
+): string {
+  if (baseMinor <= 0n || txnMinor <= 0n) {
+    return formatExchangeRateScaled(FX_RATE_SCALE as ExchangeRateScaled);
+  }
+
+  const foreignFactor = 10n ** BigInt(foreignDigits);
+  const baseFactor = 10n ** BigInt(baseDigits);
+  const num = baseMinor * foreignFactor * FX_RATE_SCALE;
+  const den = txnMinor * baseFactor;
+  const scaled = (num + den / 2n) / den;
+
+  return formatExchangeRateScaled((scaled > 0n ? scaled : 1n) as ExchangeRateScaled);
 }
 
 export async function resolveOrgBaseCurrencyTx(
@@ -100,32 +165,5 @@ export async function resolveEffectiveExchangeRateTx(
     foreignDigits,
     isForeign: true,
     rateStr: normalizeExchangeRateString(latest.rateToBase),
-  };
-}
-
-/* Call only after locking accounts row FOR UPDATE */
-export async function queryForeignBankPoolTx(
-  tx: TallymaticTx,
-  organizationId: string,
-  bankAccountId: string
-): Promise<{ balanceTxnMinor: bigint; balanceBaseMinor: bigint }> {
-  const [row] = await tx
-    .select({
-      balanceTxnMinor: sql<string>`COALESCE(SUM(${journalLines.debitTxnMinor} - ${journalLines.creditTxnMinor}), 0)`,
-      balanceBaseMinor: sql<string>`COALESCE(SUM(${journalLines.debitBaseMinor} - ${journalLines.creditBaseMinor}), 0)`,
-    })
-    .from(journalLines)
-    .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-    .where(
-      and(
-        eq(journalLines.organizationId, organizationId),
-        eq(journalLines.accountId, bankAccountId),
-        inArray(journalEntries.status, ['posted', 'reversed'])
-      )
-    );
-
-  return {
-    balanceTxnMinor: BigInt(row?.balanceTxnMinor ?? '0'),
-    balanceBaseMinor: BigInt(row?.balanceBaseMinor ?? '0'),
   };
 }

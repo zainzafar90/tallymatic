@@ -5,15 +5,7 @@ import {
   type JournalLineInput,
   type LockDatePolicy,
 } from '@tallymatic/accounting-core';
-import {
-  accounts,
-  businessUnits,
-  journalEntries,
-  journalLines,
-  orgMemberPolicies,
-  projects,
-  type TallymaticTx,
-} from '@tallymatic/db';
+import { accounts, businessUnits, journalEntries, journalLines, orgMemberPolicies, organizations, projects, type TallymaticTx } from '@tallymatic/db';
 import { normalizeExchangeRateString, type LockDateMode, type VoucherType } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -86,11 +78,11 @@ export async function postJournalInTx(
   tx: TallymaticTx,
   input: PostJournalInput
 ): Promise<{ id: string; voucherNo: string }> {
-  const voucherNo =
-    input.voucherNo ??
-    (await nextDocumentNumberTx(tx, input.organizationId, input.branchId, input.voucherType));
-  const lockPolicy =
-    input.lockPolicy ?? (await resolveActorLockPolicyTx(tx, input.organizationId, input.actorId));
+  const [orgRow] = await tx.select({ baseCurrency: organizations.baseCurrency }).from(organizations).where(eq(organizations.id, input.organizationId)).limit(1);
+  const baseCurrency = (orgRow?.baseCurrency ?? 'PKR').toUpperCase();
+  const normalizedInputLines: JournalLineInput[] = input.lines.map((line) => ({ ...line, currencyCode: (line.currencyCode ?? baseCurrency).toUpperCase() }));
+  const voucherNo = input.voucherNo ?? (await nextDocumentNumberTx(tx, input.organizationId, input.branchId, input.voucherType));
+  const lockPolicy = input.lockPolicy ?? (await resolveActorLockPolicyTx(tx, input.organizationId, input.actorId));
 
   const validated = validateAndBuildJournalEntry(
     {
@@ -103,7 +95,7 @@ export async function postJournalInTx(
       memo: input.memo,
       sourceEntityType: input.sourceEntityType,
       sourceEntityId: input.sourceEntityId,
-      lines: input.lines,
+      lines: normalizedInputLines,
     },
     lockPolicy,
     todayIsoDate()
@@ -143,6 +135,9 @@ export async function postJournalInTx(
 
   await assertAccountsAndCashGuardTx(tx, {
     organizationId: input.organizationId,
+    baseCurrency,
+    entryDate: validated.entryDate,
+    sourceEntityType: validated.sourceEntityType,
     lines: validated.lines,
     accountIdMap: accountIds,
     isReversal: Boolean(input.reversalOfEntryId),
@@ -187,7 +182,7 @@ export async function postJournalInTx(
         lineNo: index + 1,
         accountId,
         description: line.description,
-        currencyCode: (line.currencyCode ?? 'PKR').toUpperCase(),
+        currencyCode: (line.currencyCode ?? baseCurrency).toUpperCase(),
         exchangeRate: normalizeExchangeRateString(line.exchangeRate ?? '1.00000000'),
         debitTxnMinor: line.debitTxnMinor ?? line.debitBaseMinor,
         creditTxnMinor: line.creditTxnMinor ?? line.creditBaseMinor,

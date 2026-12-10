@@ -55,6 +55,10 @@ function normalizeError(error: unknown): { name: string; message: string; stack?
   };
 }
 
+function sanitizeClientRoute(pathname: string): string {
+  return pathname.replace(/^(\/khata\/)[^/?#]+/i, '$1:token');
+}
+
 export function resetClientErrorReporterForTest(): void {
   sentCount = 0;
   recentFingerprints.clear();
@@ -92,7 +96,7 @@ export function reportClientException(input: ReportClientExceptionInput): void {
     message: trimText(normalized.message, 600) ?? 'Unknown error',
     stack: normalized.stack,
     componentStack: trimText(input.componentStack, 2000),
-    route: trimText(window.location.pathname, 240),
+    route: trimText(sanitizeClientRoute(window.location.pathname), 240),
     apiRequestId: trimText(normalized.apiRequestId, 64),
   };
 

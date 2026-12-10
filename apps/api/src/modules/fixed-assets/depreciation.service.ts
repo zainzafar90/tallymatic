@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   computeMonthlyDepreciation,
   fixedAssetMachine,
@@ -6,7 +6,7 @@ import {
   type DepreciationMethod,
   type FixedAssetStatus,
 } from '@tallymatic/accounting-core';
-import { accounts, depreciationRuns, fixedAssets, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { accounts, depreciationRuns, fixedAssets, journalEntries, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { minorToNumber, type RunDepreciationInput } from '@tallymatic/shared';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -58,6 +58,12 @@ export async function runMonthlyDepreciation(
     ]);
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
     const alreadyRunIds = new Set(existingRuns.map((r) => r.fixedAssetId));
+    const acqJeIds = [...new Set(targetAssets.map((a) => a.acquisitionJournalEntryId).filter((id): id is string => Boolean(id)))];
+    const acqBranchRows = acqJeIds.length > 0
+      ? await tx.select({ id: journalEntries.id, branchId: journalEntries.branchId }).from(journalEntries)
+          .where(and(eq(journalEntries.organizationId, input.organizationId), inArray(journalEntries.id, acqJeIds)))
+      : [];
+    const acqBranchByJeId = new Map(acqBranchRows.map((r) => [r.id, r.branchId]));
     const posted: Array<{ assetCode: string; voucherNo: string; depreciation: number; nbvAfter: number }> = [];
 
     for (const asset of targetAssets) {
@@ -89,8 +95,9 @@ export async function runMonthlyDepreciation(
 
       const depExpCode = (asset.depreciationExpenseAccountId && codeById.get(asset.depreciationExpenseAccountId)) || NOMINAL_CODES.DEPRECIATION_EXPENSE;
       const accumCode = (asset.accumulatedDepAccountId && codeById.get(asset.accumulatedDepAccountId)) || NOMINAL_CODES.ACCUMULATED_DEPRECIATION;
-      const assetBranchId = asset.branchId ?? defaults.branchId;
-      const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, assetBranchId, 'DEP');
+      const acqBranchId = asset.acquisitionJournalEntryId ? (acqBranchByJeId.get(asset.acquisitionJournalEntryId) ?? null) : null;
+      const assetBranchId = acqBranchId ?? asset.branchId ?? defaults.branchId;
+      const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, assetBranchId, 'DEP', input.runDate);
       const journal = await postJournalInTx(tx, {
         organizationId: input.organizationId,
         branchId: assetBranchId,

@@ -2,34 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
-export interface PgErrorDetails {
-  code?: string;
-  message?: string;
-  detail?: string;
-  constraint?: string;
-  table?: string;
-  where?: string;
-}
+export interface PgErrorDetails { code?: string; message?: string; constraint?: string; table?: string; where?: string; }
 
-export interface LogRecord {
-  ts: string;
-  level: LogLevel;
-  service: 'tezaccount-api';
-  env: string;
-  event: string;
-  message: string;
-  [key: string]: unknown;
-}
+export interface LogRecord { ts: string; level: LogLevel; service: 'tezaccount-api'; env: string; event: string; message: string; [key: string]: unknown; }
 
 export type LogSink = (record: LogRecord) => void;
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
-
-const loggerState: { env: string; silent: boolean; sink: LogSink | null } = {
-  env: 'development',
-  silent: false,
-  sink: null,
-};
+const loggerState: { env: string; silent: boolean; sink: LogSink | null } = { env: 'development', silent: false, sink: null };
 
 function truncate(value: string | undefined, maxLen: number): string | undefined {
   if (!value) {
@@ -37,6 +17,40 @@ function truncate(value: string | undefined, maxLen: number): string | undefined
   }
 
   return value.length > maxLen ? `${value.slice(0, maxLen)}...` : value;
+}
+
+function scrubSqlParams(value: string | undefined): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const paramsIdx = value.indexOf('\nparams:');
+
+  if (paramsIdx >= 0) {
+    return `${value.slice(0, paramsIdx)} [params redacted]`;
+  }
+
+  const inlineIdx = value.indexOf(' params:');
+
+  if (inlineIdx >= 0 && value.includes('Failed query:')) {
+    return `${value.slice(0, inlineIdx)} [params redacted]`;
+  }
+
+  return value;
+}
+
+export function redactLogText(value: string): string {
+  const scrubbed = scrubSqlParams(value) ?? value;
+
+  return scrubbed
+    .replace(/([?&](?:token|code|secret|password|key|state|session|auth|sig|signature|callbackUrl|redirect)=)[^&\s"'<>]+/gi, '$1[redacted]')
+    .replace(/(https?:\/\/[^\s"'<>?]+)\?[^\s"'<>#]+/gi, '$1?[redacted]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[redacted]');
+}
+
+export function redactLogPath(path: string): string {
+  return path.replace(/^(\/(?:api\/public\/(?:khata|webhooks)|khata)\/)[^/?#]+/i, '$1:token');
 }
 
 function readStringField(obj: Record<string, unknown>, key: string): string | undefined {
@@ -53,27 +67,19 @@ export function extractPgErrorDetails(err: unknown): PgErrorDetails | undefined 
   const root = err as Record<string, unknown>;
   const cause = typeof root.cause === 'object' && root.cause !== null ? (root.cause as Record<string, unknown>) : undefined;
   const source = readStringField(root, 'code') ? root : cause;
+  const code = source ? readStringField(source, 'code') : undefined;
 
-  if (!source) {
+  if (!source || !code) {
     return undefined;
   }
 
-  const code = readStringField(source, 'code');
-
-  if (!code) {
-    return undefined;
-  }
-
-  const details: PgErrorDetails = {
+  return {
     code,
-    message: truncate(readStringField(source, 'message'), 500),
-    detail: truncate(readStringField(source, 'detail'), 500),
+    message: code === 'P0001' ? truncate(readStringField(source, 'message'), 300) : undefined,
     constraint: readStringField(source, 'constraint'),
     table: readStringField(source, 'table'),
-    where: truncate(readStringField(source, 'where'), 400),
+    where: truncate(readStringField(source, 'where'), 300),
   };
-
-  return details;
 }
 
 export function normalizeRequestId(raw?: string | null): string {
@@ -130,12 +136,11 @@ function formatErrorFields(err?: unknown): Record<string, unknown> {
 
     return cleanDefined({
       errorName: err.name,
-      errorMessage: truncate(err.message, 600),
-      stack: truncate(err.stack, 4000),
+      errorMessage: truncate(redactLogText(err.message), 600),
+      stack: truncate(redactLogText(err.stack ?? ''), 4000),
       pgCode: pg?.code,
       pgConstraint: pg?.constraint,
       pgTable: pg?.table,
-      pgDetail: pg?.detail,
       pgMessage: pg?.message,
       pgWhere: pg?.where,
     });
@@ -143,7 +148,7 @@ function formatErrorFields(err?: unknown): Record<string, unknown> {
 
   return {
     errorName: 'NonErrorThrow',
-    errorMessage: truncate(String(err), 600),
+    errorMessage: truncate(redactLogText(String(err)), 600),
   };
 }
 
@@ -160,7 +165,7 @@ function emitLog(
     service: 'tezaccount-api',
     env: loggerState.env,
     event,
-    message: truncate(message, 600) ?? message,
+    message: truncate(redactLogText(message), 600) ?? message,
     ...cleanDefined(fields),
     ...formatErrorFields(err),
   };

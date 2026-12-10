@@ -40,21 +40,27 @@ export function LandedCostLcDrawer({
   const filteredLayers = shipmentRef.trim()
     ? data.eligibleCostLayers.filter((l) => (l.shipmentRef ?? '').toLowerCase().includes(shipmentRef.trim().toLowerCase()))
     : data.eligibleCostLayers;
+  const effectiveLayerId = filteredLayers.some((l) => l.id === layerId) ? layerId : (filteredLayers[0]?.id ?? '');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
     try {
       if (kind === 'landed') {
-        const chosenLayerId = layerId || filteredLayers[0]?.id || data.eligibleCostLayers[0]?.id;
+        if (!effectiveLayerId) {
+          toast.error('No eligible inventory cost layer matches this shipment filter');
+
+          return;
+        }
+
         const res = await postLandedCost.mutateAsync({
           date: data.today,
           reference,
           shipmentRef: shipmentRef.trim() || undefined,
           allocationMethod: method,
           totalChargesMajor: chargesMajor,
-          targetCostLayerIds: [chosenLayerId],
-          exactChargesByLayerMajor: method === 'exact' && chosenLayerId ? { [chosenLayerId]: chargesMajor } : undefined,
+          targetCostLayerIds: [effectiveLayerId],
+          exactChargesByLayerMajor: method === 'exact' ? { [effectiveLayerId]: chargesMajor } : undefined,
         });
 
         toast.success(t('landed.toast.landedPosted', { voucherNo: res.landedCost.voucherNo }));
@@ -103,7 +109,7 @@ export function LandedCostLcDrawer({
               searchable
               label={t('landed.targetLayer')}
               placeholder={t('landed.targetLayerPlaceholder')}
-              value={layerId || filteredLayers[0]?.id || ''}
+              value={effectiveLayerId}
               onChange={setLayerId}
               options={filteredLayers.map((l) => ({
                 value: l.id,
@@ -148,7 +154,7 @@ export function LandedCostLcDrawer({
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={postLandedCost.isPending || openLc.isPending}>
+          <Button type="submit" variant="primary" disabled={postLandedCost.isPending || openLc.isPending || (kind === 'landed' && !effectiveLayerId)}>
             {kind === 'landed' ? t('landed.postLanded') : t('landed.openLc')}
           </Button>
         </div>

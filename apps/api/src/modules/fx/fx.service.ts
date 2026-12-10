@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte } from 'drizzle-orm';
 import { computeFxRevaluationDeltaMinor } from '@tallymatic/accounting-core';
 import {
   accounts,
@@ -58,11 +58,22 @@ export async function postFxRevaluation(
           throw new DomainError(`Cannot revalue base currency ${baseCurrency}`, 400, 'BASE_CURRENCY_REVAL_FORBIDDEN');
         }
 
-        const [acct] = await tx
+        const lockedAccts = await tx
           .select()
           .from(accounts)
-          .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.accountCode)))
+          .where(
+            and(
+              eq(accounts.organizationId, organizationId),
+              inArray(accounts.code, [
+                payload.accountCode,
+                NOMINAL_CODES.FX_UNREALIZED_GAIN,
+                NOMINAL_CODES.FX_UNREALIZED_LOSS,
+              ])
+            )
+          )
+          .orderBy(asc(accounts.id))
           .for('update');
+        const acct = lockedAccts.find((a) => a.code === payload.accountCode);
 
         if (!acct || acct.status !== 'active' || acct.isControlAccount) {
           throw new NotFoundError(`Active non-control account ${payload.accountCode} not found`);
@@ -122,7 +133,7 @@ export async function postFxRevaluation(
         const acctLineFx = isForeignAcct
           ? { currencyCode: acct.currencyCode.toUpperCase(), exchangeRate: normalizedRate, debitTxnMinor: 0n, creditTxnMinor: 0n }
           : {};
-        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'FXR');
+        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'FXR', payload.revaluationDate);
         const journal = await postJournalInTx(tx, {
           organizationId,
           branchId: defaults.branchId,

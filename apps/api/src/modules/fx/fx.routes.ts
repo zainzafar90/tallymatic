@@ -103,6 +103,18 @@ export function createFxRoutes(db: TallymaticDb) {
     }),
     async (c) => {
       assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'currencies_fx', 'view', 'owner', 'manager');
+      const orgId = c.get('organizationId');
+      const hideCost = await withTenantTx(
+        db,
+        orgId,
+        (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
+        { accessMode: 'read only' }
+      );
+
+      if (hideCost) {
+        throw new ForbiddenError('FX exposures are restricted by role or member cost policy');
+      }
+
       const canViewBanks = canActorViewBankDetails({
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
@@ -112,7 +124,7 @@ export function createFxRoutes(db: TallymaticDb) {
 
       return c.json(
         await listFxExposures(db, {
-          organizationId: c.get('organizationId'),
+          organizationId: orgId,
           asOfDate: c.req.query('asOfDate'),
           canViewBanks,
         })

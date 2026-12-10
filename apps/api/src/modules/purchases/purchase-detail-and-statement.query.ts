@@ -17,7 +17,7 @@ import {
   withTenantTx,
   type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber, mulQtyMinor } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, minorToNumber, mulQtyMinor } from '@tallymatic/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
 
@@ -103,8 +103,8 @@ export async function getSupplierBillDetail(db: TallymaticDb, organizationId: st
           id: bill.id, docType: bill.docType, billNumber: bill.billNumber, billDate: bill.billDate,
           dueDate: bill.dueDate, status: bill.status,
           currencyCode: bill.currencyCode, exchangeRate: Number(bill.exchangeRate), shipmentRef: bill.shipmentRef,
-          totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor),
-          balanceDueTxn: minorToNumber(bill.balanceDueMinor === 0n ? 0n : (bill.balanceDueTxnMinor || bill.balanceDueMinor)),
+          totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
+          balanceDueTxn: minorToNumber(bill.balanceDueMinor === 0n ? 0n : (bill.balanceDueTxnMinor || bill.balanceDueMinor), CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
           subtotal: minorToNumber(bill.subtotalMinor), tax: minorToNumber(bill.taxMinor),
           total: minorToNumber(bill.totalMinor), paid: minorToNumber(bill.paidMinor),
           credited: minorToNumber(creditedMinor), balanceDue: minorToNumber(bill.balanceDueMinor),
@@ -178,7 +178,7 @@ export async function getSupplierPaymentDetail(db: TallymaticDb, organizationId:
         payment: {
           id: pay.id, voucherNo: pay.voucherNo, docType: pay.docType, paymentDate: pay.paymentDate,
           currencyCode: pay.currencyCode, exchangeRate: Number(pay.exchangeRate),
-          cashAmountTxn: minorToNumber(pay.cashAmountTxnMinor || pay.cashAmountMinor),
+          cashAmountTxn: minorToNumber(pay.cashAmountTxnMinor || pay.cashAmountMinor, CURRENCY_BY_CODE.get(pay.currencyCode.toUpperCase())?.minorDigits ?? 2),
           realizedFxGainLoss: minorToNumber(pay.realizedFxGainLossMinor),
           bankCode: bank?.code ?? '', bankName: bank?.name ?? 'Bank',
           cashAmount: minorToNumber(pay.cashAmountMinor), whtAmount: minorToNumber(pay.whtAmountMinor),

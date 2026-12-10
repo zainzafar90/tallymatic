@@ -53,7 +53,13 @@ export async function applyContraDocumentUpdatesTx(
       if (dbSlice) {
         await tx
           .update(invoiceUnitSlices)
-          .set({ paidAmountMinor: sl.paidAmountMinor, remainingAmountMinor: sl.remainingAmountMinor, updatedAt: new Date() })
+          .set({
+            paidAmountMinor: sl.paidAmountMinor,
+            remainingAmountMinor: sl.remainingAmountMinor,
+            paidTxnMinor: sl.paidAmountMinor,
+            remainingTxnMinor: sl.remainingAmountMinor,
+            updatedAt: new Date(),
+          })
           .where(eq(invoiceUnitSlices.id, dbSlice.id));
       }
     }
@@ -67,6 +73,7 @@ export async function applyContraDocumentUpdatesTx(
           documentId: plan.invoice.id,
           businessUnitId: alloc.businessUnitId,
           allocationMode: 'pro_rata',
+          allocatedTxnMinor: alloc.allocatedMinor,
           allocatedAmountMinor: alloc.allocatedMinor,
         });
       }
@@ -83,7 +90,7 @@ export async function applyContraDocumentUpdatesTx(
     });
     const res = await tx
       .update(supplierBills)
-      .set({ paidMinor: nextPaid, balanceDueMinor: nextBal, status: nextStatus })
+      .set({ paidMinor: nextPaid, balanceDueMinor: nextBal, paidTxnMinor: nextPaid, balanceDueTxnMinor: nextBal, status: nextStatus })
       .where(and(eq(supplierBills.id, plan.bill.id), eq(supplierBills.status, plan.bill.status)))
       .returning({ id: supplierBills.id });
 
@@ -99,7 +106,13 @@ export async function applyContraDocumentUpdatesTx(
       if (dbSlice) {
         await tx
           .update(invoiceUnitSlices)
-          .set({ paidAmountMinor: sl.paidAmountMinor, remainingAmountMinor: sl.remainingAmountMinor, updatedAt: new Date() })
+          .set({
+            paidAmountMinor: sl.paidAmountMinor,
+            remainingAmountMinor: sl.remainingAmountMinor,
+            paidTxnMinor: sl.paidAmountMinor,
+            remainingTxnMinor: sl.remainingAmountMinor,
+            updatedAt: new Date(),
+          })
           .where(eq(invoiceUnitSlices.id, dbSlice.id));
       }
     }
@@ -113,6 +126,7 @@ export async function applyContraDocumentUpdatesTx(
           documentId: plan.bill.id,
           businessUnitId: alloc.businessUnitId,
           allocationMode: 'pro_rata',
+          allocatedTxnMinor: alloc.allocatedMinor,
           allocatedAmountMinor: alloc.allocatedMinor,
         });
       }

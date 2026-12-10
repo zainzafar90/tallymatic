@@ -60,7 +60,7 @@ export const postContraPaymentSchema = z.object({
 export const createBankReconciliationSchema = z.object({
   bankAccountId: z.string().uuid(),
   statementDate: isoDateSchema,
-  statementBalanceMajor: z.string().trim().regex(/^-?\d+(?:\.\d{1,2})?$/, 'Enter a valid statement balance'),
+  statementBalanceMajor: z.string().trim().regex(/^-?\d+(?:\.\d{1,3})?$/, 'Enter a valid statement balance'),
   reconciledLineIds: z.array(z.string().uuid()).default([]),
 });
 

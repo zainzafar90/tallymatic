@@ -140,6 +140,7 @@ export function createManufacturingRoutes(db: TallymaticDb) {
         lcId: c.req.valid('param').id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res });
@@ -160,6 +161,7 @@ export function createManufacturingRoutes(db: TallymaticDb) {
         lcId: c.req.valid('param').id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res });
@@ -180,6 +182,7 @@ export function createManufacturingRoutes(db: TallymaticDb) {
         lcId: c.req.valid('param').id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res });
@@ -200,6 +203,7 @@ export function createManufacturingRoutes(db: TallymaticDb) {
         lcId: c.req.valid('param').id,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res });

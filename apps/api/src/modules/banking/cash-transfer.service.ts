@@ -1,19 +1,22 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeForeignBankRelief, convertTxnToBaseMinor, type JournalLineInput } from '@tallymatic/accounting-core';
+import { convertTxnToBaseMinor, type JournalLineInput } from '@tallymatic/accounting-core';
 import { accounts, auditLogs, withTenantTx, type TallymaticDb } from '@tallymatic/db';
-import {
-  CURRENCY_BY_CODE, FX_RATE_SCALE, formatExchangeRateScaled,
-  type ExchangeRateScaled, type PostBankTransferInput, type PostCashVoucherInput,
-} from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, type PostBankTransferInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
-import { queryForeignBankPoolTx, resolveEffectiveExchangeRateTx, resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
+import {
+  planForeignBankInflowTx,
+  resolveEffectiveExchangeRateTx,
+  resolveForeignBankOutflowTx,
+  resolveOrgBaseCurrencyTx,
+} from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
-import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
-import { NOMINAL_CODES, QUICK_EXPENSE_CODES } from '../ledger/nominal-codes.js';
+import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+
+export { postCashVoucher } from './cash-voucher.service.js';
 
 export async function postBankTransfer(
   db: TallymaticDb,
@@ -32,7 +35,17 @@ export async function postBankTransfer(
           resolveTenantDefaultsTx(tx, organizationId),
           resolveOrgBaseCurrencyTx(tx, organizationId),
           tx.select().from(accounts)
-            .where(and(eq(accounts.organizationId, organizationId), inArray(accounts.code, [payload.fromAccountCode, payload.toAccountCode])))
+            .where(
+              and(
+                eq(accounts.organizationId, organizationId),
+                inArray(accounts.code, [
+                  payload.fromAccountCode,
+                  payload.toAccountCode,
+                  NOMINAL_CODES.FX_REALIZED_GAIN,
+                  NOMINAL_CODES.FX_REALIZED_LOSS,
+                ])
+              )
+            )
             .orderBy(asc(accounts.id))
             .for('update'),
         ]);
@@ -49,7 +62,7 @@ export async function postBankTransfer(
 
         const fromCcy = fromAcct.currencyCode.toUpperCase();
         const toCcy = toAcct.currencyCode.toUpperCase();
-        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'TRI');
+        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'TRI', payload.transferDate);
         const settledIso = `${payload.transferDate}T00:00:00.000Z`;
         let lines: JournalLineInput[];
         let baseAmountMinor: bigint;
@@ -74,10 +87,27 @@ export async function postBankTransfer(
           }
 
           baseAmountMinor = convertTxnToBaseMinor(txnMinor, fx.rateStr, fx.foreignDigits, baseDigits);
+          const inflow = await planForeignBankInflowTx(tx, {
+            organizationId,
+            bankAccount: toAcct,
+            inflowTxnMinor: txnMinor,
+            inflowBaseMinor: baseAmountMinor,
+            asOfDate: payload.transferDate,
+            currencyCode: toCcy,
+            foreignDigits: fx.foreignDigits,
+            baseDigits,
+          });
+
           lines = [
-            { accountCode: toAcct.code, description: `${voucherNo} fund ${toCcy} bank`, currencyCode: toCcy, exchangeRate: fx.rateStr, debitTxnMinor: txnMinor, creditTxnMinor: 0n, debitBaseMinor: baseAmountMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
+            { accountCode: toAcct.code, description: `${voucherNo} fund ${toCcy} bank`, currencyCode: toCcy, exchangeRate: inflow.rateStr, debitTxnMinor: txnMinor, creditTxnMinor: 0n, debitBaseMinor: inflow.bankDebitBaseMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
             { accountCode: fromAcct.code, description: `${voucherNo} transfer to ${toAcct.code}`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: baseAmountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
           ];
+
+          if (inflow.realizedFxDiffMinor > 0n) {
+            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_GAIN, description: `${voucherNo} FX overdraft repayment gain`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: inflow.realizedFxDiffMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
+          } else if (inflow.realizedFxDiffMinor < 0n) {
+            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_LOSS, description: `${voucherNo} FX overdraft repayment loss`, currencyCode: baseCurrency, debitBaseMinor: -inflow.realizedFxDiffMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
+          }
         } else if (fromCcy !== baseCurrency && toCcy === baseCurrency) {
           const fx = await resolveEffectiveExchangeRateTx(tx, { organizationId, currencyCode: fromCcy, asOfDate: payload.transferDate, explicitRate: payload.exchangeRate });
           const txnMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'transfer', fx.foreignDigits);
@@ -86,20 +116,23 @@ export async function postBankTransfer(
             throw new DomainError('Transfer amount must be positive', 400, 'INVALID_AMOUNT');
           }
 
-          const pool = await queryForeignBankPoolTx(tx, organizationId, fromAcct.id);
-
-          if (!fromAcct.allowOverdraft && pool.balanceTxnMinor < txnMinor) {
-            throw new DomainError(`Insufficient ${fromCcy} balance in ${fromAcct.code}`, 400, 'INSUFFICIENT_CASH_BALANCE');
-          }
-
-          const relief = computeForeignBankRelief({ paidTxnMinor: txnMinor, bankBalanceTxnMinor: pool.balanceTxnMinor, bankBalanceBaseMinor: pool.balanceBaseMinor });
+          const outflow = await resolveForeignBankOutflowTx(tx, {
+            organizationId,
+            bankAccount: fromAcct,
+            paidTxnMinor: txnMinor,
+            asOfDate: payload.transferDate,
+            currencyCode: fromCcy,
+            foreignDigits: fx.foreignDigits,
+            baseDigits,
+            explicitRate: payload.exchangeRate,
+          });
           const proceedsBase = convertTxnToBaseMinor(txnMinor, fx.rateStr, fx.foreignDigits, baseDigits);
-          const fxDiff = proceedsBase - relief.relievedBaseMinor;
+          const fxDiff = proceedsBase - outflow.relievedBaseMinor;
 
           baseAmountMinor = proceedsBase;
           lines = [
             { accountCode: toAcct.code, description: `${voucherNo} convert ${fromCcy} to ${baseCurrency}`, currencyCode: baseCurrency, debitBaseMinor: proceedsBase, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
-            { accountCode: fromAcct.code, description: `${voucherNo} convert out ${fromCcy}`, currencyCode: fromCcy, exchangeRate: fx.rateStr, debitTxnMinor: 0n, creditTxnMinor: txnMinor, debitBaseMinor: 0n, creditBaseMinor: relief.relievedBaseMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
+            { accountCode: fromAcct.code, description: `${voucherNo} convert out ${fromCcy}`, currencyCode: fromCcy, exchangeRate: outflow.rateStr, debitTxnMinor: 0n, creditTxnMinor: txnMinor, debitBaseMinor: 0n, creditBaseMinor: outflow.relievedBaseMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
           ];
 
           if (fxDiff > 0n) {
@@ -115,21 +148,39 @@ export async function postBankTransfer(
             throw new DomainError('Transfer amount must be positive', 400, 'INVALID_AMOUNT');
           }
 
-          const pool = await queryForeignBankPoolTx(tx, organizationId, fromAcct.id);
+          const outflow = await resolveForeignBankOutflowTx(tx, {
+            organizationId,
+            bankAccount: fromAcct,
+            paidTxnMinor: txnMinor,
+            asOfDate: payload.transferDate,
+            currencyCode: fromCcy,
+            foreignDigits: digits,
+            baseDigits,
+            explicitRate: payload.exchangeRate,
+          });
 
-          if (!fromAcct.allowOverdraft && pool.balanceTxnMinor < txnMinor) {
-            throw new DomainError(`Insufficient ${fromCcy} balance in ${fromAcct.code}`, 400, 'INSUFFICIENT_CASH_BALANCE');
-          }
+          const inflow = await planForeignBankInflowTx(tx, {
+            organizationId,
+            bankAccount: toAcct,
+            inflowTxnMinor: txnMinor,
+            inflowBaseMinor: outflow.relievedBaseMinor,
+            asOfDate: payload.transferDate,
+            currencyCode: fromCcy,
+            foreignDigits: digits,
+            baseDigits,
+          });
 
-          const relief = computeForeignBankRelief({ paidTxnMinor: txnMinor, bankBalanceTxnMinor: pool.balanceTxnMinor, bankBalanceBaseMinor: pool.balanceBaseMinor });
-          const avgScale = (relief.relievedBaseMinor * FX_RATE_SCALE + txnMinor / 2n) / txnMinor;
-          const rateStr = formatExchangeRateScaled((avgScale > 0n ? avgScale : FX_RATE_SCALE) as ExchangeRateScaled);
-
-          baseAmountMinor = relief.relievedBaseMinor;
+          baseAmountMinor = outflow.relievedBaseMinor;
           lines = [
-            { accountCode: toAcct.code, description: `${voucherNo} transfer in (${fromCcy})`, currencyCode: fromCcy, exchangeRate: rateStr, debitTxnMinor: txnMinor, creditTxnMinor: 0n, debitBaseMinor: baseAmountMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
-            { accountCode: fromAcct.code, description: `${voucherNo} transfer out (${fromCcy})`, currencyCode: fromCcy, exchangeRate: rateStr, debitTxnMinor: 0n, creditTxnMinor: txnMinor, debitBaseMinor: 0n, creditBaseMinor: baseAmountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
+            { accountCode: toAcct.code, description: `${voucherNo} transfer in (${fromCcy})`, currencyCode: fromCcy, exchangeRate: inflow.rateStr, debitTxnMinor: txnMinor, creditTxnMinor: 0n, debitBaseMinor: inflow.bankDebitBaseMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
+            { accountCode: fromAcct.code, description: `${voucherNo} transfer out (${fromCcy})`, currencyCode: fromCcy, exchangeRate: outflow.rateStr, debitTxnMinor: 0n, creditTxnMinor: txnMinor, debitBaseMinor: 0n, creditBaseMinor: baseAmountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
           ];
+
+          if (inflow.realizedFxDiffMinor > 0n) {
+            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_GAIN, description: `${voucherNo} FX overdraft repayment gain`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: inflow.realizedFxDiffMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
+          } else if (inflow.realizedFxDiffMinor < 0n) {
+            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_LOSS, description: `${voucherNo} FX overdraft repayment loss`, currencyCode: baseCurrency, debitBaseMinor: -inflow.realizedFxDiffMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
+          }
         } else {
           throw new DomainError(`Direct transfer between ${fromCcy} and ${toCcy} banks is unsupported; route via ${baseCurrency}`, 400, 'CROSS_FOREIGN_TRANSFER_UNSUPPORTED');
         }
@@ -150,71 +201,5 @@ export async function postBankTransfer(
     });
 
     return { transfer: result, replayed };
-  });
-}
-
-export async function postCashVoucher(
-  db: TallymaticDb,
-  input: PostCashVoucherInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
-) {
-  return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
-    const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId, scope: 'POST:/api/banking/vouchers', idempotencyKey, requestPayload: payload, statusCode: 201,
-      execute: async () => {
-        const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'voucher');
-
-        if (amountMinor <= 0n) {
-          throw new DomainError('Voucher amount must be positive', 400, 'INVALID_AMOUNT');
-        }
-
-        const [defaults, { baseCurrency }] = await Promise.all([
-          resolveTenantDefaultsTx(tx, organizationId),
-          resolveOrgBaseCurrencyTx(tx, organizationId),
-        ]);
-
-        if (payload.docType === 'EP' && QUICK_EXPENSE_CODES.includes(payload.offsetAccountCode)) {
-          await ensureDefaultCoaAccountsTx(tx, organizationId, [payload.offsetAccountCode]);
-        }
-
-        const [[bankAcct], [offsetAcct]] = await Promise.all([
-          tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.bankAccountCode))).limit(1),
-          tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.offsetAccountCode))).limit(1),
-        ]);
-
-        if (!bankAcct || !bankAcct.isBankOrCash || bankAcct.status !== 'active' || !bankAcct.allowPaymentReceipt) {
-          throw new DomainError(`Invalid cash/bank account ${payload.bankAccountCode}`, 400, 'INVALID_BANK_NOMINAL');
-        }
-
-        if (bankAcct.currencyCode.toUpperCase() !== baseCurrency) {
-          throw new DomainError(`Cash vouchers require a ${baseCurrency} account; use Bank Transfer or Supplier Bill/Payment for ${bankAcct.currencyCode}`, 400, 'FOREIGN_BANK_VOUCHER_UNSUPPORTED');
-        }
-
-        if (!offsetAcct || offsetAcct.status !== 'active' || offsetAcct.isControlAccount) {
-          throw new DomainError(`Invalid offset nominal ${payload.offsetAccountCode}`, 400, 'INVALID_OFFSET_NOMINAL');
-        }
-
-        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType);
-        const settledIso = `${payload.voucherDate}T00:00:00.000Z`;
-        const isExpense = payload.docType === 'EP';
-        const journal = await postJournalInTx(tx, {
-          organizationId, branchId: defaults.branchId, actorId, voucherType: payload.docType, voucherNo,
-          entryDate: payload.voucherDate, reference: payload.reference ?? voucherNo, memo: payload.memo,
-          lines: [
-            { accountCode: isExpense ? offsetAcct.code : bankAcct.code, description: payload.memo, debitBaseMinor: amountMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
-            { accountCode: isExpense ? bankAcct.code : offsetAcct.code, description: payload.memo, debitBaseMinor: 0n, creditBaseMinor: amountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
-          ],
-        });
-
-        await tx.insert(auditLogs).values({
-          organizationId, actorId, eventType: 'post', entityType: 'cash_voucher', entityId: journal.id,
-          diffJson: { voucherNo, docType: payload.docType, amountMinor: amountMinor.toString() },
-        });
-
-        return { id: journal.id, voucherNo, docType: payload.docType, amountMinor: amountMinor.toString() };
-      },
-    });
-
-    return { voucher: result, replayed };
   });
 }

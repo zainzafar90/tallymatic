@@ -1,5 +1,6 @@
+import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import { computeFxRevaluationDeltaMinor, type JournalLineInput } from '@tallymatic/accounting-core';
-import { auditLogs, fxRevaluations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
+import { accounts, auditLogs, fxRevaluations, withTenantTx, type TallymaticDb } from '@tallymatic/db';
 import { minorToNumber, normalizeExchangeRateString, type RunMonthEndRevaluationInput } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -26,6 +27,27 @@ export async function runMonthEndFxRevaluation(
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId, scope: 'POST:/api/fx/revalue-month-end', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
+        /* Serialize concurrent month-end revaluations in deterministic ID order */
+        await tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(
+            and(
+              eq(accounts.organizationId, organizationId),
+              or(
+                eq(accounts.isBankOrCash, true),
+                inArray(accounts.code, [
+                  NOMINAL_CODES.TRADE_CREDITORS,
+                  NOMINAL_CODES.LC_LIABILITY,
+                  NOMINAL_CODES.FX_UNREALIZED_GAIN,
+                  NOMINAL_CODES.FX_UNREALIZED_LOSS,
+                ])
+              )
+            )
+          )
+          .orderBy(asc(accounts.id))
+          .for('update');
+
         const [defaults, { baseCurrency, baseDigits, exposures }] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
           collectFxExposuresTx(tx, organizationId, payload.revaluationDate, canViewBanks !== false),
@@ -76,7 +98,8 @@ export async function runMonthEndFxRevaluation(
           const journal = await postJournalInTx(tx, {
             organizationId, branchId: defaults.branchId, actorId, voucherType: 'FXR', voucherNo,
             entryDate: payload.revaluationDate, reference: `${exp.currencyCode}@${closingRateStr}`,
-            memo: payload.notes ?? `Month-End FX Revaluation ${exp.currencyCode} (${label})`, lines,
+            memo: payload.notes ?? `Month-End FX Revaluation ${exp.currencyCode} (${label})`,
+            sourceEntityType: 'fx_month_end_revaluation', lines,
           });
           const revLines: JournalLineInput[] = lines.map((l) => ({
             ...l,
@@ -89,7 +112,8 @@ export async function runMonthEndFxRevaluation(
           const revJournal = await postJournalInTx(tx, {
             organizationId, branchId: defaults.branchId, actorId, voucherType: 'FXR', voucherNo: reversalVoucherNo,
             entryDate: payload.reversalDate, reference: `REV-AUTO:${voucherNo}`,
-            memo: `Auto-reversal of ${voucherNo} (${exp.currencyCode})`, lines: revLines,
+            memo: `Auto-reversal of ${voucherNo} (${exp.currencyCode})`,
+            sourceEntityType: 'fx_month_end_revaluation', lines: revLines,
           });
 
           await tx.insert(fxRevaluations).values({

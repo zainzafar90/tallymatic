@@ -30,11 +30,7 @@ export function FxMonthEndDrawer({
   const exposures = exposuresQuery.data?.exposures ?? [];
   const uniqueCurrencies = [...new Set(exposures.map((e) => e.currencyCode))];
 
-  function latestRateFor(ccy: string): string {
-    if (rateOverrides[ccy] !== undefined) {
-      return rateOverrides[ccy];
-    }
-
+  function latestSavedRateFor(ccy: string): string {
     const found = data.rates.find((r) => r.currencyCode === ccy);
 
     return found ? String(found.rateToBase) : '';
@@ -46,7 +42,7 @@ export function FxMonthEndDrawer({
     const closingRates: Record<string, string> = {};
 
     for (const ccy of uniqueCurrencies) {
-      const val = latestRateFor(ccy).trim();
+      const val = (rateOverrides[ccy] ?? '').trim();
 
       if (val) {
         closingRates[ccy] = val;
@@ -146,17 +142,20 @@ export function FxMonthEndDrawer({
 
         {uniqueCurrencies.length > 0 && (
           <div className="grid grid-cols-2 gap-3">
-            {uniqueCurrencies.map((ccy) => (
-              <Input
-                key={ccy}
-                label={`Closing Rate (${ccy} → ${data.baseCurrency})`}
-                isMono
-                placeholder="280.0000"
-                value={latestRateFor(ccy)}
-                onChange={(e) => setRateOverrides((prev) => ({ ...prev, [ccy]: e.target.value }))}
-                required
-              />
-            ))}
+            {uniqueCurrencies.map((ccy) => {
+              const savedHint = latestSavedRateFor(ccy);
+
+              return (
+                <Input
+                  key={ccy}
+                  label={`Closing Rate Override (${ccy} → ${data.baseCurrency})`}
+                  isMono
+                  placeholder={savedHint ? `Auto as of ${revaluationDate} (latest ${savedHint})` : `Auto as of ${revaluationDate}`}
+                  value={rateOverrides[ccy] ?? ''}
+                  onChange={(e) => setRateOverrides((prev) => ({ ...prev, [ccy]: e.target.value }))}
+                />
+              );
+            })}
           </div>
         )}
 

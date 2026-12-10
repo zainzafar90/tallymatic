@@ -1,7 +1,7 @@
 import { desc } from 'drizzle-orm';
 import { computeAgingBuckets } from '@tallymatic/accounting-core';
 import { customers, salesInvoices, supplierBills, suppliers, type TallymaticTx } from '@tallymatic/db';
-import { minorToNumber, resolveReportVariant } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, minorToNumber, resolveReportVariant } from '@tallymatic/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
@@ -115,7 +115,7 @@ export async function runSalesAndPurchasesEngine(
       return {
         date: b.billDate, docType: b.docType, number: b.billNumber,
         supplier: suppById.get(b.supplierId) ?? 'Supplier', currency: b.currencyCode,
-        rate: Number(b.exchangeRate), foreignTotal: minorToNumber((b.totalTxnMinor || b.totalMinor) * sign),
+        rate: Number(b.exchangeRate), foreignTotal: minorToNumber((b.totalTxnMinor || b.totalMinor) * sign, CURRENCY_BY_CODE.get(b.currencyCode.toUpperCase())?.minorDigits ?? 2),
         total: minorToNumber(b.totalMinor * sign), balance: minorToNumber(b.balanceDueMinor * sign),
         shipmentRef: b.shipmentRef ?? '-', status: b.status,
       };

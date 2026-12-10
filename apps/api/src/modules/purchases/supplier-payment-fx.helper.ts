@@ -1,6 +1,5 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  computeForeignBankRelief,
   convertTxnToBaseMinor,
   transitionInvoiceSettlement,
 } from '@tallymatic/accounting-core';
@@ -8,11 +7,9 @@ import {
   accounts, auditLogs, businessUnits, invoiceUnitSlices, receiptUnitAllocations,
   supplierBills, supplierPayments, type TallymaticTx,
 } from '@tallymatic/db';
-import {
-  CURRENCY_BY_CODE, FX_RATE_SCALE, formatExchangeRateScaled, type ExchangeRateScaled, type RecordSupplierPaymentInput,
-} from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, type RecordSupplierPaymentInput } from '@tallymatic/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
-import { queryForeignBankPoolTx, resolveEffectiveExchangeRateTx } from '../fx/fx-context.helper.js';
+import { resolveEffectiveExchangeRateTx, resolveForeignBankOutflowTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -63,22 +60,19 @@ export async function recordForeignSupplierPaymentTx(
   const bankIsForeign = bankCurrency === paymentCurrency;
 
   if (bankIsForeign) {
-    const pool = await queryForeignBankPoolTx(tx, organizationId, bankAccount.id);
-
-    if (!bankAccount.allowOverdraft && pool.balanceTxnMinor < cashTxnMinor) {
-      throw new DomainError(`Insufficient ${paymentCurrency} balance in ${bankAccount.code} · ${bankAccount.name}`, 400, 'INSUFFICIENT_CASH_BALANCE');
-    }
-
-    const relief = computeForeignBankRelief({
+    const outflow = await resolveForeignBankOutflowTx(tx, {
+      organizationId,
+      bankAccount,
       paidTxnMinor: cashTxnMinor,
-      bankBalanceTxnMinor: pool.balanceTxnMinor,
-      bankBalanceBaseMinor: pool.balanceBaseMinor,
+      asOfDate: payload.paymentDate,
+      currencyCode: paymentCurrency,
+      foreignDigits,
+      baseDigits,
+      explicitRate: payload.exchangeRate,
     });
 
-    cashBaseMinor = relief.relievedBaseMinor;
-    const derivedScale = (cashBaseMinor * FX_RATE_SCALE + cashTxnMinor / 2n) / cashTxnMinor;
-
-    settlementRateStr = formatExchangeRateScaled((derivedScale > 0n ? derivedScale : FX_RATE_SCALE) as ExchangeRateScaled);
+    cashBaseMinor = outflow.relievedBaseMinor;
+    settlementRateStr = outflow.rateStr;
     whtBaseMinor = whtTxnMinor > 0n ? convertTxnToBaseMinor(whtTxnMinor, settlementRateStr, foreignDigits, baseDigits) : 0n;
   } else {
     const fx = await resolveEffectiveExchangeRateTx(tx, {

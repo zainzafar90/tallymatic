@@ -29,6 +29,9 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/sales/invoices/[^/]+/void$', ['sales_invoices', 'void']),
   r('POST', '^/api/sales/orders$', ['sales_orders', 'add']),
   r('POST', '^/api/sales/pipeline$', ['sales_orders', 'add'], ['sales_quotations', 'add']),
+  r('PATCH', '^/api/sales/quotes/[^/]+$', ['sales_quotations', 'edit'], ['sales_quotations', 'modify']),
+  r('POST', '^/api/sales/quotes/[^/]+/approve$', ['sales_quotations', 'approve']),
+  r('POST', '^/api/sales/quotes/[^/]+/(reject|reopen)$', ['sales_quotations', 'edit'], ['sales_quotations', 'modify']),
   r('POST', '^/api/sales/quotes/[^/]+/convert$', ['sales_orders', 'add']),
   r('POST', '^/api/sales/orders/[^/]+/dispatch$', ['gdn', 'add']),
   r('POST', '^/api/sales/orders/[^/]+/invoice$', ['sales_invoices', 'add']),
@@ -104,6 +107,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/tax/fiscal-outbox/enqueue$', ['sales_invoices', 'add']),
   r('POST', '^/api/fx/rates$', ['currencies_fx', 'add']),
   r('POST', '^/api/fx/revalue$', ['fx_revaluation', 'add']),
+  r('POST', '^/api/fx/revalue-month-end$', ['fx_revaluation', 'add']),
   r('POST', '^/api/fixed-assets$', ['asset_register', 'add']),
   r('POST', '^/api/fixed-assets/depreciation/run$', ['depreciation_runs', 'add']),
   r('POST', '^/api/fixed-assets/[^/]+/dispose$', ['asset_disposals', 'add']),
@@ -129,6 +133,20 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/platform/import$', ['data_migration', 'import']),
   r('POST', '^/api/platform/messages$', ['whatsapp_reminders', 'add']),
 ];
+
+export function isWriteRouteCovered(method: string, path: string): boolean {
+  const upper = method.toUpperCase();
+
+  if (!STATE_CHANGING.has(upper)) {
+    return true;
+  }
+
+  if (EXEMPT_EXACT.has(`${upper}:${path}`) || EXEMPT_PREFIXES.some((p) => path.startsWith(p))) {
+    return true;
+  }
+
+  return WRITE_ROUTE_RULES.some((item) => item.method === upper && item.pattern.test(path));
+}
 
 export function enforceRoutePermissions(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {

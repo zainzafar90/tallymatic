@@ -10,6 +10,7 @@ import {
   createDb,
   users,
 } from '@tallymatic/db';
+import { logError, logWarn, redactLogText } from './logger.js';
 
 export interface AuthSessionResult {
   user?: { id: string; email?: string };
@@ -44,6 +45,21 @@ export function createAuth(options: {
     baseURL: options.baseUrl,
     basePath: '/api/auth',
     trustedOrigins: options.trustedOrigins,
+    onAPIError: {
+      throw: true,
+    },
+    logger: {
+      level: 'error',
+      log: (level, message) => {
+        const safeMsg = typeof message === 'string' ? redactLogText(message).slice(0, 200) : 'Better Auth event';
+
+        if (level === 'error') {
+          logError('auth.internal_error', safeMsg);
+        } else if (level === 'warn') {
+          logWarn('auth.internal_warn', safeMsg);
+        }
+      },
+    },
     advanced: {
       useSecureCookies: Boolean(options.isProduction),
       database: {

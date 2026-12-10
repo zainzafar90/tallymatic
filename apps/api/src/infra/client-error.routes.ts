@@ -1,7 +1,10 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { logError } from './logger.js';
+import { logWarn, redactLogPath } from './logger.js';
 import { createPublicRateLimiter } from './public-rate-limit.js';
 import type { ApiEnv } from './tenant-context.js';
+
+const MAX_GLOBAL_PER_MINUTE = 120;
+const GLOBAL_WINDOW_MS = 60_000;
 
 const clientErrorPayloadSchema = z.object({
   source: z.enum(['react_boundary', 'window_error', 'unhandled_rejection']),
@@ -15,6 +18,8 @@ const clientErrorPayloadSchema = z.object({
 
 export function createClientErrorRoutes() {
   const app = new OpenAPIHono<ApiEnv>();
+  let globalWindowStart = Date.now();
+  let globalCount = 0;
 
   app.use('/api/public/client-errors', createPublicRateLimiter({ postLimitPerMinute: 20, getLimitPerMinute: 20 }));
 
@@ -42,18 +47,33 @@ export function createClientErrorRoutes() {
       },
     }),
     async (c) => {
-      const body = c.req.valid('json');
+      const now = Date.now();
+
+      if (now - globalWindowStart >= GLOBAL_WINDOW_MS) {
+        globalWindowStart = now;
+        globalCount = 0;
+      }
+
       const requestId = c.get('requestId');
+
+      if (globalCount >= MAX_GLOBAL_PER_MINUTE) {
+        return c.json({ ok: true, requestId }, 202);
+      }
+
+      globalCount += 1;
+
+      const body = c.req.valid('json');
       const userAgent = c.req.header('user-agent')?.slice(0, 200);
 
-      logError('web.exception', `Web ${body.source}: ${body.message}`, undefined, {
+      logWarn('web.exception', `Web ${body.source}: ${body.message}`, {
         requestId,
+        untrusted: true,
         source: body.source,
         errorName: body.name,
         errorMessage: body.message,
         stack: body.stack,
         componentStack: body.componentStack,
-        route: body.route,
+        route: body.route ? redactLogPath(body.route) : undefined,
         apiRequestId: body.apiRequestId,
         userAgent,
       });

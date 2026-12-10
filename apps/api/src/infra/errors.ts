@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { AccountingValidationError, InvalidTransitionError } from '@tallymatic/accounting-core';
-import { extractPgErrorDetails, logError, logWarn } from './logger.js';
+import { extractPgErrorDetails, logError, logWarn, redactLogPath } from './logger.js';
 
 export class DomainError extends Error {
   readonly statusCode: ContentfulStatusCode;
@@ -59,7 +59,7 @@ function readErrorContext(c: Context) {
   return {
     requestId: vars.requestId,
     method: c.req.method,
-    path: c.req.path,
+    path: redactLogPath(c.req.path),
     organizationId: vars.organizationId,
     actorId: vars.actorId,
     actorRole: vars.actorRole,
@@ -102,16 +102,24 @@ export function handleApiError(err: Error, c: Context): Response {
 
   const pg = extractPgErrorDetails(err);
   const pgCode = pg?.code;
+  const safePgFields = {
+    pgCode,
+    pgConstraint: pg?.constraint,
+    pgTable: pg?.table,
+    pgWhere: pg?.where,
+  };
 
   if (pgCode === '23505' || pgCode === '40001' || pgCode === '40P01') {
-    logWarn('db.conflict', `PostgreSQL conflict (${pgCode})`, { ...ctx, status: 409 }, err);
+    logWarn('db.conflict', `PostgreSQL conflict (${pgCode})`, { ...ctx, ...safePgFields, status: 409 });
 
     return c.json(errorBody('UNIQUE_CONFLICT', 'Duplicate record or concurrent conflict', ctx.requestId), 409);
   }
 
   if (pgCode === 'P0001') {
-    logError('db.invariant_violation', pg?.message ?? 'PostgreSQL trigger invariant violated', err, {
+    logError('db.invariant_violation', pg?.message ?? 'PostgreSQL trigger invariant violated', undefined, {
       ...ctx,
+      ...safePgFields,
+      pgMessage: pg?.message,
       status: 409,
     });
 
@@ -122,7 +130,11 @@ export function handleApiError(err: Error, c: Context): Response {
   }
 
   if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02' || pgCode === '22003') {
-    logWarn('db.constraint_error', `PostgreSQL constraint/input error (${pgCode})`, { ...ctx, status: 400 }, err);
+    logWarn('db.constraint_error', `PostgreSQL constraint/input error (${pgCode})`, {
+      ...ctx,
+      ...safePgFields,
+      status: 400,
+    });
 
     return c.json(
       errorBody('INVALID_REFERENCE', 'Invalid input or referenced record in this organization', ctx.requestId),

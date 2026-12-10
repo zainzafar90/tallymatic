@@ -11,6 +11,7 @@ import {
 } from '@tallymatic/db';
 import type { TrancheAllocationMode } from '@tallymatic/shared';
 import { DomainError } from '../../infra/errors.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import {
@@ -48,6 +49,8 @@ export async function settleClearedPdcpInTx(
     allocationMode: TrancheAllocationMode;
   }
 ): Promise<{ settlementId: string; voucherNo: string }> {
+  const { baseCurrency } = await resolveOrgBaseCurrencyTx(tx, params.organizationId);
+
   /* Lock supplier before bills */
   await tx
     .select({ id: suppliers.id })
@@ -61,6 +64,7 @@ export async function settleClearedPdcpInTx(
       and(
         eq(supplierBills.supplierId, params.pdc.partyId),
         eq(supplierBills.docType, 'VI'),
+        eq(supplierBills.currencyCode, baseCurrency),
         gt(supplierBills.balanceDueMinor, 0n)
       )
     )
@@ -126,7 +130,14 @@ export async function settleClearedPdcpInTx(
       voucherNo,
       supplierId: params.pdc.partyId,
       paymentDate: params.clearDate,
+      currencyCode: baseCurrency,
+      exchangeRate: '1.00000000',
       bankAccountId: params.bankAccount.id,
+      cashAmountTxnMinor: params.pdc.amountMinor,
+      whtAmountTxnMinor: 0n,
+      totalSettledTxnMinor: params.pdc.amountMinor,
+      unallocatedTxnMinor: unallocatedMinor,
+      realizedFxGainLossMinor: 0n,
       cashAmountMinor: params.pdc.amountMinor,
       whtAmountMinor: 0n,
       totalSettledMinor: params.pdc.amountMinor,

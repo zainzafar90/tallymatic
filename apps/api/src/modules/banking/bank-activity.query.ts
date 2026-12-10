@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   accounts, journalEntries, journalLines, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
 import { BANK_VOUCHER_LABELS, loadHiddenEntryIdsTx, loadHiddenLedgerEntryIdsTx } from './bank-hidden-entries.helper.js';
 import { queryBankLedgerPageTx } from './bank-ledger-page.query.js';
 
@@ -62,7 +62,7 @@ export async function getRecentBankActivity(
             currencyCode: bank?.currencyCode ?? 'PKR',
             voucherType: l.voucherType, typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType,
             voucherNo: l.voucherNo, reference: l.reference ?? '', description: l.description || l.memo || '',
-            moneyInTxn: minorToNumber(l.debitTxnMinor), moneyOutTxn: minorToNumber(l.creditTxnMinor),
+            moneyInTxn: minorToNumber(l.debitTxnMinor, CURRENCY_BY_CODE.get((bank?.currencyCode ?? 'PKR').toUpperCase())?.minorDigits ?? 2), moneyOutTxn: minorToNumber(l.creditTxnMinor, CURRENCY_BY_CODE.get((bank?.currencyCode ?? 'PKR').toUpperCase())?.minorDigits ?? 2),
             moneyIn: minorToNumber(l.debitBaseMinor), moneyOut: minorToNumber(l.creditBaseMinor),
           };
         }),
@@ -105,19 +105,19 @@ export async function getBankAccountLedger(
           id: acct.id, code: acct.code, name: acct.name, currencyCode: acct.currencyCode,
           bankName: acct.bankName ?? null, bankAccountNo: acct.bankAccountNo ?? null, iban: acct.iban ?? null,
         },
-        openingBalance: minorToNumber(page.openingMinor),
-        closingBalance: minorToNumber(page.closingMinor),
-        endingBalance: minorToNumber(page.endingMinor),
+        openingBalance: minorToNumber(page.openingMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
+        closingBalance: minorToNumber(page.closingMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
+        endingBalance: minorToNumber(page.endingMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
         truncated: page.rows.length < page.totalRows,
         totalRows: page.totalRows,
-        totalMoneyIn: minorToNumber(page.totalInMinor),
-        totalMoneyOut: minorToNumber(page.totalOutMinor),
+        totalMoneyIn: minorToNumber(page.totalInMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
+        totalMoneyOut: minorToNumber(page.totalOutMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
         rows: page.rows.map((r) => ({
           id: r.id, entryDate: r.entryDate, voucherType: r.voucherType,
           typeLabel: BANK_VOUCHER_LABELS[r.voucherType] ?? r.voucherType,
           voucherNo: r.voucherNo, reference: r.reference ?? '', description: r.description || r.memo || '',
-          moneyIn: minorToNumber(r.debitMinor), moneyOut: minorToNumber(r.creditMinor),
-          runningBalance: minorToNumber(r.runningMinor),
+          moneyIn: minorToNumber(r.debitMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2), moneyOut: minorToNumber(r.creditMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
+          runningBalance: minorToNumber(r.runningMinor, CURRENCY_BY_CODE.get(acct.currencyCode.toUpperCase())?.minorDigits ?? 2),
         })),
       };
     },

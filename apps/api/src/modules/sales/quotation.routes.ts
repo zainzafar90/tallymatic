@@ -108,7 +108,7 @@ export function createQuotationRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Updated in-progress quotation' } },
     }),
     async (c) => {
-      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'edit');
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const data = await updateSalesQuotation(db, { ...body, organizationId: c.get('organizationId'), quoteId: id, actorId: c.get('actorId') });
@@ -160,7 +160,7 @@ export function createQuotationRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Rejected quotation' } },
     }),
     async (c) => {
-      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'edit');
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
       const data = await transitionSalesQuotationStatus(db, {
         organizationId: c.get('organizationId'),
         quoteId: c.req.valid('param').id,
@@ -181,7 +181,7 @@ export function createQuotationRoutes(db: TallymaticDb) {
       responses: { 200: { description: 'Reopened rejected quotation' } },
     }),
     async (c) => {
-      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'edit');
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
       const data = await transitionSalesQuotationStatus(db, {
         organizationId: c.get('organizationId'),
         quoteId: c.req.valid('param').id,

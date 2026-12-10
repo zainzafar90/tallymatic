@@ -169,6 +169,9 @@ export async function persistSupplierBillCreditTx(
         creditedAmountMinor: sl.creditedAmountMinor,
         paidAmountMinor: sl.paidAmountMinor,
         remainingAmountMinor: sl.remainingAmountMinor,
+        creditedTxnMinor: sl.creditedAmountMinor,
+        paidTxnMinor: sl.paidAmountMinor,
+        remainingTxnMinor: sl.remainingAmountMinor,
         updatedAt: new Date(),
       }).where(eq(invoiceUnitSlices.id, target.id));
 
@@ -180,6 +183,7 @@ export async function persistSupplierBillCreditTx(
           documentId: plan.bill.id,
           businessUnitId: target.businessUnitId,
           allocationMode: 'pro_rata',
+          allocatedTxnMinor: reducedMinor,
           allocatedAmountMinor: reducedMinor,
         });
       }
@@ -194,7 +198,10 @@ export async function persistSupplierBillCreditTx(
     creditedMinor: appliedEffective,
   });
 
-  await tx.update(supplierBills).set({ balanceDueMinor: nextBal, status: nextStatus }).where(eq(supplierBills.id, plan.bill.id));
+  await tx
+    .update(supplierBills)
+    .set({ balanceDueMinor: nextBal, balanceDueTxnMinor: nextBal, status: nextStatus })
+    .where(eq(supplierBills.id, plan.bill.id));
 
   for (const co of plan.adjusted.crossOffsets) {
     await tx.insert(interUnitClearingEntries).values({

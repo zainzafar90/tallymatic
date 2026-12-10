@@ -3,7 +3,7 @@ import {
   accounts, businessUnits, invoiceUnitSlices, products, purchaseOrderLines,
   purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TallymaticDb,
 } from '@tallymatic/db';
-import { minorToNumber } from '@tallymatic/shared';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tallymatic/shared';
 import { todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
@@ -158,8 +158,8 @@ export async function getPurchasesOverview(
         currencyCode: bill.currencyCode,
         exchangeRate: Number(bill.exchangeRate),
         shipmentRef: bill.shipmentRef,
-        totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor),
-        balanceDueTxn: minorToNumber(bill.balanceDueTxnMinor || bill.balanceDueMinor),
+        totalTxn: minorToNumber(bill.totalTxnMinor || bill.totalMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
+        balanceDueTxn: minorToNumber(bill.balanceDueTxnMinor || bill.balanceDueMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
         total: minorToNumber(bill.totalMinor),
         totalMinor: bill.totalMinor.toString(),
         paid: minorToNumber(bill.paidMinor),
@@ -173,7 +173,7 @@ export async function getPurchasesOverview(
             businessUnitId: sl.businessUnitId, unitCode: unit?.code ?? 'GEN', unitName: unit?.name ?? 'General',
             colorHex: unit?.colorHex ?? '#0F766E', original: minorToNumber(sl.originalAmountMinor),
             paid: minorToNumber(sl.paidAmountMinor), remaining: minorToNumber(sl.remainingAmountMinor),
-            remainingMinor: sl.remainingAmountMinor.toString(), remainingTxn: minorToNumber(sl.remainingTxnMinor || sl.remainingAmountMinor),
+            remainingMinor: sl.remainingAmountMinor.toString(), remainingTxn: minorToNumber(sl.remainingTxnMinor || sl.remainingAmountMinor, CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2),
           };
         }),
       })),
@@ -181,7 +181,7 @@ export async function getPurchasesOverview(
         id: p.id, docType: p.docType, status: p.status, voucherNo: p.voucherNo, supplierId: p.supplierId,
         supplierName: supNameById.get(p.supplierId) ?? 'Supplier', paymentDate: p.paymentDate,
         currencyCode: p.currencyCode, exchangeRate: Number(p.exchangeRate),
-        cashAmountTxn: minorToNumber(p.cashAmountTxnMinor || p.cashAmountMinor),
+        cashAmountTxn: minorToNumber(p.cashAmountTxnMinor || p.cashAmountMinor, CURRENCY_BY_CODE.get(p.currencyCode.toUpperCase())?.minorDigits ?? 2),
         realizedFxGainLoss: minorToNumber(p.realizedFxGainLossMinor),
         cashAmount: minorToNumber(p.cashAmountMinor), whtAmount: minorToNumber(p.whtAmountMinor),
         totalSettled: minorToNumber(p.totalSettledMinor), unallocated: minorToNumber(p.unallocatedMinor),

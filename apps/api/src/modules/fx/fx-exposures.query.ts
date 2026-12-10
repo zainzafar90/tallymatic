@@ -30,12 +30,26 @@ export async function collectFxExposuresTx(
   const [acctRows, supRows, entryRows, lineRows] = await Promise.all([
     tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)),
     tx.select({ id: suppliers.id, name: suppliers.businessName }).from(suppliers).where(eq(suppliers.organizationId, organizationId)),
-    tx.select({ id: journalEntries.id }).from(journalEntries)
+    tx.select({
+      id: journalEntries.id,
+      voucherType: journalEntries.voucherType,
+      reversalOfEntryId: journalEntries.reversalOfEntryId,
+    }).from(journalEntries)
       .where(and(eq(journalEntries.organizationId, organizationId), inArray(journalEntries.status, ['posted', 'reversed']), lte(journalEntries.entryDate, asOfDate))),
-    tx.select().from(journalLines)
-      .where(and(eq(journalLines.organizationId, organizationId), ne(journalLines.currencyCode, baseCurrency))),
+    tx.select({ line: journalLines })
+      .from(journalLines)
+      .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
+      .where(
+        and(
+          eq(journalLines.organizationId, organizationId),
+          ne(journalLines.currencyCode, baseCurrency),
+          inArray(journalEntries.status, ['posted', 'reversed']),
+          lte(journalEntries.entryDate, asOfDate)
+        )
+      ),
   ]);
-  const activeEntryIds = new Set(entryRows.map((e) => e.id));
+  const entryById = new Map(entryRows.map((e) => [e.id, e]));
+  const vpEntryIds = new Set(entryRows.filter((e) => e.voucherType === 'VP' || e.voucherType === 'VPW').map((e) => e.id));
   const acctById = new Map(acctRows.map((a) => [a.id, a]));
   const apAcct = acctRows.find((a) => a.code === NOMINAL_CODES.TRADE_CREDITORS);
   const lcAcct = acctRows.find((a) => a.code === NOMINAL_CODES.LC_LIABILITY);
@@ -44,8 +58,10 @@ export async function collectFxExposuresTx(
   const apAgg = new Map<string, { partyId: string | null; ccy: string; foreign: bigint; base: bigint }>();
   const lcAgg = new Map<string, { partyId: string | null; ccy: string; foreign: bigint; base: bigint }>();
 
-  for (const line of lineRows) {
-    if (!activeEntryIds.has(line.journalEntryId)) {
+  for (const { line } of lineRows) {
+    const entry = entryById.get(line.journalEntryId);
+
+    if (!entry) {
       continue;
     }
 
@@ -69,6 +85,16 @@ export async function collectFxExposuresTx(
 
       bankAgg.set(acct.id, { foreign: prev.foreign + netForeign, base: prev.base + netBase });
     } else if (apAcct && acct.id === apAcct.id) {
+      /* Skip unapplied VP advance & its reversal (IFRIC 22) */
+      const isAdvanceLine =
+        !line.businessUnitId &&
+        line.partyType === 'supplier' &&
+        (vpEntryIds.has(entry.id) || (entry.reversalOfEntryId !== null && vpEntryIds.has(entry.reversalOfEntryId)));
+
+      if (isAdvanceLine) {
+        continue;
+      }
+
       const key = `${line.partyId ?? 'general'}::${ccy}`;
       const prev = apAgg.get(key) ?? { partyId: line.partyId ?? null, ccy, foreign: 0n, base: 0n };
 
@@ -106,7 +132,6 @@ export async function collectFxExposuresTx(
 
   if (apAcct) {
     for (const item of apAgg.values()) {
-      /* Skip net debit AP advances (non-monetary under IFRIC 22) */
       if (item.foreign >= 0n) {
         continue;
       }
@@ -148,7 +173,7 @@ export async function listFxExposures(
     db,
     params.organizationId,
     async (tx) => {
-      const { baseCurrency, exposures } = await collectFxExposuresTx(tx, params.organizationId, cutoff, params.canViewBanks !== false);
+      const { baseCurrency, baseDigits, exposures } = await collectFxExposuresTx(tx, params.organizationId, cutoff, params.canViewBanks !== false);
 
       return {
         asOfDate: cutoff,
@@ -161,7 +186,7 @@ export async function listFxExposures(
           partyName: e.partyName,
           currencyCode: e.currencyCode,
           foreignBalance: minorToNumber(e.foreignBalanceMinor, e.foreignDigits),
-          historicalBase: minorToNumber(e.historicalBaseMinor),
+          historicalBase: minorToNumber(e.historicalBaseMinor, baseDigits),
         })),
       };
     },

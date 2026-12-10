@@ -73,7 +73,7 @@ export async function persistBillFixedAssetsTx(
         assetCode: meta.assetCode.toUpperCase(),
         name: meta.name ?? item.description,
         category: meta.category,
-        branchId: meta.branchId ?? params.branchId,
+        branchId: params.branchId,
         sourceBillId: params.billId,
         acquisitionDate: params.billDate,
         costMinor: item.costBaseMinor,

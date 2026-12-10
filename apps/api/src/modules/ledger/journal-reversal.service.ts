@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
 import {
   assertEntryDateUnlocked,
   CASH_BASIS_VOUCHER_TYPES,
@@ -9,6 +9,7 @@ import {
 import {
   accounts,
   auditLogs,
+  fxRevaluations,
   journalEntries,
   journalLines,
   withTenantTx,
@@ -58,8 +59,40 @@ export async function reverseJournalEntry(
           );
         }
 
+        if (target.voucherType === 'FXR') {
+          const [pairedFxr] = await tx
+            .select({ id: fxRevaluations.id })
+            .from(fxRevaluations)
+            .where(
+              and(
+                eq(fxRevaluations.organizationId, organizationId),
+                isNotNull(fxRevaluations.reversalJournalEntryId),
+                or(
+                  eq(fxRevaluations.journalEntryId, target.id),
+                  eq(fxRevaluations.reversalJournalEntryId, target.id)
+                )
+              )
+            )
+            .limit(1);
+
+          if (pairedFxr) {
+            throw new StateConflictError(
+              'Auto-reversing month-end FX revaluation pairs cannot be reversed individually',
+              'SUBLEDGER_REVERSAL_BLOCKED'
+            );
+          }
+        }
+
         if (target.reversalOfEntryId) {
           throw new StateConflictError('Cannot reverse a reversing journal entry', 'ALREADY_REVERSAL_ENTRY');
+        }
+
+        if (payload.reversalDate < target.entryDate) {
+          throw new DomainError(
+            `Reversal date (${payload.reversalDate}) cannot be earlier than original entry date (${target.entryDate})`,
+            400,
+            'INVALID_REVERSAL_DATE'
+          );
         }
 
         const lockPolicy = await resolveActorLockPolicyTx(tx, organizationId, actorId);
@@ -96,7 +129,7 @@ export async function reverseJournalEntry(
             accountCode: code,
             description: `Reversal of ${target.voucherNo}: ${payload.reason}`,
             currencyCode: line.currencyCode,
-            exchangeRate: Number(line.exchangeRate),
+            exchangeRate: line.exchangeRate,
             debitBaseMinor: line.creditBaseMinor,
             creditBaseMinor: line.debitBaseMinor,
             debitTxnMinor: line.creditTxnMinor,

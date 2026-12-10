@@ -319,6 +319,69 @@ ALTER TABLE sales_invoices
     balance_due_minor >= 0 AND (status <> 'paid' OR balance_due_minor = 0)
   );
 
+-- Idempotent backfill of native txn columns for legacy base-currency documents
+UPDATE supplier_bills sb
+SET subtotal_txn_minor = sb.subtotal_minor,
+    tax_txn_minor = sb.tax_minor,
+    total_txn_minor = sb.total_minor,
+    paid_txn_minor = sb.paid_minor,
+    balance_due_txn_minor = sb.balance_due_minor
+FROM organizations o
+WHERE o.id = sb.organization_id
+  AND UPPER(sb.currency_code) = UPPER(o.base_currency)
+  AND (
+    (sb.total_txn_minor = 0 AND sb.total_minor > 0)
+    OR sb.subtotal_txn_minor <> sb.subtotal_minor
+    OR sb.tax_txn_minor <> sb.tax_minor
+    OR sb.total_txn_minor <> sb.total_minor
+    OR sb.paid_txn_minor <> sb.paid_minor
+    OR sb.balance_due_txn_minor <> sb.balance_due_minor
+  );
+
+UPDATE supplier_payments sp
+SET cash_amount_txn_minor = sp.cash_amount_minor,
+    wht_amount_txn_minor = sp.wht_amount_minor,
+    total_settled_txn_minor = sp.total_settled_minor,
+    unallocated_txn_minor = sp.unallocated_minor
+FROM organizations o
+WHERE o.id = sp.organization_id
+  AND UPPER(sp.currency_code) = UPPER(o.base_currency)
+  AND sp.total_settled_txn_minor = 0
+  AND sp.total_settled_minor > 0;
+
+UPDATE invoice_unit_slices sl
+SET original_txn_minor = sl.original_amount_minor,
+    credited_txn_minor = sl.credited_amount_minor,
+    paid_txn_minor = sl.paid_amount_minor,
+    remaining_txn_minor = sl.remaining_amount_minor
+FROM organizations o
+WHERE o.id = sl.organization_id
+  AND sl.document_type = 'VI'
+  AND UPPER(sl.currency_code) = UPPER(o.base_currency)
+  AND (
+    (sl.original_txn_minor = 0 AND sl.original_amount_minor > 0)
+    OR sl.original_txn_minor <> sl.original_amount_minor
+    OR sl.credited_txn_minor <> sl.credited_amount_minor
+    OR sl.paid_txn_minor <> sl.paid_amount_minor
+    OR sl.remaining_txn_minor <> sl.remaining_amount_minor
+  );
+
+UPDATE receipt_unit_allocations rua
+SET allocated_txn_minor = rua.allocated_amount_minor
+WHERE rua.allocated_txn_minor = 0
+  AND rua.allocated_amount_minor > 0
+  AND rua.settlement_type IN ('SR', 'SC', 'CN_AR', 'CN_AP', 'VC', 'VP');
+
+UPDATE supplier_bill_expense_lines sbel
+SET amount_txn_minor = sbel.amount_minor,
+    tax_txn_minor = sbel.tax_minor
+FROM supplier_bills sb
+JOIN organizations o ON o.id = sb.organization_id
+WHERE sb.id = sbel.bill_id
+  AND UPPER(sb.currency_code) = UPPER(o.base_currency)
+  AND sbel.amount_txn_minor = 0
+  AND sbel.amount_minor > 0;
+
 ALTER TABLE supplier_bills
   DROP CONSTRAINT IF EXISTS chk_vi_paid_zero_balance,
   ADD CONSTRAINT chk_vi_paid_zero_balance CHECK (
@@ -347,6 +410,37 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_si_org_num_branchless
 CREATE UNIQUE INDEX IF NOT EXISTS uq_sr_org_voucher_branchless
   ON sales_receipts (organization_id, doc_type, voucher_no)
   WHERE branch_id IS NULL;
+
+-- Resolve any legacy case-only category duplicates before enforcing case-insensitive uniqueness
+DO $$
+DECLARE
+  rec RECORD;
+  suffix INT;
+  candidate TEXT;
+BEGIN
+  FOR rec IN (
+    SELECT id, organization_id, name, ROW_NUMBER() OVER (PARTITION BY organization_id, LOWER(name) ORDER BY (status <> 'active'), id) AS rn
+    FROM categories
+  ) LOOP
+    IF rec.rn > 1 THEN
+      suffix := rec.rn;
+      candidate := LEFT(rec.name, 70) || ' (' || suffix || ')';
+      WHILE EXISTS (
+        SELECT 1 FROM categories c2
+        WHERE c2.organization_id = rec.organization_id
+          AND c2.id <> rec.id
+          AND LOWER(c2.name) = LOWER(candidate)
+      ) LOOP
+        suffix := suffix + 1;
+        candidate := LEFT(rec.name, 70) || ' (' || suffix || ')';
+      END LOOP;
+      UPDATE categories SET name = candidate WHERE id = rec.id;
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_org_lower_name
+  ON categories (organization_id, LOWER(name));
 
 -- 4. Composite (organization_id, id) unique anchors + complete tenant-scoped FKs (FK checks bypass RLS)
 DO $$
