@@ -24,11 +24,7 @@ import { buildRowsFromPo, emptyBillProdRow, previewForeignBaseAmount } from './s
 import { billExpensesTotalMinor, billProductsTotalMinor } from './supplier-bill-total';
 import { useBillPost } from './use-bill-post';
 
-export interface NewSupplierBillPageProps {
-  onNavigate: NavigateFn;
-  initialPoId?: string;
-}
-
+export interface NewSupplierBillPageProps { onNavigate: NavigateFn; initialPoId?: string; }
 type BillProduct = PurchasesOverviewDto['products'][number];
 
 export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBillPageProps) {
@@ -114,12 +110,22 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
     setSourcePoId('');
   }
 
+  function handleCurrencyChange(next: string) {
+    if (next === fxFields.currencyCode) {
+      return;
+    }
+
+    setProdRows((rows) => rows.map((r) => (r.unitCost ? { ...r, unitCost: '' } : r)));
+    setExpRows((rows) => rows.map((r) => (r.amount ? { ...r, amount: '' } : r)));
+    setFxFields((f) => ({ ...f, currencyCode: next, exchangeRate: '' }));
+  }
+
   function handleSelectPo(nextPoId: string) {
     setSourcePoId(nextPoId);
     const po = openPos.find((o) => o.id === nextPoId);
 
     if (po) {
-      setProdRows(buildRowsFromPo(po));
+      setProdRows(buildRowsFromPo(po, fxFields.currencyCode !== 'PKR'));
       setReference((prev) => prev || po.poNumber);
     }
   }
@@ -165,8 +171,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
             </div>
           }
         />
-
-        <SettlementToggle value={settlement} nowLabel={t('settlement.paid')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlement} />
+        <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlement} />
 
         <NewSupplierBillHeaderFields
           suppliers={suppliers} openPos={openPos} currencyPrefix={currencyPrefix} fxEnabled={fxEnabled}
@@ -175,10 +180,8 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
           reference={reference} allowOverbilling={allowOverbilling} moreOpen={moreOpen}
           onToggleMore={() => setMoreOpen((v) => !v)} onCreateSupplier={setNewSupplierName} onSupplierChange={handleSupplierChange}
           onSelectPo={handleSelectPo} onBillDateChange={setBillDate} onDueDateChange={setDueDate}
-          onReferenceChange={setReference} onOverbillingChange={setAllowOverbilling}
-          onCurrencyChange={(next) => setFxFields((f) => ({ ...f, currencyCode: next, exchangeRate: next === 'PKR' ? '' : f.exchangeRate }))}
-          onExchangeRateChange={(v) => setFxFields((f) => ({ ...f, exchangeRate: v }))}
-          onShipmentRefChange={(v) => setFxFields((f) => ({ ...f, shipmentRef: v }))}
+          onReferenceChange={setReference} onOverbillingChange={setAllowOverbilling} onCurrencyChange={handleCurrencyChange}
+          onExchangeRateChange={(v) => setFxFields((f) => ({ ...f, exchangeRate: v }))} onShipmentRefChange={(v) => setFxFields((f) => ({ ...f, shipmentRef: v }))}
         />
 
         <SupplierBillLinesSection
@@ -209,8 +212,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
       </form>
       <BillQuickCreate
         supplierName={newSupplierName} productTarget={newProductTarget} businessUnits={data.businessUnits}
-        onCloseSupplier={() => setNewSupplierName(null)} onCloseProduct={() => setNewProductTarget(null)}
-        onSupplierCreated={handleSupplierCreated} onProductCreated={handleProductCreated}
+        onCloseSupplier={() => setNewSupplierName(null)} onCloseProduct={() => setNewProductTarget(null)} onSupplierCreated={handleSupplierCreated} onProductCreated={handleProductCreated}
       />
       <BillPostSave key={posted?.id ?? 'none'} posted={posted} currencyPrefix={docPrefix} onNew={() => resetForm(false)} onClose={() => onNavigate('purchases')} />
     </>

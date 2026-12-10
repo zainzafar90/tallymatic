@@ -11,7 +11,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { StockTransferDrawer } from '../inventory/stock-transfer-drawer';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { CategoriesStrip } from './categories-strip';
+import { CategoriesDrawer } from './categories-drawer';
 import { MasterCreateDrawer, type MasterEntityTab } from './master-create-drawer';
 import {
   buildDirectoryRows,
@@ -105,15 +105,11 @@ export function MastersPage({
   const data = mastersQuery.data;
   const visibleTabs = MASTER_TABS.filter((tab) => tab.id !== 'units' || showDivisions);
   const rows = buildDirectoryRows({
-    data,
-    activeTab,
-    stockFilter: 'all',
-    search: activeTab === 'units' ? search : '',
-    currencyPrefix,
-    t,
+    data, activeTab, stockFilter: 'all', search: activeTab === 'units' ? search : '', currencyPrefix, t,
   });
   const tabTotal = activeTab === 'units' ? data.businessUnits.length : (data.totals?.[activeTab] ?? rows.length);
   const isProducts = activeTab === 'products';
+  const activeCategoryCount = (data.categories ?? []).filter((c) => c.status === 'active').length;
 
   async function handleToggle(row: DirectoryRow) {
     const next = row.status === 'active' ? 'inactive' : 'active';
@@ -154,7 +150,7 @@ export function MastersPage({
           )}
           {isProducts && (
             <Button size="sm" variant={showCategories ? 'dark' : 'outline'} onClick={() => setShowCategories((v) => !v)}>
-              <Tag className="size-3.5" /> {t('masters:page.categoriesButton', { count: data.categories?.length ?? 0 })}
+              <Tag className="size-3.5" /> {t('masters:page.categoriesButton', { count: activeCategoryCount })}
             </Button>
           )}
           <Button size="sm" variant="primary" onClick={handleOpenNew}>
@@ -163,8 +159,6 @@ export function MastersPage({
           </Button>
         </div>
       </div>
-
-      {isProducts && showCategories && <CategoriesStrip categories={data.categories ?? []} />}
 
       <MastersFilterBar
         showTabs={!lockedTab}
@@ -191,6 +185,19 @@ export function MastersPage({
       />
 
       {activeTab !== 'units' && <PaginationBar page={page} pageSize={PAGE_SIZE} total={tabTotal} onPageChange={setPage} />}
+
+      {isProducts && (
+        <CategoriesDrawer
+          isOpen={showCategories}
+          categories={data.categories ?? []}
+          onClose={() => setShowCategories(false)}
+          onFilterByCategory={(id) => {
+            setCategoryId(id);
+            setShowCategories(false);
+          }}
+          onCategoryArchived={(id) => setCategoryId((curr) => (curr === id ? '' : curr))}
+        />
+      )}
 
       {transferProductId && (
         <StockTransferDrawer isOpen initialProductId={transferProductId} onClose={() => setTransferProductId(null)} />

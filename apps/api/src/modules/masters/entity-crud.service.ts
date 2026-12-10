@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import {
   branches,
   categories,
@@ -25,7 +25,7 @@ export {
 export async function createCategory(db: TallymaticDb, orgId: string, input: CreateCategoryInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select({ id: categories.id }).from(categories)
-      .where(and(eq(categories.organizationId, orgId), eq(categories.name, input.name))).limit(1);
+      .where(and(eq(categories.organizationId, orgId), sql`LOWER(${categories.name}) = LOWER(${input.name})`)).limit(1);
 
     if (existing) {
       throw new DomainError(`Category "${input.name}" already exists`, 409, 'DUPLICATE_CATEGORY');
@@ -40,14 +40,38 @@ export async function createCategory(db: TallymaticDb, orgId: string, input: Cre
 export async function updateCategory(db: TallymaticDb, orgId: string, id: string, input: UpdateCategoryInput) {
   return withTenantTx(db, orgId, async (tx) => {
     const [existing] = await tx.select().from(categories)
-      .where(and(eq(categories.id, id), eq(categories.organizationId, orgId))).limit(1);
+      .where(and(eq(categories.id, id), eq(categories.organizationId, orgId)))
+      .for('update');
 
     if (!existing) {
       throw new NotFoundError('Category not found');
     }
 
+    if (input.name && input.name.toLowerCase() !== existing.name.toLowerCase()) {
+      const [dup] = await tx.select({ id: categories.id }).from(categories)
+        .where(and(eq(categories.organizationId, orgId), sql`LOWER(${categories.name}) = LOWER(${input.name})`, ne(categories.id, id))).limit(1);
+
+      if (dup) {
+        throw new DomainError(`Category "${input.name}" already exists`, 409, 'DUPLICATE_CATEGORY');
+      }
+    }
+
+    const patch: Partial<typeof categories.$inferInsert> = {};
+
+    if (input.name !== undefined) {
+      patch.name = input.name;
+    }
+
+    if (input.status !== undefined) {
+      patch.status = input.status;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      return { category: existing };
+    }
+
     const [updated] = await tx.update(categories)
-      .set({ name: input.name ?? existing.name, status: input.status ?? existing.status })
+      .set(patch)
       .where(and(eq(categories.id, id), eq(categories.organizationId, orgId))).returning();
 
     return { category: updated };

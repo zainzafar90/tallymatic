@@ -7,7 +7,7 @@ export function emptyBillProdRow(key: string): BillProdRow {
   return { key, productId: '', qty: '1', unitCost: '', taxRatePct: '0', lotCode: '', warrantyDays: '90', shelfExpiryDate: '' };
 }
 
-export function buildRowsFromPo(po: PurchaseOrderDto): BillProdRow[] {
+export function buildRowsFromPo(po: PurchaseOrderDto, clearCosts = false): BillProdRow[] {
   const openLines = po.lines.filter((l) => l.qtyOrdered > l.qtyBilled);
   const src = openLines.length > 0 ? openLines : po.lines;
 
@@ -15,7 +15,7 @@ export function buildRowsFromPo(po: PurchaseOrderDto): BillProdRow[] {
     key: `po-${po.id}-${idx}`,
     productId: l.productId,
     qty: String(Math.max(1, l.qtyOrdered - l.qtyBilled)),
-    unitCost: String(l.unitCost),
+    unitCost: clearCosts ? '' : String(l.unitCost),
     taxRatePct: '0',
     lotCode: '',
     warrantyDays: '90',
@@ -62,9 +62,11 @@ export function resolveSupplierPaymentDefaults(
   const foreignCcys = [...new Set(openBills.map((b) => b.currencyCode ?? 'PKR').filter((c) => c !== 'PKR'))];
 
   if (fxEnabled && foreignCcys.length === 1 && openBills.every((b) => (b.currencyCode ?? 'PKR') === foreignCcys[0])) {
+    const ccy = foreignCcys[0] ?? 'PKR';
+    const digits = CURRENCY_BY_CODE.get(ccy)?.minorDigits ?? 2;
     const sumTxn = openBills.reduce((acc, b) => acc + (b.balanceDueTxn ?? b.balanceDue), 0);
 
-    return { currencyCode: foreignCcys[0] ?? 'PKR', amount: sumTxn > 0 ? String(Number(sumTxn.toFixed(2))) : '', preferBank: true };
+    return { currencyCode: ccy, amount: sumTxn > 0 ? String(Number(sumTxn.toFixed(digits))) : '', preferBank: true };
   }
 
   return { currencyCode: 'PKR', amount: chosen && chosen.balanceDue > 0 ? String(chosen.balanceDue) : '', preferBank: false };

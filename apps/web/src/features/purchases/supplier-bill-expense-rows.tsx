@@ -46,6 +46,7 @@ export function SupplierBillExpenseRows({
         assetCategory: 'Equipment',
         usefulLifeMonths: '60',
         depreciationMethod: 'slm',
+        wdvRatePct: '',
       });
 
       return;
@@ -109,7 +110,7 @@ export function SupplierBillExpenseRows({
                 </div>
 
                 {role === 'fixed_asset' && (
-                  <div className="grid grid-cols-2 gap-2 border-t border-zinc-950/5 pt-2 md:grid-cols-4 dark:border-white/5">
+                  <div className="grid grid-cols-2 gap-2 border-t border-zinc-950/5 pt-2 md:grid-cols-5 dark:border-white/5">
                     <Input label="Asset Code" placeholder="e.g. FA-010" value={row.assetCode ?? ''} onChange={(e) => onUpdateExp(idx, { assetCode: e.target.value })} isMono />
                     <Select label="Category" value={row.assetCategory ?? 'Equipment'} options={ASSET_CATEGORIES} onChange={(assetCategory) => onUpdateExp(idx, { assetCategory })} />
                     <Input label="Life (Months)" type="number" min={1} max={600} value={row.usefulLifeMonths ?? '60'} onChange={(e) => onUpdateExp(idx, { usefulLifeMonths: e.target.value })} isMono />
@@ -117,8 +118,11 @@ export function SupplierBillExpenseRows({
                       label="Method"
                       value={row.depreciationMethod ?? 'slm'}
                       options={[{ value: 'slm', label: 'Straight-Line (SLM)' }, { value: 'wdv', label: 'Written-Down (WDV)' }]}
-                      onChange={(v) => onUpdateExp(idx, { depreciationMethod: v as 'slm' | 'wdv' })}
+                      onChange={(v) => onUpdateExp(idx, { depreciationMethod: v as 'slm' | 'wdv', wdvRatePct: v === 'wdv' ? (row.wdvRatePct || '20') : '' })}
                     />
+                    {row.depreciationMethod === 'wdv' && (
+                      <Input label="WDV % / yr" type="number" min={0.01} max={100} step="0.01" placeholder="20" value={row.wdvRatePct ?? ''} onChange={(e) => onUpdateExp(idx, { wdvRatePct: e.target.value })} isMono />
+                    )}
                   </div>
                 )}
               </div>

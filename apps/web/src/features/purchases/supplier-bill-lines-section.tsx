@@ -30,6 +30,7 @@ export interface BillExpRow {
   assetCategory?: string;
   usefulLifeMonths?: string;
   depreciationMethod?: 'slm' | 'wdv';
+  wdvRatePct?: string;
 }
 
 export interface SupplierBillLinesProps {
@@ -104,8 +105,10 @@ export function SupplierBillLinesSection({
                   onCreate={(q) => onCreateProduct(idx, q)}
                   onChange={(pid) => {
                     const chosen = products.find((p) => p.id === pid);
+                    const isBaseCcy = !billCurrency || billCurrency === 'PKR';
+                    const nextCost = isBaseCcy && chosen && chosen.purchaseCost > 0 ? String(chosen.purchaseCost) : row.unitCost;
 
-                    onUpdateProd(idx, { productId: pid, unitCost: chosen && chosen.purchaseCost > 0 ? String(chosen.purchaseCost) : row.unitCost });
+                    onUpdateProd(idx, { productId: pid, unitCost: nextCost });
                   }}
                 />
               </div>

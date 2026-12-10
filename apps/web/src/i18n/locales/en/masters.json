@@ -55,10 +55,18 @@
   },
   "categories": {
     "title": "Product Categories ({{count}})",
+    "subtitle": "Organize products, rename labels, or archive unused categories.",
     "placeholder": "New category (e.g. Batteries)",
-    "toggleTitle": "Click to archive or reactivate category",
-    "archivedName": "{{name}} (archived)",
+    "searchPlaceholder": "Filter categories...",
+    "filterActive": "Active ({{count}})",
+    "filterArchived": "Archived ({{count}})",
+    "filterAll": "All ({{count}})",
+    "productsCount_one": "{{count}} product",
+    "productsCount_other": "{{count}} products",
+    "empty": "No categories found.",
+    "emptyArchived": "No archived categories.",
     "added": "Category \"{{name}}\" added",
+    "renamed": "Category renamed to \"{{name}}\"",
     "marked": "Category \"{{name}}\" marked {{status}}"
   },
   "titles": {

@@ -69,7 +69,7 @@ export async function getMastersOverview(
       const pagedSupQ = limit !== undefined ? supQ.limit(limit).offset(offset) : supQ;
       const pagedProdQ = limit !== undefined ? prodQ.limit(limit).offset(offset) : prodQ;
 
-      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, hideCost, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
+      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, catCountRows, hideCost, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
         loadCustomers ? pagedCustQ : Promise.resolve([]),
         loadSuppliers ? pagedSupQ : Promise.resolve([]),
         loadProducts ? pagedProdQ : Promise.resolve([]),
@@ -77,6 +77,11 @@ export async function getMastersOverview(
         tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
         tx.select().from(uoms).where(eq(uoms.organizationId, organizationId)).orderBy(asc(uoms.code)),
         tx.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.name)),
+        tx
+          .select({ categoryId: products.categoryId, cnt: sql<number>`COUNT(*)::int` })
+          .from(products)
+          .where(and(eq(products.organizationId, organizationId), sql`${products.categoryId} IS NOT NULL`))
+          .groupBy(products.categoryId),
         actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin) : Promise.resolve(false),
         loadProducts && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(prodWhere) : Promise.resolve([]),
         loadCustomers && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere) : Promise.resolve([]),
@@ -101,6 +106,11 @@ export async function getMastersOverview(
         : [];
 
       const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
+      const countByCat = new Map(
+        catCountRows
+          .filter((row): row is { categoryId: string; cnt: number } => Boolean(row.categoryId))
+          .map((row) => [row.categoryId, row.cnt])
+      );
       const hideTokens = actor?.actorRole === 'viewer';
       const bankAccounts = accountRows
         .filter((acct) => acct.isBankOrCash && acct.status === 'active')
@@ -118,7 +128,12 @@ export async function getMastersOverview(
         businessUnits: unitRows.map(serializeBusinessUnit),
         bankAccounts,
         uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
-        categories: categoryRows.map((cat) => ({ id: cat.id, name: cat.name, status: cat.status })),
+        categories: categoryRows.map((cat) => ({
+          id: cat.id,
+          name: cat.name,
+          status: cat.status,
+          productCount: countByCat.get(cat.id) ?? 0,
+        })),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

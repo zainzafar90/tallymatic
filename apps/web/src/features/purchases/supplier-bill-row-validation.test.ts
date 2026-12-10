@@ -28,9 +28,11 @@ describe('hasPartialBillRows', () => {
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'landed_cost_clearing', description: 'Customs duty', amount: '150000' }])).toBe(false);
   });
 
-  it('requires assetCode on fixed asset bill lines', () => {
+  it('requires assetCode on fixed asset bill lines and positive wdvRatePct for WDV', () => {
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000' }])).toBe(true);
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000', assetCode: 'FA-1', usefulLifeMonths: '60' }])).toBe(false);
+    expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000', assetCode: 'FA-1', usefulLifeMonths: '60', depreciationMethod: 'wdv', wdvRatePct: '' }])).toBe(true);
+    expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000', assetCode: 'FA-1', usefulLifeMonths: '60', depreciationMethod: 'wdv', wdvRatePct: '20' }])).toBe(false);
   });
 
   it('accepts complete rows', () => {

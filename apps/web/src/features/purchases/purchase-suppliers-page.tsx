@@ -36,7 +36,7 @@ export function PurchaseSuppliersPage({
 }: PurchaseSuppliersPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'common']);
-  const purchQuery = usePurchasesOverview({ limit: 1, slim: true });
+  const purchQuery = usePurchasesOverview({ limit: 200, slim: true });
   const mastersQuery = useMastersOverview({ entity: 'suppliers', limit: 500 });
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);

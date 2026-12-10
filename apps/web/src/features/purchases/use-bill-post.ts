@@ -63,7 +63,9 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
       }
 
       if (role === 'fixed_asset') {
-        return Boolean(r.accountCode && r.description.trim() && Number(r.amount) > 0 && r.assetCode?.trim());
+        const wdvValid = r.depreciationMethod !== 'wdv' || (Number(r.wdvRatePct) > 0 && Number(r.wdvRatePct) <= 100);
+
+        return Boolean(r.accountCode && r.description.trim() && Number(r.amount) > 0 && r.assetCode?.trim() && wdvValid);
       }
 
       return Boolean(r.accountCode && r.description.trim() && Number(r.amount) > 0);
@@ -117,6 +119,7 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
                   category: r.assetCategory ?? 'Equipment',
                   usefulLifeMonths: Number(r.usefulLifeMonths ?? '60'),
                   depreciationMethod: r.depreciationMethod ?? 'slm',
+                  wdvRatePct: r.depreciationMethod === 'wdv' ? Number(r.wdvRatePct) : 0,
                   depreciationStartPolicy: 'full_month' as const,
                 }
               : undefined,

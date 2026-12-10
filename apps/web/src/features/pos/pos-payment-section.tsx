@@ -43,7 +43,6 @@ export interface PosPaymentSectionProps {
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
   cartTotal: number;
-  canSellOnCredit: boolean;
   allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
@@ -61,7 +60,6 @@ export function PosPaymentSection({
   activeBankCode,
   bankAccounts,
   cartTotal,
-  canSellOnCredit,
   allowPosCreditSales = true,
   isNamedCustomer,
   isOffline,
@@ -79,48 +77,52 @@ export function PosPaymentSection({
   const isCredit = draft.saleType === 'credit';
   const onCreditAmount = Math.max(0, cartTotal - paidNow);
   const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
-  const hasPartialDeposit = isCredit && !invalidTender && paidNow > 0 && !fullPaidOnCredit;
+  const hasPartialDeposit = isCredit && isNamedCustomer && !invalidTender && paidNow > 0 && !fullPaidOnCredit;
   const projectedExposure = (openBalance ?? 0) + onCreditAmount;
   const creditOverPositiveLimit = creditLimit > 0 && projectedExposure > creditLimit;
   const creditBlockedAtZero = creditLimit <= 0 && blockZeroCreditLimit && projectedExposure > 0;
-  const creditLimitExceeded = isCredit && !invalidTender && !fullPaidOnCredit && onCreditAmount > 0 && (creditOverPositiveLimit || creditBlockedAtZero);
+  const creditLimitExceeded =
+    isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditAmount > 0 && (creditOverPositiveLimit || creditBlockedAtZero);
 
   const baseModes = [
     { value: 'cash', label: t('cart.payment.cash') },
     { value: 'card', label: t('cart.payment.card') },
     { value: 'online_wallet', label: t('cart.payment.online_wallet') },
   ];
-  const methodOptions = canSellOnCredit || isCredit
-    ? [...baseModes, { value: 'credit', label: t('cart.payment.credit') }]
-    : baseModes;
-
-  function handleMethodChange(val: string) {
-    if (val === 'credit') {
-      onPatchDraft({ saleType: 'credit', tendered: '' });
-
-      return;
-    }
-
-    onPatchDraft({ saleType: 'paid', paymentMode: val });
-  }
 
   return (
     <div className="space-y-2.5 pt-1">
-      <div className="grid grid-cols-2 gap-3">
-        <Select
-          label={t('cart.paymentMethod')}
-          value={isCredit ? 'credit' : draft.paymentMode}
-          onChange={handleMethodChange}
-          options={methodOptions}
-        />
+      {isCredit ? (
         <Input
-          label={isCredit ? t('cart.paidNowOptional') : t('cart.amountReceived')}
+          label={t('cart.paidNowOptional')}
           isMono
           value={draft.tendered}
           onChange={(e) => onPatchDraft({ tendered: e.target.value })}
-          placeholder={isCredit ? '0' : String(cartTotal || 0)}
+          placeholder="0"
         />
-      </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <Select
+            label={t('cart.paymentMethod')}
+            value={draft.paymentMode}
+            onChange={(val) => onPatchDraft({ paymentMode: val })}
+            options={baseModes}
+          />
+          <Input
+            label={t('cart.amountReceived')}
+            isMono
+            value={draft.tendered}
+            onChange={(e) => onPatchDraft({ tendered: e.target.value })}
+            placeholder={String(cartTotal || 0)}
+          />
+        </div>
+      )}
+
+      {isCredit && !isNamedCustomer && (
+        <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          {t('cart.creditCustomerRequired')}
+        </p>
+      )}
 
       {allowPosCreditSales && isOffline && isNamedCustomer && !isCredit && (
         <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('cart.creditOfflineHint')}</p>
@@ -144,7 +146,7 @@ export function PosPaymentSection({
         </p>
       )}
 
-      {isCredit && !invalidTender && !fullPaidOnCredit && cartTotal > 0 && (
+      {isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && cartTotal > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-amber-50/70 px-3 py-2 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">
           <span className="font-medium text-amber-900 dark:text-amber-200">{t('cart.addingToCredit')}</span>
           <span className="font-mono-num font-semibold text-amber-900 dark:text-amber-200" dir="ltr">

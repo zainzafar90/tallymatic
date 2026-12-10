@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Select } from '../../components/ui/select';
 import type { SearchPartyHit } from '../masters/masters-search.api';
+import { SettlementToggle } from '../sales/settlement-toggle';
 import { PosCartDiscount } from './pos-cart-discount';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
@@ -28,7 +29,6 @@ export interface PosCartPanelProps {
   draft: PosCheckoutDraft;
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
-  canSellOnCredit: boolean;
   allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
@@ -55,17 +55,12 @@ export const PAYMENT_MODE_KEYS: Record<string, ParseKeys<'pos'>> = {
   credit: 'cart.payment.credit',
 };
 
-const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
-  value: c.id,
-  label: c.businessName,
-  description: c.accountNumber,
-  keywords: `${c.accountNumber} ${c.phone}`,
-});
+const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({ value: c.id, label: c.businessName, description: c.accountNumber, keywords: `${c.accountNumber} ${c.phone}` });
 
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
     cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
-    canSellOnCredit, allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
+    allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
     simulateOffline, hasPendingRetry, pendingRetryIsCredit, isBusy,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCheckout,
   } = props;
@@ -76,10 +71,11 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const invalidTender = isInvalidPosTender(draft.tendered);
   const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && parsePosTendered(draft.tendered) >= cartTotal;
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
+  const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const disableCheckout = isBusy
     || (cart.length === 0 && !hasPendingRetry)
     || creditBlockedOffline
-    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit));
+    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer));
   const customerFallback = draft.customerId && draft.customerName ? { value: draft.customerId, label: draft.customerName } : undefined;
   let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
 
@@ -103,11 +99,26 @@ export function PosCartPanel(props: PosCartPanelProps) {
       )}
 
       <fieldset disabled={hasPendingRetry} className="space-y-3 border-0 p-0 disabled:opacity-75">
+      {allowPosCreditSales && (
+        <SettlementToggle
+          value={isCredit ? 'later' : 'now'}
+          nowLabel={t('settlement.cash')}
+          laterLabel={t('settlement.credit')}
+          ariaLabel={t('settlement.label')}
+          onChange={(next) => {
+            if ((next === 'later') === isCredit) {
+              return;
+            }
+
+            onPatchDraft(next === 'later' ? { saleType: 'credit', tendered: '' } : { saleType: 'paid' });
+          }}
+        />
+      )}
 
       <div className={showTopTill ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'grid grid-cols-1 gap-2'}>
         <div className="relative">
           <AsyncEntityCombobox<SearchPartyHit>
-            label={t('cart.customer')}
+            label={isCredit ? t('cart.customerRequired') : t('cart.customer')}
             entityType="customers"
             value={draft.customerId}
             fallbackOption={customerFallback}
@@ -178,7 +189,6 @@ export function PosCartPanel(props: PosCartPanelProps) {
         activeBankCode={activeBankCode}
         bankAccounts={bankAccounts}
         cartTotal={cartTotal}
-        canSellOnCredit={canSellOnCredit}
         allowPosCreditSales={allowPosCreditSales}
         isNamedCustomer={isNamedCustomer}
         isOffline={isOffline}

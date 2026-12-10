@@ -46,6 +46,7 @@
   "cart": {
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Zaroori Nahi)",
+    "customerRequired": "Customer",
     "walkInPlaceholder": "Walk-In Customer...",
     "tillAccount": "Gallay / Bank Account",
     "decrease": "{{name}} kam karein",
@@ -64,7 +65,8 @@
     "balance": "Baqaya:",
     "limit": "Hadd",
     "addingToCredit": "Customer ke khate mein shamil",
-    "creditFullAmountHint": "Poori raqam likh di hai — Payment Method mein Cash, Card ya Wallet chunein.",
+    "creditCustomerRequired": "Khata sale ke liye upar customer chunein.",
+    "creditFullAmountHint": "Poori raqam likh di hai — upar Cash chunein.",
     "creditOfflineHint": "Khata sale ke liye online hona zaroori hai.",
     "creditOfflineBlockedBanner": "Offline — khata sale post karne ke liye online hon, ya offline queue ke liye Cash chunein.",
     "invalidAmountHint": "Sahih raqam likhein baghair comma ya nishan ke (maslan 1000 ya 1000.50).",
@@ -75,6 +77,11 @@
     "queueOffline": "Offline Sale Queue Karein",
     "completeSale": "Sale Mukammal Karein",
     "completeCreditSale": "Khata Sale Post Karein"
+  },
+  "settlement": {
+    "label": "Adaigi",
+    "cash": "Cash",
+    "credit": "Udhaar"
   },
   "receipt": {
     "thermalTitle": "80mm Thermal POS Receipt",

@@ -228,7 +228,7 @@
   },
   "settlement": {
     "label": "Payment",
-    "paid": "Paid",
+    "cash": "Cash",
     "credit": "Credit",
     "paidFrom": "Paid from"
   },

@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { LocaleProvider } from '../../app/locale-context';
 import { changeAppLocale } from '../../i18n';
 import type { PosReceiptDto } from './pos.api';
+import { PosCartPanel } from './pos-cart-panel';
 import { EMPTY_POS_DRAFT, type PosCheckoutDraft } from './pos-cart-storage';
 import { PosPaymentSection } from './pos-payment-section';
 import { PosReceiptPreview } from './pos-receipt-preview';
@@ -13,7 +15,6 @@ const banks = [{ code: '110201', name: 'Cash Drawer' }];
 function renderPayment(overrides: {
   draft?: Partial<PosCheckoutDraft>;
   cartTotal?: number;
-  canSellOnCredit?: boolean;
   isNamedCustomer?: boolean;
   isOffline?: boolean;
   openBalance?: number;
@@ -26,7 +27,6 @@ function renderPayment(overrides: {
         activeBankCode="110201"
         bankAccounts={banks}
         cartTotal={overrides.cartTotal ?? 5000}
-        canSellOnCredit={overrides.canSellOnCredit ?? true}
         isNamedCustomer={overrides.isNamedCustomer ?? true}
         isOffline={overrides.isOffline ?? false}
         openBalance={overrides.openBalance}
@@ -61,11 +61,55 @@ describe('POS credit UI and receipt preview', () => {
     await changeAppLocale('en');
   });
 
+  it('renders the Cash / Credit toggle on the POS cart even before picking a customer', () => {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <LocaleProvider>
+          <PosCartPanel
+            cart={[]}
+            cartSubtotal={0}
+            cartDiscount={0}
+            cartTotal={0}
+            draft={EMPTY_POS_DRAFT}
+            activeBankCode="110201"
+            bankAccounts={banks}
+            allowPosCreditSales
+            isNamedCustomer={false}
+            isOffline={false}
+            creditLimit={0}
+            overrideCreditLimit={false}
+            simulateOffline={false}
+            hasPendingRetry={false}
+            pendingRetryIsCredit={false}
+            isBusy={false}
+            onCustomerChange={noop}
+            onPatchDraft={noop}
+            onOverrideCreditLimitChange={noop}
+            onChangeQty={noop}
+            onRemoveItem={noop}
+            onCheckout={noop}
+          />
+        </LocaleProvider>
+      </QueryClientProvider>
+    );
+
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('>Cash<');
+    expect(html).toContain('>Credit<');
+  });
+
   it('shows adding-to-account summary and hides Received Via when paid-now is empty on credit', () => {
     const html = renderPayment({ draft: { saleType: 'credit', tendered: '' } });
 
     expect(html).toContain('Adding to customer account');
     expect(html).not.toContain('Received Via');
+  });
+
+  it('prompts to select a named customer when Credit is active on a walk-in cart', () => {
+    const html = renderPayment({ draft: { saleType: 'credit', tendered: '' }, isNamedCustomer: false });
+
+    expect(html).toContain('Select a named customer above to post a Credit sale.');
+    expect(html).not.toContain('Adding to customer account');
   });
 
   it('shows Received Via and Till Account when partial amount is entered on credit', () => {
@@ -79,10 +123,10 @@ describe('POS credit UI and receipt preview', () => {
   it('warns when tendered is invalid, at or above total on credit, or offline credit', () => {
     const invalidHtml = renderPayment({ draft: { saleType: 'credit', tendered: '1,000' }, cartTotal: 5000 });
     const fullHtml = renderPayment({ draft: { saleType: 'credit', tendered: '5000' }, cartTotal: 5000 });
-    const offlineHtml = renderPayment({ draft: { saleType: 'credit', tendered: '' }, isOffline: true, canSellOnCredit: false });
+    const offlineHtml = renderPayment({ draft: { saleType: 'credit', tendered: '' }, isOffline: true });
 
     expect(invalidHtml).toContain('without commas or symbols');
-    expect(fullHtml).toContain('switch Payment Method to Cash, Card or Wallet');
+    expect(fullHtml).toContain('switch to Cash instead');
     expect(offlineHtml).toContain('reconnect to post this credit sale');
   });
 

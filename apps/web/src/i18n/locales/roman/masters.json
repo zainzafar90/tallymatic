@@ -55,10 +55,18 @@
   },
   "categories": {
     "title": "Product Categories ({{count}})",
+    "subtitle": "Products ko tarteeb dein, naam badlein, ya ghair-istemal categories archive karein.",
     "placeholder": "Nayi category (maslan Batteries)",
-    "toggleTitle": "Category archive ya dobara active karne ke liye click karein",
-    "archivedName": "{{name}} (archived)",
+    "searchPlaceholder": "Categories talaash karein...",
+    "filterActive": "Active ({{count}})",
+    "filterArchived": "Archived ({{count}})",
+    "filterAll": "Tamam ({{count}})",
+    "productsCount_one": "{{count}} product",
+    "productsCount_other": "{{count}} products",
+    "empty": "Koi category nahi mili.",
+    "emptyArchived": "Koi archived category nahi hai.",
     "added": "Category \"{{name}}\" shamil ho gayi",
+    "renamed": "Category ka naam \"{{name}}\" rakh diya gaya",
     "marked": "Category \"{{name}}\" ko {{status}} kar diya gaya"
   },
   "titles": {

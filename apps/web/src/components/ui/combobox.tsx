@@ -1,11 +1,5 @@
-import { useId, useMemo, useState } from 'react';
-import {
-  Combobox as HeadlessCombobox,
-  ComboboxButton,
-  ComboboxInput,
-  ComboboxOption as HeadlessComboboxOption,
-  ComboboxOptions,
-} from '@headlessui/react';
+import { useId, useMemo, useRef, useState } from 'react';
+import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput, ComboboxOption as HeadlessComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import { cn } from './cn';
@@ -36,28 +30,16 @@ export interface ComboboxProps {
 const MAX_VISIBLE_OPTIONS = 80;
 
 export function Combobox({
-  id,
-  label,
-  ariaLabel,
-  value,
-  options,
-  placeholder,
-  compact = false,
-  clearable = true,
-  disabled = false,
-  loading = false,
-  totalCount,
-  serverFiltered = false,
-  className,
-  createLabel,
-  onCreate,
-  onSearchChange,
-  onChange,
+  id, label, ariaLabel, value, options, placeholder, compact = false, clearable = true,
+  disabled = false, loading = false, totalCount, serverFiltered = false, className,
+  createLabel, onCreate, onSearchChange, onChange,
 }: ComboboxProps) {
   const { t } = useTranslation(['ui', 'common']);
   const resolvedPlaceholder = placeholder ?? t('combobox.placeholder');
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
+  const tabCommitBlockedRef = useRef(false);
+  const refocusGuardRef = useRef(false);
   const [query, setQuery] = useState('');
   const selected = useMemo(() => options.find((opt) => opt.value === value) ?? null, [options, value]);
   const { visible, totalMatches } = useMemo(() => {
@@ -79,9 +61,17 @@ export function Combobox({
       disabled={disabled}
       value={value}
       onChange={(next) => {
-        if (next !== null) {
-          onChange(next);
+        if (tabCommitBlockedRef.current || next === null) {
+          return;
         }
+
+        refocusGuardRef.current = true;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            refocusGuardRef.current = false;
+          });
+        });
+        onChange(next);
       }}
       onClose={() => {
         setQuery('');
@@ -90,19 +80,35 @@ export function Combobox({
     >
       {({ open }) => (
         <div className={cn('relative', className)}>
-          <Search
-            className={cn(
-              'pointer-events-none absolute top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500',
-              compact ? 'start-2 size-3.5' : 'start-2.5 size-4 sm:size-3.5'
-            )}
-          />
+          <Search className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500', compact ? 'start-2 size-3.5' : 'start-2.5 size-4 sm:size-3.5')} />
           <ComboboxInput
             id={inputId}
             aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}
-            onFocus={(e) => e.currentTarget.select()}
+            onPointerDown={() => {
+              refocusGuardRef.current = false;
+            }}
+            onFocus={(e) => {
+              /* Block Headless UI delayed rAF focus-steal after pick */
+              if (refocusGuardRef.current && e.relatedTarget instanceof HTMLElement && e.relatedTarget !== e.currentTarget) {
+                e.preventDefault();
+                refocusGuardRef.current = false;
+                e.relatedTarget.focus({ preventScroll: true });
+
+                return;
+              }
+
+              e.currentTarget.select();
+            }}
             onKeyDown={(e) => {
-              /* Prevent accidental enclosing form submit on Enter */
+              /* Prevent Tab auto-commit and accidental Enter submit */
+              if (e.key === 'Tab' && open) {
+                tabCommitBlockedRef.current = true;
+                queueMicrotask(() => {
+                  tabCommitBlockedRef.current = false;
+                });
+              }
+
               if (e.key === 'Enter' && !open) {
                 e.preventDefault();
               }
@@ -140,30 +146,19 @@ export function Combobox({
           )}
           <ComboboxButton
             aria-label={t('combobox.toggleOptions')}
-            className={cn(
-              'group absolute inset-y-0 end-0 flex cursor-pointer items-center text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300',
-              compact ? 'pe-2' : 'pe-2.5'
-            )}
+            className={cn('group absolute inset-y-0 end-0 flex cursor-pointer items-center text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300', compact ? 'pe-2' : 'pe-2.5')}
           >
-            <ChevronDown
-              className={cn(
-                'transition-transform duration-150',
-                open && 'rotate-180',
-                compact ? 'size-3.5' : 'size-4'
-              )}
-            />
+            <ChevronDown className={cn('transition-transform duration-150', open && 'rotate-180', compact ? 'size-3.5' : 'size-4')} />
           </ComboboxButton>
 
           <ComboboxOptions
-            transition
+            modal={false}
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-            className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out empty:invisible focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
+            className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl empty:invisible focus:outline-none dark:bg-zinc-900/95 dark:ring-white/15"
           >
             {loading && <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('common:states.searching')}</div>}
             {!loading && visible.length === 0 && (
-              <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">
-                {t('combobox.noMatches', { query: query.trim() })}
-              </div>
+              <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('combobox.noMatches', { query: query.trim() })}</div>
             )}
             {!loading && visible.length > 0 && visible.map((opt) => (
               <HeadlessComboboxOption
@@ -173,11 +168,7 @@ export function Combobox({
               >
                 <Check className="size-3.5 shrink-0 text-emerald-600 opacity-0 group-data-selected/opt:opacity-100 dark:text-emerald-400" />
                 <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
-                {opt.description && (
-                  <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {opt.description}
-                  </span>
-                )}
+                {opt.description && <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">{opt.description}</span>}
               </HeadlessComboboxOption>
             ))}
             {onCreate && (
@@ -208,9 +199,7 @@ export function Combobox({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200">
-        {label}
-      </label>
+      <label htmlFor={inputId} className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200">{label}</label>
       {control}
     </div>
   );

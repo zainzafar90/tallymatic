@@ -21,12 +21,16 @@ function isPartialExp(r: BillExpRow): boolean {
   }
 
   if (role === 'fixed_asset') {
+    const wdvValid =
+      r.depreciationMethod !== 'wdv' || (Number(r.wdvRatePct) > 0 && Number(r.wdvRatePct) <= 100);
+
     return !(
       r.accountCode &&
       r.description.trim() &&
       Number(r.amount) > 0 &&
       Boolean(r.assetCode?.trim()) &&
-      Number(r.usefulLifeMonths ?? '60') > 0
+      Number(r.usefulLifeMonths ?? '60') > 0 &&
+      wdvValid
     );
   }
 

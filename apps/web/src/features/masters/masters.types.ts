@@ -82,6 +82,7 @@ export interface CategoryMasterDto {
   id: string;
   name: string;
   status: string;
+  productCount?: number;
 }
 
 export interface BankAccountOptionDto {

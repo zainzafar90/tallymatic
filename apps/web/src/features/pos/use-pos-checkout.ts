@@ -30,6 +30,7 @@ export interface UsePosCheckoutParams {
   activeBankCode: string;
   postingBranchId: string | null;
   overrideCreditLimit: boolean;
+  isNamedCustomer: boolean;
   isOffline: boolean;
   onEnqueueOffline: (order: QueuedPosOrder) => void;
   onReceipt: (receipt: PosReceiptDto) => void;
@@ -95,6 +96,12 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     if (!pendingPayload) {
       if (isInvalidPosTender(params.draft.tendered)) {
         toast.error(t('cart.invalidAmountHint'));
+
+        return;
+      }
+
+      if (params.draft.saleType === 'credit' && !params.isNamedCustomer) {
+        toast.error(t('cart.creditCustomerRequired'));
 
         return;
       }

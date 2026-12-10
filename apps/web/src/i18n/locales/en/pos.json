@@ -46,6 +46,7 @@
   "cart": {
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Optional)",
+    "customerRequired": "Customer",
     "walkInPlaceholder": "Walk-In Customer...",
     "tillAccount": "Till / Bank Account",
     "decrease": "Decrease {{name}}",
@@ -64,9 +65,10 @@
     "balance": "Balance:",
     "limit": "Limit",
     "addingToCredit": "Adding to customer account",
-    "creditFullAmountHint": "Full amount entered — switch Payment Method to Cash, Card or Wallet instead.",
+    "creditCustomerRequired": "Select a named customer above to post a Credit sale.",
+    "creditFullAmountHint": "Full amount entered — switch to Cash instead.",
     "creditOfflineHint": "Credit sales require an online connection.",
-    "creditOfflineBlockedBanner": "Offline — reconnect to post this credit sale, or switch Payment Method to Cash to queue offline.",
+    "creditOfflineBlockedBanner": "Offline — reconnect to post this credit sale, or switch to Cash to queue offline.",
     "invalidAmountHint": "Enter a valid number without commas or symbols (for example 1000 or 1000.50).",
     "pendingRetryHint": "Previous sale was not confirmed — retry it safely below, or use Clear Cart to start a new sale.",
     "retryPreviousSale": "Retry Previous Sale",
@@ -75,6 +77,11 @@
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale",
     "completeCreditSale": "Post Credit Sale"
+  },
+  "settlement": {
+    "label": "Payment",
+    "cash": "Cash",
+    "credit": "Credit"
   },
   "receipt": {
     "thermalTitle": "80mm Thermal POS Receipt",

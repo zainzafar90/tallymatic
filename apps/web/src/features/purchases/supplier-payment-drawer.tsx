@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
-import { CURRENCIES_148, type PaymentMode, type TrancheAllocationMode } from '@tallymatic/shared';
+import { CURRENCIES_148, CURRENCY_BY_CODE, minorToDecimalString, toMinor, type PaymentMode, type TrancheAllocationMode } from '@tallymatic/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -49,18 +49,17 @@ const WHT_PRESETS: Array<{ value: string; labelKey: PurchasesKey }> = [
 
 export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose }: SupplierPaymentDrawerProps) {
   const defaultSupplier = initialSupplierId ? data.suppliers.find((s) => s.id === initialSupplierId) : undefined;
+  const initDefaults = defaultSupplier ? resolveSupplierPaymentDefaults(data, defaultSupplier.id, true) : null;
 
   const [supplierId, setSupplierId] = useState(defaultSupplier?.id ?? '');
   const [paymentDate, setPaymentDate] = useState(data.today);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
-  const [cashMajor, setCashMajor] = useState(
-    defaultSupplier && defaultSupplier.balanceDue > 0 ? String(defaultSupplier.balanceDue) : ''
-  );
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>(initDefaults?.preferBank ? 'bank_transfer' : 'cash');
+  const [cashMajor, setCashMajor] = useState(initDefaults?.amount ?? '');
   const [whtPreset, setWhtPreset] = useState('0');
   const [whtMajor, setWhtMajor] = useState('0');
   const [bankCode, setBankCode] = useState('');
   const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
-  const [currencyCode, setCurrencyCode] = useState('PKR');
+  const [currencyCode, setCurrencyCode] = useState(initDefaults?.currencyCode ?? 'PKR');
   const [exchangeRate, setExchangeRate] = useState('');
   const [reference, setReference] = useState('');
 
@@ -79,13 +78,19 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
     keywords: `${s.accountNumber} ${s.phone ?? ''}`,
   }));
   const isCash = paymentMode === 'cash';
-  const payAccountCode = resolvePayAccount(paymentMode, bankCode);
-  const bankCcy = (data.bankAccounts.find((b) => b.code === payAccountCode)?.currencyCode ?? 'PKR').toUpperCase();
-  const isSameForeignBank = isForeign && bankCcy === currencyCode;
-  const bankOptions = bankOnlyAccounts(data.bankAccounts).map((b) => ({
+  const eligibleBanks = bankOnlyAccounts(data.bankAccounts).filter((b) => {
+    const bCcy = (b.currencyCode ?? 'PKR').toUpperCase();
+
+    return isForeign ? (bCcy === 'PKR' || bCcy === currencyCode) : bCcy === 'PKR';
+  });
+  const bankOptions = eligibleBanks.map((b) => ({
     value: b.code,
     label: `${b.code} · ${b.name}${b.currencyCode && b.currencyCode !== 'PKR' ? ` · ${b.currencyCode}` : ''}`,
   }));
+  const validBankCode = eligibleBanks.some((b) => b.code === bankCode) ? bankCode : '';
+  const payAccountCode = resolvePayAccount(paymentMode, validBankCode);
+  const bankCcy = (data.bankAccounts.find((b) => b.code === payAccountCode)?.currencyCode ?? 'PKR').toUpperCase();
+  const isSameForeignBank = isForeign && bankCcy === currencyCode;
   const basePreview = isForeign && !isSameForeignBank ? previewForeignMajorBase(cashMajor, currencyCode, exchangeRate) : null;
 
   function handleSelectSupplier(nextId: string) {
@@ -105,17 +110,21 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
 
   function handlePresetChange(rateStr: string) {
     setWhtPreset(rateStr);
-    const rate = Number(rateStr) || 0;
-    const gross = totalSettled > 0 ? totalSettled : (Number(cashMajor) || 0);
+    const digits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits ?? 2;
+    const parseOpt = (raw: string) => (/^\d+(?:\.\d+)?$/.test(raw.trim()) ? toMinor(raw.trim(), digits) : 0n);
+    const rateBps = /^\d+(?:\.\d+)?$/.test(rateStr.trim()) ? toMinor(rateStr.trim(), 2) : 0n;
+    const grossMinor = parseOpt(cashMajor) + parseOpt(whtMajor);
 
-    if (rate > 0 && gross > 0) {
-      const wht = Math.round(gross * rate) / 100;
-      const netCash = Math.max(0, Math.round((gross - wht) * 100) / 100);
+    const fmtOpt = (minor: bigint) => (digits === 0 ? minor.toString() : minorToDecimalString(minor, digits));
 
-      setWhtMajor(String(wht));
-      setCashMajor(String(netCash));
-    } else if (rate === 0) {
-      setCashMajor(String(gross || ''));
+    if (rateBps > 0n && grossMinor > 0n) {
+      const whtMinor = (grossMinor * rateBps + 5000n) / 10000n;
+      const netMinor = grossMinor > whtMinor ? grossMinor - whtMinor : 0n;
+
+      setWhtMajor(fmtOpt(whtMinor));
+      setCashMajor(fmtOpt(netMinor));
+    } else if (rateBps === 0n) {
+      setCashMajor(grossMinor > 0n ? fmtOpt(grossMinor) : '');
       setWhtMajor('0');
     }
   }
@@ -137,7 +146,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
       const res = await payMutation.mutateAsync({
         supplierId,
         paymentDate,
-        currencyCode: isForeign ? currencyCode : undefined,
+        currencyCode,
         exchangeRate: isForeign && !isSameForeignBank && exchangeRate.trim() ? exchangeRate.trim() : undefined,
         amountMajor: cashMajor,
         whtMajor: whtMajor || '0',
@@ -193,7 +202,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
           {isCash ? (
             <Input id="vp-from" label={t('payment.payFrom')} value={t('payment.cashInHand')} disabled readOnly />
           ) : (
-            <Select label={t('payment.payFrom')} value={bankCode} placeholder={t('payment.payFromPlaceholder')} options={bankOptions} onChange={setBankCode} />
+            <Select label={t('payment.payFrom')} value={validBankCode} placeholder={t('payment.payFromPlaceholder')} options={bankOptions} onChange={setBankCode} />
           )}
           <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
         </div>

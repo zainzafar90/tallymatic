@@ -49,8 +49,7 @@ export function PosPage({ data }: PosPageProps) {
   const resolvedCustomerName = draftState.customerName || activeStatement?.customer.name || '';
   const isNamedCustomer = Boolean(draftState.customerId) && Boolean(resolvedCustomerName) && !isWalkInCustomerName(resolvedCustomerName);
   const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
-  const canSellOnCredit = allowPosCreditSales && isNamedCustomer && !isOffline;
-  const effectiveSaleType: 'paid' | 'credit' = allowPosCreditSales && isNamedCustomer ? draftState.saleType : 'paid';
+  const effectiveSaleType: 'paid' | 'credit' = allowPosCreditSales ? draftState.saleType : 'paid';
   const draft = useMemo<PosCheckoutDraft>(
     () => (
       draftState.saleType === effectiveSaleType && draftState.customerName === resolvedCustomerName
@@ -79,7 +78,7 @@ export function PosPage({ data }: PosPageProps) {
   const posCheckout = usePosCheckout({
     orgId, userId, today: data.today, currencyPrefix,
     initialClientOfflineId: restored.clientOfflineId, initialSubmitted: restored.submitted,
-    cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit, isOffline,
+    cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit, isNamedCustomer, isOffline,
     onEnqueueOffline: offline.enqueue, onReceipt: setLastReceipt, onResetCart: resetFields,
   });
 
@@ -118,9 +117,13 @@ export function PosPage({ data }: PosPageProps) {
   }
 
   function handleCustomerChange(val: string, hit?: SearchPartyHit) {
+    const nextName = hit?.businessName ?? '';
+    const nextIsNamed = Boolean(val) && Boolean(nextName) && !isWalkInCustomerName(nextName);
+
     patchDraft({
-      customerId: val, customerName: hit?.businessName ?? '', customerCreditLimit: hit?.creditLimit ?? 0,
-      saleType: 'paid', tendered: '',
+      customerId: val, customerName: nextName, customerCreditLimit: hit?.creditLimit ?? 0,
+      saleType: nextIsNamed ? draftState.saleType : 'paid',
+      tendered: nextIsNamed && draftState.saleType === 'credit' ? draftState.tendered : '',
     });
   }
 
@@ -170,7 +173,7 @@ export function PosPage({ data }: PosPageProps) {
           <PosCartPanel
             cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
             draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
-            canSellOnCredit={canSellOnCredit} allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
+            allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
             openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
             simulateOffline={simulateOffline}
             hasPendingRetry={posCheckout.hasPendingRetry}

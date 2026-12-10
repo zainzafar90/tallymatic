@@ -1,4 +1,4 @@
-import type { ChangeEvent, InputHTMLAttributes } from 'react';
+import { useId, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { cn } from './cn';
 import { DatePicker } from './date-picker';
 import { MonthSelect } from './month-select';
@@ -23,6 +23,9 @@ export function Input({
   onChange,
   ...props
 }: InputProps) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+
   if (type === 'month') {
     return (
       <MonthSelect
@@ -69,7 +72,7 @@ export function Input({
 
   const inputNode = (
     <input
-      id={id}
+      id={inputId}
       type={type}
       value={value}
       placeholder={placeholder}
@@ -93,7 +96,7 @@ export function Input({
   return (
     <div className="flex flex-col gap-1.5">
       <label
-        htmlFor={id}
+        htmlFor={inputId}
         className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200"
       >
         {label}
