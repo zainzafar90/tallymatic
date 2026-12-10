@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb, customers, products, withTenantTx } from '@tallymatic/db';
 import { addDaysIso } from '@tallymatic/accounting-core';
@@ -40,7 +40,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Invoice line context: last rate and 
     const b = await bootstrap(`ctx-b-${suffix}`);
     const [[cust], [prod]] = await Promise.all([
       withTenantTx(appDb, a.orgId, (tx) => tx.select().from(customers).limit(1)),
-      withTenantTx(appDb, a.orgId, (tx) => tx.select().from(products).where(eq(products.productType, 'stock')).limit(1)),
+      withTenantTx(appDb, a.orgId, (tx) => tx.select().from(products).where(eq(products.productType, 'stock')).orderBy(asc(products.code)).limit(1)),
     ]);
     const post = (invoiceDate: string, rate: number, key: string) =>
       a.app.request('/api/sales/invoices', {
@@ -82,7 +82,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Invoice line context: last rate and 
     const a = await bootstrap(`ctx-pack-${suffix}`);
     const [[cust], [prod]] = await Promise.all([
       withTenantTx(appDb, a.orgId, (tx) => tx.select().from(customers).limit(1)),
-      withTenantTx(appDb, a.orgId, (tx) => tx.select().from(products).where(eq(products.productType, 'stock')).limit(1)),
+      withTenantTx(appDb, a.orgId, (tx) => tx.select().from(products).where(eq(products.productType, 'stock')).orderBy(asc(products.code)).limit(1)),
     ]);
     const send = (path: string, body: unknown, key?: string) =>
       a.app.request(path, {
