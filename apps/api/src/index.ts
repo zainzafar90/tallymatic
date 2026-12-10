@@ -3,11 +3,27 @@ import { createDb } from '@tallymatic/db';
 import { createApp } from './app.js';
 import { loadApiConfig } from './config/env.js';
 import { createJobQueue } from './infra/jobs.js';
+import { configureLogger, logError, logInfo, logWarn } from './infra/logger.js';
 import { registerRecurringWorker } from './modules/recurring/recurring.worker.js';
 import { ensureDemoShopSeeded } from './modules/tenant/seed-demo-shop.js';
 
+function registerProcessErrorHandlers(): void {
+  process.on('unhandledRejection', (reason) => {
+    logError('process.unhandled_rejection', 'Unhandled promise rejection', reason);
+  });
+
+  process.on('uncaughtException', (err) => {
+    logError('process.uncaught_exception', 'Uncaught exception; exiting process', err);
+    process.exit(1);
+  });
+}
+
 async function startServer() {
   const config = loadApiConfig();
+
+  configureLogger({ env: config.nodeEnv, silent: config.nodeEnv === 'test' });
+  registerProcessErrorHandlers();
+
   const appDb = createDb(config.databaseUrl);
   const adminDb = createDb(config.databaseAdminUrl);
 
@@ -54,15 +70,17 @@ async function startServer() {
   createJobQueue(config.databaseAdminUrl)
     .then((boss) => registerRecurringWorker(boss, adminDb, appDb))
     .catch((err) => {
-      process.stderr.write(`pg-boss recurring worker warning: ${String(err)}\n`);
+      logWarn('worker.bootstrap_warning', 'pg-boss recurring worker failed to start', undefined, err);
     });
 
   serve({ fetch: app.fetch, port: config.port }, () => {
-    process.stdout.write(`TezAccount API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)\n`);
+    logInfo('api.started', `TezAccount API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)`, {
+      port: config.port,
+    });
   });
 }
 
 startServer().catch((err) => {
-  process.stderr.write(`Failed to start TezAccount API: ${String(err)}\n`);
+  logError('api.boot_failed', 'Failed to start TezAccount API', err);
   process.exit(1);
 });

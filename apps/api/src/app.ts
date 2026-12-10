@@ -7,7 +7,11 @@ import type { TallymaticDb } from '@tallymatic/db';
 import { loadApiConfig } from './config/env.js';
 import { createPublicRateLimiter } from './infra/public-rate-limit.js';
 import { createAuth, type TallymaticAuth } from './infra/auth.js';
-import { ForbiddenError, handleApiError } from './infra/errors.js';
+import { createClientErrorRoutes } from './infra/client-error.routes.js';
+import { csrfOriginGuard } from './infra/csrf-origin.middleware.js';
+import { handleApiError } from './infra/errors.js';
+import { configureLogger } from './infra/logger.js';
+import { requestObservabilityMiddleware } from './infra/request-observability.middleware.js';
 import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
 import { noStoreApi, securityHeaders } from './infra/security-headers.middleware.js';
 import { registerWebSpaFallback } from './infra/serve-web-spa.js';
@@ -67,15 +71,17 @@ export interface CreateAppOptions {
   serveWebDist?: boolean;
 }
 
-const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
 export function createApp(options: CreateAppOptions) {
   const app = new OpenAPIHono<ApiEnv>();
-  const isProd = (options.nodeEnv ?? loadApiConfig().nodeEnv) === 'production';
+  const resolvedEnv = options.nodeEnv ?? loadApiConfig().nodeEnv;
+  const isProd = resolvedEnv === 'production';
   const allowedOrigins = options.corsOrigins ?? ['http://127.0.0.1:4000', 'http://localhost:4000'];
   const auth = options.auth ?? (options.authConfig ? createAuth({ ...options.authConfig, trustedOrigins: options.authConfig.trustedOrigins ?? allowedOrigins, isProduction: options.authConfig.isProduction ?? isProd }) : null);
 
+  configureLogger({ env: resolvedEnv, silent: resolvedEnv === 'test' });
+
   app.onError(handleApiError);
+  app.use('*', requestObservabilityMiddleware());
   app.use('*', securityHeaders());
   app.use('/api/*', noStoreApi());
 
@@ -84,51 +90,15 @@ export function createApp(options: CreateAppOptions) {
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : null),
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Branch-Id', 'X-Billing-Admin-Token'],
+      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Branch-Id', 'X-Billing-Admin-Token', 'X-Request-Id'],
+      exposeHeaders: ['X-Request-Id'],
       credentials: true,
     })
   );
 
   app.use('/api/*', compress());
   app.use('/api/public/khata/*', createPublicRateLimiter());
-
-  /* CSRF origin guard for browser state-changing API calls */
-  app.use('/api/*', async (c, next) => {
-    const path = c.req.path;
-
-    if (STATE_CHANGING_METHODS.has(c.req.method) && !path.startsWith('/api/public/webhooks/') && !path.startsWith('/api/auth/')) {
-      const origin = c.req.header('Origin');
-      const secFetchSite = c.req.header('Sec-Fetch-Site');
-      const hasCookie = Boolean(c.req.header('Cookie'));
-
-      if (origin && !allowedOrigins.includes(origin)) {
-        throw new ForbiddenError('Cross-origin state-changing request rejected by CSRF guard');
-      }
-
-      if (!origin && secFetchSite === 'cross-site') {
-        throw new ForbiddenError('Cross-site state-changing request rejected by CSRF guard');
-      }
-
-      if (hasCookie && !origin) {
-        const referer = c.req.header('Referer') ?? '';
-        let refererOrigin = '';
-
-        if (referer) {
-          try {
-            refererOrigin = new URL(referer).origin;
-          } catch {
-            /* Invalid Referer URL fails closed via empty refererOrigin */
-          }
-        }
-
-        if (secFetchSite !== 'same-origin' || !allowedOrigins.includes(refererOrigin)) {
-          throw new ForbiddenError('Cookie-authenticated mutation requires trusted Origin or same-origin Referer');
-        }
-      }
-    }
-
-    await next();
-  });
+  app.use('/api/*', csrfOriginGuard(allowedOrigins));
 
   app.use(
     '/api/*',
@@ -168,6 +138,7 @@ export function createApp(options: CreateAppOptions) {
     }
   );
 
+  app.route('/', createClientErrorRoutes());
   app.route('/', createSessionRoutes({ auth, adminDb: options.adminDb, devFallbackSession: options.devFallbackSession }));
   app.route('/', createSessionOrganizationRoutes({ auth, adminDb: options.adminDb, db: options.db, devFallbackSession: options.devFallbackSession }));
   app.route('/', createMastersRoutes(options.db));

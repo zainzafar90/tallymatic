@@ -57,11 +57,27 @@ describe('requestJson network errors', () => {
     expect(await requestError(abort)).toBe(abort);
   });
 
-  it('keeps server JSON messages verbatim', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Period locked' }), { status: 409 })));
+  it('keeps server JSON messages verbatim and attaches short request ref only for 5xx errors', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Period locked', requestId: 'req-409-1234' }), { status: 409 })));
 
-    const error = await requestJson('/api/x').catch((e: unknown) => e);
+    const err409 = await requestJson('/api/x').catch((e: unknown) => e);
 
-    expect(formatApiError(error, i18n.getFixedT('en', 'common'))).toBe('Period locked');
+    expect(formatApiError(err409, i18n.getFixedT('en', 'common'))).toBe('Period locked');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: 'Internal server error', requestId: '98765432-abcd-ef00' }), {
+            status: 500,
+            headers: { 'X-Request-Id': '98765432-abcd-ef00' },
+          }),
+      ),
+    );
+
+    const err500 = await requestJson('/api/x').catch((e: unknown) => e);
+
+    expect(err500).toMatchObject({ status: 500, requestId: '98765432-abcd-ef00' });
+    expect(formatApiError(err500, i18n.getFixedT('en', 'common'))).toBe('Internal server error (Ref: 98765432)');
   });
 });

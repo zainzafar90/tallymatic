@@ -38,7 +38,9 @@ export interface AuthenticatedContext {
 }
 
 export interface ApiEnv {
-  Variables: AuthenticatedContext;
+  Variables: AuthenticatedContext & {
+    requestId?: string;
+  };
 }
 
 export type SessionResolver = (c: Context<ApiEnv>) => Promise<AuthenticatedContext | null>;

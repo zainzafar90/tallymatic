@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/button';
+import { reportClientException } from './client-error-reporter';
 
 export interface SectionErrorBoundaryProps {
   resetKey: string;
@@ -24,8 +25,12 @@ export class SectionErrorBoundary extends Component<SectionErrorBoundaryProps, S
     }
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    /* Handled gracefully in fallback UI */
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    reportClientException({
+      source: 'react_boundary',
+      error,
+      componentStack: info.componentStack ?? undefined,
+    });
   }
 
   render() {

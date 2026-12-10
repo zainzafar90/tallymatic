@@ -14,12 +14,15 @@ export class ApiHttpError extends Error {
 
   readonly params?: { status: number };
 
-  constructor(message: string, status: number, info?: ApiClientErrorInfo) {
+  readonly requestId?: string;
+
+  constructor(message: string, status: number, info?: ApiClientErrorInfo, requestId?: string) {
     super(message);
     this.name = 'ApiHttpError';
     this.status = status;
     this.code = info?.code;
     this.params = info?.params;
+    this.requestId = requestId;
   }
 }
 
@@ -61,6 +64,7 @@ export async function fetchWithNetworkError(input: RequestInfo | URL, init?: Bra
 interface ErrorPayload {
   error?: string | { message?: string; issues?: Array<{ message?: string }> };
   message?: string;
+  requestId?: string;
 }
 
 function extractApiError(parsed: ErrorPayload): string | null {
@@ -110,6 +114,7 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
     headers,
   });
 
+  const headerRequestId = response.headers.get('X-Request-Id') ?? undefined;
   const text = await response.text();
 
   if (!text) {
@@ -118,6 +123,7 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
         `API error (${response.status}): empty response`,
         response.status,
         clientError('emptyResponse', response.status),
+        headerRequestId,
       );
     }
 
@@ -133,20 +139,25 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
       `API returned non-JSON (${response.status})`,
       response.status,
       clientError('invalidJson', response.status),
+      headerRequestId,
     );
   }
 
   if (!response.ok) {
+    const requestId = typeof parsed.requestId === 'string' && parsed.requestId.trim().length > 0
+      ? parsed.requestId
+      : headerRequestId;
     const serverMessage = extractApiError(parsed);
 
     if (serverMessage) {
-      throw new ApiHttpError(serverMessage, response.status);
+      throw new ApiHttpError(serverMessage, response.status, undefined, requestId);
     }
 
     throw new ApiHttpError(
       `Request failed (${response.status})`,
       response.status,
       clientError('httpStatus', response.status),
+      requestId,
     );
   }
 

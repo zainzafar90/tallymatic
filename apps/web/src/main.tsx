@@ -2,8 +2,10 @@ import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from './app/app-shell';
+import { installGlobalErrorHandlers } from './app/client-error-reporter';
 import { LocaleProvider } from './app/locale-context';
 import { LoadingStatementFallback } from './app/loading-statement-fallback';
+import { SectionErrorBoundary } from './app/section-error-boundary';
 import { ThemeProvider } from './app/theme-provider';
 import { applyDocumentLocale, i18n, localeFromI18nCode } from './i18n';
 import './index.css';
@@ -27,6 +29,7 @@ const publicToken = publicMatch?.[1] ? decodeURIComponent(publicMatch[1]) : null
 const rootElement = document.getElementById('root');
 
 if (rootElement) {
+  installGlobalErrorHandlers();
   applyDocumentLocale(localeFromI18nCode(i18n.language));
 
   ReactDOM.createRoot(rootElement).render(
@@ -34,13 +37,15 @@ if (rootElement) {
       <ThemeProvider>
         <LocaleProvider>
           <QueryClientProvider client={queryClient}>
-            {publicToken ? (
-              <Suspense fallback={<LoadingStatementFallback />}>
-                <PublicKhataPage token={publicToken} />
-              </Suspense>
-            ) : (
-              <AppShell />
-            )}
+            <SectionErrorBoundary resetKey="root">
+              {publicToken ? (
+                <Suspense fallback={<LoadingStatementFallback />}>
+                  <PublicKhataPage token={publicToken} />
+                </Suspense>
+              ) : (
+                <AppShell />
+              )}
+            </SectionErrorBoundary>
           </QueryClientProvider>
         </LocaleProvider>
       </ThemeProvider>

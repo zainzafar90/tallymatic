@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { AccountingValidationError, InvalidTransitionError } from '@tallymatic/accounting-core';
+import { extractPgErrorDetails, logError, logWarn } from './logger.js';
 
 export class DomainError extends Error {
   readonly statusCode: ContentfulStatusCode;
@@ -43,59 +44,93 @@ export class StateConflictError extends DomainError {
   }
 }
 
-function extractPgCode(err: unknown): string | undefined {
-  if (typeof err !== 'object' || err === null) {
-    return undefined;
+function readErrorContext(c: Context) {
+  const vars = c.var as {
+    requestId?: string;
+    organizationId?: string;
+    actorId?: string;
+    actorRole?: string;
+  };
+
+  if (vars.requestId) {
+    c.header('X-Request-Id', vars.requestId);
   }
 
-  const record = err as { code?: unknown; cause?: { code?: unknown } };
+  return {
+    requestId: vars.requestId,
+    method: c.req.method,
+    path: c.req.path,
+    organizationId: vars.organizationId,
+    actorId: vars.actorId,
+    actorRole: vars.actorRole,
+  };
+}
 
-  if (typeof record.code === 'string') {
-    return record.code;
-  }
-
-  if (typeof record.cause?.code === 'string') {
-    return record.cause.code;
-  }
-
-  return undefined;
+function errorBody(code: string, error: string, requestId?: string) {
+  return requestId ? { ok: false, code, error, requestId } : { ok: false, code, error };
 }
 
 export function handleApiError(err: Error, c: Context): Response {
+  const ctx = readErrorContext(c);
+
   if (err instanceof DomainError) {
-    return c.json({ ok: false, code: err.code, error: err.message }, err.statusCode);
+    if (err.statusCode >= 500) {
+      logError('api.domain_5xx', err.message, err, { ...ctx, status: err.statusCode, errorCode: err.code });
+    }
+
+    return c.json(errorBody(err.code, err.message, ctx.requestId), err.statusCode);
   }
 
   if (err instanceof InvalidTransitionError) {
-    return c.json({ ok: false, code: err.code, error: err.message }, 409);
+    return c.json(errorBody(err.code, err.message, ctx.requestId), 409);
   }
 
   if (err instanceof AccountingValidationError) {
-    return c.json({ ok: false, code: err.code, error: err.message }, 400);
+    return c.json(errorBody(err.code, err.message, ctx.requestId), 400);
   }
 
   if (err instanceof HTTPException) {
+    if (err.status >= 500) {
+      logError('api.http_5xx', err.message || 'HTTP exception', err, { ...ctx, status: err.status });
+    }
+
     return c.json(
-      { ok: false, code: 'BAD_REQUEST', error: err.message || 'Malformed request' },
+      errorBody('BAD_REQUEST', err.message || 'Malformed request', ctx.requestId),
       err.status as ContentfulStatusCode
     );
   }
 
-  const pgCode = extractPgCode(err);
+  const pg = extractPgErrorDetails(err);
+  const pgCode = pg?.code;
 
   if (pgCode === '23505' || pgCode === '40001' || pgCode === '40P01') {
-    return c.json({ ok: false, code: 'UNIQUE_CONFLICT', error: 'Duplicate record or concurrent conflict' }, 409);
+    logWarn('db.conflict', `PostgreSQL conflict (${pgCode})`, { ...ctx, status: 409 }, err);
+
+    return c.json(errorBody('UNIQUE_CONFLICT', 'Duplicate record or concurrent conflict', ctx.requestId), 409);
   }
 
   if (pgCode === 'P0001') {
-    return c.json({ ok: false, code: 'INVARIANT_CONFLICT', error: 'Ledger or terminal state invariant violated' }, 409);
+    logError('db.invariant_violation', pg?.message ?? 'PostgreSQL trigger invariant violated', err, {
+      ...ctx,
+      status: 409,
+    });
+
+    return c.json(
+      errorBody('INVARIANT_CONFLICT', 'Ledger or terminal state invariant violated', ctx.requestId),
+      409
+    );
   }
 
   if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02' || pgCode === '22003') {
-    return c.json({ ok: false, code: 'INVALID_REFERENCE', error: 'Invalid input or referenced record in this organization' }, 400);
+    logWarn('db.constraint_error', `PostgreSQL constraint/input error (${pgCode})`, { ...ctx, status: 400 }, err);
+
+    return c.json(
+      errorBody('INVALID_REFERENCE', 'Invalid input or referenced record in this organization', ctx.requestId),
+      400
+    );
   }
 
-  process.stderr.write(`[API 500] ${err.stack ?? err.message}\n`);
+  logError('api.exception', `Unhandled API exception: ${err.message}`, err, { ...ctx, status: 500 });
 
-  return c.json({ ok: false, code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
+  return c.json(errorBody('INTERNAL_ERROR', 'Internal server error', ctx.requestId), 500);
 }

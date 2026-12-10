@@ -10,11 +10,19 @@ export const API_ERROR_KEYS = {
 } as const satisfies Record<ApiClientErrorCode, string>;
 
 export function formatApiError(error: unknown, t: TFunction<'common'>): string | null {
+  let baseMessage: string | null = null;
+
   if (error instanceof ApiHttpError && error.code && error.params) {
-    return t(API_ERROR_KEYS[error.code], error.params);
+    baseMessage = t(API_ERROR_KEYS[error.code], error.params);
+  } else if (error instanceof Error) {
+    baseMessage = error.message;
   }
 
-  return error instanceof Error ? error.message : null;
+  if (baseMessage && error instanceof ApiHttpError && error.status >= 500 && error.requestId) {
+    return `${baseMessage} (Ref: ${error.requestId.slice(0, 8)})`;
+  }
+
+  return baseMessage;
 }
 
 export function apiErrorMessage(error: unknown): string {

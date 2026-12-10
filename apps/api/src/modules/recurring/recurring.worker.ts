@@ -3,6 +3,7 @@ import type PgBoss from 'pg-boss';
 import { computeMissedScheduledDates, type RecurrencePattern } from '@tallymatic/accounting-core';
 import { recurringTemplates, type TallymaticDb } from '@tallymatic/db';
 import { JOB_QUEUES } from '../../infra/jobs.js';
+import { logError } from '../../infra/logger.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { executeRecurringTemplate } from './recurring-executor.service.js';
 
@@ -50,8 +51,17 @@ export async function registerRecurringWorker(
   adminDb: TallymaticDb,
   appDb: TallymaticDb
 ): Promise<void> {
+  boss.on('error', (err) => {
+    logError('worker.queue_error', 'pg-boss queue error', err, { queue: JOB_QUEUES.RECURRENCE_EXECUTE });
+  });
+
   await boss.work(JOB_QUEUES.RECURRENCE_SCAN, async () => {
-    await enqueueDueTemplates(boss, adminDb);
+    try {
+      await enqueueDueTemplates(boss, adminDb);
+    } catch (err) {
+      logError('worker.job_failed', 'Recurring schedule scan failed', err, { queue: JOB_QUEUES.RECURRENCE_SCAN });
+      throw err;
+    }
   });
 
   await boss.work<RecurrenceJobPayload>(JOB_QUEUES.RECURRENCE_EXECUTE, async (jobs) => {
@@ -62,11 +72,22 @@ export async function registerRecurringWorker(
         continue;
       }
 
-      await executeRecurringTemplate(appDb, {
-        organizationId: data.organizationId,
-        templateId: data.templateId,
-        scheduledDate: data.scheduledDate,
-      });
+      try {
+        await executeRecurringTemplate(appDb, {
+          organizationId: data.organizationId,
+          templateId: data.templateId,
+          scheduledDate: data.scheduledDate,
+        });
+      } catch (err) {
+        logError('worker.job_failed', 'Recurring template execution failed', err, {
+          queue: JOB_QUEUES.RECURRENCE_EXECUTE,
+          jobId: job.id,
+          organizationId: data.organizationId,
+          templateId: data.templateId,
+          scheduledDate: data.scheduledDate,
+        });
+        throw err;
+      }
     }
   });
 
