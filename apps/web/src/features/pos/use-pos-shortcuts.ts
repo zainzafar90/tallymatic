@@ -1,44 +1,52 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import {
+  hasOpenOverlay,
+  isEditableTarget,
+  type GridNavDirection,
+  type PosCatalogKeyboardHandle,
+} from './pos-keyboard-utils';
 
-const MULTIPLIER_RE = /^(\d{1,3})\*(.*)$/;
+export {
+  hasOpenOverlay,
+  isEditableTarget,
+  isEmptyPosSearchTarget,
+  isMacPlatform,
+  parsePosSearchQuery,
+  type GridNavDirection,
+  type PosCatalogKeyboardHandle,
+} from './pos-keyboard-utils';
 
-export function parsePosSearchQuery(raw: string): { qty: number; term: string } {
-  const trimmed = raw.trim();
-  const match = MULTIPLIER_RE.exec(trimmed);
+const PRINTABLE_TYPE_RE = /^[a-zA-Z0-9*]$/;
+const ARROW_TO_DIR: Record<string, GridNavDirection> = {
+  ArrowRight: 'right',
+  ArrowLeft: 'left',
+  ArrowDown: 'down',
+  ArrowUp: 'up',
+};
 
-  if (!match) {
-    return { qty: 1, term: trimmed };
-  }
-
-  const parsedQty = Number(match[1]);
-
-  if (!Number.isFinite(parsedQty) || parsedQty < 1) {
-    return { qty: 1, term: trimmed };
-  }
-
-  return { qty: Math.min(parsedQty, 999), term: (match[2] ?? '').trim() };
+function focusAndSelect(el: HTMLInputElement | null): void {
+  el?.focus();
+  el?.select();
 }
 
-export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
+function focusById(id: string): void {
+  const el = document.getElementById(id);
+
+  if (el instanceof HTMLElement) {
+    el.focus();
   }
-
-  const tag = target.tagName;
-
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-}
-
-function focusAndSelect(ref: RefObject<HTMLInputElement | null>): void {
-  ref.current?.focus();
-  ref.current?.select();
 }
 
 export interface PosShortcutConfig {
   searchInputRef: RefObject<HTMLInputElement | null>;
   tenderInputRef: RefObject<HTMLInputElement | null>;
   discountInputRef: RefObject<HTMLInputElement | null>;
+  catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
+  customerInputId: string;
+  onFocusDiscountMissing: () => void;
   onToggleSaleType: () => void;
+  onAdjustLastQty: (delta: number) => void;
+  onClearCart: () => void;
   onCheckout: () => void;
 }
 
@@ -49,37 +57,129 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'F2' || (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target))) {
+      const cfg = ref.current;
+      const target = event.target;
+      const overlayOpen = hasOpenOverlay();
+      const mod = event.metaKey || event.ctrlKey;
+      const altOnly = event.altKey && !mod;
+
+      if (event.key === 'F2' || (mod && event.key === '/') || (event.key === '/' && !mod && !event.altKey && !isEditableTarget(target) && !overlayOpen)) {
         event.preventDefault();
-        focusAndSelect(ref.current.searchInputRef);
+        focusAndSelect(cfg.searchInputRef.current);
 
         return;
       }
 
-      if (event.key === 'F4') {
+      if (overlayOpen) {
+        return;
+      }
+
+      if (event.key === 'F9' || (mod && event.key === 'Enter')) {
         event.preventDefault();
-        focusAndSelect(ref.current.tenderInputRef);
+        cfg.onCheckout();
 
         return;
       }
 
-      if (event.key === 'F6') {
+      if (event.shiftKey && !mod && !event.altKey && event.key === 'Enter') {
+        const inSearch = target instanceof HTMLInputElement && target.dataset.posSearch === 'true';
+
+        if (!inSearch || !cfg.catalogNavRef.current?.hasSearchText()) {
+          event.preventDefault();
+          cfg.onCheckout();
+
+          return;
+        }
+      }
+
+      if (event.key === 'F4' || (altOnly && event.code === 'KeyP')) {
         event.preventDefault();
-        focusAndSelect(ref.current.discountInputRef);
+        focusAndSelect(cfg.tenderInputRef.current);
 
         return;
       }
 
-      if (event.key === 'F7') {
+      if (event.key === 'F6' || (altOnly && event.code === 'KeyD')) {
         event.preventDefault();
-        ref.current.onToggleSaleType();
+
+        if (cfg.discountInputRef.current) {
+          focusAndSelect(cfg.discountInputRef.current);
+        } else {
+          cfg.onFocusDiscountMissing();
+        }
 
         return;
       }
 
-      if (event.key === 'F9' || ((event.metaKey || event.ctrlKey) && event.key === 'Enter')) {
+      if (altOnly && event.code === 'KeyC') {
         event.preventDefault();
-        ref.current.onCheckout();
+        focusById(cfg.customerInputId);
+
+        return;
+      }
+
+      if (event.key === 'F7' || (altOnly && event.code === 'KeyM')) {
+        event.preventDefault();
+        cfg.onToggleSaleType();
+
+        return;
+      }
+
+      if (altOnly && event.code === 'KeyX') {
+        event.preventDefault();
+        cfg.onClearCart();
+
+        return;
+      }
+
+      if (event.key === 'Escape' && target instanceof HTMLElement && isEditableTarget(target)) {
+        if (!(target instanceof HTMLInputElement && target.dataset.posSearch === 'true')) {
+          event.preventDefault();
+          focusAndSelect(cfg.searchInputRef.current);
+
+          return;
+        }
+      }
+
+      if (isEditableTarget(target) || mod || event.altKey) {
+        return;
+      }
+
+      const arrowDir = ARROW_TO_DIR[event.key];
+
+      if (arrowDir) {
+        event.preventDefault();
+        cfg.catalogNavRef.current?.move(arrowDir);
+
+        return;
+      }
+
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        cfg.onAdjustLastQty(1);
+
+        return;
+      }
+
+      if (event.key === '-') {
+        event.preventDefault();
+        cfg.onAdjustLastQty(-1);
+
+        return;
+      }
+
+      const isButtonLike = target instanceof HTMLElement && Boolean(target.closest('button, a, [role="button"], [role="radio"]'));
+
+      if (event.key === 'Enter' && !isButtonLike) {
+        event.preventDefault();
+        cfg.catalogNavRef.current?.addHighlighted();
+
+        return;
+      }
+
+      if (PRINTABLE_TYPE_RE.test(event.key)) {
+        event.preventDefault();
+        cfg.catalogNavRef.current?.typeChar(event.key);
       }
     }
 

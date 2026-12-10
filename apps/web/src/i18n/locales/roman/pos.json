@@ -86,9 +86,12 @@
     "adjustQty": "Aakhri item ki tadaad badlein",
     "tender": "Wasool shuda raqam",
     "discount": "Counter discount",
+    "customer": "Customer chunein",
     "mode": "Cash / Udhaar tabdeel karein",
+    "clearCart": "Cart saaf karein",
     "sell": "Sale mukammal karein",
-    "clearSearch": "Search saaf karein"
+    "clearSearch": "Saaf karein / search par wapas",
+    "addItemFirst": "Discount dene se pehle cart mein item shamil karein"
   },
   "settlement": {
     "label": "Adaigi",

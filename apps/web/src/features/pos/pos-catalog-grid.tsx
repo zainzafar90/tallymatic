@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -10,6 +10,7 @@ export interface PosCatalogGridProps {
   currencyPrefix: string;
   highlightedIndex?: number;
   externalFlash?: { id: string; seq: number } | null;
+  gridRef?: RefObject<HTMLDivElement | null>;
   onAdd: (prod: SearchProductHit) => void;
 }
 
@@ -21,6 +22,7 @@ export function PosCatalogGrid({
   currencyPrefix,
   highlightedIndex = -1,
   externalFlash = null,
+  gridRef,
   onAdd,
 }: PosCatalogGridProps) {
   const { t } = useTranslation('pos');
@@ -90,7 +92,7 @@ export function PosCatalogGrid({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 pt-2.5 pe-2.5 pb-10 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
+    <div ref={gridRef} className="grid grid-cols-1 gap-3 pt-2.5 pe-2.5 pb-10 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
       {catalog.map((prod, idx) => {
         const cartQty = cartQtyById.get(prod.id) ?? 0;
         const isFlashing = flashingIds.has(prod.id);
@@ -116,9 +118,11 @@ export function PosCatalogGrid({
               cardRefs.current.set(idx, el);
             }}
             type="button"
+            tabIndex={-1}
             data-pos-product-id={prod.id}
             data-pos-flashing={isFlashing ? '1' : '0'}
             data-pos-highlighted={isHighlighted ? '1' : '0'}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleCardTap(prod)}
             className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
           >

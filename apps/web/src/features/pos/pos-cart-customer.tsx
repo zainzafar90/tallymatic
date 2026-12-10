@@ -49,6 +49,7 @@ export function PosCartCustomer({
     <div className={showTopTill ? 'grid grid-cols-1 gap-2 @[19rem]:grid-cols-2' : 'grid grid-cols-1 gap-2'}>
       <div className="relative min-w-0">
         <AsyncEntityCombobox<SearchPartyHit>
+          id="pos-customer-input"
           label={isCredit ? t('cart.customerRequired') : t('cart.customer')}
           entityType="customers"
           value={draft.customerId}

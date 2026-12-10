@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import { i18n } from '../../i18n';
+import { parsePosSearchQuery, stepGridIndex } from './pos-keyboard-utils';
 import { PosCheckoutFooter } from './pos-checkout-footer';
 import { PosShortcutsPopover } from './pos-shortcuts-popover';
-import { parsePosSearchQuery } from './use-pos-shortcuts';
 
 describe('parsePosSearchQuery', () => {
   it('parses qty*term multiplier syntax and defaults cleanly to qty 1', () => {
@@ -13,6 +13,19 @@ describe('parsePosSearchQuery', () => {
     expect(parsePosSearchQuery('1025')).toEqual({ qty: 1, term: '1025' });
     expect(parsePosSearchQuery('0*1025')).toEqual({ qty: 1, term: '0*1025' });
     expect(parsePosSearchQuery('  ')).toEqual({ qty: 1, term: '' });
+  });
+});
+
+describe('stepGridIndex', () => {
+  it('moves in true 2D rows and columns with clean wraparound', () => {
+    expect(stepGridIndex(0, 6, 2, 'right')).toBe(1);
+    expect(stepGridIndex(1, 6, 2, 'down')).toBe(3);
+    expect(stepGridIndex(3, 6, 2, 'left')).toBe(2);
+    expect(stepGridIndex(2, 6, 2, 'up')).toBe(0);
+    expect(stepGridIndex(0, 6, 2, 'up')).toBe(4);
+    expect(stepGridIndex(5, 6, 2, 'down')).toBe(1);
+    expect(stepGridIndex(0, 5, 2, 'up')).toBe(4);
+    expect(stepGridIndex(1, 5, 2, 'up')).toBe(3);
   });
 });
 

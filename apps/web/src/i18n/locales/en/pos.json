@@ -86,9 +86,12 @@
     "adjustQty": "Adjust last item qty",
     "tender": "Amount received",
     "discount": "Counter discount",
+    "customer": "Pick customer",
     "mode": "Switch Cash / Credit",
+    "clearCart": "Clear cart",
     "sell": "Complete sale",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear / back to search",
+    "addItemFirst": "Add an item to cart before applying a discount"
   },
   "settlement": {
     "label": "Payment",
