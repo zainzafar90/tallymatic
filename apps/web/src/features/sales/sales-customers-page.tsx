@@ -8,6 +8,7 @@ import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -79,7 +80,7 @@ export function SalesCustomersPage({
   }
 
   if (custQuery.isPending && !custQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('customers.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('customers.loading')} />;
   }
 
   const customers = custQuery.data?.customers ?? [];

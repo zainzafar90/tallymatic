@@ -10,6 +10,43 @@ import {
 } from './smart-settings.api';
 
 export const SMART_SETTINGS_KEY = ['smart-settings'] as const;
+const CACHE_PREFIX = 'tez_smart_settings_v1:';
+
+function readCachedSmartSettings(orgId?: string | null): SmartSettingsResponse | undefined {
+  if (!orgId || typeof window === 'undefined') {
+    return undefined;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(`${CACHE_PREFIX}${orgId}`);
+
+    if (!raw) {
+      return undefined;
+    }
+
+    const parsed = JSON.parse(raw) as Partial<SmartSettingsResponse>;
+
+    return {
+      modules: { ...FALLBACK_SMART_SETTINGS.modules, ...(parsed.modules ?? {}) },
+      preferences: { ...FALLBACK_SMART_SETTINGS.preferences, ...(parsed.preferences ?? {}) },
+      favouriteReports: Array.isArray(parsed.favouriteReports) ? parsed.favouriteReports : [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCachedSmartSettings(orgId: string | null | undefined, settings: SmartSettingsResponse): void {
+  if (!orgId || typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(`${CACHE_PREFIX}${orgId}`, JSON.stringify(settings));
+  } catch {
+    /* Ignore storage quota errors */
+  }
+}
 
 type SmartPatch = {
   modules?: Partial<SmartModulesDto>;
@@ -19,6 +56,7 @@ type SmartPatch = {
 
 let serializedSaveTail: Promise<unknown> = Promise.resolve();
 let inFlightSaves = 0;
+let activeSmartOrgId: string | null = null;
 
 function enqueueSmartSave(payload: SmartPatch) {
   inFlightSaves += 1;
@@ -46,12 +84,23 @@ function mergeSmartPatch(
   };
 }
 
-export function useSmartSettings(enabled = true) {
+export function useSmartSettings(enabled = true, orgId?: string | null) {
+  if (orgId) {
+    activeSmartOrgId = orgId;
+  }
+
   return useQuery({
     queryKey: SMART_SETTINGS_KEY,
-    queryFn: fetchSmartSettings,
+    queryFn: async () => {
+      const settings = await fetchSmartSettings();
+
+      writeCachedSmartSettings(orgId, settings);
+
+      return settings;
+    },
     enabled,
     staleTime: 30_000,
+    placeholderData: () => readCachedSmartSettings(orgId),
   });
 }
 
@@ -71,6 +120,7 @@ export function useUpdateSmartSettingsMutation() {
     onSuccess: (res) => {
       if (inFlightSaves === 0) {
         qc.setQueryData(SMART_SETTINGS_KEY, res.settings);
+        writeCachedSmartSettings(activeSmartOrgId, res.settings);
       }
     },
     onError: (_err, _payload, ctx) => {

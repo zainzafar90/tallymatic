@@ -7,6 +7,7 @@ import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { BarcodeLabelsPanel } from './barcode-labels-panel';
@@ -71,7 +72,7 @@ export function WarehousesPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('warehouses.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('warehouses.loading')} />;
   }
 
   if (query.isError || !query.data) {

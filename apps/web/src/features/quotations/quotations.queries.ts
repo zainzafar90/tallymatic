@@ -23,7 +23,7 @@ export function useQuotationsList(params: QuotationsFilterParams) {
       params.dateFrom ?? '',
       params.dateTo ?? '',
     ] as const,
-    queryFn: () => fetchQuotations(params),
+    queryFn: ({ signal }) => fetchQuotations(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -31,7 +31,7 @@ export function useQuotationsList(params: QuotationsFilterParams) {
 export function useQuotationDetail(quoteId: string | null) {
   return useQuery({
     queryKey: ['quotation-detail', quoteId ?? ''] as const,
-    queryFn: () => fetchQuotationDetail(quoteId ?? ''),
+    queryFn: ({ signal }) => fetchQuotationDetail(quoteId ?? '', signal),
     enabled: Boolean(quoteId),
   });
 }

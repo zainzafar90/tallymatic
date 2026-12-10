@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { TableContainer } from '../../components/ui/table-container';
 import type { GovernanceMemberDto } from '../governance/governance.api';
 import { useGovernanceOverview } from '../governance/governance.queries';
@@ -44,7 +45,7 @@ export function SettingsUsersRolesPanel() {
   const isOrgAdmin = Boolean(session?.isOrgAdmin || session?.actorRole === 'owner');
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('users.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('users.loading')} />;
   }
 
   if (query.isError || !query.data) {

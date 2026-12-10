@@ -10,15 +10,15 @@ import {
 } from './tax.api';
 
 export function useTaxOverview() {
-  return useQuery({ queryKey: queryKeys.taxOverview, queryFn: fetchTaxOverview });
+  return useQuery({ queryKey: queryKeys.taxOverview, queryFn: ({ signal }) => fetchTaxOverview(signal) });
 }
 
 export function useIrisAnnexH1(month: string) {
-  return useQuery({ queryKey: [...queryKeys.taxOverview, 'h1', month], queryFn: () => fetchIrisAnnexH1(month), enabled: Boolean(month) });
+  return useQuery({ queryKey: [...queryKeys.taxOverview, 'h1', month], queryFn: ({ signal }) => fetchIrisAnnexH1(month, signal), enabled: Boolean(month) });
 }
 
 export function useIrisAnnexJ(month: string) {
-  return useQuery({ queryKey: [...queryKeys.taxOverview, 'j', month], queryFn: () => fetchIrisAnnexJ(month), enabled: Boolean(month) });
+  return useQuery({ queryKey: [...queryKeys.taxOverview, 'j', month], queryFn: ({ signal }) => fetchIrisAnnexJ(month, signal), enabled: Boolean(month) });
 }
 
 export function useTaxMutations() {

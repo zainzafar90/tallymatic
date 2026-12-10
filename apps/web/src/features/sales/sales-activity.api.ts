@@ -77,7 +77,7 @@ export interface CustomerStatementResponse {
   }>;
 }
 
-export function fetchSalesReceipts(params?: SalesReceiptsQueryParams): Promise<SalesReceiptsRegisterResponse> {
+export function fetchSalesReceipts(params?: SalesReceiptsQueryParams, signal?: AbortSignal): Promise<SalesReceiptsRegisterResponse> {
   const qs = new URLSearchParams();
 
   if (params?.limit !== undefined) {
@@ -94,10 +94,10 @@ export function fetchSalesReceipts(params?: SalesReceiptsQueryParams): Promise<S
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<SalesReceiptsRegisterResponse>(`/api/sales/receipts${suffix}`);
+  return requestJson<SalesReceiptsRegisterResponse>(`/api/sales/receipts${suffix}`, { signal });
 }
 
-export function fetchSalesCustomers(params?: SalesReceiptsQueryParams): Promise<SalesCustomersResponse> {
+export function fetchSalesCustomers(params?: SalesReceiptsQueryParams, signal?: AbortSignal): Promise<SalesCustomersResponse> {
   const qs = new URLSearchParams();
 
   if (params?.limit !== undefined) {
@@ -114,14 +114,15 @@ export function fetchSalesCustomers(params?: SalesReceiptsQueryParams): Promise<
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<SalesCustomersResponse>(`/api/sales/customers${suffix}`);
+  return requestJson<SalesCustomersResponse>(`/api/sales/customers${suffix}`, { signal });
 }
 
 export function fetchCustomerStatement(
   customerId: string,
   fromDate?: string,
   toDate?: string,
-  detailed = false
+  detailed = false,
+  signal?: AbortSignal
 ): Promise<CustomerStatementResponse> {
   const qs = new URLSearchParams();
 
@@ -139,5 +140,5 @@ export function fetchCustomerStatement(
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<CustomerStatementResponse>(`/api/sales/customers/${encodeURIComponent(customerId)}/statement${suffix}`);
+  return requestJson<CustomerStatementResponse>(`/api/sales/customers/${encodeURIComponent(customerId)}/statement${suffix}`, { signal });
 }

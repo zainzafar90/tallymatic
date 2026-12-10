@@ -71,9 +71,9 @@ export interface KhataOverviewParams {
   showZero?: boolean;
 }
 
-export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataOverviewResponse> {
+export function fetchKhataOverview(params?: KhataOverviewParams, signal?: AbortSignal): Promise<KhataOverviewResponse> {
   if (!params) {
-    return requestJson<KhataOverviewResponse>('/api/khata/overview');
+    return requestJson<KhataOverviewResponse>('/api/khata/overview', { signal });
   }
 
   const qs = new URLSearchParams();
@@ -104,11 +104,11 @@ export function fetchKhataOverview(params?: KhataOverviewParams): Promise<KhataO
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<KhataOverviewResponse>(`/api/khata/overview${suffix}`);
+  return requestJson<KhataOverviewResponse>(`/api/khata/overview${suffix}`, { signal });
 }
 
-export function fetchPartyTimeline(customerId: string): Promise<PartyTimelineResponse> {
-  return requestJson<PartyTimelineResponse>(`/api/khata/customers/${encodeURIComponent(customerId)}/timeline`);
+export function fetchPartyTimeline(customerId: string, signal?: AbortSignal): Promise<PartyTimelineResponse> {
+  return requestJson<PartyTimelineResponse>(`/api/khata/customers/${encodeURIComponent(customerId)}/timeline`, { signal });
 }
 
 export function postCombinedInvoice(

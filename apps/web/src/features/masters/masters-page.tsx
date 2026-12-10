@@ -7,6 +7,7 @@ import type { NavActionValue, StockFilterValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { StockTransferDrawer } from '../inventory/stock-transfer-drawer';
@@ -89,7 +90,7 @@ export function MastersPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (mastersQuery.isPending && !mastersQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('masters:page.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('masters:page.loading')} />;
   }
 
   if (mastersQuery.isError || !mastersQuery.data) {

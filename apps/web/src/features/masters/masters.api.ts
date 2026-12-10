@@ -22,7 +22,7 @@ export interface MastersOverviewParams {
   entity?: 'customers' | 'suppliers' | 'products';
 }
 
-export function fetchMastersOverview(params?: MastersOverviewParams): Promise<MastersOverviewDto> {
+export function fetchMastersOverview(params?: MastersOverviewParams, signal?: AbortSignal): Promise<MastersOverviewDto> {
   const qs = new URLSearchParams();
 
   if (params?.limit !== undefined) {
@@ -51,7 +51,7 @@ export function fetchMastersOverview(params?: MastersOverviewParams): Promise<Ma
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<MastersOverviewDto>(`/api/masters${suffix}`);
+  return requestJson<MastersOverviewDto>(`/api/masters${suffix}`, { signal });
 }
 
 export function createCustomerMaster(payload: CreateCustomerInput) {

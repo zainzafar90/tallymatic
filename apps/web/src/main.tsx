@@ -7,7 +7,7 @@ import { LocaleProvider } from './app/locale-context';
 import { LoadingStatementFallback } from './app/loading-statement-fallback';
 import { SectionErrorBoundary } from './app/section-error-boundary';
 import { ThemeProvider } from './app/theme-provider';
-import { applyDocumentLocale, i18n, localeFromI18nCode } from './i18n';
+import { applyDocumentLocale, i18n, initStoredLocale, localeFromI18nCode } from './i18n';
 import './index.css';
 
 const PublicKhataPage = lazy(() =>
@@ -28,8 +28,13 @@ const publicMatch = window.location.pathname.match(/^\/khata\/([^/]+)\/?$/);
 const publicToken = publicMatch?.[1] ? decodeURIComponent(publicMatch[1]) : null;
 const rootElement = document.getElementById('root');
 
-if (rootElement) {
+async function mountApp() {
+  if (!rootElement) {
+    return;
+  }
+
   installGlobalErrorHandlers();
+  await initStoredLocale();
   applyDocumentLocale(localeFromI18nCode(i18n.language));
 
   ReactDOM.createRoot(rootElement).render(
@@ -52,3 +57,5 @@ if (rootElement) {
     </React.StrictMode>
   );
 }
+
+void mountApp();

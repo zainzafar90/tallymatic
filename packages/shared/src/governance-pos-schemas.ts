@@ -82,12 +82,6 @@ export const updateTaskStatusSchema = z.object({
 export const POS_SALE_TYPES = ['paid', 'credit'] as const;
 export type PosSaleType = (typeof POS_SALE_TYPES)[number];
 
-const WALK_IN_CUSTOMER_PATTERN = /walk[\s-]?in|cash\s+(customer|sale|counter)/i;
-
-export function isWalkInCustomerName(name: string): boolean {
-  return WALK_IN_CUSTOMER_PATTERN.test(name);
-}
-
 export const posCheckoutSchema = z.object({
   customerId: z.string().uuid().optional(),
   warehouseId: z.string().uuid().optional(),

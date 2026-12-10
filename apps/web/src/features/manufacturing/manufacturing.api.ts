@@ -80,7 +80,7 @@ export interface ManufacturingOverviewDto {
 }
 
 export const manufacturingApi = {
-  getOverview: () => requestJson<ManufacturingOverviewDto>('/api/manufacturing/overview'),
+  getOverview: (signal?: AbortSignal) => requestJson<ManufacturingOverviewDto>('/api/manufacturing/overview', { signal }),
   createBom: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; bom: { id: string; code: string } }>('/api/manufacturing/boms', {
       method: 'POST',

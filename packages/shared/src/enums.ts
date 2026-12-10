@@ -168,3 +168,13 @@ export const RBAC_ACTIONS = [
   'void',
 ] as const;
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
+
+export const ONBOARDING_LOCALES = ['en', 'roman'] as const;
+export const SHOP_TYPES = ['retail', 'wholesale', 'mobile_electronics', 'manufacturer', 'other'] as const;
+export type ShopType = (typeof SHOP_TYPES)[number];
+
+const WALK_IN_CUSTOMER_PATTERN = /walk[\s-]?in|cash\s+(customer|sale|counter)/i;
+
+export function isWalkInCustomerName(name: string): boolean {
+  return WALK_IN_CUSTOMER_PATTERN.test(name);
+}

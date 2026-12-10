@@ -5,6 +5,6 @@ import { fetchReportsCatalog } from './reports.api';
 export function useReportsCatalog() {
   return useQuery({
     queryKey: queryKeys.reportsCatalog,
-    queryFn: fetchReportsCatalog,
+    queryFn: ({ signal }) => fetchReportsCatalog(signal),
   });
 }

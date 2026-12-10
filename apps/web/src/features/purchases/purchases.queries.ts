@@ -10,7 +10,7 @@ import {
 export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled = true) {
   return useQuery({
     queryKey: params ? [...queryKeys.purchases, params.limit ?? 0, params.offset ?? 0, params.slim ? 1 : 0] : queryKeys.purchases,
-    queryFn: () => fetchPurchasesOverview(params),
+    queryFn: ({ signal }) => fetchPurchasesOverview(params, signal),
     enabled,
     placeholderData: (prev) => prev,
   });

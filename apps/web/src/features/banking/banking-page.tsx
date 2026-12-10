@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
 import { BankAccountLedgerDrawer } from './bank-account-ledger-drawer';
@@ -62,7 +63,7 @@ export function BankingPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('page.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('page.loading')} />;
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {

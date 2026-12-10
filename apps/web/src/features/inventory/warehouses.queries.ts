@@ -16,13 +16,13 @@ import {
 } from './warehouses.api';
 
 export function useWarehousesOverview() {
-  return useQuery({ queryKey: queryKeys.warehousesOverview, queryFn: fetchWarehousesOverview });
+  return useQuery({ queryKey: queryKeys.warehousesOverview, queryFn: ({ signal }) => fetchWarehousesOverview(signal) });
 }
 
-function usePagedInventoryQuery<T>(kind: string, params: PageParams, fetcher: (p: PageParams) => Promise<T>) {
+function usePagedInventoryQuery<T>(kind: string, params: PageParams, fetcher: (p: PageParams, signal?: AbortSignal) => Promise<T>) {
   return useQuery({
     queryKey: [...queryKeys.warehousesOverview, kind, params],
-    queryFn: () => fetcher(params),
+    queryFn: ({ signal }) => fetcher(params, signal),
     placeholderData: keepPreviousData,
   });
 }

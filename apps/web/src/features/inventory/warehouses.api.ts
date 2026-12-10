@@ -117,24 +117,24 @@ export interface StockAdjustmentRowDto {
   value: number | null;
 }
 
-export function fetchWarehousesOverview(): Promise<WarehousesOverviewDto> {
-  return requestJson<WarehousesOverviewDto>('/api/inventory/warehouses-overview');
+export function fetchWarehousesOverview(signal?: AbortSignal): Promise<WarehousesOverviewDto> {
+  return requestJson<WarehousesOverviewDto>('/api/inventory/warehouses-overview', { signal });
 }
 
-export function fetchStockAdjustments(p: PageParams): Promise<StockAdjustmentsPageDto> {
-  return requestJson<StockAdjustmentsPageDto>(`/api/inventory/adjustments?${pageQuery(p)}`);
+export function fetchStockAdjustments(p: PageParams, signal?: AbortSignal): Promise<StockAdjustmentsPageDto> {
+  return requestJson<StockAdjustmentsPageDto>(`/api/inventory/adjustments?${pageQuery(p)}`, { signal });
 }
 
-export function fetchWarehousesPage(p: PageParams): Promise<WarehousesPageDto> {
-  return requestJson<WarehousesPageDto>(`/api/inventory/warehouses?${pageQuery(p)}`);
+export function fetchWarehousesPage(p: PageParams, signal?: AbortSignal): Promise<WarehousesPageDto> {
+  return requestJson<WarehousesPageDto>(`/api/inventory/warehouses?${pageQuery(p)}`, { signal });
 }
 
-export function fetchTransfersPage(p: PageParams): Promise<TransfersPageDto> {
-  return requestJson<TransfersPageDto>(`/api/inventory/transfers?${pageQuery(p)}`);
+export function fetchTransfersPage(p: PageParams, signal?: AbortSignal): Promise<TransfersPageDto> {
+  return requestJson<TransfersPageDto>(`/api/inventory/transfers?${pageQuery(p)}`, { signal });
 }
 
-export function fetchLabelsPage(p: PageParams): Promise<LabelsPageDto> {
-  return requestJson<LabelsPageDto>(`/api/inventory/labels?${pageQuery(p)}`);
+export function fetchLabelsPage(p: PageParams, signal?: AbortSignal): Promise<LabelsPageDto> {
+  return requestJson<LabelsPageDto>(`/api/inventory/labels?${pageQuery(p)}`, { signal });
 }
 
 export function postWarehouse(payload: Record<string, unknown>) {

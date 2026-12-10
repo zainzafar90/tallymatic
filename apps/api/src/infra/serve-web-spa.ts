@@ -1,10 +1,13 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { ApiEnv } from './tenant-context.js';
 
 const DEFAULT_WEB_DIST_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../../web/dist');
+const MAX_CACHED_ASSETS = 256;
+const MIN_COMPRESS_BYTES = 1024;
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -22,6 +25,16 @@ const MIME_TYPES: Record<string, string> = {
   '.map': 'application/json; charset=utf-8',
 };
 
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.webmanifest', '.txt']);
+
+interface CachedAsset {
+  raw: Uint8Array;
+  gzip?: Uint8Array;
+  br?: Uint8Array;
+  contentType: string;
+  cacheControl: string;
+}
+
 function cacheControlFor(relPath: string, ext: string): string {
   if (ext === '.html') {
     return 'no-cache';
@@ -32,6 +45,37 @@ function cacheControlFor(relPath: string, ext: string): string {
   }
 
   return 'public, max-age=3600';
+}
+
+function buildAssetEntry(filePath: string, relPath: string): CachedAsset {
+  const ext = extname(filePath).toLowerCase();
+  const rawBuf = readFileSync(filePath);
+  const entry: CachedAsset = {
+    raw: new Uint8Array(rawBuf),
+    contentType: MIME_TYPES[ext] ?? 'application/octet-stream',
+    cacheControl: cacheControlFor(relPath, ext),
+  };
+
+  if (COMPRESSIBLE_EXTS.has(ext) && rawBuf.byteLength >= MIN_COMPRESS_BYTES) {
+    entry.br = new Uint8Array(
+      brotliCompressSync(rawBuf, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } })
+    );
+    entry.gzip = new Uint8Array(gzipSync(rawBuf, { level: 6 }));
+  }
+
+  return entry;
+}
+
+function pickEncoded(asset: CachedAsset, acceptEncoding: string): { body: Uint8Array; encoding?: 'br' | 'gzip' } {
+  if (asset.br && acceptEncoding.includes('br')) {
+    return { body: asset.br, encoding: 'br' };
+  }
+
+  if (asset.gzip && acceptEncoding.includes('gzip')) {
+    return { body: asset.gzip, encoding: 'gzip' };
+  }
+
+  return { body: asset.raw };
 }
 
 export function registerWebSpaFallback(
@@ -46,15 +90,47 @@ export function registerWebSpaFallback(
     return;
   }
 
+  const assetCache = new Map<string, CachedAsset>();
+  const indexAsset = buildAssetEntry(indexHtmlPath, 'index.html');
+
+  function loadAsset(filePath: string, relPath: string): CachedAsset {
+    const hit = assetCache.get(filePath);
+
+    if (hit) {
+      return hit;
+    }
+
+    const entry = buildAssetEntry(filePath, relPath);
+
+    if (assetCache.size < MAX_CACHED_ASSETS) {
+      assetCache.set(filePath, entry);
+    }
+
+    return entry;
+  }
+
+  function respondWithAsset(acceptEncoding: string, asset: CachedAsset): Response {
+    const { body, encoding } = pickEncoded(asset, acceptEncoding);
+    const headers: Record<string, string> = {
+      'Content-Type': asset.contentType,
+      'Cache-Control': asset.cacheControl,
+    };
+
+    if (asset.br || asset.gzip) {
+      headers.Vary = 'Accept-Encoding';
+    }
+
+    if (encoding) {
+      headers['Content-Encoding'] = encoding;
+    }
+
+    return new Response(new Uint8Array(body), { status: 200, headers });
+  }
+
   app.get('*', (c) => {
     const reqPath = c.req.path;
 
-    if (
-      reqPath === '/api' ||
-      reqPath.startsWith('/api/') ||
-      reqPath === '/docs' ||
-      reqPath.startsWith('/docs/')
-    ) {
+    if (reqPath === '/api' || reqPath.startsWith('/api/') || reqPath === '/docs' || reqPath.startsWith('/docs/')) {
       return c.notFound();
     }
 
@@ -73,19 +149,12 @@ export function registerWebSpaFallback(
       return c.notFound();
     }
 
-    if (candidate !== webDistDir && existsSync(candidate) && statSync(candidate).isFile()) {
-      const ext = extname(candidate).toLowerCase();
-      const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
+    const acceptEncoding = c.req.header('accept-encoding') ?? '';
 
-      return c.body(readFileSync(candidate), 200, {
-        'Content-Type': contentType,
-        'Cache-Control': cacheControlFor(relPath, ext),
-      });
+    if (candidate !== webDistDir && existsSync(candidate) && statSync(candidate).isFile()) {
+      return respondWithAsset(acceptEncoding, loadAsset(candidate, relPath));
     }
 
-    return c.body(readFileSync(indexHtmlPath), 200, {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'no-cache',
-    });
+    return respondWithAsset(acceptEncoding, indexAsset);
   });
 }

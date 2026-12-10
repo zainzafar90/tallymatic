@@ -17,11 +17,11 @@ import {
 } from './governance.api';
 
 export function useGovernanceOverview() {
-  return useQuery({ queryKey: queryKeys.governanceOverview, queryFn: fetchGovernanceOverview });
+  return useQuery({ queryKey: queryKeys.governanceOverview, queryFn: ({ signal }) => fetchGovernanceOverview(signal) });
 }
 
 export function useTasksWorkspace() {
-  return useQuery({ queryKey: [...queryKeys.governanceOverview, 'tasks'], queryFn: fetchTasksWorkspace });
+  return useQuery({ queryKey: [...queryKeys.governanceOverview, 'tasks'], queryFn: ({ signal }) => fetchTasksWorkspace(signal) });
 }
 
 export function useAuditLogs(filters: { entityType?: string; eventType?: string; fromDate?: string; toDate?: string; limit?: number; offset?: number }) {

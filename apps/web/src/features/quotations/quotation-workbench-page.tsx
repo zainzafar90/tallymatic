@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -41,7 +42,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   }
 
   if (quoteId && wb.detailQuery.isPending && !wb.detailQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('quotations.loading')}</div>;
+    return <PageSkeleton variant="form" label={t('quotations.loading')} />;
   }
 
   const d = wb.d;

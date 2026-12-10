@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { TableContainer } from '../../components/ui/table-container';
 import { FixedAssetDrawer, type FixedAssetDrawerKind } from './fixed-asset-drawer';
 import type { FixedAssetsOverviewDto } from './fixed-assets.api';
@@ -31,7 +32,7 @@ export function FixedAssetsPage() {
   const { dispose } = useFixedAssetsMutations();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
+    return <PageSkeleton variant="table" label={t('loading')} />;
   }
 
   if (query.isError || !query.data) {

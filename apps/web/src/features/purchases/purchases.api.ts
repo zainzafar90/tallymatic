@@ -8,7 +8,7 @@ export interface PurchasesOverviewParams {
   slim?: boolean;
 }
 
-export function fetchPurchasesOverview(params?: PurchasesOverviewParams): Promise<PurchasesOverviewDto> {
+export function fetchPurchasesOverview(params?: PurchasesOverviewParams, signal?: AbortSignal): Promise<PurchasesOverviewDto> {
   const qs = new URLSearchParams();
 
   if (params?.limit !== undefined) {
@@ -25,7 +25,7 @@ export function fetchPurchasesOverview(params?: PurchasesOverviewParams): Promis
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<PurchasesOverviewDto>(`/api/purchases/overview${suffix}`);
+  return requestJson<PurchasesOverviewDto>(`/api/purchases/overview${suffix}`, { signal });
 }
 
 export function postSupplierBill(payload: CreateSupplierBillInput & { idempotencyKey?: string }) {

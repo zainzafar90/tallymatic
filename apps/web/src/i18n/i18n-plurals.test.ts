@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { i18n, LOCALE_RESOURCES } from './index';
+import { i18n } from './index';
+import { LOCALE_RESOURCES } from './locale-catalog';
 
 type Tree = { [key: string]: string | Tree };
 

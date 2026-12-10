@@ -58,8 +58,8 @@ export interface IrisAnnexJRow {
   whtWithheld: number;
 }
 
-export function fetchTaxOverview(): Promise<TaxOverviewDto> {
-  return requestJson<TaxOverviewDto>('/api/tax/overview');
+export function fetchTaxOverview(signal?: AbortSignal): Promise<TaxOverviewDto> {
+  return requestJson<TaxOverviewDto>('/api/tax/overview', { signal });
 }
 
 export function annexPeriodQuery(month: string): string {
@@ -69,12 +69,12 @@ export function annexPeriodQuery(month: string): string {
   return `fromDate=${month}-01&toDate=${month}-${String(lastDay).padStart(2, '0')}`;
 }
 
-export function fetchIrisAnnexH1(month: string): Promise<{ annex: string; rows: IrisAnnexH1Row[] }> {
-  return requestJson<{ annex: string; rows: IrisAnnexH1Row[] }>(`/api/tax/iris/annex-h1?${annexPeriodQuery(month)}`);
+export function fetchIrisAnnexH1(month: string, signal?: AbortSignal): Promise<{ annex: string; rows: IrisAnnexH1Row[] }> {
+  return requestJson<{ annex: string; rows: IrisAnnexH1Row[] }>(`/api/tax/iris/annex-h1?${annexPeriodQuery(month)}`, { signal });
 }
 
-export function fetchIrisAnnexJ(month: string): Promise<{ annex: string; rows: IrisAnnexJRow[] }> {
-  return requestJson<{ annex: string; rows: IrisAnnexJRow[] }>(`/api/tax/iris/annex-j?${annexPeriodQuery(month)}`);
+export function fetchIrisAnnexJ(month: string, signal?: AbortSignal): Promise<{ annex: string; rows: IrisAnnexJRow[] }> {
+  return requestJson<{ annex: string; rows: IrisAnnexJRow[] }>(`/api/tax/iris/annex-j?${annexPeriodQuery(month)}`, { signal });
 }
 
 export function postTaxRate(payload: Record<string, unknown>) {

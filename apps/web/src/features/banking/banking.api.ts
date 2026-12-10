@@ -15,12 +15,12 @@ import type {
   ExpenseFormDto,
 } from './banking.types';
 
-export function fetchBankingOverview(): Promise<BankingOverviewDto> {
-  return requestJson<BankingOverviewDto>('/api/banking/overview');
+export function fetchBankingOverview(signal?: AbortSignal): Promise<BankingOverviewDto> {
+  return requestJson<BankingOverviewDto>('/api/banking/overview', { signal });
 }
 
-export function fetchExpenseForm(): Promise<ExpenseFormDto> {
-  return requestJson<ExpenseFormDto>('/api/banking/expense-form');
+export function fetchExpenseForm(signal?: AbortSignal): Promise<ExpenseFormDto> {
+  return requestJson<ExpenseFormDto>('/api/banking/expense-form', { signal });
 }
 
 export function postCreatePdc(payload: CreatePdcInput) {
@@ -66,15 +66,16 @@ export function postContraPayment(payload: PostContraPaymentInput) {
   });
 }
 
-export function fetchBankActivity(): Promise<{ rows: BankActivityRowDto[] }> {
-  return requestJson<{ rows: BankActivityRowDto[] }>('/api/banking/activity');
+export function fetchBankActivity(signal?: AbortSignal): Promise<{ rows: BankActivityRowDto[] }> {
+  return requestJson<{ rows: BankActivityRowDto[] }>('/api/banking/activity', { signal });
 }
 
 export function fetchBankAccountLedger(
   bankAccountId: string,
   fromDate?: string,
   toDate?: string,
-  page?: { limit: number; offset: number }
+  page?: { limit: number; offset: number },
+  signal?: AbortSignal
 ): Promise<BankLedgerDto> {
   const qs = new URLSearchParams();
 
@@ -93,13 +94,13 @@ export function fetchBankAccountLedger(
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<BankLedgerDto>(`/api/banking/accounts/${bankAccountId}/ledger${suffix}`);
+  return requestJson<BankLedgerDto>(`/api/banking/accounts/${bankAccountId}/ledger${suffix}`, { signal });
 }
 
-export function fetchBankReconciliation(bankAccountId: string, asOfDate?: string): Promise<BankReconciliationWorkspaceDto> {
+export function fetchBankReconciliation(bankAccountId: string, asOfDate?: string, signal?: AbortSignal): Promise<BankReconciliationWorkspaceDto> {
   const suffix = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
 
-  return requestJson<BankReconciliationWorkspaceDto>(`/api/banking/accounts/${bankAccountId}/reconciliation${suffix}`);
+  return requestJson<BankReconciliationWorkspaceDto>(`/api/banking/accounts/${bankAccountId}/reconciliation${suffix}`, { signal });
 }
 
 export function postBankReconciliation(payload: CreateBankReconciliationInput) {

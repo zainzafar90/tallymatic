@@ -15,8 +15,8 @@ export interface RunReportPayload {
   dataset?: 'sales' | 'purchases' | 'bank' | 'nominal';
 }
 
-export function fetchReportsCatalog(): Promise<ReportsCatalogResponse> {
-  return requestJson<ReportsCatalogResponse>('/api/reports/catalog');
+export function fetchReportsCatalog(signal?: AbortSignal): Promise<ReportsCatalogResponse> {
+  return requestJson<ReportsCatalogResponse>('/api/reports/catalog', { signal });
 }
 
 export function runReportEngineApi(payload: RunReportPayload): Promise<{ ok: boolean; report: ReportRunResult }> {

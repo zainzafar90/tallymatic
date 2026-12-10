@@ -48,14 +48,14 @@ export interface FxExposuresDto {
   }>;
 }
 
-export function fetchFxOverview(): Promise<FxOverviewDto> {
-  return requestJson<FxOverviewDto>('/api/fx/overview');
+export function fetchFxOverview(signal?: AbortSignal): Promise<FxOverviewDto> {
+  return requestJson<FxOverviewDto>('/api/fx/overview', { signal });
 }
 
-export function fetchFxExposures(asOfDate?: string): Promise<FxExposuresDto> {
+export function fetchFxExposures(asOfDate?: string, signal?: AbortSignal): Promise<FxExposuresDto> {
   const qs = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
 
-  return requestJson<FxExposuresDto>(`/api/fx/exposures${qs}`);
+  return requestJson<FxExposuresDto>(`/api/fx/exposures${qs}`, { signal });
 }
 
 export function postExchangeRate(payload: Record<string, unknown>) {

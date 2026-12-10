@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useSmartSettings, useToggleFavouriteReportMutation } from '../settings/smart-settings.queries';
@@ -112,7 +113,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
   }
 
   if (reportsQuery.isPending || !reportsQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
+    return <PageSkeleton variant="split" label={t('loading')} />;
   }
 
   return (

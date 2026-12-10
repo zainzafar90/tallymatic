@@ -7,6 +7,7 @@ import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
@@ -92,7 +93,7 @@ export function PurchasesPage({
   }, [initialAction, initialSupplierId, actionSeq, onConsumeAction, onNavigate]);
 
   if (purchasesQuery.isPending && !purchasesQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('page.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('page.loading')} />;
   }
 
   if (purchasesQuery.isError || !purchasesQuery.data) {

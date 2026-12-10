@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -48,7 +49,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   }
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('receipts.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('receipts.loading')} />;
   }
 
   const rows = query.data?.receipts ?? [];

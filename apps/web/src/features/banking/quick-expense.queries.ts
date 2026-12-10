@@ -4,7 +4,7 @@ import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { fetchExpenseForm, postCashVoucher } from './banking.api';
 
 export function useExpenseForm() {
-  return useQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: fetchExpenseForm });
+  return useQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: ({ signal }) => fetchExpenseForm(signal) });
 }
 
 export function useQuickExpenseMutation() {

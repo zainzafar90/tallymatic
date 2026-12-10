@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
 import { ProjectBudgetDrawer, type ProjectBudgetDrawerKind } from './project-budget-drawer';
@@ -15,7 +16,7 @@ export function ProjectsBudgetsPage() {
   const query = useProjectsBudgetsOverview();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
+    return <PageSkeleton variant="table" label={t('loading')} />;
   }
 
   if (query.isError || !query.data) {

@@ -17,14 +17,14 @@ import {
 export function useBankingOverview() {
   return useQuery({
     queryKey: queryKeys.banking,
-    queryFn: fetchBankingOverview,
+    queryFn: ({ signal }) => fetchBankingOverview(signal),
   });
 }
 
 export function useBankActivity() {
   return useQuery({
     queryKey: [...queryKeys.banking, 'activity'],
-    queryFn: fetchBankActivity,
+    queryFn: ({ signal }) => fetchBankActivity(signal),
   });
 }
 
@@ -36,7 +36,7 @@ export function useBankAccountLedger(
 ) {
   return useQuery({
     queryKey: [...queryKeys.banking, 'ledger', bankAccountId, fromDate ?? '', toDate ?? '', page?.offset ?? 0],
-    queryFn: () => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate, page),
+    queryFn: ({ signal }) => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate, page, signal),
     enabled: Boolean(bankAccountId),
     placeholderData: keepPreviousData,
   });
@@ -45,7 +45,7 @@ export function useBankAccountLedger(
 export function useBankReconciliation(bankAccountId: string | null, asOfDate?: string) {
   return useQuery({
     queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate ?? ''],
-    queryFn: () => fetchBankReconciliation(bankAccountId ?? '', asOfDate),
+    queryFn: ({ signal }) => fetchBankReconciliation(bankAccountId ?? '', asOfDate, signal),
     enabled: Boolean(bankAccountId),
     placeholderData: keepPreviousData,
   });

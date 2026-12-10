@@ -1,7 +1,6 @@
 import i18next, { type i18n as I18nInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { enResources, type AppResources } from './locales/en';
-import { romanResources } from './locales/roman';
+import { enResources } from './locales/en';
 import { documentAttributes, LOCALE_META, readStoredLocale, type AppLocale } from './locale-meta';
 
 export {
@@ -19,19 +18,16 @@ export {
 } from './locale-meta';
 export type { AppResources } from './locales/en';
 
-export const LOCALE_RESOURCES: Record<AppLocale, AppResources> = {
-  en: enResources,
-  roman: romanResources,
-};
-
 export const i18n: I18nInstance = i18next.createInstance();
+
+const loadedLocales = new Set<AppLocale>(['en']);
+let romanLoadPromise: Promise<void> | null = null;
 
 void i18n.use(initReactI18next).init({
   resources: {
     [LOCALE_META.en.i18nCode]: enResources,
-    [LOCALE_META.roman.i18nCode]: romanResources,
   },
-  lng: LOCALE_META[readStoredLocale()].i18nCode,
+  lng: LOCALE_META.en.i18nCode,
   fallbackLng: LOCALE_META.en.i18nCode,
   load: 'currentOnly',
   ns: Object.keys(enResources),
@@ -40,6 +36,33 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
   initAsync: false,
 });
+
+export async function ensureLocaleLoaded(locale: AppLocale): Promise<void> {
+  if (loadedLocales.has(locale)) {
+    return;
+  }
+
+  if (locale === 'roman') {
+    if (!romanLoadPromise) {
+      romanLoadPromise = import('./locales/roman')
+        .then(({ romanResources }) => {
+          const code = LOCALE_META.roman.i18nCode;
+
+          for (const [ns, bundle] of Object.entries(romanResources)) {
+            i18n.addResourceBundle(code, ns, bundle, true, true);
+          }
+
+          loadedLocales.add('roman');
+        })
+        .catch((err) => {
+          romanLoadPromise = null;
+          throw err;
+        });
+    }
+
+    await romanLoadPromise;
+  }
+}
 
 export function applyDocumentLocale(locale: AppLocale): void {
   if (typeof document === 'undefined') {
@@ -53,8 +76,22 @@ export function applyDocumentLocale(locale: AppLocale): void {
   document.title = i18n.getFixedT(LOCALE_META[locale].i18nCode, 'nav')('documentTitle');
 }
 
-applyDocumentLocale(readStoredLocale());
+const initialLocale = readStoredLocale();
 
-export function changeAppLocale(locale: AppLocale): Promise<unknown> {
+applyDocumentLocale(initialLocale);
+
+export async function initStoredLocale(): Promise<void> {
+  if (initialLocale === 'en') {
+    return;
+  }
+
+  await ensureLocaleLoaded(initialLocale);
+  await i18n.changeLanguage(LOCALE_META[initialLocale].i18nCode);
+  applyDocumentLocale(initialLocale);
+}
+
+export async function changeAppLocale(locale: AppLocale): Promise<unknown> {
+  await ensureLocaleLoaded(locale);
+
   return i18n.changeLanguage(LOCALE_META[locale].i18nCode);
 }

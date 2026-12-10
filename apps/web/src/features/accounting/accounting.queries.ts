@@ -20,7 +20,7 @@ export function useAccountingStatements(
 ) {
   return useQuery({
     queryKey: [...queryKeys.accounting(basis, unitFilter), fromDate ?? '', toDate ?? '', nominalPage?.offset ?? 0],
-    queryFn: () => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined, nominalPage),
+    queryFn: ({ signal }) => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined, nominalPage, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -28,7 +28,7 @@ export function useAccountingStatements(
 export function useJournalRegister(params: JournalRegisterParams) {
   return useQuery({
     queryKey: [...queryKeys.accountingJournals, params],
-    queryFn: () => fetchJournalRegister(params),
+    queryFn: ({ signal }) => fetchJournalRegister(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -36,7 +36,7 @@ export function useJournalRegister(params: JournalRegisterParams) {
 export function useJournalDetail(journalId: string | null) {
   return useQuery({
     queryKey: [...queryKeys.accountingJournals, 'detail', journalId ?? ''],
-    queryFn: () => fetchJournalDetail(journalId ?? ''),
+    queryFn: ({ signal }) => fetchJournalDetail(journalId ?? '', signal),
     enabled: Boolean(journalId),
   });
 }

@@ -1,39 +1,17 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PageSkeleton, type PageSkeletonVariant } from '../components/ui/page-skeleton';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
 import type { AppSection, NavigateFn, NavParams } from './nav-items';
 import { LazyPages } from './section-loaders';
 
 const {
-  DashboardPage,
-  KhataPage,
-  SalesInvoicesPage,
-  SalesReceiptsPage,
-  SalesCustomersPage,
-  NewSalesInvoicePage,
-  RecordReceiptPage,
-  SalesPipelinePage,
-  QuotationsPage,
-  QuotationWorkbenchPage,
-  PosPage,
-  PurchasesPage,
-  PurchaseSuppliersPage,
-  NewSupplierBillPage,
-  BankingPage,
-  MastersPage,
-  PriceListsPage,
-  AccountingPage,
-  ShelfWarrantyPage,
-  WarehousesPage,
-  ManufacturingPage,
-  FixedAssetsPage,
-  ProjectsBudgetsPage,
-  WorkforceRecurringPage,
-  TaxPage,
-  FxPage,
-  GovernancePage,
-  ReportsPage,
-  SettingsHubPage,
+  DashboardPage, KhataPage, SalesInvoicesPage, SalesReceiptsPage, SalesCustomersPage,
+  NewSalesInvoicePage, RecordReceiptPage, SalesPipelinePage, QuotationsPage, QuotationWorkbenchPage,
+  PosPage, PurchasesPage, PurchaseSuppliersPage, NewSupplierBillPage, BankingPage,
+  MastersPage, PriceListsPage, AccountingPage, ShelfWarrantyPage, WarehousesPage,
+  ManufacturingPage, FixedAssetsPage, ProjectsBudgetsPage, WorkforceRecurringPage,
+  TaxPage, FxPage, GovernancePage, ReportsPage, SettingsHubPage,
 } = LazyPages;
 
 const BANKING_SECTION_TAB: Partial<Record<AppSection, string>> = {
@@ -64,11 +42,27 @@ const WORKFORCE_SECTION_TAB: Partial<Record<AppSection, 'employees' | 'targets' 
   'workforce-recurring': 'recurring',
 };
 
+const SPLIT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'reports', 'price-lists', 'settings']);
+const FORM_SECTIONS = new Set<AppSection>(['new-invoice', 'record-receipt', 'new-supplier-bill', 'sales-quotation-workbench']);
+
+function skeletonVariantFor(section: AppSection): PageSkeletonVariant {
+  if (section === 'dashboard') {
+    return 'dashboard';
+  }
+
+  if (SPLIT_SECTIONS.has(section)) {
+    return 'split';
+  }
+
+  return FORM_SECTIONS.has(section) ? 'form' : 'table';
+}
+
 export interface SectionRouterProps {
   activeSection: AppSection;
   navParams: NavParams;
   navSeq: number;
   khataData?: KhataOverviewResponse;
+  khataLoading?: boolean;
   onNavigate: NavigateFn;
   onConsumeAction: () => void;
 }
@@ -78,6 +72,7 @@ export function SectionRouter({
   navParams,
   navSeq,
   khataData,
+  khataLoading,
   onNavigate,
   onConsumeAction,
 }: SectionRouterProps) {
@@ -87,9 +82,14 @@ export function SectionRouter({
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
   const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
   const isPipeline = activeSection === 'sales-orders';
+  const variant = skeletonVariantFor(activeSection);
+
+  if (khataLoading && !khataData) {
+    return <PageSkeleton variant={variant} label={t('shell.loadingWorkspace')} />;
+  }
 
   return (
-    <Suspense fallback={<div className="py-10 text-center text-sm text-zinc-500">{t('shell.loadingView')}</div>}>
+    <Suspense fallback={<PageSkeleton variant={variant} label={t('shell.loadingView')} />}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
       {activeSection === 'khata' && khataData && (
         <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />

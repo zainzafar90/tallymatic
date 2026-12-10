@@ -1,10 +1,6 @@
 import { z } from 'zod';
-import { WARRANTY_CAP_POLICIES } from './enums.js';
+import { ONBOARDING_LOCALES, SHOP_TYPES, WARRANTY_CAP_POLICIES } from './enums.js';
 import { decimalMoneySchema, minorStringSchema } from './schemas.js';
-
-export const ONBOARDING_LOCALES = ['en', 'roman'] as const;
-export const SHOP_TYPES = ['retail', 'wholesale', 'mobile_electronics', 'manufacturer', 'other'] as const;
-export type ShopType = (typeof SHOP_TYPES)[number];
 
 const masterStatusSchema = z.enum(['active', 'inactive']);
 const hexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Expected 6-digit hex color');

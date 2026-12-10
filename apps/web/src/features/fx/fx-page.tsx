@@ -5,6 +5,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
 import { FxActionDrawer, type FxActionKind } from './fx-action-drawer';
@@ -19,7 +20,7 @@ export function FxPage() {
   const query = useFxOverview();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('page.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('page.loading')} />;
   }
 
   if (query.isError || !query.data) {

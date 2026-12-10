@@ -5,7 +5,7 @@ import { projectsBudgetsApi } from './projects-budgets.api';
 export function useProjectsBudgetsOverview() {
   return useQuery({
     queryKey: queryKeys.projectsBudgetsOverview,
-    queryFn: projectsBudgetsApi.getOverview,
+    queryFn: ({ signal }) => projectsBudgetsApi.getOverview(signal),
   });
 }
 

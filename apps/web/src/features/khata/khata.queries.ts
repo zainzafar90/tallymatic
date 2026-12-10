@@ -15,7 +15,7 @@ export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
     queryKey: params
       ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0, params.customerId ?? '', params.showZero ? 1 : 0]
       : queryKeys.khata,
-    queryFn: () => fetchKhataOverview(params),
+    queryFn: ({ signal }) => fetchKhataOverview(params, signal),
     enabled,
     placeholderData: params?.customerId ? undefined : (prev) => prev,
   });
@@ -24,7 +24,7 @@ export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
 export function usePartyTimeline(customerId: string | undefined) {
   return useQuery({
     queryKey: [...queryKeys.khata, 'timeline', customerId ?? ''],
-    queryFn: () => fetchPartyTimeline(customerId ?? ''),
+    queryFn: ({ signal }) => fetchPartyTimeline(customerId ?? '', signal),
     enabled: Boolean(customerId),
   });
 }

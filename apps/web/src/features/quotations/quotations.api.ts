@@ -82,7 +82,7 @@ export interface QuotationsFilterParams {
   dateTo?: string;
 }
 
-export function fetchQuotations(params?: QuotationsFilterParams): Promise<QuotationsListResponse> {
+export function fetchQuotations(params?: QuotationsFilterParams, signal?: AbortSignal): Promise<QuotationsListResponse> {
   const qs = new URLSearchParams();
   const entries: Array<[string, string | undefined]> = [
     ['limit', params?.limit !== undefined ? String(params.limit) : undefined],
@@ -103,11 +103,11 @@ export function fetchQuotations(params?: QuotationsFilterParams): Promise<Quotat
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<QuotationsListResponse>(`/api/sales/quotes${suffix}`);
+  return requestJson<QuotationsListResponse>(`/api/sales/quotes${suffix}`, { signal });
 }
 
-export function fetchQuotationDetail(id: string): Promise<QuotationDetailResponse> {
-  return requestJson<QuotationDetailResponse>(`/api/sales/quotes/${encodeURIComponent(id)}`);
+export function fetchQuotationDetail(id: string, signal?: AbortSignal): Promise<QuotationDetailResponse> {
+  return requestJson<QuotationDetailResponse>(`/api/sales/quotes/${encodeURIComponent(id)}`, { signal });
 }
 
 export function createPipelineDocument(payload: {

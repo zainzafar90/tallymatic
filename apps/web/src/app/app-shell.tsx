@@ -23,16 +23,10 @@ import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
 
-const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>([
-  'khata',
-  'pos',
-  'warranty',
-  'accounting',
-  'accounting-coa',
-]);
+const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'warranty', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
-  const { activeSection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
+  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
@@ -41,11 +35,12 @@ export function AppShell() {
   const { isDark, toggleTheme } = useTheme();
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
+  const orgId = sessionQuery.data?.organization?.id ?? null;
   const hasWorkspace = Boolean(sessionQuery.data?.authenticated && sessionQuery.data.hasOrganization);
   const needsKhataData = KHATA_DEPENDENT_SECTIONS.has(activeSection);
   const khataQuery = useKhataOverview(hasWorkspace && needsKhataData, { limit: 1, slim: true });
   const shellSummary = useShellSummary(hasWorkspace);
-  const smartQuery = useSmartSettings(hasWorkspace);
+  const smartQuery = useSmartSettings(hasWorkspace, orgId);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -67,15 +62,23 @@ export function AppShell() {
       return;
     }
 
-    if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(() => prefetchCoreSections());
+    let cancelPrefetch: (() => void) | null = null;
+    const delayTimer = globalThis.setTimeout(() => {
+      if ('requestIdleCallback' in window) {
+        const idleId = window.requestIdleCallback(() => {
+          cancelPrefetch = prefetchCoreSections();
+        });
 
-      return () => window.cancelIdleCallback(idleId);
-    }
+        cancelPrefetch = () => window.cancelIdleCallback(idleId);
+      } else {
+        cancelPrefetch = prefetchCoreSections();
+      }
+    }, 2000);
 
-    const timer = globalThis.setTimeout(prefetchCoreSections, 600);
-
-    return () => globalThis.clearTimeout(timer);
+    return () => {
+      globalThis.clearTimeout(delayTimer);
+      cancelPrefetch?.();
+    };
   }, [hasWorkspace]);
 
   const orgName = sessionQuery.data?.organization?.name ?? 'TezAccount';
@@ -149,7 +152,7 @@ export function AppShell() {
             fiscalMode={fiscalMode}
             userEmail={sessionQuery.data?.user.email}
             canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
-            activeSection={activeSection}
+            activeSection={displaySection}
             atRiskLots={atRiskLots}
             modules={modules}
             onSelectSection={(sec) => handleNavigate(sec)}
@@ -159,7 +162,7 @@ export function AppShell() {
         }
         mobileBottomNav={
           <MobileBottomNav
-            activeSection={activeSection}
+            activeSection={displaySection}
             atRiskLots={atRiskLots}
             modules={modules}
             onNavigate={handleNavigate}
@@ -167,7 +170,7 @@ export function AppShell() {
         }
       >
         <TopBar
-          activeSection={activeSection}
+          activeSection={displaySection}
           modules={modules}
           onNavigate={handleNavigate}
           onOpenCommandPalette={() => setIsPaletteOpen(true)}
@@ -177,11 +180,6 @@ export function AppShell() {
           <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />
         )}
 
-        {needsKhataData && khataQuery.isPending && !khataQuery.data && (
-          <div className="py-12 text-center text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
-            {t('shell.loadingWorkspace')}
-          </div>
-        )}
         {khataQuery.isError && (
           <div className="mb-4">
             <QueryErrorState
@@ -198,6 +196,7 @@ export function AppShell() {
             navParams={navParams}
             navSeq={navSeq}
             khataData={khataQuery.data}
+            khataLoading={needsKhataData && khataQuery.isPending && !khataQuery.data}
             onNavigate={handleNavigate}
             onConsumeAction={clearAction}
           />

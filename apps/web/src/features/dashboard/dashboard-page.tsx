@@ -9,6 +9,7 @@ import { BranchFilterSelect } from '../../app/branch-filter-select';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
 import { useSmartSettings } from '../settings/smart-settings.queries';
@@ -54,7 +55,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const showDivisions = smartQuery.data?.modules.divisions ?? true;
 
   if (dashQuery.isPending && !dashQuery.data) {
-    return <div className="py-12 text-center text-sm text-zinc-500">{t('loading')}</div>;
+    return <PageSkeleton variant="dashboard" label={t('loading')} />;
   }
 
   if (dashQuery.isError || !dashQuery.data) {

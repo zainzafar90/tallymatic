@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { LotWarrantyTable } from './lot-warranty-table';
 import { QuarantineStockTable } from './quarantine-stock-table';
@@ -34,11 +35,7 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   }
 
   if (shelfQuery.isPending || !shelfQuery.data) {
-    return (
-      <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        {t('page.loading')}
-      </div>
-    );
+    return <PageSkeleton variant="table" label={t('page.loading')} />;
   }
 
   const sellableLots = shelfQuery.data.lots.filter((lot) => lot.warehouseType !== 'quarantine_claim');

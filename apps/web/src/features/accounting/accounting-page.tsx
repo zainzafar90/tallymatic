@@ -8,6 +8,7 @@ import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import type { BusinessUnitSummary } from '../khata/khata.types';
@@ -84,11 +85,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
   }
 
   if (statementsQuery.isPending || !statementsQuery.data) {
-    return (
-      <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        {t('page.loading')}
-      </div>
-    );
+    return <PageSkeleton variant="table" label={t('page.loading')} />;
   }
 
   const data = statementsQuery.data;

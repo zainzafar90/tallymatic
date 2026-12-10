@@ -135,7 +135,7 @@ export interface SalesRegisterParams {
   dateTo?: string;
 }
 
-export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesRegisterResponse> {
+export function fetchSalesRegister(params?: SalesRegisterParams, signal?: AbortSignal): Promise<SalesRegisterResponse> {
   const qs = new URLSearchParams();
 
   if (params?.limit !== undefined) {
@@ -180,11 +180,11 @@ export function fetchSalesRegister(params?: SalesRegisterParams): Promise<SalesR
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<SalesRegisterResponse>(`/api/sales/invoices${suffix}`);
+  return requestJson<SalesRegisterResponse>(`/api/sales/invoices${suffix}`, { signal });
 }
 
-export function fetchSalesInvoiceDetail(id: string): Promise<SalesInvoiceDetailResponse> {
-  return requestJson<SalesInvoiceDetailResponse>(`/api/sales/invoices/${encodeURIComponent(id)}/detail`);
+export function fetchSalesInvoiceDetail(id: string, signal?: AbortSignal): Promise<SalesInvoiceDetailResponse> {
+  return requestJson<SalesInvoiceDetailResponse>(`/api/sales/invoices/${encodeURIComponent(id)}/detail`, { signal });
 }
 
 export function createFullSalesInvoice(

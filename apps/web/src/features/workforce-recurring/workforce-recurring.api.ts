@@ -77,8 +77,8 @@ export interface RecurringOverviewDto {
 }
 
 export const workforceRecurringApi = {
-  getWorkforce: () => requestJson<WorkforceOverviewDto>('/api/workforce/overview'),
-  getRecurring: () => requestJson<RecurringOverviewDto>('/api/recurring/overview'),
+  getWorkforce: (signal?: AbortSignal) => requestJson<WorkforceOverviewDto>('/api/workforce/overview', { signal }),
+  getRecurring: (signal?: AbortSignal) => requestJson<RecurringOverviewDto>('/api/recurring/overview', { signal }),
   createEmployee: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; employee: { code: string } }>('/api/workforce/employees', { method: 'POST', body: JSON.stringify(body) }),
   updateEmployee: (id: string, body: Record<string, unknown>) =>

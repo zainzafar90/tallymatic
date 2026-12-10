@@ -45,7 +45,7 @@ export interface ProjectsBudgetsOverviewDto {
 }
 
 export const projectsBudgetsApi = {
-  getOverview: () => requestJson<ProjectsBudgetsOverviewDto>('/api/projects-budgets/overview'),
+  getOverview: (signal?: AbortSignal) => requestJson<ProjectsBudgetsOverviewDto>('/api/projects-budgets/overview', { signal }),
   createProject: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; project: { code: string } }>('/api/projects-budgets/projects', {
       method: 'POST',

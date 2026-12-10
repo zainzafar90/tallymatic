@@ -37,7 +37,7 @@ export function useMastersOverview(params?: MastersOverviewParams, enabled = tru
     queryKey: params
       ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.stockFilter ?? '', params.categoryId ?? '', params.entity ?? '']
       : queryKeys.masters,
-    queryFn: () => fetchMastersOverview(params),
+    queryFn: ({ signal }) => fetchMastersOverview(params, signal),
     enabled,
     placeholderData: (prev) => prev,
   });

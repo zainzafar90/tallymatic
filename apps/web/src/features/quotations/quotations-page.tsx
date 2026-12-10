@@ -8,6 +8,7 @@ import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -114,7 +115,7 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
   }
 
   if (listQuery.isPending && !listQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('quotations.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('quotations.loading')} />;
   }
 
   const rows = listQuery.data?.quotations ?? [];

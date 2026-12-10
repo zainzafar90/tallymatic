@@ -1,6 +1,7 @@
 import { CLAIM_RESOLUTIONS } from '@tallymatic/shared';
 import { describe, expect, it } from 'vitest';
-import { LOCALE_RESOURCES, APP_LOCALES } from '../../i18n';
+import { APP_LOCALES } from '../../i18n';
+import { LOCALE_RESOURCES } from '../../i18n/locale-catalog';
 import { claimResolutionKey } from './claim-resolution-key';
 
 describe('claimResolutionKey', () => {

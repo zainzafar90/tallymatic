@@ -9,6 +9,7 @@ import type { NavActionValue } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { StatusBadge } from '../../components/ui/status-badge';
 import type { NavigateFn } from '../../app/nav-items';
@@ -56,7 +57,7 @@ export function SalesPipelinePage({
   );
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{tab === 'quotations' ? t('pipeline.loadingQuotations') : t('pipeline.loadingOrders')}</div>;
+    return <PageSkeleton variant="table" label={tab === 'quotations' ? t('pipeline.loadingQuotations') : t('pipeline.loadingOrders')} />;
   }
 
   if (query.isError || !query.data) {

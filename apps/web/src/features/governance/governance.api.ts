@@ -77,12 +77,12 @@ export interface TasksWorkspaceDto {
   approvals: GovernanceApprovalDto[];
 }
 
-export function fetchGovernanceOverview(): Promise<GovernanceOverviewDto> {
-  return requestJson<GovernanceOverviewDto>('/api/governance/overview');
+export function fetchGovernanceOverview(signal?: AbortSignal): Promise<GovernanceOverviewDto> {
+  return requestJson<GovernanceOverviewDto>('/api/governance/overview', { signal });
 }
 
-export function fetchTasksWorkspace(): Promise<TasksWorkspaceDto> {
-  return requestJson<TasksWorkspaceDto>('/api/governance/tasks');
+export function fetchTasksWorkspace(signal?: AbortSignal): Promise<TasksWorkspaceDto> {
+  return requestJson<TasksWorkspaceDto>('/api/governance/tasks', { signal });
 }
 
 export function fetchAuditLogs(filters: {

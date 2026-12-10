@@ -24,7 +24,7 @@ import {
 export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
   return useQuery({
     queryKey: params ? ['sales-receipts', params.limit ?? 0, params.offset ?? 0, params.q ?? ''] : (['sales-receipts'] as const),
-    queryFn: () => fetchSalesReceipts(params),
+    queryFn: ({ signal }) => fetchSalesReceipts(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -32,7 +32,7 @@ export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
 export function useSalesCustomers(params?: SalesReceiptsQueryParams) {
   return useQuery({
     queryKey: ['sales-customers', params?.limit ?? 0, params?.offset ?? 0, params?.q ?? ''] as const,
-    queryFn: () => fetchSalesCustomers(params),
+    queryFn: ({ signal }) => fetchSalesCustomers(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -40,7 +40,7 @@ export function useSalesCustomers(params?: SalesReceiptsQueryParams) {
 export function useCustomerStatement(customerId: string | null, fromDate?: string, toDate?: string, detailed = false) {
   return useQuery({
     queryKey: ['customer-statement', customerId ?? '', fromDate ?? '', toDate ?? '', detailed ? 1 : 0] as const,
-    queryFn: () => fetchCustomerStatement(customerId ?? '', fromDate, toDate, detailed),
+    queryFn: ({ signal }) => fetchCustomerStatement(customerId ?? '', fromDate, toDate, detailed, signal),
     enabled: Boolean(customerId),
     placeholderData: keepPreviousData,
   });
@@ -68,7 +68,7 @@ export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
           params.dateFrom ?? '', params.dateTo ?? '',
         ]
       : queryKeys.salesRegister,
-    queryFn: () => fetchSalesRegister(params),
+    queryFn: ({ signal }) => fetchSalesRegister(params, signal),
     enabled,
     placeholderData: params?.customerId ? undefined : (prev) => prev,
   });
@@ -77,7 +77,7 @@ export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
 export function useSalesInvoiceDetail(invoiceId: string | null) {
   return useQuery({
     queryKey: queryKeys.salesInvoiceDetail(invoiceId ?? ''),
-    queryFn: () => fetchSalesInvoiceDetail(invoiceId ?? ''),
+    queryFn: ({ signal }) => fetchSalesInvoiceDetail(invoiceId ?? '', signal),
     enabled: Boolean(invoiceId),
   });
 }

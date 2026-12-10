@@ -3,7 +3,8 @@ import { ERP_NAV_MENUS, getQuickCreateColumns, SECTION_LABELS } from '../app/nav
 import { SETTINGS_COLUMNS } from '../app/settings-menu';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { formatLocaleDate, formatLocaleMoney, formatLocaleNumber, getCurrencyPrefix } from './format';
-import { APP_LOCALES, i18n, LOCALE_META, LOCALE_RESOURCES, LOCALE_STORAGE_KEY, nextLocaleInCycle, normalizeLocale, type AppLocale } from './index';
+import { APP_LOCALES, i18n, LOCALE_META, LOCALE_STORAGE_KEY, nextLocaleInCycle, normalizeLocale, type AppLocale } from './index';
+import { LOCALE_RESOURCES } from './locale-catalog';
 import { readStoredLocale } from './locale-meta';
 
 type Tree = { [key: string]: string | Tree };

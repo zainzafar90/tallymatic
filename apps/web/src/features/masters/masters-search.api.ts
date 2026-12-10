@@ -48,7 +48,8 @@ export function fetchMastersSearch<T>(
   q: string,
   limit = 40,
   offset = 0,
-  opts?: MastersSearchExtraOpts
+  opts?: MastersSearchExtraOpts,
+  signal?: AbortSignal
 ): Promise<MastersSearchResponse<T>> {
   const qs = new URLSearchParams({ type, q, limit: String(limit), offset: String(offset) });
 
@@ -64,7 +65,7 @@ export function fetchMastersSearch<T>(
     qs.set('categoryId', opts.categoryIds.join(','));
   }
 
-  return requestJson<MastersSearchResponse<T>>(`/api/masters/search?${qs.toString()}`);
+  return requestJson<MastersSearchResponse<T>>(`/api/masters/search?${qs.toString()}`, { signal });
 }
 
 export function useMastersSearch<T = SearchProductHit>(
@@ -79,7 +80,7 @@ export function useMastersSearch<T = SearchProductHit>(
 
   return useQuery({
     queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
-    queryFn: () => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts),
+    queryFn: ({ signal }) => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts, signal),
     enabled,
     staleTime: 20_000,
     placeholderData: (prev) => prev,

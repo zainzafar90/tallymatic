@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { i18n, LOCALE_RESOURCES, APP_LOCALES } from '../../i18n';
+import { i18n, APP_LOCALES } from '../../i18n';
+import { LOCALE_RESOURCES } from '../../i18n/locale-catalog';
 import { resolveStatusBadge } from './status-badge';
 import { STATUS_MAP } from './status-badge-map';
 

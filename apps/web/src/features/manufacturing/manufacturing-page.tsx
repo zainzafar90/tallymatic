@@ -7,6 +7,7 @@ import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
@@ -31,7 +32,7 @@ export function ManufacturingPage() {
   const { settleLc } = useManufacturingMutations();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('page.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('page.loading')} />;
   }
 
   if (query.isError || !query.data) {

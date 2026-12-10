@@ -4,6 +4,7 @@ import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import type { ComboboxOption } from '../../components/ui/combobox';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -109,7 +110,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   }
 
   if (regQuery.isPending || !regQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('newInvoice.loading')}</div>;
+    return <PageSkeleton variant="form" label={t('newInvoice.loading')} />;
   }
 
   const data = regQuery.data;

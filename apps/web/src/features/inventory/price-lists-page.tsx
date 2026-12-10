@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { PriceListCustomersCard } from './price-list-customers-card';
@@ -54,7 +55,7 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
   }
 
   if (query.isPending || !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('priceLists.loading')}</div>;
+    return <PageSkeleton variant="split" label={t('priceLists.loading')} />;
   }
 
   const data = query.data;

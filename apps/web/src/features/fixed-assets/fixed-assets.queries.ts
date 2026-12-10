@@ -5,7 +5,7 @@ import { fixedAssetsApi } from './fixed-assets.api';
 export function useFixedAssetsOverview() {
   return useQuery({
     queryKey: queryKeys.fixedAssetsOverview,
-    queryFn: fixedAssetsApi.getOverview,
+    queryFn: ({ signal }) => fixedAssetsApi.getOverview(signal),
   });
 }
 

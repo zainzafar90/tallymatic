@@ -9,13 +9,13 @@ import {
 } from './fx.api';
 
 export function useFxOverview() {
-  return useQuery({ queryKey: queryKeys.fxOverview, queryFn: fetchFxOverview });
+  return useQuery({ queryKey: queryKeys.fxOverview, queryFn: ({ signal }) => fetchFxOverview(signal) });
 }
 
 export function useFxExposures(asOfDate: string, enabled: boolean) {
   return useQuery({
     queryKey: ['fx-exposures', asOfDate],
-    queryFn: () => fetchFxExposures(asOfDate),
+    queryFn: ({ signal }) => fetchFxExposures(asOfDate, signal),
     enabled,
   });
 }

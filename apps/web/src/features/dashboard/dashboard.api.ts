@@ -122,7 +122,8 @@ export function fetchDashboardOverview(
   role: string,
   period: DashboardPeriod = 'month',
   months = 6,
-  branchId = ''
+  branchId = '',
+  signal?: AbortSignal
 ): Promise<DashboardOverviewResponse> {
   const params = new URLSearchParams({ role, period, months: String(months) });
 
@@ -132,5 +133,5 @@ export function fetchDashboardOverview(
 
   const qs = params.toString();
 
-  return requestJson<DashboardOverviewResponse>(`/api/dashboard/overview?${qs}`);
+  return requestJson<DashboardOverviewResponse>(`/api/dashboard/overview?${qs}`, { signal });
 }

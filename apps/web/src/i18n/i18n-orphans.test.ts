@@ -17,7 +17,7 @@ import {
 } from '@tallymatic/shared';
 import { BANKING_TABS, VALID_VIEWS } from '../features/banking/banking-view-config';
 import { MASTER_TABS } from '../features/masters/masters-directory-rows';
-import { LOCALE_RESOURCES } from './index';
+import { LOCALE_RESOURCES } from './locale-catalog';
 
 type Tree = { [key: string]: string | Tree };
 type KeySets = Map<string, Set<string>>;

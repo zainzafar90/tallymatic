@@ -1,6 +1,7 @@
 import { RBAC_PERMISSION_CATALOG } from '@tallymatic/shared';
 import { describe, expect, it } from 'vitest';
-import { APP_LOCALES, LOCALE_RESOURCES } from '../../i18n';
+import { APP_LOCALES } from '../../i18n';
+import { LOCALE_RESOURCES } from '../../i18n/locale-catalog';
 import { resourceLabelKey } from './role-labels';
 
 describe('rbac resource labels', () => {

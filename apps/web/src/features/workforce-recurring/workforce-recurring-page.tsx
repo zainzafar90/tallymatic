@@ -5,6 +5,7 @@ import type { ParseKeys } from 'i18next';
 import { toast } from 'sonner';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { RecurringDrawer } from './recurring-drawer';
 import { RecurringTemplatesTable } from './recurring-templates-table';
 import { SalespersonsTable } from './salespersons-table';
@@ -48,7 +49,7 @@ export function WorkforceRecurringPage({ initialTab = 'employees', actionSeq }: 
   }, [initialTab, actionSeq]);
 
   if ((wfQuery.isPending && !wfQuery.data) || (recQuery.isPending && !recQuery.data)) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
+    return <PageSkeleton variant="table" label={t('loading')} />;
   }
 
   if (wfQuery.isError || recQuery.isError || !wfQuery.data || !recQuery.data) {

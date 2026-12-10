@@ -10,7 +10,7 @@ import {
 export function useShelfWarranty(params: ClaimsPageParams) {
   return useQuery({
     queryKey: [...queryKeys.shelfWarranty, params],
-    queryFn: () => fetchShelfWarranty(params),
+    queryFn: ({ signal }) => fetchShelfWarranty(params, signal),
     placeholderData: keepPreviousData,
   });
 }

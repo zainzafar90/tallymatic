@@ -50,7 +50,8 @@ export function fetchAccountingStatements(
   businessUnitId?: string,
   fromDate?: string,
   toDate?: string,
-  nominalPage?: { limit: number; offset: number }
+  nominalPage?: { limit: number; offset: number },
+  signal?: AbortSignal
 ): Promise<AccountingStatementsResponse> {
   const qs = new URLSearchParams({ basis });
 
@@ -71,7 +72,7 @@ export function fetchAccountingStatements(
     qs.set('toDate', toDate);
   }
 
-  return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs.toString()}`);
+  return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs.toString()}`, { signal });
 }
 
 export interface JournalRegisterParams {
@@ -82,7 +83,7 @@ export interface JournalRegisterParams {
   dateTo?: string;
 }
 
-export function fetchJournalRegister(params: JournalRegisterParams): Promise<JournalRegisterDto> {
+export function fetchJournalRegister(params: JournalRegisterParams, signal?: AbortSignal): Promise<JournalRegisterDto> {
   const qs = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
 
   for (const key of ['q', 'dateFrom', 'dateTo'] as const) {
@@ -93,11 +94,11 @@ export function fetchJournalRegister(params: JournalRegisterParams): Promise<Jou
     }
   }
 
-  return requestJson<JournalRegisterDto>(`/api/accounting/journals?${qs.toString()}`);
+  return requestJson<JournalRegisterDto>(`/api/accounting/journals?${qs.toString()}`, { signal });
 }
 
-export function fetchJournalDetail(journalId: string): Promise<JournalDetailDto> {
-  return requestJson<JournalDetailDto>(`/api/accounting/journals/${encodeURIComponent(journalId)}`);
+export function fetchJournalDetail(journalId: string, signal?: AbortSignal): Promise<JournalDetailDto> {
+  return requestJson<JournalDetailDto>(`/api/accounting/journals/${encodeURIComponent(journalId)}`, { signal });
 }
 
 export function postManualJournalVoucher(payload: CreateManualJournalInput) {

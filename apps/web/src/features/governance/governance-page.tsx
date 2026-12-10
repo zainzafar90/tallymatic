@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { GovernanceOpsPanels } from './governance-ops-panels';
 import { useTasksWorkspace } from './governance.queries';
@@ -20,7 +21,7 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
   const query = useTasksWorkspace();
 
   if (query.isPending && !query.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('loading')}</div>;
+    return <PageSkeleton variant="table" label={t('loading')} />;
   }
 
   if (query.isError || !query.data) {

@@ -7,6 +7,7 @@ import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -96,7 +97,7 @@ export function PurchaseSuppliersPage({
   }
 
   if (purchQuery.isPending && !purchQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('suppliers.loading')}</div>;
+    return <PageSkeleton variant="table" label={t('suppliers.loading')} />;
   }
 
   const totalPayables = suppliers.reduce((acc, s) => acc + s.balanceDue, 0);
@@ -197,13 +198,7 @@ export function PurchaseSuppliersPage({
 
       <SupplierStatementModal supplierId={statementId} onClose={() => setStatementId(null)} />
       {paySupplierId && purchQuery.data && (
-        <SupplierPaymentDrawer
-          key={`pay-${paySupplierId}`}
-          isOpen
-          data={purchQuery.data}
-          initialSupplierId={paySupplierId}
-          onClose={() => setPaySupplierId(null)}
-        />
+        <SupplierPaymentDrawer key={`pay-${paySupplierId}`} isOpen data={purchQuery.data} initialSupplierId={paySupplierId} onClose={() => setPaySupplierId(null)} />
       )}
       {drawerOpen && mastersQuery.data && (
         <MasterCreateDrawer

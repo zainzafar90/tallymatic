@@ -74,13 +74,16 @@ export function useAppNavigation() {
 
     return { section: initial.section, params: initial.params, seq: 1 };
   });
+  const [pendingSection, setPendingSection] = useState<AppSection | null>(null);
 
   useEffect(() => {
     function handlePopState() {
       const parsed = parseNavUrl(window.location.pathname, window.location.search);
 
+      setPendingSection(parsed.section);
       startTransition(() => {
         setNavState((prev) => ({ section: parsed.section, params: parsed.params, seq: prev.seq + 1 }));
+        setPendingSection(null);
       });
     }
 
@@ -96,8 +99,10 @@ export function useAppNavigation() {
       window.history.pushState(null, '', buildNavUrl(section, cleanParams));
     }
 
+    setPendingSection(section);
     startTransition(() => {
       setNavState((prev) => ({ section, params: cleanParams, seq: prev.seq + 1 }));
+      setPendingSection(null);
     });
   }, []);
 
@@ -129,6 +134,7 @@ export function useAppNavigation() {
 
   return {
     activeSection: navState.section,
+    displaySection: isNavigating && pendingSection ? pendingSection : navState.section,
     navParams: navState.params,
     navSeq: navState.seq,
     isNavigating,

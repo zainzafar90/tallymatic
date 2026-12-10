@@ -5,7 +5,7 @@ import { manufacturingApi } from './manufacturing.api';
 export function useManufacturingOverview() {
   return useQuery({
     queryKey: queryKeys.manufacturingOverview,
-    queryFn: manufacturingApi.getOverview,
+    queryFn: ({ signal }) => manufacturingApi.getOverview(signal),
   });
 }
 

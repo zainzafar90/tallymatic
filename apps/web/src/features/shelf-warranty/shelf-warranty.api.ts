@@ -25,14 +25,14 @@ export interface ClaimsPageParams {
   q?: string;
 }
 
-export function fetchShelfWarranty(params: ClaimsPageParams): Promise<ShelfWarrantyResponse> {
+export function fetchShelfWarranty(params: ClaimsPageParams, signal?: AbortSignal): Promise<ShelfWarrantyResponse> {
   const qs = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
 
   if (params.q) {
     qs.set('q', params.q);
   }
 
-  return requestJson<ShelfWarrantyResponse>(`/api/inventory/shelf-warranty?${qs.toString()}`);
+  return requestJson<ShelfWarrantyResponse>(`/api/inventory/shelf-warranty?${qs.toString()}`, { signal });
 }
 
 export function postSettleSupplierRma(

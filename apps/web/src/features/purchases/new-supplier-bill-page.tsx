@@ -6,6 +6,7 @@ import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -94,7 +95,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const { formProps, postButtonProps } = usePostingForm(() => post('sheet'));
 
   if (ovQuery.isPending || !ovQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('newBill.loading')}</div>;
+    return <PageSkeleton variant="form" label={t('newBill.loading')} />;
   }
 
   const data = ovQuery.data;
@@ -210,10 +211,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
           />
         )}
       </form>
-      <BillQuickCreate
-        supplierName={newSupplierName} productTarget={newProductTarget} businessUnits={data.businessUnits}
-        onCloseSupplier={() => setNewSupplierName(null)} onCloseProduct={() => setNewProductTarget(null)} onSupplierCreated={handleSupplierCreated} onProductCreated={handleProductCreated}
-      />
+      <BillQuickCreate supplierName={newSupplierName} productTarget={newProductTarget} businessUnits={data.businessUnits} onCloseSupplier={() => setNewSupplierName(null)} onCloseProduct={() => setNewProductTarget(null)} onSupplierCreated={handleSupplierCreated} onProductCreated={handleProductCreated} />
       <BillPostSave key={posted?.id ?? 'none'} posted={posted} currencyPrefix={docPrefix} onNew={() => resetForm(false)} onClose={() => onNavigate('purchases')} />
     </>
   );

@@ -52,7 +52,7 @@ export interface FixedAssetsOverviewDto {
 }
 
 export const fixedAssetsApi = {
-  getOverview: () => requestJson<FixedAssetsOverviewDto>('/api/fixed-assets/overview'),
+  getOverview: (signal?: AbortSignal) => requestJson<FixedAssetsOverviewDto>('/api/fixed-assets/overview', { signal }),
   register: (body: Record<string, unknown>) =>
     requestJson<{ ok: boolean; asset: { assetCode: string } }>('/api/fixed-assets', {
       method: 'POST',
