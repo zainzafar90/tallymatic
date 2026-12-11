@@ -30,6 +30,7 @@ export interface MastersOverviewOptions {
   offset?: number;
   q?: string;
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
+  recordStatus?: 'active' | 'inactive' | 'all';
   categoryId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
 }
@@ -62,12 +63,21 @@ export async function getMastersOverview(
     async (tx) => {
       const tokenSql = buildSearchTextTokenSql(q);
       const stockSql = buildStockFilterSql(organizationId, opts?.stockFilter);
-      const custWhere = tokenSql ? and(eq(customers.organizationId, organizationId), tokenSql) : eq(customers.organizationId, organizationId);
-      const supWhere = tokenSql ? and(eq(suppliers.organizationId, organizationId), tokenSql) : eq(suppliers.organizationId, organizationId);
+      const filterStatus = opts?.recordStatus === 'active' || opts?.recordStatus === 'inactive' ? opts.recordStatus : undefined;
+      const custClauses = [eq(customers.organizationId, organizationId)];
+      const supClauses = [eq(suppliers.organizationId, organizationId)];
       const prodClauses = [eq(products.organizationId, organizationId)];
 
       if (tokenSql) {
+        custClauses.push(tokenSql);
+        supClauses.push(tokenSql);
         prodClauses.push(tokenSql);
+      }
+
+      if (filterStatus) {
+        custClauses.push(eq(customers.status, filterStatus));
+        supClauses.push(eq(suppliers.status, filterStatus));
+        prodClauses.push(eq(products.status, filterStatus));
       }
 
       if (stockSql) {
@@ -78,6 +88,8 @@ export async function getMastersOverview(
         prodClauses.push(eq(products.categoryId, opts.categoryId));
       }
 
+      const custWhere = and(...custClauses);
+      const supWhere = and(...supClauses);
       const prodWhere = and(...prodClauses);
       const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName), asc(customers.id));
       const supQ = tx.select().from(suppliers).where(supWhere).orderBy(asc(suppliers.businessName), asc(suppliers.id));

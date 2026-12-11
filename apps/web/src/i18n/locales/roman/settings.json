@@ -119,7 +119,7 @@
       },
       "dateFormat": "Tareekh dikhane ka Format",
       "dateFormats": {
-        "ddmmyyyy": "DD/MM/YYYY (Pakistan / UK)",
+        "ddmmyyyy": "DD-MM-YYYY (Pakistan)",
         "yyyymmdd": "YYYY-MM-DD (ISO Standard)"
       },
       "warnOversale": {

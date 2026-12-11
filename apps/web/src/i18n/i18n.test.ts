@@ -71,25 +71,32 @@ describe('i18n catalog parity', () => {
   });
 });
 
-describe('Customer Ledger naming', () => {
-  it('says Khata in English only for navigation labels', () => {
+describe('Customer & Supplier Ledger naming', () => {
+  it('never uses Khata in English copy', () => {
     const keys = [...EN].filter(([, v]) => /khata/i.test(v)).map(([k]) => k);
 
-    expect(keys.filter((k) => !/^nav:(menus|groups|mobile)\.khata$|^settings:features\.items\.divisions\.hint$/.test(k))).toEqual([]);
+    expect(keys).toEqual([]);
   });
 
-  it('labels the ledger per locale', () => {
-    const expected: Record<AppLocale, string> = {
-      en: 'Customer Ledger',
-      roman: 'Customer Ledger (Khata)',
+  it('labels Ledger, Customers, Suppliers, and page titles per locale', () => {
+    const expected: Record<AppLocale, { menu: string; customer: string; supplier: string }> = {
+      en: { menu: 'Ledger', customer: 'Customer Ledger', supplier: 'Supplier Ledger' },
+      roman: { menu: 'Khata', customer: 'Customer Ledger (Khata)', supplier: 'Supplier Ledger (Khata)' },
     };
 
     for (const locale of APP_LOCALES) {
-      const t = i18n.getFixedT(LOCALE_META[locale].i18nCode, 'nav');
+      const code = LOCALE_META[locale].i18nCode;
+      const t = i18n.getFixedT(code, 'nav');
 
+      expect(t('menus.khata')).toBe(expected[locale].menu);
+      expect(t('groups.khata')).toBe(expected[locale].menu);
+      expect(t('mobile.khata')).toBe(expected[locale].menu);
       expect(t('items.khata')).toBe('Customers');
-      expect(t('sections.khata')).toBe(expected[locale]);
-      expect(i18n.getFixedT(LOCALE_META[locale].i18nCode, 'ledger')('title')).toBe(expected[locale]);
+      expect(t('items.purchase-suppliers')).toBe('Suppliers');
+      expect(t('sections.khata')).toBe(expected[locale].customer);
+      expect(t('sections.purchase-suppliers')).toBe(expected[locale].supplier);
+      expect(i18n.getFixedT(code, 'ledger')('title')).toBe(expected[locale].customer);
+      expect(i18n.getFixedT(code, 'purchases')('suppliers.title')).toBe(expected[locale].supplier);
     }
   });
 });

@@ -24,7 +24,16 @@
   "showZeroBalances": "Show zero balances",
   "timeline": {
     "title": "Account history",
+    "showingOf": "{{shown}} of {{total}}",
     "empty": "No entries yet.",
+    "emptyPeriod": "No entries in this period.",
+    "filterByMonth": "Filter ledger by month",
+    "latest50": "Latest 50",
+    "thisMonth": "This Month",
+    "lastMonth": "Last Month",
+    "allTime": "All Time",
+    "broughtForward": "Brought forward",
+    "loadFailed": "Could not load account history.",
     "billed": "Billed",
     "received": "Received",
     "balance": "Balance"
@@ -42,7 +51,8 @@
   },
   "drawer": {
     "saleSubtitle": "{{name}} · Auto FIFO & Dual-Clock Lots",
-    "claimSubtitle": "{{name}} · Quarantine Stock & Division Clearing"
+    "claimSubtitle": "{{name}} · Quarantine Stock & Division Clearing",
+    "loadingInvoices": "Loading customer invoices..."
   },
   "share": {
     "description": "Customers open their live running ledger, combined invoices, warranty dates, and tranche receipts in any phone browser — zero app install needed.",

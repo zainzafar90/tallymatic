@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { DateText } from '../../components/ui/date-text';
+import { formatDisplayDate } from '../../app/format-date';
+import { DateText, useDateFormat } from '../../components/ui/date-text';
 import { TableContainer } from '../../components/ui/table-container';
 import type { BankReconciliationWorkspaceDto } from './banking.types';
 import { bankVoucherLabel } from './banking-voucher-types';
@@ -23,6 +24,7 @@ export function BankReconciliationTable({
   onToggleAll,
 }: BankReconciliationTableProps) {
   const { t } = useTranslation(['banking', 'common']);
+  const dateFormat = useDateFormat();
   const selectedSet = new Set(selectedIds);
 
   return (
@@ -49,7 +51,7 @@ export function BankReconciliationTable({
         {lines.length === 0 ? (
           <tr>
             <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
-              {t('banking:reconcile.allReconciled', { date: statementDate })}
+              {t('banking:reconcile.allReconciled', { date: formatDisplayDate(statementDate, dateFormat) })}
             </td>
           </tr>
         ) : (

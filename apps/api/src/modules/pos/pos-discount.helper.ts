@@ -48,7 +48,12 @@ export async function applyPosCartDiscountTx(
     return input.lines.map((l) => ({ ...l, discountPct: value }));
   }
 
-  const overrides = await lookupCustomerPriceOverridesTx(tx, input.organizationId, input.customerId);
+  const overrides = await lookupCustomerPriceOverridesTx(
+    tx,
+    input.organizationId,
+    input.customerId,
+    input.lines.map((l) => l.productId)
+  );
   const discountTotalMinor = toMinor(String(value));
   const grosses = input.lines.map((line) => {
     const tier = overrides.get(line.productId);

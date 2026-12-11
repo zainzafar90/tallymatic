@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@tezaccount/shared';
 import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, type OrgLetterhead } from './pdf-core.helper.js';
 import {
   drawA4Letterhead,
@@ -34,9 +35,10 @@ export async function renderPartyStatementPdf(
   stmt: PartyStatementPdfInput
 ): Promise<Buffer> {
   return renderPdfBuffer({ size: 'A4', margin: A4_MARGIN }, (doc) => {
+    const fmtDate = (iso: string | null | undefined) => formatDisplayDate(iso, stmt.org.dateFormat);
     const title = kind === 'customer' ? 'CUSTOMER LEDGER STATEMENT' : 'SUPPLIER LEDGER STATEMENT';
     const rangeLabel = stmt.fromDate || stmt.toDate
-      ? `${stmt.fromDate ?? 'Start'} to ${stmt.toDate ?? 'Today'}`
+      ? `${stmt.fromDate ? fmtDate(stmt.fromDate) : 'Start'} to ${stmt.toDate ? fmtDate(stmt.toDate) : 'Today'}`
       : 'All-Time Running Ledger';
 
     let y = drawA4Letterhead(doc, stmt.org, title, stmt.party.accountNumber, rangeLabel);
@@ -64,7 +66,7 @@ export async function renderPartyStatementPdf(
 
     for (const r of stmt.rows) {
       tableRows.push([
-        r.date,
+        fmtDate(r.date),
         r.voucherNo,
         r.details,
         r.debit > 0 ? formatMoney(r.debit, '') : '-',

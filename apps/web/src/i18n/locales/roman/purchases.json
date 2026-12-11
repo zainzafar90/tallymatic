@@ -76,7 +76,7 @@
     "voidTitle": "Adaigi {{number}} Void Karein"
   },
   "suppliers": {
-    "title": "Suppliers",
+    "title": "Supplier Ledger (Khata)",
     "loading": "Suppliers load ho rahe hain...",
     "loadFailed": "Suppliers load nahi ho sake",
     "subtitle_one": "{{count}} supplier · Kul Payables: {{amount}}",

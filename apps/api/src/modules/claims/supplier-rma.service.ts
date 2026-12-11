@@ -114,7 +114,9 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
               voucherType: 'CLM',
               entryDate: input.settledDate,
               reference: claim.claimNumber,
-              memo: `Supplier RMA ${input.outcome} for ${claim.claimNumber}`,
+              memo: input.notes
+                ? `Supplier RMA ${input.outcome} for ${claim.claimNumber}: ${input.notes}`
+                : `Supplier RMA ${input.outcome} for ${claim.claimNumber}`,
               lines: [
                 {
                   accountCode: debitAccount,
@@ -179,6 +181,7 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
             outcome: input.outcome,
             supplierId: effectiveSupplierId,
             journalId: journal?.id ?? null,
+            notes: input.notes ?? null,
           },
         });
 

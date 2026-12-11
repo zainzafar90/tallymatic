@@ -76,7 +76,7 @@
     "voidTitle": "Void Payment {{number}}"
   },
   "suppliers": {
-    "title": "Suppliers",
+    "title": "Supplier Ledger",
     "loading": "Loading suppliers...",
     "loadFailed": "Failed to load suppliers",
     "subtitle_one": "{{count}} supplier · Net Payables: {{amount}}",

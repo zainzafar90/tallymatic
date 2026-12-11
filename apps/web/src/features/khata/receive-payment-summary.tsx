@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { minorToNumber } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
+import { useDateFormat } from '../../components/ui/date-text';
 import type { ReceivePlan } from './receive-payment-plan';
 
 export interface ReceivePaymentSummaryProps {
@@ -18,13 +20,14 @@ const NOTE = 'rounded-lg px-3 py-2 text-xs';
 export function ReceivePaymentSummary({ plan, isPdc, chequeDate, hasPicks, keepAdvance, onKeepAdvance }: ReceivePaymentSummaryProps) {
   const { t } = useTranslation('ledger');
   const { currencyPrefix } = useLocale();
+  const dateFormat = useDateFormat();
   const money = (minor: bigint) => formatDisplayCurrency(minorToNumber(minor), currencyPrefix);
   const divisionLine = plan.divisions.map((d) => `${d.name} ${formatDisplayCurrency(minorToNumber(d.minor), '')}`).join(' · ');
 
   if (isPdc) {
     return (
       <p className={`${NOTE} bg-sky-50 text-sky-800 dark:bg-sky-500/10 dark:text-sky-300`}>
-        {t('receive.chequeLater', { date: chequeDate })}
+        {t('receive.chequeLater', { date: formatDisplayDate(chequeDate, dateFormat) })}
       </p>
     );
   }

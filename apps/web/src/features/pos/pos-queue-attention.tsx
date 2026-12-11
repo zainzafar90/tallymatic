@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
+import { formatDisplayDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
+import { useDateFormat } from '../../components/ui/date-text';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
 export interface PosQueueAttentionProps {
@@ -12,6 +14,7 @@ export interface PosQueueAttentionProps {
 
 export function PosQueueAttention({ items, legacyItems, onDiscard, onAdoptLegacy, onDiscardLegacy }: PosQueueAttentionProps) {
   const { t } = useTranslation('pos');
+  const dateFormat = useDateFormat();
   const failed = items.filter((item) => item.failedMessage);
   const count = failed.length + legacyItems.length;
 
@@ -42,7 +45,7 @@ export function PosQueueAttention({ items, legacyItems, onDiscard, onAdoptLegacy
         {legacyItems.map((item) => (
           <li key={item.clientOfflineId} className="flex flex-wrap items-center justify-between gap-3">
             <span>
-              {t('attention.older', { date: item.payload.saleDate, count: item.payload.lines.length, total: item.summaryTotal })}
+              {t('attention.older', { date: formatDisplayDate(item.payload.saleDate, dateFormat), count: item.payload.lines.length, total: item.summaryTotal })}
             </span>
             <span className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => confirmThen(t('attention.confirmSync'), () => onAdoptLegacy(item.clientOfflineId))}>

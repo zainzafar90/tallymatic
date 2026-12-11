@@ -54,10 +54,11 @@ export function BankAccountLedgerDrawer({
       title={data ? t('banking:ledger.title', { name: data.account.name }) : t('banking:ledger.titleDefault')}
       subtitle={ledgerSubtitle}
       size="2xl"
+      layout="fill"
       onClose={onClose}
     >
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <div className="grid shrink-0 grid-cols-2 gap-3">
           <Input id="bl-from" type="date" label={t('banking:ledger.fromDate')} value={fromDate} onChange={(e) => handleFromDate(e.target.value)} />
           <Input id="bl-to" type="date" label={t('banking:ledger.toDate')} value={toDate} onChange={(e) => handleToDate(e.target.value)} />
         </div>
@@ -68,7 +69,7 @@ export function BankAccountLedgerDrawer({
 
         {data && (
           <>
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">
+            <div className="grid shrink-0 grid-cols-2 gap-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">
               <div>
                 <p className="text-zinc-500">{t('banking:ledger.opening')}</p>
                 <p className="mt-0.5 font-mono-num text-sm font-bold text-zinc-950 dark:text-white">
@@ -91,9 +92,9 @@ export function BankAccountLedgerDrawer({
               })}
             </p>
 
-            <TableContainer>
+            <TableContainer stickyHeader>
               <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-                <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+                <thead className="uppercase text-zinc-500 dark:text-zinc-400">
                   <tr>
                     <th className="px-3 py-2 text-start">{t('common:fields.date')}</th>
                     <th className="px-3 py-2 text-start">{t('banking:columns.typeRef')}</th>

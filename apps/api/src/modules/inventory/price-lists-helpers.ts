@@ -5,9 +5,11 @@ import {
   priceListItems,
   priceLists,
   products,
+  withTenantTx,
+  type TezAccountDb,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { toMinor, type MinorUnits } from '@tezaccount/shared';
+import { minorToNumber, toMinor, type MinorUnits } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
 export async function upsertPriceListItemsTx(
@@ -87,7 +89,8 @@ export async function replacePriceListCustomersTx(
 export async function lookupCustomerPriceOverridesTx(
   tx: TezAccountTx,
   organizationId: string,
-  customerId: string
+  customerId: string,
+  productIds?: string[]
 ): Promise<Map<string, { customPriceMinor: MinorUnits; overrideDiscounts: boolean }>> {
   const [link] = await tx
     .select({ priceListId: priceListCustomers.priceListId })
@@ -112,17 +115,80 @@ export async function lookupCustomerPriceOverridesTx(
     return new Map();
   }
 
+  const itemClauses = [
+    eq(priceListItems.organizationId, organizationId),
+    eq(priceListItems.priceListId, link.priceListId),
+  ];
+
+  if (productIds && productIds.length > 0) {
+    itemClauses.push(inArray(priceListItems.productId, [...new Set(productIds)]));
+  }
+
   const rows = await tx
     .select()
     .from(priceListItems)
-    .where(
-      and(
-        eq(priceListItems.organizationId, organizationId),
-        eq(priceListItems.priceListId, link.priceListId)
-      )
-    );
+    .where(and(...itemClauses));
 
   return new Map(
     rows.map((r) => [r.productId, { customPriceMinor: r.customPriceMinor, overrideDiscounts: r.overrideDiscounts }])
+  );
+}
+
+export async function getCustomerPriceListRates(
+  db: TezAccountDb,
+  organizationId: string,
+  customerId: string,
+  productIds?: string[]
+): Promise<{ priceListId: string | null; priceListName: string | null; rates: Record<string, number> }> {
+  return withTenantTx(
+    db,
+    organizationId,
+    async (tx) => {
+      const [link] = await tx
+        .select({ priceListId: priceLists.id, priceListName: priceLists.name })
+        .from(priceListCustomers)
+        .innerJoin(
+          priceLists,
+          and(
+            eq(priceLists.id, priceListCustomers.priceListId),
+            eq(priceLists.organizationId, organizationId),
+            eq(priceLists.status, 'active')
+          )
+        )
+        .where(
+          and(
+            eq(priceListCustomers.organizationId, organizationId),
+            eq(priceListCustomers.customerId, customerId)
+          )
+        )
+        .limit(1);
+
+      if (!link) {
+        return { priceListId: null, priceListName: null, rates: {} };
+      }
+
+      const itemClauses = [
+        eq(priceListItems.organizationId, organizationId),
+        eq(priceListItems.priceListId, link.priceListId),
+      ];
+
+      if (productIds && productIds.length > 0) {
+        itemClauses.push(inArray(priceListItems.productId, [...new Set(productIds)]));
+      }
+
+      const rows = await tx
+        .select({ productId: priceListItems.productId, customPriceMinor: priceListItems.customPriceMinor })
+        .from(priceListItems)
+        .where(and(...itemClauses));
+
+      const rates: Record<string, number> = {};
+
+      for (const r of rows) {
+        rates[r.productId] = minorToNumber(r.customPriceMinor);
+      }
+
+      return { priceListId: link.priceListId, priceListName: link.priceListName, rates };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
 }

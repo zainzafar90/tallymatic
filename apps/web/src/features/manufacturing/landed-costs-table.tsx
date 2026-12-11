@@ -1,5 +1,6 @@
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
+import { DateText } from '../../components/ui/date-text';
 import { TableContainer } from '../../components/ui/table-container';
 import type { ManufacturingOverviewDto } from './manufacturing.api';
 
@@ -37,7 +38,7 @@ export function LandedCostsTable({ rows, currencyPrefix }: LandedCostsTableProps
                   {row.shipmentRef && <div className="text-[10px] font-normal text-zinc-400">{row.shipmentRef}</div>}
                 </td>
                 <td className="px-3 py-2">{row.reference}</td>
-                <td className="px-3 py-2 font-mono-num text-zinc-500">{row.date}</td>
+                <td className="px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.date} /></td>
                 <td className="px-3 py-2"><Badge color="zinc">{row.allocationMethod}</Badge></td>
                 <td className="px-3 py-2 text-end font-mono-num">{formatDisplayCurrency(row.capitalized, currencyPrefix)}</td>
                 <td className="px-3 py-2 text-end font-mono-num text-zinc-500">{formatDisplayCurrency(row.cogsCatchup, currencyPrefix)}</td>

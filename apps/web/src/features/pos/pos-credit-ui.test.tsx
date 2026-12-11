@@ -163,7 +163,8 @@ describe('POS credit UI and receipt preview', () => {
     expect(legacyPaid).toContain('SR-MAIN-2627-0009');
     expect(fullCredit).toContain('Paid Now');
     expect(fullCredit).toContain('On Credit');
-    expect(fullCredit).toContain('2026-12-24');
+    expect(fullCredit).toContain('24-12-2026');
+    expect(fullCredit).toContain('09-12-2026');
     expect(fullCredit).not.toContain('Change Due');
   });
 });

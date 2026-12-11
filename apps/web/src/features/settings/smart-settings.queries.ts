@@ -25,10 +25,12 @@ function readCachedSmartSettings(orgId?: string | null): SmartSettingsResponse |
     }
 
     const parsed = JSON.parse(raw) as Partial<SmartSettingsResponse>;
+    const rawDateFmt = parsed.preferences?.dateFormat;
+    const normalizedDateFmt = !rawDateFmt || rawDateFmt === 'dd/mm/yyyy' ? 'dd-mm-yyyy' : rawDateFmt;
 
     return {
       modules: { ...FALLBACK_SMART_SETTINGS.modules, ...(parsed.modules ?? {}) },
-      preferences: { ...FALLBACK_SMART_SETTINGS.preferences, ...(parsed.preferences ?? {}) },
+      preferences: { ...FALLBACK_SMART_SETTINGS.preferences, ...(parsed.preferences ?? {}), dateFormat: normalizedDateFmt },
       favouriteReports: Array.isArray(parsed.favouriteReports) ? parsed.favouriteReports : [],
     };
   } catch {

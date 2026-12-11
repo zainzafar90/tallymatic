@@ -9,6 +9,7 @@ export interface SheetDialogProps {
   title: string;
   subtitle?: string;
   size?: 'md' | 'lg' | 'xl' | '2xl' | 'full';
+  layout?: 'scroll' | 'fill';
   onClose: () => void;
   children: ReactNode;
 }
@@ -26,6 +27,7 @@ export function SheetDialog({
   title,
   subtitle,
   size = 'lg',
+  layout = 'scroll',
   onClose,
   children,
 }: SheetDialogProps) {
@@ -38,36 +40,46 @@ export function SheetDialog({
         className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px] transition-opacity duration-200 ease-out data-closed:opacity-0 dark:bg-black/65"
       />
 
-      <div className="fixed inset-0 z-10 overflow-y-auto">
-        <div className="flex min-h-full items-end justify-center p-0 sm:items-center sm:p-4">
+      <div className="fixed inset-0 z-10 overflow-hidden">
+        <div className="flex h-full items-end justify-center p-0 sm:items-center sm:p-4">
           <DialogPanel
             transition
             className={cn(
-              'w-full rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:rounded-2xl sm:p-6 sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:bg-zinc-900 dark:ring-white/10',
+              'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:max-h-[90dvh] sm:rounded-2xl sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:bg-zinc-900 dark:ring-white/10',
               SIZE_CLASSES[size]
             )}
           >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
-            <div className="flex items-start justify-between gap-4 border-b border-zinc-950/10 pb-3.5 dark:border-white/10">
-              <div className="min-w-0">
-                <DialogTitle className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
-                  {title}
-                </DialogTitle>
-                {subtitle && (
-                  <p className="mt-0.5 text-sm/5 text-zinc-500 dark:text-zinc-400">{subtitle}</p>
-                )}
+            <div className="shrink-0 border-b border-zinc-950/10 bg-white px-5 pt-4 pb-3.5 sm:px-6 sm:pt-5 dark:border-white/10 dark:bg-zinc-900">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <DialogTitle className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
+                    {title}
+                  </DialogTitle>
+                  {subtitle && (
+                    <p className="mt-0.5 text-sm/5 text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={t('sheet.closeDialog')}
+                  className="relative -me-1 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 pointer-fine:hidden" />
+                  <X className="size-5 sm:size-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t('sheet.closeDialog')}
-                className="relative -me-1 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 pointer-fine:hidden" />
-                <X className="size-5 sm:size-4" />
-              </button>
             </div>
-            <div className="mt-4 max-h-[82dvh] overflow-y-auto px-0.5">{children}</div>
+
+            <div
+              className={cn(
+                'min-h-0 flex-1 px-5 py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6',
+                layout === 'fill' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
+              )}
+            >
+              {children}
+            </div>
           </DialogPanel>
         </div>
       </div>

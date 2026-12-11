@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@tezaccount/shared';
 import type { getSalesInvoiceDetail } from '../sales/sales-invoice-detail.query.js';
 import {
   THERMAL_80MM_W,
@@ -33,8 +34,10 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
 
   sep();
   doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#09090b').text(d.invoice.docType === 'SC' ? 'SALES CREDIT NOTE' : 'SALES INVOICE / RECEIPT', m, doc.y, { width: w, align: 'center' });
+  const fmtDate = (iso: string | null | undefined) => formatDisplayDate(iso, d.org.dateFormat);
+
   doc.font('Courier').fontSize(7.5).fillColor('#18181b');
-  doc.text(safeText(`Doc #: ${d.invoice.invoiceNumber}  Date: ${d.invoice.invoiceDate}`), m, doc.y + 2, { width: w });
+  doc.text(safeText(`Doc #: ${d.invoice.invoiceNumber}  Date: ${fmtDate(d.invoice.invoiceDate)}`), m, doc.y + 2, { width: w });
   doc.text(safeText(`Party: ${safeText(d.customer.name, d.customer.accountNumber)}`), m, doc.y + 1, { width: w });
   sep();
 
@@ -48,7 +51,7 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
     drawThermalTwoCol(doc, m, w, `${line.qty} x ${formatMoney(line.unitPrice, '')}`, formatMoney(line.lineTotal, ''), { leftFont: 'Courier', rightFont: 'Courier-Bold' });
 
     if (line.claimExpiresAt) {
-      doc.font('Helvetica').fontSize(6.5).fillColor('#047857').text(safeText(`Warranty until ${line.claimExpiresAt}${line.lotCode ? ` | Lot ${line.lotCode}` : ''}`), m, doc.y, { width: w });
+      doc.font('Helvetica').fontSize(6.5).fillColor('#047857').text(safeText(`Warranty until ${fmtDate(line.claimExpiresAt)}${line.lotCode ? ` | Lot ${line.lotCode}` : ''}`), m, doc.y, { width: w });
     }
 
     doc.y += 2;

@@ -1,8 +1,10 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate, type DisplayDateFormat } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Badge, type BadgeColor } from '../../components/ui/badge';
+import { useDateFormat } from '../../components/ui/date-text';
 import { TableContainer } from '../../components/ui/table-container';
 import type { LotSeverity } from '../khata/khata.types';
 import type { ShelfWarrantyLotItem } from './shelf-warranty.types';
@@ -19,16 +21,17 @@ const SEVERITY_COLOR: Record<LotSeverity, BadgeColor> = {
   healthy: 'emerald',
 };
 
-function formatDeadlineLabel(lot: ShelfWarrantyLotItem, t: TFunction<'warranty'>): string {
+function formatDeadlineLabel(lot: ShelfWarrantyLotItem, t: TFunction<'warranty'>, dateFormat: DisplayDateFormat): string {
   if (lot.severity === 'expired') {
     return t('lots.deadlineExpired', { days: Math.abs(lot.supplierDaysRemaining ?? 0) });
   }
 
-  return t('lots.deadlineLeft', { days: lot.supplierDaysRemaining, date: lot.supplierWarrantyUntil });
+  return t('lots.deadlineLeft', { days: lot.supplierDaysRemaining, date: formatDisplayDate(lot.supplierWarrantyUntil, dateFormat) });
 }
 
 export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
   const { currencyPrefix } = useLocale();
+  const dateFormat = useDateFormat();
   const { t } = useTranslation(['warranty', 'common']);
 
   return (
@@ -53,8 +56,8 @@ export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
               <td className="px-4 py-3.5">
                 <p className="font-semibold text-zinc-950 dark:text-white">{lot.productName}</p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {t('lots.received', { unit: lot.businessUnitName, date: lot.receivedDate })}
-                  {lot.shelfExpiryDate ? t('lots.physicalExpiry', { date: lot.shelfExpiryDate }) : ''}
+                  {t('lots.received', { unit: lot.businessUnitName, date: formatDisplayDate(lot.receivedDate, dateFormat) })}
+                  {lot.shelfExpiryDate ? t('lots.physicalExpiry', { date: formatDisplayDate(lot.shelfExpiryDate, dateFormat) }) : ''}
                 </p>
               </td>
               <td className="px-4 py-3.5 text-xs text-zinc-600 dark:text-zinc-300">{lot.supplierName}</td>
@@ -67,7 +70,7 @@ export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
               <td className="px-4 py-3.5">
                 {lot.supplierWarrantyUntil ? (
                   <Badge color={SEVERITY_COLOR[lot.severity]} className="font-mono-num">
-                    {formatDeadlineLabel(lot, t)}
+                    {formatDeadlineLabel(lot, t, dateFormat)}
                   </Badge>
                 ) : (
                   <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('lots.noneConfigured')}</span>
@@ -76,7 +79,7 @@ export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
               <td className="px-4 py-3.5 text-xs whitespace-normal">
                 {lot.ifSoldTodayClaimExpiresAt ? (
                   <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                    {t('lots.validUntil', { date: lot.ifSoldTodayClaimExpiresAt })}
+                    {t('lots.validUntil', { date: formatDisplayDate(lot.ifSoldTodayClaimExpiresAt, dateFormat) })}
                   </span>
                 ) : (
                   <span className="font-semibold text-rose-600 dark:text-rose-400">

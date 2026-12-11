@@ -5,7 +5,7 @@
     "sales": "Sales",
     "purchases": "Purchases",
     "inventory": "Inventory",
-    "khata": "Khata",
+    "khata": "Ledger",
     "accounts": "Accounts",
     "reports": "Reports"
   },
@@ -45,7 +45,7 @@
     "settings": "Settings",
     "taskCenter": "Task Center",
     "reportsCenter": "Reports Center",
-    "khata": "Khata"
+    "khata": "Ledger"
   },
   "sections": {
     "dashboard": "Business Overview",
@@ -63,7 +63,7 @@
     "purchase-orders": "Purchase Orders",
     "purchases": "Supplier Bills",
     "purchase-payments": "Supplier Payments",
-    "purchase-suppliers": "Suppliers",
+    "purchase-suppliers": "Supplier Ledger",
     "new-supplier-bill": "New Supplier Bill",
     "banking": "Cash & Bank",
     "banking-payments": "Other Payments",
@@ -179,7 +179,7 @@
   },
   "mobile": {
     "dashboard": "Dashboard",
-    "khata": "Khata",
+    "khata": "Ledger",
     "new": "New",
     "pos": "POS",
     "inventory": "Inventory",

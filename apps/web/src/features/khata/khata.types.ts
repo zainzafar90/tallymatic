@@ -150,6 +150,13 @@ export interface PartyTimelineRow {
 }
 
 export interface PartyTimelineResponse {
+  fromDate?: string | null;
+  toDate?: string | null;
+  limit?: number | null;
+  totalCount?: number;
+  hasMore?: boolean;
+  broughtForward: number;
+  broughtForwardMinor?: string;
   closingBalance: number;
   rows: PartyTimelineRow[];
 }

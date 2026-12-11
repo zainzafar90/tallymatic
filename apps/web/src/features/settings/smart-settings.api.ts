@@ -21,7 +21,7 @@ export interface SmartPreferencesDto {
   defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
   warnOnOversale: boolean;
   roundOffSales: boolean;
-  dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd';
+  dateFormat: 'dd-mm-yyyy' | 'dd/mm/yyyy' | 'yyyy-mm-dd';
   zeroCreditLimitPolicy?: 'unlimited' | 'block_credit';
   allowPosCreditSales?: boolean;
 }
@@ -53,7 +53,7 @@ export const FALLBACK_SMART_SETTINGS: SmartSettingsResponse = {
     defaultInvoiceTemplate: 'mini',
     warnOnOversale: true,
     roundOffSales: false,
-    dateFormat: 'dd/mm/yyyy',
+    dateFormat: 'dd-mm-yyyy',
     zeroCreditLimitPolicy: 'unlimited',
     allowPosCreditSales: true,
   },

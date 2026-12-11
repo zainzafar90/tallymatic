@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
+import { DateText } from '../../components/ui/date-text';
+import { TableContainer } from '../../components/ui/table-container';
 import type { CustomerStatementResponse } from './sales-activity.api';
 
 export interface CustomerStatementLedgerProps {
@@ -12,8 +14,8 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
   const { t } = useTranslation(['sales', 'common']);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 text-xs text-zinc-950 dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-100">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-950/10 pb-3 dark:border-white/10">
+    <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-zinc-950/10 bg-white p-5 text-xs text-zinc-950 dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-100">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-zinc-950/10 pb-3 dark:border-white/10">
         <div>
           <h3 className="text-base font-semibold">{data.customer.name}</h3>
           <p className="text-zinc-500 dark:text-zinc-400">{t('statement.account', { account: data.customer.accountNumber })} {data.customer.phone ? `· ${data.customer.phone}` : ''}</p>
@@ -26,8 +28,8 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
         </div>
       </div>
 
-      {data.openByUnit.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+      {!data.toDate && data.openByUnit.length > 0 && (
+        <div className="mt-3 flex shrink-0 flex-wrap gap-1.5">
           {data.openByUnit.map((u) => (
             <Badge key={u.unitId} color="zinc" className="font-mono-num text-[11px]">
               {u.unitName}: {formatDisplayCurrency(u.remaining, currencyPrefix)}
@@ -36,30 +38,30 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto">
+      <TableContainer stickyHeader className="mt-4 rounded-lg border-zinc-950/10 dark:border-white/10">
         <table className="w-full border-collapse text-start">
           <thead>
-            <tr className="border-y border-zinc-950/15 bg-zinc-50 text-[11px] font-semibold uppercase text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="whitespace-nowrap py-2 pe-3">{t('common:fields.date')}</th>
+            <tr className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+              <th className="whitespace-nowrap px-3 py-2">{t('common:fields.date')}</th>
               <th className="whitespace-nowrap px-3 py-2">{t('statement.voucherNo')}</th>
               <th className="px-3 py-2">{t('statement.details')}</th>
               <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.debit')}</th>
               <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.credit')}</th>
-              <th className="whitespace-nowrap py-2 ps-3 text-end">{t('common:fields.balance')}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.balance')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             <tr>
-              <td className="whitespace-nowrap py-2 pe-3 text-zinc-500">—</td>
+              <td className="whitespace-nowrap px-3 py-2 text-zinc-500">—</td>
               <td className="whitespace-nowrap px-3 py-2 text-zinc-400">—</td>
               <td className="px-3 py-2 font-medium text-zinc-600 dark:text-zinc-400">{t('statement.broughtForward')}</td>
               <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
               <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
-              <td className="font-mono-num whitespace-nowrap py-2 ps-3 text-end font-semibold"><bdi dir="ltr">{formatCurrency(data.broughtForward, '')}</bdi></td>
+              <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end font-semibold"><bdi dir="ltr">{formatCurrency(data.broughtForward, '')}</bdi></td>
             </tr>
             {data.rows.map((r, idx) => (
               <tr key={`${r.voucherNo}-${idx}`} className="align-top">
-                <td className="font-mono-num whitespace-nowrap py-2 pe-3 text-zinc-600 dark:text-zinc-400">{r.date}</td>
+                <td className="font-mono-num whitespace-nowrap px-3 py-2 text-zinc-600 dark:text-zinc-400"><DateText value={r.date} /></td>
                 <td className="font-mono-num whitespace-nowrap px-3 py-2 text-emerald-700 dark:text-emerald-400">{r.voucherNo}</td>
                 <td className="min-w-[240px] px-3 py-2">
                   <p className="font-medium">{r.details}</p>
@@ -78,20 +80,20 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
                 </td>
                 <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end">{r.debit > 0 ? <bdi dir="ltr">{formatCurrency(r.debit, '')}</bdi> : ''}</td>
                 <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end">{r.credit > 0 ? <bdi dir="ltr">{formatCurrency(r.credit, '')}</bdi> : ''}</td>
-                <td className="font-mono-num whitespace-nowrap py-2 ps-3 text-end font-semibold"><bdi dir="ltr">{formatCurrency(r.balance, '')}</bdi></td>
+                <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end font-semibold"><bdi dir="ltr">{formatCurrency(r.balance, '')}</bdi></td>
               </tr>
             ))}
           </tbody>
-          <tfoot>
+          <tfoot className="sticky bottom-0 z-10 bg-white dark:bg-zinc-900">
             <tr className="border-t-2 border-zinc-950/20 font-bold dark:border-white/20">
-              <td colSpan={3} className="py-2.5">{t('statement.periodTotals')}</td>
+              <td colSpan={3} className="px-3 py-2.5">{t('statement.periodTotals')}</td>
               <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatCurrency(data.totalDebit, '')}</bdi></td>
               <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatCurrency(data.totalCredit, '')}</bdi></td>
-              <td className="font-mono-num whitespace-nowrap py-2.5 ps-3 text-end">{formatDisplayCurrency(data.closingBalance, currencyPrefix)}</td>
+              <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-end">{formatDisplayCurrency(data.closingBalance, currencyPrefix)}</td>
             </tr>
           </tfoot>
         </table>
-      </div>
+      </TableContainer>
     </div>
   );
 }

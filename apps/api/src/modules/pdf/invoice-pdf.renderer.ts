@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@tezaccount/shared';
 import {
   renderThermalSalesInvoicePdf,
   type SalesInvoicePdfDetail,
@@ -41,10 +42,11 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
     const isSc = d.invoice.docType === 'SC';
     const title = resolveInvoiceTitle(d.invoice.docType, template);
 
+    const fmtDate = (iso: string | null | undefined) => formatDisplayDate(iso, d.org.dateFormat);
     let y = drawA4Letterhead(doc, d.org, title, d.invoice.invoiceNumber, `Status: ${formatVoucherStatus(d.invoice.status)}`);
     const metaPairs: Array<[string, string]> = [
-      [isUrdu ? 'Tareekh / Date' : 'Invoice Date', d.invoice.invoiceDate],
-      [isUrdu ? 'Akhri Tareekh / Due' : 'Due Date', d.invoice.dueDate],
+      [isUrdu ? 'Tareekh / Date' : 'Invoice Date', fmtDate(d.invoice.invoiceDate)],
+      [isUrdu ? 'Akhri Tareekh / Due' : 'Due Date', fmtDate(d.invoice.dueDate)],
       ['Reference', d.invoice.reference || '-'],
       ['Currency', d.org.currency],
     ];
@@ -74,7 +76,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
           { label: 'Division', width: 75 }, { label: 'Lot / Warranty', width: 90 }, { label: 'Qty', width: A4_CONTENT_W - 473, align: 'right' },
         ],
         d.lines.map((l, idx) => [
-          String(idx + 1), l.productCode, safeText(l.productName, l.productCode || 'Item'), l.unitName, l.lotCode || l.claimExpiresAt || '-', String(l.qty),
+          String(idx + 1), l.productCode, safeText(l.productName, l.productCode || 'Item'), l.unitName, l.lotCode || (l.claimExpiresAt ? fmtDate(l.claimExpiresAt) : '-'), String(l.qty),
         ])
       );
       drawTotalsAndSignatures(
@@ -131,7 +133,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
     const itemRows = d.lines.length > 0
       ? d.lines.map((l, idx) => [
           String(idx + 1),
-          `${safeText(l.productName, l.productCode || 'Item')}${l.claimExpiresAt ? ` (Wty: ${l.claimExpiresAt})` : ''}`,
+          `${safeText(l.productName, l.productCode || 'Item')}${l.claimExpiresAt ? ` (Wty: ${fmtDate(l.claimExpiresAt)})` : ''}`,
           l.unitName, String(l.qty), formatMoney(l.unitPrice, ''), l.tax > 0 ? formatMoney(l.tax, '') : '-', formatMoney(l.lineTotal, ''),
         ])
       : [['1', d.invoice.notes || (isSc ? 'Sales Credit / Return Adjustment' : 'Posted Sales Voucher'), 'General', '1', formatMoney(d.invoice.subtotal, ''), d.invoice.tax > 0 ? formatMoney(d.invoice.tax, '') : '-', formatMoney(d.invoice.total, '')]];

@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@tezaccount/shared';
 import type { SalesQuotationDetail } from '../sales/quotation-detail.query.js';
 import {
   A4_CONTENT_W,
@@ -41,8 +42,10 @@ function drawThermalQuotationBody(doc: PdfDoc, d: SalesQuotationDetail): number 
 
   sep();
   doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#09090b').text('SALES QUOTATION', m, doc.y, { width: w, align: 'center' });
+  const fmtDate = (iso: string | null | undefined) => formatDisplayDate(iso, d.org.dateFormat);
+
   doc.font('Courier').fontSize(7.5).fillColor('#18181b');
-  doc.text(safeText(`Quote #: ${d.quotation.docNumber}  Date: ${d.quotation.docDate}`), m, doc.y + 2, { width: w });
+  doc.text(safeText(`Quote #: ${d.quotation.docNumber}  Date: ${fmtDate(d.quotation.docDate)}`), m, doc.y + 2, { width: w });
 
   if (d.quotation.reference) {
     doc.text(safeText(`Doc No.: ${d.quotation.reference}`), m, doc.y + 1, { width: w });
@@ -99,8 +102,8 @@ export async function renderSalesQuotationPdf(d: SalesQuotationDetail, template:
         d.customer.address,
       ].filter(Boolean),
       [
-        [isUrdu ? 'Tareekh / Date' : 'Quote Date', d.quotation.docDate],
-        [isUrdu ? 'Miyaad / Valid Until' : 'Valid Until', d.quotation.dueDate],
+        [isUrdu ? 'Tareekh / Date' : 'Quote Date', formatDisplayDate(d.quotation.docDate, d.org.dateFormat)],
+        [isUrdu ? 'Miyaad / Valid Until' : 'Valid Until', formatDisplayDate(d.quotation.dueDate, d.org.dateFormat)],
         ['Doc No.', d.quotation.reference || '-'],
         ['Currency', d.org.currency],
       ]

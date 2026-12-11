@@ -12,7 +12,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Heading } from '../../components/ui/section-header';
 import { CustomerStatementModal } from '../sales/customer-statement-modal';
 import { InvoiceSliceCard } from './invoice-slice-card';
-import { useKhataMutations, useKhataOverview } from './khata.queries';
+import { useKhataCustomerDetail, useKhataMutations, useKhataOverview } from './khata.queries';
 import type { KhataOverviewResponse } from './khata.types';
 import { KhataSummaryStrip } from './khata-summary-strip';
 import { KhataDrawers } from './khata-drawers';
@@ -45,9 +45,8 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   });
   const viewData = pageQuery.data ?? data;
   const pageCustomer = validSelectedId ? viewData.customers.find((cust) => cust.id === validSelectedId) : undefined;
-  const deepLinkQuery = useKhataOverview(Boolean(validSelectedId && !pageCustomer), {
-    limit: 1, slim: true, customerId: validSelectedId,
-  });
+  const activeCustomerId = validSelectedId ?? viewData.customers[0]?.id;
+  const detailQuery = useKhataCustomerDetail(activeCustomerId);
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
   const [statementCustomerId, setStatementCustomerId] = useState<string | null>(null);
@@ -73,10 +72,8 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
     onErrorMessage: (msg) => toast.error(msg),
   });
 
-  const deepLinkedCustomer = validSelectedId
-    ? deepLinkQuery.data?.customers.find((cust) => cust.id === validSelectedId)
-    : undefined;
-  const activeCustomer = validSelectedId ? (pageCustomer ?? deepLinkedCustomer) : viewData.customers[0];
+  const summaryCustomer = validSelectedId ? pageCustomer : viewData.customers[0];
+  const activeCustomer = detailQuery.data?.customer ?? summaryCustomer;
   const filteredInvoices = useMemo(() => {
     const all = [...(activeCustomer?.invoices ?? [])].reverse();
 
@@ -175,6 +172,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
         <KhataDrawers
           drawer={drawer}
           customer={activeCustomer}
+          isDetailLoading={Boolean(activeCustomerId && detailQuery.isPending && !detailQuery.data)}
           today={viewData.today}
           businessUnits={viewData.businessUnits}
           mutations={{ saleMutation, claimMutation }}

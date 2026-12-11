@@ -38,7 +38,7 @@ export const DEFAULT_SMART_PREFERENCES: SmartPreferencesConfig = {
   defaultInvoiceTemplate: 'mini',
   warnOnOversale: true,
   roundOffSales: false,
-  dateFormat: 'dd/mm/yyyy',
+  dateFormat: 'dd-mm-yyyy',
   zeroCreditLimitPolicy: 'unlimited',
   allowPosCreditSales: true,
 };

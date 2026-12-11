@@ -1,13 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import { postCombinedInvoice, postWarrantyClaim } from './khata.api';
 import {
+  fetchKhataCustomerDetail,
   fetchKhataOverview,
   fetchPartyTimeline,
   type KhataOverviewParams,
-  postCombinedInvoice,
-  postWarrantyClaim,
-} from './khata.api';
+  type PartyTimelineParams,
+} from './khata-read.api';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
@@ -21,11 +22,27 @@ export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
   });
 }
 
-export function usePartyTimeline(customerId: string | undefined) {
+export function useKhataCustomerDetail(customerId: string | undefined) {
   return useQuery({
-    queryKey: [...queryKeys.khata, 'timeline', customerId ?? ''],
-    queryFn: ({ signal }) => fetchPartyTimeline(customerId ?? '', signal),
+    queryKey: [...queryKeys.khata, 'customer', customerId ?? ''],
+    queryFn: ({ signal }) => fetchKhataCustomerDetail(customerId ?? '', signal),
     enabled: Boolean(customerId),
+  });
+}
+
+export function usePartyTimeline(customerId: string | undefined, params?: PartyTimelineParams) {
+  return useQuery({
+    queryKey: [
+      ...queryKeys.khata,
+      'timeline',
+      customerId ?? '',
+      params?.fromDate ?? '',
+      params?.toDate ?? '',
+      params?.limit ?? 0,
+    ],
+    queryFn: ({ signal }) => fetchPartyTimeline(customerId ?? '', params, signal),
+    enabled: Boolean(customerId),
+    placeholderData: keepPreviousData,
   });
 }
 

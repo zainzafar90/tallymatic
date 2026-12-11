@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { DateText } from '../../components/ui/date-text';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { TableContainer } from '../../components/ui/table-container';
 import type { NominalActivityRowItem } from './accounting.types';
@@ -43,7 +44,7 @@ export function NominalActivityTable({ rows, total, page, pageSize, onPageChange
               key={`${row.entryId}-${row.accountCode}-${idx}`}
               className="hover:bg-zinc-950/[2.5%] dark:hover:bg-white/[3%]"
             >
-              <td className="px-4 py-2.5 font-mono-num text-zinc-500 dark:text-zinc-400">{row.date}</td>
+              <td className="px-4 py-2.5 font-mono-num text-zinc-500 dark:text-zinc-400"><DateText value={row.date} /></td>
               <td className="px-4 py-2.5 font-mono-num font-semibold text-zinc-950 dark:text-white">
                 {row.voucherNo}
               </td>

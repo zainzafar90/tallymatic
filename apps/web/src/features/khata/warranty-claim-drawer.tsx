@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
+import { useDateFormat } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { LogClaimPayload } from './khata.api';
@@ -20,6 +22,7 @@ export interface WarrantyClaimDrawerProps {
 export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting, onCancel, onSubmit }: WarrantyClaimDrawerProps) {
   const { t } = useTranslation(['ledger', 'common']);
   const { currencyPrefix } = useLocale();
+  const dateFormat = useDateFormat();
   const firstInvoice = invoices[0];
   const firstLine = firstInvoice?.lines[0];
 
@@ -175,8 +178,8 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
               i18nKey="claim.lotInfo"
               values={{
                 lot: targetLine.lotCode ?? t('claim.na'),
-                claimUntil: targetLine.claimExpiresAt ?? t('claim.noWarranty'),
-                supplier: targetLine.lotSupplierWarrantyUntil ?? t('claim.none'),
+                claimUntil: targetLine.claimExpiresAt ? formatDisplayDate(targetLine.claimExpiresAt, dateFormat) : t('claim.noWarranty'),
+                supplier: targetLine.lotSupplierWarrantyUntil ? formatDisplayDate(targetLine.lotSupplierWarrantyUntil, dateFormat) : t('claim.none'),
               }}
               components={{ bold: <strong /> }}
             />

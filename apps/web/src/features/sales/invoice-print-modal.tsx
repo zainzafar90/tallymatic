@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
+import { useDateFormat } from '../../components/ui/date-text';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useSalesInvoiceDetail } from './sales-register.queries';
@@ -27,6 +29,7 @@ const TEMPLATES: Array<{ id: PrintTemplateKind; apiTemplate: string; labelKey: S
 
 function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; initialTemplate: PrintTemplateKind }) {
   const { t } = useTranslation('sales');
+  const dateFormat = useDateFormat();
   const [template, setTemplate] = useState<PrintTemplateKind>(initialTemplate);
   const detailQuery = useSalesInvoiceDetail(invoiceId);
   const data = detailQuery.data;
@@ -42,7 +45,7 @@ function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; ini
           docLabel: data.invoice.docType === 'SC' ? t('print.creditNote') : t('print.invoice'),
           number: data.invoice.invoiceNumber,
         }),
-        t('print.summary.dateParty', { date: data.invoice.invoiceDate, party: data.customer.name }),
+        t('print.summary.dateParty', { date: formatDisplayDate(data.invoice.invoiceDate, dateFormat), party: data.customer.name }),
         t('print.summary.totals', {
           total: formatCurrency(data.invoice.total, data.org.currency),
           balance: formatCurrency(data.invoice.balanceDue, data.org.currency),

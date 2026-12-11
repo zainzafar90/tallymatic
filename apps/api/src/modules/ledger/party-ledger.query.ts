@@ -1,26 +1,37 @@
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
-import {
-  accounts,
-  journalEntries,
-  journalLines,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
+import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NOMINAL_CODES } from './nominal-codes.js';
 
 const VOUCHER_LABELS: Record<string, string> = {
-  SI: 'Sale Invoice',
-  SC: 'Sale Credit / Return',
-  SR: 'Sale Receipt',
-  RSR: 'Receipt Refund',
-  CLM: 'Warranty Claim Credit',
-  CN: 'Contra Settlement',
-  VI: 'Supplier Bill',
-  VC: 'Supplier Credit / Return',
-  VP: 'Supplier Payment',
-  VPW: 'Supplier Payment (incl. WHT)',
+  SI: 'Sale Invoice', SC: 'Sale Credit / Return', SR: 'Sale Receipt', RSR: 'Receipt Refund',
+  CLM: 'Warranty Claim Credit', CN: 'Contra Settlement', VI: 'Supplier Bill',
+  VC: 'Supplier Credit / Return', VP: 'Supplier Payment', VPW: 'Supplier Payment (incl. WHT)',
   JN: 'Journal / Reversal',
 };
+
+export function formatPartyVoucherDetails(row: {
+  voucherType: string;
+  voucherNo: string;
+  reference: string | null;
+  memo: string | null;
+  reversalOfEntryId: string | null;
+}): string {
+  const baseLabel = VOUCHER_LABELS[row.voucherType] ?? row.voucherType;
+
+  return row.reversalOfEntryId ? (row.memo || `Reversal (${row.reference ?? row.voucherNo})`) : baseLabel;
+}
+
+interface GroupedVoucher {
+  journalId: string;
+  date: string;
+  docType: string;
+  details: string;
+  reference: string;
+  voucherNo: string;
+  debitMinor: bigint;
+  creditMinor: bigint;
+}
 
 function controlCodesFor(partyType: 'customer' | 'supplier'): string[] {
   return partyType === 'customer'
@@ -82,6 +93,34 @@ export async function queryPartyStatementFromLedgerTx(
   dateRange?: { fromDate?: string; toDate?: string }
 ) {
   const controlCodes = controlCodesFor(partyType);
+  const baseFilters = [
+    eq(journalLines.organizationId, organizationId),
+    eq(journalLines.partyType, partyType),
+    eq(journalLines.partyId, partyId),
+    inArray(accounts.code, controlCodes),
+    inArray(journalEntries.status, ['posted', 'reversed']),
+  ];
+  const rangeFilters = [...baseFilters];
+
+  if (dateRange?.fromDate) {
+    rangeFilters.push(gte(journalEntries.entryDate, dateRange.fromDate));
+  }
+
+  if (dateRange?.toDate) {
+    rangeFilters.push(lte(journalEntries.entryDate, dateRange.toDate));
+  }
+
+  const bfRows = dateRange?.fromDate
+    ? await tx
+        .select({
+          debit: sql<string>`COALESCE(SUM(${journalLines.debitBaseMinor}), 0)::text`,
+          credit: sql<string>`COALESCE(SUM(${journalLines.creditBaseMinor}), 0)::text`,
+        })
+        .from(journalLines)
+        .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
+        .innerJoin(accounts, eq(journalLines.accountId, accounts.id))
+        .where(and(...baseFilters, lt(journalEntries.entryDate, dateRange.fromDate)))
+    : [];
   const rawLines = await tx
     .select({
       journalId: journalEntries.id,
@@ -98,27 +137,8 @@ export async function queryPartyStatementFromLedgerTx(
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
     .innerJoin(accounts, eq(journalLines.accountId, accounts.id))
-    .where(
-      and(
-        eq(journalLines.organizationId, organizationId),
-        eq(journalLines.partyType, partyType),
-        eq(journalLines.partyId, partyId),
-        inArray(accounts.code, controlCodes),
-        inArray(journalEntries.status, ['posted', 'reversed'])
-      )
-    )
+    .where(and(...rangeFilters))
     .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt), asc(journalEntries.voucherNo));
-
-  interface GroupedVoucher {
-    journalId: string;
-    date: string;
-    docType: string;
-    details: string;
-    reference: string;
-    voucherNo: string;
-    debitMinor: bigint;
-    creditMinor: bigint;
-  }
 
   const grouped = new Map<string, GroupedVoucher>();
 
@@ -131,8 +151,7 @@ export async function queryPartyStatementFromLedgerTx(
       continue;
     }
 
-    const baseLabel = VOUCHER_LABELS[row.voucherType] ?? row.voucherType;
-    const details = row.reversalOfEntryId ? (row.memo || `Reversal (${row.reference ?? row.voucherNo})`) : baseLabel;
+    const details = formatPartyVoucherDetails(row);
 
     grouped.set(row.journalId, {
       journalId: row.journalId,
@@ -146,8 +165,10 @@ export async function queryPartyStatementFromLedgerTx(
     });
   }
 
-  let broughtForwardMinor = 0n;
-  let runningMinor = 0n;
+  const bfDr = BigInt(bfRows[0]?.debit ?? '0');
+  const bfCr = BigInt(bfRows[0]?.credit ?? '0');
+  const broughtForwardMinor = partyType === 'customer' ? bfDr - bfCr : bfCr - bfDr;
+  let runningMinor = broughtForwardMinor;
   let totalDebitMinor = 0n;
   let totalCreditMinor = 0n;
   const rows: Array<{
@@ -168,16 +189,6 @@ export async function queryPartyStatementFromLedgerTx(
       ? item.debitMinor - item.creditMinor
       : item.creditMinor - item.debitMinor;
 
-    if (dateRange?.fromDate && item.date < dateRange.fromDate) {
-      broughtForwardMinor += delta;
-      runningMinor = broughtForwardMinor;
-      continue;
-    }
-
-    if (dateRange?.toDate && item.date > dateRange.toDate) {
-      continue;
-    }
-
     runningMinor += delta;
     totalDebitMinor += item.debitMinor;
     totalCreditMinor += item.creditMinor;
@@ -197,6 +208,7 @@ export async function queryPartyStatementFromLedgerTx(
 
   return {
     broughtForward: minorToNumber(broughtForwardMinor),
+    broughtForwardMinor: broughtForwardMinor.toString(),
     totalDebit: minorToNumber(totalDebitMinor),
     totalCredit: minorToNumber(totalCreditMinor),
     closingBalance: minorToNumber(runningMinor),

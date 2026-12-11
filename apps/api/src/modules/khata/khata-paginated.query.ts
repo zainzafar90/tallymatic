@@ -14,7 +14,7 @@ import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { mapCustomersForKhata } from './khata-customer-mapper.js';
-import { queryKhataPartyPageTx } from './khata-party-page.query.js';
+import { queryKhataPartyPageTx, queryOpenUnitsByCustomerTx } from './khata-party-page.query.js';
 
 export async function getKhataOverviewSlim(
   db: TezAccountDb,
@@ -102,13 +102,25 @@ export async function getKhataOverviewSlim(
       }
 
       const custIds = effectiveCustomers.map((c) => c.id);
-      const [invoiceRows, receiptRows, claimRows] = custIds.length > 0
-        ? await Promise.all([
-            tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, organizationId), inArray(salesInvoices.customerId, custIds))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.createdAt), asc(salesInvoices.id)),
-            tx.select().from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), inArray(salesReceipts.customerId, custIds))).orderBy(desc(salesReceipts.createdAt)),
-            tx.select().from(claims).where(and(eq(claims.organizationId, organizationId), inArray(claims.customerId, custIds))).orderBy(desc(claims.createdAt)),
-          ])
-        : [[], [], []];
+      let detailCustIds = custIds;
+
+      if (opts.slim) {
+        detailCustIds = opts.customerId && custIds.includes(opts.customerId) ? [opts.customerId] : [];
+      }
+
+      const summaryOnlyIds = opts.slim ? custIds.filter((id) => !detailCustIds.includes(id)) : [];
+      const [invoiceRows, receiptRows, claimRows, openByUnitByCust] = await Promise.all([
+        detailCustIds.length > 0
+          ? tx.select().from(salesInvoices).where(and(eq(salesInvoices.organizationId, organizationId), inArray(salesInvoices.customerId, detailCustIds))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.createdAt), asc(salesInvoices.id))
+          : Promise.resolve([]),
+        detailCustIds.length > 0
+          ? tx.select().from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), inArray(salesReceipts.customerId, detailCustIds))).orderBy(desc(salesReceipts.createdAt))
+          : Promise.resolve([]),
+        detailCustIds.length > 0
+          ? tx.select().from(claims).where(and(eq(claims.organizationId, organizationId), inArray(claims.customerId, detailCustIds))).orderBy(desc(claims.createdAt))
+          : Promise.resolve([]),
+        queryOpenUnitsByCustomerTx(tx, organizationId, summaryOnlyIds),
+      ]);
       const invIds = invoiceRows.map((i) => i.id);
       const rcpIds = receiptRows.map((r) => r.id);
       const [invoiceLineRows, sliceRows, allocRows] = await Promise.all([
@@ -157,6 +169,22 @@ export async function getKhataOverviewSlim(
         customers: effectiveCustomers, units: unitRows, invoices: invoiceRows, invoiceLines: invoiceLineRows,
         slices: sliceRows, receipts: receiptRows, allocations: allocRows, claims: claimRows,
         clearings: clearingRows, products: productRows, lots: lotRows, ledgerBalanceByPartyId,
+      }).map((cust) => {
+        const unitMap = openByUnitByCust.get(cust.id);
+
+        if (!unitMap) {
+          return cust;
+        }
+
+        return {
+          ...cust,
+          openByUnit: unitRows
+            .map((unit) => ({
+              unitId: unit.id, unitName: unit.name, colorHex: unit.colorHex,
+              remaining: minorToNumber(unitMap.get(unit.id) ?? 0n),
+            }))
+            .filter((item) => item.remaining > 0),
+        };
       });
 
       return {

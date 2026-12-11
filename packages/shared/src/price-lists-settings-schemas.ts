@@ -22,7 +22,7 @@ const smartPreferencesBaseShape = {
   defaultInvoiceTemplate: z.enum(['mini', 'urdu', 'a4_en']),
   warnOnOversale: z.boolean(),
   roundOffSales: z.boolean(),
-  dateFormat: z.enum(['dd/mm/yyyy', 'yyyy-mm-dd']),
+  dateFormat: z.enum(['dd-mm-yyyy', 'dd/mm/yyyy', 'yyyy-mm-dd']),
   zeroCreditLimitPolicy: z.enum(['unlimited', 'block_credit']),
   allowPosCreditSales: z.boolean(),
 };
@@ -48,7 +48,7 @@ export const smartPreferencesSchema = z.object({
   defaultInvoiceTemplate: smartPreferencesBaseShape.defaultInvoiceTemplate.default('mini'),
   warnOnOversale: smartPreferencesBaseShape.warnOnOversale.default(true),
   roundOffSales: smartPreferencesBaseShape.roundOffSales.default(false),
-  dateFormat: smartPreferencesBaseShape.dateFormat.default('dd/mm/yyyy'),
+  dateFormat: smartPreferencesBaseShape.dateFormat.default('dd-mm-yyyy'),
   zeroCreditLimitPolicy: smartPreferencesBaseShape.zeroCreditLimitPolicy.default('unlimited'),
   allowPosCreditSales: smartPreferencesBaseShape.allowPosCreditSales.default(true),
 });

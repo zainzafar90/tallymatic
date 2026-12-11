@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { and, eq, sql } from 'drizzle-orm';
-import { createDb, orgMemberPolicies, rolePermissions, roles, users, withTenantTx } from '@tezaccount/db';
+import { and, eq } from 'drizzle-orm';
+import { createDb, orgMemberPolicies, roles, users, withTenantTx } from '@tezaccount/db';
 import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { createApp } from '../app.js';
 import type { AuthenticatedContext } from '../infra/tenant-context.js';
@@ -29,7 +27,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC partial-grant section filtering
   const adminDb = createDb(ADMIN_URL);
   const appDb = createDb(APP_URL);
 
-  it('enforces lookup/section filtering, per-docType sales auth, centralized tokens, legacy Viewer migration, hidden-cost PO/VI/VP/VC blocks, and task_assign POST/PATCH', async () => {
+  it('enforces lookup/section filtering, per-docType sales auth, centralized tokens, default Viewer RBAC, hidden-cost PO/VI/VP/VC blocks, and task_assign POST/PATCH', async () => {
     const sfx = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const tenant = await bootstrapTenantOrg(adminDb, { name: `RbacPart ${sfx}`, slug: `rbac-part-${sfx}` });
     const orgId = tenant.org.id;
@@ -175,30 +173,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC partial-grant section filtering
 
     expect((await reqJson(app, 'PATCH', `/api/governance/tasks/${selfTask.task.id}`, { assigneeId: ownerId })).status).toBe(403);
 
-    /* Execute actual SQL migration block: strips once, preserves future owner grants */
-    const sqlText = readFileSync(resolve(process.cwd(), '../../packages/db/src/sql/rls-and-invariants.sql'), 'utf8');
-    const migSql = sqlText.slice(sqlText.indexOf('-- One-time data migrations preserved across schema push'));
-    const regrantViewerKhata = () => withTenantTx(adminDb, orgId, async (tx) => {
-      const [vr] = await tx.select({ id: roles.id }).from(roles).where(and(eq(roles.organizationId, orgId), eq(roles.name, 'Viewer / Auditor'))).limit(1);
-
-      if (vr) {
-        await tx.insert(rolePermissions).values({ organizationId: orgId, roleId: vr.id, permissionGroup: 'sales', resourceKey: 'public_khata', actionsJson: ['view'] });
-      }
-    });
-
-    await regrantViewerKhata();
-    await adminDb.execute(sql`DELETE FROM tezaccount_meta.applied_data_migrations WHERE id = '2026_12_strip_viewer_public_khata'`);
-    await adminDb.execute(sql.raw(migSql));
+    /* Seeded Viewer / Auditor omits public_khata by default and masks detail tokens */
     const resolvedViewer = await resolveActiveMembershipTx(adminDb, staffId, orgId);
 
     expect(resolvedViewer?.permissions.public_khata).toBeUndefined();
     session = { organizationId: orgId, actorId: staffId, actorRole: 'viewer', canOverrideWarranty: false, isOrgAdmin: false, hideCostAndMargin: true, permissions: resolvedViewer?.permissions ?? {} };
     expect(((await (await app.request(`/api/sales/invoices/${siId}/detail`)).json()) as { customer: { liveKhataToken: string } }).customer.liveKhataToken).toBe('');
-
-    /* Second run with tracker present must keep an intentional owner grant */
-    await regrantViewerKhata();
-    await adminDb.execute(sql.raw(migSql));
-    expect((await resolveActiveMembershipTx(adminDb, staffId, orgId))?.permissions.public_khata).toEqual(['view']);
+    expect(((await (await app.request(`/api/khata/customers/${custId}`)).json()) as { customer: { liveKhataToken: string } }).customer.liveKhataToken).toBe('');
 
     /* 4. Hidden-cost purchasing writers blocked on PO (incl. replay), bill, payment, and credit */
     session = {

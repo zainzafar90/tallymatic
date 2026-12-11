@@ -45,8 +45,9 @@ function normalizeFavouriteReportKeys(keys: string[]): string[] {
 function normalizePrefs(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig {
   const merged = { ...DEFAULT_SMART_PREFERENCES, ...(raw ?? {}) };
   const normalizedTpl = String(merged.defaultInvoiceTemplate) === 'a4_english' ? 'a4_en' : merged.defaultInvoiceTemplate;
+  const normalizedDateFmt = merged.dateFormat === 'dd/mm/yyyy' ? 'dd-mm-yyyy' : merged.dateFormat;
 
-  return { ...merged, defaultInvoiceTemplate: normalizedTpl };
+  return { ...merged, defaultInvoiceTemplate: normalizedTpl, dateFormat: normalizedDateFmt };
 }
 
 async function lockOrSeedSmartSettingsTx(tx: TezAccountTx, organizationId: string) {

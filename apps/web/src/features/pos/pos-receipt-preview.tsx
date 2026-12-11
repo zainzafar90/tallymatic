@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import type { BranchOption } from '../../app/active-branch';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
+import { useDateFormat } from '../../components/ui/date-text';
 import type { PosReceiptDto } from './pos.api';
 import { PAYMENT_MODE_KEYS } from './pos-payment-modes';
 
@@ -13,6 +15,7 @@ export interface PosReceiptPreviewProps {
 
 export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPreviewProps) {
   const { currencyPrefix } = useLocale();
+  const dateFormat = useDateFormat();
   const { t } = useTranslation('pos');
   const paymentModeKey = PAYMENT_MODE_KEYS[receipt.paymentMode];
   const paymentModeLabel = paymentModeKey ? t(paymentModeKey) : receipt.paymentMode;
@@ -44,12 +47,12 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
           {!receipt.receiptVoucherNo && receipt.dueDate && (
             <>
               {' · '}
-              {t('receipt.dueDate')}: <span dir="ltr">{receipt.dueDate}</span>
+              {t('receipt.dueDate')}: <span dir="ltr">{formatDisplayDate(receipt.dueDate, dateFormat)}</span>
             </>
           )}
         </p>
         <p className="break-words">
-          {t('receipt.date')}: <span dir="ltr">{receipt.saleDate}</span> · {t('receipt.party')}: {receipt.customerName}
+          {t('receipt.date')}: <span dir="ltr">{formatDisplayDate(receipt.saleDate, dateFormat)}</span> · {t('receipt.party')}: {receipt.customerName}
         </p>
       </div>
 
@@ -61,7 +64,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400" dir="ltr">&times; {item.qty}</p>
               {item.claimExpiresAt && (
                 <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
-                  {t('receipt.warrantyValid', { date: item.claimExpiresAt })}
+                  {t('receipt.warrantyValid', { date: formatDisplayDate(item.claimExpiresAt, dateFormat) })}
                 </p>
               )}
             </div>

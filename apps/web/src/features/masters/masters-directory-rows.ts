@@ -35,6 +35,26 @@ export const STOCK_FILTER_OPTIONS: Array<{ id: StockFilterValue; labelKey: Maste
   { id: 'oversold', labelKey: 'stock.oversold' },
 ];
 
+export type MasterStatusFilter = 'active' | 'inactive' | 'all';
+
+export const STATUS_FILTER_OPTIONS: Array<{ id: MasterStatusFilter; labelKey: MastersKey }> = [
+  { id: 'active', labelKey: 'statusFilter.active' },
+  { id: 'inactive', labelKey: 'statusFilter.inactive' },
+  { id: 'all', labelKey: 'statusFilter.all' },
+];
+
+export function normalizeMasterStatus(raw: string): MasterStatusFilter {
+  if (raw === 'inactive' || raw === 'archived') {
+    return 'inactive';
+  }
+
+  if (raw === 'all') {
+    return 'all';
+  }
+
+  return 'active';
+}
+
 export function normalizeMasterTab(raw: string): MasterEntityTab {
   if (raw === 'suppliers' || raw === 'products' || raw === 'units') {
     return raw;
@@ -67,11 +87,12 @@ export function buildDirectoryRows(params: {
   data: MastersOverviewDto;
   activeTab: MasterEntityTab;
   stockFilter: StockFilterValue;
+  statusFilter?: MasterStatusFilter;
   search: string;
   currencyPrefix: string;
   t: TFunction<'masters'>;
 }): DirectoryRow[] {
-  const { data, activeTab, stockFilter, search, currencyPrefix, t } = params;
+  const { data, activeTab, stockFilter, statusFilter = 'all', search, currencyPrefix, t } = params;
   const term = search.trim().toLowerCase();
   const unitNameById = new Map(data.businessUnits.map((u) => [u.id, u.name]));
   const catNameById = new Map((data.categories ?? []).map((c) => [c.id, c.name]));
@@ -120,11 +141,13 @@ export function buildDirectoryRows(params: {
         status: p.status,
       };
     }),
-    units: data.businessUnits.map((u) => ({
-      id: u.id, entity: 'business-units', code: u.code, name: u.name,
-      details: t('details.unit', { rank: u.priorityRank, account: unitAccountLabel(u.defaultCashAccountId) }),
-      status: u.status,
-    })),
+    units: data.businessUnits
+      .filter((u) => statusFilter === 'all' || u.status === statusFilter)
+      .map((u) => ({
+        id: u.id, entity: 'business-units', code: u.code, name: u.name,
+        details: t('details.unit', { rank: u.priorityRank, account: unitAccountLabel(u.defaultCashAccountId) }),
+        status: u.status,
+      })),
   };
 
   return rowsByTab[activeTab].filter(

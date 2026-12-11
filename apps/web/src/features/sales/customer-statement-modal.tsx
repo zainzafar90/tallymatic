@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FileText, ListTree, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
-import { isoYearMonth, monthDateRange } from '../../app/format-date';
+import { currentMonthPeriod, isoYearMonth, monthDateRange } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -20,13 +20,16 @@ export interface CustomerStatementModalProps {
 function CustomerStatementBody({ customerId }: { customerId: string }) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
-  const [monthValue, setMonthValue] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [initialPeriod] = useState(currentMonthPeriod);
+  const [monthValue, setMonthValue] = useState(initialPeriod.month);
+  const [fromDate, setFromDate] = useState(initialPeriod.from);
+  const [toDate, setToDate] = useState(initialPeriod.to);
   const [detailed, setDetailed] = useState(true);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
   const query = useCustomerStatement(customerId, fromDate || undefined, toDate || undefined, detailed);
   const data = query.data;
+  const thisMonth = isoYearMonth(0);
+  const lastMonth = isoYearMonth(-1);
 
   function applyMonth(ym: string) {
     setMonthValue(ym);
@@ -64,8 +67,8 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
     : undefined;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <Input
             type="month"
@@ -95,17 +98,15 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
             className="w-36"
           />
           <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
-            <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(0))}>
+            <Button size="xs" variant={monthValue === thisMonth ? 'dark' : 'outline'} onClick={() => applyMonth(thisMonth)}>
               {t('statement.thisMonth')}
             </Button>
-            <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(-1))}>
+            <Button size="xs" variant={monthValue === lastMonth ? 'dark' : 'outline'} onClick={() => applyMonth(lastMonth)}>
               {t('statement.lastMonth')}
             </Button>
-            {(fromDate || toDate) && (
-              <Button size="xs" variant="outline" onClick={() => applyMonth('')}>
-                {t('statement.allTime')}
-              </Button>
-            )}
+            <Button size="xs" variant={!fromDate && !toDate ? 'dark' : 'outline'} onClick={() => applyMonth('')}>
+              {t('statement.allTime')}
+            </Button>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
@@ -122,12 +123,14 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
       </div>
 
       {viewMode === 'pdf' ? (
-        <PdfDocumentViewer
-          pdfUrl={pdfUrl}
-          filename={`${data?.customer.accountNumber ?? 'customer'}-statement`}
-          sharePhone={data?.customer.phone}
-          shareSummary={shareSummary}
-        />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <PdfDocumentViewer
+            pdfUrl={pdfUrl}
+            filename={`${data?.customer.accountNumber ?? 'customer'}-statement`}
+            sharePhone={data?.customer.phone}
+            shareSummary={shareSummary}
+          />
+        </div>
       ) : (
         <>
           {query.isError && (
@@ -148,7 +151,7 @@ export function CustomerStatementModal({ customerId, onClose }: CustomerStatemen
   const { t } = useTranslation('sales');
 
   return (
-    <SheetDialog isOpen={Boolean(customerId)} onClose={onClose} title={t('statement.title')} size="2xl">
+    <SheetDialog isOpen={Boolean(customerId)} onClose={onClose} title={t('statement.title')} size="2xl" layout="fill">
       {customerId && <CustomerStatementBody key={customerId} customerId={customerId} />}
     </SheetDialog>
   );

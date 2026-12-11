@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { organizations } from '@tezaccount/db';
+import type { DisplayDateFormat } from '@tezaccount/shared';
 
 export type PdfDoc = PDFKit.PDFDocument;
 
@@ -14,6 +15,7 @@ export interface OrgLetterhead {
   currency: string;
   fiscalMode: string;
   fbrPosId: string;
+  dateFormat?: DisplayDateFormat;
 }
 
 export interface TableCol {
@@ -30,18 +32,12 @@ const MAX_THERMAL_H = 14000;
 const MONEY_FMT = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PLAIN_ASCII_RE = /^[\x20-\x7E]*$/;
 
-export function mapOrgLetterhead(org: typeof organizations.$inferSelect | undefined): OrgLetterhead {
+export function mapOrgLetterhead(org: typeof organizations.$inferSelect | undefined, dateFormat?: DisplayDateFormat): OrgLetterhead {
   return {
-    name: org?.name ?? 'TezAccount',
-    legalName: org?.legalName ?? '',
-    ntn: org?.ntn ?? '',
-    stn: org?.stn ?? '',
-    phone: org?.phone ?? '',
-    email: org?.email ?? '',
-    address: org?.address ?? '',
-    currency: org?.baseCurrency ?? 'PKR',
-    fiscalMode: org?.fiscalMode ?? 'off',
-    fbrPosId: org?.fbrPosId ?? '',
+    name: org?.name ?? 'TezAccount', legalName: org?.legalName ?? '', ntn: org?.ntn ?? '', stn: org?.stn ?? '',
+    phone: org?.phone ?? '', email: org?.email ?? '', address: org?.address ?? '',
+    currency: org?.baseCurrency ?? 'PKR', fiscalMode: org?.fiscalMode ?? 'off', fbrPosId: org?.fbrPosId ?? '',
+    ...(dateFormat ? { dateFormat } : {}),
   };
 }
 

@@ -36,9 +36,9 @@ export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }:
         />
         <Select
           label={t('features.defaults.dateFormat')}
-          value={prefs.dateFormat}
+          value={prefs.dateFormat === 'dd/mm/yyyy' ? 'dd-mm-yyyy' : prefs.dateFormat}
           options={[
-            { value: 'dd/mm/yyyy', label: t('features.defaults.dateFormats.ddmmyyyy') },
+            { value: 'dd-mm-yyyy', label: t('features.defaults.dateFormats.ddmmyyyy') },
             { value: 'yyyy-mm-dd', label: t('features.defaults.dateFormats.yyyymmdd') },
           ]}
           onChange={(val) => onSave('dateFormat', val as SmartPreferencesDto['dateFormat'])}

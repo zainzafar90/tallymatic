@@ -2,10 +2,16 @@ import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { StockFilterValue } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/cn';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { MasterEntityTab } from './master-create-drawer';
-import { MASTER_TABS, STOCK_FILTER_OPTIONS } from './masters-directory-rows';
+import {
+  MASTER_TABS,
+  STATUS_FILTER_OPTIONS,
+  STOCK_FILTER_OPTIONS,
+  type MasterStatusFilter,
+} from './masters-directory-rows';
 import type { CategoryMasterDto } from './masters.types';
 
 export interface MastersFilterBarProps {
@@ -13,11 +19,13 @@ export interface MastersFilterBarProps {
   visibleTabs: typeof MASTER_TABS;
   activeTab: MasterEntityTab;
   isProducts: boolean;
+  statusFilter: MasterStatusFilter;
   stockFilter: StockFilterValue;
   categoryId: string;
   categories: CategoryMasterDto[];
   search: string;
   onTabChange: (tab: MasterEntityTab) => void;
+  onStatusFilterChange: (status: MasterStatusFilter) => void;
   onStockFilterChange: (filter: StockFilterValue) => void;
   onCategoryChange: (categoryId: string) => void;
   onSearchChange: (value: string) => void;
@@ -28,11 +36,13 @@ export function MastersFilterBar({
   visibleTabs,
   activeTab,
   isProducts,
+  statusFilter,
   stockFilter,
   categoryId,
   categories,
   search,
   onTabChange,
+  onStatusFilterChange,
   onStockFilterChange,
   onCategoryChange,
   onSearchChange,
@@ -61,30 +71,54 @@ export function MastersFilterBar({
         </div>
       )}
 
-      {isProducts && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {STOCK_FILTER_OPTIONS.map((sf) => (
-            <Button key={sf.id} size="xs" variant={stockFilter === sf.id ? 'dark' : 'outline'} onClick={() => onStockFilterChange(sf.id)}>
-              {t(sf.labelKey)}
-            </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label={t('page.statusFilterAria')}
+          className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-white/5"
+        >
+          {STATUS_FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onStatusFilterChange(opt.id)}
+              className={cn(
+                'cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
+                statusFilter === opt.id
+                  ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
+              )}
+            >
+              {t(opt.labelKey)}
+            </button>
           ))}
-          {activeCategories.length > 0 && (
-            <Select
-              compact
-              searchable
-              ariaLabel={t('page.categoryFilterAria')}
-              placeholder={t('page.allCategories')}
-              value={categoryId}
-              className="w-48"
-              options={[
-                { value: '', label: t('page.allCategories') },
-                ...activeCategories.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              onChange={onCategoryChange}
-            />
-          )}
         </div>
-      )}
+
+        {isProducts && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STOCK_FILTER_OPTIONS.map((sf) => (
+              <Button key={sf.id} size="xs" variant={stockFilter === sf.id ? 'dark' : 'outline'} onClick={() => onStockFilterChange(sf.id)}>
+                {t(sf.labelKey)}
+              </Button>
+            ))}
+            {activeCategories.length > 0 && (
+              <Select
+                compact
+                searchable
+                ariaLabel={t('page.categoryFilterAria')}
+                placeholder={t('page.allCategories')}
+                value={categoryId}
+                className="w-48"
+                options={[
+                  { value: '', label: t('page.allCategories') },
+                  ...activeCategories.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+                onChange={onCategoryChange}
+              />
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="relative w-full sm:w-64">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />

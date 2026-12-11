@@ -1,6 +1,10 @@
-import type { SmartPreferencesDto } from '../features/settings/smart-settings.api';
+import {
+  DEFAULT_DISPLAY_DATE_FORMAT,
+  formatDisplayDate,
+  type DisplayDateFormat,
+} from '@tezaccount/shared';
 
-export type DisplayDateFormat = SmartPreferencesDto['dateFormat'];
+export { DEFAULT_DISPLAY_DATE_FORMAT, formatDisplayDate, type DisplayDateFormat };
 
 export function todayPktIsoDate(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -9,29 +13,6 @@ export function todayPktIsoDate(now: Date = new Date()): string {
     month: '2-digit',
     day: '2-digit',
   }).format(now);
-}
-
-export function formatDisplayDate(
-  iso: string | null | undefined,
-  format: DisplayDateFormat = 'dd/mm/yyyy'
-): string {
-  if (!iso || iso.trim().length < 10) {
-    return '—';
-  }
-
-  const normalized = iso.slice(0, 10);
-
-  if (format === 'yyyy-mm-dd') {
-    return normalized;
-  }
-
-  const [year, month, day] = normalized.split('-');
-
-  if (!year || !month || !day) {
-    return normalized;
-  }
-
-  return `${day}/${month}/${year}`;
 }
 
 export function monthDateRange(ym: string): { from: string; to: string } {
@@ -44,9 +25,16 @@ export function monthDateRange(ym: string): { from: string; to: string } {
   };
 }
 
-export function isoYearMonth(offsetMonths = 0): string {
-  const now = new Date();
-  const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offsetMonths, 1));
+export function isoYearMonth(offsetMonths = 0, now: Date = new Date()): string {
+  const [y, m] = todayPktIsoDate(now).split('-').map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1 + offsetMonths, 1));
 
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export function currentMonthPeriod(now: Date = new Date()): { month: string; from: string; to: string } {
+  const month = isoYearMonth(0, now);
+  const range = monthDateRange(month);
+
+  return { month, from: range.from, to: range.to };
 }

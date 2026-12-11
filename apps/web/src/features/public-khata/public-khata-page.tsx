@@ -3,6 +3,7 @@ import { Download, FileText, Languages, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatApiError } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { ApiHttpError } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { queryKeys } from '../../app/query-keys';
@@ -173,7 +174,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
                     +{formatDisplayCurrency(rec.totalSettled, currencyPrefix)}
                   </span>
                   <span dir="ltr" className="font-mono-num text-zinc-500 dark:text-zinc-400">
-                    {rec.paymentDate}
+                    {formatDisplayDate(rec.paymentDate)}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

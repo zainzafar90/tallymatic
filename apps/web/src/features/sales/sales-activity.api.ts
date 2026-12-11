@@ -57,6 +57,8 @@ export interface StatementLineItemDto {
 }
 
 export interface CustomerStatementResponse {
+  fromDate?: string | null;
+  toDate?: string | null;
   detailed?: boolean;
   customer: { id: string; accountNumber: string; name: string; phone: string; creditLimit: number; termDays: number };
   broughtForward: number;

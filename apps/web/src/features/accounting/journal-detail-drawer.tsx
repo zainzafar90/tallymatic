@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { Badge } from '../../components/ui/badge';
+import { useDateFormat } from '../../components/ui/date-text';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
 import { journalStatusLabel } from './accounting-labels';
@@ -14,6 +16,7 @@ export interface JournalDetailDrawerProps {
 
 export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: JournalDetailDrawerProps) {
   const { t } = useTranslation(['accounting', 'common']);
+  const dateFormat = useDateFormat();
   const query = useJournalDetail(journalId);
   const data = query.data;
   const totalDebit = data?.lines.reduce((s, l) => s + l.debit, 0) ?? 0;
@@ -23,7 +26,7 @@ export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: Jour
     <SheetDialog
       isOpen={Boolean(journalId)}
       title={data ? t('journal.detailTitle', { voucherNo: data.entry.voucherNo }) : t('journal.detailTitleBare')}
-      subtitle={data ? `${data.entry.entryDate}${data.entry.memo ? ` · ${data.entry.memo}` : ''}` : undefined}
+      subtitle={data ? `${formatDisplayDate(data.entry.entryDate, dateFormat)}${data.entry.memo ? ` · ${data.entry.memo}` : ''}` : undefined}
       size="xl"
       onClose={onClose}
     >

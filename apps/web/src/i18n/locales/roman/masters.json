@@ -12,6 +12,7 @@
     "recordCount_one": "{{count}} record",
     "recordCount_other": "{{count}} records",
     "categoriesButton": "Categories ({{count}})",
+    "statusFilterAria": "Status se filter karein",
     "categoryFilterAria": "Category se filter karein",
     "allCategories": "Tamam Categories",
     "searchPlaceholder": "Naam ya code se talash karein...",
@@ -24,6 +25,11 @@
     "suppliers": "Supplier Shamil Karein",
     "products": "Product Shamil Karein",
     "units": "Division Shamil Karein"
+  },
+  "statusFilter": {
+    "active": "Active",
+    "inactive": "Archived",
+    "all": "Tamam"
   },
   "stock": {
     "all": "Tamam Stock",
@@ -41,6 +47,7 @@
     "empty": "Koi mutabiq record nahi mila.",
     "archive": "Archive Karein",
     "activate": "Active Karein",
+    "unarchive": "Unarchive Karein",
     "transfer": "Transfer"
   },
   "details": {

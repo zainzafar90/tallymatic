@@ -21,6 +21,7 @@ import { PosReceiptDialog, type PosReceiptMode } from './pos-receipt-dialog';
 import { usePosCart } from './use-pos-cart';
 import { usePosCheckout } from './use-pos-checkout';
 import { usePosCustomerDraft } from './use-pos-customer-draft';
+import { usePosCustomerPrices } from './use-pos-customer-prices';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { usePosShortcuts, type PosCatalogKeyboardHandle } from './use-pos-shortcuts';
 
@@ -59,8 +60,9 @@ export function PosPage({ data }: PosPageProps) {
   const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
+  const { pricedCart } = usePosCustomerPrices(draft.customerId, cart, isOffline);
   const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = computePosCartTotals(
-    cart, draft.discountType, draft.discountValue, draft.taxRatePct
+    pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct
   );
   const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
 
@@ -148,7 +150,7 @@ export function PosPage({ data }: PosPageProps) {
   const cartPanel = (
     <PosCartPanel
       layout={isWorkstation ? 'workstation' : 'handheld'}
-      cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
+      cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
       draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} allowPosCreditSales={allowPosCreditSales}
       isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} creditLimit={creditLimit}
       blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}

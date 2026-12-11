@@ -18,6 +18,7 @@ export interface MastersOverviewParams {
   offset?: number;
   q?: string;
   stockFilter?: string;
+  status?: 'active' | 'inactive' | 'all';
   categoryId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
 }
@@ -39,6 +40,10 @@ export function fetchMastersOverview(params?: MastersOverviewParams, signal?: Ab
 
   if (params?.stockFilter && params.stockFilter !== 'all') {
     qs.set('stockFilter', params.stockFilter);
+  }
+
+  if (params?.status) {
+    qs.set('status', params.status);
   }
 
   if (params?.categoryId) {

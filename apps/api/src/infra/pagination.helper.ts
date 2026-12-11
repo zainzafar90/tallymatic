@@ -11,6 +11,7 @@ const pageQuerySchema = z.object({
   slim: z.enum(['0', '1', 'true', 'false']).optional(),
   docType: z.enum(['SI', 'SC']).optional(),
   statusFilter: z.enum(['all', 'open', 'paid']).optional(),
+  status: z.enum(['active', 'inactive', 'archived', 'all']).optional(),
   stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
   categoryId: z.string().uuid().optional(),
   entity: z.enum(['customers', 'suppliers', 'products']).optional(),
@@ -27,6 +28,7 @@ export interface ParsedPageQuery {
   slim: boolean;
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
+  recordStatus?: 'active' | 'inactive' | 'all';
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
   categoryId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
@@ -67,6 +69,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     slim: opt(raw.slim),
     docType: opt(raw.docType),
     statusFilter: opt(raw.statusFilter),
+    status: opt(raw.status),
     stockFilter: opt(raw.stockFilter),
     categoryId: opt(raw.categoryId),
     entity: opt(raw.entity),
@@ -82,11 +85,14 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
 
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
-  const { docType, statusFilter, stockFilter, categoryId, entity, customerId, dateFrom, dateTo } = parsed.data;
+  const { docType, statusFilter, status: rawStatus, stockFilter, categoryId, entity, customerId, dateFrom, dateTo } = parsed.data;
+  const recordStatus: 'active' | 'inactive' | 'all' | undefined =
+    rawStatus === 'archived' ? 'inactive' : rawStatus;
   const customerIds = parsed.data.customerIds?.split(',').map((s) => s.trim());
   const hasFilter =
     Boolean(docType) ||
     Boolean(statusFilter && statusFilter !== 'all') ||
+    Boolean(recordStatus) ||
     Boolean(stockFilter && stockFilter !== 'all') ||
     Boolean(categoryId) ||
     Boolean(entity) ||
@@ -103,6 +109,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     slim,
     docType,
     statusFilter,
+    recordStatus,
     stockFilter,
     categoryId,
     entity,

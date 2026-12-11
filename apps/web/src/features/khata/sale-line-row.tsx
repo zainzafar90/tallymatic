@@ -2,8 +2,10 @@ import { useCallback, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { formatDisplayDate, type DisplayDateFormat } from '../../app/format-date';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../components/ui/combobox';
+import { useDateFormat } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { SearchProductHit } from '../masters/masters-search.api';
@@ -51,19 +53,20 @@ function formatLotHint(lot: SearchLot, today: string, t: LedgerT): string {
   return t('line.hint.daysLeft', { qty: lot.qtyRemaining, days });
 }
 
-function buildLotWarning(lot: SearchLot | undefined, today: string, t: LedgerT): string | null {
+function buildLotWarning(lot: SearchLot | undefined, today: string, t: LedgerT, dateFormat: DisplayDateFormat): string | null {
   if (!lot) {
     return null;
   }
 
   const days = daysUntil(lot.supplierWarrantyUntil, today);
+  const formattedDate = formatDisplayDate(lot.supplierWarrantyUntil, dateFormat);
 
   if (days !== null && days < 0) {
-    return t('line.warning.expired', { lot: lot.lotCode, date: lot.supplierWarrantyUntil });
+    return t('line.warning.expired', { lot: lot.lotCode, date: formattedDate });
   }
 
   if (days !== null && days <= 7) {
-    return t('line.warning.expiring', { lot: lot.lotCode, days, date: lot.supplierWarrantyUntil });
+    return t('line.warning.expiring', { lot: lot.lotCode, days, date: formattedDate });
   }
 
   return null;
@@ -80,6 +83,7 @@ export function SaleLineRow({
   line, today, selectedProduct, businessUnits, onProductChange, onUpdateLine,
 }: SaleLineRowProps) {
   const { t } = useTranslation('ledger');
+  const dateFormat = useDateFormat();
   const mapOption = useCallback((item: SearchProductHit) => mapProductOption(item, t), [t]);
   /* Local text drafts let operators backspace to empty before typing */
   const [qtyDraft, setQtyDraft] = useState<string | null>(null);
@@ -87,7 +91,7 @@ export function SaleLineRow({
 
   const lot = selectedProduct?.lots.find((item) => item.id === line.lotId);
   const unit = businessUnits.find((item) => item.id === selectedProduct?.defaultBusinessUnitId);
-  const warning = buildLotWarning(lot, today, t);
+  const warning = buildLotWarning(lot, today, t, dateFormat);
   const lotOptions = (selectedProduct?.lots ?? []).map((item) => ({
     value: item.id, label: item.lotCode, description: formatLotHint(item, today, t),
   }));

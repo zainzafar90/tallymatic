@@ -24,7 +24,16 @@
   "showZeroBalances": "Zero balance bhi dikhayein",
   "timeline": {
     "title": "Hisaab ki tafseel",
+    "showingOf": "{{total}} mein se {{shown}}",
     "empty": "Abhi koi entry nahin.",
+    "emptyPeriod": "Is muddat mein koi entry nahin.",
+    "filterByMonth": "Mahine ke hisaab se ledger",
+    "latest50": "Aakhri 50",
+    "thisMonth": "Is Mahine",
+    "lastMonth": "Pichle Mahine",
+    "allTime": "Poora Hisaab",
+    "broughtForward": "Pichla baqaya",
+    "loadFailed": "Hisaab ki tafseel load nahi ho saki.",
     "billed": "Bill",
     "received": "Wasool",
     "balance": "Balance"
@@ -42,7 +51,8 @@
   },
   "drawer": {
     "saleSubtitle": "{{name}} · Auto FIFO aur Dual-Clock Lots",
-    "claimSubtitle": "{{name}} · Quarantine Stock aur Division Clearing"
+    "claimSubtitle": "{{name}} · Quarantine Stock aur Division Clearing",
+    "loadingInvoices": "Customer ke bills load ho rahe hain..."
   },
   "share": {
     "description": "Customer apna live hisaab, combined invoices, warranty ki tareekhein aur wasooli raseedein kisi bhi phone browser mein dekh sakta hai — koi app install karne ki zaroorat nahi.",

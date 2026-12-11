@@ -1,12 +1,6 @@
 import type { CreatePdcInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
-import type {
-  ClaimResolutionKind,
-  ClaimSurplusMode,
-  KhataOverviewResponse,
-  PartyTimelineResponse,
-  TrancheMode,
-} from './khata.types';
+import type { ClaimResolutionKind, ClaimSurplusMode, TrancheMode } from './khata.types';
 
 export interface CreateCombinedInvoicePayload {
   customerId: string;
@@ -60,55 +54,6 @@ function buildIdempotencyHeaders(key: string | undefined): Record<string, string
   }
 
   return { 'Idempotency-Key': key };
-}
-
-export interface KhataOverviewParams {
-  limit?: number;
-  offset?: number;
-  q?: string;
-  slim?: boolean;
-  customerId?: string;
-  showZero?: boolean;
-}
-
-export function fetchKhataOverview(params?: KhataOverviewParams, signal?: AbortSignal): Promise<KhataOverviewResponse> {
-  if (!params) {
-    return requestJson<KhataOverviewResponse>('/api/khata/overview', { signal });
-  }
-
-  const qs = new URLSearchParams();
-
-  if (params.limit !== undefined) {
-    qs.set('limit', String(params.limit));
-  }
-
-  if (params.offset !== undefined && params.offset > 0) {
-    qs.set('offset', String(params.offset));
-  }
-
-  if (params.q && params.q.trim()) {
-    qs.set('q', params.q.trim());
-  }
-
-  if (params.slim) {
-    qs.set('slim', '1');
-  }
-
-  if (params.customerId) {
-    qs.set('customerId', params.customerId);
-  }
-
-  if (params.showZero) {
-    qs.set('showZero', '1');
-  }
-
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
-
-  return requestJson<KhataOverviewResponse>(`/api/khata/overview${suffix}`, { signal });
-}
-
-export function fetchPartyTimeline(customerId: string, signal?: AbortSignal): Promise<PartyTimelineResponse> {
-  return requestJson<PartyTimelineResponse>(`/api/khata/customers/${encodeURIComponent(customerId)}/timeline`, { signal });
 }
 
 export function postCombinedInvoice(

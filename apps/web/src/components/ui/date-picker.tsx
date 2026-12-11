@@ -2,7 +2,7 @@ import { lazy, Suspense, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { CalendarDays, X } from 'lucide-react';
-import { formatDisplayDate } from '../../app/format-date';
+import { DEFAULT_DISPLAY_DATE_FORMAT, formatDisplayDate } from '../../app/format-date';
 import { useSmartSettings } from '../../features/settings/smart-settings.queries';
 import { cn } from './cn';
 import { parseIsoDate, toIsoDate } from './date-picker-utils';
@@ -43,7 +43,7 @@ export function DatePicker({
   const fallbackId = useId();
   const controlId = id ?? fallbackId;
   const smartQuery = useSmartSettings();
-  const dateFormat = smartQuery.data?.preferences.dateFormat ?? 'dd/mm/yyyy';
+  const dateFormat = smartQuery.data?.preferences.dateFormat ?? DEFAULT_DISPLAY_DATE_FORMAT;
   const selected = useMemo(() => parseIsoDate(value), [value]);
   const minDate = useMemo(() => (min ? parseIsoDate(min) : undefined), [min]);
   const maxDate = useMemo(() => (max ? parseIsoDate(max) : undefined), [max]);

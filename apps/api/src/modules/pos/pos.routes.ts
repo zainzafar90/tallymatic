@@ -1,13 +1,46 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { posCheckoutSchema } from '@tezaccount/shared';
-import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import {
+  assertPermissionOrRole,
+  requireAnyPermission,
+  requireRoles,
+  type ApiEnv,
+} from '../../infra/tenant-context.js';
+import { getCustomerPriceListRates } from '../inventory/price-lists-helpers.js';
 import { runPosCheckout } from './pos-checkout.service.js';
+
+const customerIdParam = z.object({ customerId: z.string().uuid() });
+const productIdsQuery = z.object({
+  productIds: z
+    .string()
+    .max(2000)
+    .refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success))
+    .optional(),
+});
 
 export function createPosRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/pos/customer-prices/:customerId', requireAnyPermission(['pos_counter', 'sales_invoices'], 'view'));
   router.post('/api/pos/*', requireRoles('owner', 'manager', 'clerk'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/pos/customer-prices/{customerId}',
+      tags: ['POS Counter'],
+      request: { params: customerIdParam, query: productIdsQuery },
+      responses: { 200: { description: 'Active customer price list rates for POS cart display' } },
+    }),
+    async (c) => {
+      const { customerId } = c.req.valid('param');
+      const { productIds } = c.req.valid('query');
+      const scopedIds = productIds ? productIds.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+
+      return c.json(await getCustomerPriceListRates(db, c.get('organizationId'), customerId, scopedIds));
+    }
+  );
 
   router.openapi(
     createRoute({

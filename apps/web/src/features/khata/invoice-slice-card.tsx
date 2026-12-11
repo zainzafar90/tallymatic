@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
+import { DateText, useDateFormat } from '../../components/ui/date-text';
 import { StatusBadge } from '../../components/ui/status-badge';
 import type { BusinessUnitSummary, InvoiceView } from './khata.types';
 
@@ -15,6 +17,7 @@ export interface InvoiceSliceCardProps {
 export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardProps) {
   const { t } = useTranslation('ledger');
   const { currencyPrefix } = useLocale();
+  const dateFormat = useDateFormat();
   const [expanded, setExpanded] = useState(invoice.balanceDue > 0);
 
   return (
@@ -34,7 +37,7 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
           <span className="font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
             {invoice.invoiceNumber}
           </span>
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">{invoice.invoiceDate}</span>
+          <DateText value={invoice.invoiceDate} className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400" />
           <StatusBadge status={invoice.status} />
         </div>
         <div className="font-mono-num text-xs">
@@ -102,7 +105,7 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
                 </div>
                 <div className="flex items-center gap-2">
                   {line.claimExpiresAt && (
-                    <Badge color="emerald">{t('invoice.claimUntil', { date: line.claimExpiresAt })}</Badge>
+                    <Badge color="emerald">{t('invoice.claimUntil', { date: formatDisplayDate(line.claimExpiresAt, dateFormat) })}</Badge>
                   )}
                   <span className="font-mono-num font-medium text-zinc-900 dark:text-zinc-100">
                     {formatDisplayCurrency(line.lineTotal, currencyPrefix)}

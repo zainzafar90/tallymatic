@@ -11,6 +11,7 @@ import { WarrantyClaimDrawer } from './warranty-claim-drawer';
 export interface KhataDrawersProps {
   drawer: KhataDrawerKind;
   customer: CustomerKhataView;
+  isDetailLoading?: boolean;
   today: string;
   businessUnits: BusinessUnitSummary[];
   mutations: ReturnType<typeof useKhataMutations>;
@@ -20,6 +21,7 @@ export interface KhataDrawersProps {
 export function KhataDrawers({
   drawer,
   customer,
+  isDetailLoading = false,
   today,
   businessUnits,
   mutations,
@@ -58,15 +60,19 @@ export function KhataDrawers({
         size="xl"
         onClose={onClose}
       >
-        <WarrantyClaimDrawer
-          key={`claim-${customer.id}`}
-          customerId={customer.id}
-          invoices={[...customer.invoices].reverse()}
-          today={today}
-          isSubmitting={claimMutation.isPending}
-          onCancel={onClose}
-          onSubmit={(payload) => claimMutation.mutate(payload)}
-        />
+        {isDetailLoading ? (
+          <p className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('drawer.loadingInvoices')}</p>
+        ) : (
+          <WarrantyClaimDrawer
+            key={`claim-${customer.id}`}
+            customerId={customer.id}
+            invoices={[...customer.invoices].reverse()}
+            today={today}
+            isSubmitting={claimMutation.isPending}
+            onCancel={onClose}
+            onSubmit={(payload) => claimMutation.mutate(payload)}
+          />
+        )}
       </SheetDialog>
 
       <SheetDialog

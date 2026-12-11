@@ -15,10 +15,7 @@ import { useSmartSettings } from '../settings/smart-settings.queries';
 import { CategoriesDrawer } from './categories-drawer';
 import { MasterCreateDrawer, type MasterEntityTab } from './master-create-drawer';
 import {
-  buildDirectoryRows,
-  findDirectoryRecord,
-  MASTER_TABS,
-  normalizeMasterTab,
+  buildDirectoryRows, findDirectoryRecord, MASTER_TABS, normalizeMasterStatus, normalizeMasterTab,
   type DirectoryRow,
 } from './masters-directory-rows';
 import { MastersDirectoryTable } from './masters-directory-table';
@@ -47,7 +44,9 @@ export function MastersPage({
   onBarcodeLabels,
 }: MastersPageProps) {
   const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
+  const [rawStatus, setStatusParam] = useUrlParam('status', 'active');
   const activeTab = lockedTab ?? normalizeMasterTab(rawTab);
+  const statusFilter = normalizeMasterStatus(rawStatus);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
@@ -66,6 +65,7 @@ export function MastersPage({
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
     q: debouncedSearch,
+    status: statusFilter,
     stockFilter: activeTab === 'products' ? stockFilter : undefined,
     categoryId: activeTab === 'products' && categoryId ? categoryId : undefined,
     entity: activeTab !== 'units' ? activeTab : undefined,
@@ -79,7 +79,7 @@ export function MastersPage({
 
   useEffect(() => {
     setPage(0);
-  }, [activeTab, debouncedSearch, stockFilter, categoryId]);
+  }, [activeTab, debouncedSearch, statusFilter, stockFilter, categoryId]);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -106,9 +106,9 @@ export function MastersPage({
   const data = mastersQuery.data;
   const visibleTabs = MASTER_TABS.filter((tab) => tab.id !== 'units' || showDivisions);
   const rows = buildDirectoryRows({
-    data, activeTab, stockFilter: 'all', search: activeTab === 'units' ? search : '', currencyPrefix, t,
+    data, activeTab, stockFilter: 'all', statusFilter, search: activeTab === 'units' ? search : '', currencyPrefix, t,
   });
-  const tabTotal = activeTab === 'units' ? data.businessUnits.length : (data.totals?.[activeTab] ?? rows.length);
+  const tabTotal = activeTab === 'units' ? rows.length : (data.totals?.[activeTab] ?? rows.length);
   const isProducts = activeTab === 'products';
   const activeCategoryCount = (data.categories ?? []).filter((c) => c.status === 'active').length;
 
@@ -162,18 +162,11 @@ export function MastersPage({
       </div>
 
       <MastersFilterBar
-        showTabs={!lockedTab}
-        visibleTabs={visibleTabs}
-        activeTab={activeTab}
-        isProducts={isProducts}
-        stockFilter={stockFilter}
-        categoryId={categoryId}
-        categories={data.categories ?? []}
-        search={search}
-        onTabChange={setTabParam}
-        onStockFilterChange={setStockFilter}
-        onCategoryChange={setCategoryId}
-        onSearchChange={setSearch}
+        showTabs={!lockedTab} visibleTabs={visibleTabs} activeTab={activeTab} isProducts={isProducts}
+        statusFilter={statusFilter} stockFilter={stockFilter} categoryId={categoryId}
+        categories={data.categories ?? []} search={search}
+        onTabChange={setTabParam} onStatusFilterChange={setStatusParam}
+        onStockFilterChange={setStockFilter} onCategoryChange={setCategoryId} onSearchChange={setSearch}
       />
 
       <MastersDirectoryTable

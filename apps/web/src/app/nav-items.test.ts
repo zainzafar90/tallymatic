@@ -51,13 +51,15 @@ describe('Typed navigation params, familiar sidebar order, and Smart Settings wi
         .map((c) => tEn(c.labelKey));
 
     expect(ERP_NAV_MENUS.map((m) => tEn(m.labelKey))).toEqual([
-      'Dashboard', 'POS', 'Sales', 'Purchases', 'Inventory', 'Khata', 'Accounts', 'Reports',
+      'Dashboard', 'POS', 'Sales', 'Purchases', 'Inventory', 'Ledger', 'Accounts', 'Reports',
     ]);
     expect(ERP_NAV_MENUS.find((m) => m.key === 'pos')?.directSection).toBe('pos');
     expect(labels('sales')).toEqual(['Invoices', 'Receipts', 'Returns & Claims', 'Quotations', 'Orders']);
     expect(labels('purchases')).toEqual(['Bills', 'Payments', 'Purchase Orders']);
     expect(labels('inventory')).toEqual(['Products', 'Stock Transfer', 'Adjustments', 'Price Lists', 'Warranty & Claims']);
     expect(labels('khata')).toEqual(['Customers', 'Suppliers']);
+    expect(tEn('sections.khata')).toBe('Customer Ledger');
+    expect(tEn('sections.purchase-suppliers')).toBe('Supplier Ledger');
     expect(labels('accounts')).toEqual(['Cash & Bank', 'Journals', 'Chart of Accounts', 'Tax', 'PDC', 'Workforce']);
   });
 

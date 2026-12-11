@@ -181,7 +181,7 @@ export function SalesPipelinePage({
               <div className="mt-2 divide-y divide-zinc-950/5 dark:divide-white/5">
                 {data.dispatches.map((g) => (
                   <div key={g.id} className="flex items-center justify-between py-2 text-xs">
-                    <span><strong>{g.docNumber}</strong> · {g.customerName} ({g.docDate})</span>
+                    <span><strong>{g.docNumber}</strong> · {g.customerName} (<DateText value={g.docDate} />)</span>
                     <Badge color={g.status === 'invoiced' ? 'emerald' : 'sky'}>{docStatusKey(g.status) ? t(docStatusKey(g.status) ?? 'common:status.unknown') : g.status}</Badge>
                   </div>
                 ))}

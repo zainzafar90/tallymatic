@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
+import { useDateFormat } from '../../components/ui/date-text';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useQuotationDetail } from './quotations.queries';
@@ -21,6 +23,7 @@ const QUOTE_TEMPLATES: Array<{ id: QuotePrintTemplateKind; labelKey: 'print.temp
 
 function QuotationPdfBody({ quoteId }: { quoteId: string }) {
   const { t } = useTranslation('sales');
+  const dateFormat = useDateFormat();
   const [template, setTemplate] = useState<QuotePrintTemplateKind>('a4');
   const detailQuery = useQuotationDetail(quoteId);
   const d = detailQuery.data;
@@ -30,7 +33,7 @@ function QuotationPdfBody({ quoteId }: { quoteId: string }) {
   const summary = d
     ? [
         `${d.org.name} — ${t('quotations.print.docLabel')} ${d.quotation.docNumber}`,
-        `${t('quotations.print.dateLine', { date: d.quotation.docDate, party: d.customer.name })}`,
+        `${t('quotations.print.dateLine', { date: formatDisplayDate(d.quotation.docDate, dateFormat), party: d.customer.name })}`,
         d.quotation.reference ? `${t('quotations.columns.docNo')}: ${d.quotation.reference}` : '',
         `${t('quotations.print.totalsLine', { qty: d.quotation.totalQty, total: formatCurrency(d.quotation.total, d.org.currency) })}`,
       ]

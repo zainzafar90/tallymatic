@@ -39,7 +39,7 @@ export interface SmartPreferencesConfig {
   defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
   warnOnOversale: boolean;
   roundOffSales: boolean;
-  dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd';
+  dateFormat: 'dd-mm-yyyy' | 'dd/mm/yyyy' | 'yyyy-mm-dd';
   zeroCreditLimitPolicy?: 'unlimited' | 'block_credit';
   allowPosCreditSales?: boolean;
 }

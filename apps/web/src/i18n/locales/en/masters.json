@@ -12,6 +12,7 @@
     "recordCount_one": "{{count}} record",
     "recordCount_other": "{{count}} records",
     "categoriesButton": "Categories ({{count}})",
+    "statusFilterAria": "Filter by record status",
     "categoryFilterAria": "Filter by product category",
     "allCategories": "All Categories",
     "searchPlaceholder": "Filter by name or code...",
@@ -24,6 +25,11 @@
     "suppliers": "Add Supplier",
     "products": "Add Product",
     "units": "Add Division"
+  },
+  "statusFilter": {
+    "active": "Active",
+    "inactive": "Archived",
+    "all": "All"
   },
   "stock": {
     "all": "All Stock",
@@ -41,6 +47,7 @@
     "empty": "No matching records found.",
     "archive": "Archive",
     "activate": "Activate",
+    "unarchive": "Unarchive",
     "transfer": "Transfer"
   },
   "details": {

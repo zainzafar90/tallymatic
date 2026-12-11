@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { useDateFormat } from '../../components/ui/date-text';
+import { formatDisplayDate } from '../../app/format-date';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { TableContainer } from '../../components/ui/table-container';
 import type { GovernanceMemberDto } from '../governance/governance.api';
@@ -38,6 +40,7 @@ function controlKeys(m: GovernanceMemberDto): SettingsKey[] {
 
 export function SettingsUsersRolesPanel() {
   const { t } = useTranslation(['settings', 'common']);
+  const dateFormat = useDateFormat();
   const { data: session } = useSessionQuery();
   const query = useGovernanceOverview();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -60,7 +63,7 @@ export function SettingsUsersRolesPanel() {
 
   function lockLabel(m: GovernanceMemberDto): string {
     if (m.lockMode === 'fixed_date' && m.fixedLockDate) {
-      return t('users.lock.fixed', { date: m.fixedLockDate });
+      return t('users.lock.fixed', { date: formatDisplayDate(m.fixedLockDate, dateFormat) });
     }
 
     if (m.lockMode === 'rolling_days') {

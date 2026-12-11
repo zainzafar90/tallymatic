@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, MessageCircle, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
-import { isoYearMonth, monthDateRange } from '../../app/format-date';
+import { currentMonthPeriod, isoYearMonth, monthDateRange } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
@@ -14,6 +14,7 @@ import { Input } from '../../components/ui/input';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { TableContainer } from '../../components/ui/table-container';
 
 interface SupplierStatementDto {
   supplier: { id: string; accountNumber: string; name: string; phone: string; currencyCode?: string };
@@ -34,9 +35,12 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'sales', 'common']);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
-  const [monthValue, setMonthValue] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [initialPeriod] = useState(currentMonthPeriod);
+  const [monthValue, setMonthValue] = useState(initialPeriod.month);
+  const [fromDate, setFromDate] = useState(initialPeriod.from);
+  const [toDate, setToDate] = useState(initialPeriod.to);
+  const thisMonth = isoYearMonth(0);
+  const lastMonth = isoYearMonth(-1);
 
   function applyMonth(ym: string) {
     setMonthValue(ym);
@@ -94,21 +98,20 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
       isOpen
       onClose={onClose}
       size="2xl"
+      layout="fill"
       title={data ? t('statement.titleNamed', { name: data.supplier.name }) : t('statement.title')}
       subtitle={data ? t('statement.subtitle', { account: isolateLtr(data.supplier.accountNumber), amount: isolateLtr(formatDisplayCurrency(data.closingBalance, currencyPrefix)) }) : undefined}
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <Input type="month" label={t('sales:statement.monthLabel')} value={monthValue} onChange={(e) => applyMonth(e.target.value)} className="w-40" />
             <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setBound(setFromDate, e.target.value)} className="w-36" />
             <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setBound(setToDate, e.target.value)} className="w-36" />
             <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
-              <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(0))}>{t('sales:statement.thisMonth')}</Button>
-              <Button size="xs" variant="outline" onClick={() => applyMonth(isoYearMonth(-1))}>{t('sales:statement.lastMonth')}</Button>
-              {(fromDate || toDate) && (
-                <Button size="xs" variant="outline" onClick={() => applyMonth('')}>{t('sales:statement.allTime')}</Button>
-              )}
+              <Button size="xs" variant={monthValue === thisMonth ? 'dark' : 'outline'} onClick={() => applyMonth(thisMonth)}>{t('sales:statement.thisMonth')}</Button>
+              <Button size="xs" variant={monthValue === lastMonth ? 'dark' : 'outline'} onClick={() => applyMonth(lastMonth)}>{t('sales:statement.lastMonth')}</Button>
+              <Button size="xs" variant={!fromDate && !toDate ? 'dark' : 'outline'} onClick={() => applyMonth('')}>{t('sales:statement.allTime')}</Button>
             </div>
           </div>
           <div className="flex items-center gap-1.5 pb-0.5">
@@ -143,15 +146,13 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
         )}
 
         {viewMode === 'pdf' ? (
-          <PdfDocumentViewer
-            pdfUrl={pdfUrl}
-            filename={`${data?.supplier.accountNumber ?? 'supplier'}-statement.pdf`}
-            sharePhone={data?.supplier.phone ?? undefined}
-          />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <PdfDocumentViewer pdfUrl={pdfUrl} filename={`${data?.supplier.accountNumber ?? 'supplier'}-statement.pdf`} sharePhone={data?.supplier.phone ?? undefined} />
+          </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-zinc-950/10 dark:border-white/10">
+          <TableContainer stickyHeader>
             <table className="w-full text-start text-xs">
-              <thead className="bg-zinc-50 text-[11px] font-semibold uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+              <thead className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
                 <tr>
                   <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('common:fields.date')}</th>
                   <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('statement.columns.voucher')}</th>
@@ -201,7 +202,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableContainer>
         )}
       </div>
     </SheetDialog>

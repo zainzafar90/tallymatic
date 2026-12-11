@@ -82,7 +82,7 @@ export function MastersDirectoryTable({
                       </Button>
                     )}
                     <Button size="xs" variant="ghost" onClick={() => onToggleStatus(row)}>
-                      {row.status === 'active' ? t('masters:table.archive') : t('masters:table.activate')}
+                      {row.status === 'active' ? t('masters:table.archive') : t('masters:table.unarchive')}
                     </Button>
                   </div>
                 </td>

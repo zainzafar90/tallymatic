@@ -2,6 +2,7 @@ import type { ParseKeys } from 'i18next';
 import { Receipt } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatDisplayDate } from '../../app/format-date';
 import { Badge } from '../../components/ui/badge';
 import type { InvoiceView } from '../khata/khata.types';
 
@@ -30,7 +31,7 @@ export function PublicInvoiceCard({ invoice, currencyPrefix }: PublicInvoiceCard
             {invoice.invoiceNumber}
           </span>
           <span dir="ltr" className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
-            {invoice.invoiceDate}
+            {formatDisplayDate(invoice.invoiceDate)}
           </span>
           <Badge color={invoice.status === 'paid' ? 'emerald' : 'amber'}>
             {t(STATUS_KEYS[invoice.status] ?? 'public.status.unknown')}
@@ -50,7 +51,7 @@ export function PublicInvoiceCard({ invoice, currencyPrefix }: PublicInvoiceCard
             </span>
             <div className="flex items-center gap-2">
               {line.claimExpiresAt && (
-                <Badge color="emerald">{t('invoice.claimUntil', { date: line.claimExpiresAt })}</Badge>
+                <Badge color="emerald">{t('invoice.claimUntil', { date: formatDisplayDate(line.claimExpiresAt) })}</Badge>
               )}
               <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
                 {formatDisplayCurrency(line.lineTotal, currencyPrefix)}

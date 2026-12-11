@@ -45,6 +45,24 @@ export interface PosReceiptDto {
   }>;
 }
 
+export interface PosCustomerPricesResponse {
+  priceListId: string | null;
+  priceListName: string | null;
+  rates: Record<string, number>;
+}
+
+export function fetchPosCustomerPrices(
+  customerId: string,
+  productIds: string[],
+  signal?: AbortSignal
+): Promise<PosCustomerPricesResponse> {
+  const qs = productIds.length > 0 ? `?productIds=${encodeURIComponent(productIds.join(','))}` : '';
+
+  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId)}${qs}`, {
+    signal,
+  });
+}
+
 export function postPosCheckout(
   payload: PosCheckoutPayload,
   branchId?: string | null
