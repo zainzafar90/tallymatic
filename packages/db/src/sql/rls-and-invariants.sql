@@ -1328,6 +1328,18 @@ BEGIN
       FOREIGN KEY (organization_id, customer_id) REFERENCES customers(organization_id, id) ON DELETE CASCADE;
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_org_price_list') THEN
+    ALTER TABLE sales_invoices
+      ADD CONSTRAINT fk_si_org_price_list
+      FOREIGN KEY (organization_id, price_list_id) REFERENCES price_lists(organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sil_price_source') THEN
+    ALTER TABLE sales_invoice_lines
+      ADD CONSTRAINT chk_sil_price_source
+      CHECK (price_source IN ('catalog', 'price_list', 'manual'));
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sbel_org_bill') THEN
     ALTER TABLE supplier_bill_expense_lines
       ADD CONSTRAINT fk_sbel_org_bill

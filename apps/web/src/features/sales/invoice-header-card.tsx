@@ -12,6 +12,7 @@ import type { SalesRegisterResponse } from './sales-register.api';
 
 export interface InvoiceHeaderCardProps {
   salespeople: SalesRegisterResponse['salespeople'];
+  priceLists?: SalesRegisterResponse['priceLists'];
   activeCustomerId: string;
   selectedCustomer?: { creditLimit: number; openBalance?: number } | null;
   customerFallback?: ComboboxOption;
@@ -19,6 +20,8 @@ export interface InvoiceHeaderCardProps {
   dueDate: string;
   reference: string;
   salespersonId: string;
+  priceListId: string;
+  appliedPriceListName?: string | null;
   notes: string;
   currencyPrefix: string;
   moreOpen: boolean;
@@ -29,6 +32,7 @@ export interface InvoiceHeaderCardProps {
   onChangeDueDate: (val: string) => void;
   onChangeRef: (val: string) => void;
   onChangeSalesperson: (val: string) => void;
+  onChangePriceList: (val: string) => void;
   onChangeNotes: (val: string) => void;
 }
 
@@ -40,11 +44,17 @@ const mapCustomerOption = (c: SearchPartyHit, termLabel: string): ComboboxOption
 });
 
 export function InvoiceHeaderCard({
-  salespeople, activeCustomerId, selectedCustomer, customerFallback,
-  invoiceDate, dueDate, reference, salespersonId, notes, currencyPrefix,
-  moreOpen, onToggleMore, onCreateCustomer, onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef, onChangeSalesperson, onChangeNotes,
+  salespeople, priceLists = [], activeCustomerId, selectedCustomer, customerFallback,
+  invoiceDate, dueDate, reference, salespersonId, priceListId, appliedPriceListName, notes, currencyPrefix,
+  moreOpen, onToggleMore, onCreateCustomer, onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef,
+  onChangeSalesperson, onChangePriceList, onChangeNotes,
 }: InvoiceHeaderCardProps) {
   const { t } = useTranslation(['sales', 'common']);
+  const priceTierOptions = [
+    { value: '', label: t('header.priceTierAuto') },
+    { value: 'standard', label: t('header.priceTierStandard') },
+    ...priceLists.map((pl) => ({ value: pl.id, label: pl.name })),
+  ];
 
   return (
     <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -71,10 +81,14 @@ export function InvoiceHeaderCard({
             {selectedCustomer.creditLimit > 0 && (
               <Badge color="sky">{t('header.limit')} <span dir="ltr">{formatDisplayCurrency(selectedCustomer.creditLimit, currencyPrefix)}</span></Badge>
             )}
+            {appliedPriceListName && <Badge color="emerald">{appliedPriceListName}</Badge>}
           </div>
         )}
       </div>
       <Input type="date" label={t('header.invoiceDate')} value={invoiceDate} onChange={(e) => onChangeDate(e.target.value)} required />
+      {priceLists.length > 0 && (
+        <Select label={t('header.priceTier')} value={priceListId} options={priceTierOptions} onChange={onChangePriceList} />
+      )}
       <div className="md:col-span-4">
         <button
           type="button"

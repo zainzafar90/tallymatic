@@ -7,11 +7,13 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { PriceListCustomersCard } from './price-list-customers-card';
+import { PriceListHeaderCard } from './price-list-header-card';
 import { PriceListRatesCard } from './price-list-rates-card';
 import {
   useAssignPriceListCustomersMutation,
   useCreatePriceListMutation,
   usePriceListsOverview,
+  useRemovePriceListRateMutation,
   useSavePriceListRatesMutation,
 } from './price-lists.queries';
 import { PriceListsSidebar } from './price-lists-sidebar';
@@ -29,6 +31,7 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
   const query = usePriceListsOverview();
   const createMut = useCreatePriceListMutation();
   const ratesMut = useSavePriceListRatesMutation();
+  const removeRateMut = useRemovePriceListRateMutation();
   const custMut = useAssignPriceListCustomersMutation();
 
   const [selectedId, setSelectedId] = useState('');
@@ -105,6 +108,20 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
     }
   }
 
+  async function handleRemoveRate(productId: string) {
+    if (!active) {
+      return;
+    }
+
+    try {
+      await removeRateMut.mutateAsync({ id: active.id, productId });
+      setDraftRates(({ [productId]: _removed, ...rest }) => rest);
+      toast.success(t('priceLists.toast.rateRemoved'));
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    }
+  }
+
   async function handleToggleCustomer(customerId: string) {
     if (!active) {
       return;
@@ -157,14 +174,18 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
             </div>
           ) : (
             <>
+              <PriceListHeaderCard active={active} />
+
               <PriceListRatesCard
                 active={active}
                 products={data.products}
                 draftRates={draftRates}
                 currencyPrefix={currencyPrefix}
                 isSaving={ratesMut.isPending}
+                isRemoving={removeRateMut.isPending}
                 onChangeDraft={(pid, next) => setDraftRates((p) => ({ ...p, [pid]: next }))}
                 onSave={() => void handleSaveRates()}
+                onRemoveRate={(pid) => void handleRemoveRate(pid)}
               />
 
               <PriceListCustomersCard

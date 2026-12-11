@@ -5,12 +5,13 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import type { SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import type { PostedInvoice } from './invoice-post-save';
 import { buildInlineReceipt, buildInvoiceLines, checkInvoicePost } from './invoice-post-payload';
+import { toPriceListOverride } from './sales-preview.api';
 import { useCreateFullInvoiceMutation } from './sales-register.queries';
 import type { Settlement } from './settlement-plan';
 
 export interface InvoicePostDraft {
   customerId: string;
-  hdr: { invoiceDate: string; dueDate: string; reference: string; salespersonId: string; notes: string };
+  hdr: { invoiceDate: string; dueDate: string; reference: string; salespersonId: string; notes: string; priceListId: string };
   lines: SalesDraftLine[];
   settlement: Settlement;
   receipt: { amount: string; bank: string; mode: string };
@@ -46,7 +47,8 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
 
     try {
       const res = await createMut.mutateAsync({
-        customerId: draft.customerId, invoiceDate: hdr.invoiceDate, dueDate: hdr.dueDate || undefined,
+        customerId: draft.customerId, priceListId: toPriceListOverride(hdr.priceListId),
+        invoiceDate: hdr.invoiceDate, dueDate: hdr.dueDate || undefined,
         reference: hdr.reference.trim() || undefined, notes: hdr.notes.trim() || undefined,
         salespersonId: hdr.salespersonId || undefined, overrideCreditLimit: draft.overrideCreditLimit,
         idempotencyKey: idemKeyRef.current,

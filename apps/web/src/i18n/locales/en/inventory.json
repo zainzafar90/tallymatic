@@ -20,7 +20,17 @@
       "enterRate": "Enter a strictly positive custom rate for at least one product",
       "saved_one": "Saved {{count}} custom rate",
       "saved_other": "Saved {{count}} custom rates",
+      "updated": "Updated price list",
+      "rateRemoved": "Removed custom rate",
       "customersUpdated": "Updated assigned customers"
+    },
+    "actions": {
+      "defaultBadge": "Default",
+      "rename": "Rename",
+      "setDefault": "Set Default",
+      "clearDefault": "Clear Default",
+      "archive": "Archive",
+      "activate": "Activate"
     },
     "rates": {
       "heading": "{{name}} — Custom Product Rates",
@@ -29,6 +39,7 @@
       "customOnly": "Custom rates only",
       "exportCsv": "Export CSV",
       "save": "Save Rates",
+      "removeRate": "Remove custom rate for {{product}}",
       "standardPlaceholder": "Standard",
       "columns": {
         "product": "Product",

@@ -63,3 +63,23 @@ export function assignPriceListCustomersApi(
     body: JSON.stringify({ customerIds }),
   });
 }
+
+export function updatePriceListApi(
+  id: string,
+  payload: { name?: string; description?: string | null; isDefault?: boolean; status?: 'active' | 'inactive' }
+): Promise<{ ok: boolean; priceList: { id: string; name: string; isDefault: boolean; status: string } }> {
+  return requestJson(`/api/inventory/price-lists/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function removePriceListRateApi(
+  id: string,
+  productId: string
+): Promise<{ ok: boolean; id: string; productId: string; removed: boolean }> {
+  return requestJson(
+    `/api/inventory/price-lists/${encodeURIComponent(id)}/rates/${encodeURIComponent(productId)}`,
+    { method: 'DELETE' }
+  );
+}

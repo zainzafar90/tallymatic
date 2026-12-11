@@ -163,7 +163,7 @@ export async function executePosCreditSaleTx(
   const notes = payload.notes?.trim() || undefined;
   const { invoice, insertedLines, inlineReceiptResult } = await createCombinedInvoiceInTx(tx, {
     organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
-    customerId: customer.id, invoiceDate: payload.saleDate, reference, notes,
+    customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate, reference, notes,
     overrideCreditLimit: Boolean(payload.overrideCreditLimit),
     allowArchivedForOfflinePos: Boolean(payload.clientOfflineId),
     skipCreditLimitCheck: false,

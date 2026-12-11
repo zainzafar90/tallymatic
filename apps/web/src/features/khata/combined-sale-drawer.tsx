@@ -10,7 +10,8 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { useInvoicePreview } from '../sales/sales-preview.api';
+import { useMastersOverview } from '../masters/masters.queries';
+import { toPriceListOverride, useInvoicePreview } from '../sales/sales-preview.api';
 import type { CreateCombinedInvoicePayload } from './khata.api';
 import type { BusinessUnitSummary } from './khata.types';
 import { SaleLineRow, type SaleDraftLine } from './sale-line-row';
@@ -40,9 +41,12 @@ export function CombinedSaleDrawer({
   const { t } = useTranslation(['ledger', 'common']);
   const { currencyPrefix } = useLocale();
   const sessionQuery = useSessionQuery();
+  const priceListsQuery = useMastersOverview({ limit: 1, entity: 'customers' });
+  const activePriceLists = priceListsQuery.data?.priceLists ?? [];
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
+  const [priceListChoice, setPriceListChoice] = useState('');
   const [taxRatePct, setTaxRatePct] = useState('0');
   const [notes, setNotes] = useState('');
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
@@ -51,8 +55,9 @@ export function CombinedSaleDrawer({
   ]);
 
   const parsedTax = Number(taxRatePct) || 0;
+  const priceListOverride = toPriceListOverride(priceListChoice);
   const previewQuery = useInvoicePreview({
-    customerId, invoiceDate: today,
+    customerId, priceListId: priceListOverride, invoiceDate: today,
     lines: lines.map((l) => ({
       productId: l.productId, lotId: l.lotId || undefined, qty: l.qty,
       unitPriceMajor: l.isManualPrice ? l.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
@@ -106,7 +111,8 @@ export function CombinedSaleDrawer({
     }
 
     onSubmit({
-      customerId, invoiceDate: today, notes: notes.trim() || undefined, overrideCreditLimit, idempotencyKey,
+      customerId, priceListId: priceListOverride, invoiceDate: today, notes: notes.trim() || undefined,
+      overrideCreditLimit, idempotencyKey,
       lines: valid.map((line) => ({
         productId: line.productId, lotId: line.lotId || undefined, qty: line.qty,
         unitPriceMajor: line.isManualPrice ? line.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
@@ -118,12 +124,27 @@ export function CombinedSaleDrawer({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge color={fiscalMode === 'off' ? 'zinc' : 'amber'}>{t(FISCAL_KEYS[fiscalMode] ?? 'sale.fiscal.off')}</Badge>
-        <div className="w-40">
-          <Select
-            value={taxRatePct}
-            options={[{ value: '0', label: t('sale.tax.exempt') }, { value: '18', label: t('sale.tax.gst18') }, { value: '5', label: t('sale.tax.tax5') }]}
-            onChange={setTaxRatePct}
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {activePriceLists.length > 0 && (
+            <div className="w-44">
+              <Select
+                aria-label={t('sale.priceTier')}
+                value={priceListChoice}
+                options={[
+                  { value: '', label: t('sale.priceTierAuto') },
+                  { value: 'standard', label: t('sale.priceTierStandard') },
+                  ...activePriceLists.map((pl) => ({ value: pl.id, label: pl.name })),
+                ]}
+                onChange={(val) => {
+                  setPriceListChoice(val);
+                  setIdempotencyKey(crypto.randomUUID());
+                }}
+              />
+            </div>
+          )}
+          <div className="w-40">
+            <Select value={taxRatePct} options={[{ value: '0', label: t('sale.tax.exempt') }, { value: '18', label: t('sale.tax.gst18') }, { value: '5', label: t('sale.tax.tax5') }]} onChange={setTaxRatePct} />
+          </div>
         </div>
       </div>
 

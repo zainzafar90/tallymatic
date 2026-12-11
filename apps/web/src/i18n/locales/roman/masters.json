@@ -125,6 +125,8 @@
     "terms": "Udhaar Ki Muddat (din)",
     "creditLimit": "Udhaar Ki Hadd (PKR)",
     "defaultDiscount": "Default Discount %",
+    "priceTier": "Price Tier",
+    "standardTier": "Standard (Retail)",
     "defaultSupplierWarranty": "Default Supplier Warranty (din)",
     "salePrice": "Farokht Qeemat (PKR)",
     "purchaseCost": "Kharid Lagat (PKR)",

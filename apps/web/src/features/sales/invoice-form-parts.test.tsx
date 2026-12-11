@@ -18,9 +18,9 @@ const renderHeader = (moreOpen: boolean) =>
   );
 
 const headerProps = {
-  salespeople: [], activeCustomerId: '', invoiceDate: '2026-12-09', dueDate: '', reference: '', salespersonId: '', notes: '',
+  salespeople: [], activeCustomerId: '', invoiceDate: '2026-12-09', dueDate: '', reference: '', salespersonId: '', priceListId: '', notes: '',
   currencyPrefix: 'Rs.', moreOpen: false, onToggleMore: noop, onChangeCustomer: noop, onChangeDate: noop,
-  onChangeDueDate: noop, onChangeRef: noop, onChangeSalesperson: noop, onChangeNotes: noop,
+  onChangeDueDate: noop, onChangeRef: noop, onChangeSalesperson: noop, onChangePriceList: noop, onChangeNotes: noop,
 };
 
 describe('invoice form parts', () => {

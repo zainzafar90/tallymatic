@@ -7,22 +7,25 @@ import {
   requireRoles,
   type ApiEnv,
 } from '../../infra/tenant-context.js';
-import { getCustomerPriceListRates } from '../inventory/price-lists-helpers.js';
+import { getCustomerPriceListRates, getPriceListRatesById } from '../inventory/price-lists-helpers.js';
 import { runPosCheckout } from './pos-checkout.service.js';
 
 const customerIdParam = z.object({ customerId: z.string().uuid() });
+const priceListIdParam = z.object({ priceListId: z.string().uuid() });
 const productIdsQuery = z.object({
   productIds: z
     .string()
     .max(2000)
     .refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success))
     .optional(),
+  priceListId: z.union([z.literal('none'), z.string().uuid()]).optional(),
 });
 
 export function createPosRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.get('/api/pos/customer-prices/:customerId', requireAnyPermission(['pos_counter', 'sales_invoices'], 'view'));
+  router.get('/api/pos/price-list-rates/:priceListId', requireAnyPermission(['pos_counter', 'sales_invoices'], 'view'));
   router.post('/api/pos/*', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
@@ -35,10 +38,30 @@ export function createPosRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const { customerId } = c.req.valid('param');
+      const { productIds, priceListId } = c.req.valid('query');
+      const scopedIds = productIds ? productIds.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+      const resolvedOverride = priceListId === 'none' ? null : priceListId;
+
+      return c.json(
+        await getCustomerPriceListRates(db, c.get('organizationId'), customerId, scopedIds, resolvedOverride)
+      );
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/pos/price-list-rates/{priceListId}',
+      tags: ['POS Counter'],
+      request: { params: priceListIdParam, query: productIdsQuery.pick({ productIds: true }) },
+      responses: { 200: { description: 'Active price list rates for walk-in POS tier override' } },
+    }),
+    async (c) => {
+      const { priceListId } = c.req.valid('param');
       const { productIds } = c.req.valid('query');
       const scopedIds = productIds ? productIds.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
 
-      return c.json(await getCustomerPriceListRates(db, c.get('organizationId'), customerId, scopedIds));
+      return c.json(await getPriceListRatesById(db, c.get('organizationId'), priceListId, scopedIds));
     }
   );
 

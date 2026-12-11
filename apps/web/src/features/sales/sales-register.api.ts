@@ -37,6 +37,7 @@ export interface SalesRegisterCustomer {
   creditLimit: number;
   openBalance: number;
   defaultDiscountPct: number;
+  priceListId?: string | null;
 }
 
 export interface SalesRegisterProduct {
@@ -57,6 +58,7 @@ export interface SalesRegisterResponse {
   businessUnits: Array<{ id: string; code: string; name: string }>;
   bankAccounts: Array<{ code: string; name: string }>;
   salespeople: Array<{ id: string; name: string; commissionRatePct: number }>;
+  priceLists?: Array<{ id: string; name: string; isDefault: boolean }>;
 }
 
 export interface SalesInvoiceDetailResponse {
@@ -70,6 +72,8 @@ export interface SalesInvoiceDetailResponse {
     status: string;
     reference: string;
     notes: string;
+    priceListId?: string | null;
+    priceListName?: string | null;
     subtotal: number;
     discount: number;
     tax: number;
@@ -108,6 +112,7 @@ export interface NewInvoiceLineInput {
 
 export interface CreateFullSalesInvoicePayload {
   customerId: string;
+  priceListId?: string | null;
   invoiceDate: string;
   dueDate?: string;
   reference?: string;

@@ -13,7 +13,8 @@ import { minorToNumber, type CreatePriceListInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { replacePriceListCustomersTx, upsertPriceListItemsTx } from './price-lists-helpers.js';
 
-export { lookupCustomerPriceOverridesTx } from './price-lists-helpers.js';
+export { lookupCustomerPriceOverridesTx, resolvePriceOverridesTx } from './price-lists-helpers.js';
+export { removePriceListRate, updatePriceList } from './price-lists-admin.service.js';
 
 export async function getPriceListsOverview(db: TezAccountDb, organizationId: string) {
   return withTenantTx(db, organizationId, async (tx) => {
@@ -81,6 +82,13 @@ export async function createPriceList(
   params: CreatePriceListInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
+    if (params.isDefault) {
+      await tx
+        .update(priceLists)
+        .set({ isDefault: false })
+        .where(eq(priceLists.organizationId, params.organizationId));
+    }
+
     const [created] = await tx
       .insert(priceLists)
       .values({

@@ -1,13 +1,19 @@
 import { and, eq, sql } from 'drizzle-orm';
 import {
   type businessUnits,
+  type categories,
   type customers,
   products,
   type suppliers,
 } from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
+import { buildOrderedCategoryTree, minorToNumber } from '@tezaccount/shared';
+import { computeSubtreeProductCounts } from './category-tree.helper.js';
 
-export function serializeCustomer(row: typeof customers.$inferSelect, hidePortalToken = false) {
+export function serializeCustomer(
+  row: typeof customers.$inferSelect,
+  hidePortalToken = false,
+  priceListId: string | null = null
+) {
   return {
     id: row.id,
     accountNumber: row.accountNumber,
@@ -28,6 +34,7 @@ export function serializeCustomer(row: typeof customers.$inferSelect, hidePortal
     portalEnabled: row.portalEnabled,
     liveKhataToken: !hidePortalToken && row.portalEnabled && row.status === 'active' ? row.liveKhataToken : null,
     linkedSupplierId: row.linkedSupplierId,
+    priceListId,
     status: row.status,
   };
 }
@@ -123,4 +130,32 @@ export function buildStockFilterSql(
   }
 
   return and(eq(products.productType, 'stock'), sql`${qtyExpr} > COALESCE(${products.lowStockThreshold}, 0)`);
+}
+
+export function buildMastersCategoryTree(
+  categoryRows: Array<typeof categories.$inferSelect>,
+  catCountRows: Array<{ categoryId: string | null; cnt: number }>
+) {
+  const countByCat = new Map<string, number>();
+
+  for (const row of catCountRows) {
+    if (row.categoryId) {
+      countByCat.set(row.categoryId, row.cnt);
+    }
+  }
+
+  const subtreeCountByCat = computeSubtreeProductCounts(categoryRows, countByCat);
+
+  return buildOrderedCategoryTree(
+    categoryRows.map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      parentId: cat.parentId,
+      path: cat.path,
+      depth: cat.depth,
+      status: cat.status,
+      productCount: countByCat.get(cat.id) ?? 0,
+      subtreeProductCount: subtreeCountByCat.get(cat.id) ?? 0,
+    }))
+  );
 }

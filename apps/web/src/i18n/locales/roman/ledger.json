@@ -74,6 +74,9 @@
       "tax5": "Tax: 5%"
     },
     "priceListApplied": "Wholesale Price List ka rate lag gaya ({{rate}})",
+    "priceTier": "Price Tier",
+    "priceTierAuto": "Tier: Auto",
+    "priceTierStandard": "Tier: Standard",
     "creditLimitExceeded": "Credit limit ({{limit}}) se zyada ho gaya",
     "managerOverride": "Manager Override",
     "addItem": "+ Aik aur Division Item Shamil Karein",

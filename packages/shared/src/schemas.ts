@@ -50,6 +50,7 @@ export const createCombinedInvoiceSchema = z
     dueDate: isoDateSchema.optional(),
     reference: z.string().max(120).optional(),
     notes: z.string().max(1000).optional(),
+    priceListId: z.string().uuid().nullable().optional(),
     salespersonId: z.string().optional(),
     overrideCreditLimit: z.boolean().default(false),
     lines: z

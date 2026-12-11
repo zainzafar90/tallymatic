@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
+import type { PriceListOptionDto } from '../masters/masters.types';
 import { SettlementToggle } from '../sales/settlement-toggle';
 import { PosCartCustomer } from './pos-cart-customer';
 import { PosCartDiscount } from './pos-cart-discount';
@@ -29,6 +30,8 @@ export interface PosCartPanelProps {
   draft: PosCheckoutDraft;
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
+  priceLists?: PriceListOptionDto[];
+  activePriceListName?: string | null;
   allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
@@ -54,7 +57,7 @@ const HANDHELD_FOOTER_CLS = 'sticky bottom-[calc(67px+env(safe-area-inset-bottom
 
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
-    layout, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
+    layout, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts, priceLists, activePriceListName,
     allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
     hasPendingRetry, pendingRetryIsCredit, isBusy, tenderInputRef,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCartEmptied, onCheckout,
@@ -136,6 +139,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         <fieldset disabled={hasPendingRetry} className="min-w-0 border-0 p-0 disabled:opacity-75">
           <PosCartCustomer
             draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
+            priceLists={priceLists} activePriceListName={activePriceListName}
             isCredit={isCredit} showTopTill={showTopTill} isNamedCustomer={isNamedCustomer}
             openBalance={openBalance} creditLimit={creditLimit} currencyPrefix={currencyPrefix}
             onCustomerChange={onCustomerChange} onPatchDraft={onPatchDraft}

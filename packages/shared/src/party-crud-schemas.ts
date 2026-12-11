@@ -3,6 +3,7 @@ import { decimalMoneySchema, isoDateSchema, minorStringSchema } from './schemas.
 
 export const previewSalesInvoiceSchema = z.object({
   customerId: z.string().min(1),
+  priceListId: z.string().uuid().nullable().optional(),
   invoiceDate: isoDateSchema.optional(),
   inlineReceiptAmountMajor: decimalMoneySchema.optional(),
   lines: z

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchPosCustomerPrices } from './pos.api';
+import { toPriceListOverride } from '../sales/sales-preview.api';
+import { fetchPosCustomerPrices, fetchPosPriceListRates } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 
 export function applyCustomerPriceRates(
@@ -29,25 +30,47 @@ export function applyCustomerPriceRates(
 
 export function usePosCustomerPrices(
   customerId: string,
+  priceListChoice: string,
   cart: PosCartLine[],
-  isOffline: boolean
+  isOffline: boolean,
+  defaultPriceListId?: string
 ) {
   const sortedIds = useMemo(
     () => [...new Set(cart.map((line) => line.productId))].sort(),
     [cart]
   );
+  const priceListOverride = toPriceListOverride(priceListChoice);
+  const effectiveWalkInListId = priceListOverride === undefined ? defaultPriceListId : priceListOverride;
+  const isForcedStandard = priceListOverride === null;
+  const canQuery =
+    !isOffline &&
+    !isForcedStandard &&
+    sortedIds.length > 0 &&
+    (Boolean(customerId) || Boolean(effectiveWalkInListId));
+
   const query = useQuery({
-    queryKey: ['pos-customer-prices', customerId, sortedIds.join(',')],
-    queryFn: ({ signal }) => fetchPosCustomerPrices(customerId, sortedIds, signal),
-    enabled: Boolean(customerId) && sortedIds.length > 0 && !isOffline,
+    queryKey: [
+      'pos-customer-prices',
+      customerId,
+      priceListChoice || (defaultPriceListId ?? ''),
+      sortedIds.join(','),
+    ],
+    queryFn: ({ signal }) => {
+      if (customerId) {
+        return fetchPosCustomerPrices(customerId, sortedIds, priceListOverride, signal);
+      }
+
+      return fetchPosPriceListRates(effectiveWalkInListId ?? '', sortedIds, signal);
+    },
+    enabled: canQuery,
     staleTime: 30_000,
   });
 
   return useMemo(
     () => ({
-      pricedCart: applyCustomerPriceRates(cart, query.data?.rates),
-      priceListName: query.data?.priceListName ?? null,
+      pricedCart: isForcedStandard ? cart : applyCustomerPriceRates(cart, query.data?.rates),
+      priceListName: isForcedStandard ? null : (query.data?.priceListName ?? null),
     }),
-    [cart, query.data]
+    [cart, isForcedStandard, query.data]
   );
 }

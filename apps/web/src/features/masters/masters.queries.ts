@@ -29,6 +29,8 @@ function useMasterInvalidator() {
 
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists });
+    void queryClient.invalidateQueries({ queryKey: ['pos-customer-prices'] });
     invalidateLedgerQueries(queryClient);
   };
 }

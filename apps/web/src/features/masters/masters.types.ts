@@ -18,6 +18,7 @@ export interface CustomerMasterDto {
   isTaxFiler: boolean;
   liveKhataToken: string | null;
   linkedSupplierId: string | null;
+  priceListId?: string | null;
   status: string;
 }
 
@@ -104,6 +105,12 @@ export type EditableMasterRecord =
   | ProductMasterDto
   | BusinessUnitMasterDto;
 
+export interface PriceListOptionDto {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
+
 export interface MastersOverviewDto {
   totals?: { products: number; customers: number; suppliers: number };
   customers: CustomerMasterDto[];
@@ -113,4 +120,5 @@ export interface MastersOverviewDto {
   businessUnits: BusinessUnitMasterDto[];
   bankAccounts: BankAccountOptionDto[];
   uoms: Array<{ id: string; code: string; name: string }>;
+  priceLists?: PriceListOptionDto[];
 }

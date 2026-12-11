@@ -14,6 +14,8 @@ export interface InvoicePreviewLineInput {
 export interface InvoicePreviewResponse {
   customerId: string;
   customerName: string;
+  priceListId?: string | null;
+  priceListName?: string | null;
   customerBalance: number;
   creditLimit: number;
   projectedExposure: number;
@@ -39,8 +41,21 @@ export interface InvoicePreviewResponse {
   }>;
 }
 
+export function toPriceListOverride(choice: string): string | null | undefined {
+  if (!choice) {
+    return undefined;
+  }
+
+  if (choice === 'standard') {
+    return null;
+  }
+
+  return choice;
+}
+
 export function fetchInvoicePreview(payload: {
   customerId: string;
+  priceListId?: string | null;
   invoiceDate?: string;
   inlineReceiptAmountMajor?: string;
   lines: InvoicePreviewLineInput[];
@@ -53,6 +68,7 @@ export function fetchInvoicePreview(payload: {
 
 export function useInvoicePreview(params: {
   customerId: string;
+  priceListId?: string | null;
   invoiceDate?: string;
   inlineReceiptAmountMajor?: string;
   lines: InvoicePreviewLineInput[];
@@ -62,6 +78,7 @@ export function useInvoicePreview(params: {
   const canRun = (params.enabled ?? true) && Boolean(params.customerId) && validLines.length > 0;
   const fingerprint = JSON.stringify({
     c: params.customerId,
+    pl: params.priceListId === undefined ? 'auto' : (params.priceListId ?? 'standard'),
     d: params.invoiceDate,
     r: params.inlineReceiptAmountMajor ?? '',
     l: validLines,
@@ -72,6 +89,7 @@ export function useInvoicePreview(params: {
     queryFn: () =>
       fetchInvoicePreview({
         customerId: params.customerId,
+        priceListId: params.priceListId,
         invoiceDate: params.invoiceDate,
         inlineReceiptAmountMajor:
           params.inlineReceiptAmountMajor && Number(params.inlineReceiptAmountMajor) > 0

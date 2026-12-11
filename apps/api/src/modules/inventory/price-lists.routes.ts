@@ -3,6 +3,7 @@ import type { TezAccountDb } from '@tezaccount/db';
 import {
   assignPriceListCustomersSchema,
   createPriceListSchema,
+  updatePriceListSchema,
   upsertPriceListRatesSchema,
 } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
@@ -12,16 +13,21 @@ import {
   assignPriceListCustomers,
   createPriceList,
   getPriceListsOverview,
+  removePriceListRate,
+  updatePriceList,
   upsertPriceListRates,
 } from './price-lists.service.js';
 
 const idParam = z.object({ id: z.string().uuid() });
+const rateParam = z.object({ id: z.string().uuid(), productId: z.string().uuid() });
 
 export function createPriceListsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/inventory/price-lists', requireRoles('owner', 'manager'));
   router.put('/api/inventory/price-lists/*', requireRoles('owner', 'manager'));
+  router.patch('/api/inventory/price-lists/*', requireRoles('owner', 'manager'));
+  router.delete('/api/inventory/price-lists/*', requireRoles('owner', 'manager'));
 
   router.openapi(
     createRoute({
@@ -50,6 +56,49 @@ export function createPriceListsRoutes(db: TezAccountDb) {
       });
 
       return c.json({ ok: true, priceList: created }, 201);
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/api/inventory/price-lists/{id}',
+      tags: ['Inventory'],
+      request: { params: idParam, body: { content: { 'application/json': { schema: updatePriceListSchema } } } },
+      responses: { 200: { description: 'Updated price list metadata, default flag, or status' } },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const priceList = await updatePriceList(db, {
+        ...body,
+        organizationId: c.get('organizationId'),
+        priceListId: id,
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, priceList });
+    }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/api/inventory/price-lists/{id}/rates/{productId}',
+      tags: ['Inventory'],
+      request: { params: rateParam },
+      responses: { 200: { description: 'Removed single custom SKU rate from price list' } },
+    }),
+    async (c) => {
+      const { id, productId } = c.req.valid('param');
+      const data = await removePriceListRate(db, {
+        organizationId: c.get('organizationId'),
+        priceListId: id,
+        productId,
+        actorId: c.get('actorId'),
+      });
+
+      return c.json({ ok: true, ...data });
     }
   );
 

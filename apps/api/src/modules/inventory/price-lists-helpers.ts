@@ -1,16 +1,29 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   customers,
   priceListCustomers,
   priceListItems,
   priceLists,
   products,
-  withTenantTx,
-  type TezAccountDb,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToNumber, toMinor, type MinorUnits } from '@tezaccount/shared';
+import { toMinor } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
+
+export {
+  getCustomerPriceListRates,
+  getPriceListRatesById,
+  lookupCustomerPriceOverridesTx,
+  resolvePriceOverridesTx,
+  type ResolvedPriceOverrides,
+  type ResolvedPriceRate,
+} from './price-lists-resolution.helper.js';
+
+export interface PriceListSummaryDto {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
 
 export async function upsertPriceListItemsTx(
   tx: TezAccountTx,
@@ -86,14 +99,65 @@ export async function replacePriceListCustomersTx(
   }
 }
 
-export async function lookupCustomerPriceOverridesTx(
+export async function setCustomerPriceListTx(
   tx: TezAccountTx,
   organizationId: string,
   customerId: string,
-  productIds?: string[]
-): Promise<Map<string, { customPriceMinor: MinorUnits; overrideDiscounts: boolean }>> {
-  const [link] = await tx
-    .select({ priceListId: priceListCustomers.priceListId })
+  priceListId: string | null
+): Promise<void> {
+  if (priceListId === null) {
+    await tx
+      .delete(priceListCustomers)
+      .where(and(eq(priceListCustomers.organizationId, organizationId), eq(priceListCustomers.customerId, customerId)));
+
+    return;
+  }
+
+  const [pl] = await tx
+    .select({ id: priceLists.id, status: priceLists.status })
+    .from(priceLists)
+    .where(and(eq(priceLists.id, priceListId), eq(priceLists.organizationId, organizationId)))
+    .limit(1);
+
+  if (!pl) {
+    throw new NotFoundError('Price list not found');
+  }
+
+  if (pl.status !== 'active') {
+    throw new DomainError('Cannot assign an archived price list to a customer', 400, 'ARCHIVED_PRICE_LIST');
+  }
+
+  await tx
+    .insert(priceListCustomers)
+    .values({ organizationId, priceListId, customerId, assignedAt: new Date() })
+    .onConflictDoUpdate({
+      target: [priceListCustomers.organizationId, priceListCustomers.customerId],
+      set: { priceListId, assignedAt: new Date() },
+    });
+}
+
+export async function listActivePriceListsSummaryTx(
+  tx: TezAccountTx,
+  organizationId: string
+): Promise<PriceListSummaryDto[]> {
+  return tx
+    .select({ id: priceLists.id, name: priceLists.name, isDefault: priceLists.isDefault })
+    .from(priceLists)
+    .where(and(eq(priceLists.organizationId, organizationId), eq(priceLists.status, 'active')))
+    .orderBy(desc(priceLists.isDefault), asc(priceLists.name));
+}
+
+export async function getCustomerPriceListMapTx(
+  tx: TezAccountTx,
+  organizationId: string,
+  customerIds: string[]
+): Promise<Map<string, string>> {
+  if (customerIds.length === 0) {
+    return new Map();
+  }
+
+  const rows = await tx
+    .select({ customerId: priceListCustomers.customerId, priceListId: priceListCustomers.priceListId })
     .from(priceListCustomers)
     .innerJoin(
       priceLists,
@@ -106,89 +170,9 @@ export async function lookupCustomerPriceOverridesTx(
     .where(
       and(
         eq(priceListCustomers.organizationId, organizationId),
-        eq(priceListCustomers.customerId, customerId)
+        inArray(priceListCustomers.customerId, customerIds)
       )
-    )
-    .limit(1);
+    );
 
-  if (!link) {
-    return new Map();
-  }
-
-  const itemClauses = [
-    eq(priceListItems.organizationId, organizationId),
-    eq(priceListItems.priceListId, link.priceListId),
-  ];
-
-  if (productIds && productIds.length > 0) {
-    itemClauses.push(inArray(priceListItems.productId, [...new Set(productIds)]));
-  }
-
-  const rows = await tx
-    .select()
-    .from(priceListItems)
-    .where(and(...itemClauses));
-
-  return new Map(
-    rows.map((r) => [r.productId, { customPriceMinor: r.customPriceMinor, overrideDiscounts: r.overrideDiscounts }])
-  );
-}
-
-export async function getCustomerPriceListRates(
-  db: TezAccountDb,
-  organizationId: string,
-  customerId: string,
-  productIds?: string[]
-): Promise<{ priceListId: string | null; priceListName: string | null; rates: Record<string, number> }> {
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const [link] = await tx
-        .select({ priceListId: priceLists.id, priceListName: priceLists.name })
-        .from(priceListCustomers)
-        .innerJoin(
-          priceLists,
-          and(
-            eq(priceLists.id, priceListCustomers.priceListId),
-            eq(priceLists.organizationId, organizationId),
-            eq(priceLists.status, 'active')
-          )
-        )
-        .where(
-          and(
-            eq(priceListCustomers.organizationId, organizationId),
-            eq(priceListCustomers.customerId, customerId)
-          )
-        )
-        .limit(1);
-
-      if (!link) {
-        return { priceListId: null, priceListName: null, rates: {} };
-      }
-
-      const itemClauses = [
-        eq(priceListItems.organizationId, organizationId),
-        eq(priceListItems.priceListId, link.priceListId),
-      ];
-
-      if (productIds && productIds.length > 0) {
-        itemClauses.push(inArray(priceListItems.productId, [...new Set(productIds)]));
-      }
-
-      const rows = await tx
-        .select({ productId: priceListItems.productId, customPriceMinor: priceListItems.customPriceMinor })
-        .from(priceListItems)
-        .where(and(...itemClauses));
-
-      const rates: Record<string, number> = {};
-
-      for (const r of rows) {
-        rates[r.productId] = minorToNumber(r.customPriceMinor);
-      }
-
-      return { priceListId: link.priceListId, priceListName: link.priceListName, rates };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
+  return new Map(rows.map((r) => [r.customerId, r.priceListId]));
 }

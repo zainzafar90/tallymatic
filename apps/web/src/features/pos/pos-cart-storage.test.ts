@@ -11,6 +11,7 @@ const saved: PersistedPosCart = {
     customerId: 'c1',
     customerName: 'Bilal Traders',
     customerCreditLimit: 50000,
+    priceListId: '',
     bankAccountCode: 'bank-1',
     saleType: 'paid',
     paymentMode: 'bank',

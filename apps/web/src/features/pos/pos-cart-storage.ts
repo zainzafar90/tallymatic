@@ -5,6 +5,7 @@ export interface PosCheckoutDraft {
   customerId: string;
   customerName: string;
   customerCreditLimit: number;
+  priceListId: string;
   bankAccountCode: string;
   saleType: 'paid' | 'credit';
   paymentMode: string;
@@ -32,6 +33,7 @@ export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
   customerId: '',
   customerName: '',
   customerCreditLimit: 0,
+  priceListId: '',
   bankAccountCode: '',
   saleType: 'paid',
   paymentMode: 'cash',

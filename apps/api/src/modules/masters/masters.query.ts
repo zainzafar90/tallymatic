@@ -3,12 +3,12 @@ import {
   accounts, businessUnits, categories, customers, inventoryCostLayers,
   products, suppliers, uoms, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { buildOrderedCategoryTree } from '@tezaccount/shared';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { canActorViewPublicKhata } from '../../infra/tenant-context.js';
+import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inventory/price-lists-helpers.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
-import { computeSubtreeProductCounts, resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
+import { resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
 import {
   assertMastersReadAccess,
   canReadBanks,
@@ -19,6 +19,7 @@ import {
   type MastersActorContext,
 } from './masters-access.helper.js';
 import {
+  buildMastersCategoryTree,
   buildStockFilterSql,
   serializeBusinessUnit,
   serializeCustomer,
@@ -133,7 +134,7 @@ export async function getMastersOverview(
       const pagedSupQ = limit !== undefined ? supQ.limit(limit).offset(offset) : supQ;
       const pagedProdQ = limit !== undefined ? prodQ.limit(limit).offset(offset) : prodQ;
 
-      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, catCountRows, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
+      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, catCountRows, priceLists, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
         loadCustomers ? pagedCustQ : Promise.resolve([]),
         loadSuppliers ? pagedSupQ : Promise.resolve([]),
         loadProducts ? pagedProdQ : Promise.resolve([]),
@@ -148,50 +149,36 @@ export async function getMastersOverview(
               .where(and(eq(products.organizationId, organizationId), sql`${products.categoryId} IS NOT NULL`))
               .groupBy(products.categoryId)
           : Promise.resolve([]),
+        allowCustomers ? listActivePriceListsSummaryTx(tx, organizationId) : Promise.resolve([]),
         loadProducts && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(prodWhere) : Promise.resolve([]),
         loadCustomers && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere) : Promise.resolve([]),
         loadSuppliers && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(suppliers).where(supWhere) : Promise.resolve([]),
       ]);
 
       const pageProdIds = productRows.map((p) => p.id);
-      const stockAggRows = pageProdIds.length > 0
-        ? await tx
-            .select({ productId: inventoryCostLayers.productId, qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)` })
-            .from(inventoryCostLayers)
-            .innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
-            .where(
-              and(
-                eq(inventoryCostLayers.organizationId, organizationId),
-                sql`${inventoryCostLayers.qtyRemainingBase} > 0`,
-                ne(warehouses.warehouseType, 'quarantine_claim'),
-                limit !== undefined ? inArray(inventoryCostLayers.productId, pageProdIds) : sql`true`
+      const [stockAggRows, custPriceMap] = await Promise.all([
+        pageProdIds.length > 0
+          ? tx
+              .select({ productId: inventoryCostLayers.productId, qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)` })
+              .from(inventoryCostLayers)
+              .innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
+              .where(
+                and(
+                  eq(inventoryCostLayers.organizationId, organizationId),
+                  sql`${inventoryCostLayers.qtyRemainingBase} > 0`,
+                  ne(warehouses.warehouseType, 'quarantine_claim'),
+                  limit !== undefined ? inArray(inventoryCostLayers.productId, pageProdIds) : sql`true`
+                )
               )
-            )
-            .groupBy(inventoryCostLayers.productId)
-        : [];
+              .groupBy(inventoryCostLayers.productId)
+          : Promise.resolve([]),
+        customerRows.length > 0
+          ? getCustomerPriceListMapTx(tx, organizationId, customerRows.map((c) => c.id))
+          : Promise.resolve(new Map<string, string>()),
+      ]);
 
       const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
-      const countByCat = new Map<string, number>();
-
-      for (const row of catCountRows) {
-        if (row.categoryId) {
-          countByCat.set(row.categoryId, row.cnt);
-        }
-      }
-
-      const subtreeCountByCat = computeSubtreeProductCounts(categoryRows, countByCat);
-      const orderedCategories = buildOrderedCategoryTree(
-        categoryRows.map((cat) => ({
-          id: cat.id,
-          name: cat.name,
-          parentId: cat.parentId,
-          path: cat.path,
-          depth: cat.depth,
-          status: cat.status,
-          productCount: countByCat.get(cat.id) ?? 0,
-          subtreeProductCount: subtreeCountByCat.get(cat.id) ?? 0,
-        }))
-      );
+      const orderedCategories = buildMastersCategoryTree(categoryRows, catCountRows);
       const hideTokens = !canActorViewPublicKhata(actor);
       const bankAccounts = accountRows
         .filter((acct) => acct.isBankOrCash && acct.status === 'active')
@@ -203,13 +190,14 @@ export async function getMastersOverview(
           customers: custCnt?.cnt ?? customerRows.length,
           suppliers: supCnt?.cnt ?? supplierRows.length,
         },
-        customers: customerRows.map((c) => serializeCustomer(c, hideTokens)),
+        customers: customerRows.map((c) => serializeCustomer(c, hideTokens, custPriceMap.get(c.id) ?? null)),
         suppliers: supplierRows.map(serializeSupplier),
         products: productRows.map((p) => serializeProduct(p, stockByProduct.get(p.id) ?? 0, hideCost)),
         businessUnits: unitRows.map(serializeBusinessUnit),
         bankAccounts,
         uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
         categories: orderedCategories,
+        priceLists,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

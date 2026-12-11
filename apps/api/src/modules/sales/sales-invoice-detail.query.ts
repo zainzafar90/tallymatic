@@ -7,6 +7,7 @@ import {
   invoiceUnitSlices,
   journalLines,
   organizations,
+  priceLists,
   products,
   salesInvoiceLines,
   salesInvoices,
@@ -58,8 +59,11 @@ export async function getSalesInvoiceDetail(
         throw new ForbiddenError(`Permission "${requiredScope}:view" is required to view this document`);
       }
 
-      const [[cust], lines, slices, jLines] = await Promise.all([
+      const [[cust], [priceList], lines, slices, jLines] = await Promise.all([
         tx.select().from(customers).where(and(eq(customers.id, inv.customerId), eq(customers.organizationId, organizationId))).limit(1),
+        inv.priceListId
+          ? tx.select({ name: priceLists.name }).from(priceLists).where(and(eq(priceLists.id, inv.priceListId), eq(priceLists.organizationId, organizationId))).limit(1)
+          : Promise.resolve([]),
         tx.select().from(salesInvoiceLines).where(and(eq(salesInvoiceLines.invoiceId, inv.id), eq(salesInvoiceLines.organizationId, organizationId))).orderBy(asc(salesInvoiceLines.lineNo)),
         tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, inv.docType), eq(invoiceUnitSlices.documentId, inv.id))),
         inv.journalEntryId ? tx.select().from(journalLines).where(and(eq(journalLines.journalEntryId, inv.journalEntryId), eq(journalLines.organizationId, organizationId))).orderBy(asc(journalLines.lineNo)) : Promise.resolve([]),
@@ -108,6 +112,7 @@ export async function getSalesInvoiceDetail(
         invoice: {
           id: inv.id, docType: inv.docType, origin: inv.origin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
           dueDate: inv.dueDate, status: inv.status, reference: inv.reference ?? '', notes: inv.notes ?? '',
+          priceListId: inv.priceListId ?? null, priceListName: priceList?.name ?? null,
           fbrInvoiceNumber: inv.fbrInvoiceNumber ?? '',
           subtotal: minorToNumber(inv.subtotalMinor), discount: minorToNumber(inv.discountMinor),
           tax: minorToNumber(inv.taxMinor), total: minorToNumber(inv.totalMinor),
@@ -127,7 +132,10 @@ export async function getSalesInvoiceDetail(
             id: l.id, productId: l.productId, productCode: prod?.code ?? '', productName: prod?.name ?? 'Item',
             businessUnitId: l.businessUnitId, unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
             qty: Number(l.qtyUom), qtyBase: Number(l.qtyBase), creditedQty: Number(l.creditedQtyBase),
-            unitPrice: minorToNumber(l.unitPriceMinor), discount: minorToNumber(l.discountMinor),
+            unitPrice: minorToNumber(l.unitPriceMinor),
+            listPrice: l.listPriceMinor !== null ? minorToNumber(l.listPriceMinor) : null,
+            priceSource: l.priceSource,
+            discount: minorToNumber(l.discountMinor),
             tax: minorToNumber(l.taxMinor), lineTotal: minorToNumber(l.lineTotalMinor), claimExpiresAt: l.claimExpiresAt,
           };
         }),

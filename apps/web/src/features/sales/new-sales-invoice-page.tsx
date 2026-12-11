@@ -22,7 +22,7 @@ import type { PrintTemplateKind } from './invoice-print-modal';
 import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
 import { createEmptySalesLine, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import { SalesLinesEditor } from './sales-lines/sales-lines-editor';
-import { useInvoicePreview } from './sales-preview.api';
+import { toPriceListOverride, useInvoicePreview } from './sales-preview.api';
 import { useCustomerStatement, useSalesInvoiceDetail, useSalesRegister } from './sales-register.queries';
 import type { Settlement } from './settlement-plan';
 import { SettlementToggle } from './settlement-toggle';
@@ -36,7 +36,7 @@ export interface NewSalesInvoicePageProps {
   initialCopyInvoiceId?: string;
 }
 
-const EMPTY_HDR = () => ({ invoiceDate: todayPktIsoDate(), dueDate: '', reference: '', salespersonId: '', notes: '' });
+const EMPTY_HDR = () => ({ invoiceDate: todayPktIsoDate(), dueDate: '', reference: '', salespersonId: '', notes: '', priceListId: '' });
 const EMPTY_RCP = { amount: '', bank: '', mode: 'cash' };
 
 export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopyInvoiceId }: NewSalesInvoicePageProps) {
@@ -78,8 +78,8 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const settlement = settlementChoice ?? defaultSettlement({ customerId, customerName: selectedCustomer?.businessName ?? fallbackParty?.name });
   const typedReceipt = settlement === 'now' ? rcp.amount.trim() : '';
   const previewQuery = useInvoicePreview({
-    customerId, invoiceDate: hdr.invoiceDate, inlineReceiptAmountMajor: typedReceipt || undefined,
-    lines: previewLinesOf(lines),
+    customerId, priceListId: toPriceListOverride(hdr.priceListId), invoiceDate: hdr.invoiceDate,
+    inlineReceiptAmountMajor: typedReceipt || undefined, lines: previewLinesOf(lines),
     enabled: Boolean(regQuery.data && customerId),
   });
 
@@ -157,13 +157,14 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
         />
         <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlementChoice} />
         <InvoiceHeaderCard
-          salespeople={data.salespeople} activeCustomerId={customerId} selectedCustomer={customerSummary}
+          salespeople={data.salespeople} priceLists={data.priceLists} activeCustomerId={customerId} selectedCustomer={customerSummary}
           customerFallback={customerFallback || undefined} invoiceDate={hdr.invoiceDate} dueDate={hdr.dueDate} reference={hdr.reference}
-          salespersonId={hdr.salespersonId} notes={hdr.notes} currencyPrefix={currencyPrefix}
+          salespersonId={hdr.salespersonId} priceListId={hdr.priceListId} appliedPriceListName={preview?.priceListName} notes={hdr.notes} currencyPrefix={currencyPrefix}
           moreOpen={moreOpen} onToggleMore={() => setMoreOpen((v) => !v)} onCreateCustomer={quick.setCustomerName}
           onChangeCustomer={handleCustomerChange} onChangeDate={(invoiceDate) => setHdr((h) => ({ ...h, invoiceDate }))}
           onChangeDueDate={(dueDate) => setHdr((h) => ({ ...h, dueDate }))} onChangeRef={(reference) => setHdr((h) => ({ ...h, reference }))}
-          onChangeSalesperson={(salespersonId) => setHdr((h) => ({ ...h, salespersonId }))} onChangeNotes={(notes) => setHdr((h) => ({ ...h, notes }))}
+          onChangeSalesperson={(salespersonId) => setHdr((h) => ({ ...h, salespersonId }))}
+          onChangePriceList={(priceListId) => setHdr((h) => ({ ...h, priceListId }))} onChangeNotes={(notes) => setHdr((h) => ({ ...h, notes }))}
         />
         <SalesLinesEditor
           kind="invoice"

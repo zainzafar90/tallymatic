@@ -1,5 +1,6 @@
 import { minorToNumber } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
+import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 import type { PosCheckoutDraft, SubmittedPosSale } from './pos-cart-storage';
@@ -56,9 +57,11 @@ export function buildPosCheckoutPayload(
   }
 
   const trimmedNotes = draft.notes?.trim() || undefined;
+  const priceListOverride = toPriceListOverride(draft.priceListId ?? '');
 
   return {
     customerId: draft.customerId || undefined,
+    ...(priceListOverride !== undefined ? { priceListId: priceListOverride } : {}),
     saleDate,
     ...(isCredit ? { saleType: 'credit' as const } : {}),
     ...(isCredit && overrideCreditLimit ? { overrideCreditLimit: true } : {}),

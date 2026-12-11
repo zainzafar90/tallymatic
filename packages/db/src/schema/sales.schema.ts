@@ -67,6 +67,7 @@ export const salesInvoices = pgTable(
     customerId: uuid('customer_id')
       .notNull()
       .references(() => customers.id),
+    priceListId: uuid('price_list_id'),
     salespersonId: uuid('salesperson_id').references(() => employees.id),
     invoiceDate: varchar('invoice_date', { length: 10 }).notNull(),
     dueDate: varchar('due_date', { length: 10 }).notNull(),
@@ -125,6 +126,8 @@ export const salesInvoiceLines = pgTable(
     qtyBase: numeric('qty_base', { precision: 18, scale: 4 }).notNull(),
     creditedQtyBase: numeric('credited_qty_base', { precision: 18, scale: 4 }).notNull().default('0'),
     unitPriceMinor: bigint('unit_price_minor', { mode: 'bigint' }).notNull(),
+    listPriceMinor: bigint('list_price_minor', { mode: 'bigint' }),
+    priceSource: varchar('price_source', { length: 24 }).notNull().default('catalog'),
     discountBps: integer('discount_bps').notNull().default(0),
     discountMinor: bigint('discount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     taxBps: integer('tax_bps').notNull().default(0),

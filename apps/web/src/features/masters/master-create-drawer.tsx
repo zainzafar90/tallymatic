@@ -71,6 +71,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           termDays: Number(form.termDays) || 0,
           creditLimitMajor: form.creditOrSale || '0',
           defaultDiscountPct: Number(form.defaultDiscountPct) || 0,
+          ...((data.priceLists?.length ?? 0) > 0 ? { priceListId: form.priceListId || null } : {}),
         };
 
         if (editRecord) {

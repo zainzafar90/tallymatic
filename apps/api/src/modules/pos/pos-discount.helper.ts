@@ -7,6 +7,7 @@ import type { InvoiceLineRequest } from '../sales/invoice-line-builder.js';
 interface PosDiscountInput {
   organizationId: string;
   customerId: string;
+  priceListId?: string | null;
   discountType?: 'pct' | 'amount';
   discountValue?: number;
   lines: InvoiceLineRequest[];
@@ -52,7 +53,8 @@ export async function applyPosCartDiscountTx(
     tx,
     input.organizationId,
     input.customerId,
-    input.lines.map((l) => l.productId)
+    input.lines.map((l) => l.productId),
+    input.priceListId
   );
   const discountTotalMinor = toMinor(String(value));
   const grosses = input.lines.map((line) => {

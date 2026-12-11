@@ -4,6 +4,7 @@ import type { ClaimResolutionKind, ClaimSurplusMode, TrancheMode } from './khata
 
 export interface CreateCombinedInvoicePayload {
   customerId: string;
+  priceListId?: string | null;
   branchId?: string;
   invoiceDate: string;
   notes?: string;

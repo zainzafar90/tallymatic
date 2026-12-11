@@ -9,6 +9,7 @@ import {
 } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+import { getCustomerPriceListMapTx, setCustomerPriceListTx } from '../inventory/price-lists-helpers.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeCustomer } from './masters.query.js';
 
@@ -91,7 +92,11 @@ export async function createCustomer(
           throw new DomainError('Failed to create customer', 500, 'CUSTOMER_CREATE_FAILED');
         }
 
-        return serializeCustomer(created);
+        if (payload.priceListId !== undefined) {
+          await setCustomerPriceListTx(tx, organizationId, created.id, payload.priceListId);
+        }
+
+        return serializeCustomer(created, false, payload.priceListId ?? null);
       },
     });
 
@@ -154,6 +159,17 @@ export async function updateCustomer(
       throw new NotFoundError('Customer not found');
     }
 
-    return serializeCustomer(updated, input.hidePortalToken);
+    let resolvedPriceListId: string | null;
+
+    if (input.priceListId !== undefined) {
+      await setCustomerPriceListTx(tx, input.organizationId, existing.id, input.priceListId);
+      resolvedPriceListId = input.priceListId;
+    } else {
+      const assigned = await getCustomerPriceListMapTx(tx, input.organizationId, [existing.id]);
+
+      resolvedPriceListId = assigned.get(existing.id) ?? null;
+    }
+
+    return serializeCustomer(updated, input.hidePortalToken, resolvedPriceListId);
   });
 }

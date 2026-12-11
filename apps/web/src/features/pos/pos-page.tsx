@@ -6,6 +6,7 @@ import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import type { SearchPartyHit } from '../masters/masters-search.api';
+import { useMastersOverview } from '../masters/masters.queries';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
@@ -35,6 +36,7 @@ export function PosPage({ data }: PosPageProps) {
   const { currencyPrefix } = useLocale();
   const banksQuery = useActiveBankAccounts();
   const smartQuery = useSmartSettings();
+  const priceListsQuery = useMastersOverview({ limit: 1, entity: 'customers' });
   const { branches, postingBranchId } = useActiveBranch();
   const orgId = data.org.id;
   const userId = useSessionQuery().data?.user.id ?? '';
@@ -59,8 +61,10 @@ export function PosPage({ data }: PosPageProps) {
   const { draft, isNamedCustomer, openBalance, creditLimit } = usePosCustomerDraft(draftState, data.today, allowPosCreditSales);
   const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
   const bankAccounts = banksQuery.data?.accounts ?? [];
+  const priceLists = priceListsQuery.data?.priceLists ?? [];
+  const defaultPriceListId = priceLists.find((pl) => pl.isDefault)?.id;
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
-  const { pricedCart } = usePosCustomerPrices(draft.customerId, cart, isOffline);
+  const { pricedCart, priceListName } = usePosCustomerPrices(draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId);
   const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = computePosCartTotals(
     pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct
   );
@@ -113,7 +117,7 @@ export function PosPage({ data }: PosPageProps) {
     }
 
     posCheckout.clearSubmission();
-    resetFields((prev) => ({ ...prev, discountValue: '', tendered: '', notes: '', saleType: 'paid' }));
+    resetFields((prev) => ({ ...prev, discountValue: '', tendered: '', notes: '', priceListId: '', saleType: 'paid' }));
   }
 
   function handleToggleSaleType() {
@@ -151,7 +155,8 @@ export function PosPage({ data }: PosPageProps) {
     <PosCartPanel
       layout={isWorkstation ? 'workstation' : 'handheld'}
       cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
-      draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} allowPosCreditSales={allowPosCreditSales}
+      draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
+      priceLists={priceLists} activePriceListName={priceListName} allowPosCreditSales={allowPosCreditSales}
       isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} creditLimit={creditLimit}
       blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
       hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}

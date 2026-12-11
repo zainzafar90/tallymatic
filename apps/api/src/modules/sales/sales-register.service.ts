@@ -6,6 +6,7 @@ import {
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { hasActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
+import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inventory/price-lists-helpers.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadSalesCreditSummariesTx } from './sales-register-credit-summary.helper.js';
 import {
@@ -79,7 +80,7 @@ export async function listSalesInvoicesRegister(
         custQuery = tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
       }
 
-      const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust, scSummaryById] = await Promise.all([
+      const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust, scSummaryById, priceLists] = await Promise.all([
         invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`)).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
         invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
         custQuery,
@@ -87,7 +88,11 @@ export async function listSalesInvoicesRegister(
         slim ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
         slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         loadSalesCreditSummariesTx(tx, organizationId, pageScIds),
+        listActivePriceListsSummaryTx(tx, organizationId),
       ]);
+      const custPriceMap = !slim && custRows.length > 0
+        ? await getCustomerPriceListMapTx(tx, organizationId, custRows.map((c) => c.id))
+        : new Map<string, string>();
 
       const custById = new Map(custRows.map((c) => [c.id, c]));
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
@@ -148,7 +153,9 @@ export async function listSalesInvoicesRegister(
           id: c.id, accountNumber: c.accountNumber, name: c.businessName, phone: c.phone ?? '',
           termDays: c.termDays, creditLimit: minorToNumber(c.creditLimitMinor),
           openBalance: minorToNumber(balByCust.get(c.id) ?? 0n), defaultDiscountPct: c.defaultDiscountBps / 100,
+          priceListId: custPriceMap.get(c.id) ?? null,
         })),
+        priceLists,
         products: prodRows.map((p) => {
           const prodLots = lotsByProd.get(p.id) ?? [];
 

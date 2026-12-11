@@ -20,7 +20,17 @@
       "enterRate": "Kam az kam ek product ka custom rate zero se zyada likhein",
       "saved_one": "{{count}} custom rate save ho gaya",
       "saved_other": "{{count}} custom rates save ho gaye",
+      "updated": "Price list update ho gayi",
+      "rateRemoved": "Custom rate hata diya gaya",
       "customersUpdated": "Assign kiye gaye customers update ho gaye"
+    },
+    "actions": {
+      "defaultBadge": "Default",
+      "rename": "Naam Badlein",
+      "setDefault": "Default Banayein",
+      "clearDefault": "Default Hatayein",
+      "archive": "Archive Karein",
+      "activate": "Active Karein"
     },
     "rates": {
       "heading": "{{name}} — Custom Product Rates",
@@ -29,6 +39,7 @@
       "customOnly": "Sirf custom rates",
       "exportCsv": "CSV Export Karein",
       "save": "Rates Save Karein",
+      "removeRate": "{{product}} ka custom rate hatayein",
       "standardPlaceholder": "Standard",
       "columns": {
         "product": "Product",

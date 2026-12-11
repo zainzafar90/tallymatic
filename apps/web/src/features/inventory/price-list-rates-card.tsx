@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Save, Search } from 'lucide-react';
+import { Download, Save, Search, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
@@ -13,8 +13,10 @@ export interface PriceListRatesCardProps {
   draftRates: Record<string, { price: string; override: boolean }>;
   currencyPrefix: string;
   isSaving: boolean;
+  isRemoving?: boolean;
   onChangeDraft: (productId: string, next: { price: string; override: boolean }) => void;
   onSave: () => void;
+  onRemoveRate: (productId: string) => void;
 }
 
 const PAGE_SIZE = 50;
@@ -25,8 +27,10 @@ export function PriceListRatesCard({
   draftRates,
   currencyPrefix,
   isSaving,
+  isRemoving = false,
   onChangeDraft,
   onSave,
+  onRemoveRate,
 }: PriceListRatesCardProps) {
   const { t } = useTranslation('inventory');
   const [search, setSearch] = useState('');
@@ -94,6 +98,7 @@ export function PriceListRatesCard({
               <th className="py-2 text-end">{t('priceLists.rates.columns.standardPrice')}</th>
               <th className="py-2 text-end">{t('priceLists.rates.columns.customRate')}</th>
               <th className="py-2 text-center">{t('priceLists.rates.columns.overrideDiscounts')}</th>
+              <th className="py-2 text-end" />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -132,6 +137,19 @@ export function PriceListRatesCard({
                       }
                       className="size-4 cursor-pointer accent-emerald-600"
                     />
+                  </td>
+                  <td className="py-2 ps-2 text-end">
+                    {saved && (
+                      <button
+                        type="button"
+                        disabled={isRemoving}
+                        aria-label={t('priceLists.rates.removeRate', { product: prod.name })}
+                        onClick={() => onRemoveRate(prod.id)}
+                        className="inline-flex cursor-pointer items-center justify-center rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-500/15 dark:hover:text-red-400"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               );

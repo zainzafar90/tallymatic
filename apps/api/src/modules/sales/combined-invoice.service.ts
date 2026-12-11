@@ -52,6 +52,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     invoiceNumber,
     invoiceDate: input.invoiceDate,
     customerId: customer.id,
+    priceListId: input.priceListId,
     customerDiscountBps: customer.defaultDiscountBps,
     warehouseId,
     allowArchivedProducts: Boolean(input.allowArchivedForOfflinePos),
@@ -93,7 +94,8 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     .insert(salesInvoices)
     .values({
       organizationId: input.organizationId, branchId, docType: 'SI', invoiceNumber, customerId: customer.id,
-      salespersonId: commission.salespersonId, invoiceDate: input.invoiceDate, dueDate: computedDueDate,
+      priceListId: prepared.resolvedPriceListId, salespersonId: commission.salespersonId,
+      invoiceDate: input.invoiceDate, dueDate: computedDueDate,
       subtotalMinor: prepared.subtotalMinor, discountMinor: prepared.discountMinor, taxMinor: prepared.taxMinor,
       totalMinor: prepared.totalMinor, paidMinor: 0n, creditedMinor: 0n, balanceDueMinor: prepared.totalMinor,
       commissionMinor: commission.commissionMinor, status: 'approved', journalEntryId: journal.id,
@@ -109,24 +111,13 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     .insert(salesInvoiceLines)
     .values(
       prepared.preparedLines.map((line) => ({
-        organizationId: input.organizationId,
-        invoiceId: invoice.id,
-        lineNo: line.lineNo,
-        productId: line.productId,
-        businessUnitId: line.businessUnitId,
-        warehouseId,
-        uomId: line.uomId,
-        lotId: line.lotId,
-        qtyUom: String(line.qtyUom),
-        qtyBase: String(line.qtyBase),
-        unitPriceMinor: line.unitPriceMinor,
-        discountBps: line.discountBps,
-        discountMinor: line.discountMinor,
-        taxBps: line.taxBps,
-        taxMinor: line.taxMinor,
-        lineTotalMinor: line.lineTotalMinor,
-        claimExpiresAt: line.claimExpiresAt,
-        lotSupplierWarrantyUntil: line.lotSupplierWarrantyUntil,
+        organizationId: input.organizationId, invoiceId: invoice.id, lineNo: line.lineNo,
+        productId: line.productId, businessUnitId: line.businessUnitId, warehouseId,
+        uomId: line.uomId, lotId: line.lotId, qtyUom: String(line.qtyUom), qtyBase: String(line.qtyBase),
+        unitPriceMinor: line.unitPriceMinor, listPriceMinor: line.catalogueUnitPriceMinor,
+        priceSource: line.priceSource, discountBps: line.discountBps, discountMinor: line.discountMinor,
+        taxBps: line.taxBps, taxMinor: line.taxMinor, lineTotalMinor: line.lineTotalMinor,
+        claimExpiresAt: line.claimExpiresAt, lotSupplierWarrantyUntil: line.lotSupplierWarrantyUntil,
       }))
     )
     .returning();
@@ -200,6 +191,7 @@ export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoi
       idempotencyKey: input.idempotencyKey,
       requestPayload: {
         branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
+        priceListId: input.priceListId === undefined ? 'auto' : input.priceListId,
         invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
         notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
         overrideCreditLimit: Boolean(input.overrideCreditLimit),

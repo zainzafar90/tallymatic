@@ -74,6 +74,13 @@ export const createPriceListSchema = z.object({
   customerIds: z.array(z.string().uuid()).max(500).default([]),
 });
 
+export const updatePriceListSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(400).nullable().optional(),
+  isDefault: z.boolean().optional(),
+  status: z.enum(['active', 'inactive']).optional(),
+});
+
 export const upsertPriceListRatesSchema = z.object({
   items: z.array(priceListItemInputSchema).min(1).max(500),
 });
@@ -94,4 +101,5 @@ export type SmartModulesInput = z.infer<typeof smartModulesSchema>;
 export type SmartPreferencesInput = z.infer<typeof smartPreferencesSchema>;
 export type UpdateSmartSettingsInput = z.infer<typeof updateSmartSettingsSchema>;
 export type CreatePriceListInput = z.infer<typeof createPriceListSchema>;
+export type UpdatePriceListInput = z.infer<typeof updatePriceListSchema>;
 export type BatchCreateInvoicesInput = z.infer<typeof batchCreateInvoicesSchema>;

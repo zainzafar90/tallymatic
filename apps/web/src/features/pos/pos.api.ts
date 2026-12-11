@@ -2,6 +2,7 @@ import { requestJson } from '../../app/http-client';
 
 export interface PosCheckoutPayload {
   customerId?: string;
+  priceListId?: string | null;
   saleDate: string;
   saleType?: 'paid' | 'credit';
   overrideCreditLimit?: boolean;
@@ -56,13 +57,39 @@ export interface PosCustomerPricesResponse {
 export function fetchPosCustomerPrices(
   customerId: string,
   productIds: string[],
+  priceListOverride?: string | null,
+  signal?: AbortSignal
+): Promise<PosCustomerPricesResponse> {
+  const qs = new URLSearchParams();
+
+  if (productIds.length > 0) {
+    qs.set('productIds', productIds.join(','));
+  }
+
+  if (priceListOverride === null) {
+    qs.set('priceListId', 'none');
+  } else if (typeof priceListOverride === 'string') {
+    qs.set('priceListId', priceListOverride);
+  }
+
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId)}${suffix}`, {
+    signal,
+  });
+}
+
+export function fetchPosPriceListRates(
+  priceListId: string,
+  productIds: string[],
   signal?: AbortSignal
 ): Promise<PosCustomerPricesResponse> {
   const qs = productIds.length > 0 ? `?productIds=${encodeURIComponent(productIds.join(','))}` : '';
 
-  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId)}${qs}`, {
-    signal,
-  });
+  return requestJson<PosCustomerPricesResponse>(
+    `/api/pos/price-list-rates/${encodeURIComponent(priceListId)}${qs}`,
+    { signal }
+  );
 }
 
 export function postPosCheckout(

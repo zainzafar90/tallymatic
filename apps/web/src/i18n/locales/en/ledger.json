@@ -74,6 +74,9 @@
       "tax5": "Tax: 5%"
     },
     "priceListApplied": "Wholesale Price List rate applied ({{rate}})",
+    "priceTier": "Price Tier",
+    "priceTierAuto": "Tier: Auto",
+    "priceTierStandard": "Tier: Standard",
     "creditLimitExceeded": "Credit limit ({{limit}}) exceeded",
     "managerOverride": "Manager Override",
     "addItem": "+ Add Another Division Item",

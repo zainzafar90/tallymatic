@@ -18,6 +18,7 @@ export interface MasterFormState {
   ntn: string;
   stn: string;
   defaultDiscountPct: string;
+  priceListId: string;
   termDays: string;
   creditOrSale: string;
   purchaseCost: string;
@@ -44,7 +45,7 @@ export function buildInitialMasterState(
 ): MasterFormState {
   const base: MasterFormState = {
     name: '', code: '', phone: '', email: '', billingAddress: '', ntn: '', stn: '',
-    defaultDiscountPct: '0', termDays: '0', creditOrSale: '0', purchaseCost: '0',
+    defaultDiscountPct: '0', priceListId: '', termDays: '0', creditOrSale: '0', purchaseCost: '0',
     lowStockThreshold: '0', categoryId: '', productType: 'stock', barcode: '', hsCode: '',
     preferredSupplierId: '', trackShelfExpiry: false, supplierWarrantyDays: '90', customerWarrantyDays: '30',
     unitId: data.businessUnits[0]?.id ?? '', cashAccountId: '', priorityRank: '100',
@@ -61,7 +62,8 @@ export function buildInitialMasterState(
     return {
       ...base, name: c.businessName, phone: c.phone ?? '', email: c.email ?? '',
       billingAddress: c.billingAddress ?? '', ntn: c.ntn ?? '', stn: c.stn ?? '',
-      defaultDiscountPct: String(c.defaultDiscountPct ?? 0), termDays: String(c.termDays), creditOrSale: String(c.creditLimit),
+      defaultDiscountPct: String(c.defaultDiscountPct ?? 0), priceListId: c.priceListId ?? '',
+      termDays: String(c.termDays), creditOrSale: String(c.creditLimit),
     };
   }
 

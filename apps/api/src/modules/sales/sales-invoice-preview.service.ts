@@ -16,7 +16,7 @@ import {
   type PreviewSalesInvoiceInput,
 } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
+import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
 export async function previewSalesInvoice(
@@ -36,13 +36,18 @@ export async function previewSalesInvoice(
     }
 
     const prodIds = [...new Set(input.lines.map((l) => l.productId))];
-    const [prodRows, unitRows, priceOverrides, balanceMap, [settingsRow]] = await Promise.all([
+    const [prodRows, unitRows, resolvedPricing, balanceMap, [settingsRow]] = await Promise.all([
       tx
         .select()
         .from(products)
         .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))),
       tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
-      lookupCustomerPriceOverridesTx(tx, organizationId, customer.id),
+      resolvePriceOverridesTx(tx, {
+        organizationId,
+        customerId: customer.id,
+        priceListId: input.priceListId,
+        productIds: prodIds,
+      }),
       queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
       tx
         .select({ preferencesJson: orgSmartSettings.preferencesJson })
@@ -50,6 +55,7 @@ export async function previewSalesInvoice(
         .where(eq(orgSmartSettings.organizationId, organizationId))
         .limit(1),
     ]);
+    const priceOverrides = resolvedPricing.rates;
 
     const prodById = new Map(prodRows.map((p) => [p.id, p]));
     const unitById = new Map(unitRows.map((u) => [u.id, u]));
@@ -148,6 +154,8 @@ export async function previewSalesInvoice(
     return {
       customerId: customer.id,
       customerName: customer.businessName,
+      priceListId: resolvedPricing.priceListId,
+      priceListName: resolvedPricing.priceListName,
       customerBalance: minorToNumber(currentBalanceMinor),
       creditLimit: minorToNumber(customer.creditLimitMinor),
       projectedExposure: minorToNumber(projectedExposureMinor),

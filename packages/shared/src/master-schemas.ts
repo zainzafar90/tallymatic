@@ -35,6 +35,7 @@ const customerFieldsShape = {
   isTaxFiler: z.boolean(),
   portalEnabled: z.boolean().optional(),
   linkedSupplierId: z.string().uuid().nullable().optional(),
+  priceListId: z.string().uuid().nullable().optional(),
 };
 
 export const createCustomerSchema = z.object({

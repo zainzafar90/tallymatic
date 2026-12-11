@@ -41,12 +41,22 @@ describe('buildPosCheckoutPayload credit modes', () => {
     expect('saleType' in out).toBe(false);
     expect('overrideCreditLimit' in out).toBe(false);
     expect('notes' in out).toBe(false);
+    expect('priceListId' in out).toBe(false);
     expect(out.bankAccountCode).toBe('110201');
     expect(out.tenderedMajor).toBe('2000');
 
     const withNote = buildPosCheckoutPayload({ ...EMPTY_POS_DRAFT, notes: '  ep asad  ' }, cart, '2026-12-09', 'id-note');
+    const withStandardTier = buildPosCheckoutPayload({ ...EMPTY_POS_DRAFT, priceListId: 'standard' }, cart, '2026-12-09', 'id-std');
+    const withDealerTier = buildPosCheckoutPayload(
+      { ...EMPTY_POS_DRAFT, priceListId: '11111111-1111-1111-1111-111111111111' },
+      cart,
+      '2026-12-09',
+      'id-dlr'
+    );
 
     expect(withNote.notes).toBe('ep asad');
+    expect(withStandardTier.priceListId).toBeNull();
+    expect(withDealerTier.priceListId).toBe('11111111-1111-1111-1111-111111111111');
   });
 
   it('omits tenderedMajor and bankAccountCode for full credit sales', () => {

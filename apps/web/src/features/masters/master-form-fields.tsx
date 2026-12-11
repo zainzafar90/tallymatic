@@ -57,6 +57,10 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
       .filter((acct) => acct.allowPaymentReceipt)
       .map((acct) => ({ value: acct.id, label: `${acct.code} · ${acct.name}` })),
   ];
+  const priceListOptions = [
+    { value: '', label: t('masters:form.standardTier') },
+    ...(data.priceLists ?? []).map((pl) => ({ value: pl.id, label: pl.name })),
+  ];
 
   return (
     <>
@@ -101,9 +105,17 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
       )}
 
       {entity === 'customers' && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className={(data.priceLists?.length ?? 0) > 0 ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid grid-cols-2 gap-3'}>
           <Input id="master-credit" label={t('masters:form.creditLimit')} value={form.creditOrSale} onChange={(e) => onChange('creditOrSale', e.target.value)} isMono />
           <Input id="master-disc" type="number" min={0} max={100} step="0.1" label={t('masters:form.defaultDiscount')} value={form.defaultDiscountPct} onChange={(e) => onChange('defaultDiscountPct', e.target.value)} isMono />
+          {(data.priceLists?.length ?? 0) > 0 && (
+            <Select
+              label={t('masters:form.priceTier')}
+              value={form.priceListId}
+              options={priceListOptions}
+              onChange={(v) => onChange('priceListId', v)}
+            />
+          )}
         </div>
       )}
 

@@ -6,7 +6,7 @@ import type { SalesInvoiceDetailResponse } from './sales-register.api';
 
 export interface InvoiceCopySetters {
   setCustomerId: (id: string) => void;
-  setHdr: Dispatch<SetStateAction<{ invoiceDate: string; dueDate: string; reference: string; salespersonId: string; notes: string }>>;
+  setHdr: Dispatch<SetStateAction<{ invoiceDate: string; dueDate: string; reference: string; salespersonId: string; notes: string; priceListId: string }>>;
   setLines: (lines: SalesDraftLine[]) => void;
   setSelectedProducts: Dispatch<SetStateAction<Map<string, SearchProductHit>>>;
 }
@@ -23,7 +23,12 @@ export function useInvoiceCopyPrefill(detail: SalesInvoiceDetailResponse | undef
 
     prefilledRef.current = true;
     setCustomerId(detail.customer.id);
-    setHdr((h) => ({ ...h, reference: t('newInvoice.copyOf', { number: detail.invoice.invoiceNumber }), notes: detail.invoice.notes || '' }));
+    setHdr((h) => ({
+      ...h,
+      reference: t('newInvoice.copyOf', { number: detail.invoice.invoiceNumber }),
+      notes: detail.invoice.notes || '',
+      priceListId: detail.invoice.priceListId ?? '',
+    }));
 
     if (detail.lines.length === 0) {
       return;

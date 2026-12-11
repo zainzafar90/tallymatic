@@ -84,6 +84,7 @@ export type PosSaleType = (typeof POS_SALE_TYPES)[number];
 
 export const posCheckoutSchema = z.object({
   customerId: z.string().uuid().optional(),
+  priceListId: z.string().uuid().nullable().optional(),
   warehouseId: z.string().uuid().optional(),
   saleDate: isoDateSchema,
   saleType: z.enum(POS_SALE_TYPES).optional(),

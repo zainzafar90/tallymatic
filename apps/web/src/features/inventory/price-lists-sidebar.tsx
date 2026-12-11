@@ -57,7 +57,10 @@ export const PriceListsSidebar = forwardRef<HTMLDivElement, PriceListsSidebarPro
                   customers: t('priceLists.customerCount', { count: pl.customerCount }),
                 })}</p>
               </div>
-              <Badge color="zinc">{pl.status === 'active' ? t('common:status.active') : t('common:status.inactive')}</Badge>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {pl.isDefault && <Badge color="emerald">{t('priceLists.actions.defaultBadge')}</Badge>}
+                <Badge color="zinc">{pl.status === 'active' ? t('common:status.active') : t('common:status.inactive')}</Badge>
+              </div>
             </button>
           ))
         )}

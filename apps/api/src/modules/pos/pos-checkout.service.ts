@@ -133,6 +133,7 @@ export async function runPosCheckout(
         const discountedLines = await applyPosCartDiscountTx(tx, {
           organizationId,
           customerId: customer.id,
+          priceListId: payload.priceListId,
           discountType: payload.discountType,
           discountValue: payload.discountValue,
           lines: resolvedLines,
@@ -155,7 +156,7 @@ export async function runPosCheckout(
 
         const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
-          customerId: customer.id, invoiceDate: payload.saleDate,
+          customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
           notes: payload.notes?.trim() || undefined,
           allowArchivedForOfflinePos: Boolean(payload.clientOfflineId),

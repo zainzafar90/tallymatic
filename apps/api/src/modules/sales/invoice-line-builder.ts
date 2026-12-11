@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { calculateDocumentLine, computeEffectiveSaleWarranty, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
-import { businessUnits, products, stockLots, type TezAccountTx } from '@tezaccount/db';
+import { businessUnits, products, type TezAccountTx } from '@tezaccount/db';
 import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
-import { consumeInventoryTx } from '../inventory/lot-consumption.js';
-import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
+import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
+import { consumeInvoiceLineStockTx } from './invoice-line-stock.helper.js';
 import { computeSplitWarrantiesTx, type SplitWarrantySnapshot } from './split-warranty.helper.js';
 
 export interface PreConsumedStockLine {
@@ -34,6 +34,7 @@ export interface PreparedInvoiceLine {
   qtyBase: number;
   unitPriceMinor: MinorUnits;
   catalogueUnitPriceMinor: MinorUnits;
+  priceSource: 'catalog' | 'price_list' | 'manual';
   discountBps: number;
   defaultDiscountBps: number;
   discountMinor: MinorUnits;
@@ -48,6 +49,7 @@ export interface PreparedInvoiceLine {
 }
 
 export interface PreparedInvoiceTotals {
+  resolvedPriceListId: string | null;
   subtotalMinor: MinorUnits;
   discountMinor: MinorUnits;
   taxMinor: MinorUnits;
@@ -57,17 +59,21 @@ export interface PreparedInvoiceTotals {
   preparedLines: PreparedInvoiceLine[];
 }
 
-function resolveLineUnitPriceMinor(line: InvoiceLineRequest, fallbackPriceMinor: MinorUnits): MinorUnits {
+function resolveLinePrice(
+  line: InvoiceLineRequest,
+  fallbackPriceMinor: MinorUnits,
+  hasTierRate: boolean
+): { unitPriceMinor: MinorUnits; priceSource: 'catalog' | 'price_list' | 'manual' } {
   if (line.unitPriceMinor !== undefined) {
-    return minorStringToBigInt(line.unitPriceMinor);
+    return { unitPriceMinor: minorStringToBigInt(line.unitPriceMinor), priceSource: 'manual' };
   }
 
   if (line.unitPriceMajor !== undefined) {
-    return toMinor(line.unitPriceMajor);
+    return { unitPriceMinor: toMinor(line.unitPriceMajor), priceSource: 'manual' };
   }
 
   if (fallbackPriceMinor >= 0n) {
-    return fallbackPriceMinor;
+    return { unitPriceMinor: fallbackPriceMinor, priceSource: hasTierRate ? 'price_list' : 'catalog' };
   }
 
   throw new DomainError('Invoice line requires unitPriceMinor or unitPriceMajor', 400, 'MISSING_PRICE');
@@ -76,14 +82,18 @@ function resolveLineUnitPriceMinor(line: InvoiceLineRequest, fallbackPriceMinor:
 export async function prepareInvoiceLinesTx(
   tx: TezAccountTx,
   params: {
-    organizationId: string; invoiceNumber: string; invoiceDate: string; customerId: string;
+    organizationId: string; invoiceNumber: string; invoiceDate: string; customerId: string; priceListId?: string | null;
     customerDiscountBps: number; warehouseId: string; allowArchivedProducts?: boolean; lines: InvoiceLineRequest[];
   }
 ): Promise<PreparedInvoiceTotals> {
-  const [validUnits, priceOverrides] = await Promise.all([
+  const [validUnits, resolvedPricing] = await Promise.all([
     tx.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.organizationId, params.organizationId)),
-    lookupCustomerPriceOverridesTx(tx, params.organizationId, params.customerId),
+    resolvePriceOverridesTx(tx, {
+      organizationId: params.organizationId, customerId: params.customerId,
+      priceListId: params.priceListId, productIds: params.lines.map((l) => l.productId),
+    }),
   ]);
+  const priceOverrides = resolvedPricing.rates;
   const validUnitIds = new Set(validUnits.map((unit) => unit.id));
 
   let subtotalMinor = 0n;
@@ -123,7 +133,7 @@ export async function prepareInvoiceLinesTx(
     const scaledRate = reqLine.packFactor ? mulQtyMinor(reqLine.packFactor, baseRate) : baseRate;
     const fallbackPrice = !tierRate && reqLine.packCataloguePriceMinor !== undefined ? reqLine.packCataloguePriceMinor : scaledRate;
 
-    const unitPriceMinor = resolveLineUnitPriceMinor(reqLine, fallbackPrice);
+    const { unitPriceMinor, priceSource } = resolveLinePrice(reqLine, fallbackPrice, Boolean(tierRate));
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
     const explicitDiscountMinor = reqLine.discountMinor !== undefined ? minorStringToBigInt(reqLine.discountMinor) : undefined;
     const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined && explicitDiscountMinor === undefined);
@@ -137,44 +147,10 @@ export async function prepareInvoiceLinesTx(
       explicitDiscountMinor, taxRateBps: pctToBps(reqLine.taxRatePct ?? 0),
     });
 
-    let cogsMinor = 0n;
-    let splits: LayerConsumptionSplit[] = [];
-    let chosenLotId: string | null = null;
-    let chosenLot: typeof stockLots.$inferSelect | null = null;
-    let alreadyRecordedConsumption = false;
-
-    if (product.productType === 'service') {
-      alreadyRecordedConsumption = true;
-    } else if (reqLine.preConsumed) {
-      const preQty = reqLine.preConsumed.splits.reduce((s, sp) => s + sp.qtyConsumed, 0);
-
-      if (Math.abs(preQty - consumeQtyBase) > 0.0001) {
-        throw new DomainError('Dispatched GDN quantity does not match invoiced line quantity', 400, 'GDN_QTY_MISMATCH');
-      }
-
-      cogsMinor = reqLine.preConsumed.totalCostMinor;
-      splits = reqLine.preConsumed.splits;
-      chosenLotId = reqLine.preConsumed.lotId;
-      alreadyRecordedConsumption = true;
-
-      if (chosenLotId) {
-        const [lot] = await tx.select().from(stockLots)
-          .where(and(eq(stockLots.id, chosenLotId), eq(stockLots.organizationId, params.organizationId))).limit(1);
-
-        chosenLot = lot ?? null;
-      }
-    } else {
-      const method = product.trackShelfExpiry || product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
-      const stockRes = await consumeInventoryTx(tx, {
-        productId: product.id, warehouseId: params.warehouseId, qty: consumeQtyBase,
-        method, pinnedLotId: reqLine.lotId, excludeExpiredAsOf: params.invoiceDate,
-      });
-
-      cogsMinor = stockRes.consumed.totalCostMinor;
-      splits = stockRes.consumed.splits;
-      chosenLotId = stockRes.chosenLotId;
-      chosenLot = stockRes.chosenLot;
-    }
+    const { cogsMinor, splits, chosenLotId, chosenLot, alreadyRecordedConsumption } = await consumeInvoiceLineStockTx(tx, {
+      organizationId: params.organizationId, warehouseId: params.warehouseId, invoiceDate: params.invoiceDate,
+      product, consumeQtyBase, pinnedLotId: reqLine.lotId, preConsumed: reqLine.preConsumed,
+    });
 
     const splitWarranties = await computeSplitWarrantiesTx(tx, {
       organizationId: params.organizationId, invoiceDate: params.invoiceDate,
@@ -203,7 +179,7 @@ export async function prepareInvoiceLinesTx(
     preparedLines.push({
       lineNo: index + 1, productId: product.id, businessUnitId: unitId,
       uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId,
-      qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor, catalogueUnitPriceMinor: fallbackPrice,
+      qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor, catalogueUnitPriceMinor: fallbackPrice, priceSource,
       discountBps: pricing.appliedDiscountBps, defaultDiscountBps, discountMinor: pricing.discountMinor,
       taxBps: pctToBps(reqLine.taxRatePct ?? 0), taxMinor: pricing.taxMinor,
       lineTotalMinor: pricing.netTotalMinor, claimExpiresAt: warranty.claimExpiresAt,
@@ -212,5 +188,5 @@ export async function prepareInvoiceLinesTx(
     });
   }
 
-  return { subtotalMinor, discountMinor, taxMinor, totalMinor, sliceTotals, journalLines, preparedLines };
+  return { resolvedPriceListId: resolvedPricing.priceListId, subtotalMinor, discountMinor, taxMinor, totalMinor, sliceTotals, journalLines, preparedLines };
 }

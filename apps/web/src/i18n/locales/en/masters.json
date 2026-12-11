@@ -125,6 +125,8 @@
     "terms": "Credit Terms (days)",
     "creditLimit": "Credit Limit (PKR)",
     "defaultDiscount": "Default Discount %",
+    "priceTier": "Price Tier",
+    "standardTier": "Standard (Retail)",
     "defaultSupplierWarranty": "Default Supplier Warranty (days)",
     "salePrice": "Sale Price (PKR)",
     "purchaseCost": "Purchase Cost (PKR)",
