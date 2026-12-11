@@ -5,6 +5,7 @@ import { Input } from '../../components/ui/input';
 import { MultiSelect } from '../../components/ui/multi-select';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-options';
 import { useMastersOverview } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
 import { resolvePosSearchHit } from './pos-product-search';
@@ -49,7 +50,7 @@ export function PosCatalogPanel({
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
 
   const mastersCatsQuery = useMastersOverview({ limit: 1, entity: 'products' });
-  const activeCategories = (mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
+  const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
   const catalogQuery = useMastersSearch<SearchProductHit>(
     'products', debouncedTerm, true, POS_PAGE_SIZE, { inStock: true, categoryIds }, page * POS_PAGE_SIZE
@@ -173,7 +174,7 @@ export function PosCatalogPanel({
             ariaLabel={t('page.categoryAria')} allLabel={t('page.allCategories')}
             countLabel={(count) => t('page.categoriesCount', { count })} clearLabel={t('page.clearCategories')}
             searchPlaceholder={t('page.searchCategories')} value={categoryIds} className="w-52"
-            options={activeCategories.map((c) => ({ value: c.id, label: c.name }))} onChange={setCategoryIds}
+            options={activeCategories.map((c) => ({ value: c.id, label: categoryOptionLabel(c) }))} onChange={setCategoryIds}
           />
         )}
       </div>

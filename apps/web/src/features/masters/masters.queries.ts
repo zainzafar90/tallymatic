@@ -15,6 +15,7 @@ import {
   createSupplierMaster,
   fetchMastersOverview,
   type MastersOverviewParams,
+  splitFlatCategories,
   toggleMasterStatus,
   updateBusinessUnitMaster,
   updateCategoryMaster,
@@ -97,6 +98,10 @@ export function useUpdateCategoryMutation() {
     mutationFn: (vars: { id: string; payload: UpdateCategoryInput }) => updateCategoryMaster(vars.id, vars.payload),
     onSuccess: useMasterInvalidator(),
   });
+}
+
+export function useSplitFlatCategoriesMutation() {
+  return useMutation({ mutationFn: splitFlatCategories, onSuccess: useMasterInvalidator() });
 }
 
 export function useToggleMasterStatusMutation() {

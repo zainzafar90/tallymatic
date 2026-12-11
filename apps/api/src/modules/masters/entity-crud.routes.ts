@@ -4,6 +4,7 @@ import {
   createBranchSchema,
   createCategorySchema,
   createChequeBookSchema,
+  splitFlatCategoriesSchema,
   updateBranchSchema,
   updateCategorySchema,
   updateEmployeeSchema,
@@ -12,6 +13,7 @@ import {
 } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import {
+  applyFlatCategorySplits,
   createBranch,
   createCategory,
   createChequeBook,
@@ -53,6 +55,7 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/masters/categories', requireRoles('owner', 'manager'));
+  router.post('/api/masters/categories/*', requireRoles('owner', 'manager'));
   router.patch('/api/masters/categories/*', requireRoles('owner', 'manager'));
   router.post('/api/organization/branches', requireRoles('owner', 'manager'));
   router.patch('/api/organization/branches/*', requireRoles('owner', 'manager'));
@@ -112,6 +115,15 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
       responses: { 200: { description: 'Updated product category' } },
     }),
     async (c) => c.json({ ok: true, ...(await updateCategory(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('json'))) })
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post', path: '/api/masters/categories/split-flat', tags: ['Masters'],
+      request: { body: { content: { 'application/json': { schema: splitFlatCategoriesSchema } } } },
+      responses: { 200: { description: 'Split selected flat Octal-style categories into parent-child hierarchy' } },
+    }),
+    async (c) => c.json({ ok: true, ...(await applyFlatCategorySplits(db, c.get('organizationId'), c.req.valid('json'))) })
   );
 
   router.openapi(

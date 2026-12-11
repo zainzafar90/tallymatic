@@ -129,7 +129,7 @@ export function handleApiError(err: Error, c: Context): Response {
     );
   }
 
-  if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02' || pgCode === '22003') {
+  if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02' || pgCode === '22003' || pgCode === '22023') {
     logWarn('db.constraint_error', `PostgreSQL constraint/input error (${pgCode})`, {
       ...ctx,
       ...safePgFields,

@@ -4,6 +4,7 @@ import type {
   CreateCustomerInput,
   CreateProductInput,
   CreateSupplierInput,
+  SplitFlatCategoriesInput,
   UpdateBusinessUnitInput,
   UpdateCategoryInput,
   UpdateCustomerInput,
@@ -141,6 +142,13 @@ export function createCategoryMaster(payload: CreateCategoryInput) {
 export function updateCategoryMaster(id: string, payload: UpdateCategoryInput) {
   return requestJson<{ ok: boolean }>(`/api/masters/categories/${id}`, {
     method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function splitFlatCategories(payload: SplitFlatCategoriesInput) {
+  return requestJson<{ ok: boolean; splitCount: number; createdParents: number }>('/api/masters/categories/split-flat', {
+    method: 'POST',
     body: JSON.stringify(payload),
   });
 }

@@ -4,6 +4,7 @@ import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import type { MasterEntityTab } from './master-create-drawer';
 import type { MasterFormState } from './master-form-state';
 import { useMastersSearch, type SearchPartyHit } from './masters-search.api';
@@ -45,9 +46,9 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
   const unitOptions = data.businessUnits.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }));
   const categoryOptions = [
     { value: '', label: t('masters:form.uncategorized') },
-    ...(data.categories ?? [])
+    ...orderedCategoriesOf(data.categories ?? [])
       .filter((c) => c.status === 'active' || c.id === form.categoryId)
-      .map((c) => ({ value: c.id, label: c.name })),
+      .map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
   ];
   const capPolicyOptions = CAP_POLICIES.map((policy) => ({ value: policy, label: t(`masters:form.capPolicy.${policy}`) }));
   const cashOptions = [

@@ -1,0 +1,92 @@
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { categories, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { SplitFlatCategoriesInput } from '@tezaccount/shared';
+
+function parentMatchClause(parentId: string | null) {
+  return parentId === null ? isNull(categories.parentId) : eq(categories.parentId, parentId);
+}
+
+export async function applyFlatCategorySplits(db: TezAccountDb, orgId: string, input: SplitFlatCategoriesInput) {
+  return withTenantTx(db, orgId, async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`cat_tree:${orgId}`}))`);
+
+    let splitCount = 0;
+    let createdParents = 0;
+
+    for (const item of input.items) {
+      const [target] = await tx
+        .select()
+        .from(categories)
+        .where(and(eq(categories.id, item.categoryId), eq(categories.organizationId, orgId)))
+        .limit(1);
+
+      if (!target || target.parentId !== null || target.status !== 'active') {
+        continue;
+      }
+
+      let currentParentId: string | null = null;
+      const ancestorSegments = item.segments.slice(0, -1);
+      const leafName = item.segments[item.segments.length - 1] ?? target.name;
+
+      for (const seg of ancestorSegments) {
+        const [found] = await tx
+          .select({ id: categories.id })
+          .from(categories)
+          .where(and(eq(categories.organizationId, orgId), parentMatchClause(currentParentId), sql`LOWER(${categories.name}) = LOWER(${seg})`))
+          .limit(1);
+
+        if (found) {
+          currentParentId = found.id;
+        } else {
+          const inserted: Array<{ id: string }> = await tx
+            .insert(categories)
+            .values({ organizationId: orgId, parentId: currentParentId, name: seg })
+            .returning({ id: categories.id });
+          const created = inserted[0];
+
+          if (created) {
+            currentParentId = created.id;
+            createdParents += 1;
+          }
+        }
+      }
+
+      if (!currentParentId || currentParentId === target.id) {
+        continue;
+      }
+
+      const [existingLeaf] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(
+          and(
+            eq(categories.organizationId, orgId),
+            eq(categories.parentId, currentParentId),
+            sql`LOWER(${categories.name}) = LOWER(${leafName})`,
+            ne(categories.id, target.id)
+          )
+        )
+        .limit(1);
+
+      if (existingLeaf) {
+        await tx
+          .update(products)
+          .set({ categoryId: existingLeaf.id })
+          .where(and(eq(products.organizationId, orgId), eq(products.categoryId, target.id)));
+        await tx
+          .update(categories)
+          .set({ status: 'inactive' })
+          .where(and(eq(categories.id, target.id), eq(categories.organizationId, orgId)));
+      } else {
+        await tx
+          .update(categories)
+          .set({ name: leafName, parentId: currentParentId })
+          .where(and(eq(categories.id, target.id), eq(categories.organizationId, orgId)));
+      }
+
+      splitCount += 1;
+    }
+
+    return { splitCount, createdParents };
+  });
+}

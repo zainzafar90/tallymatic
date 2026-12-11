@@ -84,6 +84,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/masters/business-units$', ['divisions', 'add']),
   r('PATCH', '^/api/masters/business-units/[^/]+$', ['divisions', 'modify']),
   r('POST', '^/api/masters/categories$', ['categories', 'add']),
+  r('POST', '^/api/masters/categories/split-flat$', ['categories', 'modify']),
   r('PATCH', '^/api/masters/categories/[^/]+$', ['categories', 'modify']),
   r('POST', '^/api/pos/checkout$', ['pos_counter', 'add']),
   /* Governance, Tasks & Settings */

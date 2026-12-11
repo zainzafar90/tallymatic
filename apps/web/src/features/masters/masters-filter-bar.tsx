@@ -6,6 +6,7 @@ import { cn } from '../../components/ui/cn';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { MasterEntityTab } from './master-create-drawer';
+import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import {
   MASTER_TABS,
   STATUS_FILTER_OPTIONS,
@@ -48,7 +49,7 @@ export function MastersFilterBar({
   onSearchChange,
 }: MastersFilterBarProps) {
   const { t } = useTranslation('masters');
-  const activeCategories = categories.filter((c) => c.status === 'active');
+  const activeCategories = orderedCategoriesOf(categories).filter((c) => c.status === 'active');
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -111,7 +112,7 @@ export function MastersFilterBar({
                 className="w-48"
                 options={[
                   { value: '', label: t('page.allCategories') },
-                  ...activeCategories.map((c) => ({ value: c.id, label: c.name })),
+                  ...activeCategories.map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
                 ]}
                 onChange={onCategoryChange}
               />

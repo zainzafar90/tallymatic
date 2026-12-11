@@ -6,6 +6,7 @@ import {
   integer,
   numeric,
   pgTable,
+  smallint,
   timestamp,
   uniqueIndex,
   uuid,
@@ -40,10 +41,15 @@ export const categories = pgTable(
     organizationId: uuid('organization_id')
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
+    parentId: uuid('parent_id'),
     name: varchar('name', { length: 160 }).notNull(),
+    path: varchar('path', { length: 400 }).notNull().default(''),
+    depth: smallint('depth').notNull().default(0),
     status: varchar('status', { length: 20 }).notNull().default('active'),
   },
-  (t) => [uniqueIndex('uq_categories_org_name').on(t.organizationId, t.name)]
+  (t) => [
+    index('idx_categories_org_parent').on(t.organizationId, t.parentId),
+  ]
 );
 
 export const uoms = pgTable(
@@ -103,6 +109,7 @@ export const products = pgTable(
   },
   (t) => [
     index('idx_products_org_unit').on(t.organizationId, t.defaultBusinessUnitId),
+    index('idx_products_org_category').on(t.organizationId, t.categoryId),
     uniqueIndex('uq_products_org_code').on(t.organizationId, t.code),
   ]
 );

@@ -487,7 +487,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_sr_org_voucher_branchless
   ON sales_receipts (organization_id, doc_type, voucher_no)
   WHERE branch_id IS NULL;
 
--- Resolve any legacy case-only category duplicates before enforcing case-insensitive uniqueness
+-- Materialized ID-path category hierarchy backfill, sibling-scoped uniqueness, bounds, and cycle-safe triggers
+DROP INDEX IF EXISTS uq_categories_org_name;
+DROP INDEX IF EXISTS uq_categories_org_lower_name;
+
+UPDATE categories
+SET path = '/' || id::text || '/', depth = 0
+WHERE path = '' OR path IS NULL;
+
 DO $$
 DECLARE
   rec RECORD;
@@ -495,7 +502,8 @@ DECLARE
   candidate TEXT;
 BEGIN
   FOR rec IN (
-    SELECT id, organization_id, name, ROW_NUMBER() OVER (PARTITION BY organization_id, LOWER(name) ORDER BY (status <> 'active'), id) AS rn
+    SELECT id, organization_id, parent_id, name,
+           ROW_NUMBER() OVER (PARTITION BY organization_id, parent_id, LOWER(name) ORDER BY (status <> 'active'), id) AS rn
     FROM categories
   ) LOOP
     IF rec.rn > 1 THEN
@@ -504,6 +512,7 @@ BEGIN
       WHILE EXISTS (
         SELECT 1 FROM categories c2
         WHERE c2.organization_id = rec.organization_id
+          AND c2.parent_id IS NOT DISTINCT FROM rec.parent_id
           AND c2.id <> rec.id
           AND LOWER(c2.name) = LOWER(candidate)
       ) LOOP
@@ -515,8 +524,115 @@ BEGIN
   END LOOP;
 END $$;
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_org_lower_name
-  ON categories (organization_id, LOWER(name));
+CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_org_parent_lower_name
+  ON categories (organization_id, parent_id, LOWER(name)) NULLS NOT DISTINCT;
+
+CREATE INDEX IF NOT EXISTS idx_categories_org_path_prefix
+  ON categories (organization_id, path text_pattern_ops);
+
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS chk_categories_depth_bounds;
+ALTER TABLE categories ADD CONSTRAINT chk_categories_depth_bounds
+  CHECK (depth >= 0 AND depth <= 8);
+
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS chk_categories_path_format;
+ALTER TABLE categories ADD CONSTRAINT chk_categories_path_format
+  CHECK (path LIKE '/%/');
+
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS chk_categories_no_self_parent;
+ALTER TABLE categories ADD CONSTRAINT chk_categories_no_self_parent
+  CHECK (parent_id IS NULL OR parent_id <> id);
+
+CREATE OR REPLACE FUNCTION fn_categories_sync_tree()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_parent_path TEXT;
+  v_parent_depth SMALLINT;
+  v_subtree_height INT := 0;
+  v_new_depth INT;
+BEGIN
+  IF NEW.id IS NULL THEN
+    NEW.id := gen_random_uuid();
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.parent_id IS NOT DISTINCT FROM NEW.parent_id AND NEW.path LIKE '/%/' THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('cat_tree:' || NEW.organization_id::text));
+
+  IF NEW.parent_id IS NULL THEN
+    NEW.path := '/' || NEW.id::text || '/';
+    NEW.depth := 0;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.parent_id = NEW.id THEN
+    RAISE EXCEPTION 'Category cannot be its own parent' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT path, depth INTO v_parent_path, v_parent_depth
+  FROM categories
+  WHERE id = NEW.parent_id AND organization_id = NEW.organization_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Parent category not found in organization' USING ERRCODE = '23503';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.path <> '' AND v_parent_path LIKE OLD.path || '%' THEN
+    RAISE EXCEPTION 'Cannot move category into its own descendant' USING ERRCODE = '22023';
+  END IF;
+
+  v_new_depth := v_parent_depth + 1;
+
+  IF TG_OP = 'UPDATE' AND OLD.path <> '' THEN
+    SELECT COALESCE(MAX(depth) - OLD.depth, 0) INTO v_subtree_height
+    FROM categories
+    WHERE organization_id = NEW.organization_id
+      AND path LIKE OLD.path || '%'
+      AND id <> NEW.id;
+  END IF;
+
+  IF v_new_depth + v_subtree_height > 8 THEN
+    RAISE EXCEPTION 'Category hierarchy cannot exceed maximum depth of 8' USING ERRCODE = '22023';
+  END IF;
+
+  NEW.path := v_parent_path || NEW.id::text || '/';
+  NEW.depth := v_new_depth::smallint;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_categories_sync_tree ON categories;
+CREATE TRIGGER trg_categories_sync_tree
+  BEFORE INSERT OR UPDATE OF parent_id ON categories
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_categories_sync_tree();
+
+CREATE OR REPLACE FUNCTION fn_categories_cascade_descendants()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  UPDATE categories
+  SET
+    path = NEW.path || SUBSTRING(path FROM LENGTH(OLD.path) + 1),
+    depth = (depth + (NEW.depth - OLD.depth))::smallint
+  WHERE organization_id = NEW.organization_id
+    AND id <> NEW.id
+    AND path LIKE OLD.path || '%';
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_categories_cascade_descendants ON categories;
+CREATE TRIGGER trg_categories_cascade_descendants
+  AFTER UPDATE OF parent_id ON categories
+  FOR EACH ROW
+  WHEN (OLD.path IS DISTINCT FROM NEW.path)
+  EXECUTE FUNCTION fn_categories_cascade_descendants();
 
 -- 4. Composite (organization_id, id) unique anchors + complete tenant-scoped FKs (FK checks bypass RLS)
 DO $$
@@ -542,6 +658,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_warehouses_org_id') THEN
     ALTER TABLE warehouses ADD CONSTRAINT uq_warehouses_org_id UNIQUE (organization_id, id);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_categories_org_id') THEN
+    ALTER TABLE categories ADD CONSTRAINT uq_categories_org_id UNIQUE (organization_id, id);
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_products_org_id') THEN
     ALTER TABLE products ADD CONSTRAINT uq_products_org_id UNIQUE (organization_id, id);
   END IF;
@@ -558,6 +677,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_omp_org_role') THEN
     ALTER TABLE org_member_policies ADD CONSTRAINT fk_omp_org_role
       FOREIGN KEY (organization_id, role_id) REFERENCES roles (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_categories_org_parent') THEN
+    ALTER TABLE categories ADD CONSTRAINT fk_categories_org_parent
+      FOREIGN KEY (organization_id, parent_id) REFERENCES categories (organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_products_org_category') THEN
+    ALTER TABLE products ADD CONSTRAINT fk_products_org_category
+      FOREIGN KEY (organization_id, category_id) REFERENCES categories (organization_id, id);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_jl_org_entry') THEN
     ALTER TABLE journal_lines ADD CONSTRAINT fk_jl_org_entry

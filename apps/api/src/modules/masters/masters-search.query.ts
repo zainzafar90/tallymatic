@@ -8,6 +8,7 @@ import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination
 import { currentRequestBranchId } from '../../infra/request-branch.js';
 import { canActorViewPublicKhata, resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
 import { assertMastersSearchAccess, type MastersActorContext } from './masters-access.helper.js';
 
 export interface MastersSearchInput {
@@ -125,7 +126,9 @@ export async function searchMastersEntity(
       }
 
       if (input.categoryIds && input.categoryIds.length > 0) {
-        clauses.push(inArray(products.categoryId, input.categoryIds));
+        const expandedIds = await resolveCategorySubtreeIdsTx(tx, organizationId, input.categoryIds);
+
+        clauses.push(inArray(products.categoryId, expandedIds));
       }
 
       if (input.inStock) {

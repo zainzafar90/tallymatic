@@ -1,17 +1,25 @@
-import { Archive, Check, Pencil, RotateCcw, X } from 'lucide-react';
+import { Archive, Check, ChevronDown, ChevronRight, FolderPlus, Pencil, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { MAX_CATEGORY_DEPTH } from '@tezaccount/shared';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
 import { Input } from '../../components/ui/input';
+import { Select, type SelectOption } from '../../components/ui/select';
 import { StatusBadge } from '../../components/ui/status-badge';
 import type { CategoryMasterDto } from './masters.types';
 
 export interface CategoriesTableRowProps {
   category: CategoryMasterDto;
+  isExpanded: boolean;
   isEditing: boolean;
   editingName: string;
+  editingParentId: string;
+  parentOptions: SelectOption[];
   isBusy: boolean;
+  onToggleExpand: () => void;
+  onAddSubcategory: () => void;
   onChangeEditingName: (val: string) => void;
+  onChangeEditingParentId: (val: string) => void;
   onStartEdit: () => void;
   onSaveEdit: () => void;
   onCancelEdit: () => void;
@@ -21,10 +29,16 @@ export interface CategoriesTableRowProps {
 
 export function CategoriesTableRow({
   category,
+  isExpanded,
   isEditing,
   editingName,
+  editingParentId,
+  parentOptions,
   isBusy,
+  onToggleExpand,
+  onAddSubcategory,
   onChangeEditingName,
+  onChangeEditingParentId,
   onStartEdit,
   onSaveEdit,
   onCancelEdit,
@@ -33,14 +47,17 @@ export function CategoriesTableRow({
 }: CategoriesTableRowProps) {
   const { t } = useTranslation(['masters', 'common']);
   const isActive = category.status === 'active';
-  const prodCount = category.productCount ?? 0;
-  const countLabel = t('masters:categories.productsCount', { count: prodCount });
+  const depth = category.depth ?? 0;
+  const hasChildren = Boolean(category.hasChildren);
+  const directCount = category.productCount ?? 0;
+  const totalCount = category.subtreeProductCount ?? directCount;
+  const countLabel = t('masters:categories.productsCount', { count: totalCount });
 
   return (
-    <li className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 flex-1">
+    <li className="flex flex-col gap-2.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 flex-1" style={{ paddingInlineStart: `${Math.min(depth, 6) * 18}px` }}>
         {isEditing ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Input
               value={editingName}
               onChange={(e) => onChangeEditingName(e.target.value)}
@@ -52,9 +69,19 @@ export function CategoriesTableRow({
                   onCancelEdit();
                 }
               }}
-              className="h-8 text-xs"
+              className="h-8 min-w-[140px] flex-1 text-xs"
               autoFocus
             />
+            <div className="w-44">
+              <Select
+                compact
+                searchable
+                ariaLabel={t('masters:categories.parentLabel')}
+                value={editingParentId}
+                options={parentOptions}
+                onChange={onChangeEditingParentId}
+              />
+            </div>
             <Button
               size="xs"
               variant="primary"
@@ -69,7 +96,19 @@ export function CategoriesTableRow({
             </Button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            {hasChildren ? (
+              <button
+                type="button"
+                aria-label={isExpanded ? t('masters:categories.collapse') : t('masters:categories.expand')}
+                onClick={onToggleExpand}
+                className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                {isExpanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5 rtl:rotate-180" />}
+              </button>
+            ) : (
+              <span className="inline-block size-5 shrink-0" />
+            )}
             <span className={cn('truncate text-sm font-medium text-zinc-950 dark:text-white', !isActive && 'text-zinc-400 line-through dark:text-zinc-500')}>
               {category.name}
             </span>
@@ -79,7 +118,7 @@ export function CategoriesTableRow({
       </div>
 
       <div className="flex items-center justify-between gap-3 sm:justify-end">
-        {onFilterByCategory && isActive && prodCount > 0 ? (
+        {onFilterByCategory && isActive && totalCount > 0 ? (
           <button
             type="button"
             onClick={() => onFilterByCategory(category.id)}
@@ -92,6 +131,11 @@ export function CategoriesTableRow({
         )}
 
         <div className="inline-flex items-center gap-1">
+          {!isEditing && isActive && depth < MAX_CATEGORY_DEPTH && (
+            <Button size="xs" variant="ghost" disabled={isBusy} title={t('masters:categories.addSub')} onClick={onAddSubcategory}>
+              <FolderPlus className="size-3" /> {t('masters:categories.subShort')}
+            </Button>
+          )}
           {!isEditing && (
             <Button size="xs" variant="outline" disabled={isBusy} onClick={onStartEdit}>
               <Pencil className="size-3" /> {t('common:actions.edit')}

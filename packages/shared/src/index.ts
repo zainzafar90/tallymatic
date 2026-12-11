@@ -30,4 +30,5 @@ export * from './price-lists-settings-schemas.js';
 export * from './accounts-profile-schemas.js';
 export * from './void-refund-schemas.js';
 export * from './party-crud-schemas.js';
+export * from './category-tree.js';
 export * from './uom-qty.js';

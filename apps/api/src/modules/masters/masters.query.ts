@@ -3,10 +3,12 @@ import {
   accounts, businessUnits, categories, customers, inventoryCostLayers,
   products, suppliers, uoms, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
+import { buildOrderedCategoryTree } from '@tezaccount/shared';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { canActorViewPublicKhata } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { computeSubtreeProductCounts, resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
 import {
   assertMastersReadAccess,
   canReadBanks,
@@ -92,7 +94,9 @@ export async function getMastersOverview(
       }
 
       if (opts?.categoryId) {
-        prodClauses.push(eq(products.categoryId, opts.categoryId));
+        const subtreeIds = await resolveCategorySubtreeIdsTx(tx, organizationId, [opts.categoryId]);
+
+        prodClauses.push(inArray(products.categoryId, subtreeIds));
       }
 
       if (opts?.businessUnitId) {
@@ -167,10 +171,26 @@ export async function getMastersOverview(
         : [];
 
       const stockByProduct = new Map(stockAggRows.map((row) => [row.productId, Number(row.qty)]));
-      const countByCat = new Map(
-        catCountRows
-          .filter((row): row is { categoryId: string; cnt: number } => Boolean(row.categoryId))
-          .map((row) => [row.categoryId, row.cnt])
+      const countByCat = new Map<string, number>();
+
+      for (const row of catCountRows) {
+        if (row.categoryId) {
+          countByCat.set(row.categoryId, row.cnt);
+        }
+      }
+
+      const subtreeCountByCat = computeSubtreeProductCounts(categoryRows, countByCat);
+      const orderedCategories = buildOrderedCategoryTree(
+        categoryRows.map((cat) => ({
+          id: cat.id,
+          name: cat.name,
+          parentId: cat.parentId,
+          path: cat.path,
+          depth: cat.depth,
+          status: cat.status,
+          productCount: countByCat.get(cat.id) ?? 0,
+          subtreeProductCount: subtreeCountByCat.get(cat.id) ?? 0,
+        }))
       );
       const hideTokens = !canActorViewPublicKhata(actor);
       const bankAccounts = accountRows
@@ -189,12 +209,7 @@ export async function getMastersOverview(
         businessUnits: unitRows.map(serializeBusinessUnit),
         bankAccounts,
         uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
-        categories: categoryRows.map((cat) => ({
-          id: cat.id,
-          name: cat.name,
-          status: cat.status,
-          productCount: countByCat.get(cat.id) ?? 0,
-        })),
+        categories: orderedCategories,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

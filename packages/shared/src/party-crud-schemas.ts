@@ -23,11 +23,25 @@ export const previewSalesInvoiceSchema = z.object({
 
 export const createCategorySchema = z.object({
   name: z.string().trim().min(2).max(160),
+  parentId: z.string().uuid().nullable().optional(),
 });
 
 export const updateCategorySchema = z.object({
   name: z.string().trim().min(2).max(160).optional(),
+  parentId: z.string().uuid().nullable().optional(),
   status: z.enum(['active', 'inactive']).optional(),
+});
+
+export const splitFlatCategoriesSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        categoryId: z.string().uuid(),
+        segments: z.array(z.string().trim().min(2).max(160)).min(2).max(6),
+      })
+    )
+    .min(1)
+    .max(200),
 });
 
 export const createBranchSchema = z.object({
@@ -87,6 +101,7 @@ export const updateEmployeeSchema = z.object({
 export type PreviewSalesInvoiceInput = z.infer<typeof previewSalesInvoiceSchema>;
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+export type SplitFlatCategoriesInput = z.infer<typeof splitFlatCategoriesSchema>;
 export type CreateBranchInput = z.infer<typeof createBranchSchema>;
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>;
 export type UpdateWarehouseInput = z.infer<typeof updateWarehouseSchema>;

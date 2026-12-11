@@ -74,7 +74,19 @@
     "emptyArchived": "No archived categories.",
     "added": "Category \"{{name}}\" added",
     "renamed": "Category renamed to \"{{name}}\"",
-    "marked": "Category \"{{name}}\" marked {{status}}"
+    "marked": "Category \"{{name}}\" marked {{status}}",
+    "topLevel": "Top-level category",
+    "parentLabel": "Parent category",
+    "addSub": "Add subcategory under this category",
+    "subShort": "Sub",
+    "expand": "Expand subcategories",
+    "collapse": "Collapse subcategories",
+    "splitFlatButton": "Split flat names ({{count}})",
+    "splitTitle": "Convert {{count}} flat names into subcategories",
+    "splitHint": "Review each detected \"Parent : Child\" or \"Parent - Child\" name. Uncheck any you prefer to keep flat — products stay linked automatically.",
+    "selectAll": "Select all",
+    "applySplit": "Apply Split ({{count}})",
+    "splitSuccess": "Organized {{count}} categories into hierarchy"
   },
   "titles": {
     "create": {

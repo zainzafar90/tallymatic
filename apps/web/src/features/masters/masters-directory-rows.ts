@@ -1,6 +1,7 @@
 import type { ParseKeys, TFunction } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { StockFilterValue } from '../../app/nav-items';
+import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import type { MasterEntityTab } from './master-create-drawer';
 import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
 
@@ -95,7 +96,7 @@ export function buildDirectoryRows(params: {
   const { data, activeTab, stockFilter, statusFilter = 'all', search, currencyPrefix, t } = params;
   const term = search.trim().toLowerCase();
   const unitNameById = new Map(data.businessUnits.map((u) => [u.id, u.name]));
-  const catNameById = new Map((data.categories ?? []).map((c) => [c.id, c.name]));
+  const catNameById = new Map(orderedCategoriesOf(data.categories ?? []).map((c) => [c.id, categoryOptionLabel(c)]));
   const bankNameById = new Map(data.bankAccounts.map((b) => [b.id, `${b.code} ${b.name}`]));
 
   const unitAccountLabel = (accountId: string | null | undefined): string => {

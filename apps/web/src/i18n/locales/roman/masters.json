@@ -74,7 +74,19 @@
     "emptyArchived": "Koi archived category nahi hai.",
     "added": "Category \"{{name}}\" shamil ho gayi",
     "renamed": "Category ka naam \"{{name}}\" rakh diya gaya",
-    "marked": "Category \"{{name}}\" ko {{status}} kar diya gaya"
+    "marked": "Category \"{{name}}\" ko {{status}} kar diya gaya",
+    "topLevel": "Buniyaadi category (Top-level)",
+    "parentLabel": "Parent category",
+    "addSub": "Is ke neeche subcategory banayein",
+    "subShort": "Sub",
+    "expand": "Subcategories kholein",
+    "collapse": "Subcategories band karein",
+    "splitFlatButton": "Flat naam taqseem karein ({{count}})",
+    "splitTitle": "{{count}} flat naamon ko subcategories banayein",
+    "splitHint": "Har \"Parent : Child\" ya \"Parent - Child\" naam check karein. Jo flat rakhni ho usay uncheck karein — products khud-ba-khud juray rahenge.",
+    "selectAll": "Sab chunein",
+    "applySplit": "Taqseem Lagayein ({{count}})",
+    "splitSuccess": "{{count}} categories tree mein tarteeb ho gayin"
   },
   "titles": {
     "create": {

@@ -81,8 +81,14 @@ export interface BusinessUnitMasterDto {
 export interface CategoryMasterDto {
   id: string;
   name: string;
+  parentId?: string | null;
+  path?: string;
+  depth?: number;
   status: string;
   productCount?: number;
+  subtreeProductCount?: number;
+  fullPathName?: string;
+  hasChildren?: boolean;
 }
 
 export interface BankAccountOptionDto {
