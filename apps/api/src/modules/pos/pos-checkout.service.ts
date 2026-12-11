@@ -154,15 +154,12 @@ export async function runPosCheckout(
         }
 
         const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
-          organizationId,
-          actorId,
-          warehouseId: payload.warehouseId,
-          branchId: checkoutBranchId,
-          customerId: customer.id,
-          invoiceDate: payload.saleDate,
+          organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
+          customerId: customer.id, invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
-          skipCreditLimitCheck: true,
-          lines: discountedLines,
+          notes: payload.notes?.trim() || undefined,
+          allowArchivedForOfflinePos: Boolean(payload.clientOfflineId),
+          skipCreditLimitCheck: true, lines: discountedLines,
         });
 
         const totalMinor = invoice.totalMinor;
@@ -181,17 +178,11 @@ export async function runPosCheckout(
 
         const changeMinor = tenderedMinor - totalMinor;
         const payRes = await recordTranchePaymentInTx(tx, {
-          organizationId,
-          actorId,
-          branchId: checkoutBranchId,
-          customerId: customer.id,
-          invoiceId: invoice.id,
-          paymentDate: payload.saleDate,
-          amountMinor: totalMinor.toString(),
-          paymentMode: payload.paymentMode,
-          bankAccountCode: bankCode,
-          allocationMode: 'pro_rata',
+          organizationId, actorId, branchId: checkoutBranchId, customerId: customer.id, invoiceId: invoice.id,
+          paymentDate: payload.saleDate, amountMinor: totalMinor.toString(), paymentMode: payload.paymentMode,
+          bankAccountCode: bankCode, allocationMode: 'pro_rata',
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : invoice.invoiceNumber,
+          notes: payload.notes?.trim() || undefined,
         });
 
         return buildPosReceiptDto({

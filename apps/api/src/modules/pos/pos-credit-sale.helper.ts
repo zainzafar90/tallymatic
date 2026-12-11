@@ -49,6 +49,7 @@ export type PosReceiptDto = {
   balanceDueMinor: string;
   tendered: number;
   change: number;
+  notes: string;
   items: PosReceiptItemDto[];
 };
 
@@ -93,6 +94,7 @@ export function buildPosReceiptDto(params: BuildPosReceiptParams): PosReceiptDto
     balanceDueMinor: params.balanceDueMinor.toString(),
     tendered: minorToNumber(params.tenderedMinor),
     change: minorToNumber(params.changeMinor),
+    notes: invoice.notes ?? '',
     items: insertedLines.map((l) => ({
       productName: prodById.get(l.productId)?.name ?? 'Item',
       qty: Number(l.qtyUom),
@@ -158,23 +160,15 @@ export async function executePosCreditSaleTx(
   }
 
   const reference = payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale';
+  const notes = payload.notes?.trim() || undefined;
   const { invoice, insertedLines, inlineReceiptResult } = await createCombinedInvoiceInTx(tx, {
-    organizationId,
-    actorId,
-    warehouseId: payload.warehouseId,
-    branchId: checkoutBranchId,
-    customerId: customer.id,
-    invoiceDate: payload.saleDate,
-    reference,
+    organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
+    customerId: customer.id, invoiceDate: payload.saleDate, reference, notes,
     overrideCreditLimit: Boolean(payload.overrideCreditLimit),
+    allowArchivedForOfflinePos: Boolean(payload.clientOfflineId),
     skipCreditLimitCheck: false,
     inlineReceipt: tenderedMinor > 0n
-      ? {
-          amountMajor: minorToDecimalString(tenderedMinor),
-          paymentMode: payload.paymentMode,
-          bankAccountCode: bankCode,
-          reference,
-        }
+      ? { amountMajor: minorToDecimalString(tenderedMinor), paymentMode: payload.paymentMode, bankAccountCode: bankCode, reference, notes }
       : undefined,
     lines: discountedLines,
   });

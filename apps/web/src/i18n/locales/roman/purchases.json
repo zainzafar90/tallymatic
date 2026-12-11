@@ -32,6 +32,11 @@
     "unpaidBills_other": "{{count}} unpaid bills",
     "openOrders_one": "{{count}} open order",
     "openOrders_other": "{{count}} open orders",
+    "searchPlaceholder": "Bill #, supplier, hawala ya notes talaash karein...",
+    "statusFilter": {
+      "open": "Baqaya / Open",
+      "paid": "Ada Shuda"
+    },
     "titles": {
       "orders": "Purchase Orders",
       "bills": "Supplier Bills",
@@ -113,6 +118,8 @@
     "dueDate": "Akhri Tareekh (Ikhtiyari)",
     "supplierInvoice": "Supplier Bill #",
     "refPlaceholder": "Ikhtiyari hawala",
+    "notes": "Notes (Ikhtiyari)",
+    "notesPlaceholder": "misaal: Asad ko diya, carton note, warranty tafseel",
     "overbilling": "Order shuda PO qty se zyada ka bill allow karein (Manager ki manzoori zaroori)",
     "validation": "Kam az kam aik product ya expense line shamil karein",
     "postedWithPayment": "{{number}} post ho gaya + Foran Adaigi",
@@ -201,8 +208,8 @@
       "pro_rata": "Hisse ke Hisaab se Taqseem (Baqaya ke Mutabiq)",
       "priority_waterfall": "Division ki Tarjeeh ke Mutabiq"
     },
-    "referenceLabel": "Hawala / Cheque # (Ikhtiyari)",
-    "referencePlaceholder": "misaal: IBFT-88412",
+    "notesLabel": "Notes (Ikhtiyari)",
+    "notesPlaceholder": "misaal: IBFT-88412, Asad ke zariye cash",
     "posted": "Supplier Adaigi {{number}} post ho gayi",
     "selectSupplier": "Supplier chunein",
     "selectBank": "Woh bank account chunein jis se adaigi hogi",

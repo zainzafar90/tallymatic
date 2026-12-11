@@ -3,6 +3,7 @@ import { accounts, journalEntries, journalLines, type TezAccountTx } from '@teza
 import { minorToNumber } from '@tezaccount/shared';
 import { NOMINAL_CODES } from './nominal-codes.js';
 import { formatPartyVoucherDetails } from './party-voucher-label.helper.js';
+import { loadPartyVoucherNotesTx } from './party-voucher-notes.helper.js';
 
 export { formatPartyVoucherDetails };
 
@@ -150,6 +151,7 @@ export async function queryPartyStatementFromLedgerTx(
     });
   }
 
+  const notesByJournal = await loadPartyVoucherNotesTx(tx, organizationId, partyType, [...grouped.keys()]);
   const bfDr = BigInt(bfRows[0]?.debit ?? '0');
   const bfCr = BigInt(bfRows[0]?.credit ?? '0');
   const broughtForwardMinor = partyType === 'customer' ? bfDr - bfCr : bfCr - bfDr;
@@ -162,6 +164,7 @@ export async function queryPartyStatementFromLedgerTx(
     docType: string;
     details: string;
     reference: string;
+    notes: string;
     voucherNo: string;
     debit: number;
     credit: number;
@@ -183,6 +186,7 @@ export async function queryPartyStatementFromLedgerTx(
       docType: item.docType,
       details: item.details,
       reference: item.reference,
+      notes: notesByJournal.get(item.journalId) ?? '',
       voucherNo: item.voucherNo,
       debit: minorToNumber(item.debitMinor),
       credit: minorToNumber(item.creditMinor),

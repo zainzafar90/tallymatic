@@ -77,6 +77,7 @@
     "creditLimitExceeded": "Credit limit ({{limit}}) exceeded",
     "managerOverride": "Manager Override",
     "addItem": "+ Add Another Division Item",
+    "notesPlaceholder": "Optional note (e.g. counter cash, rider name)...",
     "total": "Total: {{amount}}",
     "post": "Post Combined Invoice"
   },

@@ -50,7 +50,7 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
         reference: hdr.reference.trim() || undefined, notes: hdr.notes.trim() || undefined,
         salespersonId: hdr.salespersonId || undefined, overrideCreditLimit: draft.overrideCreditLimit,
         idempotencyKey: idemKeyRef.current,
-        inlineReceipt: buildInlineReceipt(check.plan),
+        inlineReceipt: buildInlineReceipt(check.plan, hdr.notes),
         lines: buildInvoiceLines(draft.lines),
       });
       const toastKey = check.plan.kind === 'pay' ? 'newInvoice.toast.postedWithReceipt' : 'newInvoice.toast.posted';

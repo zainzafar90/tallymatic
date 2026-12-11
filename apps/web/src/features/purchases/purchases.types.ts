@@ -17,6 +17,7 @@ export interface PurchaseOrderDto {
   supplierName: string;
   orderDate: string;
   expectedDate: string | null;
+  notes?: string;
   total: number;
   status: string;
   lines: Array<{
@@ -33,6 +34,7 @@ export interface PurchaseOrderDto {
 export interface SupplierBillDto {
   id: string;
   docType: string;
+  origin?: string;
   billNumber: string;
   supplierId: string;
   supplierName: string;
@@ -41,6 +43,8 @@ export interface SupplierBillDto {
   currencyCode?: string;
   exchangeRate?: number;
   shipmentRef?: string | null;
+  reference?: string;
+  notes?: string;
   totalTxn?: number;
   balanceDueTxn?: number;
   total: number;
@@ -65,6 +69,9 @@ export interface SupplierPaymentDto {
   supplierId: string;
   supplierName: string;
   paymentDate: string;
+  paymentMode?: string;
+  reference?: string;
+  notes?: string;
   currencyCode?: string;
   exchangeRate?: number;
   cashAmountTxn?: number;

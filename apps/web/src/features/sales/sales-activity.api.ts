@@ -4,6 +4,11 @@ export interface SalesReceiptsQueryParams {
   limit?: number;
   offset?: number;
   q?: string;
+  paymentMode?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
 }
 
 export interface SalesReceiptsRegisterResponse {
@@ -71,6 +76,7 @@ export interface CustomerStatementResponse {
     docType: string;
     details: string;
     reference: string;
+    notes?: string;
     voucherNo: string;
     debit: number;
     credit: number;
@@ -94,6 +100,23 @@ export function fetchSalesReceipts(params?: SalesReceiptsQueryParams, signal?: A
     qs.set('q', params.q.trim());
   }
 
+  if (params?.paymentMode && params.paymentMode !== 'all') {
+    qs.set('paymentMode', params.paymentMode);
+  }
+
+  if (params?.dateFrom) {
+    qs.set('dateFrom', params.dateFrom);
+  }
+
+  if (params?.dateTo) {
+    qs.set('dateTo', params.dateTo);
+  }
+
+  if (params?.sortBy) {
+    qs.set('sortBy', params.sortBy);
+    qs.set('sortDir', params.sortDir ?? 'desc');
+  }
+
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
   return requestJson<SalesReceiptsRegisterResponse>(`/api/sales/receipts${suffix}`, { signal });
@@ -112,6 +135,23 @@ export function fetchSalesCustomers(params?: SalesReceiptsQueryParams, signal?: 
 
   if (params?.q?.trim()) {
     qs.set('q', params.q.trim());
+  }
+
+  if (params?.paymentMode && params.paymentMode !== 'all') {
+    qs.set('paymentMode', params.paymentMode);
+  }
+
+  if (params?.dateFrom) {
+    qs.set('dateFrom', params.dateFrom);
+  }
+
+  if (params?.dateTo) {
+    qs.set('dateTo', params.dateTo);
+  }
+
+  if (params?.sortBy) {
+    qs.set('sortBy', params.sortBy);
+    qs.set('sortDir', params.sortDir ?? 'desc');
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

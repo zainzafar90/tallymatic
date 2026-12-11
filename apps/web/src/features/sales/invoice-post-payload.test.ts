@@ -19,10 +19,13 @@ describe('buildInvoiceLines', () => {
 });
 
 describe('buildInlineReceipt', () => {
-  it('sends nothing for credit and a cash receipt for cash', () => {
+  it('sends nothing for credit and a cash receipt for cash, forwarding notes', () => {
     expect(buildInlineReceipt({ kind: 'none' })).toBeUndefined();
     expect(buildInlineReceipt({ kind: 'pay', amountMajor: '10.00', paymentMode: 'cash', accountCode: '230901' })).toEqual({
       amountMajor: '10.00', paymentMode: 'cash', bankAccountCode: '230901',
+    });
+    expect(buildInlineReceipt({ kind: 'pay', amountMajor: '10.00', paymentMode: 'cash', accountCode: '230901' }, '  tauheed cash  ')).toEqual({
+      amountMajor: '10.00', paymentMode: 'cash', bankAccountCode: '230901', notes: 'tauheed cash',
     });
   });
 });

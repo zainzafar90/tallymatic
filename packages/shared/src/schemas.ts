@@ -74,6 +74,7 @@ export const createCombinedInvoiceSchema = z
         paymentMode: z.enum(PAYMENT_MODES).default('cash'),
         bankAccountCode: z.string().min(1).optional(),
         reference: z.string().max(120).optional(),
+        notes: z.string().max(500).optional(),
       })
       .optional(),
   })
@@ -142,6 +143,7 @@ export const logWarrantyClaimSchema = z.object({
   replacementLotId: z.string().optional(),
   managerOverrideExpired: z.boolean().default(false),
   reason: z.string().min(2).max(500),
+  notes: z.string().max(500).optional(),
 });
 
 export const settleSupplierRmaSchema = z.object({

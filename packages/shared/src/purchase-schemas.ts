@@ -67,6 +67,7 @@ export const createSupplierBillSchema = z
     exchangeRate: exchangeRateInputSchema.optional(),
     shipmentRef: z.string().trim().max(64).optional(),
     reference: z.string().max(120).optional(),
+    notes: z.string().max(1000).optional(),
     lines: z
       .array(
         z.object({
@@ -93,6 +94,7 @@ export const createSupplierBillSchema = z
         paymentMode: z.enum(PAYMENT_MODES).default('bank_transfer'),
         bankAccountCode: z.string().min(1).optional(),
         reference: z.string().max(120).optional(),
+        notes: z.string().max(500).optional(),
       })
       .optional(),
   })
@@ -124,6 +126,7 @@ export const recordSupplierPaymentSchema = z.object({
     )
     .optional(),
   reference: z.string().max(120).optional(),
+  notes: z.string().max(500).optional(),
 });
 
 export const createSupplierCreditSchema = z.object({

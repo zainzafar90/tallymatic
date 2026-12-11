@@ -106,6 +106,7 @@ export async function recordForeignSupplierPaymentTx(
     .values({
       organizationId, docType, voucherNo, supplierId: payload.supplierId, paymentDate: payload.paymentDate,
       currencyCode: paymentCurrency, exchangeRate: settlementRateStr, bankAccountId: bankAccount.id,
+      paymentMode: payload.paymentMode, reference: payload.reference?.trim() || null, notes: payload.notes?.trim() || null,
       cashAmountTxnMinor: cashTxnMinor, whtAmountTxnMinor: whtTxnMinor, totalSettledTxnMinor, unallocatedTxnMinor: plan.unallocatedTxnMinor,
       realizedFxGainLossMinor: plan.totalSignedFx, cashAmountMinor: cashBaseMinor, whtRateCode: payload.whtRateCode ?? null,
       whtAmountMinor: whtBaseMinor, totalSettledMinor: totalSettledBaseMinor, unallocatedMinor: plan.unallocatedBaseMinor,

@@ -6,6 +6,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { SearchProductHit } from '../masters/masters-search.api';
@@ -43,6 +44,7 @@ export function CombinedSaleDrawer({
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [taxRatePct, setTaxRatePct] = useState('0');
+  const [notes, setNotes] = useState('');
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [lines, setLines] = useState<CounterDraftLine[]>([
     { key: 'line-0', productId: '', lotId: '', qty: 1, unitPriceMajor: 0, isManualPrice: false },
@@ -104,7 +106,7 @@ export function CombinedSaleDrawer({
     }
 
     onSubmit({
-      customerId, invoiceDate: today, overrideCreditLimit, idempotencyKey,
+      customerId, invoiceDate: today, notes: notes.trim() || undefined, overrideCreditLimit, idempotencyKey,
       lines: valid.map((line) => ({
         productId: line.productId, lotId: line.lotId || undefined, qty: line.qty,
         unitPriceMajor: line.isManualPrice ? line.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
@@ -163,6 +165,16 @@ export function CombinedSaleDrawer({
           </label>
         </div>
       )}
+
+      <Input
+        label={t('receive.notes')}
+        placeholder={t('sale.notesPlaceholder')}
+        value={notes}
+        onChange={(e) => {
+          setNotes(e.target.value);
+          setIdempotencyKey(crypto.randomUUID());
+        }}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <button type="button" onClick={handleAddLine} className="cursor-pointer text-sm font-semibold text-emerald-600 hover:underline dark:text-emerald-400">

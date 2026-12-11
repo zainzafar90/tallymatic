@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
+import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import type { PrintTemplateKind } from './invoice-print-modal';
@@ -17,6 +18,9 @@ const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', Pa
 
 export interface SalesInvoicesTableProps {
   rows: SalesRegisterInvoiceRow[];
+  sortBy?: string;
+  sortDir?: SortDir;
+  onSort?: (key: string) => void;
   currencyPrefix: string;
   defaultTpl: PrintTemplateKind;
   onPrint: (invoiceId: string, tpl: PrintTemplateKind) => void;
@@ -30,6 +34,9 @@ export interface SalesInvoicesTableProps {
 
 export function SalesInvoicesTable({
   rows,
+  sortBy,
+  sortDir = 'desc',
+  onSort,
   currencyPrefix,
   defaultTpl,
   onPrint,
@@ -47,11 +54,23 @@ export function SalesInvoicesTable({
       <table className="w-full text-start text-xs">
         <thead>
           <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-            <th className="px-4 py-3 text-start">{t('invoices.columns.dateNumber')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.customer')}</th>
-            <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
-            <th className="px-4 py-3 text-end">{t('invoices.columns.balanceDue')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+            {onSort ? (
+              <>
+                <SortableHeader label={t('invoices.columns.dateNumber')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                <SortableHeader label={t('common:fields.customer')} sortKey="customer" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                <SortableHeader label={t('common:fields.total')} sortKey="total" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
+                <SortableHeader label={t('invoices.columns.balanceDue')} sortKey="balanceDue" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
+                <SortableHeader label={t('common:fields.status')} sortKey="status" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+              </>
+            ) : (
+              <>
+                <th className="px-4 py-3 text-start">{t('invoices.columns.dateNumber')}</th>
+                <th className="px-4 py-3 text-start">{t('common:fields.customer')}</th>
+                <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
+                <th className="px-4 py-3 text-end">{t('invoices.columns.balanceDue')}</th>
+                <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+              </>
+            )}
             <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
@@ -81,6 +100,11 @@ export function SalesInvoicesTable({
                     {inv.reference && (
                       <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-400" title={inv.reference}>
                         {t('invoices.columns.docNo')}: {inv.reference}
+                      </p>
+                    )}
+                    {inv.notes && (
+                      <p className="mt-0.5 max-w-[240px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={inv.notes}>
+                        {inv.notes}
                       </p>
                     )}
                   </td>

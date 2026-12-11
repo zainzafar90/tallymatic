@@ -82,6 +82,7 @@ export const supplierBills = pgTable(
     exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }).notNull().default('1.00000000'),
     shipmentRef: varchar('shipment_ref', { length: 64 }),
     reference: varchar('reference', { length: 120 }),
+    notes: text('notes'),
     subtotalTxnMinor: bigint('subtotal_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     taxTxnMinor: bigint('tax_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     totalTxnMinor: bigint('total_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
@@ -118,6 +119,9 @@ export const supplierPayments = pgTable(
     bankAccountId: uuid('bank_account_id')
       .notNull()
       .references(() => accounts.id),
+    paymentMode: varchar('payment_mode', { length: 24 }).notNull().default('bank_transfer'),
+    reference: varchar('reference', { length: 120 }),
+    notes: text('notes'),
     cashAmountTxnMinor: bigint('cash_amount_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     whtAmountTxnMinor: bigint('wht_amount_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     totalSettledTxnMinor: bigint('total_settled_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),

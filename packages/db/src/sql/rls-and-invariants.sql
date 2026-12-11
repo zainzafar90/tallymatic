@@ -1423,6 +1423,21 @@ CREATE INDEX IF NOT EXISTS idx_sil_org_invoice
 CREATE INDEX IF NOT EXISTS idx_sr_org_cust_date
   ON sales_receipts (organization_id, customer_id, receipt_date);
 
+CREATE INDEX IF NOT EXISTS idx_products_org_status_name
+  ON products (organization_id, status, name, id);
+
+CREATE INDEX IF NOT EXISTS idx_products_org_status_price
+  ON products (organization_id, status, sale_price_minor, id);
+
+CREATE INDEX IF NOT EXISTS idx_si_org_date_id
+  ON sales_invoices (organization_id, invoice_date DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_vi_org_date_id
+  ON supplier_bills (organization_id, bill_date DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_vp_org_date_id
+  ON supplier_payments (organization_id, payment_date DESC, id DESC);
+
 CREATE INDEX IF NOT EXISTS idx_clc_org_inv_line
   ON cost_layer_consumptions (organization_id, invoice_line_id)
   WHERE invoice_line_id IS NOT NULL;

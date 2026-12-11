@@ -3,6 +3,7 @@ import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { formatPartyVoucherDetails, queryPartyStatementFromLedgerTx } from '../ledger/party-ledger.query.js';
+import { loadPartyVoucherNotesTx } from '../ledger/party-voucher-notes.helper.js';
 
 interface LatestTimelineRow extends Record<string, unknown> {
   journal_id: string;
@@ -84,6 +85,12 @@ export async function getKhataPartyTimeline(
           ORDER BY rn ASC
         `);
         const raw = res.rows;
+        const notesByJournal = await loadPartyVoucherNotesTx(
+          tx,
+          organizationId,
+          'customer',
+          raw.map((row) => row.journal_id)
+        );
         const newest = raw[0];
         const oldest = raw[raw.length - 1];
         const closingMinor = newest ? BigInt(newest.running_minor) : 0n;
@@ -114,6 +121,7 @@ export async function getKhataPartyTimeline(
               reversalOfEntryId: row.reversal_of_entry_id,
             }),
             reference: row.reference ?? '',
+            notes: notesByJournal.get(row.journal_id) ?? '',
             voucherNo: row.voucher_no,
             debit: minorToNumber(BigInt(row.debit_minor)),
             credit: minorToNumber(BigInt(row.credit_minor)),

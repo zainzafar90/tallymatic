@@ -32,6 +32,11 @@
     "unpaidBills_other": "{{count}} unpaid bills",
     "openOrders_one": "{{count}} open order",
     "openOrders_other": "{{count}} open orders",
+    "searchPlaceholder": "Search bill #, supplier, ref, or notes...",
+    "statusFilter": {
+      "open": "Open / Unpaid",
+      "paid": "Paid"
+    },
     "titles": {
       "orders": "Purchase Orders",
       "bills": "Supplier Bills",
@@ -113,6 +118,8 @@
     "dueDate": "Due Date (Optional)",
     "supplierInvoice": "Supplier Bill #",
     "refPlaceholder": "Optional ref",
+    "notes": "Notes (Optional)",
+    "notesPlaceholder": "e.g. paid via Asad, carton note, warranty remark",
     "overbilling": "Allow billing more than ordered PO quantity (Manager approval required)",
     "validation": "Add at least one product or expense line",
     "postedWithPayment": "Posted {{number}} + Immediate Payment",
@@ -201,8 +208,8 @@
       "pro_rata": "Split Proportionally (By Balance Owed)",
       "priority_waterfall": "By Division Priority Order"
     },
-    "referenceLabel": "Reference / Cheque # (Optional)",
-    "referencePlaceholder": "e.g. IBFT-88412",
+    "notesLabel": "Notes (Optional)",
+    "notesPlaceholder": "e.g. IBFT-88412, cash via Asad",
     "posted": "Posted Supplier Payment {{number}}",
     "selectSupplier": "Select a supplier",
     "selectBank": "Choose the bank account this payment is paid from",

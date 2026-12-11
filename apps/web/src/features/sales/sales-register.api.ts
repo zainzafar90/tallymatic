@@ -3,8 +3,10 @@ import { requestJson } from '../../app/http-client';
 export interface SalesRegisterInvoiceRow {
   id: string;
   docType: string;
+  origin?: string;
   invoiceNumber: string;
   reference: string;
+  notes?: string;
   customerId: string;
   customerName: string;
   customerAccountNo: string;
@@ -118,6 +120,7 @@ export interface CreateFullSalesInvoicePayload {
     paymentMode?: string;
     bankAccountCode?: string;
     reference?: string;
+    notes?: string;
   };
   idempotencyKey?: string;
 }
@@ -133,49 +136,31 @@ export interface SalesRegisterParams {
   customerIds?: string[];
   dateFrom?: string;
   dateTo?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
 }
 
 export function fetchSalesRegister(params?: SalesRegisterParams, signal?: AbortSignal): Promise<SalesRegisterResponse> {
   const qs = new URLSearchParams();
+  const entries: Array<[string, string | undefined]> = [
+    ['limit', params?.limit !== undefined ? String(params.limit) : undefined],
+    ['offset', params?.offset ? String(params.offset) : undefined],
+    ['q', params?.q?.trim() || undefined],
+    ['slim', params?.slim ? '1' : undefined],
+    ['docType', params?.docType],
+    ['statusFilter', params?.statusFilter && params.statusFilter !== 'all' ? params.statusFilter : undefined],
+    ['customerId', params?.customerId],
+    ['customerIds', params?.customerIds?.length ? params.customerIds.join(',') : undefined],
+    ['dateFrom', params?.dateFrom],
+    ['dateTo', params?.dateTo],
+    ['sortBy', params?.sortBy],
+    ['sortDir', params?.sortBy ? (params.sortDir ?? 'desc') : undefined],
+  ];
 
-  if (params?.limit !== undefined) {
-    qs.set('limit', String(params.limit));
-  }
-
-  if (params?.offset) {
-    qs.set('offset', String(params.offset));
-  }
-
-  if (params?.q?.trim()) {
-    qs.set('q', params.q.trim());
-  }
-
-  if (params?.slim) {
-    qs.set('slim', '1');
-  }
-
-  if (params?.docType) {
-    qs.set('docType', params.docType);
-  }
-
-  if (params?.statusFilter && params.statusFilter !== 'all') {
-    qs.set('statusFilter', params.statusFilter);
-  }
-
-  if (params?.customerId) {
-    qs.set('customerId', params.customerId);
-  }
-
-  if (params?.customerIds && params.customerIds.length > 0) {
-    qs.set('customerIds', params.customerIds.join(','));
-  }
-
-  if (params?.dateFrom) {
-    qs.set('dateFrom', params.dateFrom);
-  }
-
-  if (params?.dateTo) {
-    qs.set('dateTo', params.dateTo);
+  for (const [k, v] of entries) {
+    if (v) {
+      qs.set(k, v);
+    }
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

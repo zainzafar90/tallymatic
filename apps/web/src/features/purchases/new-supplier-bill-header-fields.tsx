@@ -22,6 +22,7 @@ export interface NewSupplierBillHeaderFieldsProps {
   billDate: string;
   dueDate: string;
   reference: string;
+  notes: string;
   allowOverbilling: boolean;
   moreOpen: boolean;
   onToggleMore: () => void;
@@ -31,6 +32,7 @@ export interface NewSupplierBillHeaderFieldsProps {
   onBillDateChange: (value: string) => void;
   onDueDateChange: (value: string) => void;
   onReferenceChange: (value: string) => void;
+  onNotesChange: (value: string) => void;
   onOverbillingChange: (value: boolean) => void;
   onCurrencyChange?: (code: string) => void;
   onExchangeRateChange?: (value: string) => void;
@@ -52,7 +54,7 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
         onChange={props.onSupplierChange}
       />
       <Input type="date" label={t('newBill.billDate')} value={props.billDate} onChange={(e) => props.onBillDateChange(e.target.value)} required />
-      <Input label={t('newBill.supplierInvoice')} placeholder={t('newBill.refPlaceholder')} value={props.reference} onChange={(e) => props.onReferenceChange(e.target.value)} />
+      <Input label={t('newBill.notes')} placeholder={t('newBill.notesPlaceholder')} value={props.notes} onChange={(e) => props.onNotesChange(e.target.value)} />
       {props.fxEnabled && props.onCurrencyChange && props.onExchangeRateChange && props.onShipmentRefChange && (
         <>
           <Select searchable label="Bill Currency" value={props.currencyCode ?? 'PKR'} options={BILL_CURRENCY_OPTIONS} onChange={props.onCurrencyChange} />
@@ -95,6 +97,7 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
             onChange={props.onSelectPo}
           />
           <Input type="date" label={t('newBill.dueDate')} value={props.dueDate} onChange={(e) => props.onDueDateChange(e.target.value)} />
+          <Input label={t('newBill.supplierInvoice')} placeholder={t('newBill.refPlaceholder')} value={props.reference} onChange={(e) => props.onReferenceChange(e.target.value)} />
           {props.sourcePoId && (
             <label className="flex cursor-pointer items-center gap-2 text-xs text-amber-700 md:col-span-3 dark:text-amber-300">
               <input type="checkbox" checked={props.allowOverbilling} onChange={(e) => props.onOverbillingChange(e.target.checked)} className="size-4 accent-emerald-600" />

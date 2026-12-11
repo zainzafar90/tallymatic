@@ -76,13 +76,8 @@ function resolveLineUnitPriceMinor(line: InvoiceLineRequest, fallbackPriceMinor:
 export async function prepareInvoiceLinesTx(
   tx: TezAccountTx,
   params: {
-    organizationId: string;
-    invoiceNumber: string;
-    invoiceDate: string;
-    customerId: string;
-    customerDiscountBps: number;
-    warehouseId: string;
-    lines: InvoiceLineRequest[];
+    organizationId: string; invoiceNumber: string; invoiceDate: string; customerId: string;
+    customerDiscountBps: number; warehouseId: string; allowArchivedProducts?: boolean; lines: InvoiceLineRequest[];
   }
 ): Promise<PreparedInvoiceTotals> {
   const [validUnits, priceOverrides] = await Promise.all([
@@ -113,6 +108,10 @@ export async function prepareInvoiceLinesTx(
       throw new NotFoundError(`Product not found: ${reqLine.productId}`);
     }
 
+    if (!params.allowArchivedProducts && product.status !== 'active') {
+      throw new DomainError(`Cannot sell archived product: ${product.name}`, 400, 'ARCHIVED_PRODUCT');
+    }
+
     const unitId = reqLine.businessUnitId ?? product.defaultBusinessUnitId;
 
     if (!unitId || !validUnitIds.has(unitId)) {
@@ -131,13 +130,11 @@ export async function prepareInvoiceLinesTx(
     const nonOverrideDiscountBps = params.customerDiscountBps > 0 ? params.customerDiscountBps : product.itemDiscountBps;
     const defaultDiscountBps = tierRate?.overrideDiscounts ? 0 : nonOverrideDiscountBps;
     const pricing = calculateDocumentLine({
-      qty: reqLine.qty,
-      unitPriceMinor,
+      qty: reqLine.qty, unitPriceMinor,
       itemDiscountBps: suppressDiscounts ? 0 : product.itemDiscountBps,
       customerDiscountBps: suppressDiscounts ? 0 : params.customerDiscountBps,
       explicitLineDiscountBps: reqLine.discountPct !== undefined ? pctToBps(reqLine.discountPct) : undefined,
-      explicitDiscountMinor,
-      taxRateBps: pctToBps(reqLine.taxRatePct ?? 0),
+      explicitDiscountMinor, taxRateBps: pctToBps(reqLine.taxRatePct ?? 0),
     });
 
     let cogsMinor = 0n;

@@ -15,6 +15,7 @@ export interface BillPostDraft {
   billDate: string;
   dueDate: string;
   reference: string;
+  notes: string;
   currencyCode: string;
   exchangeRate: string;
   shipmentRef: string;
@@ -81,9 +82,11 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
 
     try {
       const isForeign = draft.currencyCode !== 'PKR';
+      const trimmedNotes = draft.notes.trim() || undefined;
       const res = await createMut.mutateAsync({
         supplierId: draft.supplierId, sourcePoId: draft.sourcePoId || undefined, allowOverbilling: draft.allowOverbilling,
         billDate: draft.billDate, dueDate: draft.dueDate || undefined, reference: draft.reference.trim() || undefined,
+        notes: trimmedNotes,
         currencyCode: isForeign ? draft.currencyCode : undefined,
         exchangeRate: isForeign && draft.exchangeRate.trim() ? draft.exchangeRate.trim() : undefined,
         shipmentRef: draft.shipmentRef.trim() || undefined,
@@ -94,6 +97,7 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
               exchangeRate: isForeign && draft.exchangeRate.trim() ? draft.exchangeRate.trim() : undefined,
               paymentMode: plan.paymentMode as 'cash' | 'bank_transfer' | 'cheque',
               bankAccountCode: plan.accountCode,
+              notes: trimmedNotes,
             }
           : undefined,
         lines: validProds.map((r) => ({

@@ -35,7 +35,7 @@ function useMasterInvalidator() {
 export function useMastersOverview(params?: MastersOverviewParams, enabled = true) {
   return useQuery({
     queryKey: params
-      ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.stockFilter ?? '', params.status ?? '', params.categoryId ?? '', params.entity ?? '']
+      ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.stockFilter ?? '', params.status ?? '', params.categoryId ?? '', params.businessUnitId ?? '', params.entity ?? '', params.sortBy ?? '', params.sortDir ?? '']
       : queryKeys.masters,
     queryFn: ({ signal }) => fetchMastersOverview(params, signal),
     enabled,

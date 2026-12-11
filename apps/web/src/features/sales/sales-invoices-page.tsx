@@ -4,11 +4,13 @@ import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import type { NavActionValue } from '../../app/nav-params';
+import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import { nextSortState, type SortDir } from '../../components/ui/sortable-header';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { ReceivePaymentDrawer } from '../khata/receive-payment-drawer';
 import { useSmartSettings } from '../settings/smart-settings.queries';
@@ -49,6 +51,9 @@ export function SalesInvoicesPage({
   const [page, setPage] = useState(0);
   const [typeFilter, setTypeFilter] = useState<'all' | 'SI' | 'SC'>(returnsMode ? 'SC' : 'all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
+  const [sortBy, setSortByParam] = useUrlParam('sortBy', 'date');
+  const [rawSortDir, setSortDirParam] = useUrlParam('sortDir', 'desc');
+  const sortDir: SortDir = rawSortDir === 'asc' ? 'asc' : 'desc';
   const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind } | null>(null);
   const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
   const [quickReturnTarget, setQuickReturnTarget] = useState<{ customerId?: string; invoiceId?: string } | null>(null);
@@ -75,6 +80,8 @@ export function SalesInvoicesPage({
     dateTo: dateTo || undefined,
     docType: typeFilter === 'all' ? undefined : typeFilter,
     statusFilter: statusFilter === 'all' ? undefined : statusFilter,
+    sortBy: sortBy || undefined,
+    sortDir,
   });
   const offsetQuery = useSalesRegister(
     { customerId: offsetTarget?.customerId, docType: 'SI', statusFilter: 'open', slim: true },
@@ -85,7 +92,14 @@ export function SalesInvoicesPage({
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch, customers, dateFrom, dateTo, typeFilter, statusFilter]);
+  }, [debouncedSearch, customers, dateFrom, dateTo, typeFilter, statusFilter, sortBy, sortDir]);
+
+  function handleSort(key: string) {
+    const next = nextSortState(sortBy, sortDir, key, key === 'customer' ? 'asc' : 'desc');
+
+    setSortByParam(next.sortBy);
+    setSortDirParam(next.sortDir);
+  }
 
   function clearFilters() {
     setSearch('');
@@ -143,6 +157,9 @@ export function SalesInvoicesPage({
 
       <SalesInvoicesTable
         rows={rows}
+        sortBy={sortBy}
+        sortDir={sortDir}
+        onSort={handleSort}
         currencyPrefix={currencyPrefix}
         defaultTpl={defaultTpl}
         onPrint={(id, tpl) => setPrintState({ id, template: tpl })}

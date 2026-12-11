@@ -142,6 +142,7 @@ export interface PartyTimelineRow {
   date: string;
   docType: string;
   details: string;
+  notes?: string;
   voucherNo: string;
   debit: number;
   credit: number;

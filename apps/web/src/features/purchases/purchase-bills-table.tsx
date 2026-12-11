@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
@@ -16,6 +17,9 @@ export interface PurchaseBillsTableProps {
   today: string;
   hideCost?: boolean;
   canVoid?: boolean;
+  sortBy?: string;
+  sortDir?: SortDir;
+  onSort?: (key: string) => void;
   onOpenPdf: (target: PurchasePdfTarget) => void;
   onOpenVoid: (target: VoidDocumentTarget) => void;
 }
@@ -27,6 +31,9 @@ export function PurchaseBillsTable({
   today,
   hideCost = false,
   canVoid = true,
+  sortBy,
+  sortDir = 'desc',
+  onSort,
   onOpenPdf,
   onOpenVoid,
 }: PurchaseBillsTableProps) {
@@ -37,12 +44,34 @@ export function PurchaseBillsTable({
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-3 py-2.5 text-start">{t('bills.columns.number')}</th>
-            <th className="px-3 py-2.5 text-start">{t('common:fields.supplier')}</th>
-            <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-            <th className="px-3 py-2.5 text-end">{t('common:fields.total')}</th>
-            <th className="px-3 py-2.5 text-end">{t('bills.columns.balanceDue')}</th>
-            <th className="px-3 py-2.5 text-start">{t('common:fields.status')}</th>
+            {onSort ? (
+              <>
+                <SortableHeader label={t('bills.columns.number')} sortKey="number" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+                <SortableHeader label={t('common:fields.supplier')} sortKey="supplier" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+                <SortableHeader label={t('common:fields.date')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+                {hideCost ? (
+                  <>
+                    <th className="px-3 py-2.5 text-end">{t('common:fields.total')}</th>
+                    <th className="px-3 py-2.5 text-end">{t('bills.columns.balanceDue')}</th>
+                  </>
+                ) : (
+                  <>
+                    <SortableHeader label={t('common:fields.total')} sortKey="total" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} className="px-3 py-2.5" />
+                    <SortableHeader label={t('bills.columns.balanceDue')} sortKey="balanceDue" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} className="px-3 py-2.5" />
+                  </>
+                )}
+                <SortableHeader label={t('common:fields.status')} sortKey="status" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+              </>
+            ) : (
+              <>
+                <th className="px-3 py-2.5 text-start">{t('bills.columns.number')}</th>
+                <th className="px-3 py-2.5 text-start">{t('common:fields.supplier')}</th>
+                <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
+                <th className="px-3 py-2.5 text-end">{t('common:fields.total')}</th>
+                <th className="px-3 py-2.5 text-end">{t('bills.columns.balanceDue')}</th>
+                <th className="px-3 py-2.5 text-start">{t('common:fields.status')}</th>
+              </>
+            )}
             <th className="px-3 py-2.5 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
@@ -73,6 +102,8 @@ export function PurchaseBillsTable({
                       )}
                     </div>
                     {bill.shipmentRef && <p className="mt-0.5 text-[10px] font-normal text-zinc-400">{bill.shipmentRef}</p>}
+                    {bill.reference && <p className="mt-0.5 max-w-[200px] truncate text-[10px] font-normal text-zinc-400" title={bill.reference}>{bill.reference}</p>}
+                    {bill.notes && <p className="mt-0.5 max-w-[220px] truncate font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400" title={bill.notes}>{bill.notes}</p>}
                   </td>
                   <td className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={bill.supplierName}>{bill.supplierName}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>

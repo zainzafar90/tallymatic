@@ -156,12 +156,20 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
           });
         }
 
+        const rmaNote = input.notes?.trim();
+        let nextNotes = claim.notes;
+
+        if (rmaNote) {
+          nextNotes = claim.notes ? `${claim.notes} | RMA: ${rmaNote}` : rmaNote;
+        }
+
         const updated = await tx
           .update(claims)
           .set({
             claimStatus: nextTransition.to,
             resolution: input.outcome,
             supplierId: effectiveSupplierId,
+            notes: nextNotes,
           })
           .where(and(eq(claims.id, claim.id), eq(claims.claimStatus, nextTransition.from)))
           .returning({ id: claims.id });

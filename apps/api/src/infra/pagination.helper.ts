@@ -1,6 +1,16 @@
 import { and, sql, type SQL } from 'drizzle-orm';
 import { z } from '@hono/zod-openapi';
 import { DomainError } from './errors.js';
+import type { SortDirection } from './list-sort.helper.js';
+
+export type SearchTextColumn = 'search_text' | 'c.search_text' | 's.search_text' | 'p.search_text';
+
+const SEARCH_COLUMN_MAP: Record<SearchTextColumn, SQL> = {
+  search_text: sql`search_text`,
+  'c.search_text': sql`c.search_text`,
+  's.search_text': sql`s.search_text`,
+  'p.search_text': sql`p.search_text`,
+};
 
 const isoDateQuery = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -14,9 +24,15 @@ const pageQuerySchema = z.object({
   status: z.enum(['active', 'inactive', 'archived', 'all']).optional(),
   stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
   categoryId: z.string().uuid().optional(),
+  businessUnitId: z.string().uuid().optional(),
   entity: z.enum(['customers', 'suppliers', 'products']).optional(),
   customerId: z.string().uuid().optional(),
   customerIds: z.string().max(1900).refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success)).optional(),
+  supplierId: z.string().uuid().optional(),
+  paymentMode: z.enum(['all', 'cash', 'bank_transfer', 'cheque', 'wallet', 'online_wallet', 'card']).optional(),
+  tab: z.enum(['bills', 'orders', 'payments']).optional(),
+  sortBy: z.string().regex(/^[a-zA-Z0-9_]{1,40}$/).optional(),
+  sortDir: z.enum(['asc', 'desc']).optional(),
   dateFrom: isoDateQuery.optional(),
   dateTo: isoDateQuery.optional(),
 });
@@ -31,9 +47,15 @@ export interface ParsedPageQuery {
   recordStatus?: 'active' | 'inactive' | 'all';
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
   categoryId?: string;
+  businessUnitId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
   customerId?: string;
   customerIds?: string[];
+  supplierId?: string;
+  paymentMode?: 'all' | 'cash' | 'bank_transfer' | 'cheque' | 'wallet' | 'online_wallet' | 'card';
+  tab?: 'bills' | 'orders' | 'payments';
+  sortBy?: string;
+  sortDir?: SortDirection;
   dateFrom?: string;
   dateTo?: string;
   isActive: boolean;
@@ -43,7 +65,7 @@ export function escapeLikeToken(token: string): string {
   return token.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }
 
-export function buildSearchTextTokenSql(rawQuery: string, columnSql = 'search_text'): SQL | undefined {
+export function buildSearchTextTokenSql(rawQuery: string, columnKey: SearchTextColumn = 'search_text'): SQL | undefined {
   const tokens = rawQuery
     .trim()
     .toLowerCase()
@@ -54,7 +76,7 @@ export function buildSearchTextTokenSql(rawQuery: string, columnSql = 'search_te
     return undefined;
   }
 
-  const col = sql.raw(columnSql);
+  const col = SEARCH_COLUMN_MAP[columnKey];
   const parts = tokens.map((tok) => sql`${col} LIKE ${`%${escapeLikeToken(tok)}%`} ESCAPE '\\'`);
 
   return parts.length === 1 ? parts[0] : and(...parts);
@@ -72,9 +94,15 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     status: opt(raw.status),
     stockFilter: opt(raw.stockFilter),
     categoryId: opt(raw.categoryId),
+    businessUnitId: opt(raw.businessUnitId),
     entity: opt(raw.entity),
     customerId: opt(raw.customerId),
     customerIds: opt(raw.customerIds),
+    supplierId: opt(raw.supplierId),
+    paymentMode: opt(raw.paymentMode),
+    tab: opt(raw.tab),
+    sortBy: opt(raw.sortBy),
+    sortDir: opt(raw.sortDir),
     dateFrom: opt(raw.dateFrom),
     dateTo: opt(raw.dateTo),
   });
@@ -85,7 +113,10 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
 
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
-  const { docType, statusFilter, status: rawStatus, stockFilter, categoryId, entity, customerId, dateFrom, dateTo } = parsed.data;
+  const {
+    docType, statusFilter, status: rawStatus, stockFilter, categoryId, businessUnitId,
+    entity, customerId, supplierId, paymentMode, tab, sortBy, sortDir, dateFrom, dateTo,
+  } = parsed.data;
   const recordStatus: 'active' | 'inactive' | 'all' | undefined =
     rawStatus === 'archived' ? 'inactive' : rawStatus;
   const customerIds = parsed.data.customerIds?.split(',').map((s) => s.trim());
@@ -95,9 +126,14 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     Boolean(recordStatus) ||
     Boolean(stockFilter && stockFilter !== 'all') ||
     Boolean(categoryId) ||
+    Boolean(businessUnitId) ||
     Boolean(entity) ||
     Boolean(customerId) ||
     Boolean(customerIds) ||
+    Boolean(supplierId) ||
+    Boolean(paymentMode && paymentMode !== 'all') ||
+    Boolean(tab) ||
+    Boolean(sortBy) ||
     Boolean(dateFrom) ||
     Boolean(dateTo);
   const isActive = parsed.data.limit !== undefined || slim || Boolean(q) || hasFilter;
@@ -112,9 +148,15 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     recordStatus,
     stockFilter,
     categoryId,
+    businessUnitId,
     entity,
     customerId,
     customerIds,
+    supplierId,
+    paymentMode,
+    tab,
+    sortBy,
+    sortDir,
     dateFrom,
     dateTo,
     isActive,

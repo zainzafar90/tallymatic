@@ -6,6 +6,15 @@ export interface PurchasesOverviewParams {
   limit?: number;
   offset?: number;
   slim?: boolean;
+  tab?: 'bills' | 'orders' | 'payments';
+  q?: string;
+  supplierId?: string;
+  statusFilter?: 'all' | 'open' | 'paid';
+  paymentMode?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
 }
 
 export function fetchPurchasesOverview(params?: PurchasesOverviewParams, signal?: AbortSignal): Promise<PurchasesOverviewDto> {
@@ -21,6 +30,39 @@ export function fetchPurchasesOverview(params?: PurchasesOverviewParams, signal?
 
   if (params?.slim) {
     qs.set('slim', '1');
+  }
+
+  if (params?.tab) {
+    qs.set('tab', params.tab);
+  }
+
+  if (params?.q?.trim()) {
+    qs.set('q', params.q.trim());
+  }
+
+  if (params?.supplierId) {
+    qs.set('supplierId', params.supplierId);
+  }
+
+  if (params?.statusFilter && params.statusFilter !== 'all') {
+    qs.set('statusFilter', params.statusFilter);
+  }
+
+  if (params?.paymentMode && params.paymentMode !== 'all') {
+    qs.set('paymentMode', params.paymentMode);
+  }
+
+  if (params?.dateFrom) {
+    qs.set('dateFrom', params.dateFrom);
+  }
+
+  if (params?.dateTo) {
+    qs.set('dateTo', params.dateTo);
+  }
+
+  if (params?.sortBy) {
+    qs.set('sortBy', params.sortBy);
+    qs.set('sortDir', params.sortDir ?? 'desc');
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

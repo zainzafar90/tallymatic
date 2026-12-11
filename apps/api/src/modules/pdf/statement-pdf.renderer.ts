@@ -22,6 +22,7 @@ export interface PartyStatementPdfInput {
     date: string;
     docType: string;
     details: string;
+    notes?: string;
     voucherNo: string;
     debit: number;
     credit: number;
@@ -65,10 +66,12 @@ export async function renderPartyStatementPdf(
     ];
 
     for (const r of stmt.rows) {
+      const detailCell = r.notes ? `${r.details}\n${r.notes}` : r.details;
+
       tableRows.push([
         fmtDate(r.date),
         r.voucherNo,
-        r.details,
+        detailCell,
         r.debit > 0 ? formatMoney(r.debit, '') : '-',
         r.credit > 0 ? formatMoney(r.credit, '') : '-',
         formatMoney(r.balance, ''),

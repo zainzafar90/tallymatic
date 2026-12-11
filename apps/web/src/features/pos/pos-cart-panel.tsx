@@ -161,10 +161,11 @@ export function PosCartPanel(props: PosCartPanelProps) {
             />
             <PosCartDiscount
               currencyPrefix={currencyPrefix} discountType={draft.discountType} discountValue={draft.discountValue}
-              cartSubtotal={cartSubtotal} cartDiscount={cartDiscount}
+              notes={draft.notes} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount}
               onSubmitShortcut={handleShortcutSubmit}
               onTypeChange={(val) => onPatchDraft({ discountType: val })}
               onValueChange={(val) => onPatchDraft({ discountValue: val })}
+              onNotesChange={(val) => onPatchDraft({ notes: val })}
             />
           </fieldset>
         )}

@@ -106,6 +106,7 @@ export async function persistClaimAndClearingsTx(
     warrantyOverrideBy?: string;
     journalEntryId: string | null;
     reason: string;
+    notes?: string | null;
     actorId?: string;
     sliceAdjustment: ClaimSliceAdjustmentResult | null;
   }
@@ -135,6 +136,7 @@ export async function persistClaimAndClearingsTx(
       warrantyOverrideBy: params.warrantyOverrideBy,
       journalEntryId: params.journalEntryId,
       reason: params.reason,
+      notes: params.notes ?? null,
     })
     .returning();
 

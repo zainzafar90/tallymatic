@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
@@ -11,10 +12,21 @@ export interface PurchaseOrdersTableProps {
   orders: PurchasesOverviewDto['purchaseOrders'];
   currencyPrefix: string;
   hideCost?: boolean;
+  sortBy?: string;
+  sortDir?: SortDir;
+  onSort?: (key: string) => void;
   onConvertToBill?: (po: PurchaseOrderDto) => void;
 }
 
-export function PurchaseOrdersTable({ orders, currencyPrefix, hideCost = false, onConvertToBill }: PurchaseOrdersTableProps) {
+export function PurchaseOrdersTable({
+  orders,
+  currencyPrefix,
+  hideCost = false,
+  sortBy,
+  sortDir = 'desc',
+  onSort,
+  onConvertToBill,
+}: PurchaseOrdersTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
 
   return (
@@ -22,12 +34,29 @@ export function PurchaseOrdersTable({ orders, currencyPrefix, hideCost = false, 
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-4 py-3 text-start">{t('orders.columns.number')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
-            <th className="px-4 py-3 text-start">{t('orders.columns.orderDate')}</th>
-            <th className="px-4 py-3 text-end">{t('orders.columns.orderedBilled')}</th>
-            <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+            {onSort ? (
+              <>
+                <SortableHeader label={t('orders.columns.number')} sortKey="number" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                <SortableHeader label={t('common:fields.supplier')} sortKey="supplier" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                <SortableHeader label={t('orders.columns.orderDate')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                <th className="px-4 py-3 text-end">{t('orders.columns.orderedBilled')}</th>
+                {hideCost ? (
+                  <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
+                ) : (
+                  <SortableHeader label={t('common:fields.total')} sortKey="total" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
+                )}
+                <SortableHeader label={t('common:fields.status')} sortKey="status" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+              </>
+            ) : (
+              <>
+                <th className="px-4 py-3 text-start">{t('orders.columns.number')}</th>
+                <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
+                <th className="px-4 py-3 text-start">{t('orders.columns.orderDate')}</th>
+                <th className="px-4 py-3 text-end">{t('orders.columns.orderedBilled')}</th>
+                <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
+                <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+              </>
+            )}
             <th className="px-4 py-3 text-end">{t('orders.columns.action')}</th>
           </tr>
         </thead>
@@ -46,7 +75,14 @@ export function PurchaseOrdersTable({ orders, currencyPrefix, hideCost = false, 
 
               return (
                 <tr key={po.id}>
-                  <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">{po.poNumber}</td>
+                  <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
+                    <div>{po.poNumber}</div>
+                    {po.notes && (
+                      <p className="mt-0.5 max-w-[220px] truncate font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400" title={po.notes}>
+                        {po.notes}
+                      </p>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{po.supplierName}</td>
                   <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={po.orderDate} /></td>
                   <td className="px-4 py-3 text-end font-mono-num text-xs text-zinc-600 dark:text-zinc-300">

@@ -23,7 +23,13 @@ import {
 
 export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
   return useQuery({
-    queryKey: params ? ['sales-receipts', params.limit ?? 0, params.offset ?? 0, params.q ?? ''] : (['sales-receipts'] as const),
+    queryKey: params
+      ? [
+          'sales-receipts', params.limit ?? 0, params.offset ?? 0, params.q ?? '',
+          params.paymentMode ?? '', params.dateFrom ?? '', params.dateTo ?? '',
+          params.sortBy ?? '', params.sortDir ?? '',
+        ]
+      : (['sales-receipts'] as const),
     queryFn: ({ signal }) => fetchSalesReceipts(params, signal),
     placeholderData: keepPreviousData,
   });
@@ -65,7 +71,7 @@ export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
       ? [
           ...queryKeys.salesRegister, params.limit ?? 0, params.offset ?? 0, params.q ?? '',
           params.slim ? 1 : 0, params.docType ?? '', params.statusFilter ?? '', params.customerId ?? '', params.customerIds?.join(',') ?? '',
-          params.dateFrom ?? '', params.dateTo ?? '',
+          params.dateFrom ?? '', params.dateTo ?? '', params.sortBy ?? '', params.sortDir ?? '',
         ]
       : queryKeys.salesRegister,
     queryFn: ({ signal }) => fetchSalesRegister(params, signal),

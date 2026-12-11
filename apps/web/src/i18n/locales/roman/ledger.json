@@ -77,6 +77,7 @@
     "creditLimitExceeded": "Credit limit ({{limit}}) se zyada ho gaya",
     "managerOverride": "Manager Override",
     "addItem": "+ Aik aur Division Item Shamil Karein",
+    "notesPlaceholder": "Ikhtiyari note (misaal: counter cash, rider ka naam)...",
     "total": "Total: {{amount}}",
     "post": "Combined Invoice Post Karein"
   },

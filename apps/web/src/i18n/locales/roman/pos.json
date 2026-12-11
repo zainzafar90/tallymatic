@@ -71,6 +71,8 @@
     "retryPreviousSale": "Pichli Sale Dobara Bhejein",
     "discount": "Counter Discount",
     "subtotalDiscount": "Subtotal {{subtotal}}",
+    "notes": "Notes",
+    "notesPlaceholder": "Note likhein (ikhtiyari)...",
     "queueOffline": "Offline Sale Queue Karein",
     "completeSale": "Sale Mukammal Karein",
     "completeCreditSale": "Khata Sale Post Karein",

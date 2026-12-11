@@ -53,7 +53,7 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
         claimDate: input.claimDate, qty: input.qty, resolution: input.resolution,
         approvedAmountMajor: input.approvedAmountMajor ?? null, approvedAmountMinor: input.approvedAmountMinor ?? null,
         surplusMode: input.surplusMode, replacementLotId: input.replacementLotId ?? null,
-        managerOverrideExpired: input.managerOverrideExpired, reason: input.reason,
+        managerOverrideExpired: input.managerOverrideExpired, reason: input.reason, notes: input.notes ?? null,
       },
       statusCode: 201,
       execute: async () => {
@@ -187,7 +187,7 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
           qty: input.qty, resolution: input.resolution, surplusMode: input.surplusMode,
           approvedAmountMinor, claimStatus: nextClaimStatus, warrantyStatusAtClaim: target.warrantyStatusAtClaim,
           warrantyOverrideBy: target.overrideAuthorized ? input.actorId : undefined,
-          journalEntryId: journal?.id ?? null, reason: input.reason, actorId: input.actorId, sliceAdjustment,
+          journalEntryId: journal?.id ?? null, reason: input.reason, notes: input.notes?.trim() || null, actorId: input.actorId, sliceAdjustment,
         });
 
         if (swapSplits.length > 0) {

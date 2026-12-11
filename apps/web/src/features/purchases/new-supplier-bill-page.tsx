@@ -40,9 +40,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const [supplierId, setSupplierId] = useState('');
   const [sourcePoId, setSourcePoId] = useState(initialPoId ?? '');
   const [allowOverbilling, setAllowOverbilling] = useState(false);
-  const [billDate, setBillDate] = useState(() => todayPktIsoDate());
-  const [dueDate, setDueDate] = useState('');
-  const [reference, setReference] = useState('');
+  const [hdr, setHdr] = useState(() => ({ billDate: todayPktIsoDate(), dueDate: '', reference: '', notes: '' }));
   const [fxFields, setFxFields] = useState({ currencyCode: 'PKR', exchangeRate: '', shipmentRef: '' });
   const [prodRows, setProdRows] = useState<BillProdRow[]>([emptyBillProdRow('p-1')]);
   const [expRows, setExpRows] = useState<BillExpRow[]>([]);
@@ -68,7 +66,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
       poPrefilledRef.current = true;
       setSupplierId(po.supplierId);
       setSourcePoId(po.id);
-      setReference(po.poNumber);
+      setHdr((prev) => ({ ...prev, reference: po.poNumber }));
       setProdRows(buildRowsFromPo(po));
     }
   }, [initialPoId, ovQuery.data]);
@@ -81,7 +79,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const suppliers = [...(ovQuery.data?.suppliers ?? []), ...extraSuppliers];
   const { post, isPending } = useBillPost(
     {
-      supplierId, sourcePoId, allowOverbilling, billDate, dueDate, reference, ...fxFields,
+      supplierId, sourcePoId, allowOverbilling, ...hdr, ...fxFields,
       prodRows, expRows, settlement, payment: pay, total: prodTotal + expTotal,
       supplierOf: (id) => {
         const found = suppliers.find((x) => x.id === id);
@@ -127,7 +125,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
 
     if (po) {
       setProdRows(buildRowsFromPo(po, fxFields.currencyCode !== 'PKR'));
-      setReference((prev) => prev || po.poNumber);
+      setHdr((prev) => ({ ...prev, reference: prev.reference || po.poNumber }));
     }
   }
 
@@ -135,8 +133,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
     idemKeyRef.current = crypto.randomUUID();
     setProdRows([emptyBillProdRow(`p-${Date.now()}`)]);
     setExpRows([]);
-    setReference('');
-    setDueDate('');
+    setHdr((prev) => ({ ...prev, dueDate: '', reference: '', notes: '' }));
     setSourcePoId('');
     setAllowOverbilling(false);
     setPay({ amount: '', bank: '', mode: 'cash' });
@@ -177,11 +174,12 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
         <NewSupplierBillHeaderFields
           suppliers={suppliers} openPos={openPos} currencyPrefix={currencyPrefix} fxEnabled={fxEnabled}
           currencyCode={fxFields.currencyCode} exchangeRate={fxFields.exchangeRate} shipmentRef={fxFields.shipmentRef}
-          supplierId={supplierId} sourcePoId={sourcePoId} billDate={billDate} dueDate={dueDate}
-          reference={reference} allowOverbilling={allowOverbilling} moreOpen={moreOpen}
+          supplierId={supplierId} sourcePoId={sourcePoId} billDate={hdr.billDate} dueDate={hdr.dueDate}
+          reference={hdr.reference} notes={hdr.notes} allowOverbilling={allowOverbilling} moreOpen={moreOpen}
           onToggleMore={() => setMoreOpen((v) => !v)} onCreateSupplier={setNewSupplierName} onSupplierChange={handleSupplierChange}
-          onSelectPo={handleSelectPo} onBillDateChange={setBillDate} onDueDateChange={setDueDate}
-          onReferenceChange={setReference} onOverbillingChange={setAllowOverbilling} onCurrencyChange={handleCurrencyChange}
+          onSelectPo={handleSelectPo} onBillDateChange={(v) => setHdr((h) => ({ ...h, billDate: v }))} onDueDateChange={(v) => setHdr((h) => ({ ...h, dueDate: v }))}
+          onReferenceChange={(v) => setHdr((h) => ({ ...h, reference: v }))} onNotesChange={(v) => setHdr((h) => ({ ...h, notes: v }))}
+          onOverbillingChange={setAllowOverbilling} onCurrencyChange={handleCurrencyChange}
           onExchangeRateChange={(v) => setFxFields((f) => ({ ...f, exchangeRate: v }))} onShipmentRefChange={(v) => setFxFields((f) => ({ ...f, shipmentRef: v }))}
         />
 

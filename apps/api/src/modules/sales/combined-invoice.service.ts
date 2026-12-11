@@ -20,6 +20,7 @@ export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, '
   skipCreditLimitCheck?: boolean;
   skipZeroCreditLimitBlock?: boolean;
   skipPriceDiscountGuard?: boolean;
+  allowArchivedForOfflinePos?: boolean;
   lines: InvoiceLineRequest[];
   organizationId: string;
   warehouseId?: string;
@@ -41,6 +42,10 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     throw new NotFoundError(`Customer not found: ${input.customerId}`);
   }
 
+  if (!input.allowArchivedForOfflinePos && customer.status !== 'active') {
+    throw new DomainError(`Cannot post invoice for archived customer: ${customer.businessName}`, 400, 'ARCHIVED_CUSTOMER');
+  }
+
   const invoiceNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SI', input.invoiceDate);
   const prepared = await prepareInvoiceLinesTx(tx, {
     organizationId: input.organizationId,
@@ -49,6 +54,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     customerId: customer.id,
     customerDiscountBps: customer.defaultDiscountBps,
     warehouseId,
+    allowArchivedProducts: Boolean(input.allowArchivedForOfflinePos),
     lines: input.lines,
   });
 
@@ -179,6 +185,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
         invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: input.inlineReceipt.amountMajor,
         paymentMode: input.inlineReceipt.paymentMode, bankAccountCode: input.inlineReceipt.bankAccountCode,
         allocationMode: 'pro_rata', reference: input.inlineReceipt.reference ?? `Inline ${invoiceNumber}`,
+        notes: input.inlineReceipt.notes ?? input.notes,
       })
     : undefined;
 

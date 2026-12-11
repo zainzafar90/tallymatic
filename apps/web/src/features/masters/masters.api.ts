@@ -20,7 +20,10 @@ export interface MastersOverviewParams {
   stockFilter?: string;
   status?: 'active' | 'inactive' | 'all';
   categoryId?: string;
+  businessUnitId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
 }
 
 export function fetchMastersOverview(params?: MastersOverviewParams, signal?: AbortSignal): Promise<MastersOverviewDto> {
@@ -50,8 +53,17 @@ export function fetchMastersOverview(params?: MastersOverviewParams, signal?: Ab
     qs.set('categoryId', params.categoryId);
   }
 
+  if (params?.businessUnitId) {
+    qs.set('businessUnitId', params.businessUnitId);
+  }
+
   if (params?.entity) {
     qs.set('entity', params.entity);
+  }
+
+  if (params?.sortBy) {
+    qs.set('sortBy', params.sortBy);
+    qs.set('sortDir', params.sortDir ?? 'asc');
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';

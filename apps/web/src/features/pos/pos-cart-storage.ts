@@ -12,6 +12,7 @@ export interface PosCheckoutDraft {
   discountType: 'amount' | 'pct';
   discountValue: string;
   tendered: string;
+  notes: string;
 }
 
 export interface SubmittedPosSale {
@@ -38,6 +39,7 @@ export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
   discountType: 'amount',
   discountValue: '',
   tendered: '',
+  notes: '',
 };
 
 export function newSaleDraft(prev: PosCheckoutDraft): PosCheckoutDraft {

@@ -2,6 +2,7 @@ import { ArrowRightLeft, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
+import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { DirectoryRow } from './masters-directory-rows';
@@ -9,6 +10,10 @@ import type { DirectoryRow } from './masters-directory-rows';
 export interface MastersDirectoryTableProps {
   rows: DirectoryRow[];
   isProducts: boolean;
+  sortable?: boolean;
+  sortBy?: string;
+  sortDir?: SortDir;
+  onSort?: (key: string) => void;
   currencyPrefix: string;
   onEdit: (row: DirectoryRow) => void;
   onTransfer?: (row: DirectoryRow) => void;
@@ -18,6 +23,10 @@ export interface MastersDirectoryTableProps {
 export function MastersDirectoryTable({
   rows,
   isProducts,
+  sortable = false,
+  sortBy,
+  sortDir = 'asc',
+  onSort,
   currencyPrefix,
   onEdit,
   onTransfer,
@@ -30,18 +39,40 @@ export function MastersDirectoryTable({
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-4 py-3 text-start">{t('common:fields.code')}</th>
-            <th className="px-4 py-3 text-start">{t('common:fields.name')}</th>
+            {sortable && onSort ? (
+              <>
+                <SortableHeader label={t('common:fields.code')} sortKey="code" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                <SortableHeader label={t('common:fields.name')} sortKey="name" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+              </>
+            ) : (
+              <>
+                <th className="px-4 py-3 text-start">{t('common:fields.code')}</th>
+                <th className="px-4 py-3 text-start">{t('common:fields.name')}</th>
+              </>
+            )}
             {isProducts ? (
               <>
                 <th className="px-4 py-3 text-start">{t('masters:table.category')}</th>
-                <th className="px-4 py-3 text-end">{t('masters:table.salePrice')}</th>
-                <th className="px-4 py-3 text-end">{t('masters:table.qtyOnHand')}</th>
+                {sortable && onSort ? (
+                  <>
+                    <SortableHeader label={t('masters:table.salePrice')} sortKey="salePrice" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
+                    <SortableHeader label={t('masters:table.qtyOnHand')} sortKey="stockOnHand" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
+                  </>
+                ) : (
+                  <>
+                    <th className="px-4 py-3 text-end">{t('masters:table.salePrice')}</th>
+                    <th className="px-4 py-3 text-end">{t('masters:table.qtyOnHand')}</th>
+                  </>
+                )}
               </>
             ) : (
               <th className="px-4 py-3 text-start">{t('masters:table.details')}</th>
             )}
-            <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+            {sortable && onSort ? (
+              <SortableHeader label={t('common:fields.status')} sortKey="status" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+            ) : (
+              <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+            )}
             <th className="px-4 py-3 text-end">{t('masters:table.action')}</th>
           </tr>
         </thead>

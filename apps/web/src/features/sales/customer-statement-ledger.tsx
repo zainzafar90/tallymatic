@@ -65,6 +65,7 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
                 <td className="font-mono-num whitespace-nowrap px-3 py-2 text-emerald-700 dark:text-emerald-400">{r.voucherNo}</td>
                 <td className="min-w-[240px] px-3 py-2">
                   <p className="font-medium">{r.details}</p>
+                  {r.notes && <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{r.notes}</p>}
                   {r.items && r.items.length > 0 && (
                     <ul className="mt-1 space-y-0.5 border-s-2 border-emerald-500/30 ps-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                       {r.items.map((item, iIdx) => (

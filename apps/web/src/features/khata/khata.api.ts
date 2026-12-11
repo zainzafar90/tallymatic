@@ -6,6 +6,7 @@ export interface CreateCombinedInvoicePayload {
   customerId: string;
   branchId?: string;
   invoiceDate: string;
+  notes?: string;
   overrideCreditLimit?: boolean;
   idempotencyKey?: string;
   lines: Array<{
@@ -45,6 +46,7 @@ export interface LogClaimPayload {
   surplusMode: ClaimSurplusMode;
   managerOverrideExpired: boolean;
   reason: string;
+  notes?: string;
   idempotencyKey?: string;
 }
 

@@ -6,11 +6,13 @@ export interface PosCartDiscountProps {
   currencyPrefix: string;
   discountType: 'amount' | 'pct';
   discountValue: string;
+  notes: string;
   cartSubtotal: number;
   cartDiscount: number;
   onSubmitShortcut?: () => void;
   onTypeChange: (val: 'amount' | 'pct') => void;
   onValueChange: (val: string) => void;
+  onNotesChange: (val: string) => void;
 }
 
 const FLAT_INPUT_RE = /^\d*(\.\d{0,2})?$/;
@@ -28,11 +30,13 @@ export function PosCartDiscount({
   currencyPrefix,
   discountType,
   discountValue,
+  notes,
   cartSubtotal,
   cartDiscount,
   onSubmitShortcut,
   onTypeChange,
   onValueChange,
+  onNotesChange,
 }: PosCartDiscountProps) {
   const { t } = useTranslation('pos');
 
@@ -90,6 +94,20 @@ export function PosCartDiscount({
           </span>
         </div>
       )}
+
+      <Input
+        aria-label={t('cart.notes')}
+        placeholder={t('cart.notesPlaceholder')}
+        value={notes}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && onSubmitShortcut) {
+            e.preventDefault();
+            onSubmitShortcut();
+          }
+        }}
+        onChange={(e) => onNotesChange(e.target.value)}
+        className="h-7 text-xs"
+      />
     </div>
   );
 }

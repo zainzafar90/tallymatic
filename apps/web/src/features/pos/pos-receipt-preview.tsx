@@ -54,6 +54,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
         <p className="break-words">
           {t('receipt.date')}: <span dir="ltr">{formatDisplayDate(receipt.saleDate, dateFormat)}</span> · {t('receipt.party')}: {receipt.customerName}
         </p>
+        {receipt.notes && <p className="break-words">{t('cart.notes')}: {receipt.notes}</p>}
       </div>
 
       <div className="mt-3 space-y-1.5 border-y border-dashed border-zinc-950/15 py-2 dark:border-white/15">

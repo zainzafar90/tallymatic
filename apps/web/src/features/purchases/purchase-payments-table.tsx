@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
@@ -24,6 +25,9 @@ interface PurchasePaymentsTableProps {
   today: string;
   hideCost?: boolean;
   canVoid?: boolean;
+  sortBy?: string;
+  sortDir?: SortDir;
+  onSort?: (key: string) => void;
   onOpenPdf: (target: PurchasePdfTarget) => void;
   onOpenVoid: (target: VoidDocumentTarget) => void;
 }
@@ -35,6 +39,9 @@ export function PurchasePaymentsTable({
   today,
   hideCost = false,
   canVoid = true,
+  sortBy,
+  sortDir = 'desc',
+  onSort,
   onOpenPdf,
   onOpenVoid,
 }: PurchasePaymentsTableProps) {
@@ -45,12 +52,33 @@ export function PurchasePaymentsTable({
       <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
-            <th className="px-3 py-2.5 text-start">{t('payments.columns.voucher')}</th>
-            <th className="px-3 py-2.5 text-start">{t('common:fields.supplier')}</th>
-            <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-            <th className="px-3 py-2.5 text-end">{t('payments.columns.cashBank')}</th>
-            <th className="px-3 py-2.5 text-end">{t('payments.columns.wht')}</th>
-            <th className="px-3 py-2.5 text-end">{t('payments.columns.totalSettled')}</th>
+            {onSort ? (
+              <>
+                <SortableHeader label={t('payments.columns.voucher')} sortKey="voucherNo" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+                <SortableHeader label={t('common:fields.supplier')} sortKey="supplier" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+                <SortableHeader label={t('common:fields.date')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} className="px-3 py-2.5" />
+                {hideCost ? (
+                  <th className="px-3 py-2.5 text-end">{t('payments.columns.cashBank')}</th>
+                ) : (
+                  <SortableHeader label={t('payments.columns.cashBank')} sortKey="cashAmount" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} className="px-3 py-2.5" />
+                )}
+                <th className="px-3 py-2.5 text-end">{t('payments.columns.wht')}</th>
+                {hideCost ? (
+                  <th className="px-3 py-2.5 text-end">{t('payments.columns.totalSettled')}</th>
+                ) : (
+                  <SortableHeader label={t('payments.columns.totalSettled')} sortKey="totalSettled" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} className="px-3 py-2.5" />
+                )}
+              </>
+            ) : (
+              <>
+                <th className="px-3 py-2.5 text-start">{t('payments.columns.voucher')}</th>
+                <th className="px-3 py-2.5 text-start">{t('common:fields.supplier')}</th>
+                <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
+                <th className="px-3 py-2.5 text-end">{t('payments.columns.cashBank')}</th>
+                <th className="px-3 py-2.5 text-end">{t('payments.columns.wht')}</th>
+                <th className="px-3 py-2.5 text-end">{t('payments.columns.totalSettled')}</th>
+              </>
+            )}
             <th className="px-3 py-2.5 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
@@ -79,13 +107,25 @@ export function PurchasePaymentsTable({
               return (
                 <tr key={pay.id} className={isVoided ? 'opacity-55' : ''}>
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
-                    {pay.voucherNo}
-                    {isForeign && (
-                      <span className="ms-1 rounded bg-sky-500/10 px-1 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                        {pay.currencyCode}
-                      </span>
+                    <div>
+                      {pay.voucherNo}
+                      {isForeign && (
+                        <span className="ms-1 rounded bg-sky-500/10 px-1 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                          {pay.currencyCode}
+                        </span>
+                      )}
+                      {isVoided && <StatusBadge status="voided" className="ms-1 text-[10px]" />}
+                    </div>
+                    {pay.notes && (
+                      <p className="mt-0.5 max-w-[220px] truncate font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400" title={pay.notes}>
+                        {pay.notes}
+                      </p>
                     )}
-                    {isVoided && <StatusBadge status="voided" className="ms-1 text-[10px]" />}
+                    {!pay.notes && pay.reference && (
+                      <p className="mt-0.5 max-w-[200px] truncate text-[10px] font-normal text-zinc-400" title={pay.reference}>
+                        {pay.reference}
+                      </p>
+                    )}
                   </td>
                   <td className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={pay.supplierName}>{pay.supplierName}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={pay.paymentDate} /></td>

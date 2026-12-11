@@ -55,6 +55,8 @@ export function buildPosCheckoutPayload(
     bankAccountCode = isExplicitZero ? undefined : (draft.bankAccountCode || undefined);
   }
 
+  const trimmedNotes = draft.notes?.trim() || undefined;
+
   return {
     customerId: draft.customerId || undefined,
     saleDate,
@@ -65,6 +67,7 @@ export function buildPosCheckoutPayload(
     tenderedMajor,
     discountType: discount > 0 ? draft.discountType : undefined,
     discountValue: discount > 0 ? discount : undefined,
+    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
     clientOfflineId,
     lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct: draft.taxRatePct })),
   };

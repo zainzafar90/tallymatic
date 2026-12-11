@@ -49,7 +49,7 @@ test.describe('POS selling by keyboard', () => {
         new RegExp(`^Decrease ${escapeRe(name)}`), new RegExp(`^Increase ${escapeRe(name)}`), /^Remove item$/,
       ]);
       const stops = [
-        /^Filter by product category$/, /^Cash$/, /^Customer/, /^Till/, ...lineStops, /^PKR$/, /^%$/, /^Counter Discount$/, /^Payment Method$/, /^Amount Received$/,
+        /^Filter by product category$/, /^Cash$/, /^Customer/, /^Till/, ...lineStops, /^PKR$/, /^%$/, /^Counter Discount$/, /^Notes$/, /^Payment Method$/, /^Amount Received$/,
       ];
 
       await tabThrough(page, 'Tab', stops);

@@ -169,6 +169,7 @@ export async function recordSupplierPaymentInTx(
   const [payment] = await tx.insert(supplierPayments).values({
     organizationId, docType, voucherNo, supplierId: payload.supplierId, paymentDate: payload.paymentDate,
     currencyCode: baseCurrency, exchangeRate: '1.00000000', bankAccountId: bankAccount.id,
+    paymentMode: payload.paymentMode, reference: payload.reference?.trim() || null, notes: payload.notes?.trim() || null,
     cashAmountTxnMinor: cashMinor, whtAmountTxnMinor: whtMinor, totalSettledTxnMinor: totalSettledMinor,
     unallocatedTxnMinor: unallocatedMinor, realizedFxGainLossMinor: 0n,
     cashAmountMinor: cashMinor, whtRateCode: payload.whtRateCode ?? null,

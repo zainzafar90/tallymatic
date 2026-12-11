@@ -40,8 +40,13 @@ describe('buildPosCheckoutPayload credit modes', () => {
 
     expect('saleType' in out).toBe(false);
     expect('overrideCreditLimit' in out).toBe(false);
+    expect('notes' in out).toBe(false);
     expect(out.bankAccountCode).toBe('110201');
     expect(out.tenderedMajor).toBe('2000');
+
+    const withNote = buildPosCheckoutPayload({ ...EMPTY_POS_DRAFT, notes: '  ep asad  ' }, cart, '2026-12-09', 'id-note');
+
+    expect(withNote.notes).toBe('ep asad');
   });
 
   it('omits tenderedMajor and bankAccountCode for full credit sales', () => {

@@ -3,6 +3,7 @@ import {
   accounts, businessUnits, categories, customers, inventoryCostLayers,
   products, suppliers, uoms, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
+import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { canActorViewPublicKhata } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -32,7 +33,10 @@ export interface MastersOverviewOptions {
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
   recordStatus?: 'active' | 'inactive' | 'all';
   categoryId?: string;
+  businessUnitId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
+  sortBy?: string;
+  sortDir?: SortDirection;
 }
 
 export async function getMastersOverview(
@@ -61,6 +65,9 @@ export async function getMastersOverview(
     db,
     organizationId,
     async (tx) => {
+      const hideCost = actor
+        ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
+        : false;
       const tokenSql = buildSearchTextTokenSql(q);
       const stockSql = buildStockFilterSql(organizationId, opts?.stockFilter);
       const filterStatus = opts?.recordStatus === 'active' || opts?.recordStatus === 'inactive' ? opts.recordStatus : undefined;
@@ -88,17 +95,41 @@ export async function getMastersOverview(
         prodClauses.push(eq(products.categoryId, opts.categoryId));
       }
 
+      if (opts?.businessUnitId) {
+        prodClauses.push(eq(products.defaultBusinessUnitId, opts.businessUnitId));
+      }
+
       const custWhere = and(...custClauses);
       const supWhere = and(...supClauses);
       const prodWhere = and(...prodClauses);
-      const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName), asc(customers.id));
-      const supQ = tx.select().from(suppliers).where(supWhere).orderBy(asc(suppliers.businessName), asc(suppliers.id));
-      const prodQ = tx.select().from(products).where(prodWhere).orderBy(asc(products.name), asc(products.id));
+      const stockSortSql = sql`(SELECT COALESCE(SUM(icl.qty_remaining_base), 0) FROM inventory_cost_layers icl INNER JOIN warehouses w ON w.id = icl.warehouse_id WHERE icl.organization_id = ${organizationId} AND icl.product_id = ${products.id} AND icl.qty_remaining_base > 0 AND w.warehouse_type <> 'quarantine_claim')`;
+      const custOrder = buildAllowlistedOrder({
+        map: { code: customers.accountNumber, name: customers.businessName, creditLimit: customers.creditLimitMinor, status: customers.status, createdAt: customers.createdAt },
+        sortBy: targetEntity === 'customers' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
+        fallback: [asc(customers.businessName), asc(customers.id)], tieBreaker: customers.id,
+      });
+      const supOrder = buildAllowlistedOrder({
+        map: { code: suppliers.accountNumber, name: suppliers.businessName, status: suppliers.status, createdAt: suppliers.createdAt },
+        sortBy: targetEntity === 'suppliers' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
+        fallback: [asc(suppliers.businessName), asc(suppliers.id)], tieBreaker: suppliers.id,
+      });
+      const prodOrder = buildAllowlistedOrder({
+        map: {
+          code: products.code, name: products.name, salePrice: products.salePriceMinor,
+          stockOnHand: stockSortSql, status: products.status, createdAt: products.createdAt,
+          ...(hideCost ? {} : { purchaseCost: products.purchaseCostMinor }),
+        },
+        sortBy: !targetEntity || targetEntity === 'products' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
+        fallback: [asc(products.name), asc(products.id)], tieBreaker: products.id,
+      });
+      const custQ = tx.select().from(customers).where(custWhere).orderBy(...custOrder);
+      const supQ = tx.select().from(suppliers).where(supWhere).orderBy(...supOrder);
+      const prodQ = tx.select().from(products).where(prodWhere).orderBy(...prodOrder);
       const pagedCustQ = limit !== undefined ? custQ.limit(limit).offset(offset) : custQ;
       const pagedSupQ = limit !== undefined ? supQ.limit(limit).offset(offset) : supQ;
       const pagedProdQ = limit !== undefined ? prodQ.limit(limit).offset(offset) : prodQ;
 
-      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, catCountRows, hideCost, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
+      const [customerRows, supplierRows, productRows, unitRows, accountRows, uomRows, categoryRows, catCountRows, [prodCnt], [custCnt], [supCnt]] = await Promise.all([
         loadCustomers ? pagedCustQ : Promise.resolve([]),
         loadSuppliers ? pagedSupQ : Promise.resolve([]),
         loadProducts ? pagedProdQ : Promise.resolve([]),
@@ -113,7 +144,6 @@ export async function getMastersOverview(
               .where(and(eq(products.organizationId, organizationId), sql`${products.categoryId} IS NOT NULL`))
               .groupBy(products.categoryId)
           : Promise.resolve([]),
-        actor ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin) : Promise.resolve(false),
         loadProducts && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(prodWhere) : Promise.resolve([]),
         loadCustomers && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere) : Promise.resolve([]),
         loadSuppliers && limit !== undefined ? tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(suppliers).where(supWhere) : Promise.resolve([]),

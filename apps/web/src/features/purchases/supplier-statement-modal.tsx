@@ -7,14 +7,12 @@ import { currentMonthPeriod, isoYearMonth, monthDateRange } from '../../app/form
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { TableContainer } from '../../components/ui/table-container';
+import { SupplierStatementTable, type SupplierStatementRowDto } from './supplier-statement-table';
 
 interface SupplierStatementDto {
   supplier: { id: string; accountNumber: string; name: string; phone: string; currencyCode?: string };
@@ -23,7 +21,7 @@ interface SupplierStatementDto {
   totalCredit: number;
   closingBalance: number;
   openByCurrency?: Array<{ currencyCode: string; remainingTxn: number; remainingBase: number }>;
-  rows: Array<{ date: string; docType: string; details: string; voucherNo: string; reference: string; debit: number; credit: number; balance: number }>;
+  rows: SupplierStatementRowDto[];
 }
 
 export interface SupplierStatementModalProps {
@@ -150,59 +148,14 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
             <PdfDocumentViewer pdfUrl={pdfUrl} filename={`${data?.supplier.accountNumber ?? 'supplier'}-statement.pdf`} sharePhone={data?.supplier.phone ?? undefined} />
           </div>
         ) : (
-          <TableContainer stickyHeader>
-            <table className="w-full text-start text-xs">
-              <thead className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
-                <tr>
-                  <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-                  <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('statement.columns.voucher')}</th>
-                  <th className="px-3 py-2.5 text-start">{t('statement.columns.details')}</th>
-                  <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('statement.columns.debit')}</th>
-                  <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('statement.columns.credit')}</th>
-                  <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('common:fields.balance')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-                {stmtQuery.isPending && !data && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-zinc-500">{t('statement.loadingLines')}</td></tr>
-                )}
-                {data && (fromDate || data.broughtForward !== 0) && (
-                  <tr className="bg-zinc-50/50 font-medium dark:bg-white/[2%]">
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-zinc-500">{fromDate ? <DateText value={fromDate} /> : '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-zinc-500">{t('statement.bf')}</td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">{t('statement.broughtForward')}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-end text-zinc-400">—</td>
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end font-semibold">
-                      {formatDisplayCurrency(data.broughtForward, currencyPrefix)}
-                    </td>
-                  </tr>
-                )}
-                {(!stmtQuery.isPending || data) && (data?.rows ?? []).length === 0 && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-zinc-500">{t('statement.empty')}</td></tr>
-                )}
-                {(data?.rows ?? []).map((row, idx) => (
-                  <tr key={`${row.voucherNo}-${idx}`}>
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-zinc-500"><DateText value={row.date} /></td>
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 font-semibold">
-                      <Badge color="zinc" className="me-1.5 px-1 py-0 text-[10px]">{row.docType}</Badge>
-                      {row.voucherNo}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-500">{row.details || row.reference || '—'}</td>
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end text-emerald-700 dark:text-emerald-400">
-                      {row.debit > 0 ? formatCurrency(row.debit, '') : '—'}
-                    </td>
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end text-rose-600 dark:text-rose-400">
-                      {row.credit > 0 ? formatCurrency(row.credit, '') : '—'}
-                    </td>
-                    <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end font-semibold">
-                      {formatDisplayCurrency(row.balance, currencyPrefix)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableContainer>
+          <SupplierStatementTable
+            fromDate={fromDate}
+            broughtForward={data?.broughtForward ?? 0}
+            rows={data?.rows ?? []}
+            hasData={Boolean(data)}
+            isPending={stmtQuery.isPending}
+            currencyPrefix={currencyPrefix}
+          />
         )}
       </div>
     </SheetDialog>

@@ -95,6 +95,7 @@ export const posCheckoutSchema = z.object({
   discountType: z.enum(['pct', 'amount']).optional(),
   discountValue: z.number().finite().min(0).max(100_000_000).optional(),
   clientOfflineId: z.string().trim().min(4).max(96).optional(),
+  notes: z.string().max(500).optional(),
   lines: z
     .array(
       z.object({

@@ -61,7 +61,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
   const [currencyCode, setCurrencyCode] = useState(initDefaults?.currencyCode ?? 'PKR');
   const [exchangeRate, setExchangeRate] = useState('');
-  const [reference, setReference] = useState('');
+  const [notes, setNotes] = useState('');
 
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'common']);
@@ -153,7 +153,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         paymentMode,
         bankAccountCode: payAccountCode,
         allocationMode,
-        reference: reference.trim() || undefined,
+        notes: notes.trim() || undefined,
       });
 
       toast.success(t('payment.posted', { number: res.payment.voucherNo }));
@@ -206,7 +206,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
           )}
           <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
         </div>
-        <Input id="vp-ref" label={t('payment.referenceLabel')} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('payment.referencePlaceholder')} />
+        <Input id="vp-notes" label={t('payment.notesLabel')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('payment.notesPlaceholder')} />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} variant="primary" disabled={payMutation.isPending}>

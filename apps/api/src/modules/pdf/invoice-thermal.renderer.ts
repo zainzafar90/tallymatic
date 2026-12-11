@@ -71,6 +71,11 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
   drawThermalTwoCol(doc, m, w, 'NET TOTAL', formatMoney(d.invoice.total, d.org.currency), { bold: true, size: 8.5 });
   drawThermalTwoCol(doc, m, w, d.invoice.credited > 0 ? 'Paid / Credited' : 'Paid', formatMoney(d.invoice.paid + d.invoice.credited, d.org.currency));
   drawThermalTwoCol(doc, m, w, 'Balance Due', formatMoney(d.invoice.balanceDue, d.org.currency), { bold: true, size: 8.5 });
+
+  if (d.invoice.notes) {
+    doc.font('Helvetica').fontSize(7).fillColor('#3f3f46').text(safeText(`Notes: ${d.invoice.notes}`), m, doc.y + 3, { width: w });
+  }
+
   sep();
 
   if (d.org.fiscalMode !== 'off') {

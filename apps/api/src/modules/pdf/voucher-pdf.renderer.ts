@@ -28,6 +28,7 @@ export async function renderSalesReceiptPdf(d: ReceiptPdfDetail, template: Vouch
         ['Cash / Bank Received', formatMoney(d.receipt.cashAmount, d.org.currency)],
         ...(d.receipt.whtAmount > 0 ? [['WHT Certificate', formatMoney(d.receipt.whtAmount, d.org.currency)] as [string, string]] : []),
         ...(d.receipt.unallocated > 0 ? [['Unapplied Advance', formatMoney(d.receipt.unallocated, d.org.currency)] as [string, string]] : []),
+        ...(d.receipt.notes ? [['Notes', safeText(d.receipt.notes)] as [string, string]] : []),
         ['TOTAL SETTLED', formatMoney(d.receipt.totalSettled, d.org.currency)],
       ],
       'Received with thanks | TezAccount'
@@ -91,6 +92,7 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
         ['Tax', formatMoney(d.bill.tax, d.org.currency)],
         ['TOTAL BILL', formatMoney(d.bill.total, d.org.currency)],
         ...(d.bill.credited > 0 ? [['Credited (VC)', formatMoney(d.bill.credited, d.org.currency)] as [string, string]] : []),
+        ...(d.bill.notes ? [['Notes', safeText(d.bill.notes)] as [string, string]] : []),
         ['Balance Due', formatMoney(d.bill.balanceDue, d.org.currency)],
       ],
       'Purchase & Dual-Clock Inventory Voucher | TezAccount'
@@ -141,7 +143,8 @@ export async function renderSupplierBillPdf(d: SupplierBillPdfDetail, template: 
         ...(d.bill.credited > 0 ? [{ label: 'Supplier Credits', value: formatMoney(d.bill.credited, d.org.currency) }] : []),
         { label: 'Payable Due', value: formatMoney(d.bill.balanceDue, d.org.currency), bold: true, accent: true },
       ],
-      ['Prepared By', 'Store Verification', 'Approved By']
+      ['Prepared By', 'Store Verification', 'Approved By'],
+      d.bill.notes || undefined
     );
   });
 }
@@ -161,6 +164,7 @@ export async function renderSupplierPaymentPdf(d: SupplierPaymentPdfDetail, temp
         ['Cash / Bank Paid', formatMoney(d.payment.cashAmount, d.org.currency)],
         ...(d.payment.whtAmount > 0 ? [['WHT Withheld', formatMoney(d.payment.whtAmount, d.org.currency)] as [string, string]] : []),
         ...(d.payment.unallocated > 0 ? [['Unapplied Advance', formatMoney(d.payment.unallocated, d.org.currency)] as [string, string]] : []),
+        ...(d.payment.notes ? [['Notes', safeText(d.payment.notes)] as [string, string]] : []),
         ['TOTAL SETTLED', formatMoney(d.payment.totalSettled, d.org.currency)],
       ],
       'Payment Voucher | TezAccount'
@@ -199,7 +203,8 @@ export async function renderSupplierPaymentPdf(d: SupplierPaymentPdfDetail, temp
         ...(d.payment.whtAmount > 0 ? [{ label: 'WHT Withheld', value: formatMoney(d.payment.whtAmount, d.org.currency) }] : []),
         { label: 'Total Settled', value: formatMoney(d.payment.totalSettled, d.org.currency), bold: true, accent: true },
       ],
-      ['Prepared By', 'Authorized Signatory', 'Supplier Receiver']
+      ['Prepared By', 'Authorized Signatory', 'Supplier Receiver'],
+      d.payment.notes || undefined
     );
   });
 }

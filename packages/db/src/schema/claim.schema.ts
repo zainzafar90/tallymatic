@@ -55,6 +55,7 @@ export const claims = pgTable(
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
     photoAttachmentIds: jsonb('photo_attachment_ids').$type<string[]>(),
     reason: text('reason').notNull(),
+    notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

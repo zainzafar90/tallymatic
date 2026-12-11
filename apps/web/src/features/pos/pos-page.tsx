@@ -113,7 +113,7 @@ export function PosPage({ data }: PosPageProps) {
     }
 
     posCheckout.clearSubmission();
-    resetFields((prev) => ({ ...prev, discountValue: '', tendered: '', saleType: 'paid' }));
+    resetFields((prev) => ({ ...prev, discountValue: '', tendered: '', notes: '', saleType: 'paid' }));
   }
 
   function handleToggleSaleType() {

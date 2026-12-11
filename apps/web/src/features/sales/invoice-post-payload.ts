@@ -31,12 +31,19 @@ export function previewLinesOf(lines: readonly SalesDraftLine[]): InvoicePreview
   }));
 }
 
-export function buildInlineReceipt(plan: SettlementPlan): CreateFullSalesInvoicePayload['inlineReceipt'] {
+export function buildInlineReceipt(plan: SettlementPlan, notes?: string): CreateFullSalesInvoicePayload['inlineReceipt'] {
   if (plan.kind !== 'pay') {
     return undefined;
   }
 
-  return { amountMajor: plan.amountMajor, paymentMode: plan.paymentMode, bankAccountCode: plan.accountCode };
+  const trimmedNotes = notes?.trim() || undefined;
+
+  return {
+    amountMajor: plan.amountMajor,
+    paymentMode: plan.paymentMode,
+    bankAccountCode: plan.accountCode,
+    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+  };
 }
 
 export interface InvoicePostCheckInput {

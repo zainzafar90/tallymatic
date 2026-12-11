@@ -37,6 +37,10 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
           throw new NotFoundError('Supplier not found');
         }
 
+        if (supplier.status !== 'active') {
+          throw new DomainError(`Cannot post bill for archived supplier: ${supplier.businessName}`, 400, 'ARCHIVED_SUPPLIER');
+        }
+
         const fx = await resolveEffectiveExchangeRateTx(tx, {
           organizationId, currencyCode: payload.currencyCode, asOfDate: payload.billDate, explicitRate: payload.exchangeRate,
         });
@@ -47,6 +51,12 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
             : Promise.resolve([]),
           tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
         ]);
+        const archivedProd = prodRows.find((p) => p.status !== 'active');
+
+        if (archivedProd) {
+          throw new DomainError(`Cannot purchase archived product: ${archivedProd.name}`, 400, 'ARCHIVED_PRODUCT');
+        }
+
         const fallbackUnit = unitRows.find((u) => u.isDefault) ?? unitRows[0];
 
         if (!fallbackUnit) {
@@ -91,7 +101,8 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
         const [bill] = await tx.insert(supplierBills).values({
           organizationId, branchId: defaults.branchId, docType: 'VI', billNumber, sourcePoId: payload.sourcePoId ?? null,
           supplierId: supplier.id, billDate: payload.billDate, dueDate, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr,
-          shipmentRef: payload.shipmentRef?.trim() || null, subtotalTxnMinor, taxTxnMinor, totalTxnMinor, paidTxnMinor: 0n,
+          shipmentRef: payload.shipmentRef?.trim() || null, reference: payload.reference?.trim() || null, notes: payload.notes?.trim() || null,
+          subtotalTxnMinor, taxTxnMinor, totalTxnMinor, paidTxnMinor: 0n,
           balanceDueTxnMinor: totalTxnMinor, subtotalMinor, taxMinor, totalMinor, paidMinor: 0n, balanceDueMinor: totalMinor,
           status: 'approved', journalEntryId: journal.id,
         }).returning();
@@ -131,6 +142,7 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
             amountMajor: payload.inlinePayment.amountMajor, whtMajor: payload.inlinePayment.whtMajor,
             paymentMode: payload.inlinePayment.paymentMode, bankAccountCode: payload.inlinePayment.bankAccountCode,
             allocationMode: 'pro_rata', reference: payload.inlinePayment.reference ?? `Inline ${billNumber}`,
+            notes: payload.inlinePayment.notes ?? payload.notes,
           });
         }
 

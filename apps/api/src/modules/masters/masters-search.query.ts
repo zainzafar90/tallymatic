@@ -18,6 +18,7 @@ export interface MastersSearchInput {
   inStock?: boolean;
   categoryIds?: string[];
   ids?: string[];
+  includeInactive?: boolean;
 }
 
 export async function searchMastersEntity(
@@ -43,6 +44,10 @@ export async function searchMastersEntity(
       if (input.type === 'customers') {
         const hideTokens = !canActorViewPublicKhata(actor);
         const clauses = [eq(customers.organizationId, organizationId)];
+
+        if (!ids && !input.includeInactive) {
+          clauses.push(eq(customers.status, 'active'));
+        }
 
         if (ids) {
           clauses.push(inArray(customers.id, ids));
@@ -74,6 +79,10 @@ export async function searchMastersEntity(
       if (input.type === 'suppliers') {
         const clauses = [eq(suppliers.organizationId, organizationId)];
 
+        if (!ids && !input.includeInactive) {
+          clauses.push(eq(suppliers.status, 'active'));
+        }
+
         if (ids) {
           clauses.push(inArray(suppliers.id, ids));
         } else if (tokenMatch) {
@@ -104,6 +113,10 @@ export async function searchMastersEntity(
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
       const branchWarehouseId = currentRequestBranchId() ? defaults.mainWarehouseId : undefined;
       const clauses = [eq(products.organizationId, organizationId)];
+
+      if (!ids && !input.includeInactive) {
+        clauses.push(eq(products.status, 'active'));
+      }
 
       if (ids) {
         clauses.push(inArray(products.id, ids));

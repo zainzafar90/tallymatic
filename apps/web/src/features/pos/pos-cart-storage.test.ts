@@ -18,6 +18,7 @@ const saved: PersistedPosCart = {
     discountType: 'pct',
     discountValue: '2.55',
     tendered: '20',
+    notes: '',
   },
   submitted: {
     summaryTotal: 9.5,

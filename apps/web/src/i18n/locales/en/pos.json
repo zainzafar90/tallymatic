@@ -71,6 +71,8 @@
     "retryPreviousSale": "Retry Previous Sale",
     "discount": "Counter Discount",
     "subtotalDiscount": "Subtotal {{subtotal}}",
+    "notes": "Notes",
+    "notesPlaceholder": "Add note (optional)...",
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale",
     "completeCreditSale": "Post Credit Sale",
