@@ -1,53 +1,89 @@
 import { useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../app/use-debounced-value';
-import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import {
+  fetchMastersSearch,
+  useMastersSearch,
+  type MastersSearchResponse,
+  type SearchProductHit,
+} from '../masters/masters-search.api';
 import { PosHandheldResults } from './pos-handheld-results';
 import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
-import { resolvePosSearchHit } from './pos-product-search';
+import { pickHandheldHit, searchCachedProducts } from './pos-product-search';
 
 export interface PosHandheldViewProps {
   cartQtyById: ReadonlyMap<string, number>;
   currencyPrefix: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
   catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
+  saleEpoch: number;
+  isOffline: boolean;
   cart: ReactNode;
-  onAdd: (prod: SearchProductHit, qty?: number) => void;
+  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
 }
 
 const HANDHELD_RESULT_LIMIT = 20;
-const NO_CATEGORIES: string[] = [];
+const IN_STOCK = { inStock: true };
 
-export function PosHandheldView({ cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, cart, onAdd }: PosHandheldViewProps) {
+export function PosHandheldView(props: PosHandheldViewProps) {
+  const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, cart, onAdd } = props;
   const { t } = useTranslation('pos');
-  const [search, setSearch] = useState('');
+  const qc = useQueryClient();
+  const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
+  const search = typed.epoch === saleEpoch ? typed.text : '';
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
   const isSearching = parsed.term.length > 0;
+
+  useMastersSearch<SearchProductHit>('products', '', !isOffline, 40, IN_STOCK, 0);
   const resultsQuery = useMastersSearch<SearchProductHit>(
-    'products', debouncedTerm, isSearching, HANDHELD_RESULT_LIMIT, { inStock: true, categoryIds: NO_CATEGORIES }, 0
+    'products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, IN_STOCK, 0
   );
   const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData;
-  const items = isCurrent ? (resultsQuery.data?.items ?? []) : [];
+  const items = isOffline ? cachedMatches(parsed.term) : liveMatches();
 
-  function pick(prod: SearchProductHit) {
-    onAdd(prod, parsed.qty);
+  function liveMatches(): SearchProductHit[] {
+    return isCurrent ? (resultsQuery.data?.items ?? []) : [];
+  }
+
+  /* Offline: search pages already loaded this session */
+  function cachedMatches(term: string): SearchProductHit[] {
+    const pages = qc.getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] });
+
+    return searchCachedProducts(pages.map(([, page]) => page?.items ?? []), term, HANDHELD_RESULT_LIMIT);
+  }
+
+  function setSearch(text: string) {
+    setTyped({ epoch: saleEpoch, text });
+  }
+
+  function pick(prod: SearchProductHit, epoch = saleEpoch) {
+    onAdd(prod, parsed.qty, epoch);
     setSearch('');
   }
 
   async function submitSearch() {
-    const hit = await resolvePosSearchHit(items, parsed.term, debouncedTerm, NO_CATEGORIES, 0);
+    const epoch = saleEpoch;
+    const term = parsed.term;
+    const ready = isOffline || isCurrent;
+    const fresh = ready || !term
+      ? null
+      : await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, IN_STOCK).catch(() => null);
+    const hit = pickHandheldHit(fresh?.items ?? items, term);
 
     if (hit) {
-      pick(hit.product);
+      pick(hit, epoch);
+    } else {
+      searchInputRef.current?.blur();
     }
   }
 
   catalogNavRef.current = {
     move: () => undefined,
     addHighlighted: () => void submitSearch(),
-    typeChar: (ch: string) => setSearch((prev) => prev + ch),
+    typeChar: (ch: string) => setSearch(search + ch),
     hasSearchText: () => search.length > 0,
   };
 
@@ -100,8 +136,8 @@ export function PosHandheldView({ cartQtyById, currencyPrefix, searchInputRef, c
 
       {isSearching ? (
         <PosHandheldResults
-          items={items} query={parsed.term} isSearching={!isCurrent || resultsQuery.isFetching}
-          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onPick={pick}
+          items={items} query={parsed.term} isSearching={!isOffline && (!isCurrent || resultsQuery.isFetching)}
+          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onPick={(prod) => pick(prod)}
         />
       ) : (
         cart

@@ -1,6 +1,6 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { CheckCircle2, Download, Loader2, Printer, X } from 'lucide-react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BranchOption } from '../../app/active-branch';
 import { Button } from '../../components/ui/button';
@@ -8,15 +8,25 @@ import type { PosReceiptDto } from './pos.api';
 import { PosReceiptPreview } from './pos-receipt-preview';
 import { usePosReceiptPdf } from './use-pos-receipt-pdf';
 
+export type PosReceiptMode = 'sale' | 'reprint';
+
 export interface PosReceiptDialogProps {
   orgName: string;
   branches: BranchOption[];
   receipt: PosReceiptDto | null;
-  onNewSale: () => void;
+  mode: PosReceiptMode;
+  onClose: () => void;
 }
 
 /* Backdrop clicks must not discard the receipt */
 function ignoreOutsideClick() {}
+
+/* Touch devices and blank clicks focus the dialog root */
+function passFocusToPrimary(event: FocusEvent<HTMLDivElement>) {
+  if (event.target === event.currentTarget) {
+    event.currentTarget.querySelector<HTMLButtonElement>('[data-pos-new-sale="true"]')?.focus();
+  }
+}
 
 function keepFocusInPanel(event: MouseEvent<HTMLDivElement>) {
   if (event.target === event.currentTarget) {
@@ -24,21 +34,21 @@ function keepFocusInPanel(event: MouseEvent<HTMLDivElement>) {
   }
 }
 
-export function PosReceiptDialog({ orgName, branches, receipt, onNewSale }: PosReceiptDialogProps) {
+export function PosReceiptDialog({ orgName, branches, receipt, mode, onClose }: PosReceiptDialogProps) {
   const branch = branches.find((b) => b.id === receipt?.branchId) ?? null;
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      onNewSale();
+      onClose();
     }
   }
 
   return (
-    <Dialog open={Boolean(receipt)} onClose={ignoreOutsideClick} onKeyDown={handleKeyDown} className="relative z-50">
+    <Dialog open={Boolean(receipt)} onClose={ignoreOutsideClick} onKeyDown={handleKeyDown} onFocus={passFocusToPrimary} className="relative z-50">
       <DialogBackdrop className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px] dark:bg-black/65" />
       <div onMouseDown={keepFocusInPanel} className="fixed inset-0 z-10 flex items-center justify-center p-4">
-        {receipt && <PosReceiptDialogPanel orgName={orgName} branch={branch} receipt={receipt} onNewSale={onNewSale} />}
+        {receipt && <PosReceiptDialogPanel orgName={orgName} branch={branch} receipt={receipt} mode={mode} onClose={onClose} />}
       </div>
     </Dialog>
   );
@@ -48,10 +58,11 @@ interface PosReceiptDialogPanelProps {
   orgName: string;
   branch: BranchOption | null;
   receipt: PosReceiptDto;
-  onNewSale: () => void;
+  mode: PosReceiptMode;
+  onClose: () => void;
 }
 
-function PosReceiptDialogPanel({ orgName, branch, receipt, onNewSale }: PosReceiptDialogPanelProps) {
+function PosReceiptDialogPanel({ orgName, branch, receipt, mode, onClose }: PosReceiptDialogPanelProps) {
   const { t } = useTranslation(['pos', 'ui']);
   const pdf = usePosReceiptPdf(receipt);
 
@@ -63,11 +74,11 @@ function PosReceiptDialogPanel({ orgName, branch, receipt, onNewSale }: PosRecei
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-950/10 px-4 py-3 dark:border-white/10">
         <DialogTitle className="flex min-w-0 items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-white">
           <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-          <span className="truncate">{t('pos:receipt.saleComplete')}</span>
+          <span className="truncate">{mode === 'sale' ? t('pos:receipt.saleComplete') : t('pos:receipt.lastReceipt')}</span>
         </DialogTitle>
         <button
           type="button"
-          onClick={onNewSale}
+          onClick={onClose}
           aria-label={t('ui:sheet.closeDialog')}
           className="-me-1 cursor-pointer rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
         >
@@ -94,10 +105,10 @@ function PosReceiptDialogPanel({ orgName, branch, receipt, onNewSale }: PosRecei
           variant="primary"
           data-autofocus
           data-pos-new-sale="true"
-          onClick={onNewSale}
+          onClick={onClose}
           className="h-12 w-full text-base font-bold"
         >
-          {t('pos:receipt.newSale')}
+          {mode === 'sale' ? t('pos:receipt.newSale') : t('pos:receipt.done')}
         </Button>
       </div>
     </DialogPanel>

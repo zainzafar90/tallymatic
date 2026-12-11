@@ -1,4 +1,4 @@
-import { RefreshCw, WifiOff } from 'lucide-react';
+import { Printer, RefreshCw, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BranchPicker } from '../../app/branch-picker';
 import { Badge } from '../../components/ui/badge';
@@ -38,6 +38,8 @@ export interface PosPageHeaderProps {
   offlineCount: number;
   isBusy: boolean;
   isSyncing: boolean;
+  canReprint: boolean;
+  onReprint: () => void;
   onTaxRateChange: (next: number) => void;
   onClearCart: () => void;
   onSync: () => void;
@@ -51,6 +53,8 @@ export function PosPageHeader({
   offlineCount,
   isBusy,
   isSyncing,
+  canReprint,
+  onReprint,
   onTaxRateChange,
   onClearCart,
   onSync,
@@ -74,6 +78,12 @@ export function PosPageHeader({
 
       <div className="flex flex-wrap items-center gap-2">
         <PosTaxSelect taxRatePct={taxRatePct} onTaxRateChange={onTaxRateChange} />
+        {canReprint && (
+          <Button size="sm" variant="outline" data-pos-reprint="true" onClick={onReprint}>
+            <Printer className="size-4" />
+            <span>{t('receipt.lastReceipt')}</span>
+          </Button>
+        )}
         {cartCount > 0 && (
           <Button size="sm" variant="outline" disabled={isBusy} onClick={onClearCart}>
             {t('page.clearCart')}

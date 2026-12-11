@@ -21,7 +21,8 @@ export interface PosCatalogPanelProps {
   currencyPrefix: string;
   searchInputRef?: RefObject<HTMLInputElement | null>;
   catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
-  onAdd: (prod: SearchProductHit, qty?: number) => void;
+  saleEpoch: number;
+  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
   onAdjustLastQty?: (delta: number) => void;
 }
 
@@ -32,6 +33,7 @@ export function PosCatalogPanel({
   currencyPrefix,
   searchInputRef,
   catalogNavRef,
+  saleEpoch,
   onAdd,
   onAdjustLastQty,
 }: PosCatalogPanelProps) {
@@ -64,8 +66,8 @@ export function PosCatalogPanel({
     searchInputRef?.current?.focus();
   }, [searchInputRef]);
 
-  function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean) {
-    onAdd(prod, qty);
+  function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch) {
+    onAdd(prod, qty, epoch);
     setFlashSeq((prev) => ({ id: prod.id, seq: (prev?.seq ?? 0) + 1 }));
 
     if (clearInput) {
@@ -86,10 +88,11 @@ export function PosCatalogPanel({
   }
 
   async function submitSearchAdd() {
+    const epoch = saleEpoch;
     const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex);
 
     if (hit) {
-      commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search));
+      commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search), epoch);
     }
   }
 

@@ -40,3 +40,33 @@ export async function resolvePosSearchHit(
 
   return picked ? { product: picked, matchedTerm: false } : null;
 }
+
+/* Typed names need a tap; only exact or single hits auto-add */
+export function pickHandheldHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+  const exact = findExactBarcodeHit(items, term);
+
+  if (exact) {
+    return exact;
+  }
+
+  return items.length === 1 ? items[0] : undefined;
+}
+
+export function searchCachedProducts(lists: SearchProductHit[][], term: string, limit: number): SearchProductHit[] {
+  const needle = term.trim().toLowerCase();
+  const seen = new Map<string, SearchProductHit>();
+
+  if (!needle) {
+    return [];
+  }
+
+  for (const prod of lists.flat()) {
+    const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''}`.toLowerCase();
+
+    if (!seen.has(prod.id) && prod.stockOnHand > 0 && haystack.includes(needle)) {
+      seen.set(prod.id, prod);
+    }
+  }
+
+  return [...seen.values()].slice(0, limit);
+}

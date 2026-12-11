@@ -120,6 +120,8 @@
     },
     "saleComplete": "Sale mukammal",
     "print": "Print",
-    "newSale": "Nayi Sale"
+    "newSale": "Nayi Sale",
+    "lastReceipt": "Pichli raseed",
+    "done": "Theek hai"
   }
 }

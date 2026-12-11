@@ -120,6 +120,8 @@
     },
     "saleComplete": "Sale complete",
     "print": "Print",
-    "newSale": "New Sale"
+    "newSale": "New Sale",
+    "lastReceipt": "Last receipt",
+    "done": "Done"
   }
 }

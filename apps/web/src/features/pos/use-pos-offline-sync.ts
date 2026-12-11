@@ -4,16 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
-import { postPosCheckout } from './pos.api';
+import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
 
 interface PosSyncResult {
   synced: number;
   failed: number;
+  lastReceipt: PosReceiptDto | null;
 }
 
-export function usePosOfflineSync(orgId: string, userId: string) {
+export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (receipt: PosReceiptDto) => void) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const queue = useMemo(() => createPosOfflineQueue(orgId, userId), [orgId, userId]);
@@ -25,6 +26,10 @@ export function usePosOfflineSync(orgId: string, userId: string) {
   const notifyRef = useRef<(result: PosSyncResult) => void>(() => undefined);
 
   notifyRef.current = (result) => {
+    if (result.lastReceipt) {
+      onReceipt(result.lastReceipt);
+    }
+
     if (result.synced > 0) {
       invalidateLedgerQueries(qc);
       toast.success(t('page.toast.synced', { count: result.synced }));
@@ -56,14 +61,15 @@ export function usePosOfflineSync(orgId: string, userId: string) {
     running.current = true;
     setIsSyncing(true);
 
-    const result: PosSyncResult = { synced: 0, failed: 0 };
+    const result: PosSyncResult = { synced: 0, failed: 0, lastReceipt: null };
 
     for (const item of queue.list()) {
       try {
-        await postPosCheckout(item.payload, item.branchId ?? null);
+        const res = await postPosCheckout(item.payload, item.branchId ?? null);
 
         queue.remove(item.clientOfflineId);
         result.synced += 1;
+        result.lastReceipt = res.receipt;
       } catch (error) {
         queue.markFailed(item.clientOfflineId, apiErrorMessage(error));
         result.failed += 1;
