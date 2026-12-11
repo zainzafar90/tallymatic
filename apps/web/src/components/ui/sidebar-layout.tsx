@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Menu, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from './cn';
+import { useSidebarRail } from './use-sidebar-rail';
+
+const RAIL_MOTION = 'duration-200 ease-[var(--ease-out-ui)] motion-reduce:transition-none';
 
 export interface SidebarLayoutProps {
   isMobileSidebarOpen: boolean;
   onMobileSidebarChange: (open: boolean) => void;
   mobileHeader: ReactNode;
-  sidebar: ReactNode;
+  renderSidebar: (isRail: boolean, onToggleRail?: () => void) => ReactNode;
   mobileBottomNav?: ReactNode;
   fillViewport?: boolean;
   children: ReactNode;
@@ -18,12 +21,13 @@ export function SidebarLayout({
   isMobileSidebarOpen,
   onMobileSidebarChange,
   mobileHeader,
-  sidebar,
+  renderSidebar,
   mobileBottomNav,
   fillViewport = false,
   children,
 }: SidebarLayoutProps) {
   const { t } = useTranslation('ui');
+  const { isRail, toggleRail } = useSidebarRail();
 
   return (
     <div
@@ -32,7 +36,12 @@ export function SidebarLayout({
         fillViewport && 'lg:h-dvh'
       )}
     >
-      <div className="fixed inset-y-0 start-0 w-64 max-lg:hidden">{sidebar}</div>
+      <div
+        data-sidebar-rail={isRail ? 'collapsed' : 'expanded'}
+        className={cn('fixed inset-y-0 start-0 overflow-hidden max-lg:hidden', RAIL_MOTION, 'transition-[width]', isRail ? 'w-16' : 'w-64')}
+      >
+        <div className="h-full w-64">{renderSidebar(isRail, toggleRail)}</div>
+      </div>
 
       <Dialog
         open={isMobileSidebarOpen}
@@ -60,7 +69,7 @@ export function SidebarLayout({
                   <X className="size-5" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto">{renderSidebar(false)}</div>
             </div>
           </DialogPanel>
         </div>
@@ -79,7 +88,14 @@ export function SidebarLayout({
         <div className="min-w-0 flex-1">{mobileHeader}</div>
       </header>
 
-      <main className={cn('flex min-w-0 flex-1 flex-col pb-20 lg:ps-64 lg:pe-2 lg:pt-2 lg:pb-2', fillViewport && 'lg:min-h-0')}>
+      <main
+        className={cn(
+          'flex min-w-0 flex-1 flex-col pb-20 transition-[padding] lg:pe-2 lg:pt-2 lg:pb-2',
+          RAIL_MOTION,
+          isRail ? 'lg:ps-16' : 'lg:ps-64',
+          fillViewport && 'lg:min-h-0'
+        )}
+      >
         <div
           className={cn(
             'min-w-0 grow px-4 py-5 sm:px-6 lg:rounded-lg lg:bg-white lg:shadow-xs lg:ring-1 lg:ring-zinc-950/5 dark:lg:bg-zinc-900 dark:lg:ring-white/10',

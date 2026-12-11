@@ -149,10 +149,9 @@ export function AppShell() {
             </div>
           </div>
         }
-        sidebar={
+        renderSidebar={(isRail, onToggleRail) => (
           <DesktopSidebar
-            orgName={orgName}
-            fiscalMode={fiscalMode}
+            orgName={orgName} fiscalMode={fiscalMode} isRail={isRail} onToggleRail={onToggleRail}
             userEmail={sessionQuery.data?.user.email}
             canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
             activeSection={displaySection}
@@ -162,7 +161,7 @@ export function AppShell() {
             onOrgSwitched={() => handleNavigate('dashboard')}
             onSignOut={() => void signOutMutation.mutateAsync()}
           />
-        }
+        )}
         mobileBottomNav={
           <MobileBottomNav
             activeSection={displaySection}
