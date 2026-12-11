@@ -16,6 +16,7 @@ import { PosCatalogPanel } from './pos-catalog-panel';
 import { PosPageHeader } from './pos-header-badges';
 import { PosHandheldView } from './pos-handheld-view';
 import { PosQueueAttention } from './pos-queue-attention';
+import { POS_WORKSTATION_GRID_CLS } from './pos-workstation-grid';
 import { PosReceiptDialog, type PosReceiptMode } from './pos-receipt-dialog';
 import { usePosCart } from './use-pos-cart';
 import { usePosCheckout } from './use-pos-checkout';
@@ -178,7 +179,7 @@ export function PosPage({ data }: PosPageProps) {
       )}
 
       {isWorkstation ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] grid-rows-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_26rem] min-[1400px]:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]">
+        <div className={POS_WORKSTATION_GRID_CLS}>
           <PosCatalogPanel
             cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
             catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onAdjustLastQty={posCart.adjustLastQty}

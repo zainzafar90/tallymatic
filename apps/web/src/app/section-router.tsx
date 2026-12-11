@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageSkeleton, type PageSkeletonVariant } from '../components/ui/page-skeleton';
+import { PosPageSkeleton } from '../features/pos/pos-page-skeleton';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
 import type { AppSection, NavigateFn, NavParams } from './nav-items';
 import { LazyPages } from './section-loaders';
@@ -42,7 +43,7 @@ const WORKFORCE_SECTION_TAB: Partial<Record<AppSection, 'employees' | 'targets' 
   'workforce-recurring': 'recurring',
 };
 
-const SPLIT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'reports', 'price-lists', 'settings']);
+const SPLIT_SECTIONS = new Set<AppSection>(['khata', 'reports', 'price-lists', 'settings']);
 const FORM_SECTIONS = new Set<AppSection>(['new-invoice', 'record-receipt', 'new-supplier-bill', 'sales-quotation-workbench']);
 
 function skeletonVariantFor(section: AppSection): PageSkeletonVariant {
@@ -82,14 +83,16 @@ export function SectionRouter({
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
   const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
   const isPipeline = activeSection === 'sales-orders';
-  const variant = skeletonVariantFor(activeSection);
+  const skeleton = (label: string) => (activeSection === 'pos'
+    ? <PosPageSkeleton label={label} />
+    : <PageSkeleton variant={skeletonVariantFor(activeSection)} label={label} />);
 
   if (khataLoading && !khataData) {
-    return <PageSkeleton variant={variant} label={t('shell.loadingWorkspace')} />;
+    return skeleton(t('shell.loadingWorkspace'));
   }
 
   return (
-    <Suspense fallback={<PageSkeleton variant={variant} label={t('shell.loadingView')} />}>
+    <Suspense fallback={skeleton(t('shell.loadingView'))}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
       {activeSection === 'khata' && khataData && (
         <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
