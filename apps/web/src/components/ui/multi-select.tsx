@@ -131,7 +131,7 @@ function MultiSelectPanelBody({ ariaLabel, value, options, clearLabel, searchPla
           {clearLabel}
         </button>
       )}
-      <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={ariaLabel} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <ul id={listId} role="listbox" data-open="" aria-multiselectable="true" aria-label={ariaLabel} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {visible.length === 0 && (
           <li className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('combobox.noMatches', { query: query.trim() })}</li>
         )}

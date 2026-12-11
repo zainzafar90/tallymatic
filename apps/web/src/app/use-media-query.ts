@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const WORKSTATION_MEDIA_QUERY = '(min-width: 1024px)';
+export const WORKSTATION_MEDIA_QUERY = '(min-width: 64rem)';
 
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
