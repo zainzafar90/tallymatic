@@ -4,9 +4,10 @@ import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Input } from '../../components/ui/input';
 import { MultiSelect } from '../../components/ui/multi-select';
 import { PaginationBar } from '../../components/ui/pagination-bar';
-import { fetchMastersSearch, useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { useMastersOverview } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
+import { resolvePosSearchHit } from './pos-product-search';
 import {
   measureGridColumns,
   parsePosSearchQuery,
@@ -25,16 +26,6 @@ export interface PosCatalogPanelProps {
 }
 
 const POS_PAGE_SIZE = 24;
-
-function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
-  const needle = term.trim().toLowerCase();
-
-  if (!needle) {
-    return undefined;
-  }
-
-  return items.find((p) => p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle);
-}
 
 export function PosCatalogPanel({
   cartQtyById,
@@ -95,32 +86,10 @@ export function PosCatalogPanel({
   }
 
   async function submitSearchAdd() {
-    const exactLocal = findExactBarcodeHit(catalog, parsed.term);
+    const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex);
 
-    if (exactLocal) {
-      commitAdd(exactLocal, parsed.qty, true);
-
-      return;
-    }
-
-    if (parsed.term && parsed.term !== debouncedTerm) {
-      const fresh = await fetchMastersSearch<SearchProductHit>('products', parsed.term, 8, 0, {
-        inStock: true,
-        categoryIds,
-      }).catch(() => null);
-      const hit = fresh ? (findExactBarcodeHit(fresh.items, parsed.term) ?? fresh.items[0]) : undefined;
-
-      if (hit) {
-        commitAdd(hit, parsed.qty, true);
-      }
-
-      return;
-    }
-
-    const picked = catalog[Math.min(highlightedIndex, Math.max(catalog.length - 1, 0))];
-
-    if (picked) {
-      commitAdd(picked, parsed.qty, Boolean(search));
+    if (hit) {
+      commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search));
     }
   }
 
@@ -179,8 +148,8 @@ export function PosCatalogPanel({
     : -1;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 @container lg:min-h-0">
-      <div className="flex shrink-0 flex-col gap-2 max-lg:sticky max-lg:top-[57px] max-lg:z-20 max-lg:-mx-4 max-lg:bg-white/95 max-lg:px-4 max-lg:py-2 max-lg:backdrop-blur sm:flex-row sm:max-lg:-mx-6 sm:max-lg:px-6 dark:max-lg:bg-zinc-900/95">
+    <div className="flex min-h-0 min-w-0 flex-col gap-3 @container">
+      <div className="flex shrink-0 flex-row gap-2">
         <div className="relative flex-1">
           <Input
             ref={searchInputRef} data-pos-search="true" placeholder={t('page.searchPlaceholder')}
@@ -200,12 +169,12 @@ export function PosCatalogPanel({
           <MultiSelect
             ariaLabel={t('page.categoryAria')} allLabel={t('page.allCategories')}
             countLabel={(count) => t('page.categoriesCount', { count })} clearLabel={t('page.clearCategories')}
-            value={categoryIds} className="w-full sm:w-52"
+            searchPlaceholder={t('page.searchCategories')} value={categoryIds} className="w-52"
             options={activeCategories.map((c) => ({ value: c.id, label: c.name }))} onChange={setCategoryIds}
           />
         )}
       </div>
-      <div data-pos-catalog-scroll="true" className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pe-1">
+      <div data-pos-catalog-scroll="true" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
         <PosCatalogGrid
           gridRef={gridRef} catalog={catalog} cartQtyById={cartQtyById} currencyPrefix={currencyPrefix}
           highlightedIndex={activeIndex} externalFlash={flashSeq}

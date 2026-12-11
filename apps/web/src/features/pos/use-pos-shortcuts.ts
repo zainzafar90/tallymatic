@@ -40,10 +40,8 @@ function focusById(id: string): void {
 export interface PosShortcutConfig {
   searchInputRef: RefObject<HTMLInputElement | null>;
   tenderInputRef: RefObject<HTMLInputElement | null>;
-  discountInputRef: RefObject<HTMLInputElement | null>;
   catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
   customerInputId: string;
-  onFocusDiscountMissing: () => void;
   onToggleSaleType: () => void;
   onAdjustLastQty: (delta: number) => void;
   onClearCart: () => void;
@@ -99,18 +97,6 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         return;
       }
 
-      if (event.key === 'F6' || (altOnly && event.code === 'KeyD')) {
-        event.preventDefault();
-
-        if (cfg.discountInputRef.current) {
-          focusAndSelect(cfg.discountInputRef.current);
-        } else {
-          cfg.onFocusDiscountMissing();
-        }
-
-        return;
-      }
-
       if (altOnly && event.code === 'KeyC') {
         event.preventDefault();
         focusById(cfg.customerInputId);
@@ -118,7 +104,7 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         return;
       }
 
-      if (event.key === 'F7' || (altOnly && event.code === 'KeyM')) {
+      if (altOnly && event.code === 'KeyM') {
         event.preventDefault();
         cfg.onToggleSaleType();
 
@@ -132,22 +118,21 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         return;
       }
 
-      if (event.key === 'Escape' && target instanceof HTMLElement && isEditableTarget(target)) {
-        if (!(target instanceof HTMLInputElement && target.dataset.posSearch === 'true')) {
-          event.preventDefault();
-          focusAndSelect(cfg.searchInputRef.current);
+      if (event.key === 'Escape' && target instanceof HTMLElement && target !== cfg.searchInputRef.current) {
+        event.preventDefault();
+        focusAndSelect(cfg.searchInputRef.current);
 
-          return;
-        }
-      }
-
-      if (isEditableTarget(target) || mod || event.altKey) {
         return;
       }
 
+      if (isEditableTarget(target) || mod || event.altKey || event.defaultPrevented) {
+        return;
+      }
+
+      const isButtonLike = target instanceof HTMLElement && Boolean(target.closest('button, a, [role="button"], [role="radio"]'));
       const arrowDir = ARROW_TO_DIR[event.key];
 
-      if (arrowDir) {
+      if (arrowDir && !isButtonLike) {
         event.preventDefault();
         cfg.catalogNavRef.current?.move(arrowDir);
 
@@ -167,8 +152,6 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
 
         return;
       }
-
-      const isButtonLike = target instanceof HTMLElement && Boolean(target.closest('button, a, [role="button"], [role="radio"]'));
 
       if (event.key === 'Enter' && !isButtonLike) {
         event.preventDefault();

@@ -40,6 +40,10 @@ export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
   tendered: '',
 };
 
+export function newSaleDraft(prev: PosCheckoutDraft): PosCheckoutDraft {
+  return { ...EMPTY_POS_DRAFT, bankAccountCode: prev.bankAccountCode, taxRatePct: prev.taxRatePct, discountType: prev.discountType };
+}
+
 const EMPTY: PersistedPosCart = { cart: [], clientOfflineId: null, draft: EMPTY_POS_DRAFT, submitted: null };
 
 export function posCartStorageKey(orgId: string): string {
