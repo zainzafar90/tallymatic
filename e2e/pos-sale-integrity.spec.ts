@@ -66,6 +66,20 @@ test.describe('POS sale integrity', () => {
     guard.assertClean();
   });
 
+  test('F9 right after closing the category list completes the sale', async ({ page }) => {
+    const guard = attachBrowserErrorGuards(page);
+    const { tiles } = await openDesktopPos(page);
+
+    await tiles.first().click();
+    await page.getByRole('button', { name: /Filter by product category/i }).click();
+    await expect(page.getByPlaceholder('Search categories...')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('F9');
+
+    await expect(page.locator('[data-pos-new-sale="true"]')).toBeFocused();
+    guard.assertClean();
+  });
+
   test('a scan that resolves after the sale never lands in the next sale', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
     const { tiles, search } = await openDesktopPos(page);

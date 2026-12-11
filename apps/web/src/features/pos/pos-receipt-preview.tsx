@@ -3,7 +3,7 @@ import type { BranchOption } from '../../app/active-branch';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { PosReceiptDto } from './pos.api';
-import { PAYMENT_MODE_KEYS } from './pos-cart-panel';
+import { PAYMENT_MODE_KEYS } from './pos-payment-modes';
 
 export interface PosReceiptPreviewProps {
   orgName: string;

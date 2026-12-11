@@ -74,7 +74,10 @@
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale",
     "completeCreditSale": "Post Credit Sale",
-    "changeDue": "Change Due"
+    "changeDue": "Change Due",
+    "paymentHeading": "Payment",
+    "exactAmount": "Exact amount",
+    "paymentDone": "Done"
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",

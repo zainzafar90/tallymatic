@@ -138,7 +138,11 @@ test.describe('POS workstation layout', () => {
     await page.keyboard.press('Escape');
     await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
     await page.keyboard.press('?');
-    await expect(page.locator('[data-pos-shortcuts-popover="true"]')).toBeInViewport({ ratio: 1 });
+    const popover = page.locator('[data-pos-shortcuts-popover="true"]');
+
+    await expect(popover).toBeInViewport({ ratio: 1 });
+    await expect(popover.locator('kbd', { hasText: /^Ctrl\+\/$/ })).toHaveCount(1);
+    await expect(popover.locator('kbd', { hasText: /^F9$/ })).toHaveCount(1);
     guard.assertClean();
   });
 
