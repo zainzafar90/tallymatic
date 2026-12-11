@@ -64,7 +64,7 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
     await expect(page.getByRole('radio', { name: /^Cash$/ })).toBeVisible();
     await expect(page.getByRole('radio', { name: /^Credit$/ })).toBeVisible();
 
-    const firstProdCard = page.locator('button').filter({ hasText: /PKR|Rs/i }).first();
+    const firstProdCard = page.locator('[data-pos-product-id]').first();
 
     await expect(firstProdCard).toBeVisible();
     await firstProdCard.click();

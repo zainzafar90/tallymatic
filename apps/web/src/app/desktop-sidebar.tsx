@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Languages, LogOut, Moon, Sun } from 'lucide-react';
-import { Badge } from '../components/ui/badge';
-import { cn } from '../components/ui/cn';
+import { Languages, LogOut, Moon, Sun } from 'lucide-react';
 import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { Sidebar, SidebarBody, SidebarFooter, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useTranslation } from 'react-i18next';
+import { DesktopSidebarGroup } from './desktop-sidebar-group';
 import { useLocale } from './locale-context';
 import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
@@ -92,72 +91,19 @@ export function DesktopSidebar({
               );
             }
 
-            const visibleChildren = (menu.children ?? []).filter((c) => !c.moduleKey || modules[c.moduleKey]);
-            const isExpanded = openMenu === menu.key;
-            const hasActiveChild = visibleChildren.some((c) => c.id === highlightSection);
-            const showGroupBadge = !isExpanded && visibleChildren.some((c) => c.showRiskBadge) && atRiskLots > 0;
-            const warmChildren = () => visibleChildren.slice(0, 3).forEach((c) => prefetchSection(c.id));
-
             return (
-              <div key={menu.key} className="space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu((prev) => (prev === menu.key ? null : menu.key))}
-                  onMouseEnter={warmChildren}
-                  onFocus={warmChildren}
-                  aria-expanded={isExpanded}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm/5 font-medium transition-colors',
-                    hasActiveChild
-                      ? 'bg-zinc-950/5 text-zinc-950 dark:bg-white/10 dark:text-white'
-                      : 'text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white'
-                  )}
-                >
-                  <Icon className="size-4 shrink-0" />
-                  <span className="flex-1 truncate">{t(menu.labelKey)}</span>
-                  {showGroupBadge && (
-                    <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[10px]">
-                      {atRiskLots}
-                    </Badge>
-                  )}
-                  {isExpanded ? (
-                    <ChevronDown className="size-3.5 text-zinc-400" />
-                  ) : (
-                    <ChevronRight className="size-3.5 text-zinc-400 rtl:rotate-180" />
-                  )}
-                </button>
-
-                {isExpanded && (
-                  <div className="ms-4 space-y-0.5 border-s border-zinc-950/10 ps-2.5 py-1 dark:border-white/10">
-                    {visibleChildren.map((child) => {
-                      const isCurrent = highlightSection === child.id;
-
-                      return (
-                        <button
-                          key={`${menu.key}-${child.id}`}
-                          type="button"
-                          onMouseEnter={() => prefetchSection(child.id)}
-                          onFocus={() => prefetchSection(child.id)}
-                          onClick={() => onSelectSection(child.id)}
-                          className={cn(
-                            'flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[13px]/5 transition-colors',
-                            isCurrent
-                              ? 'bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : 'font-medium text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'
-                          )}
-                        >
-                          <span className="truncate">{t(child.labelKey)}</span>
-                          {child.showRiskBadge && atRiskLots > 0 && (
-                            <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[10px]">
-                              {atRiskLots}
-                            </Badge>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <DesktopSidebarGroup
+                key={menu.key}
+                groupKey={menu.key}
+                icon={Icon}
+                labelKey={menu.labelKey}
+                items={(menu.children ?? []).filter((c) => !c.moduleKey || modules[c.moduleKey])}
+                isExpanded={openMenu === menu.key}
+                highlightSection={highlightSection}
+                atRiskLots={atRiskLots}
+                onToggle={() => setOpenMenu((prev) => (prev === menu.key ? null : menu.key))}
+                onSelectSection={onSelectSection}
+              />
             );
           })}
         </SidebarSection>
