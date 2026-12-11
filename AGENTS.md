@@ -31,6 +31,8 @@ Read `CONTEXT.md` first and use canonical domain terms everywhere. Never invent 
 - **Boring, concrete code first:** prefer ordinary functions and vertical slices (`apps/api/src/modules/<domain>/`, `apps/web/src/features/<feature>/`, `packages/db/src/schema/<aggregate>.schema.ts`). No `BaseService`, speculative DI, or catch-all `utils`/`common` files. Rule of three before abstracting.
 - **Multiline control flow and vertical spacing:** always use braces and multiline blocks (never `if (x) return;`). Separate imports, declarations, `const`/`let` groups, control blocks, and `return` with blank lines (`code-spacing`). No nested ternaries.
 - **Comments:** keep only when removing one hides a constraint, using `/* */` in 8 words or fewer. No `//` narration or section banners.
+- **Build it as if from scratch:** ship the version you would write with no history. If a shared primitive misbehaves, fix it there; never patch callers with remount keys, timeouts, or focus hacks. Split files by responsibility, never just to pass the line limit.
+- **Every behaviour ships with a test:** pure logic gets a Vitest test; keyboard, focus, dialogs, and layout get a Playwright spec in `e2e/`. A bug fix adds a test that fails without it.
 - **Boundaries:** thin routes, centralized env config (`apps/api/src/config/env.ts`), explicit DTO serialization (never spread `bigint` rows into JSON), named exports only unless the framework requires default.
 - **React:** anatomy order `types -> constants -> hooks -> derived -> handlers -> multiline guards -> render`; TanStack Query owns server data (`apps/web/src/app/query-keys.ts`), URL owns filters/nav (`useUrlParam`), local/form owns UI state, derive instead of syncing.
 
