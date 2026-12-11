@@ -15,10 +15,11 @@ export interface OrganizationSwitcherProps {
   orgName: string;
   subtitle?: string | null;
   compact?: boolean;
+  iconOnly?: boolean;
   onSwitched?: () => void;
 }
 
-export function OrganizationSwitcher({ orgName, subtitle, compact = false, onSwitched }: OrganizationSwitcherProps) {
+export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconOnly = false, onSwitched }: OrganizationSwitcherProps) {
   const { t } = useTranslation(['nav', 'common']);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -62,7 +63,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, onSwi
       <Menu as="div" className="relative w-full min-w-0">
         <MenuButton className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1 text-start transition hover:bg-zinc-950/5 focus:outline-none dark:hover:bg-white/5">
           {!compact && <BrandMark className="size-8 shrink-0 shadow-xs" />}
-          <div className="min-w-0 flex-1">
+          <div className={`min-w-0 flex-1 transition-opacity duration-150 motion-reduce:transition-none ${iconOnly ? 'opacity-0' : ''}`}>
             <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>
               {orgName}
             </p>
