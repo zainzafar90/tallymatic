@@ -67,10 +67,9 @@ test.describe('POS real-world keyboard selling', () => {
     await page.keyboard.press('Escape');
     await expect(search).toBeFocused();
 
-    await page.keyboard.press('Alt+KeyD');
     const discountInput = page.getByLabel(/Counter Discount/i);
 
-    await expect(discountInput).toBeFocused();
+    await discountInput.focus();
     await page.keyboard.type('100');
     await page.keyboard.press('Escape');
     await expect(search).toBeFocused();
@@ -81,7 +80,9 @@ test.describe('POS real-world keyboard selling', () => {
     ]);
 
     expect(checkoutRes.status()).toBe(201);
-    await expect(page.locator('[data-pos-last-receipt="true"]')).toBeVisible();
+    await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
+    await expect(page.locator('[data-pos-new-sale="true"]')).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(search).toBeFocused();
     guard.assertClean();
   });
@@ -127,7 +128,11 @@ test.describe('POS real-world keyboard selling', () => {
     ]);
 
     expect(creditRes.status()).toBe(201);
-    await expect(page.locator('[data-pos-last-receipt="true"]')).toBeVisible();
+    await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeHidden();
+    await expect(customerInput).toHaveValue('');
+    await expect(page.getByRole('radio', { name: /^Cash$/ })).toHaveAttribute('aria-checked', 'true');
     await expect(search).toBeFocused();
     guard.assertClean();
   });

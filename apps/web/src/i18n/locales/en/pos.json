@@ -20,15 +20,15 @@
       "queueUnavailable": "Cannot save offline sale: user session not loaded",
       "syncFailed_one": "{{count}} offline sale needs attention",
       "syncFailed_other": "{{count}} offline sales need attention",
-      "settled": "Counter Sale {{invoiceNumber}} settled ({{receiptNo}})",
-      "creditPosted": "Credit Sale {{invoiceNumber}} posted to {{customerName}}'s account",
-      "partialCredit": "Counter Sale {{invoiceNumber}} posted ({{paid}} paid, {{balance}} on credit)",
       "creditOfflineBlocked": "Credit sales require an online connection — reconnect or switch to Cash",
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales"
     },
     "categoriesCount": "{{count}} categories",
-    "clearCategories": "Show all categories"
+    "clearCategories": "Show all categories",
+    "searchCategories": "Search categories...",
+    "clearSearch": "Clear search",
+    "handheldSearchPlaceholder": "Search or scan items"
   },
   "attention": {
     "heading_one": "{{count}} offline sale needs attention",
@@ -74,8 +74,7 @@
     "queueOffline": "Queue Offline Sale",
     "completeSale": "Complete Sale",
     "completeCreditSale": "Post Credit Sale",
-    "changeDue": "Change Due",
-    "viewCartCount": "View Cart ({{count}})"
+    "changeDue": "Change Due"
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",
@@ -85,13 +84,11 @@
     "browseAdd": "Browse & add item",
     "adjustQty": "Adjust last item qty",
     "tender": "Amount received",
-    "discount": "Counter discount",
     "customer": "Pick customer",
     "mode": "Switch Cash / Credit",
     "clearCart": "Clear cart",
     "sell": "Complete sale",
-    "clearSearch": "Clear / back to search",
-    "addItemFirst": "Add an item to cart before applying a discount"
+    "clearSearch": "Clear / back to search"
   },
   "settlement": {
     "label": "Payment",
@@ -100,7 +97,6 @@
   },
   "receipt": {
     "thermalTitle": "80mm Thermal POS Receipt",
-    "building": "Building...",
     "pdfButton": "80mm PDF",
     "invoice": "Invoice",
     "receipt": "Receipt",
@@ -121,6 +117,9 @@
     },
     "toast": {
       "downloaded": "Downloaded 80mm thermal PDF for {{invoiceNumber}}"
-    }
+    },
+    "saleComplete": "Sale complete",
+    "print": "Print",
+    "newSale": "New Sale"
   }
 }

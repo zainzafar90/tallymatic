@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { formatDisplayCurrency } from '../../app/format-currency';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
@@ -21,7 +20,6 @@ export interface UsePosCheckoutParams {
   orgId: string;
   userId: string;
   today: string;
-  currencyPrefix: string;
   initialClientOfflineId: string | null;
   initialSubmitted: SubmittedPosSale | null;
   cart: PosCartLine[];
@@ -45,28 +43,6 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   const [hasPendingRetry, setHasPendingRetry] = useState(() => Boolean(params.initialSubmitted));
   const [pendingRetryIsCredit, setPendingRetryIsCredit] = useState(() => params.initialSubmitted?.payload.saleType === 'credit');
   const [isBusy, setIsBusy] = useState(false);
-
-  function showSuccessToast(receipt: PosReceiptDto) {
-    const balanceDue = receipt.balanceDue ?? 0;
-
-    if (balanceDue > 0 && receipt.receiptVoucherNo) {
-      toast.success(t('page.toast.partialCredit', {
-        invoiceNumber: receipt.invoiceNumber,
-        paid: formatDisplayCurrency(receipt.paid ?? 0, params.currencyPrefix),
-        balance: formatDisplayCurrency(balanceDue, params.currencyPrefix),
-      }));
-
-      return;
-    }
-
-    if (balanceDue > 0) {
-      toast.success(t('page.toast.creditPosted', { invoiceNumber: receipt.invoiceNumber, customerName: receipt.customerName }));
-
-      return;
-    }
-
-    toast.success(t('page.toast.settled', { invoiceNumber: receipt.invoiceNumber, receiptNo: receipt.receiptVoucherNo ?? '' }));
-  }
 
   useEffect(() => {
     savePosCart(params.orgId, {
@@ -182,7 +158,6 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       params.onResetCart();
       invalidateLedgerQueries(qc);
       void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      showSuccessToast(res.receipt);
     } catch (error) {
       if (isDefinitivePosClientError(error)) {
         submittedRef.current = null;

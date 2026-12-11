@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stubBrowserStorage } from './pos-memory-storage';
-import { loadPosCart, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
+import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
 
 const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
 
@@ -77,5 +77,18 @@ describe('pos cart storage', () => {
 
     expect(reuseOrCreateClientOfflineId(first)).toBe(first);
     expect(reuseOrCreateClientOfflineId(null)).not.toBe(first);
+  });
+});
+
+describe('newSaleDraft', () => {
+  it('clears customer, payment and amounts but keeps counter settings', () => {
+    const next = newSaleDraft({ ...saved.draft, paymentMode: 'card', saleType: 'credit', tendered: '50', discountValue: '5' });
+
+    expect(next).toEqual({
+      ...EMPTY_POS_DRAFT,
+      bankAccountCode: saved.draft.bankAccountCode,
+      taxRatePct: saved.draft.taxRatePct,
+      discountType: saved.draft.discountType,
+    });
   });
 });

@@ -1,20 +1,17 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { ScanBarcode, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import type { BranchOption } from '../../app/active-branch';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
 import { SettlementToggle } from '../sales/settlement-toggle';
-import type { PosReceiptDto } from './pos.api';
 import { PosCartCustomer } from './pos-cart-customer';
 import { PosCartDiscount } from './pos-cart-discount';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
 import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
 import { PosPaymentSection } from './pos-payment-section';
-import { PosReceiptPreview } from './pos-receipt-preview';
 
 export interface PosCartLine {
   productId: string;
@@ -24,7 +21,7 @@ export interface PosCartLine {
 }
 
 export interface PosCartPanelProps {
-  orgName?: string;
+  layout: 'workstation' | 'handheld';
   cart: PosCartLine[];
   cartSubtotal: number;
   cartDiscount: number;
@@ -42,15 +39,13 @@ export interface PosCartPanelProps {
   hasPendingRetry: boolean;
   pendingRetryIsCredit: boolean;
   isBusy: boolean;
-  lastReceipt?: PosReceiptDto | null;
-  receiptBranch?: BranchOption | null;
-  discountInputRef?: RefObject<HTMLInputElement | null>;
   tenderInputRef?: RefObject<HTMLInputElement | null>;
   onCustomerChange: (val: string, hit?: SearchPartyHit) => void;
   onPatchDraft: (patch: Partial<PosCheckoutDraft>) => void;
   onOverrideCreditLimitChange: (val: boolean) => void;
   onChangeQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
+  onCartEmptied: () => void;
   onCheckout: () => void;
 }
 
@@ -61,16 +56,19 @@ export const PAYMENT_MODE_KEYS: Record<string, ParseKeys<'pos'>> = {
   credit: 'cart.payment.credit',
 };
 
+/* Sits just above the 67px mobile bottom nav */
+const HANDHELD_FOOTER_CLS = 'sticky bottom-[calc(67px+env(safe-area-inset-bottom))] z-10 bg-zinc-50 shadow-[0_-8px_16px_-12px_rgb(0_0_0/0.25)] dark:bg-zinc-900';
+
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
-    orgName = '', cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
+    layout, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts,
     allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
-    hasPendingRetry, pendingRetryIsCredit, isBusy, lastReceipt = null, receiptBranch = null, discountInputRef, tenderInputRef,
-    onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCheckout,
+    hasPendingRetry, pendingRetryIsCredit, isBusy, tenderInputRef,
+    onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCartEmptied, onCheckout,
   } = props;
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('pos');
-  const cartBodyRef = useRef<HTMLDivElement>(null);
+  const isHandheld = layout === 'handheld';
   const isCredit = draft.saleType === 'credit';
   const showTopTill = !isCredit && bankAccounts.length > 0;
   const invalidTender = isInvalidPosTender(draft.tendered);
@@ -83,18 +81,11 @@ export function PosCartPanel(props: PosCartPanelProps) {
     || (cart.length === 0 && !hasPendingRetry)
     || creditBlockedOffline
     || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer));
-  const lastReceiptId = lastReceipt?.invoiceId ?? null;
   let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
 
   if (hasPendingRetry) {
     submitLabel = t('cart.retryPreviousSale');
   }
-
-  useEffect(() => {
-    if (cart.length === 0 && cartBodyRef.current) {
-      cartBodyRef.current.scrollTop = 0;
-    }
-  }, [cart.length, lastReceiptId]);
 
   function handleShortcutSubmit() {
     if (!disableCheckout) {
@@ -104,8 +95,8 @@ export function PosCartPanel(props: PosCartPanelProps) {
 
   return (
     <section
-      id="pos-cart"
-      className="flex min-w-0 scroll-mt-36 flex-col rounded-xl border border-zinc-950/10 bg-white shadow-2xs @container lg:min-h-0 dark:border-white/10 dark:bg-zinc-900/60"
+      data-pos-cart-layout={layout}
+      className={`flex min-w-0 flex-col rounded-xl border border-zinc-950/10 bg-white shadow-2xs @container dark:border-white/10 dark:bg-zinc-900/60 ${isHandheld ? '' : 'min-h-0'}`}
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-950/5 px-4 py-2.5 dark:border-white/10">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-white">
@@ -147,9 +138,8 @@ export function PosCartPanel(props: PosCartPanelProps) {
       </div>
 
       <div
-        ref={cartBodyRef}
         data-pos-cart-body="true"
-        className="flex flex-col gap-3 px-4 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+        className={`flex flex-col gap-3 px-4 py-3 ${isHandheld ? '' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain'}`}
       >
         {hasPendingRetry && (
           <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
@@ -159,10 +149,13 @@ export function PosCartPanel(props: PosCartPanelProps) {
 
         {cart.length > 0 && (
           <fieldset disabled={hasPendingRetry} className="min-w-0 space-y-3 border-0 p-0 disabled:opacity-75">
-            <PosCartLines cart={cart} currencyPrefix={currencyPrefix} onChangeQty={onChangeQty} onRemoveItem={onRemoveItem} />
+            <PosCartLines
+              cart={cart} currencyPrefix={currencyPrefix}
+              onChangeQty={onChangeQty} onRemoveItem={onRemoveItem} onEmptied={onCartEmptied} stacked={isHandheld}
+            />
             <PosCartDiscount
               currencyPrefix={currencyPrefix} discountType={draft.discountType} discountValue={draft.discountValue}
-              cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} inputRef={discountInputRef}
+              cartSubtotal={cartSubtotal} cartDiscount={cartDiscount}
               onSubmitShortcut={handleShortcutSubmit}
               onTypeChange={(val) => onPatchDraft({ discountType: val })}
               onValueChange={(val) => onPatchDraft({ discountValue: val })}
@@ -170,13 +163,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
           </fieldset>
         )}
 
-        {cart.length === 0 && lastReceipt && (
-          <div data-pos-last-receipt="true">
-            <PosReceiptPreview orgName={orgName} branch={receiptBranch} receipt={lastReceipt} />
-          </div>
-        )}
-
-        {cart.length === 0 && !lastReceipt && (
+        {cart.length === 0 && (
           <div data-pos-empty-cart="true" className="flex flex-1 flex-col items-center justify-center gap-1.5 py-8 text-center text-zinc-400 dark:text-zinc-500">
             <ScanBarcode className="size-6 stroke-[1.5]" />
             <p className="text-xs font-medium">{t('cart.emptyHint')}</p>
@@ -184,7 +171,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         )}
       </div>
 
-      <footer className="shrink-0 space-y-2.5 rounded-b-xl border-t border-zinc-950/10 bg-zinc-50/80 p-3.5 dark:border-white/10 dark:bg-zinc-950/40">
+      <footer className={`shrink-0 space-y-2.5 rounded-b-xl border-t border-zinc-950/10 p-3.5 dark:border-white/10 ${isHandheld ? HANDHELD_FOOTER_CLS : 'bg-zinc-50/80 dark:bg-zinc-950/40'}`}>
         <fieldset disabled={hasPendingRetry} className="min-w-0 border-0 p-0 disabled:opacity-75">
           <PosPaymentSection
             draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal}

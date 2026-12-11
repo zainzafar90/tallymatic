@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput, ComboboxOption as HeadlessComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
@@ -40,6 +40,7 @@ export function Combobox({
   const inputId = id ?? fallbackId;
   const tabCommitBlockedRef = useRef(false);
   const refocusGuardRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
   const selected = useMemo(() => options.find((opt) => opt.value === value) ?? null, [options, value]);
   const { visible, totalMatches } = useMemo(() => {
@@ -49,6 +50,17 @@ export function Combobox({
 
     return filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS, value);
   }, [options, query, value, serverFiltered, totalCount]);
+
+  const selectedLabel = selected?.label ?? '';
+
+  useEffect(() => {
+    const input = inputRef.current;
+
+    /* Headless skips sync after any input keydown */
+    if (input && input !== document.activeElement) {
+      input.value = selectedLabel;
+    }
+  }, [selectedLabel]);
 
   const showClear = clearable && !disabled && Boolean(value);
   const compactPad = showClear ? 'h-8 py-1 ps-7 pe-12 text-xs font-medium' : 'h-8 py-1 ps-7 pe-7 text-xs font-medium';
@@ -82,6 +94,7 @@ export function Combobox({
         <div className={cn('relative', className)}>
           <Search className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500', compact ? 'start-2 size-3.5' : 'start-2.5 size-4 sm:size-3.5')} />
           <ComboboxInput
+            ref={inputRef}
             id={inputId}
             aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}

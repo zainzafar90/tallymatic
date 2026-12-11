@@ -114,7 +114,7 @@ test.describe('POS workstation layout', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/pos');
     await page.locator('[data-pos-product-id]').first().click();
-    await page.keyboard.press('F7');
+    await page.keyboard.press('Alt+KeyM');
 
     await expect(page.getByLabel(/^Customer$/i)).toBeInViewport({ ratio: 1 });
     await expect(page.getByText(/Select a named customer/i)).toBeInViewport();
@@ -142,7 +142,7 @@ test.describe('POS workstation layout', () => {
     guard.assertClean();
   });
 
-  test('receipt resets cart scroll to top after long cart checkout without shifting CTA', async ({ page }) => {
+  test('receipt dialog shows after long cart checkout and New Sale returns to an empty cart', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -161,38 +161,20 @@ test.describe('POS workstation layout', () => {
 
     await page.keyboard.press('F9');
 
-    const receipt = page.locator('[data-pos-last-receipt="true"]');
+    const receipt = page.locator('[data-pos-receipt-dialog="true"]');
+    const newSale = page.locator('[data-pos-new-sale="true"]');
 
     await expect(receipt).toBeVisible({ timeout: 15_000 });
-    expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
     await expect(receipt.getByRole('button', { name: /80mm PDF/i })).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('[data-pos-search="true"]')).toBeFocused();
+    await expect(newSale).toBeInViewport({ ratio: 1 });
+    await expect(newSale).toBeFocused();
     expect(await cta.boundingBox()).toEqual(beforeBox);
 
     await page.keyboard.press('Enter');
     await expect(receipt).toBeHidden();
-    guard.assertClean();
-  });
-
-  test('mobile keeps search sticky, shows cart bar above nav, and hides bar once cart is in view', async ({ page }) => {
-    const guard = attachBrowserErrorGuards(page);
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/pos');
-    await page.locator('[data-pos-product-id]').first().click();
-    await page.evaluate(() => window.scrollTo(0, 400));
-
-    await expect(page.locator('[data-pos-search="true"]')).toBeInViewport();
-    const bar = page.locator('[data-pos-mobile-bar="true"]');
-    const barBox = await bar.boundingBox();
-    const navBox = await page.getByRole('navigation', { name: /mobile/i }).boundingBox();
-
-    expect(barBox).toBeTruthy();
-    expect(navBox).toBeTruthy();
-    expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeLessThanOrEqual(navBox?.y ?? 0);
-
-    await bar.click();
-    await expect(bar).toBeHidden();
+    await expect(page.locator('[data-pos-empty-cart="true"]')).toBeVisible();
+    await expect(cta).toBeDisabled();
+    await expect(page.locator('[data-pos-search="true"]')).toBeFocused();
     guard.assertClean();
   });
 });

@@ -66,6 +66,7 @@ describe('POS credit UI and receipt preview', () => {
       <QueryClientProvider client={new QueryClient()}>
         <LocaleProvider>
           <PosCartPanel
+            layout="workstation"
             cart={[]}
             cartSubtotal={0}
             cartDiscount={0}
@@ -86,6 +87,7 @@ describe('POS credit UI and receipt preview', () => {
             onOverrideCreditLimitChange={noop}
             onChangeQty={noop}
             onRemoveItem={noop}
+            onCartEmptied={noop}
             onCheckout={noop}
           />
         </LocaleProvider>

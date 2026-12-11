@@ -1,24 +1,25 @@
 import { useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import { useActiveBranch } from '../../app/use-active-branch';
+import { useMediaQuery, WORKSTATION_MEDIA_QUERY } from '../../app/use-media-query';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
 import { isWalkInCustomerName } from '../sales/default-settlement';
-import { useCustomerStatement } from '../sales/sales-register.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
+import { addCartLine, changeCartLineQty, removeCartLine } from './pos-cart-lines';
 import { PosCartPanel, type PosCartLine } from './pos-cart-panel';
-import { loadPosCart, type PosCheckoutDraft } from './pos-cart-storage';
+import { loadPosCart, newSaleDraft, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
 import { PosPageHeader } from './pos-header-badges';
-import { PosMobileCartBar } from './pos-mobile-cart-bar';
+import { PosHandheldView } from './pos-handheld-view';
 import { PosQueueAttention } from './pos-queue-attention';
+import { PosReceiptDialog } from './pos-receipt-dialog';
 import { usePosCheckout } from './use-pos-checkout';
+import { usePosCustomerDraft } from './use-pos-customer-draft';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { usePosShortcuts, type PosCatalogKeyboardHandle } from './use-pos-shortcuts';
 
@@ -29,7 +30,6 @@ export interface PosPageProps {
 const POS_CUSTOMER_INPUT_ID = 'pos-customer-input';
 
 export function PosPage({ data }: PosPageProps) {
-  const { t } = useTranslation('pos');
   const { currencyPrefix } = useLocale();
   const banksQuery = useActiveBankAccounts();
   const smartQuery = useSmartSettings();
@@ -42,30 +42,15 @@ export function PosPage({ data }: PosPageProps) {
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const discountInputRef = useRef<HTMLInputElement | null>(null);
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
   const lastAddedIdRef = useRef<string | null>(null);
-  const offline = usePosOfflineSync(orgId, userId, setLastReceipt);
+  const offline = usePosOfflineSync(orgId, userId);
+  const isWorkstation = useMediaQuery(WORKSTATION_MEDIA_QUERY);
 
   const isOffline = !offline.isOnline;
-  const stmtQuery = useCustomerStatement(draftState.customerId || null, data.today, data.today);
-  const activeStatement = stmtQuery.data?.customer.id === draftState.customerId ? stmtQuery.data : undefined;
-  const resolvedCustomerName = draftState.customerName || activeStatement?.customer.name || '';
-  const isNamedCustomer = Boolean(draftState.customerId) && Boolean(resolvedCustomerName) && !isWalkInCustomerName(resolvedCustomerName);
   const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
-  const effectiveSaleType: 'paid' | 'credit' = allowPosCreditSales ? draftState.saleType : 'paid';
-  const draft = useMemo<PosCheckoutDraft>(
-    () => (
-      draftState.saleType === effectiveSaleType && draftState.customerName === resolvedCustomerName
-        ? draftState
-        : { ...draftState, customerName: resolvedCustomerName, saleType: effectiveSaleType }
-    ),
-    [draftState, effectiveSaleType, resolvedCustomerName]
-  );
-
-  const openBalance = activeStatement?.closingBalance;
-  const creditLimit = activeStatement?.customer.creditLimit ?? draft.customerCreditLimit;
+  const { draft, isNamedCustomer, openBalance, creditLimit } = usePosCustomerDraft(draftState, data.today, allowPosCreditSales);
   const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
@@ -74,18 +59,31 @@ export function PosPage({ data }: PosPageProps) {
     cart, draft.discountType, draft.discountValue, draft.taxRatePct
   );
   const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
-  const receiptBranch = lastReceipt ? (branches.find((b) => b.id === lastReceipt.branchId) ?? null) : null;
+
+  /* Phones would pop the on-screen keyboard */
+  function focusSearch() {
+    if (isWorkstation) {
+      searchInputRef.current?.focus();
+    }
+  }
 
   function resetFields() {
     setCart([]);
     lastAddedIdRef.current = null;
     setOverrideCreditLimit(false);
     setDraftState((prev) => ({ ...prev, discountValue: '', tendered: '', saleType: 'paid' }));
-    globalThis.requestAnimationFrame(() => searchInputRef.current?.focus());
+    globalThis.requestAnimationFrame(focusSearch);
+  }
+
+  function startNewSale() {
+    setLastReceipt(null);
+    setDraftState(newSaleDraft);
+    /* Runs after Dialog's own focus restore */
+    globalThis.requestAnimationFrame(focusSearch);
   }
 
   const posCheckout = usePosCheckout({
-    orgId, userId, today: data.today, currencyPrefix,
+    orgId, userId, today: data.today,
     initialClientOfflineId: restored.clientOfflineId, initialSubmitted: restored.submitted,
     cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit, isNamedCustomer, isOffline,
     onEnqueueOffline: offline.enqueue, onReceipt: setLastReceipt, onResetCart: resetFields,
@@ -105,23 +103,15 @@ export function PosPage({ data }: PosPageProps) {
       return;
     }
 
-    const step = Math.max(1, Math.floor(qty));
-
     lastAddedIdRef.current = prod.id;
     setOverrideCreditLimit(false);
-    setCart((prev) => {
-      const idx = prev.findIndex((i) => i.productId === prod.id);
-
-      return idx >= 0
-        ? prev.map((item, i) => (i === idx ? { ...item, qty: item.qty + step } : item))
-        : [...prev, { productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: step }];
-    });
+    setCart((prev) => addCartLine(prev, prod, qty));
   }
 
   function changeQty(productId: string, delta: number) {
     lastAddedIdRef.current = productId;
     setOverrideCreditLimit(false);
-    setCart((prev) => prev.map((i) => (i.productId === productId ? { ...i, qty: i.qty + delta } : i)).filter((i) => i.qty > 0));
+    setCart((prev) => changeCartLineQty(prev, productId, delta));
   }
 
   function adjustLastQty(delta: number) {
@@ -146,7 +136,7 @@ export function PosPage({ data }: PosPageProps) {
       return;
     }
 
-    const nextIsCredit = effectiveSaleType !== 'credit';
+    const nextIsCredit = draft.saleType !== 'credit';
 
     patchDraft(nextIsCredit ? { saleType: 'credit', tendered: '' } : { saleType: 'paid' });
 
@@ -156,15 +146,14 @@ export function PosPage({ data }: PosPageProps) {
   }
 
   usePosShortcuts({
-    searchInputRef, tenderInputRef, discountInputRef, catalogNavRef, customerInputId: POS_CUSTOMER_INPUT_ID,
-    onFocusDiscountMissing: () => toast.info(t('shortcuts.addItemFirst')),
+    searchInputRef, tenderInputRef, catalogNavRef, customerInputId: POS_CUSTOMER_INPUT_ID,
     onAdjustLastQty: adjustLastQty, onClearCart: handleClearCart, onToggleSaleType: handleToggleSaleType,
     onCheckout: () => !posCheckout.isBusy && void posCheckout.checkout(),
   });
 
   function removeItem(productId: string) {
     setOverrideCreditLimit(false);
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
+    setCart((prev) => removeCartLine(prev, productId));
   }
 
   function handleCustomerChange(val: string, hit?: SearchPartyHit) {
@@ -178,9 +167,24 @@ export function PosPage({ data }: PosPageProps) {
     });
   }
 
+  const cartPanel = (
+    <PosCartPanel
+      layout={isWorkstation ? 'workstation' : 'handheld'}
+      cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
+      draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} allowPosCreditSales={allowPosCreditSales}
+      isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} creditLimit={creditLimit}
+      blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
+      hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
+      isBusy={posCheckout.isBusy} tenderInputRef={tenderInputRef}
+      onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit}
+      onChangeQty={changeQty} onRemoveItem={removeItem} onCartEmptied={focusSearch} onCheckout={() => void posCheckout.checkout()}
+    />
+  );
+
   return (
-    <div className="flex flex-col gap-3 max-lg:pb-16 lg:min-h-0 lg:flex-1">
+    <div className={isWorkstation ? 'flex min-h-0 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}>
       <PosPageHeader
+        showShortcuts={isWorkstation}
         taxRatePct={draft.taxRatePct} isOffline={isOffline} cartCount={cart.length} offlineCount={offline.items.length}
         isBusy={posCheckout.isBusy} isSyncing={offline.isSyncing}
         onTaxRateChange={(v) => patchDraft({ taxRatePct: v })} onClearCart={handleClearCart} onSync={() => void offline.sync()}
@@ -195,25 +199,22 @@ export function PosPage({ data }: PosPageProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_26rem] min-[1400px]:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]">
-        <PosCatalogPanel
+      {isWorkstation ? (
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] grid-rows-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_26rem] min-[1400px]:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]">
+          <PosCatalogPanel
+            cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
+            catalogNavRef={catalogNavRef} onAdd={addToCart} onAdjustLastQty={adjustLastQty}
+          />
+          {cartPanel}
+        </div>
+      ) : (
+        <PosHandheldView
           cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
-          catalogNavRef={catalogNavRef} onAdd={addToCart} onAdjustLastQty={adjustLastQty}
+          catalogNavRef={catalogNavRef} cart={cartPanel} onAdd={addToCart}
         />
-        <PosCartPanel
-          orgName={data.org.name} cart={cart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
-          draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} allowPosCreditSales={allowPosCreditSales}
-          isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} creditLimit={creditLimit}
-          blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
-          hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
-          isBusy={posCheckout.isBusy} lastReceipt={lastReceipt} receiptBranch={receiptBranch}
-          discountInputRef={discountInputRef} tenderInputRef={tenderInputRef}
-          onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit}
-          onChangeQty={changeQty} onRemoveItem={removeItem} onCheckout={() => void posCheckout.checkout()}
-        />
-      </div>
+      )}
 
-      <PosMobileCartBar cartCount={cart.length} cartTotal={cartTotal} currencyPrefix={currencyPrefix} />
+      <PosReceiptDialog orgName={data.org.name} branches={branches} receipt={lastReceipt} onNewSale={startNewSale} />
     </div>
   );
 }

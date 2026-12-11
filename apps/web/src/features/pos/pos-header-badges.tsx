@@ -31,6 +31,7 @@ export function PosTaxSelect({ taxRatePct, onTaxRateChange }: PosTaxSelectProps)
 }
 
 export interface PosPageHeaderProps {
+  showShortcuts: boolean;
   taxRatePct: number;
   isOffline: boolean;
   cartCount: number;
@@ -43,6 +44,7 @@ export interface PosPageHeaderProps {
 }
 
 export function PosPageHeader({
+  showShortcuts,
   taxRatePct,
   isOffline,
   cartCount,
@@ -83,7 +85,7 @@ export function PosPageHeader({
             <span>{t('page.syncQueue', { count: offlineCount })}</span>
           </Button>
         )}
-        <PosShortcutsPopover />
+        {showShortcuts && <PosShortcutsPopover />}
       </div>
     </div>
   );
