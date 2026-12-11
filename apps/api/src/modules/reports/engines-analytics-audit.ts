@@ -63,7 +63,7 @@ export async function runAnalyticsAndAuditEngine(
     const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
 
     points = billRows
-      .filter((b) => b.status !== 'voided')
+      .filter((b) => b.status !== 'voided' && b.origin !== 'opening_balance')
       .map((b) => {
         const sign = b.docType === 'VC' ? -1n : 1n;
 
@@ -117,7 +117,7 @@ export async function runAnalyticsAndAuditEngine(
     const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
 
     points = invRows
-      .filter((i) => i.status !== 'voided')
+      .filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance' && i.reference !== 'OPENING-BALANCE')
       .map((i) => {
         const sign = i.docType === 'SC' ? -1n : 1n;
 

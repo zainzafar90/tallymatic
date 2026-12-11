@@ -2,25 +2,9 @@ import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NOMINAL_CODES } from './nominal-codes.js';
+import { formatPartyVoucherDetails } from './party-voucher-label.helper.js';
 
-const VOUCHER_LABELS: Record<string, string> = {
-  SI: 'Sale Invoice', SC: 'Sale Credit / Return', SR: 'Sale Receipt', RSR: 'Receipt Refund',
-  CLM: 'Warranty Claim Credit', CN: 'Contra Settlement', VI: 'Supplier Bill',
-  VC: 'Supplier Credit / Return', VP: 'Supplier Payment', VPW: 'Supplier Payment (incl. WHT)',
-  JN: 'Journal / Reversal',
-};
-
-export function formatPartyVoucherDetails(row: {
-  voucherType: string;
-  voucherNo: string;
-  reference: string | null;
-  memo: string | null;
-  reversalOfEntryId: string | null;
-}): string {
-  const baseLabel = VOUCHER_LABELS[row.voucherType] ?? row.voucherType;
-
-  return row.reversalOfEntryId ? (row.memo || `Reversal (${row.reference ?? row.voucherNo})`) : baseLabel;
-}
+export { formatPartyVoucherDetails };
 
 interface GroupedVoucher {
   journalId: string;
@@ -130,6 +114,7 @@ export async function queryPartyStatementFromLedgerTx(
       voucherNo: journalEntries.voucherNo,
       reference: journalEntries.reference,
       memo: journalEntries.memo,
+      sourceEntityType: journalEntries.sourceEntityType,
       reversalOfEntryId: journalEntries.reversalOfEntryId,
       debitMinor: journalLines.debitBaseMinor,
       creditMinor: journalLines.creditBaseMinor,

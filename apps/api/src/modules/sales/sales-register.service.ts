@@ -175,7 +175,7 @@ export async function listSalesInvoicesRegister(
           const scSummary = i.docType === 'SC' ? scSummaryById.get(i.id) : undefined;
 
           return {
-            id: i.id, docType: i.docType, invoiceNumber: i.invoiceNumber, reference: i.reference ?? '',
+            id: i.id, docType: i.docType, origin: i.origin, invoiceNumber: i.invoiceNumber, reference: i.reference ?? '',
             customerId: i.customerId, customerName: c?.businessName ?? 'Customer',
             customerAccountNo: c?.accountNumber ?? '', invoiceDate: i.invoiceDate, dueDate: i.dueDate,
             subtotal: minorToNumber(i.subtotalMinor), discount: minorToNumber(i.discountMinor),

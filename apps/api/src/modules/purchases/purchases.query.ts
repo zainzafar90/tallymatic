@@ -154,10 +154,10 @@ export async function getPurchasesOverview(
         const ccyDigits = CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2;
 
         return {
-          id: bill.id, docType: bill.docType, billNumber: bill.billNumber, sourcePoId: bill.sourcePoId,
+          id: bill.id, docType: bill.docType, origin: bill.origin, billNumber: bill.billNumber, sourcePoId: bill.sourcePoId,
           supplierId: bill.supplierId, supplierName: supNameById.get(bill.supplierId) ?? 'Supplier',
           billDate: bill.billDate, dueDate: bill.dueDate, currencyCode: bill.currencyCode,
-          exchangeRate: Number(bill.exchangeRate), shipmentRef: bill.shipmentRef,
+          exchangeRate: Number(bill.exchangeRate), shipmentRef: bill.shipmentRef, reference: bill.reference ?? '',
           totalTxn: m(bill.totalTxnMinor || bill.totalMinor, ccyDigits),
           balanceDueTxn: m(bill.balanceDueTxnMinor || bill.balanceDueMinor, ccyDigits),
           total: m(bill.totalMinor), totalMinor: ms(bill.totalMinor), paid: m(bill.paidMinor),

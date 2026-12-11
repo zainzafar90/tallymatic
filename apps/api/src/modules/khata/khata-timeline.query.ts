@@ -11,6 +11,7 @@ interface LatestTimelineRow extends Record<string, unknown> {
   voucher_no: string;
   reference: string | null;
   memo: string | null;
+  source_entity_type: string | null;
   reversal_of_entry_id: string | null;
   debit_minor: string;
   credit_minor: string;
@@ -46,6 +47,7 @@ export async function getKhataPartyTimeline(
               je.voucher_no,
               je.reference,
               je.memo,
+              je.source_entity_type,
               je.reversal_of_entry_id,
               SUM(jl.debit_base_minor)::bigint AS debit_minor,
               SUM(jl.credit_base_minor)::bigint AS credit_minor
@@ -57,11 +59,11 @@ export async function getKhataPartyTimeline(
               AND jl.party_id = ${customerId}
               AND a.code IN (${NOMINAL_CODES.DEBTORS}, ${NOMINAL_CODES.CUSTOMER_ADVANCE})
               AND je.status IN ('posted', 'reversed')
-            GROUP BY je.id, je.entry_date, je.created_at, je.voucher_type, je.voucher_no, je.reference, je.memo, je.reversal_of_entry_id
+            GROUP BY je.id, je.entry_date, je.created_at, je.voucher_type, je.voucher_no, je.reference, je.memo, je.source_entity_type, je.reversal_of_entry_id
           ),
           ranked AS (
             SELECT
-              journal_id, entry_date, voucher_type, voucher_no, reference, memo, reversal_of_entry_id,
+              journal_id, entry_date, voucher_type, voucher_no, reference, memo, source_entity_type, reversal_of_entry_id,
               debit_minor, credit_minor,
               ROW_NUMBER() OVER (ORDER BY entry_date DESC, created_at DESC, voucher_no DESC, journal_id DESC) AS rn,
               COUNT(*) OVER () AS total_count,
@@ -72,7 +74,7 @@ export async function getKhataPartyTimeline(
             FROM party_vouchers
           )
           SELECT
-            journal_id, entry_date, voucher_type, voucher_no, reference, memo, reversal_of_entry_id,
+            journal_id, entry_date, voucher_type, voucher_no, reference, memo, source_entity_type, reversal_of_entry_id,
             debit_minor::text AS debit_minor,
             credit_minor::text AS credit_minor,
             running_minor::bigint::text AS running_minor,
@@ -108,6 +110,7 @@ export async function getKhataPartyTimeline(
               voucherNo: row.voucher_no,
               reference: row.reference,
               memo: row.memo,
+              sourceEntityType: row.source_entity_type,
               reversalOfEntryId: row.reversal_of_entry_id,
             }),
             reference: row.reference ?? '',

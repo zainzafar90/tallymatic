@@ -59,8 +59,8 @@ export async function runTaxAndWhtEngine(
     }
 
     const [rawInvs, rawBills] = await Promise.all([tx.select().from(salesInvoices), tx.select().from(supplierBills)]);
-    const invRows = rawInvs.filter((i) => i.status !== 'voided' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
-    const billRows = rawBills.filter((b) => b.status !== 'voided' && inDateRange(b.billDate, req.fromDate, req.toDate));
+    const invRows = rawInvs.filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance' && i.reference !== 'OPENING-BALANCE' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
+    const billRows = rawBills.filter((b) => b.status !== 'voided' && b.origin !== 'opening_balance' && inDateRange(b.billDate, req.fromDate, req.toDate));
     const rows = [
       ...invRows.map((i) => {
         const sign = i.docType === 'SC' ? -1n : 1n;

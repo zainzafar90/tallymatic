@@ -34,13 +34,9 @@ export async function loadHistoricalOpenDocsTx(
 
   const [jeRows, allocRows] = await Promise.all([
     tx.select({
-      id: journalEntries.id,
-      voucherType: journalEntries.voucherType,
-      sourceEntityType: journalEntries.sourceEntityType,
-      sourceEntityId: journalEntries.sourceEntityId,
-      entryDate: journalEntries.entryDate,
-      status: journalEntries.status,
-      reversedByEntryId: journalEntries.reversedByEntryId,
+      id: journalEntries.id, voucherType: journalEntries.voucherType,
+      sourceEntityType: journalEntries.sourceEntityType, sourceEntityId: journalEntries.sourceEntityId,
+      entryDate: journalEntries.entryDate, status: journalEntries.status, reversedByEntryId: journalEntries.reversedByEntryId,
     }).from(journalEntries).where(eq(journalEntries.organizationId, orgId)),
     tx.select().from(receiptUnitAllocations).where(eq(receiptUnitAllocations.organizationId, orgId)),
   ]);
@@ -150,7 +146,9 @@ export async function loadHistoricalOpenDocsTx(
     const docs: HistoricalOpenDoc[] = [];
 
     for (const inv of invRows) {
-      if (inv.docType !== 'SI' || inv.invoiceDate > asOfDate || inv.status === 'draft' || inv.status === 'pending_approval') {
+      const recognitionDate = inv.origin === 'opening_balance' && inv.journalEntryId ? (jeDateById.get(inv.journalEntryId) ?? inv.invoiceDate) : inv.invoiceDate;
+
+      if (inv.docType !== 'SI' || recognitionDate > asOfDate || inv.status === 'draft' || inv.status === 'pending_approval') {
         continue;
       }
 
@@ -199,7 +197,9 @@ export async function loadHistoricalOpenDocsTx(
   const docs: HistoricalOpenDoc[] = [];
 
   for (const bill of billRows) {
-    if (bill.docType !== 'VI' || bill.billDate > asOfDate || bill.status === 'draft' || bill.status === 'pending_approval') {
+    const recognitionDate = bill.origin === 'opening_balance' && bill.journalEntryId ? (jeDateById.get(bill.journalEntryId) ?? bill.billDate) : bill.billDate;
+
+    if (bill.docType !== 'VI' || recognitionDate > asOfDate || bill.status === 'draft' || bill.status === 'pending_approval') {
       continue;
     }
 

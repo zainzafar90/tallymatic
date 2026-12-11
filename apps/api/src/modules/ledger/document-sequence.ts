@@ -43,7 +43,7 @@ export async function nextDocumentNumberTx(
   tx: TezAccountTx,
   organizationId: string,
   branchId: string,
-  docType: VoucherType | 'TRF',
+  docType: VoucherType | 'TRF' | 'OB',
   fiscalYearOrDate?: string
 ): Promise<string> {
   const fiscalYear = resolveFiscalYear(fiscalYearOrDate);

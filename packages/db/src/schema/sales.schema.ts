@@ -61,6 +61,7 @@ export const salesInvoices = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     branchId: uuid('branch_id').references(() => branches.id),
     docType: varchar('doc_type', { length: 8 }).notNull().default('SI'),
+    origin: varchar('origin', { length: 24 }).notNull().default('transaction'),
     invoiceNumber: varchar('invoice_number', { length: 64 }).notNull(),
     sourceOrderId: uuid('source_order_id').references(() => salesOrders.id),
     customerId: uuid('customer_id')

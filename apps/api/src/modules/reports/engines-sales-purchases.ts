@@ -41,7 +41,7 @@ export async function runSalesAndPurchasesEngine(
   const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
 
   if (req.engineId === 'sales_register') {
-    const filtered = invRows.filter((i) => i.status !== 'voided' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
+    const filtered = invRows.filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance' && i.reference !== 'OPENING-BALANCE' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
     const signedTotal = filtered.reduce((a, i) => a + i.totalMinor * (i.docType === 'SC' ? -1n : 1n), 0n);
 
     if (variant === 'sales_by_customer') {
@@ -107,7 +107,7 @@ export async function runSalesAndPurchasesEngine(
   if (req.engineId === 'purchase_payables' && (variant === 'bills_by_supplier' || variant === 'fx_bills_detail')) {
     const fxOnly = variant === 'fx_bills_detail' || (req.presetName ?? '').toLowerCase().includes('fx');
     const filtered = billRows.filter(
-      (b) => b.status !== 'voided' && inDateRange(b.billDate, req.fromDate, req.toDate) && (!fxOnly || b.currencyCode !== 'PKR')
+      (b) => b.status !== 'voided' && b.origin !== 'opening_balance' && inDateRange(b.billDate, req.fromDate, req.toDate) && (!fxOnly || b.currencyCode !== 'PKR')
     );
     const rows = filtered.map((b) => {
       const sign = b.docType === 'VC' ? -1n : 1n;

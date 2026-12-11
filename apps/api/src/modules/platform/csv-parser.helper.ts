@@ -1,5 +1,35 @@
 import { toMinor } from '@tezaccount/shared';
 
+export function parseCsvIsoDate(raw: string | undefined): string | null {
+  const trimmed = (raw ?? '').trim();
+
+  if (!trimmed) {
+    return null;
+  }
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const dmyMatch = !isoMatch ? /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(trimmed) : null;
+
+  if (!isoMatch && !dmyMatch) {
+    return null;
+  }
+
+  const year = Number(isoMatch ? isoMatch[1] : dmyMatch?.[3]);
+  const month = Number(isoMatch ? isoMatch[2] : dmyMatch?.[2]);
+  const day = Number(isoMatch ? isoMatch[3] : dmyMatch?.[1]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() + 1 !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 export function sanitizeMoneyCsv(raw: string | undefined): bigint | null {
   if (!raw || raw.trim() === '') {
     return 0n;

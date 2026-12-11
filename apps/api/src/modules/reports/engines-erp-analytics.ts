@@ -29,7 +29,7 @@ export async function runErpAndAnalyticsEngine(
       tx.select().from(salesInvoices),
       tx.select().from(salesTargets),
     ]);
-    const validInvs = invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided');
+    const validInvs = invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.origin !== 'opening_balance');
 
     if (variant === 'commissions') {
       const empById = new Map(empRows.map((e) => [e.id, e]));

@@ -70,6 +70,7 @@ export const supplierBills = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     branchId: uuid('branch_id').references(() => branches.id),
     docType: varchar('doc_type', { length: 8 }).notNull().default('VI'),
+    origin: varchar('origin', { length: 24 }).notNull().default('transaction'),
     billNumber: varchar('bill_number', { length: 64 }).notNull(),
     sourcePoId: uuid('source_po_id').references(() => purchaseOrders.id),
     supplierId: uuid('supplier_id')
@@ -80,6 +81,7 @@ export const supplierBills = pgTable(
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('PKR'),
     exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }).notNull().default('1.00000000'),
     shipmentRef: varchar('shipment_ref', { length: 64 }),
+    reference: varchar('reference', { length: 120 }),
     subtotalTxnMinor: bigint('subtotal_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     taxTxnMinor: bigint('tax_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     totalTxnMinor: bigint('total_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),

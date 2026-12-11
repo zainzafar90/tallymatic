@@ -18,8 +18,8 @@ import { assertIrisAnnexAllowedTx } from './iris-annex-guard.js';
 export const HS_CODE_MISSING = 'MISSING';
 
 const POSTED_DOC_STATUSES =['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
-const NOT_OPENING_INVOICE = sql`${salesInvoices.reference} IS DISTINCT FROM 'OPENING-BALANCE'`;
-const NOT_OPENING_BILL = sql`NOT EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = ${supplierBills.journalEntryId} AND je.memo LIKE 'Supplier Opening Balance%')`;
+const NOT_OPENING_INVOICE = sql`${salesInvoices.origin} <> 'opening_balance' AND ${salesInvoices.reference} IS DISTINCT FROM 'OPENING-BALANCE'`;
+const NOT_OPENING_BILL = sql`${supplierBills.origin} <> 'opening_balance' AND NOT EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = ${supplierBills.journalEntryId} AND je.memo LIKE 'Supplier Opening Balance%')`;
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
 
 function escapeCsv(val: string | number | boolean | null): string {

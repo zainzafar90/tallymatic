@@ -343,6 +343,58 @@ ALTER TABLE sales_invoices
     balance_due_minor >= 0 AND (status <> 'paid' OR balance_due_minor = 0)
   );
 
+-- Idempotent backfill of opening_balance origin for legacy AR/AP opening documents
+UPDATE sales_invoices si
+SET origin = 'opening_balance'
+WHERE si.origin = 'transaction'
+  AND si.status <> 'voided'
+  AND (
+    si.reference = 'OPENING-BALANCE'
+    OR si.invoice_number LIKE 'OB-%'
+    OR EXISTS (
+      SELECT 1 FROM journal_entries je
+      WHERE je.id = si.journal_entry_id
+        AND (je.source_entity_type = 'opening_balance' OR je.memo LIKE 'Customer Opening Balance%')
+    )
+  );
+
+UPDATE supplier_bills sb
+SET origin = 'opening_balance'
+WHERE sb.origin = 'transaction'
+  AND sb.status <> 'voided'
+  AND (
+    sb.bill_number LIKE 'OB-%'
+    OR EXISTS (
+      SELECT 1 FROM journal_entries je
+      WHERE je.id = sb.journal_entry_id
+        AND (je.source_entity_type = 'opening_balance' OR je.memo LIKE 'Supplier Opening Balance%')
+    )
+  );
+
+ALTER TABLE sales_invoices
+  DROP CONSTRAINT IF EXISTS chk_si_origin,
+  ADD CONSTRAINT chk_si_origin CHECK (origin IN ('transaction', 'opening_balance'));
+
+ALTER TABLE supplier_bills
+  DROP CONSTRAINT IF EXISTS chk_vi_origin,
+  ADD CONSTRAINT chk_vi_origin CHECK (origin IN ('transaction', 'opening_balance'));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_si_opening_org_cust_ref
+  ON sales_invoices (organization_id, customer_id, LOWER(reference))
+  WHERE origin = 'opening_balance'
+    AND status <> 'voided'
+    AND reference IS NOT NULL
+    AND reference <> ''
+    AND UPPER(reference) <> 'OPENING-BALANCE';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_vi_opening_org_sup_ref
+  ON supplier_bills (organization_id, supplier_id, LOWER(reference))
+  WHERE origin = 'opening_balance'
+    AND status <> 'voided'
+    AND reference IS NOT NULL
+    AND reference <> ''
+    AND UPPER(reference) <> 'OPENING-BALANCE';
+
 -- Idempotent backfill of native txn columns for legacy base-currency documents
 UPDATE supplier_bills sb
 SET subtotal_txn_minor = sb.subtotal_minor,

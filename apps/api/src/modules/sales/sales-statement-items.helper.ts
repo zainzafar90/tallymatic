@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   customers,
   products,
@@ -37,6 +37,9 @@ export async function loadStatementInvoiceItemsTx(
       and(
         eq(salesInvoices.organizationId, organizationId),
         eq(salesInvoices.customerId, customerId),
+        ne(salesInvoices.origin, 'opening_balance'),
+        sql`${salesInvoices.reference} IS DISTINCT FROM 'OPENING-BALANCE'`,
+        sql`${salesInvoices.invoiceNumber} NOT LIKE 'OB-%'`,
         inArray(salesInvoices.journalEntryId, journalIds)
       )
     );
@@ -71,6 +74,10 @@ export async function loadStatementInvoiceItemsTx(
   const map = new Map<string, StatementLineItemDto[]>();
 
   for (const l of lineRows) {
+    if (l.productName.trim().toLowerCase() === 'opening balance b/f') {
+      continue;
+    }
+
     const jId = journalByInvId.get(l.invoiceId);
 
     if (!jId) {

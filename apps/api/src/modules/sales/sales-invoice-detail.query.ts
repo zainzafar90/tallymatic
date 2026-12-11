@@ -106,7 +106,7 @@ export async function getSalesInvoiceDetail(
         org: mapOrgLetterhead(org),
         hideCostAndMargin: hideCost,
         invoice: {
-          id: inv.id, docType: inv.docType, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
+          id: inv.id, docType: inv.docType, origin: inv.origin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
           dueDate: inv.dueDate, status: inv.status, reference: inv.reference ?? '', notes: inv.notes ?? '',
           fbrInvoiceNumber: inv.fbrInvoiceNumber ?? '',
           subtotal: minorToNumber(inv.subtotalMinor), discount: minorToNumber(inv.discountMinor),
