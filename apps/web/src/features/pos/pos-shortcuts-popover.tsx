@@ -12,7 +12,7 @@ interface ShortcutRow {
 
 function buildShortcutRows(isMac: boolean): ShortcutRow[] {
   return [
-    { labelKey: 'shortcuts.search', keys: isMac ? ['/', '⌘/'] : ['/', 'F2'] },
+    { labelKey: 'shortcuts.search', keys: isMac ? ['/', '⌘/'] : ['/', 'Ctrl+/', 'F2'] },
     { labelKey: 'shortcuts.multiply', keys: ['3*code', '↵'] },
     { labelKey: 'shortcuts.browseAdd', keys: ['↑↓←→', '↵'] },
     { labelKey: 'shortcuts.adjustQty', keys: ['+', '-'] },
@@ -20,7 +20,7 @@ function buildShortcutRows(isMac: boolean): ShortcutRow[] {
     { labelKey: 'shortcuts.customer', keys: isMac ? ['⌥C'] : ['Alt+C'] },
     { labelKey: 'shortcuts.mode', keys: isMac ? ['⌥M'] : ['Alt+M'] },
     { labelKey: 'shortcuts.clearCart', keys: isMac ? ['⌥X'] : ['Alt+X'] },
-    { labelKey: 'shortcuts.sell', keys: isMac ? ['⌘↵', '⇧↵'] : ['Ctrl+↵', 'Shift+↵'] },
+    { labelKey: 'shortcuts.sell', keys: isMac ? ['⌘↵', '⇧↵', 'F9'] : ['Ctrl+↵', 'Shift+↵', 'F9'] },
     { labelKey: 'shortcuts.clearSearch', keys: ['Esc'] },
   ];
 }

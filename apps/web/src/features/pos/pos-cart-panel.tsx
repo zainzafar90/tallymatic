@@ -1,7 +1,6 @@
 import type { RefObject } from 'react';
 import { ScanBarcode, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -11,6 +10,7 @@ import { PosCartDiscount } from './pos-cart-discount';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
 import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { PosHandheldPayment } from './pos-handheld-payment';
 import { PosPaymentSection } from './pos-payment-section';
 
 export interface PosCartLine {
@@ -49,13 +49,6 @@ export interface PosCartPanelProps {
   onCheckout: () => void;
 }
 
-export const PAYMENT_MODE_KEYS: Record<string, ParseKeys<'pos'>> = {
-  cash: 'cart.payment.cash',
-  card: 'cart.payment.card',
-  online_wallet: 'cart.payment.online_wallet',
-  credit: 'cart.payment.credit',
-};
-
 /* Sits just above the 67px mobile bottom nav */
 const HANDHELD_FOOTER_CLS = 'sticky bottom-[calc(67px+env(safe-area-inset-bottom))] z-10 bg-zinc-50 shadow-[0_-8px_16px_-12px_rgb(0_0_0/0.25)] dark:bg-zinc-900';
 
@@ -91,6 +84,19 @@ export function PosCartPanel(props: PosCartPanelProps) {
     if (!disableCheckout) {
       onCheckout();
     }
+  }
+
+  function renderPaymentSection(onSubmitShortcut: () => void) {
+    return (
+      <PosPaymentSection
+        draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal}
+        allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
+        openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit}
+        overrideCreditLimit={overrideCreditLimit} currencyPrefix={currencyPrefix} tenderInputRef={tenderInputRef}
+        onSubmitShortcut={onSubmitShortcut} onPatchDraft={onPatchDraft}
+        onOverrideCreditLimitChange={onOverrideCreditLimitChange}
+      />
+    );
   }
 
   return (
@@ -172,16 +178,17 @@ export function PosCartPanel(props: PosCartPanelProps) {
       </div>
 
       <footer className={`shrink-0 space-y-2.5 rounded-b-xl border-t border-zinc-950/10 p-3.5 dark:border-white/10 ${isHandheld ? HANDHELD_FOOTER_CLS : 'bg-zinc-50/80 dark:bg-zinc-950/40'}`}>
-        <fieldset disabled={hasPendingRetry} className="min-w-0 border-0 p-0 disabled:opacity-75">
-          <PosPaymentSection
-            draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal}
-            allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
-            openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit}
-            overrideCreditLimit={overrideCreditLimit} currencyPrefix={currencyPrefix} tenderInputRef={tenderInputRef}
-            onSubmitShortcut={handleShortcutSubmit} onPatchDraft={onPatchDraft}
-            onOverrideCreditLimitChange={onOverrideCreditLimitChange}
+        {isHandheld ? (
+          <PosHandheldPayment
+            draft={draft} currencyPrefix={currencyPrefix} disabled={hasPendingRetry}
+            needsAttention={creditBlockedOffline || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer))}
+            renderSection={renderPaymentSection}
           />
-        </fieldset>
+        ) : (
+          <fieldset disabled={hasPendingRetry} className="min-w-0 border-0 p-0 disabled:opacity-75">
+            {renderPaymentSection(handleShortcutSubmit)}
+          </fieldset>
+        )}
 
         <PosCheckoutFooter
           submitLabel={submitLabel} cartTotal={cartTotal} changeDue={changeDue} currencyPrefix={currencyPrefix}

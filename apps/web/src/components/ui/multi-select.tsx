@@ -65,13 +65,13 @@ export function MultiSelect(props: MultiSelectProps) {
         anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
         className="z-[80] flex max-h-[min(22rem,var(--anchor-max-height))] w-80 min-w-[var(--button-width)] max-w-[calc(100vw-2rem)] origin-top flex-col rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
       >
-        <MultiSelectPanelBody {...props} />
+        {({ open }) => <MultiSelectPanelBody {...props} isOpen={open} />}
       </PopoverPanel>
     </Popover>
   );
 }
 
-function MultiSelectPanelBody({ ariaLabel, value, options, clearLabel, searchPlaceholder, onChange }: MultiSelectProps) {
+function MultiSelectPanelBody({ ariaLabel, value, options, clearLabel, searchPlaceholder, isOpen, onChange }: MultiSelectProps & { isOpen: boolean }) {
   const { t } = useTranslation('ui');
   const listId = useId();
   const [query, setQuery] = useState('');
@@ -131,7 +131,7 @@ function MultiSelectPanelBody({ ariaLabel, value, options, clearLabel, searchPla
           {clearLabel}
         </button>
       )}
-      <ul id={listId} role="listbox" data-open="" aria-multiselectable="true" aria-label={ariaLabel} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <ul id={listId} role="listbox" data-open={isOpen ? '' : undefined} aria-multiselectable="true" aria-label={ariaLabel} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {visible.length === 0 && (
           <li className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('combobox.noMatches', { query: query.trim() })}</li>
         )}

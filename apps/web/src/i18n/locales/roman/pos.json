@@ -74,7 +74,10 @@
     "queueOffline": "Offline Sale Queue Karein",
     "completeSale": "Sale Mukammal Karein",
     "completeCreditSale": "Khata Sale Post Karein",
-    "changeDue": "Baaqi Wapas"
+    "changeDue": "Baaqi Wapas",
+    "paymentHeading": "Adaigi",
+    "exactAmount": "Poori raqam",
+    "paymentDone": "Theek hai"
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",
