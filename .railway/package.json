@@ -1,0 +1,8 @@
+{
+  "name": "tezaccount-railway",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "railway": "3.22.0"
+  }
+}

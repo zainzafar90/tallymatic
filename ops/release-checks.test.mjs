@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkBackup } from './check-backup.mjs';
 import { test } from 'node:test';
-import { checkConfig, evaluate, health, initial, sample } from './release-checks.mjs';
+import { checkConfig, checkManifest, evaluate, health, initial, sample } from './release-checks.mjs';
 
 test('reject the missing readiness setting from the original deployment', () => {
   assert.throws(() => checkConfig({ healthcheckPath: null }));
@@ -84,4 +84,14 @@ test('observe a real dependency failure and recovery through the public HTTP con
   assert.equal(up.transition, 'recovered');
   assert.equal(up.failures, 1);
   assert.equal(up.consecutive, 1);
+});
+
+test('verify the actual Railway build and restart policy after migration', () => {
+  const build = { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' };
+  const deploy = { ...health, restartPolicyType: 'ON_FAILURE', restartPolicyMaxRetries: 5 };
+
+  checkManifest({ build, deploy });
+  assert.throws(() => checkManifest({ build: { ...build, builder: 'RAILPACK' }, deploy }));
+  assert.throws(() => checkManifest({ build, deploy: { ...deploy, restartPolicyMaxRetries: 10 } }));
+  assert.throws(() => checkManifest({ build, deploy: { ...deploy, healthcheckTimeout: 0 } }));
 });

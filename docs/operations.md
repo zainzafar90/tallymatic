@@ -12,6 +12,31 @@ Before deploying, confirm the successful run covers the exact commit you
 intend to release. Review PostgreSQL, schema replay and Chromium results.
 Keep a copy of the last successful deployment ID for each environment.
 
+## Railway service configuration
+
+The named partial in `.railway/railway.ts` manages only the application.
+Railway keeps ownership of variables. The CLI applies configuration separately
+from uploading code. Use a linked checkout and the intended environment.
+
+```sh
+pnpm --dir .railway --ignore-workspace install --frozen-lockfile --ignore-scripts
+railway config plan --environment staging --out .railway/staging.plan
+```
+
+Review every change. The application uses Dockerfile, five restart attempts on
+failure and an HTTP check on /api/health with a 180-second startup timeout.
+Stop if the plan touches a domain, variable, volume or database. Keep the
+previous deployment and configuration available for recovery. Applying a
+changed plan may restart the app. Use the same release checks as a code rollout.
+
+```sh
+railway config apply --environment staging --plan .railway/staging.plan
+railway config plan --environment staging --detailed-exit-code
+```
+
+Check the deployed manifest and confirm a clean plan. Repeat with a separate
+production plan after staging passes. Never deploy the plan artifact.
+
 ## Before each rollout
 
 1. Use a fresh PostgreSQL custom-format backup of that environment. Encrypt it
@@ -83,3 +108,27 @@ access. Re-run manually after investigation. This scan has no automatic retry. A
 Sales Credit allocation is incomplete. Compare against prior counts and
 obtain source documents before assigning credit to individual invoices.
 No check writes an accounting correction.
+
+## Read-only application alert check
+
+From the linked Railway project, run one command for the intended environment.
+The last argument is the measured baseline of historical Sales Credits awaiting
+allocation. Change it only after reviewing the original documents.
+
+```sh
+node ops/monitor-railway.mjs production tallymatic 972
+node ops/monitor-railway.mjs staging tallymatic 972
+```
+
+The command prints one aggregate JSON record. Exit 1 indicates an incident.
+Exit 2 indicates missing evidence or invalid arguments. Inspect both
+`incidents` and `unavailable` when several checks fail. Exit 0 means there is
+no new alert. A `pending` first run still needs verification at
+`reconciliation.nextDeadline`. A `baseline` result still has unresolved
+allocations. An empty posting window reports `no_activity`.
+
+The check reads deployment status and RailQL counters. It sends no notifications
+and changes no service settings. Run it again after recovery. It flags three or more
+5xx responses at a rate of at least 2%, two failed postings, queue failures,
+a missed reconciliation deadline or a change in the historical count. Run
+`node --test ops/monitor-*.test.mjs` to verify the thresholds and recovery.

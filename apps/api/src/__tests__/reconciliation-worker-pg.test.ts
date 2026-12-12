@@ -1,7 +1,10 @@
 import { eq, sql } from 'drizzle-orm';
 import PgBoss from 'pg-boss';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDb, salesInvoices, withTenantTx } from '@tezaccount/db';
+import {
+  claims, costLayerConsumptions, createDb, inventoryCostLayers, invoiceUnitSlices, journalEntries, journalLines,
+  receiptUnitAllocations, salesInvoices, salesReceipts, stockLots, supplierBills, supplierPayments, withTenantTx, type TezAccountDb,
+} from '@tezaccount/db';
 import { loadApiConfig } from '../config/env.js';
 import { JOB_QUEUES } from '../infra/jobs.js';
 import { setLogSinkForTest, type LogRecord } from '../infra/logger.js';
@@ -12,6 +15,71 @@ import { db, shop, today } from './workflow-shop.fixture.js';
 const connectionString = loadApiConfig().databaseAdminUrl;
 const adminDb = createDb(connectionString);
 const queue = JOB_QUEUES.ACCOUNTING_RECONCILIATION;
+
+async function bookVersions(orgId: string) {
+  const tables = [
+    journalEntries, journalLines, salesInvoices, salesReceipts, supplierBills, supplierPayments,
+    invoiceUnitSlices, receiptUnitAllocations, stockLots, inventoryCostLayers, costLayerConsumptions, claims,
+  ];
+  const versions = tables.map(table => sql`
+    SELECT tableoid::regclass::text AS relation, id, xmin::text AS version FROM ${table} WHERE organization_id = ${orgId}
+  `);
+
+  return withTenantTx(db, orgId, async tx => {
+    const result = await tx.execute(sql`${sql.join(versions, sql` UNION ALL `)} ORDER BY relation, id`);
+
+    return result.rows;
+  }, { accessMode: 'read only' });
+}
+
+async function runScheduledWorker(scope: TezAccountDb, expected: 'failed' | 'completed') {
+  const schema = 'reconcile_' + crypto.randomUUID().replaceAll('-', '');
+  const name = sql.identifier(schema);
+  const boss = new PgBoss({
+    connectionString, schema, pollingIntervalSeconds: 0.5, cronMonitorIntervalSeconds: 1, cronWorkerIntervalSeconds: 1,
+  });
+  const jobs = async () => (await adminDb.execute(sql`
+    SELECT name, state, retry_limit, retry_count, extract(epoch FROM expire_in)::integer AS lifetime
+    FROM ${name}.job WHERE name = ${queue} OR singleton_key = ${queue} ORDER BY created_on
+  `)).rows;
+
+  await boss.start();
+
+  try {
+    /* Advance only after pg-boss measures clock skew. */
+    vi.setSystemTime(new Date('2030-01-01T03:14:30+05:00'));
+    await boss.createQueue(queue);
+    await registerReconciliationWorker(boss, scope, db);
+    expect(await boss.getSchedules()).toContainEqual(expect.objectContaining({
+      name: queue, cron: '15 3 * * *', timezone: 'Asia/Karachi',
+      options: expect.objectContaining({ retryLimit: 0, expireInSeconds: 3600 }),
+    }));
+    await vi.waitFor(async () => {
+      const scan = await adminDb.execute(sql`
+        SELECT 1 FROM ${name}.version v JOIN ${name}.schedule s ON v.cron_on > s.updated_on WHERE s.name = ${queue}
+      `);
+
+      expect(scan.rows).toHaveLength(1);
+    }, { timeout: 5000 });
+    expect(await jobs()).toEqual([]);
+
+    vi.setSystemTime(new Date('2030-01-01T03:15:30+05:00'));
+    await vi.waitFor(async () => {
+      expect((await jobs())[0]).toMatchObject({ name: '__pgboss__send-it' });
+    }, { timeout: 5000 });
+    vi.setSystemTime(new Date('2030-01-01T03:16:30+05:00'));
+    await vi.waitFor(async () => {
+      expect(await jobs()).toMatchObject([
+        { name: '__pgboss__send-it', state: 'completed' },
+        { name: queue, state: expected, retry_limit: 0, retry_count: 0, lifetime: 3600 },
+      ]);
+    }, { timeout: 5000 });
+  } finally {
+    vi.useRealTimers();
+    await boss.stop({ graceful: true, timeout: 2000 });
+    await adminDb.execute(sql`DROP SCHEMA ${name} CASCADE`);
+  }
+}
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Daily accounting worker', () => {
   afterEach(() => setLogSinkForTest(null));
@@ -70,58 +138,41 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Daily accounting worker', () => {
     ]);
   });
 
-  it('schedules daily, fails on drift, then completes after recovery without logging record data', async () => {
+  it('automatically detects drift and verifies recovery without writing books or logging record data', async () => {
     const { orgId, invoice, customerId } = await settlementShop();
     const other = await shop();
     const invoiceId = await invoice();
     const setBalance = (balanceDueMinor: bigint) => withTenantTx(db, orgId, tx =>
       tx.update(salesInvoices).set({ balanceDueMinor }).where(eq(salesInvoices.id, invoiceId)));
     const records: LogRecord[] = [];
-    const boss = new PgBoss({ connectionString, schema: 'pgboss_reconciliation', pollingIntervalSeconds: 0.5, schedule: false });
 
-    async function run(state: 'failed' | 'completed') {
-      const id = await boss.send(queue, {}, { retryLimit: 0 });
+    await adminDb.transaction(async tx => {
+      await tx.execute(sql`
+        CREATE TEMP TABLE organizations ON COMMIT DROP AS
+          SELECT id, status FROM public.organizations WHERE id IN (${orgId}, ${other.orgId})
+      `);
+      await tx.execute(sql`INSERT INTO organizations VALUES (gen_random_uuid(), 'inactive')`);
+      setLogSinkForTest(record => records.push(record));
 
-      if (!id) {
-        throw new Error('Missing reconciliation job');
+      for (const state of ['failed', 'completed'] as const) {
+        await setBalance(state === 'failed' ? 100001n : 100000n);
+        const before = await Promise.all([bookVersions(orgId), bookVersions(other.orgId)]);
+
+        await runScheduledWorker(tx, state);
+        expect(await Promise.all([bookVersions(orgId), bookVersions(other.orgId)])).toEqual(before);
       }
 
-      await vi.waitFor(async () => {
-        expect((await boss.getJobById(queue, id))?.state).toBe(state);
-      }, { timeout: 5000 });
-    }
+      expect(records).toMatchObject([
+        { level: 'error', event: 'reconciliation.failed', queue, organizations: 2, failed: 1, errors: 0, receivables: 1, slices: 1,
+          failures: [{ organizationHash: expect.stringMatching(/^[a-f0-9]{16}$/), checks: ['receivables', 'slices'] }] },
+        { level: 'info', event: 'reconciliation.completed', queue, organizations: 2, failed: 0, errors: 0, receivables: 0, slices: 0 },
+      ]);
 
-    await boss.start();
-
-    try {
-      await boss.createQueue(queue);
-      await adminDb.transaction(async tx => {
-        await tx.execute(sql`
-          CREATE TEMP TABLE organizations ON COMMIT DROP AS
-            SELECT id, status FROM public.organizations WHERE id IN (${orgId}, ${other.orgId})
-        `);
-        await tx.execute(sql`INSERT INTO organizations VALUES (gen_random_uuid(), 'inactive')`);
-        await registerReconciliationWorker(boss, tx, db);
-        expect(await boss.getSchedules()).toContainEqual(expect.objectContaining({ name: queue, cron: '15 3 * * *', timezone: 'Asia/Karachi', options: expect.objectContaining({ retryLimit: 0, expireInSeconds: 3600 }) }));
-        await setBalance(100001n);
-        setLogSinkForTest(record => records.push(record));
-        await run('failed');
-        await setBalance(100000n);
-        await run('completed');
-        expect(records).toMatchObject([
-          { level: 'error', event: 'reconciliation.failed', queue, organizations: 2, failed: 1, errors: 0, receivables: 1, slices: 1,
-            failures: [{ organizationHash: expect.stringMatching(/^[a-f0-9]{16}$/), checks: ['receivables', 'slices'] }] },
-          { level: 'info', event: 'reconciliation.completed', queue, organizations: 2, failed: 0, errors: 0, receivables: 0, slices: 0 },
-        ]);
-
-        for (const value of [orgId, other.orgId, invoiceId, customerId, '100001', 'Dual Party']) {
-          expect(JSON.stringify(records)).not.toContain(value);
-        }
-      });
-    } finally {
-      await boss.stop({ graceful: true, timeout: 2000 });
-    }
-  }, 15000);
+      for (const value of [orgId, other.orgId, invoiceId, customerId, '100001', 'Dual Party']) {
+        expect(JSON.stringify(records)).not.toContain(value);
+      }
+    });
+  }, 40000);
 
   it('fails visibly when Organization discovery or a tenant read is unavailable', async () => {
     const { orgId } = await shop();

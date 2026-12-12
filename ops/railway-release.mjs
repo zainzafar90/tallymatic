@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { checkBackup } from './check-backup.mjs';
-import { health, checkConfig, watchRelease, sample } from './release-checks.mjs';
+import { health, checkConfig, checkManifest, watchRelease, sample } from './release-checks.mjs';
 
 const exec = promisify(execFile);
 const [command, environment, project, service, origin] = process.argv.slice(2);
@@ -66,7 +66,7 @@ async function deploy() {
   try {
     const archive = join(dir, 'source.tar');
 
-    await exec('git', ['archive', '--output', archive, sha, '--', 'Dockerfile', '.dockerignore', 'railway.json',
+    await exec('git', ['archive', '--output', archive, sha, '--', 'Dockerfile', '.dockerignore',
       'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json', 'apps', 'packages', 'ops']);
     await exec('tar', ['-xf', archive, '-C', dir]);
     await rm(archive);
@@ -86,7 +86,7 @@ async function deploy() {
         process.stdout.write(new Date().toISOString() + ' ' + d.status + '\n');
 
         if (d.status === 'SUCCESS') {
-          assert.equal(d.meta.serviceManifest.deploy.healthcheckPath, health.healthcheckPath);
+          checkManifest(d.meta.serviceManifest);
           checkConfig(await config());
 
           return;

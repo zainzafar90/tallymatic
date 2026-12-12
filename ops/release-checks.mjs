@@ -9,6 +9,17 @@ export function checkConfig(settings) {
   }
 }
 
+export function checkManifest(manifest) {
+  const { build, deploy } = manifest;
+
+  assert.equal(build.builder, 'DOCKERFILE');
+  assert.equal(build.dockerfilePath, 'Dockerfile');
+  assert.equal(deploy.healthcheckPath, health.healthcheckPath);
+  assert.equal(deploy.healthcheckTimeout, health.healthcheckTimeout);
+  assert.equal(deploy.restartPolicyType, 'ON_FAILURE');
+  assert.equal(deploy.restartPolicyMaxRetries, 5);
+}
+
 export async function sample(origin, request = fetch) {
   try {
     const res = await request(new URL(health.healthcheckPath, origin), {
