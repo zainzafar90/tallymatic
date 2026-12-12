@@ -1,8 +1,7 @@
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '@tezaccount/db';
 import { createCatalogLookup } from '@tezaccount/shared';
-import { extractPdfText } from './pdf-text.helper.js';
+import { extractPdfText, inflatedPdfStreams } from './pdf-text.helper.js';
 import { createApp } from '../app.js';
 import { verifyZipEntries } from '../modules/reports/zip-store.js';
 import { localizeReport } from '../modules/reports/report-localize.helper.js';
@@ -36,18 +35,6 @@ const balanceSheet: ReportExecutionResult = {
   totals: { balanced: 'Yes' },
 };
 
-function pdfStreams(buf: Buffer): string {
-  return [...buf.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)]
-    .map((m) => {
-      try {
-        return inflateSync(Buffer.from(m[1] ?? '', 'latin1')).toString('latin1');
-      } catch {
-        return '';
-      }
-    })
-    .join('\n');
-}
-
 describe('Report export localization (unit)', () => {
   it('returns the English report untouched', () => {
     expect(localizeReport(balanceSheet, 'en')).toBe(balanceSheet);
@@ -67,7 +54,7 @@ describe('Report export localization (unit)', () => {
     const columns = Array.from({ length: 15 }, (_, i) => ({ key: 'm' + i, label: 'Measure ' + i, type: 'number' as const }));
     const wide = { ...balanceSheet, columns, rows: [{ m14: -123456789012345.67 }] };
     const last = String(wide.rows[0]?.m14);
-    const en = pdfStreams(await renderReportPdfBuffer(wide));
+    const en = inflatedPdfStreams(await renderReportPdfBuffer(wide)).join('\n');
     const roman = extractPdfText(await renderReportPdfBuffer(wide, 'roman'));
 
     expect(en).toContain('Measure 14');
@@ -87,7 +74,7 @@ describe('Report export localization (unit)', () => {
     const pdf = await renderReportPdfBuffer(balanceSheet);
 
     expect(pdf.toString('latin1').startsWith('%PDF-1.4')).toBe(true);
-    expect(pdfStreams(pdf)).toContain('(Balance Sheet \\(accrual\\)) Tj');
+    expect(inflatedPdfStreams(pdf).join('\n')).toContain('(Balance Sheet \\(accrual\\)) Tj');
   });
 });
 

@@ -1,5 +1,5 @@
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { inflatedPdfStreams } from './pdf-text.helper.js';
 import { toVisualPieces } from '../modules/pdf/pdf-bidi-text.helper.js';
 import { renderUnicodeTabularPdfBuffer, type UnicodeTablePdfInput } from '../modules/pdf/unicode-tabular-pdf.helper.js';
 
@@ -12,16 +12,6 @@ interface DrawnRun {
 const BLANK_PAGE: UnicodeTablePdfInput = {
   title: '', subtitle: '', summary: '', emptyText: '', pageLabel: () => '', columns: [], rows: [], rtl: true,
 };
-
-function inflatedStreams(raw: string): string[] {
-  return [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].flatMap((m) => {
-    try {
-      return [inflateSync(Buffer.from(m[1] ?? '', 'latin1')).toString('latin1')];
-    } catch {
-      return [];
-    }
-  });
-}
 
 function naskhGlyphMap(streams: string[]): Map<string, string> {
   const cmaps = streams.filter((s) => s.includes('beginbfrange'));
@@ -40,7 +30,7 @@ function naskhGlyphMap(streams: string[]): Map<string, string> {
 
 function drawnRuns(pdf: Buffer): DrawnRun[] {
   const raw = pdf.toString('latin1');
-  const streams = inflatedStreams(raw);
+  const streams = inflatedPdfStreams(pdf);
   const glyphs = naskhGlyphMap(streams);
   const naskhObj = raw.match(/(\d+) 0 obj\n<<\n\/Type \/Font\n\/Subtype \/Type0\n\/BaseFont \/[A-Z]{6}\+NotoNaskhArabic-Regular/)?.[1];
   const naskhFont = raw.match(new RegExp(`/(F\\d+) ${naskhObj} 0 R`))?.[1];
