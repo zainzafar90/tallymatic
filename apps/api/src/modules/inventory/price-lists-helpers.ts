@@ -11,7 +11,7 @@ import { toMinor } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
 export {
-  getCustomerPriceListRates,
+  serializeRatesMap,
   getPriceListRatesById,
   lookupCustomerPriceOverridesTx,
   resolvePriceOverridesTx,
@@ -69,7 +69,8 @@ export async function replacePriceListCustomersTx(
   tx: TezAccountTx,
   organizationId: string,
   priceListId: string,
-  customerIds: string[]
+  customerIds: string[],
+  scopeCustomerIds?: string[]
 ) {
   const uniqueIds = [...new Set(customerIds)];
 
@@ -86,7 +87,11 @@ export async function replacePriceListCustomersTx(
 
   await tx
     .delete(priceListCustomers)
-    .where(and(eq(priceListCustomers.organizationId, organizationId), eq(priceListCustomers.priceListId, priceListId)));
+    .where(and(
+      eq(priceListCustomers.organizationId, organizationId),
+      eq(priceListCustomers.priceListId, priceListId),
+      scopeCustomerIds ? inArray(priceListCustomers.customerId, scopeCustomerIds) : undefined
+    ));
 
   for (const customerId of uniqueIds) {
     await tx

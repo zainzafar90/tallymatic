@@ -7,6 +7,7 @@ import {
   numeric,
   pgTable,
   smallint,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -77,6 +78,9 @@ export const products = pgTable(
     barcode: varchar('barcode', { length: 120 }),
     hsCode: varchar('hs_code', { length: 32 }),
     name: varchar('name', { length: 255 }).notNull(),
+    searchText: text('search_text').generatedAlwaysAs(
+      sql`LOWER(COALESCE(code, '') || ' ' || COALESCE(name, '') || ' ' || COALESCE(sku, '') || ' ' || COALESCE(barcode, ''))`
+    ),
     productType: varchar('product_type', { length: 24 }).notNull().default('stock'),
     categoryId: uuid('category_id').references(() => categories.id),
     defaultBusinessUnitId: uuid('default_business_unit_id').references(() => businessUnits.id),

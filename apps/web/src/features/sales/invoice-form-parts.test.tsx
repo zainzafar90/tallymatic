@@ -18,9 +18,9 @@ const renderHeader = (moreOpen: boolean) =>
   );
 
 const headerProps = {
-  salespeople: [], activeCustomerId: '', invoiceDate: '2026-12-09', dueDate: '', reference: '', salespersonId: '', priceListId: '', notes: '',
+  salespeople: [], activeCustomerId: '', invoiceDate: '2026-12-09', dueDate: '', salespersonId: '', priceListId: '', notes: '',
   currencyPrefix: 'Rs.', moreOpen: false, onToggleMore: noop, onChangeCustomer: noop, onChangeDate: noop,
-  onChangeDueDate: noop, onChangeRef: noop, onChangeSalesperson: noop, onChangePriceList: noop, onChangeNotes: noop,
+  onChangeDueDate: noop, onChangeSalesperson: noop, onChangePriceList: noop, onChangeNotes: noop,
 };
 
 describe('invoice form parts', () => {
@@ -37,9 +37,10 @@ describe('invoice form parts', () => {
     expect(html).toMatch(/aria-checked="true"[^>]*>Credit</);
   });
 
-  it('hides due date, ref and notes until More options opens', () => {
+  it('keeps one Notes field and reserves Reference for machine links', () => {
     expect(renderHeader(false)).not.toContain('Invoice Notes');
     expect(renderHeader(true)).toContain('Invoice Notes');
+    expect(renderHeader(true)).not.toContain('Ref / Order #');
   });
 
   it('shows last rate and stock per location on a line', () => {

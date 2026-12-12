@@ -1,76 +1,62 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { minorStringToBigInt, minorToNumber } from '@tezaccount/shared';
 import { toPriceListOverride } from '../sales/sales-preview.api';
-import { fetchPosCustomerPrices, fetchPosPriceListRates } from './pos.api';
+import { fetchPosCustomerPrices, type PosCustomerPricesResponse } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 
 export function applyCustomerPriceRates(
   cart: PosCartLine[],
-  rates: Record<string, number> | undefined
+  prices: PosCustomerPricesResponse['prices'] | undefined
 ): PosCartLine[] {
-  if (!rates) {
+  if (!prices) {
     return cart;
   }
 
   let changed = false;
   const next = cart.map((line) => {
-    const customPrice = rates[line.productId];
+    const price = prices[line.productId];
 
-    if (customPrice === undefined || customPrice === line.unitPrice) {
+    if (!price || (price.unitPriceMinor === line.unitPriceMinor && price.defaultDiscountBps === line.defaultDiscountBps)) {
       return line;
     }
 
     changed = true;
 
-    return { ...line, unitPrice: customPrice };
+    return { ...line, ...price, unitPrice: minorToNumber(minorStringToBigInt(price.unitPriceMinor)) };
   });
 
   return changed ? next : cart;
 }
 
 export function usePosCustomerPrices(
+  orgId: string,
   customerId: string,
   priceListChoice: string,
   cart: PosCartLine[],
   isOffline: boolean,
   defaultPriceListId?: string
 ) {
-  const sortedIds = useMemo(
-    () => [...new Set(cart.map((line) => line.productId))].sort(),
-    [cart]
-  );
-  const priceListOverride = toPriceListOverride(priceListChoice);
-  const effectiveWalkInListId = priceListOverride === undefined ? defaultPriceListId : priceListOverride;
-  const isForcedStandard = priceListOverride === null;
-  const canQuery =
-    !isOffline &&
-    !isForcedStandard &&
-    sortedIds.length > 0 &&
-    (Boolean(customerId) || Boolean(effectiveWalkInListId));
-
+  const sortedIds = useMemo(() => [...new Set(cart.map((line) => line.productId))].sort(), [cart]);
   const query = useQuery({
-    queryKey: [
-      'pos-customer-prices',
-      customerId,
-      priceListChoice || (defaultPriceListId ?? ''),
-      sortedIds.join(','),
-    ],
-    queryFn: ({ signal }) => {
-      if (customerId) {
-        return fetchPosCustomerPrices(customerId, sortedIds, priceListOverride, signal);
-      }
-
-      return fetchPosPriceListRates(effectiveWalkInListId ?? '', sortedIds, signal);
-    },
-    enabled: canQuery,
+    queryKey: ['pos-customer-prices', orgId, customerId, priceListChoice, sortedIds],
+    queryFn: ({ signal }) => fetchPosCustomerPrices(customerId, sortedIds, toPriceListOverride(priceListChoice), signal),
+    enabled: !isOffline && sortedIds.length > 0,
     staleTime: 30_000,
   });
+  const offlineRetail = !customerId && (priceListChoice === 'standard' || (!priceListChoice && !defaultPriceListId));
+  let pricingState: 'loading' | 'unavailable' | 'ready' = 'ready';
 
-  return useMemo(
-    () => ({
-      pricedCart: isForcedStandard ? cart : applyCustomerPriceRates(cart, query.data?.rates),
-      priceListName: isForcedStandard ? null : (query.data?.priceListName ?? null),
-    }),
-    [cart, isForcedStandard, query.data]
-  );
+  if (cart.length > 0 && isOffline && !query.data && !offlineRetail) {
+    pricingState = 'unavailable';
+  } else if (cart.length > 0 && !isOffline && (!query.data || query.isFetching || query.isError)) {
+    pricingState = query.isError ? 'unavailable' : 'loading';
+  }
+
+  return {
+    pricedCart: applyCustomerPriceRates(cart, query.data?.prices),
+    priceListId: query.data?.priceListId ?? null,
+    priceListName: query.data?.priceListName ?? null,
+    pricingState,
+  };
 }

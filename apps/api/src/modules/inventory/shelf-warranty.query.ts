@@ -19,21 +19,10 @@ import {
 import { minorToNumber, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
+import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { loadShelfWarrantyMetaTx } from './shelf-warranty-meta.helper.js';
-
-function resolveClaimRmaStatus(claim: typeof claims.$inferSelect): string {
-  if (claim.claimStatus === 'settled') {
-    return claim.resolution;
-  }
-
-  if (claim.warrantyStatusAtClaim === 'valid') {
-    return 'open_with_supplier';
-  }
-
-  return 'unrecoverable';
-}
 
 export async function getShelfWarrantyBoard(
   db: TezAccountDb,
@@ -51,6 +40,7 @@ export async function getShelfWarrantyBoard(
     claimEsc
       ? sql`(
           LOWER(${claims.claimNumber}) LIKE ${claimEsc} ESCAPE '\\'
+          OR LOWER(COALESCE(${claims.notes}, '')) LIKE ${claimEsc} ESCAPE '\\'
           OR LOWER(${claims.reason}) LIKE ${claimEsc} ESCAPE '\\'
           OR EXISTS (SELECT 1 FROM products p WHERE p.id = ${claims.productId} AND LOWER(p.name) LIKE ${claimEsc} ESCAPE '\\')
           OR EXISTS (SELECT 1 FROM suppliers s WHERE s.id = ${claims.supplierId} AND LOWER(s.business_name) LIKE ${claimEsc} ESCAPE '\\')
@@ -151,7 +141,7 @@ export async function getShelfWarrantyBoard(
         resolution: claim.resolution, approvedAmount: minorToNumber(claim.approvedAmountMinor),
         unitCost: hideCost ? 0 : minorToNumber(product?.purchaseCostMinor ?? 0n),
         eligibilityStatus: claim.warrantyStatusAtClaim, eligibilitySummary: claim.reason,
-        supplierRmaStatus: resolveClaimRmaStatus(claim),
+        supplierRmaStatus: resolveSupplierRmaStatus(claim), notes: claim.notes,
         interUnitClearings: claimClearings.map((entry) => ({
           fromUnitName: entry.fromUnitId ? (unitById.get(entry.fromUnitId)?.name ?? 'Division') : 'Shared Shop Till',
           toUnitName: entry.toUnitId ? (unitById.get(entry.toUnitId)?.name ?? 'Division') : 'Shared Shop Till',

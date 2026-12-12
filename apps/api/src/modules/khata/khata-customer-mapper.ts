@@ -1,3 +1,4 @@
+import { prorateReturnMinor } from '@tezaccount/accounting-core';
 import type {
   businessUnits,
   claims,
@@ -12,6 +13,8 @@ import type {
   stockLots,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
+import { toScaledQty } from '../claims/claim-validation.js';
+import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
 
 export interface CustomerMapperTables {
   customers: Array<typeof customers.$inferSelect>;
@@ -50,14 +53,6 @@ function groupBy<T>(items: T[], keyFn: (item: T) => string | null | undefined): 
   return map;
 }
 
-function resolveSupplierRmaStatus(claim: typeof claims.$inferSelect): string {
-  if (claim.claimStatus === 'settled') {
-    return claim.resolution;
-  }
-
-  return claim.warrantyStatusAtClaim === 'valid' ? 'open_with_supplier' : 'unrecoverable';
-}
-
 export function mapCustomersForKhata(tables: CustomerMapperTables) {
   const unitById = new Map(tables.units.map((u) => [u.id, u]));
   const prodById = new Map(tables.products.map((p) => [p.id, p]));
@@ -70,12 +65,23 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
     tables.receipts.filter((rec) => rec.status !== 'voided'),
     (rec) => rec.customerId
   );
+  const claimed = new Map<string, bigint>();
+
+  for (const claim of tables.claims) {
+    const id = claim.sourceInvoiceLineId;
+
+    if (id && claim.claimStatus !== 'rejected') {
+      claimed.set(id, (claimed.get(id) ?? 0n) + toScaledQty(claim.qtyBase));
+    }
+  }
+
   const claimsByCust = groupBy(tables.claims, (cl) => cl.customerId);
   const slicesByInv = groupBy(
     tables.slices.filter((s) => s.documentType === 'SI'),
     (s) => s.documentId
   );
   const linesByInv = groupBy(tables.invoiceLines, (l) => l.invoiceId);
+  const nameByLine = new Map(tables.invoiceLines.map(line => [line.id, line.soldProductName]));
   const allocsByRcp = groupBy(tables.allocations, (a) => a.settlementId);
   const clearingsByClaim = groupBy(
     tables.clearings.filter((c) => c.sourceEntityType === 'claim'),
@@ -99,20 +105,27 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
         openByUnitMap.set(slice.businessUnitId, (openByUnitMap.get(slice.businessUnitId) ?? 0n) + slice.remainingAmountMinor);
       }
 
-      const lines = (linesByInv.get(inv.id) ?? []).map((line) => ({
-        id: line.id,
-        productId: line.productId,
-        productName: prodById.get(line.productId)?.name ?? 'Product',
-        businessUnitId: line.businessUnitId,
-        businessUnitName: unitById.get(line.businessUnitId)?.name ?? 'Division',
-        lotCode: line.lotId ? (lotById.get(line.lotId)?.lotCode ?? null) : null,
-        qty: Number(line.qtyBase),
-        unitPrice: minorToNumber(line.unitPriceMinor),
-        lineTotal: minorToNumber(line.lineTotalMinor),
-        claimExpiresAt: line.claimExpiresAt,
-        lotSupplierWarrantyUntil: line.lotSupplierWarrantyUntil,
-        warrantyWarning: null as string | null,
-      }));
+      const lines = (linesByInv.get(inv.id) ?? []).map(line => {
+        const sold = toScaledQty(line.qtyBase);
+        const prior = toScaledQty(line.creditedQtyBase) + (claimed.get(line.id) ?? 0n);
+
+        return {
+          id: line.id,
+          productId: line.productId,
+          productName: line.soldProductName ?? prodById.get(line.productId)?.name ?? 'Product',
+          businessUnitId: line.businessUnitId,
+          businessUnitName: unitById.get(line.businessUnitId)?.name ?? 'Division',
+          lotCode: line.lotId ? (lotById.get(line.lotId)?.lotCode ?? null) : null,
+          qty: Number(line.qtyBase),
+          claimableQty: Number(sold - prior) / 10000,
+          claimUnitCredit: minorToNumber(prorateReturnMinor(line.lineTotalMinor, sold, 10000n, prior)),
+          unitPrice: minorToNumber(line.unitPriceMinor),
+          lineTotal: minorToNumber(line.lineTotalMinor),
+          claimExpiresAt: line.claimExpiresAt,
+          lotSupplierWarrantyUntil: line.lotSupplierWarrantyUntil,
+          warrantyWarning: null as string | null,
+        };
+      });
 
       return {
         id: inv.id, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate, dueDate: inv.dueDate,
@@ -154,7 +167,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
 
     const mappedClaims = custClaims.map((claim) => ({
       id: claim.id, claimNumber: claim.claimNumber, claimDate: claim.claimDate,
-      productName: prodById.get(claim.productId)?.name ?? 'Product',
+      productName: nameByLine.get(claim.sourceInvoiceLineId ?? '') ?? prodById.get(claim.productId)?.name ?? 'Product',
       businessUnitName: unitById.get(claim.businessUnitId)?.name ?? 'Division',
       resolution: claim.resolution, approvedAmount: minorToNumber(claim.approvedAmountMinor),
       eligibilityStatus: claim.warrantyStatusAtClaim, supplierRmaStatus: resolveSupplierRmaStatus(claim),

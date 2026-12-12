@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from 'react';
 import type { AppSection } from './nav-items';
 import { buildNavUrl, parseNavUrl, type NavParams } from './nav-params';
 
@@ -10,28 +10,26 @@ function readParam(key: string, fallback: string): string {
   return new URLSearchParams(window.location.search).get(key) ?? fallback;
 }
 
+function subscribeToParams(onChange: () => void) {
+  window.addEventListener('popstate', onChange);
+  window.addEventListener('tezaccount:params', onChange);
+
+  return () => {
+    window.removeEventListener('popstate', onChange);
+    window.removeEventListener('tezaccount:params', onChange);
+  };
+}
+
 export function useUrlParam(
   key: string,
   fallback: string,
   options?: { push?: boolean }
 ): [string, (next: string) => void] {
-  const [value, setValue] = useState<string>(() => readParam(key, fallback));
+  const value = useSyncExternalStore(subscribeToParams, () => readParam(key, fallback), () => fallback);
   const shouldPush = Boolean(options?.push);
-
-  useEffect(() => {
-    function handlePopState() {
-      setValue(readParam(key, fallback));
-    }
-
-    window.addEventListener('popstate', handlePopState);
-
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [key, fallback]);
 
   const updateValue = useCallback(
     (next: string) => {
-      setValue(next);
-
       if (typeof window === 'undefined') {
         return;
       }
@@ -52,6 +50,8 @@ export function useUrlParam(
       } else {
         window.history.replaceState(null, '', nextUrl);
       }
+
+      window.dispatchEvent(new Event('tezaccount:params'));
     },
     [key, fallback, shouldPush]
   );

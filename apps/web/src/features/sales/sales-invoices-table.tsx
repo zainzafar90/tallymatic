@@ -110,7 +110,7 @@ export function SalesInvoicesTable({
                   </td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</p>
-                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{inv.divisions.join(', ') || t('common:status.general')}</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{inv.customerAccountNo} · {inv.divisions.join(', ') || t('common:status.general')}</p>
                     {inv.docType === 'SC' && inv.returnItems && inv.returnItems.length > 0 && (
                       <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
                         <span className="max-w-[210px] truncate text-zinc-600 dark:text-zinc-300" title={inv.returnItems.map((it) => `${it.qty}× ${it.productName}`).join(', ')}>

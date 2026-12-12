@@ -2,7 +2,11 @@ import { and, eq } from 'drizzle-orm';
 import { branches, orgMemberPolicies, orgSmartSettings, organizations, type TezAccountTx } from '@tezaccount/db';
 import { toMinor } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
+import { hasActorPermission } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import type { CostActorContext } from '../pdf/pdf-access.helper.js';
+
+export type InvoicePriceActor = Pick<CostActorContext, 'actorId' | 'permissions' | 'isOrgAdmin'>;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,11 +33,17 @@ export async function loadActorInvoicePolicyTx(
   return policy ?? null;
 }
 
+export function canOverrideInvoicePrice(
+  actor: InvoicePriceActor | undefined,
+  policy: { fixedSaleRate: boolean; isOrgAdmin: boolean } | null
+) {
+  return hasActorPermission(actor, 'price_override', 'approve') && (!policy?.fixedSaleRate || policy.isOrgAdmin);
+}
+
 export async function assertActorInvoiceGuardrailsTx(
   tx: TezAccountTx,
-  params: {
+  params: InvoicePriceActor & {
     organizationId: string;
-    actorId?: string;
     lines: Array<{
       unitPriceMinor?: string;
       unitPriceMajor?: string | number;
@@ -50,10 +60,6 @@ export async function assertActorInvoiceGuardrailsTx(
 ): Promise<{ allowCreditOverride: boolean }> {
   const policy = await loadActorInvoicePolicyTx(tx, params.organizationId, params.actorId);
 
-  if (!policy || policy.isOrgAdmin) {
-    return { allowCreditOverride: Boolean(params.overrideCreditLimit) };
-  }
-
   const hasPriceOverride = params.lines.some((l) => {
     if (l.unitPriceMinor === undefined && l.unitPriceMajor === undefined) {
       return false;
@@ -66,8 +72,12 @@ export async function assertActorInvoiceGuardrailsTx(
     return true;
   });
 
-  if (!params.skipPriceDiscountGuard && policy.fixedSaleRate && hasPriceOverride) {
+  if (!params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy)) {
     throw new ForbiddenError('Your account policy does not allow changing item sale prices');
+  }
+
+  if (!policy || policy.isOrgAdmin) {
+    return { allowCreditOverride: Boolean(params.overrideCreditLimit) };
   }
 
   const hasDiscountOverride = params.lines.some((l) => {

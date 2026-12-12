@@ -13,6 +13,7 @@ import {
   createCustomerMaster,
   createProductMaster,
   createSupplierMaster,
+  fetchCategoryOptions,
   fetchMastersOverview,
   type MastersOverviewParams,
   splitFlatCategories,
@@ -35,14 +36,20 @@ function useMasterInvalidator() {
   };
 }
 
+export function useCategoryOptions() {
+  return useQuery({
+    queryKey: [...queryKeys.masters, 'categories'],
+    queryFn: ({ signal }) => fetchCategoryOptions(signal),
+  });
+}
+
 export function useMastersOverview(params?: MastersOverviewParams, enabled = true) {
   return useQuery({
-    queryKey: params
-      ? [...queryKeys.masters, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.stockFilter ?? '', params.status ?? '', params.categoryId ?? '', params.businessUnitId ?? '', params.entity ?? '', params.sortBy ?? '', params.sortDir ?? '']
-      : queryKeys.masters,
+    queryKey: params ? [...queryKeys.masters, params] : queryKeys.masters,
     queryFn: ({ signal }) => fetchMastersOverview(params, signal),
     enabled,
-    placeholderData: (prev) => prev,
+    gcTime: params?.slim ? 0 : undefined,
+    placeholderData: params?.slim ? undefined : (prev) => prev,
   });
 }
 

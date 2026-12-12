@@ -1,7 +1,7 @@
 import type { ClaimStatus } from '@tezaccount/shared';
 import type { StateMachineDef } from './machine.js';
 
-export type ClaimEvent = 'INSPECT' | 'APPROVE' | 'REJECT' | 'SETTLE_RMA';
+export type ClaimEvent = 'INSPECT' | 'APPROVE' | 'REJECT' | 'RESOLVE_CUSTOMER' | 'SETTLE_RMA';
 
 export type ClaimEffect =
   | 'MOVE_TO_QUARANTINE_STOCK'
@@ -24,7 +24,7 @@ export const claimMachine: StateMachineDef<ClaimStatus, ClaimEvent, ClaimGuardCo
   name: 'WarrantyClaimRma',
   initial: 'logged',
   states: ['logged', 'inspected', 'approved', 'rejected', 'settled'],
-  events: ['INSPECT', 'APPROVE', 'REJECT', 'SETTLE_RMA'],
+  events: ['INSPECT', 'APPROVE', 'REJECT', 'RESOLVE_CUSTOMER', 'SETTLE_RMA'],
   terminalStates: ['rejected', 'settled'],
   transitions: {
     logged: {
@@ -34,18 +34,10 @@ export const claimMachine: StateMachineDef<ClaimStatus, ClaimEvent, ClaimGuardCo
         guard: requireWarrantyAuthority,
         effects: ['MOVE_TO_QUARANTINE_STOCK', 'RECORD_AUDIT'],
       },
-      SETTLE_RMA: {
+      RESOLVE_CUSTOMER: {
         to: 'settled',
-        guard: (ctx) => {
-          const auth = requireWarrantyAuthority(ctx);
-
-          if (auth !== true) {
-return auth;
-}
-
-          return ctx.hasRmaOutcome ? true : 'settlement outcome required';
-        },
-        effects: ['POST_RMA_JOURNAL', 'RECORD_AUDIT'],
+        guard: requireWarrantyAuthority,
+        effects: ['RECORD_AUDIT'],
       },
     },
     inspected: {

@@ -161,6 +161,7 @@ test.describe('POS workstation layout', () => {
     }
 
     await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(cta).toBeEnabled();
     const beforeBox = await cta.boundingBox();
 
     await page.keyboard.press('F9');

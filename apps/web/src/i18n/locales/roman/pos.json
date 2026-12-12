@@ -31,6 +31,8 @@
     "handheldSearchPlaceholder": "Items talaash ya scan karein"
   },
   "attention": {
+    "reviewPrices": "Qeemat dekhein",
+    "confirmPrices": "Pehla total {{before}}. Naya total {{after}}.\n{{changes}}\nNayi qeemat manzoor kar ke sale bhejein?",
     "heading_one": "{{count}} offline sale par tawajjuh darkar hai",
     "heading_other": "{{count}} offline sales par tawajjuh darkar hai",
     "older": "Purane version ne save ki: {{date}} ki sale, {{count}} items, total {{total}}",
@@ -40,6 +42,8 @@
     "discard": "Hata Dein"
   },
   "cart": {
+    "checkingPrices": "Qeemat check ho rahi hai…",
+    "pricesUnavailable": "Qeemat dastiyab nahi. Connection check karein ya doosra tier chunein.",
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Zaroori Nahi)",
     "customerRequired": "Customer",

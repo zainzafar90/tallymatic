@@ -70,8 +70,9 @@ export function SalesLinesEditor({
   }, [lines]);
 
   const totals = computeSalesDraftTotals(lines, selectedProducts, defaultCustomerDiscountPct);
-  const rawTotal = preview ? preview.total : totals.estimatedTotal;
-  const displayTotal = roundOffSales ? Math.round(rawTotal) : rawTotal;
+  const canEstimate = kind === 'quotation' || !customerId;
+  const estimate = roundOffSales ? Math.round(totals.estimatedTotal) : totals.estimatedTotal;
+  const displayTotal = preview?.total ?? (canEstimate ? estimate : undefined);
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
@@ -119,7 +120,7 @@ export function SalesLinesEditor({
                   businessUnits={businessUnits}
                   currencyPrefix={currencyPrefix}
                   previewLine={validIdx !== undefined ? preview?.lines[validIdx] : undefined}
-                  fallbackTotal={totals.lineTotals[idx] ?? 0}
+                  fallbackTotal={canEstimate ? totals.lineTotals[idx] : undefined}
                   showAdvancedCols={showAdvancedCols}
                   warnOnOversale={warnOnOversale}
                   canViewCost={canViewCost}
@@ -145,7 +146,7 @@ export function SalesLinesEditor({
             {t('lines.totalQty', { qty: totals.totalQty })}
           </span>
           <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
-            {t('lines.total', { amount: isolateLtr(formatDisplayCurrency(displayTotal, currencyPrefix)) })}
+            {t('lines.total', { amount: displayTotal === undefined ? '—' : isolateLtr(formatDisplayCurrency(displayTotal, currencyPrefix)) })}
           </span>
         </div>
       </div>

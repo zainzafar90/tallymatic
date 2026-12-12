@@ -1,10 +1,12 @@
+import { advanceSalesOrder } from '@tezaccount/accounting-core';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   auditLogs, costLayerConsumptions, fulfillmentNotes, salesInvoices,
   salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+import { recordSalesOrderProgressTx } from './sales-order-progress.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 import { assertBaseCurrencySalesDocTx, loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
 import type { PreConsumedStockLine } from './invoice-line-builder.js';
@@ -95,16 +97,12 @@ export async function convertSalesOrderToInvoice(
           throw new NotFoundError('Sales order not found');
         }
 
-        if (order.status === 'completed' || order.status === 'cancelled') {
-          throw new StateConflictError(`Sales order ${order.docNumber} is already ${order.status}`, 'ORDER_ALREADY_INVOICED');
-        }
-
         await assertBaseCurrencySalesDocTx(tx, params.organizationId, order.currencyCode);
 
         const [lines, openGdns] = await Promise.all([
           tx.select().from(salesOrderLines)
             .where(and(eq(salesOrderLines.orderId, order.id), eq(salesOrderLines.organizationId, params.organizationId)))
-            .orderBy(asc(salesOrderLines.lineNo)),
+            .orderBy(asc(salesOrderLines.lineNo)).for('update'),
           tx.select().from(fulfillmentNotes)
             .where(and(
               eq(fulfillmentNotes.sourceOrderId, order.id),
@@ -115,8 +113,10 @@ export async function convertSalesOrderToInvoice(
             )),
         ]);
 
-        if (lines.length === 0) {
-          throw new DomainError('Sales order has no line items to invoice', 400, 'EMPTY_ORDER');
+        const next = advanceSalesOrder(order.status, 'INVOICE', lines);
+
+        if ((order.status === 'dispatched') !== (openGdns.length > 0)) {
+          throw new StateConflictError('Sales Order and dispatch records disagree', 'ORDER_DISPATCH_CONFLICT');
         }
 
         const auditEntityType = order.sourceQuoteId ? 'sales_quotation' : 'sales_order';
@@ -137,6 +137,11 @@ export async function convertSalesOrderToInvoice(
           diffValidated || (creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount)))
         );
         const preConsumedByOrderLine = buildPreConsumedByLine(lines, openGdns);
+
+        if (openGdns.length && preConsumedByOrderLine.size !== lines.length) {
+          throw new StateConflictError('Dispatch does not cover every Sales Order line', 'ORDER_DISPATCH_CONFLICT');
+        }
+
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
           branchId: order.branchId ?? undefined,
@@ -161,7 +166,6 @@ export async function convertSalesOrderToInvoice(
           })),
         });
 
-        /* Link GDN consumption rows with sequence & warranties */
         if (openGdns.length > 0) {
           for (let i = 0; i < lines.length; i++) {
             const pre = preConsumedByOrderLine.get(lines[i]?.id ?? '');
@@ -200,7 +204,7 @@ export async function convertSalesOrderToInvoice(
             .where(eq(salesOrderLines.id, line.id));
         }
 
-        await tx.update(salesOrders).set({ status: 'completed' }).where(eq(salesOrders.id, order.id));
+        await recordSalesOrderProgressTx(tx, order, next);
 
         if (openGdns.length > 0) {
           await tx.update(fulfillmentNotes).set({ status: 'invoiced', linkedInvoiceId: inv.id })

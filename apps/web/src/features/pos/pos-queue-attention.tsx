@@ -7,12 +7,13 @@ import type { QueuedPosOrder } from './pos-offline-queue';
 export interface PosQueueAttentionProps {
   items: QueuedPosOrder[];
   legacyItems: QueuedPosOrder[];
+  onReview: (clientOfflineId: string) => void;
   onDiscard: (clientOfflineId: string) => void;
   onAdoptLegacy: (clientOfflineId: string) => void;
   onDiscardLegacy: (clientOfflineId: string) => void;
 }
 
-export function PosQueueAttention({ items, legacyItems, onDiscard, onAdoptLegacy, onDiscardLegacy }: PosQueueAttentionProps) {
+export function PosQueueAttention({ items, legacyItems, onReview, onDiscard, onAdoptLegacy, onDiscardLegacy }: PosQueueAttentionProps) {
   const { t } = useTranslation('pos');
   const dateFormat = useDateFormat();
   const failed = items.filter((item) => item.failedMessage);
@@ -37,7 +38,12 @@ export function PosQueueAttention({ items, legacyItems, onDiscard, onAdoptLegacy
             <span>
               {item.payload.lines.length} · {item.failedMessage}
             </span>
-            <Button size="sm" variant="outline" onClick={() => onDiscard(item.clientOfflineId)}>
+            {item.reviewPrices && (
+              <Button size="sm" variant="primary" onClick={() => onReview(item.clientOfflineId)}>
+                {t('attention.reviewPrices')}
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => confirmThen(t('attention.confirmDiscard'), () => onDiscard(item.clientOfflineId))}>
               {t('attention.discard')}
             </Button>
           </li>

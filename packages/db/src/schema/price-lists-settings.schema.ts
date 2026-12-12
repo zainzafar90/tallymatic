@@ -57,7 +57,10 @@ export const priceLists = pgTable(
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('uq_price_lists_org_name').on(t.organizationId, t.name)]
+  (t) => [
+    uniqueIndex('uq_price_lists_org_name').on(t.organizationId, t.name),
+    uniqueIndex('uq_price_lists_active_default').on(t.organizationId).where(sql`${t.isDefault} AND ${t.status} = 'active'`),
+  ]
 );
 
 export const priceListItems = pgTable(

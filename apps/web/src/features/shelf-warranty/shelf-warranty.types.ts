@@ -50,6 +50,7 @@ export interface ShelfWarrantyClaimItem {
   supplierRmaStatus: string;
   interUnitClearings: Array<{ fromUnitName: string; toUnitName: string; amount: number }>;
   reason: string;
+  notes?: string | null;
 }
 
 export interface ShelfWarrantyResponse {

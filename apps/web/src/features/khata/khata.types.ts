@@ -28,6 +28,8 @@ export interface InvoiceLineView {
   qty: number;
   unitPrice: number;
   lineTotal: number;
+  claimableQty?: number;
+  claimUnitCredit?: number;
   claimExpiresAt: string | null;
   lotSupplierWarrantyUntil: string | null;
   warrantyWarning: string | null;

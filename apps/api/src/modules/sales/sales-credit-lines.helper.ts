@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
-import type { JournalLineInput } from '@tezaccount/accounting-core';
+import { prorateReturnMinor, type JournalLineInput } from '@tezaccount/accounting-core';
 import {
   claims,
   costLayerConsumptions,
@@ -20,6 +20,8 @@ export interface PreparedCreditLine {
   origLineId: string;
   productId: string;
   productCode: string;
+  soldProductCode: string | null;
+  soldProductName: string | null;
   businessUnitId: string;
   warehouseId: string | null;
   uomId: string | null;
@@ -47,7 +49,8 @@ export async function prepareSalesCreditLinesTx(
     tx.select().from(salesInvoiceLines)
       .where(and(eq(salesInvoiceLines.invoiceId, params.invoiceId), eq(salesInvoiceLines.organizationId, params.organizationId)))
       .for('update'),
-    tx.select().from(products),
+    tx.select().from(products)
+      .where(and(eq(products.organizationId, params.organizationId), inArray(products.id, params.reqLines.map(item => item.productId)))),
   ]);
   const prodById = new Map(prodRows.map((p) => [p.id, p]));
   const lineById = new Map(invLines.map((l) => [l.id, l]));
@@ -56,7 +59,7 @@ export async function prepareSalesCreditLinesTx(
   for (const item of params.reqLines) {
     let target = item.invoiceLineId ? lineById.get(item.invoiceLineId) : undefined;
 
-    if (!target) {
+    if (!item.invoiceLineId) {
       const matches = invLines.filter((l) => l.productId === item.productId);
 
       if (matches.length > 1) {
@@ -120,13 +123,9 @@ export async function prepareSalesCreditLinesTx(
       throw new DomainError('Return quantity exceeds remaining returnable quantity on invoice line', 400, 'EXCESS_RETURN_QTY');
     }
 
-    const prevCreditedAmt = (orig.lineTotalMinor * priorCredited + origQtyScaled / 2n) / origQtyScaled;
-    const prevTaxAmt = (orig.taxMinor * priorCredited + origQtyScaled / 2n) / origQtyScaled;
     const cumQty = priorCredited + reqQtyScaled;
-    const cumCreditAmt = cumQty === origQtyScaled ? orig.lineTotalMinor : (orig.lineTotalMinor * cumQty + origQtyScaled / 2n) / origQtyScaled;
-    const cumTaxAmt = cumQty === origQtyScaled ? orig.taxMinor : (orig.taxMinor * cumQty + origQtyScaled / 2n) / origQtyScaled;
-    const lineCreditMinor = cumCreditAmt - prevCreditedAmt;
-    const lineTaxMinor = cumTaxAmt - prevTaxAmt;
+    const lineCreditMinor = prorateReturnMinor(orig.lineTotalMinor, origQtyScaled, reqQtyScaled, priorCredited + priorClaimed);
+    const lineTaxMinor = prorateReturnMinor(orig.taxMinor, origQtyScaled, reqQtyScaled, priorCredited + priorClaimed);
 
     if (lineCreditMinor <= 0n) {
       throw new DomainError('Computed credit note line amount must be strictly positive', 400, 'ZERO_CREDIT_LINE');
@@ -179,6 +178,7 @@ export async function prepareSalesCreditLinesTx(
 
     prepared.push({
       origLineId: orig.id, productId: orig.productId, productCode: prod?.code ?? 'ITEM',
+      soldProductCode: orig.soldProductCode, soldProductName: orig.soldProductName,
       businessUnitId: orig.businessUnitId, warehouseId: orig.warehouseId, uomId: orig.uomId,
       unitPriceMinor: orig.unitPriceMinor, discountBps: orig.discountBps, taxBps: orig.taxBps,
       reqQtyScaled, nextCreditedQtyBase: (Number(cumQty) / 10_000).toFixed(4),

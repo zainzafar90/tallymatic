@@ -131,9 +131,9 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
           <QueryErrorState title={t('statement.loadFailed')} error={stmtQuery.error} onRetry={() => void stmtQuery.refetch()} />
         )}
 
-        {data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode !== 'PKR') && (
+        {!toDate && data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode !== 'PKR') && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 px-3.5 py-2 text-xs">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-200">Open by Currency:</span>
+            <span className="font-semibold text-zinc-700 dark:text-zinc-200">{t('statement.currentOpenByCurrency')}</span>
             {data.openByCurrency.map((b) => (
               <span key={b.currencyCode} className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-mono-num text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100">
                 <span>{formatDisplayCurrency(b.remainingTxn, b.currencyCode)}</span>

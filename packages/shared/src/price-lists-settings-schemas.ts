@@ -87,7 +87,12 @@ export const upsertPriceListRatesSchema = z.object({
 
 export const assignPriceListCustomersSchema = z.object({
   customerIds: z.array(z.string().uuid()).max(500),
-});
+  scopeCustomerIds: z.array(z.string().uuid()).min(1).max(500).optional(),
+}).refine(({ customerIds, scopeCustomerIds }) => {
+  const scope = new Set(scopeCustomerIds);
+
+  return !scopeCustomerIds || customerIds.every((id) => scope.has(id));
+}, { message: 'Every assigned customer must be in the requested scope' });
 
 export const batchCreateInvoicesSchema = z.object({
   invoices: z.array(createCombinedInvoiceSchema).min(1).max(25),

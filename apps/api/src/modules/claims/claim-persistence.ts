@@ -131,6 +131,8 @@ export async function persistClaimAndClearingsTx(
       resolution: params.resolution,
       surplusMode: params.surplusMode,
       approvedAmountMinor: params.approvedAmountMinor,
+      customerCreditLeftoverMinor: params.sliceAdjustment?.customerCreditLeftoverMinor ?? 0n,
+      cashRefundMinor: params.sliceAdjustment?.cashRefundMinor ?? 0n,
       claimStatus: params.claimStatus,
       warrantyStatusAtClaim: params.warrantyStatusAtClaim,
       warrantyOverrideBy: params.warrantyOverrideBy,

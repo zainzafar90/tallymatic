@@ -1,4 +1,19 @@
 {
+  "ranges": {
+    "advanced": "More filters",
+    "numberFrom": "Number from",
+    "numberTo": "Number to",
+    "docNo": "Doc No.",
+    "minUnallocated": "Minimum unallocated",
+    "maxUnallocated": "Maximum unallocated",
+    "title": "Amount filters",
+    "minAmount": "Minimum amount",
+    "maxAmount": "Maximum amount",
+    "minBalance": "Minimum balance",
+    "maxBalance": "Maximum balance",
+    "apply": "Apply filters",
+    "invalid": "Check the order of the bounds. Amounts can have up to two decimal places."
+  },
   "actions": {
     "add": "Add",
     "cancel": "Cancel",

@@ -19,15 +19,7 @@ export interface PartyVoucherLabelInput {
   memo: string | null;
   reversalOfEntryId: string | null;
   sourceEntityType?: string | null;
-}
-
-function isOpeningBalanceVoucher(row: PartyVoucherLabelInput): boolean {
-  return (
-    row.sourceEntityType === 'opening_balance' ||
-    /^OB-/i.test(row.voucherNo) ||
-    row.reference?.toUpperCase() === 'OPENING-BALANCE' ||
-    /^(Customer|Supplier) Opening Balance\b/i.test(row.memo ?? '')
-  );
+  documentOrigin?: string;
 }
 
 export function formatPartyVoucherDetails(row: PartyVoucherLabelInput): string {
@@ -35,7 +27,7 @@ export function formatPartyVoucherDetails(row: PartyVoucherLabelInput): string {
     return row.memo || `Reversal (${row.reference ?? row.voucherNo})`;
   }
 
-  if (isOpeningBalanceVoucher(row)) {
+  if ((row.documentOrigin ?? row.sourceEntityType) === 'opening_balance') {
     const ref = (row.reference ?? '').trim();
     const hasBillRef = ref.length > 0 && ref.toUpperCase() !== 'OPENING-BALANCE' && ref.toUpperCase() !== row.voucherNo.toUpperCase();
 

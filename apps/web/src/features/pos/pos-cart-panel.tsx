@@ -18,6 +18,8 @@ export interface PosCartLine {
   productId: string;
   name: string;
   unitPrice: number;
+  unitPriceMinor?: string;
+  defaultDiscountBps?: number;
   qty: number;
 }
 
@@ -42,6 +44,7 @@ export interface PosCartPanelProps {
   hasPendingRetry: boolean;
   pendingRetryIsCredit: boolean;
   isBusy: boolean;
+  pricingState?: 'loading' | 'unavailable' | 'ready';
   tenderInputRef?: RefObject<HTMLInputElement | null>;
   onCustomerChange: (val: string, hit?: SearchPartyHit) => void;
   onPatchDraft: (patch: Partial<PosCheckoutDraft>) => void;
@@ -73,7 +76,9 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
+  const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';
   const disableCheckout = isBusy
+    || Boolean(waitingForPrices)
     || (cart.length === 0 && !hasPendingRetry)
     || creditBlockedOffline
     || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer));
@@ -193,6 +198,12 @@ export function PosCartPanel(props: PosCartPanelProps) {
           <fieldset disabled={hasPendingRetry} className="min-w-0 border-0 p-0 disabled:opacity-75">
             {renderPaymentSection(handleShortcutSubmit)}
           </fieldset>
+        )}
+
+        {waitingForPrices && (
+          <p role="status" className="text-xs text-amber-800 dark:text-amber-300">
+            {props.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable')}
+          </p>
         )}
 
         <PosCheckoutFooter

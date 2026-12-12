@@ -1,12 +1,11 @@
+import { prorateReturnMinor } from '@tezaccount/accounting-core';
 import { minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Select } from '../../../components/ui/select';
 
-const QTY_SCALE = 10_000;
-
 function toScaledQty(qty: number): bigint {
-  return BigInt(Math.round(qty * QTY_SCALE));
+  return toMinor(qty, 4);
 }
 
 export function resolveDrawerRefundMode(
@@ -25,11 +24,16 @@ export function estimateSingleLineReturnSurplus(params: {
   qty: number;
   unitNetRate: number;
   unitRemaining: number;
+  lineTotalMinor?: string;
+  qtySold?: number;
+  qtyCredited?: number;
+  qtyClaimed?: number;
 }): { estCredit: number; surplus: number } {
   const safeQty = Number.isFinite(params.qty) && params.qty > 0 ? params.qty : 0;
   const qtyScaled = toScaledQty(safeQty);
-  const rateMinor = toMinor(params.unitNetRate);
-  const estMinor = (rateMinor * qtyScaled + BigInt(QTY_SCALE) / 2n) / BigInt(QTY_SCALE);
+  const estMinor = params.lineTotalMinor && params.qtySold
+    ? prorateReturnMinor(BigInt(params.lineTotalMinor), toScaledQty(params.qtySold), qtyScaled, toScaledQty(params.qtyCredited ?? 0) + toScaledQty(params.qtyClaimed ?? 0))
+    : prorateReturnMinor(toMinor(params.unitNetRate), 10000n, qtyScaled);
   const remMinor = toMinor(Math.max(0, params.unitRemaining));
   const surplusMinor = estMinor > remMinor ? estMinor - remMinor : 0n;
 
@@ -53,12 +57,7 @@ export function estimateCreditReturnSurplus(params: {
       const origQtyScaled = toScaledQty(line.qty);
       const priorScaled = toScaledQty(line.creditedQty ?? 0);
       const reqScaled = toScaledQty(qty);
-      const prevAmt = (lineTotalMinor * priorScaled + origQtyScaled / 2n) / origQtyScaled;
-      const cumQty = priorScaled + reqScaled;
-      const cumAmt = cumQty >= origQtyScaled
-        ? lineTotalMinor
-        : (lineTotalMinor * cumQty + origQtyScaled / 2n) / origQtyScaled;
-      const lineCreditMinor = cumAmt > prevAmt ? cumAmt - prevAmt : 0n;
+      const lineCreditMinor = prorateReturnMinor(lineTotalMinor, origQtyScaled, reqScaled, priorScaled);
 
       returnByUnit.set(key, (returnByUnit.get(key) ?? 0n) + lineCreditMinor);
     }

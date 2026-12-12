@@ -6,7 +6,7 @@ import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import type { SearchPartyHit } from '../masters/masters-search.api';
-import { useMastersOverview } from '../masters/masters.queries';
+import { usePriceListOptions } from '../inventory/price-lists.queries';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
@@ -36,7 +36,7 @@ export function PosPage({ data }: PosPageProps) {
   const { currencyPrefix } = useLocale();
   const banksQuery = useActiveBankAccounts();
   const smartQuery = useSmartSettings();
-  const priceListsQuery = useMastersOverview({ limit: 1, entity: 'customers' });
+  const priceListsQuery = usePriceListOptions();
   const { branches, postingBranchId } = useActiveBranch();
   const orgId = data.org.id;
   const userId = useSessionQuery().data?.user.id ?? '';
@@ -64,9 +64,11 @@ export function PosPage({ data }: PosPageProps) {
   const priceLists = priceListsQuery.data?.priceLists ?? [];
   const defaultPriceListId = priceLists.find((pl) => pl.isDefault)?.id;
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
-  const { pricedCart, priceListName } = usePosCustomerPrices(draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId);
-  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = computePosCartTotals(
-    pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct
+  const { pricedCart, priceListName, priceListId, pricingState } = usePosCustomerPrices(
+    orgId, draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId
+  );
+  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote } = computePosCartTotals(
+    pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId
   );
   const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
 
@@ -96,7 +98,7 @@ export function PosPage({ data }: PosPageProps) {
   }
 
   const posCheckout = usePosCheckout({
-    orgId, userId, today: data.today,
+    orgId, userId, today: data.today, quote, pricingState,
     initialClientOfflineId: restored.clientOfflineId, initialSubmitted: restored.submitted,
     cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit, isNamedCustomer, isOffline,
     onEnqueueOffline: offline.enqueue, onReceipt: showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
@@ -154,7 +156,7 @@ export function PosPage({ data }: PosPageProps) {
   const cartPanel = (
     <PosCartPanel
       layout={isWorkstation ? 'workstation' : 'handheld'}
-      cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
+      pricingState={pricingState} cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
       draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
       priceLists={priceLists} activePriceListName={priceListName} allowPosCreditSales={allowPosCreditSales}
       isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} creditLimit={creditLimit}
@@ -180,7 +182,7 @@ export function PosPage({ data }: PosPageProps) {
         <div className="max-h-32 shrink-0 overflow-y-auto">
           <PosQueueAttention
             items={offline.items} legacyItems={offline.legacyItems}
-            onDiscard={offline.remove} onAdoptLegacy={offline.adoptLegacy} onDiscardLegacy={offline.discardLegacy}
+            onReview={offline.review} onDiscard={offline.remove} onAdoptLegacy={offline.adoptLegacy} onDiscardLegacy={offline.discardLegacy}
           />
         </div>
       )}

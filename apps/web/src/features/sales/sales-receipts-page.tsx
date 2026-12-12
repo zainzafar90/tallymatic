@@ -1,69 +1,42 @@
-import { useEffect, useState } from 'react';
-import { Ban, CheckCircle2, FileText, Plus, RotateCcw, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Ban, CheckCircle2, FileText, Plus, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
-import { useUrlParam } from '../../app/url-state';
-import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
-import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import { Select } from '../../components/ui/select';
-import { SortableHeader, nextSortState, type SortDir } from '../../components/ui/sortable-header';
+import { SortableHeader } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { ReceiptAllocateDrawer, type AllocateAdvanceTarget } from './receipt-allocate-drawer';
 import { ReceiptRefundDialog, type ReceiptRefundTarget } from './receipt-refund-dialog';
 import { paymentModeKey } from './sales-payment-modes';
+import { SalesRegisterFilters } from './sales-register-filters';
+import { useSalesRegisterFilters } from './use-sales-register-filters';
 import { useSalesReceipts } from './sales-register.queries';
 
 export interface SalesReceiptsPageProps {
   onNavigate: NavigateFn;
 }
 
-const PAGE_SIZE = 50;
-
 export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
-  const [search, setSearch] = useState('');
-  const [paymentMode, setPaymentMode] = useState('all');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sortBy, setSortByParam] = useUrlParam('sortBy', 'date');
-  const [rawSortDir, setSortDirParam] = useUrlParam('sortDir', 'desc');
-  const sortDir: SortDir = rawSortDir === 'asc' ? 'asc' : 'desc';
-  const [page, setPage] = useState(0);
-  const debouncedSearch = useDebouncedValue(search, 180);
-  const query = useSalesReceipts({
-    limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedSearch,
-    paymentMode: paymentMode === 'all' ? undefined : paymentMode,
-    dateFrom: dateFrom || undefined, dateTo: dateTo || undefined,
-    sortBy: sortBy || undefined, sortDir,
-  });
+  const filters = useSalesRegisterFilters('receipts');
+  const { sortBy, sortDir, handleSort, page, pageSize, setPage } = filters;
+  const query = useSalesReceipts(filters.params);
   const [pdfReceipt, setPdfReceipt] = useState<{ id: string; voucherNo: string; customerName: string; customerPhone?: string; totalSettled: number } | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [refundTarget, setRefundTarget] = useState<ReceiptRefundTarget | null>(null);
   const [allocateTarget, setAllocateTarget] = useState<AllocateAdvanceTarget | null>(null);
-
-  useEffect(() => {
-    setPage(0);
-  }, [debouncedSearch, paymentMode, dateFrom, dateTo, sortBy, sortDir]);
-
-  function handleSort(key: string) {
-    const next = nextSortState(sortBy, sortDir, key, key === 'customer' ? 'asc' : 'desc');
-
-    setSortByParam(next.sortBy);
-    setSortDirParam(next.sortDir);
-  }
 
   if (query.isError && !query.data) {
     return <QueryErrorState title={t('receipts.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />;
@@ -88,26 +61,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-2.5">
-        <div className="relative min-w-[220px] flex-1 max-w-sm">
-          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('receipts.searchPlaceholder')} hasLeadingIcon />
-        </div>
-        <div className="w-40">
-          <Select
-            value={paymentMode}
-            options={[
-              { value: 'all', label: t('common:choices.all') },
-              { value: 'cash', label: t('inlineReceipt.modes.cash') },
-              { value: 'bank_transfer', label: t('inlineReceipt.modes.bankTransfer') },
-              { value: 'cheque', label: t('inlineReceipt.modes.cheque') },
-            ]}
-            onChange={setPaymentMode}
-          />
-        </div>
-        <Input type="date" aria-label={t('common:fields.from')} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-36" />
-        <Input type="date" aria-label={t('common:fields.to')} value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-36" />
-      </div>
+      <SalesRegisterFilters filters={filters} bankAccounts={query.data?.bankAccounts} />
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
         <table className="w-full text-start text-xs">
@@ -115,10 +69,10 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
               <SortableHeader label={t('receipts.columns.dateReceipt')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
               <SortableHeader label={t('common:fields.customer')} sortKey="customer" activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
-              <th className="px-4 py-3 text-start">{t('receipts.columns.accountMethod')}</th>
+              <SortableHeader label={t('receipts.columns.accountMethod')} sortKey="paymentMode" activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
               <th className="px-4 py-3 text-start">{t('receipts.columns.invoicesSettled')}</th>
               <SortableHeader label={t('receipts.columns.received')} sortKey="cashAmount" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={handleSort} />
-              <th className="px-4 py-3 text-end">{t('receipts.columns.taxWithheld')}</th>
+              <SortableHeader label={t('receipts.columns.taxWithheld')} sortKey="whtAmount" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={handleSort} />
               <SortableHeader label={t('receipts.columns.totalSettled')} sortKey="totalSettled" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={handleSort} />
               <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
             </tr>
@@ -145,9 +99,13 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                         {isVoided && <StatusBadge status="voided" className="text-[10px]" />}
                       </div>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400"><DateText value={r.receiptDate} /></p>
+                      {r.reference && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={r.reference}>{t('invoices.columns.docNo')} {r.reference}</p>}
                       {r.notes && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={r.notes}>{r.notes}</p>}
                     </td>
-                    <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{r.customerName}</td>
+                    <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                      {r.customerName}
+                      <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{r.customerAccountNo}</p>
+                    </td>
                     <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                       {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{modeKey ? t(modeKey) : r.paymentMode.replace('_', ' ')}</Badge>
                     </td>
@@ -195,7 +153,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
         </table>
       </div>
 
-      <PaginationBar page={page} pageSize={PAGE_SIZE} total={totalReceipts} onPageChange={setPage} />
+      <PaginationBar page={page} pageSize={pageSize} total={totalReceipts} onPageChange={setPage} />
 
       <VoucherPdfModal
         isOpen={Boolean(pdfReceipt)}

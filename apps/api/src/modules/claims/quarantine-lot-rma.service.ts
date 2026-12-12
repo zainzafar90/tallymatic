@@ -11,6 +11,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { recordRmaCreditTx } from './rma-credit-document.js';
 import { toScaledQty } from './claim-validation.js';
 import {
   createReplacementStockLotTx, formatScaledQty, relieveQuarantineLotTx,
@@ -144,6 +145,13 @@ export async function settleQuarantineLot(db: TezAccountDb, input: SettleQuarant
             })
           : null;
 
+        const creditId = input.outcome === 'supplier_credit' && effectiveSupplierId && journal
+          ? await recordRmaCreditTx(tx, {
+              organizationId: input.organizationId, branchId, supplierId: effectiveSupplierId, settledDate: input.settledDate,
+              reference: lotMeta.lotCode, journalId: journal.id, totalMinor: relieved.relievedCostMinor, relieved,
+            })
+          : undefined;
+
         if (input.outcome === 'supplier_replacement') {
           await createReplacementStockLotTx(tx, {
             organizationId: input.organizationId, productId: product.id, standardWarehouseId, supplierId: effectiveSupplierId,
@@ -156,7 +164,7 @@ export async function settleQuarantineLot(db: TezAccountDb, input: SettleQuarant
         await tx.insert(auditLogs).values({
           organizationId: input.organizationId, actorId: input.actorId, eventType: 'post',
           entityType: 'quarantine_lot_rma', entityId: lotMeta.id,
-          diffJson: { lotCode: lotMeta.lotCode, voucherNo, outcome: input.outcome, supplierId: effectiveSupplierId, qtyBase: qtyBaseStr, costMinor: relieved.relievedCostMinor.toString(), journalId: journal?.id ?? null },
+          diffJson: { lotCode: lotMeta.lotCode, voucherNo, outcome: input.outcome, supplierId: effectiveSupplierId, qtyBase: qtyBaseStr, costMinor: relieved.relievedCostMinor.toString(), creditId, journalId: journal?.id ?? null },
         });
 
         return { lotId: lotMeta.id, lotCode: lotMeta.lotCode, voucherNo, outcome: input.outcome };

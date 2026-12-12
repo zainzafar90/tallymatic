@@ -62,7 +62,11 @@ export function PurchasePaymentsTable({
                 ) : (
                   <SortableHeader label={t('payments.columns.cashBank')} sortKey="cashAmount" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} className="px-3 py-2.5" />
                 )}
-                <th className="px-3 py-2.5 text-end">{t('payments.columns.wht')}</th>
+                {hideCost ? (
+                  <th className="px-3 py-2.5 text-end">{t('payments.columns.wht')}</th>
+                ) : (
+                  <SortableHeader label={t('payments.columns.wht')} sortKey="wht" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} className="px-3 py-2.5" />
+                )}
                 {hideCost ? (
                   <th className="px-3 py-2.5 text-end">{t('payments.columns.totalSettled')}</th>
                 ) : (

@@ -1,3 +1,4 @@
+import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
 import { desc } from 'drizzle-orm';
 import { evaluateLotDualClockRisk } from '@tezaccount/accounting-core';
 import {
@@ -43,7 +44,7 @@ export async function runOpsAndTaxEngine(
   if (req.engineId === 'warranty_claims_rma') {
     if (variant === 'claims_register' || variant === 'open_rma') {
       const filteredClaims = variant === 'open_rma'
-        ? claimRows.filter((c) => c.claimStatus !== 'settled' && c.claimStatus !== 'rejected' && c.warrantyStatusAtClaim === 'valid')
+        ? claimRows.filter((c) => resolveSupplierRmaStatus(c) === 'open_with_supplier')
         : claimRows;
       const rows = filteredClaims.map((c) => ({
         claimNo: c.claimNumber, date: c.claimDate, product: prodById.get(c.productId)?.name ?? 'Item',

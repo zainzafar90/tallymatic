@@ -36,7 +36,11 @@ export async function importPartyOpeningBalancesTx(
   );
 
   const [unitRows, custRows, supRows, existingInvObs, existingBillObs] = await Promise.all([
-    tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+    tx.select({ id: businessUnits.id, code: businessUnits.code, isDefault: businessUnits.isDefault })
+      .from(businessUnits)
+      .where(and(eq(businessUnits.organizationId, params.organizationId), eq(businessUnits.status, 'active')))
+      .orderBy(asc(businessUnits.id))
+      .for('share'),
     params.side === 'customer'
       ? tx.select().from(customers).where(eq(customers.organizationId, params.organizationId))
       : Promise.resolve([]),
@@ -69,6 +73,7 @@ export async function importPartyOpeningBalancesTx(
       : Promise.resolve([]),
   ]);
   const unitByCode = new Map(unitRows.map((u) => [u.code.toUpperCase(), u.id]));
+  const defaults = unitRows.filter(u => u.isDefault);
   const partyByCode = new Map(
     (params.side === 'customer' ? custRows : supRows).map((p) => [p.accountNumber.toUpperCase(), p])
   );
@@ -79,7 +84,7 @@ export async function importPartyOpeningBalancesTx(
     side: params.side,
     entryDate: params.entryDate,
     parsed: params.parsed,
-    defaultUnitId: unitRows[0]?.id,
+    defaultUnitId: defaults.length === 1 ? defaults[0]?.id : undefined,
     unitByCode,
     partyByCode,
     existingKeys,

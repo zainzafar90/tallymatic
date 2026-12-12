@@ -1,4 +1,4 @@
-import { and, asc, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, gte, inArray, lte, ne } from 'drizzle-orm';
 import {
   products,
   salesInvoiceLines,
@@ -18,8 +18,6 @@ import { assertIrisAnnexAllowedTx } from './iris-annex-guard.js';
 export const HS_CODE_MISSING = 'MISSING';
 
 const POSTED_DOC_STATUSES =['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
-const NOT_OPENING_INVOICE = sql`${salesInvoices.origin} <> 'opening_balance' AND ${salesInvoices.reference} IS DISTINCT FROM 'OPENING-BALANCE'`;
-const NOT_OPENING_BILL = sql`${supplierBills.origin} <> 'opening_balance' AND NOT EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = ${supplierBills.journalEntryId} AND je.memo LIKE 'Supplier Opening Balance%')`;
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
 
 function escapeCsv(val: string | number | boolean | null): string {
@@ -50,7 +48,7 @@ export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: s
   const invFilters = [
     inArray(salesInvoices.docType, ['SI', 'SC']),
     inArray(salesInvoices.status, [...POSTED_DOC_STATUSES]),
-    NOT_OPENING_INVOICE,
+    ne(salesInvoices.origin, 'opening_balance'),
   ];
 
   if (opts?.fromDate) {
@@ -139,7 +137,7 @@ export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: st
   const billFilters = [
     inArray(supplierBills.docType, ['VI', 'VC']),
     inArray(supplierBills.status, [...POSTED_DOC_STATUSES]),
-    NOT_OPENING_BILL,
+    ne(supplierBills.origin, 'opening_balance'),
   ];
   const payFilters = [];
 

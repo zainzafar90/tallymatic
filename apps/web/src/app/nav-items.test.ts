@@ -21,6 +21,13 @@ describe('Typed navigation params, familiar sidebar order, and Smart Settings wi
     expect(parsed).toEqual({ section: 'record-receipt', params: { customerId: 'cust-123', invoiceId: 'inv-456' }, isLegacy: false });
   });
 
+  it('preserves a Purchases search and date range when switching registers', () => {
+    const params = { q: 'supplier & co', fromDate: '2026-07-01', toDate: '2026-08-31' };
+    const url = new URL(buildNavUrl('purchase-payments', params), 'https://example.test');
+
+    expect(parseNavUrl(url.pathname, url.search)).toEqual({ section: 'purchase-payments', params, isLegacy: false });
+  });
+
   it('maps every section to a unique path and back', () => {
     const paths = Object.values(SECTION_PATHS);
 

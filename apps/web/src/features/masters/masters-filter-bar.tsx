@@ -2,18 +2,17 @@ import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { StockFilterValue } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
-import { cn } from '../../components/ui/cn';
+import { DirectoryStatus } from './directory-filters';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { MasterEntityTab } from './master-create-drawer';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import {
   MASTER_TABS,
-  STATUS_FILTER_OPTIONS,
   STOCK_FILTER_OPTIONS,
   type MasterStatusFilter,
 } from './masters-directory-rows';
-import type { CategoryMasterDto } from './masters.types';
+import type { BusinessUnitMasterDto, CategoryMasterDto } from './masters.types';
 
 export interface MastersFilterBarProps {
   showTabs: boolean;
@@ -24,6 +23,9 @@ export interface MastersFilterBarProps {
   stockFilter: StockFilterValue;
   categoryId: string;
   categories: CategoryMasterDto[];
+  businessUnits: BusinessUnitMasterDto[];
+  businessUnitId: string;
+  onUnitChange: (value: string) => void;
   search: string;
   onTabChange: (tab: MasterEntityTab) => void;
   onStatusFilterChange: (status: MasterStatusFilter) => void;
@@ -41,6 +43,9 @@ export function MastersFilterBar({
   stockFilter,
   categoryId,
   categories,
+  businessUnits,
+  businessUnitId,
+  onUnitChange,
   search,
   onTabChange,
   onStatusFilterChange,
@@ -73,35 +78,30 @@ export function MastersFilterBar({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label={t('page.statusFilterAria')}
-          className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-white/5"
-        >
-          {STATUS_FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onStatusFilterChange(opt.id)}
-              className={cn(
-                'cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
-                statusFilter === opt.id
-                  ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
-              )}
-            >
-              {t(opt.labelKey)}
-            </button>
-          ))}
-        </div>
+        <DirectoryStatus status={statusFilter} onChange={onStatusFilterChange} />
 
         {isProducts && (
           <div className="flex flex-wrap items-center gap-1.5">
             {STOCK_FILTER_OPTIONS.map((sf) => (
-              <Button key={sf.id} size="xs" variant={stockFilter === sf.id ? 'dark' : 'outline'} onClick={() => onStockFilterChange(sf.id)}>
+              <Button key={sf.id} size="xs" aria-pressed={stockFilter === sf.id} variant={stockFilter === sf.id ? 'dark' : 'outline'} onClick={() => onStockFilterChange(sf.id)}>
                 {t(sf.labelKey)}
               </Button>
             ))}
+            {businessUnits.length > 0 && (
+              <Select
+                compact
+                searchable
+                ariaLabel={t('page.unitFilterAria')}
+                placeholder={t('page.allUnits')}
+                value={businessUnitId}
+                className="w-48"
+                options={[
+                  { value: '', label: t('page.allUnits') },
+                  ...businessUnits.map((unit) => ({ value: unit.id, label: unit.code + ' · ' + unit.name })),
+                ]}
+                onChange={onUnitChange}
+              />
+            )}
             {activeCategories.length > 0 && (
               <Select
                 compact
@@ -123,7 +123,7 @@ export function MastersFilterBar({
 
       <div className="relative w-full sm:w-64">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-        <Input placeholder={t('page.searchPlaceholder')} value={search} onChange={(e) => onSearchChange(e.target.value)} hasLeadingIcon />
+        <Input maxLength={120} placeholder={t('page.searchPlaceholder')} value={search} onChange={(e) => onSearchChange(e.target.value)} hasLeadingIcon />
       </div>
     </div>
   );

@@ -1,8 +1,7 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { convertQtyToBaseUnits } from '@tezaccount/accounting-core';
 import {
   accounts,
-  customers,
   products,
   productUoms,
   warehouses,
@@ -23,13 +22,15 @@ import {
   executePosCreditSaleTx,
 } from './pos-credit-sale.helper.js';
 import { applyPosCartDiscountTx } from './pos-discount.helper.js';
+import { selectPosCustomerTx } from './pos-prices.query.js';
+import { assertPosQuote } from './pos-quote.js';
 
 export async function runPosCheckout(
   db: TezAccountDb,
-  input: PosCheckoutInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: PosCheckoutInput & { organizationId: string; actorId?: string; idempotencyKey?: string; legacyTotalMinor?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actorId, idempotencyKey, legacyTotalMinor, ...payload } = input;
     const isCredit = payload.saleType === 'credit';
     const hasCreditTender = payload.tenderedMinor !== undefined
       ? BigInt(payload.tenderedMinor) > 0n
@@ -46,11 +47,12 @@ export async function runPosCheckout(
       requestPayload,
       statusCode: 201,
       execute: async () => {
-        const [acctRows, custRows, prodRows, prodUomRows] = await Promise.all([
+        const productIds = [...new Set(payload.lines.map((line) => line.productId))];
+        const [acctRows, customer, prodRows, prodUomRows] = await Promise.all([
           tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)),
-          tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.accountNumber)),
-          tx.select().from(products).where(eq(products.organizationId, organizationId)),
-          tx.select().from(productUoms).where(eq(productUoms.organizationId, organizationId)),
+          selectPosCustomerTx(tx, organizationId, payload.customerId),
+          tx.select().from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds))),
+          tx.select().from(productUoms).where(and(eq(productUoms.organizationId, organizationId), inArray(productUoms.productId, productIds))),
         ]);
 
         if (!isCredit) {
@@ -81,14 +83,6 @@ export async function runPosCheckout(
 
         if (isCredit && !payload.customerId) {
           throw new DomainError('Select a named customer for a credit POS sale', 400, 'CREDIT_REQUIRES_CUSTOMER');
-        }
-
-        const customer = payload.customerId
-          ? custRows.find((c) => c.id === payload.customerId)
-          : (custRows.find((c) => c.businessName.toLowerCase().includes('walk-in')) ?? custRows[0]);
-
-        if (!customer) {
-          throw new NotFoundError('No customer available for POS checkout');
         }
 
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
@@ -145,6 +139,7 @@ export async function runPosCheckout(
             organizationId,
             actorId,
             payload,
+            legacyTotalMinor,
             customer,
             checkoutBranchId,
             bankCode,
@@ -154,14 +149,16 @@ export async function runPosCheckout(
           });
         }
 
-        const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
+        const { invoice, preparedLines, insertedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
           customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
           notes: payload.notes?.trim() || undefined,
-          allowArchivedForOfflinePos: Boolean(payload.clientOfflineId),
+          allowArchivedForOfflinePos: payload.capturedOffline,
           skipCreditLimitCheck: true, lines: discountedLines,
         });
+
+        assertPosQuote(payload.acceptedQuote, invoice, preparedLines, legacyTotalMinor);
 
         const totalMinor = invoice.totalMinor;
         const tenderedMinor =

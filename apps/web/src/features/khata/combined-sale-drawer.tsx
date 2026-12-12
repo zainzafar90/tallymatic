@@ -10,8 +10,10 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { useMastersOverview } from '../masters/masters.queries';
+import { usePriceListOptions } from '../inventory/price-lists.queries';
 import { toPriceListOverride, useInvoicePreview } from '../sales/sales-preview.api';
+import { InvoicePreviewFeedback } from '../sales/invoice-preview-feedback';
+import { InvoicePriceWarnings } from '../sales/sales-lines/invoice-price-warnings';
 import type { CreateCombinedInvoicePayload } from './khata.api';
 import type { BusinessUnitSummary } from './khata.types';
 import { SaleLineRow, type SaleDraftLine } from './sale-line-row';
@@ -31,17 +33,13 @@ const FISCAL_KEYS: Record<string, ParseKeys<'ledger'>> = {
   off: 'sale.fiscal.off',
 };
 
-interface CounterDraftLine extends SaleDraftLine {
-  isManualPrice: boolean;
-}
-
 export function CombinedSaleDrawer({
   customerId, today, businessUnits, isSubmitting, onCancel, onSubmit,
 }: CombinedSaleDrawerProps) {
   const { t } = useTranslation(['ledger', 'common']);
   const { currencyPrefix } = useLocale();
   const sessionQuery = useSessionQuery();
-  const priceListsQuery = useMastersOverview({ limit: 1, entity: 'customers' });
+  const priceListsQuery = usePriceListOptions();
   const activePriceLists = priceListsQuery.data?.priceLists ?? [];
   const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
@@ -50,22 +48,23 @@ export function CombinedSaleDrawer({
   const [taxRatePct, setTaxRatePct] = useState('0');
   const [notes, setNotes] = useState('');
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
-  const [lines, setLines] = useState<CounterDraftLine[]>([
-    { key: 'line-0', productId: '', lotId: '', qty: 1, unitPriceMajor: 0, isManualPrice: false },
+  const [lines, setLines] = useState<SaleDraftLine[]>([
+    { key: 'line-0', productId: '', lotId: '', qty: 1 },
   ]);
 
   const parsedTax = Number(taxRatePct) || 0;
-  const priceListOverride = toPriceListOverride(priceListChoice);
-  const previewQuery = useInvoicePreview({
-    customerId, priceListId: priceListOverride, invoiceDate: today,
-    lines: lines.map((l) => ({
-      productId: l.productId, lotId: l.lotId || undefined, qty: l.qty,
-      unitPriceMajor: l.isManualPrice ? l.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
+  const validLines = lines.filter(line => line.productId && line.qty > 0);
+  const payload = {
+    customerId, priceListId: toPriceListOverride(priceListChoice), invoiceDate: today,
+    lines: validLines.map(line => ({
+      productId: line.productId, lotId: line.lotId || undefined, qty: line.qty,
+      unitPriceMajor: line.unitPriceMajor || undefined, taxRatePct: parsedTax,
     })),
-  });
+  };
+  const previewQuery = useInvoicePreview(payload);
   const preview = previewQuery.data;
-  const fallbackTotal = lines.reduce((sum, line) => sum + line.qty * line.unitPriceMajor, 0) * (1 + parsedTax / 100);
-  const displayTotal = preview ? preview.total : fallbackTotal;
+  const previewByLine = new Map(validLines.map((line, index) => [line.key, preview?.lines[index]]));
+  const canSubmit = previewQuery.status === 'ready' && !isSubmitting;
 
   function handleProductChange(lineKey: string, productId: string, hit?: SearchProductHit) {
     if (hit) {
@@ -78,7 +77,7 @@ export function CombinedSaleDrawer({
     setLines((prev) =>
       prev.map((row) =>
         row.key === lineKey
-          ? { ...row, productId, lotId: prod?.lots[0]?.id ?? '', qty: 1, unitPriceMajor: prod?.salePrice ?? 0, isManualPrice: false }
+          ? { ...row, productId, lotId: prod?.lots[0]?.id ?? '', qty: 1, unitPriceMajor: undefined }
           : row
       )
     );
@@ -86,37 +85,25 @@ export function CombinedSaleDrawer({
 
   function handleUpdateLine(lineKey: string, patch: Partial<SaleDraftLine>) {
     setIdempotencyKey(crypto.randomUUID());
-    setLines((prev) =>
-      prev.map((row) =>
-        row.key === lineKey
-          ? { ...row, ...patch, isManualPrice: patch.unitPriceMajor !== undefined ? true : row.isManualPrice }
-          : row
-      )
-    );
+    setLines((prev) => prev.map((row) => row.key === lineKey ? { ...row, ...patch } : row));
   }
 
   function handleAddLine() {
     setIdempotencyKey(crypto.randomUUID());
     setLines((prev) => [
       ...prev,
-      { key: `line-${Date.now()}-${prev.length}`, productId: '', lotId: '', qty: 1, unitPriceMajor: 0, isManualPrice: false },
+      { key: `line-${Date.now()}-${prev.length}`, productId: '', lotId: '', qty: 1 },
     ]);
   }
 
   function handleConfirm() {
-    const valid = lines.filter((l) => l.productId && l.qty > 0);
-
-    if (valid.length === 0) {
+    if (!canSubmit || !preview) {
       return;
     }
 
     onSubmit({
-      customerId, priceListId: priceListOverride, invoiceDate: today, notes: notes.trim() || undefined,
-      overrideCreditLimit, idempotencyKey,
-      lines: valid.map((line) => ({
-        productId: line.productId, lotId: line.lotId || undefined, qty: line.qty,
-        unitPriceMajor: line.isManualPrice ? line.unitPriceMajor.toFixed(2) : undefined, taxRatePct: parsedTax,
-      })),
+      ...payload, expectedTotalMinor: preview.totalMinor,
+      notes: notes.trim() || undefined, overrideCreditLimit, idempotencyKey,
     });
   }
 
@@ -128,7 +115,7 @@ export function CombinedSaleDrawer({
           {activePriceLists.length > 0 && (
             <div className="w-44">
               <Select
-                aria-label={t('sale.priceTier')}
+                ariaLabel={t('sale.priceTier')}
                 value={priceListChoice}
                 options={[
                   { value: '', label: t('sale.priceTierAuto') },
@@ -149,22 +136,22 @@ export function CombinedSaleDrawer({
       </div>
 
       <div className="space-y-2.5">
-        {lines.map((line, idx) => {
-          const validOrdinal = lines.slice(0, idx).filter((r) => r.productId && r.qty > 0).length;
-          const prevLine = line.productId && line.qty > 0 ? preview?.lines[validOrdinal] : undefined;
-          const displayLine = !line.isManualPrice && prevLine ? { ...line, unitPriceMajor: prevLine.unitPrice } : line;
+        {lines.map((line) => {
+          const prevLine = previewByLine.get(line.key);
 
           return (
             <div key={line.key} className="space-y-1">
               <SaleLineRow
-                line={displayLine}
+                line={line}
+                automaticRate={prevLine?.unitPrice}
                 today={today}
                 selectedProduct={selectedProducts.get(line.productId)}
                 businessUnits={businessUnits}
                 onProductChange={handleProductChange}
                 onUpdateLine={handleUpdateLine}
               />
-              {!line.isManualPrice && prevLine?.priceSource === 'price_list' && (
+              <InvoicePriceWarnings line={prevLine} canViewCost={Boolean(sessionQuery.data?.canViewCost)} />
+              {!line.unitPriceMajor && prevLine?.priceSource === 'price_list' && (
                 <p className="px-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                   {t('sale.priceListApplied', { rate: formatDisplayCurrency(prevLine.unitPrice, currencyPrefix) })}
                 </p>
@@ -174,6 +161,7 @@ export function CombinedSaleDrawer({
         })}
       </div>
 
+      <InvoicePreviewFeedback state={previewQuery} />
       {preview?.creditLimitExceeded && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
           <span className="inline-flex items-center gap-1.5">
@@ -204,10 +192,10 @@ export function CombinedSaleDrawer({
 
         <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
           <span className="font-mono-num text-center text-base font-semibold text-zinc-950 sm:me-2 sm:text-sm dark:text-white">
-            {t('sale.total', { amount: formatDisplayCurrency(displayTotal, currencyPrefix) })}
+            {t('sale.total', { amount: preview ? formatDisplayCurrency(preview.total, currencyPrefix) : '—' })}
           </span>
           <Button variant="outline" onClick={onCancel}>{t('common:actions.cancel')}</Button>
-          <Button variant="primary" disabled={isSubmitting || !lines.some((l) => l.productId)} onClick={handleConfirm}>
+          <Button variant="primary" disabled={!canSubmit} onClick={handleConfirm}>
             {isSubmitting ? t('common:states.posting') : t('sale.post')}
           </Button>
         </div>

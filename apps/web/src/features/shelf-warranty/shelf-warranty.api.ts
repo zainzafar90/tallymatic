@@ -8,6 +8,7 @@ export interface SettleRmaPayload {
   settledDate: string;
   outcome: RmaOutcome;
   supplierId?: string;
+  notes?: string;
 }
 
 export interface SettleQuarantineLotPayload {
@@ -40,6 +41,7 @@ export function postSettleSupplierRma(
 ): Promise<{ ok: boolean; claimNumber: string; supplierRmaStatus: string }> {
   return requestJson('/api/claims/settle-rma', {
     method: 'POST',
+    headers: { 'Idempotency-Key': `rma-${payload.claimId}-${payload.outcome}` },
     body: JSON.stringify(payload),
   });
 }

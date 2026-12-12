@@ -155,6 +155,25 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 4A: 5-level materialized catego
 
     expect(flatProdRes.status).toBe(201);
 
+    const archivedAncestor = await mkCat('Archive');
+    const existing = await mkCat('Existing');
+    const archivedLeaf = await mkCat('Leaf', existing.id);
+
+    for (const archived of [archivedAncestor, archivedLeaf]) {
+      const res = await patch(`/api/masters/categories/${archived.id}`, { status: 'inactive' });
+
+      expect(res.status).toBe(200);
+    }
+
+    for (const segments of [['Archive', 'New'], ['Existing', 'Leaf']]) {
+      const blocked = await post('/api/masters/categories/split-flat', {
+        items: [{ categoryId: flatCat.id, segments }],
+      });
+
+      expect(blocked.status).toBe(400);
+      expect(await blocked.json()).toMatchObject({ code: 'ARCHIVED_CATEGORY' });
+    }
+
     const splitRes = await post('/api/masters/categories/split-flat', {
       items: [{ categoryId: flatCat.id, segments: ['Chargers', 'Fast PD'] }],
     });

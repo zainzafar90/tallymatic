@@ -22,6 +22,11 @@ export interface MastersOverviewParams {
   status?: 'active' | 'inactive' | 'all';
   categoryId?: string;
   businessUnitId?: string;
+  minAmount?: string;
+  maxAmount?: string;
+  customerId?: string;
+  supplierId?: string;
+  slim?: boolean;
   entity?: 'customers' | 'suppliers' | 'products';
   sortBy?: string;
   sortDir?: 'asc' | 'desc';
@@ -58,8 +63,28 @@ export function fetchMastersOverview(params?: MastersOverviewParams, signal?: Ab
     qs.set('businessUnitId', params.businessUnitId);
   }
 
+  if (params?.minAmount !== undefined) {
+    qs.set('minAmount', params.minAmount);
+  }
+
+  if (params?.maxAmount !== undefined) {
+    qs.set('maxAmount', params.maxAmount);
+  }
+
   if (params?.entity) {
     qs.set('entity', params.entity);
+  }
+
+  if (params?.customerId) {
+    qs.set('customerId', params.customerId);
+  }
+
+  if (params?.supplierId) {
+    qs.set('supplierId', params.supplierId);
+  }
+
+  if (params?.slim) {
+    qs.set('slim', '1');
   }
 
   if (params?.sortBy) {
@@ -70,6 +95,10 @@ export function fetchMastersOverview(params?: MastersOverviewParams, signal?: Ab
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
   return requestJson<MastersOverviewDto>(`/api/masters${suffix}`, { signal });
+}
+
+export function fetchCategoryOptions(signal?: AbortSignal) {
+  return requestJson<Pick<MastersOverviewDto, 'categories'>>('/api/masters/categories', { signal });
 }
 
 export function createCustomerMaster(payload: CreateCustomerInput) {

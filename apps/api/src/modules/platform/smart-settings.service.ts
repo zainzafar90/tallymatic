@@ -42,7 +42,7 @@ function normalizeFavouriteReportKeys(keys: string[]): string[] {
   return out;
 }
 
-function normalizePrefs(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig {
+export function normalizeSmartPreferences(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig {
   const merged = { ...DEFAULT_SMART_PREFERENCES, ...(raw ?? {}) };
   const normalizedTpl = String(merged.defaultInvoiceTemplate) === 'a4_english' ? 'a4_en' : merged.defaultInvoiceTemplate;
   const normalizedDateFmt = merged.dateFormat === 'dd/mm/yyyy' ? 'dd-mm-yyyy' : merged.dateFormat;
@@ -81,7 +81,7 @@ export async function getOrgSmartSettings(db: TezAccountDb, organizationId: stri
 
     return {
       modules: { ...DEFAULT_SMART_MODULES, ...(row?.modulesJson ?? {}) },
-      preferences: normalizePrefs(row?.preferencesJson),
+      preferences: normalizeSmartPreferences(row?.preferencesJson),
       favouriteReports: normalizeFavouriteReportKeys(row ? row.favouriteReportsJson : DEFAULT_FAVOURITE_REPORTS),
     };
   });
@@ -110,7 +110,7 @@ export async function updateOrgSmartSettings(
       ...(existing?.modulesJson ?? {}),
       ...(params.modules ?? {}),
     };
-    const nextPrefs = normalizePrefs({ ...(existing?.preferencesJson ?? {}), ...(params.preferences ?? {}) });
+    const nextPrefs = normalizeSmartPreferences({ ...(existing?.preferencesJson ?? {}), ...(params.preferences ?? {}) });
     const updateSet: {
       modulesJson: SmartModulesConfig;
       preferencesJson: SmartPreferencesConfig;

@@ -108,7 +108,7 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
             target.line,
             target.qtyScaled,
             target.lineQtyScaled,
-            target.creditedSoFar
+            target.creditedSoFar, target.priorQtyScaled
           );
           sliceAdjustment = await applyClaimCreditSlicesTx(tx, {
             invoice: target.invoice,
@@ -170,11 +170,10 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
         const nextClaimStatus = transition(
           claimMachine,
           'logged',
-          needsSupplierRma ? 'APPROVE' : 'SETTLE_RMA',
+          needsSupplierRma ? 'APPROVE' : 'RESOLVE_CUSTOMER',
           {
             warrantyEligible: target.eligibility.customerWarrantyValid,
             managerOverride: target.overrideAuthorized,
-            hasRmaOutcome: true,
           }
         ).to;
 

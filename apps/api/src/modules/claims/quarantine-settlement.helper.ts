@@ -57,16 +57,16 @@ export async function resolveEffectiveSupplierTx(
   overrideSupplierId?: string,
   existingSupplierId?: string | null
 ): Promise<string | null> {
-  if (overrideSupplierId) {
+  const effectiveSupplierId = overrideSupplierId ?? existingSupplierId ?? null;
+
+  if (effectiveSupplierId && (overrideSupplierId || outcome === 'supplier_credit')) {
     const [sup] = await tx.select({ id: suppliers.id }).from(suppliers)
-      .where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, overrideSupplierId))).limit(1);
+      .where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, effectiveSupplierId))).limit(1).for('no key update');
 
     if (!sup) {
-      throw new NotFoundError(`Supplier not found: ${overrideSupplierId}`);
+      throw new NotFoundError(`Supplier not found: ${effectiveSupplierId}`);
     }
   }
-
-  const effectiveSupplierId = overrideSupplierId ?? existingSupplierId ?? null;
 
   if (outcome === 'supplier_credit' && !effectiveSupplierId) {
     throw new DomainError('Select a supplier before settling quarantine stock as a supplier credit', 400, 'SUPPLIER_REQUIRED_FOR_CREDIT');
@@ -75,10 +75,17 @@ export async function resolveEffectiveSupplierTx(
   return effectiveSupplierId;
 }
 
+export interface QuarantineRelief {
+  qLot: typeof stockLots.$inferSelect;
+  relievedQtyScaled: bigint;
+  relievedCostMinor: bigint;
+  splits: { layerId: string; qtyScaled: bigint; costMinor: bigint }[];
+}
+
 export async function relieveQuarantineLotTx(
   tx: TezAccountTx,
   params: { organizationId: string; lotId: string; qtyScaled?: bigint; fallbackUnitCostMinor: bigint }
-): Promise<{ qLot: typeof stockLots.$inferSelect; relievedQtyScaled: bigint; relievedCostMinor: bigint }> {
+): Promise<QuarantineRelief> {
   const [qLot] = await tx.select().from(stockLots)
     .where(and(eq(stockLots.organizationId, params.organizationId), eq(stockLots.id, params.lotId)))
     .for('update');
@@ -99,6 +106,7 @@ export async function relieveQuarantineLotTx(
     .orderBy(asc(inventoryCostLayers.layerDate), asc(inventoryCostLayers.createdAt), asc(inventoryCostLayers.id))
     .for('update');
 
+  const splits: QuarantineRelief['splits'] = [];
   let need = relieveScaled;
   let relievedCostMinor = 0n;
 
@@ -123,6 +131,7 @@ export async function relieveQuarantineLotTx(
       .set({ qtyRemainingBase: formatScaledQty(layerAvail - take), remainingCostMinor: layerRemCost - takeCost })
       .where(and(eq(inventoryCostLayers.organizationId, params.organizationId), eq(inventoryCostLayers.id, layer.id)));
 
+    splits.push({ layerId: layer.id, qtyScaled: take, costMinor: takeCost });
     relievedCostMinor += takeCost;
     need -= take;
   }
@@ -135,7 +144,7 @@ export async function relieveQuarantineLotTx(
     .set({ qtyRemainingBase: formatScaledQty(availScaled - relieveScaled) })
     .where(and(eq(stockLots.organizationId, params.organizationId), eq(stockLots.id, qLot.id)));
 
-  return { qLot, relievedQtyScaled: relieveScaled, relievedCostMinor };
+  return { qLot, relievedQtyScaled: relieveScaled, relievedCostMinor, splits };
 }
 
 export async function createReplacementStockLotTx(

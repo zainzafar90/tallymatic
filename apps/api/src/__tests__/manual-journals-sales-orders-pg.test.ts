@@ -17,7 +17,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Manual JVs, Atomic Reversals & Sales
   const adminDb = createDb(ADMIN_URL);
   const appDb = createDb(APP_URL);
 
-  it('rejects unbalanced JN, posts balanced JN, reverses via DB trigger, blocks double-reversal, and fulfills SO', async () => {
+  it('rejects unbalanced JN, posts balanced JN, reverses via DB trigger, blocks double-reversal, and rejects premature SO fulfillment', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const today = todayIsoDate();
     const tenant = await bootstrapTenantOrg(adminDb, { name: `Ledger ${suffix}`, slug: `ldg-${suffix}` });
@@ -120,7 +120,6 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Manual JVs, Atomic Reversals & Sales
     });
     expect(dupRev.status).toBe(409);
 
-    /* 5. Create Sales Order -> fulfill via orderMachine */
     const soRes = await post('/api/sales/orders', {
       customerId: customer.id,
       docDate: today,
@@ -132,9 +131,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Manual JVs, Atomic Reversals & Sales
     expect(soJson.order.totalMinor).toBe('30000000');
 
     const fulfillRes = await post(`/api/sales/orders/${soJson.order.id}/fulfill`, {});
-    expect(fulfillRes.status).toBe(200);
-    const fulfillJson = (await fulfillRes.json()) as { order: { status: string } };
-    expect(fulfillJson.order.status).toBe('fulfilled');
+    expect(fulfillRes.status).toBe(409);
+    expect(await fulfillRes.json()).toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
 
     /* 6. REPEATABLE READ Trial Balance balanced and net zero after reversal */
     const statements = await getAccountingStatements(appDb, tenant.org.id, 'accrual');

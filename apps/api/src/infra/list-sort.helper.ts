@@ -23,6 +23,12 @@ export function buildAllowlistedOrder<K extends string>(params: {
 
   const dir: SortDirection = sortDir === 'desc' ? 'desc' : 'asc';
 
+  if (sortBy === 'date' && 'notNull' in expr && expr.notNull) {
+    const order = dir === 'desc' ? desc : asc;
+
+    return [order(expr), order(tieBreaker)];
+  }
+
   return dir === 'desc'
     ? [sql`${expr} DESC NULLS LAST`, desc(tieBreaker)]
     : [sql`${expr} ASC NULLS LAST`, asc(tieBreaker)];

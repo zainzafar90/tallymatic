@@ -1,11 +1,11 @@
 import type { StateMachineDef } from './machine.js';
 
+/* Cancelled quotations remain historical and read-only. */
 export type QuotationDocStatus =
   | 'in_progress'
   | 'ordered'
   | 'invoiced'
-  | 'rejected'
-  | 'cancelled';
+  | 'rejected';
 
 export type QuotationDocEvent =
   | 'EDIT'
@@ -30,9 +30,9 @@ function hasLines(ctx: QuotationGuardContext): true | string {
 export const quotationMachine: StateMachineDef<QuotationDocStatus, QuotationDocEvent, QuotationGuardContext, string> = {
   name: 'SalesQuotation',
   initial: 'in_progress',
-  states: ['in_progress', 'ordered', 'invoiced', 'rejected', 'cancelled'],
+  states: ['in_progress', 'ordered', 'invoiced', 'rejected'],
   events: ['EDIT', 'CONVERT', 'APPROVE', 'REJECT', 'INVOICE_VOIDED', 'REOPEN'],
-  terminalStates: ['ordered', 'cancelled'],
+  terminalStates: ['ordered'],
   transitions: {
     in_progress: {
       EDIT: { to: 'in_progress', guard: hasLines },

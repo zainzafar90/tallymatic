@@ -1,11 +1,12 @@
 import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { NOMINAL_CODES } from './nominal-codes.js';
+import { controlCodesFor } from './party-balances.query.js';
 import { formatPartyVoucherDetails } from './party-voucher-label.helper.js';
-import { loadPartyVoucherNotesTx } from './party-voucher-notes.helper.js';
+import { loadPartyVoucherMetadataTx } from './party-voucher-notes.helper.js';
 
 export { formatPartyVoucherDetails };
+export { queryPartyBalancesAsOfTx } from './party-balances.query.js';
 
 interface GroupedVoucher {
   journalId: string;
@@ -16,58 +17,6 @@ interface GroupedVoucher {
   voucherNo: string;
   debitMinor: bigint;
   creditMinor: bigint;
-}
-
-function controlCodesFor(partyType: 'customer' | 'supplier'): string[] {
-  return partyType === 'customer'
-    ? [NOMINAL_CODES.DEBTORS, NOMINAL_CODES.CUSTOMER_ADVANCE]
-    : [NOMINAL_CODES.TRADE_CREDITORS];
-}
-
-export async function queryPartyBalancesAsOfTx(
-  tx: TezAccountTx,
-  organizationId: string,
-  partyType: 'customer' | 'supplier',
-  asOfDate?: string
-): Promise<Map<string, bigint>> {
-  const controlCodes = controlCodesFor(partyType);
-  const filters = [
-    eq(journalLines.organizationId, organizationId),
-    eq(journalLines.partyType, partyType),
-    inArray(accounts.code, controlCodes),
-    inArray(journalEntries.status, ['posted', 'reversed']),
-  ];
-
-  if (asOfDate) {
-    filters.push(lte(journalEntries.entryDate, asOfDate));
-  }
-
-  const rows = await tx
-    .select({
-      partyId: journalLines.partyId,
-      debit: sql<string>`COALESCE(SUM(${journalLines.debitBaseMinor}), 0)::text`,
-      credit: sql<string>`COALESCE(SUM(${journalLines.creditBaseMinor}), 0)::text`,
-    })
-    .from(journalLines)
-    .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-    .innerJoin(accounts, eq(journalLines.accountId, accounts.id))
-    .where(and(...filters))
-    .groupBy(journalLines.partyId);
-
-  const map = new Map<string, bigint>();
-
-  for (const r of rows) {
-    if (!r.partyId) {
-      continue;
-    }
-
-    const dr = BigInt(r.debit);
-    const cr = BigInt(r.credit);
-
-    map.set(r.partyId, partyType === 'customer' ? dr - cr : cr - dr);
-  }
-
-  return map;
 }
 
 export async function queryPartyStatementFromLedgerTx(
@@ -127,6 +76,8 @@ export async function queryPartyStatementFromLedgerTx(
     .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt), asc(journalEntries.voucherNo));
 
   const grouped = new Map<string, GroupedVoucher>();
+  const journalIds = [...new Set(rawLines.map(row => row.journalId))];
+  const metadata = await loadPartyVoucherMetadataTx(tx, organizationId, partyType, journalIds);
 
   for (const row of rawLines) {
     const existing = grouped.get(row.journalId);
@@ -137,7 +88,7 @@ export async function queryPartyStatementFromLedgerTx(
       continue;
     }
 
-    const details = formatPartyVoucherDetails(row);
+    const details = formatPartyVoucherDetails({ ...row, documentOrigin: metadata.get(row.journalId)?.origin });
 
     grouped.set(row.journalId, {
       journalId: row.journalId,
@@ -151,7 +102,6 @@ export async function queryPartyStatementFromLedgerTx(
     });
   }
 
-  const notesByJournal = await loadPartyVoucherNotesTx(tx, organizationId, partyType, [...grouped.keys()]);
   const bfDr = BigInt(bfRows[0]?.debit ?? '0');
   const bfCr = BigInt(bfRows[0]?.credit ?? '0');
   const broughtForwardMinor = partyType === 'customer' ? bfDr - bfCr : bfCr - bfDr;
@@ -168,6 +118,7 @@ export async function queryPartyStatementFromLedgerTx(
     voucherNo: string;
     debit: number;
     credit: number;
+    creditMinor: string;
     balance: number;
     balanceMinor: string;
   }> = [];
@@ -186,10 +137,11 @@ export async function queryPartyStatementFromLedgerTx(
       docType: item.docType,
       details: item.details,
       reference: item.reference,
-      notes: notesByJournal.get(item.journalId) ?? '',
+      notes: metadata.get(item.journalId)?.notes ?? '',
       voucherNo: item.voucherNo,
       debit: minorToNumber(item.debitMinor),
       credit: minorToNumber(item.creditMinor),
+      creditMinor: item.creditMinor.toString(),
       balance: minorToNumber(runningMinor),
       balanceMinor: runningMinor.toString(),
     });

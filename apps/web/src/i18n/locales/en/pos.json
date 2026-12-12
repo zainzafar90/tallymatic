@@ -31,6 +31,8 @@
     "handheldSearchPlaceholder": "Search or scan items"
   },
   "attention": {
+    "reviewPrices": "Review prices",
+    "confirmPrices": "Queued total {{before}}. New total {{after}}.\n{{changes}}\nAccept the new prices and submit this sale?",
     "heading_one": "{{count}} offline sale needs attention",
     "heading_other": "{{count}} offline sales need attention",
     "older": "Saved by an older version: sale of {{date}}, {{count}} items, total {{total}}",
@@ -40,6 +42,8 @@
     "discard": "Discard"
   },
   "cart": {
+    "checkingPrices": "Checking prices…",
+    "pricesUnavailable": "Prices unavailable. Check your connection or select another tier.",
     "heading": "Counter Cart ({{count}})",
     "customer": "Customer (Optional)",
     "customerRequired": "Customer",

@@ -3,10 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { ApiHttpError } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
+import { repriceQueuedOrder } from './pos-queue-review';
 
 interface PosSyncResult {
   synced: number;
@@ -64,14 +66,18 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     const result: PosSyncResult = { synced: 0, failed: 0, lastReceipt: null };
 
     for (const item of queue.list()) {
+      if (item.reviewPrices) {
+        continue;
+      }
+
       try {
-        const res = await postPosCheckout(item.payload, item.branchId ?? null);
+        const res = await postPosCheckout(item.payload, item.branchId ?? null, item.summaryTotal);
 
         queue.remove(item.clientOfflineId);
         result.synced += 1;
         result.lastReceipt = res.receipt;
       } catch (error) {
-        queue.markFailed(item.clientOfflineId, apiErrorMessage(error));
+        queue.markFailed(item.clientOfflineId, apiErrorMessage(error), error instanceof ApiHttpError && error.status === 412);
         result.failed += 1;
       }
     }
@@ -100,6 +106,27 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     };
   }, [sync, refresh]);
 
+  async function review(id: string) {
+    const item = queue.list().find(order => order.clientOfflineId === id && order.reviewPrices);
+
+    if (!item || running.current) {
+      return;
+    }
+
+    try {
+      const { revised, changes } = await repriceQueuedOrder(item);
+      const approved = window.confirm(t('attention.confirmPrices', { before: item.summaryTotal, after: revised.summaryTotal, changes }));
+      const pending = queue.list().some(order => order.clientOfflineId === id && order.reviewPrices);
+
+      if (approved && pending) {
+        enqueue(revised);
+        await sync();
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
   const remove = useCallback(
     (id: string) => {
       queue.remove(id);
@@ -124,5 +151,5 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     [refresh]
   );
 
-  return { items, legacyItems, isSyncing, isOnline, enqueue, sync, remove, adoptLegacy, discardLegacy };
+  return { items, legacyItems, isSyncing, isOnline, enqueue, sync, review, remove, adoptLegacy, discardLegacy };
 }

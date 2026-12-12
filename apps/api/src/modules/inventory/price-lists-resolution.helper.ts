@@ -136,7 +136,7 @@ export async function lookupCustomerPriceOverridesTx(
   return resolved.rates;
 }
 
-function serializeRatesMap(rates: Map<string, ResolvedPriceRate>): Record<string, number> {
+export function serializeRatesMap(rates: Map<string, ResolvedPriceRate>): Record<string, number> {
   const out: Record<string, number> = {};
 
   for (const [productId, rate] of rates) {
@@ -144,29 +144,6 @@ function serializeRatesMap(rates: Map<string, ResolvedPriceRate>): Record<string
   }
 
   return out;
-}
-
-export async function getCustomerPriceListRates(
-  db: TezAccountDb,
-  organizationId: string,
-  customerId: string,
-  productIds?: string[],
-  priceListId?: string | null
-): Promise<{ priceListId: string | null; priceListName: string | null; rates: Record<string, number> }> {
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const resolved = await resolvePriceOverridesTx(tx, { organizationId, customerId, priceListId, productIds });
-
-      return {
-        priceListId: resolved.priceListId,
-        priceListName: resolved.priceListName,
-        rates: serializeRatesMap(resolved.rates),
-      };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
 }
 
 export async function getPriceListRatesById(

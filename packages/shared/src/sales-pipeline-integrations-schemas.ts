@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { validListRanges } from './list-ranges.js';
 import { normalizeReportLocale, REPORT_LOCALES } from './report-i18n/report-catalogs.js';
 import { decimalMoneySchema, isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
+
+const reportNumber = z.string().trim().min(1).max(80);
 
 export const runReportSchema = z.object({
   engineId: z.string().min(2).max(64),
@@ -12,11 +15,21 @@ export const runReportSchema = z.object({
   branchId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
   partyId: z.string().uuid().optional(),
+  customerIds: z.array(z.string().uuid()).min(1).max(500).optional(),
+  docType: z.enum(['SI', 'SC']).optional(),
+  numberFrom: reportNumber.optional(),
+  numberTo: reportNumber.optional(),
   year: z.number().int().min(2000).max(2100).optional(),
   dataset: z.enum(['sales', 'purchases', 'bank', 'nominal']).default('sales'),
+}).refine(value => !value.partyId || !value.customerIds, {
+  path: ['customerIds'], message: 'Choose either partyId or customerIds',
+}).refine(value => value.engineId === 'sales_register' || !(value.customerIds || value.docType || value.numberFrom || value.numberTo), {
+  path: ['engineId'], message: 'Sales Register filters require the Sales Register report',
+}).refine(validListRanges, {
+  path: ['numberTo'], message: 'Invalid invoice number range',
 });
 
-export const exportReportSchema = runReportSchema.extend({
+export const exportReportSchema = runReportSchema.safeExtend({
   format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx'),
   locale: z.preprocess(normalizeReportLocale, z.enum(REPORT_LOCALES)).optional(),
 });

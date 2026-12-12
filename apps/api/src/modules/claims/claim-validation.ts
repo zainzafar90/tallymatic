@@ -1,6 +1,7 @@
 import { and, eq, ne } from 'drizzle-orm';
 import {
   evaluateClaimEligibility,
+  prorateReturnMinor,
   type ClaimEligibilityCheck,
 } from '@tezaccount/accounting-core';
 import {
@@ -15,12 +16,8 @@ import { minorStringToBigInt, toMinor, type LogWarrantyClaimInput, type MinorUni
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { resolveClaimedStockProvenanceTx } from './claim-provenance.helper.js';
 
-const QTY_SCALE = 10000n;
-
 export function toScaledQty(qty: string | number): bigint {
-  const numeric = typeof qty === 'string' ? Number(qty) : qty;
-
-  return BigInt(Math.round(numeric * Number(QTY_SCALE)));
+  return toMinor(qty, 4);
 }
 
 export interface ValidatedClaimTarget {
@@ -31,6 +28,7 @@ export interface ValidatedClaimTarget {
   eligibility: ClaimEligibilityCheck;
   overrideAuthorized: boolean;
   creditedSoFar: MinorUnits;
+  priorQtyScaled: bigint;
   qtyScaled: bigint;
   lineQtyScaled: bigint;
   baseCarryingCostMinor: MinorUnits;
@@ -56,7 +54,8 @@ export function resolveApprovedClaimAmountMinor(
   line: typeof salesInvoiceLines.$inferSelect,
   qtyScaled: bigint,
   lineQtyScaled: bigint,
-  creditedSoFar: MinorUnits
+  creditedSoFar: MinorUnits,
+  priorQtyScaled: bigint
 ): MinorUnits {
   let approvedAmountMinor: MinorUnits;
 
@@ -65,7 +64,7 @@ export function resolveApprovedClaimAmountMinor(
   } else if (input.approvedAmountMajor !== undefined) {
     approvedAmountMinor = toMinor(input.approvedAmountMajor);
   } else {
-    approvedAmountMinor = (line.lineTotalMinor * qtyScaled + lineQtyScaled / 2n) / lineQtyScaled;
+    approvedAmountMinor = prorateReturnMinor(line.lineTotalMinor, lineQtyScaled, qtyScaled, priorQtyScaled);
   }
 
   if (creditedSoFar + approvedAmountMinor > line.lineTotalMinor) {
@@ -157,7 +156,7 @@ export async function loadAndValidateClaimTargetTx(
 
   return {
     invoice, line: effectiveLine, product, actualSupplierId: provenance.coveredSupplierId,
-    eligibility, overrideAuthorized, creditedSoFar, qtyScaled, lineQtyScaled,
+    eligibility, overrideAuthorized, creditedSoFar, qtyScaled, lineQtyScaled, priorQtyScaled: claimedScaled + creditedQtyScaled,
     baseCarryingCostMinor: provenance.carryingCostMinor,
     warrantyStatusAtClaim: resolveWarrantyStatusAtClaim(eligibility),
   };

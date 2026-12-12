@@ -73,6 +73,7 @@ test.describe('POS real-world keyboard selling', () => {
     await page.keyboard.type('100');
     await page.keyboard.press('Escape');
     await expect(search).toBeFocused();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
 
     const [checkoutRes] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/pos/checkout') && r.request().method() === 'POST'),
@@ -121,6 +122,7 @@ test.describe('POS real-world keyboard selling', () => {
 
     await expect(customerOption).toBeVisible();
     await customerOption.click();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
 
     const [creditRes] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/pos/checkout') && r.request().method() === 'POST'),

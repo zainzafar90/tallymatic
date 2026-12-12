@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import { orderMachine, transition, type OrderDocStatus } from '@tezaccount/accounting-core';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { salesOrderMachine } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -12,7 +12,6 @@ import {
 } from '@tezaccount/db';
 import {
   minorStringToBigInt,
-  minorToNumber,
   mulQtyMinor,
   toMinor,
   type CreateSalesOrderInput,
@@ -24,30 +23,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
-export async function listSalesOrders(db: TezAccountDb, organizationId: string) {
-  return withTenantTx(db, organizationId, async (tx) => {
-    const [orders, custRows] = await Promise.all([
-      tx.select().from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), eq(salesOrders.docType, 'SO'))).orderBy(desc(salesOrders.docDate), desc(salesOrders.createdAt)),
-      tx.select().from(customers),
-    ]);
-    const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
-
-    return {
-      orders: orders.map((order) => ({
-        id: order.id,
-        docNumber: order.docNumber,
-        customerId: order.customerId,
-        customerName: custById.get(order.customerId) ?? 'Customer',
-        docDate: order.docDate,
-        dueDate: order.dueDate,
-        total: minorToNumber(order.totalMinor),
-        totalMinor: order.totalMinor.toString(),
-        status: order.status,
-        notes: order.notes,
-      })),
-    };
-  });
-}
+export { listSalesOrders } from './sales-order-list.query.js';
 
 export async function createSalesOrder(
   db: TezAccountDb,
@@ -133,8 +109,6 @@ export async function createSalesOrder(
             productId: product.id,
             businessUnitId: product.defaultBusinessUnitId ?? fallbackUnitId,
             qtyOrdered: line.qty,
-            qtyReceived: 0,
-            qtyBilled: 0,
             unitPriceMinor,
             lineTotalMinor,
           };
@@ -142,7 +116,7 @@ export async function createSalesOrder(
 
         await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, lines: guardLines });
 
-        const approvedStatus = transition(orderMachine, 'draft', 'APPROVE', { lines: resolved }).to;
+        const approvedStatus = salesOrderMachine.initial;
         const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO', payload.docDate);
         const [order] = await tx
           .insert(salesOrders)
@@ -186,30 +160,5 @@ export async function createSalesOrder(
     });
 
     return { order: result, replayed };
-  });
-}
-
-export async function markSalesOrderFulfilled(
-  db: TezAccountDb,
-  params: { organizationId: string; orderId: string; actorId?: string }
-) {
-  return withTenantTx(db, params.organizationId, async (tx) => {
-    const [order] = await tx
-      .select()
-      .from(salesOrders)
-      .where(and(eq(salesOrders.id, params.orderId), eq(salesOrders.organizationId, params.organizationId)))
-      .for('update');
-
-    if (!order) {
-      throw new NotFoundError('Sales order not found');
-    }
-
-    const nextStatus = transition(orderMachine, order.status as OrderDocStatus, 'COMPLETE', {
-      lines: [{ lineNo: 1, qtyOrdered: 1, qtyReceived: 1, qtyBilled: 1 }],
-    }).to;
-
-    await tx.update(salesOrders).set({ status: nextStatus }).where(eq(salesOrders.id, order.id));
-
-    return { id: order.id, docNumber: order.docNumber, status: nextStatus };
   });
 }

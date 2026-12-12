@@ -9,6 +9,7 @@ import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { Input } from '../../components/ui/input';
 import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -31,6 +32,8 @@ const RMA_STATUS_KEYS: Record<string, ParseKeys<'warranty'>> = {
   supplier_replacement: 'rma.status.supplierReplacement',
   supplier_credit: 'rma.status.supplierCredit',
   written_off: 'rma.status.writtenOff',
+  not_required: 'rma.status.notRequired',
+  needs_review: 'rma.status.needsReview',
   customer_logged: 'rma.status.customerLogged',
 };
 
@@ -49,8 +52,9 @@ export function SupplierRmaQueue({
   isSettling,
   onSettleRma,
 }: SupplierRmaQueueProps) {
-  const { t } = useTranslation(['warranty', 'ui']);
+  const { t } = useTranslation(['warranty', 'ui', 'common']);
   const { currencyPrefix } = useLocale();
+  const [notesByClaim, setNotesByClaim] = useState<Record<string, string>>({});
   const [supplierByClaim, setSupplierByClaim] = useState<Record<string, string>>({});
 
   function rmaStatusLabel(status: string): string {
@@ -78,10 +82,12 @@ export function SupplierRmaQueue({
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
           {claims.map((claim) => {
             const pickedSupplierId = supplierByClaim[claim.id] || undefined;
+            const notes = notesByClaim[claim.id] ?? '';
+            const settlement = { claimId: claim.id, settledDate: today, supplierId: pickedSupplierId, notes: notes.trim() || undefined };
             const hasSupplier = Boolean(claim.supplierId || pickedSupplierId);
 
             return (
-              <div key={claim.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
+              <div key={claim.id} role="group" aria-label={claim.claimNumber} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
@@ -102,10 +108,20 @@ export function SupplierRmaQueue({
                     {claim.sourceInvoiceNumber && <> · {t('rma.invoiceMeta', { invoice: claim.sourceInvoiceNumber })}</>}
                     {claim.eligibilitySummary && <> · {claim.eligibilitySummary}</>}
                   </p>
+                  {claim.notes && claim.notes !== claim.reason && <p className="text-xs text-zinc-600 dark:text-zinc-300">{claim.notes}</p>}
                 </div>
 
                 {claim.supplierRmaStatus === 'open_with_supplier' ? (
                   <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-48">
+                      <Input
+                        aria-label={t('common:fields.notes')}
+                        placeholder={t('common:fields.notes')}
+                        value={notes}
+                        maxLength={500}
+                        onChange={(event) => setNotesByClaim({ ...notesByClaim, [claim.id]: event.target.value })}
+                      />
+                    </div>
                     {!claim.supplierId && (
                       <div className="w-48">
                         <AsyncEntityCombobox<SearchPartyHit>
@@ -121,9 +137,7 @@ export function SupplierRmaQueue({
                       variant="primary"
                       size="sm"
                       disabled={isSettling}
-                      onClick={() =>
-                        onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_replacement', supplierId: pickedSupplierId })
-                      }
+                      onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_replacement' })}
                     >
                       {t('rma.replaced')}
                     </Button>
@@ -132,9 +146,7 @@ export function SupplierRmaQueue({
                       size="sm"
                       disabled={isSettling || !hasSupplier}
                       title={!hasSupplier ? t('rma.pickSupplierFirst') : undefined}
-                      onClick={() =>
-                        onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'supplier_credit', supplierId: pickedSupplierId })
-                      }
+                      onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_credit' })}
                     >
                       {t('rma.creditNote')}
                     </Button>
@@ -142,14 +154,12 @@ export function SupplierRmaQueue({
                       variant="dangerOutline"
                       size="sm"
                       disabled={isSettling}
-                      onClick={() =>
-                        onSettleRma({ claimId: claim.id, settledDate: today, outcome: 'written_off', supplierId: pickedSupplierId })
-                      }
+                      onClick={() => onSettleRma({ ...settlement, outcome: 'written_off' })}
                     >
                       {t('rma.writeOff')}
                     </Button>
                   </div>
-                ) : (
+                ) : !['needs_review', 'customer_logged'].includes(claim.supplierRmaStatus) && (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="size-4" /> {t('rma.closed')}
                   </span>

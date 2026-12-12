@@ -1,3 +1,4 @@
+import { salesOrderActions } from '@tezaccount/accounting-core';
 import { asc, desc, eq } from 'drizzle-orm';
 import {
   businessUnits,
@@ -73,6 +74,7 @@ export async function getSalesPipelineOverview(
         dueDate: o.dueDate,
         total: minorToNumber(o.totalMinor),
         status: o.status,
+        actions: o.docType === 'SO' ? salesOrderActions(o.status, oLines) : undefined,
         version: o.version,
         notes: o.notes,
         lines: oLines.map((l) => ({

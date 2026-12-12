@@ -1,8 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import {
   assignPriceListCustomersApi,
   createPriceListApi,
+  fetchPriceListCustomers,
+  fetchPriceListOptions,
+  fetchPriceListProducts,
   fetchPriceListsOverview,
   removePriceListRateApi,
   savePriceListRatesApi,
@@ -13,17 +16,54 @@ function usePriceListInvalidator() {
   const qc = useQueryClient();
 
   return () => {
-    void qc.invalidateQueries({ queryKey: queryKeys.priceLists });
     void qc.invalidateQueries({ queryKey: queryKeys.masters });
     void qc.invalidateQueries({ queryKey: queryKeys.salesRegister });
     void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
+
+    return qc.invalidateQueries({ queryKey: queryKeys.priceLists });
   };
 }
 
-export function usePriceListsOverview() {
+export function usePriceListsOverview(filter: Record<string, string>, selectedId: string) {
+  const params = new URLSearchParams(filter);
+
+  if (selectedId) {
+    params.set('selectedId', selectedId);
+  }
+
+  const query = params.toString();
+
   return useQuery({
-    queryKey: queryKeys.priceLists,
-    queryFn: fetchPriceListsOverview,
+    queryKey: [...queryKeys.priceLists, 'overview', query],
+    queryFn: () => fetchPriceListsOverview(query),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePriceListOptions() {
+  return useQuery({
+    queryKey: [...queryKeys.priceLists, 'options'],
+    queryFn: fetchPriceListOptions,
+  });
+}
+
+export function usePriceListProducts(id: string, filter: Record<string, string>, customOnly: boolean) {
+  const query = new URLSearchParams({ ...filter, customOnly: customOnly ? '1' : '0' }).toString();
+
+  return useQuery({
+    queryKey: [...queryKeys.priceLists, id, 'products', query],
+    queryFn: () => fetchPriceListProducts(id, query),
+    placeholderData: (previous, last) => last?.queryKey[1] === id ? previous : undefined,
+  });
+}
+
+export function usePriceListCustomers(id: string, filter: Record<string, string>) {
+  const query = new URLSearchParams(filter).toString();
+
+  return useQuery({
+    queryKey: [...queryKeys.priceLists, id, 'customers', query],
+    queryFn: () => fetchPriceListCustomers(id, query),
+    placeholderData: (previous, last) => last?.queryKey[1] === id ? previous : undefined,
   });
 }
 
@@ -63,7 +103,7 @@ export function useRemovePriceListRateMutation() {
 
 export function useAssignPriceListCustomersMutation() {
   return useMutation({
-    mutationFn: (p: { id: string; customerIds: string[] }) => assignPriceListCustomersApi(p.id, p.customerIds),
+    mutationFn: (p: { id: string; customerId: string; assigned: boolean }) => assignPriceListCustomersApi(p.id, p.customerId, p.assigned),
     onSuccess: usePriceListInvalidator(),
   });
 }

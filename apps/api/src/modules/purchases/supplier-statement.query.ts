@@ -2,7 +2,6 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
   businessUnits,
   invoiceUnitSlices,
-  organizations,
   supplierBills,
   suppliers,
   withTenantTx,
@@ -11,7 +10,7 @@ import {
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { queryPartyStatementFromLedgerTx } from '../ledger/party-ledger.query.js';
-import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
+import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
 
 export async function getSupplierStatement(
   db: TezAccountDb,
@@ -23,10 +22,10 @@ export async function getSupplierStatement(
     db,
     organizationId,
     async (tx) => {
-      const [[org], [sup], billRows, unitRows, ledger] = await Promise.all([
-        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+      const [org, [sup], billRows, unitRows, ledger] = await Promise.all([
+        loadOrgLetterheadTx(tx, organizationId),
         tx.select().from(suppliers).where(and(eq(suppliers.id, supplierId), eq(suppliers.organizationId, organizationId))).limit(1),
-        tx.select({
+        dateRange?.toDate ? [] : tx.select({
           id: supplierBills.id,
           docType: supplierBills.docType,
           status: supplierBills.status,
@@ -34,7 +33,7 @@ export async function getSupplierStatement(
           balanceDueMinor: supplierBills.balanceDueMinor,
           balanceDueTxnMinor: supplierBills.balanceDueTxnMinor,
         }).from(supplierBills).where(and(eq(supplierBills.supplierId, supplierId), eq(supplierBills.organizationId, organizationId))),
-        tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
+        dateRange?.toDate ? [] : tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
         queryPartyStatementFromLedgerTx(tx, organizationId, 'supplier', supplierId, dateRange),
       ]);
 
@@ -71,7 +70,7 @@ export async function getSupplierStatement(
       }
 
       return {
-        org: mapOrgLetterhead(org),
+        org,
         fromDate: dateRange?.fromDate ?? null,
         toDate: dateRange?.toDate ?? null,
         supplier: { id: sup.id, accountNumber: sup.accountNumber, name: sup.businessName, phone: sup.phone ?? '', termDays: sup.termDays, currencyCode: sup.currencyCode },

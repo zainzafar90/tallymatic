@@ -1,12 +1,27 @@
+import type { ReactNode } from 'react';
+import { PAYMENT_MODES } from '@tezaccount/shared';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import type { SearchPartyHit } from '../masters/masters-search.api';
 import type { PurchasesTab } from './purchases-page';
+import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchasesFilterBarProps {
   tab: PurchasesTab;
+  ranges: ReactNode;
+  filter?: string;
+  onFilterChange: (value: string) => void;
+  supplierId?: string;
+  suppliers: PurchasesOverviewDto['suppliers'];
+  canFilterSupplier: boolean;
+  onSupplierChange: (value: string) => void;
+  bankAccountId?: string;
+  bankAccounts: PurchasesOverviewDto['bankAccounts'];
+  onBankChange: (value: string) => void;
   totals: Record<PurchasesTab, number>;
   search: string;
   statusFilter: 'all' | 'open' | 'paid';
@@ -24,6 +39,8 @@ export interface PurchasesFilterBarProps {
 export function PurchasesFilterBar({
   tab,
   totals,
+  supplierId, suppliers, canFilterSupplier, onSupplierChange, filter, onFilterChange,
+  bankAccountId, bankAccounts, onBankChange, ranges,
   search,
   statusFilter,
   paymentMode,
@@ -36,7 +53,23 @@ export function PurchasesFilterBar({
   onDateFromChange,
   onDateToChange,
 }: PurchasesFilterBarProps) {
-  const { t } = useTranslation(['purchases', 'common']);
+  const { t } = useTranslation(['purchases', 'common', 'sales']);
+  const selected = suppliers.find(item => item.id === supplierId);
+  const byTab = {
+    bills: [
+      { value: 'VI', label: t('page.invoiceType') }, { value: 'VC', label: t('page.creditType') },
+    ],
+    orders: [
+      { value: 'approved', label: t('common:status.approved') },
+      { value: 'partially_fulfilled', label: t('common:status.partially_fulfilled') },
+      { value: 'fulfilled', label: t('common:status.fulfilled') },
+      { value: 'voided', label: t('common:status.voided') },
+    ],
+    payments: [
+      { value: 'posted', label: t('common:status.posted') }, { value: 'voided', label: t('common:status.voided') },
+    ],
+  };
+  const filterLabel = tab === 'bills' ? t('page.billType') : t('common:fields.status');
 
   return (
     <div className="space-y-3">
@@ -57,15 +90,34 @@ export function PurchasesFilterBar({
           <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
           <Input
             value={search}
+            maxLength={120}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t('page.searchPlaceholder')}
             hasLeadingIcon
           />
         </div>
 
+        {canFilterSupplier && (
+          <div className="w-52">
+            <AsyncEntityCombobox<SearchPartyHit>
+              entityType="suppliers" value={supplierId ?? ''} ariaLabel={t('common:fields.supplier')}
+              placeholder={t('newBill.searchSupplier')} onSelect={onSupplierChange}
+              fallbackOption={selected && { value: selected.id, label: selected.businessName }}
+              mapOption={item => ({ value: item.id, label: item.businessName, description: item.accountNumber })}
+            />
+          </div>
+        )}
+        <div className="w-40">
+          <Select
+            ariaLabel={filterLabel} value={filter ?? 'all'} onChange={onFilterChange}
+            options={[{ value: 'all', label: filterLabel }, ...byTab[tab]]}
+          />
+        </div>
+
         {tab === 'bills' && (
           <div className="w-36">
             <Select
+              ariaLabel={t('common:fields.status')}
               value={statusFilter}
               options={[
                 { value: 'all', label: t('common:choices.all') },
@@ -80,12 +132,11 @@ export function PurchasesFilterBar({
         {tab === 'payments' && (
           <div className="w-40">
             <Select
+              ariaLabel={t('payment.method')}
               value={paymentMode}
               options={[
                 { value: 'all', label: t('common:choices.all') },
-                { value: 'cash', label: t('payment.methods.cash') },
-                { value: 'bank_transfer', label: t('payment.methods.bank_transfer') },
-                { value: 'cheque', label: t('payment.methods.cheque') },
+                ...PAYMENT_MODES.map(value => ({ value, label: t(`sales:paymentModes.${value}`) })),
               ]}
               onChange={onPaymentModeChange}
             />
@@ -94,6 +145,18 @@ export function PurchasesFilterBar({
 
         <Input type="date" aria-label={t('common:fields.from')} value={dateFrom} onChange={(e) => onDateFromChange(e.target.value)} className="w-36" />
         <Input type="date" aria-label={t('common:fields.to')} value={dateTo} onChange={(e) => onDateToChange(e.target.value)} className="w-36" />
+        {tab === 'payments' && bankAccounts.length > 0 && (
+          <div className="w-44">
+            <Select
+              ariaLabel={t('payments.filterAccount')} value={bankAccountId ?? ''} onChange={onBankChange}
+              options={[
+                { value: '', label: t('payments.columns.cashBank') },
+                ...bankAccounts.map(account => ({ value: account.id, label: account.name })),
+              ]}
+            />
+          </div>
+        )}
+        {ranges}
       </div>
     </div>
   );

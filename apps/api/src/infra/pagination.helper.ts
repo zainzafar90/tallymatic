@@ -1,5 +1,6 @@
 import { and, sql, type SQL } from 'drizzle-orm';
 import { z } from '@hono/zod-openapi';
+import { isoDateSchema, validListRanges, type ListRanges } from '@tezaccount/shared';
 import { DomainError } from './errors.js';
 import type { SortDirection } from './list-sort.helper.js';
 
@@ -11,8 +12,6 @@ const SEARCH_COLUMN_MAP: Record<SearchTextColumn, SQL> = {
   's.search_text': sql`s.search_text`,
   'p.search_text': sql`p.search_text`,
 };
-
-const isoDateQuery = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const pageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
@@ -29,15 +28,24 @@ const pageQuerySchema = z.object({
   customerId: z.string().uuid().optional(),
   customerIds: z.string().max(1900).refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success)).optional(),
   supplierId: z.string().uuid().optional(),
-  paymentMode: z.enum(['all', 'cash', 'bank_transfer', 'cheque', 'wallet', 'online_wallet', 'card']).optional(),
+  paymentMode: z.enum(['all', 'cash', 'bank_transfer', 'cheque', 'wallet', 'online_wallet', 'card', 'pdc', 'contra']).optional(),
   tab: z.enum(['bills', 'orders', 'payments']).optional(),
   sortBy: z.string().regex(/^[a-zA-Z0-9_]{1,40}$/).optional(),
   sortDir: z.enum(['asc', 'desc']).optional(),
-  dateFrom: isoDateQuery.optional(),
-  dateTo: isoDateQuery.optional(),
-});
+  dateFrom: isoDateSchema.optional(),
+  dateTo: isoDateSchema.optional(),
+  docNo: z.string().trim().max(120).optional(),
+  numberFrom: z.string().trim().max(80).optional(),
+  numberTo: z.string().trim().max(80).optional(),
+  documentStatus: z.enum(['all', 'posted', 'voided', 'approved', 'partially_paid', 'paid', 'overdue', 'unallocated']).optional(),
+  bankAccountId: z.string().uuid().optional(),
+  minAmount: z.string().optional(),
+  maxAmount: z.string().optional(),
+  minBalance: z.string().optional(),
+  maxBalance: z.string().optional(),
+}).refine(validListRanges);
 
-export interface ParsedPageQuery {
+export interface ParsedPageQuery extends ListRanges {
   limit?: number;
   offset: number;
   q?: string;
@@ -52,7 +60,9 @@ export interface ParsedPageQuery {
   customerId?: string;
   customerIds?: string[];
   supplierId?: string;
-  paymentMode?: 'all' | 'cash' | 'bank_transfer' | 'cheque' | 'wallet' | 'online_wallet' | 'card';
+  documentStatus?: 'all' | 'posted' | 'voided' | 'approved' | 'partially_paid' | 'paid' | 'overdue' | 'unallocated';
+  bankAccountId?: string;
+  paymentMode?: 'all' | 'cash' | 'bank_transfer' | 'cheque' | 'wallet' | 'online_wallet' | 'card' | 'pdc' | 'contra';
   tab?: 'bills' | 'orders' | 'payments';
   sortBy?: string;
   sortDir?: SortDirection;
@@ -105,6 +115,15 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     sortDir: opt(raw.sortDir),
     dateFrom: opt(raw.dateFrom),
     dateTo: opt(raw.dateTo),
+    docNo: opt(raw.docNo),
+    numberFrom: opt(raw.numberFrom),
+    numberTo: opt(raw.numberTo),
+    documentStatus: opt(raw.documentStatus),
+    bankAccountId: opt(raw.bankAccountId),
+    minAmount: opt(raw.minAmount),
+    maxAmount: opt(raw.maxAmount),
+    minBalance: opt(raw.minBalance),
+    maxBalance: opt(raw.maxBalance),
   });
 
   if (!parsed.success) {
@@ -120,7 +139,10 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
   const recordStatus: 'active' | 'inactive' | 'all' | undefined =
     rawStatus === 'archived' ? 'inactive' : rawStatus;
   const customerIds = parsed.data.customerIds?.split(',').map((s) => s.trim());
+  const { docNo, numberFrom, numberTo, documentStatus, bankAccountId, minAmount, maxAmount, minBalance, maxBalance } = parsed.data;
   const hasFilter =
+    Boolean(docNo || numberFrom || numberTo || documentStatus || bankAccountId) ||
+    Boolean(minAmount || maxAmount || minBalance || maxBalance) ||
     Boolean(docType) ||
     Boolean(statusFilter && statusFilter !== 'all') ||
     Boolean(recordStatus) ||
@@ -159,6 +181,8 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     sortDir,
     dateFrom,
     dateTo,
+    docNo, numberFrom, numberTo, documentStatus, bankAccountId,
+    minAmount, maxAmount, minBalance, maxBalance,
     isActive,
   };
 }

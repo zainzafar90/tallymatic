@@ -13,7 +13,7 @@ describe('Wave 2 opening balance helpers', () => {
     expect(parseCsvIsoDate('not-a-date')).toBeNull();
   });
 
-  it('formats opening balance vouchers cleanly for both new and legacy rows', () => {
+  it('labels verified openings and ignores user-controlled opening markers', () => {
     expect(
       formatPartyVoucherDetails({
         voucherType: 'JN', voucherNo: 'OB-MAIN-2627-0001', reference: 'INV-9692',
@@ -30,10 +30,24 @@ describe('Wave 2 opening balance helpers', () => {
 
     expect(
       formatPartyVoucherDetails({
-        voucherType: 'SI', voucherNo: 'OB-9692', reference: null,
-        memo: null, reversalOfEntryId: null, sourceEntityType: null,
+        voucherType: 'JN', voucherNo: 'JN-9692', reference: null,
+        memo: null, reversalOfEntryId: null, sourceEntityType: null, documentOrigin: 'opening_balance',
       })
     ).toBe('Opening Balance');
+
+    expect(
+      formatPartyVoucherDetails({
+        voucherType: 'SI', voucherNo: 'OB-9692', reference: 'OPENING-BALANCE',
+        memo: 'Customer Opening Balance', reversalOfEntryId: null, sourceEntityType: null,
+      })
+    ).toBe('Sale Invoice');
+
+    expect(
+      formatPartyVoucherDetails({
+        voucherType: 'VI', voucherNo: 'OB-9300', reference: 'OPENING-BALANCE',
+        memo: 'Supplier Opening Balance', reversalOfEntryId: null, documentOrigin: 'transaction',
+      })
+    ).toBe('Supplier Bill');
 
     expect(
       formatPartyVoucherDetails({
@@ -41,6 +55,23 @@ describe('Wave 2 opening balance helpers', () => {
         memo: null, reversalOfEntryId: null, sourceEntityType: null,
       })
     ).toBe('Sale Invoice');
+  });
+
+  it('uses the active default only for an omitted or blank Business Unit code', () => {
+    const input = {
+      side: 'customer' as const, entryDate: '2026-07-01', defaultUnitId: 'u-1',
+      unitByCode: new Map([['MOB', 'u-2']]),
+      partyByCode: new Map([['CUS', { id: 'c-1', accountNumber: 'CUS', businessName: 'Customer' }]]),
+      existingKeys: new Set<string>(),
+      parsed: ['  ', ' mob ', 'Oops'].map((divisioncode, i) => ({
+        accountnumber: 'CUS', invoiceno: 'I-' + i, amount: '925', divisioncode,
+      })),
+    };
+    const result = validatePartyOpeningRows(input);
+
+    expect(result.validRows.map(r => r.unitId)).toEqual(['u-1', 'u-2']);
+    expect(result.errors).toEqual([{ row: 4, reason: expect.stringContaining('OOPS') }]);
+    expect(validatePartyOpeningRows({ ...input, defaultUnitId: undefined }).errors.map(r => r.row)).toEqual([2, 4]);
   });
 
   it('validates multiple bill-wise rows per party and rejects duplicates or post-cutover dates', () => {

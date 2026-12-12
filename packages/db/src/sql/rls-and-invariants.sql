@@ -290,6 +290,28 @@ CREATE TRIGGER trg_terminal_pdc
 BEFORE UPDATE OR DELETE ON post_dated_cheques
 FOR EACH ROW EXECUTE FUNCTION enforce_terminal_pdc();
 
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_claim_surplus' AND conrelid = 'claims'::regclass) THEN
+    ALTER TABLE claims ADD CONSTRAINT chk_claim_surplus CHECK (
+      (customer_credit_leftover_minor IS NULL AND cash_refund_minor IS NULL)
+      OR (customer_credit_leftover_minor IS NOT NULL AND cash_refund_minor IS NOT NULL
+        AND customer_credit_leftover_minor >= 0 AND cash_refund_minor >= 0
+        AND (customer_credit_leftover_minor = 0 OR cash_refund_minor = 0)
+        AND customer_credit_leftover_minor + cash_refund_minor <= approved_amount_minor)
+    );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_claim_supplier_outcome' AND conrelid = 'claims'::regclass) THEN
+    ALTER TABLE claims ADD CONSTRAINT chk_claim_supplier_outcome CHECK (
+      supplier_rma_outcome IS NULL OR (
+        claim_status = 'settled' AND quarantine_lot_id IS NOT NULL
+        AND resolution IN ('direct_swap', 'invoice_credit')
+        AND supplier_rma_outcome IN ('supplier_replacement', 'supplier_credit', 'written_off')
+      )
+    );
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION enforce_terminal_claim()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -304,6 +326,32 @@ DROP TRIGGER IF EXISTS trg_terminal_claim ON claims;
 CREATE TRIGGER trg_terminal_claim
 BEFORE UPDATE OR DELETE ON claims
 FOR EACH ROW EXECUTE FUNCTION enforce_terminal_claim();
+
+CREATE OR REPLACE FUNCTION enforce_sales_order_progress()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.status IN ('fulfilled', 'cancelled') THEN
+    RAISE EXCEPTION 'Cannot leave terminal Sales Order status %', OLD.status USING ERRCODE = '23514';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.doc_type = 'SO' AND NEW.status = 'fulfilled' AND (
+    NOT EXISTS (SELECT FROM sales_order_lines WHERE organization_id = NEW.organization_id AND order_id = NEW.id)
+    OR EXISTS (
+      SELECT FROM sales_order_lines WHERE organization_id = NEW.organization_id AND order_id = NEW.id
+        AND (qty_dispatched <> qty_ordered OR qty_invoiced <> qty_ordered)
+    )
+  ) THEN
+    RAISE EXCEPTION 'Incomplete Sales Order cannot be fulfilled' USING ERRCODE = '23514';
+  END IF;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_sales_order_progress ON sales_orders;
+CREATE TRIGGER trg_sales_order_progress
+BEFORE UPDATE OF status OR DELETE ON sales_orders
+FOR EACH ROW EXECUTE FUNCTION enforce_sales_order_progress();
 
 CREATE OR REPLACE FUNCTION enforce_terminal_void_invoice()
 RETURNS TRIGGER AS $$
@@ -344,32 +392,43 @@ ALTER TABLE sales_invoices
   );
 
 -- Idempotent backfill of opening_balance origin for legacy AR/AP opening documents
-UPDATE sales_invoices si
-SET origin = 'opening_balance'
-WHERE si.origin = 'transaction'
-  AND si.status <> 'voided'
-  AND (
-    si.reference = 'OPENING-BALANCE'
-    OR si.invoice_number LIKE 'OB-%'
-    OR EXISTS (
-      SELECT 1 FROM journal_entries je
-      WHERE je.id = si.journal_entry_id
-        AND (je.source_entity_type = 'opening_balance' OR je.memo LIKE 'Customer Opening Balance%')
-    )
-  );
-
+WITH documents AS (
+  SELECT id, organization_id, journal_entry_id, invoice_number AS number, total_minor,
+         'customer' AS party_type, customer_id AS party_id
+    FROM sales_invoices
+   WHERE doc_type = 'SI' AND origin = 'transaction' AND status <> 'voided'
+  UNION ALL
+  SELECT id, organization_id, journal_entry_id, bill_number, total_minor, 'supplier', supplier_id
+    FROM supplier_bills
+   WHERE doc_type = 'VI' AND origin = 'transaction' AND status <> 'voided'
+), verified AS (
+  SELECT d.id, d.organization_id, d.party_type
+    FROM documents d
+    JOIN journal_entries je ON (je.organization_id, je.id) = (d.organization_id, d.journal_entry_id)
+    JOIN journal_lines jl ON (jl.organization_id, jl.journal_entry_id) = (je.organization_id, je.id)
+    JOIN accounts a ON (a.organization_id, a.id) = (jl.organization_id, jl.account_id)
+   WHERE je.voucher_type = 'JN' AND je.status = 'posted' AND je.reversal_of_entry_id IS NULL
+     AND (je.source_entity_type = 'opening_balance'
+          OR (je.source_entity_type IS NULL AND je.reference = d.number
+              AND je.memo LIKE initcap(d.party_type) || ' Opening Balance%'))
+   GROUP BY d.id, d.organization_id, d.party_type, d.party_id, d.total_minor
+  HAVING COUNT(*) = 2 AND d.total_minor > 0
+     AND BOOL_OR(jl.party_type = d.party_type AND jl.party_id = d.party_id AND
+          CASE WHEN d.party_type = 'customer' THEN a.code = '230201' AND jl.debit_base_minor = d.total_minor
+               ELSE a.code = '120101' AND jl.credit_base_minor = d.total_minor END)
+     AND BOOL_OR(a.code = '310201' AND
+          CASE WHEN d.party_type = 'customer' THEN jl.credit_base_minor = d.total_minor
+               ELSE jl.debit_base_minor = d.total_minor END)
+), customer_openings AS (
+  UPDATE sales_invoices si
+     SET origin = 'opening_balance'
+    FROM verified v
+   WHERE v.party_type = 'customer' AND (si.organization_id, si.id) = (v.organization_id, v.id)
+)
 UPDATE supplier_bills sb
-SET origin = 'opening_balance'
-WHERE sb.origin = 'transaction'
-  AND sb.status <> 'voided'
-  AND (
-    sb.bill_number LIKE 'OB-%'
-    OR EXISTS (
-      SELECT 1 FROM journal_entries je
-      WHERE je.id = sb.journal_entry_id
-        AND (je.source_entity_type = 'opening_balance' OR je.memo LIKE 'Supplier Opening Balance%')
-    )
-  );
+   SET origin = 'opening_balance'
+  FROM verified v
+ WHERE v.party_type = 'supplier' AND (sb.organization_id, sb.id) = (v.organization_id, v.id);
 
 ALTER TABLE sales_invoices
   DROP CONSTRAINT IF EXISTS chk_si_origin,
@@ -1570,6 +1629,12 @@ CREATE INDEX IF NOT EXISTS idx_products_org_status_price
 
 CREATE INDEX IF NOT EXISTS idx_si_org_date_id
   ON sales_invoices (organization_id, invoice_date DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_sr_org_date_id
+  ON sales_receipts (organization_id, receipt_date DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_po_org_date_id
+  ON purchase_orders (organization_id, order_date DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_vi_org_date_id
   ON supplier_bills (organization_id, bill_date DESC, id DESC);

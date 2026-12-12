@@ -34,6 +34,24 @@ describe('Wave 3: allowlisted sorting & pagination parser', () => {
     expect(ascSql).toContain('"products"."id" asc');
   });
 
+  it('matches a non-null date index with the same deterministic direction for ties', () => {
+    for (const sortDir of ['asc', 'desc'] as const) {
+      const order = buildAllowlistedOrder({ map: { date: products.createdAt }, sortBy: 'date', sortDir, fallback, tieBreaker: products.id });
+
+      expect(order.map(clause => dialect.sqlToQuery(clause).sql)).toEqual([
+        '"products"."created_at" ' + sortDir, '"products"."id" ' + sortDir,
+      ]);
+    }
+  });
+
+  it('accepts signed exact bounds, enforcing minor units and document order', () => {
+    expect(parseListPageQuery({ minBalance: '-1.02', maxBalance: '-1.01' }).isActive).toBe(true);
+    expect(parseListPageQuery({ numberFrom: 'kv-0001', numberTo: 'KV-0001' }).isActive).toBe(true);
+    expect(() => parseListPageQuery({ minAmount: '9007199254740992.02', maxAmount: '9007199254740992.01' })).toThrow();
+    expect(() => parseListPageQuery({ minAmount: '0.001' })).toThrow();
+    expect(() => parseListPageQuery({ numberFrom: 'Kv-003', numberTo: 'KV-002' })).toThrow();
+  });
+
   it('parses sort/filter/tab query parameters and rejects unsafe sortBy values', () => {
     const parsed = parseListPageQuery({
       limit: '25',

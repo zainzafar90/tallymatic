@@ -1,18 +1,16 @@
+import { salesListQuery, type SalesListParams } from './sales-register-params';
+import type { StatementLineItemDto } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { partyDirectoryQuery, type DirectoryContact, type DirectoryParams } from '../masters/party-directory.api';
 
-export interface SalesReceiptsQueryParams {
-  limit?: number;
-  offset?: number;
-  q?: string;
+export interface SalesReceiptsQueryParams extends SalesListParams {
   paymentMode?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  sortBy?: string;
-  sortDir?: 'asc' | 'desc';
+  bankAccountId?: string;
 }
 
 export interface SalesReceiptsRegisterResponse {
   totalReceipts?: number;
+  bankAccounts: Array<{ id: string; code: string; name: string }>;
   totalCollected: number;
   totalWht: number;
   receipts: Array<{
@@ -41,7 +39,7 @@ export interface SalesReceiptsRegisterResponse {
 export interface SalesCustomersResponse {
   totalCustomers: number;
   totalOpenBalance: number;
-  customers: Array<{
+  customers: Array<DirectoryContact & {
     id: string;
     accountNumber: string;
     name: string;
@@ -51,14 +49,6 @@ export interface SalesCustomersResponse {
     openBalance: number;
     defaultDiscountPct: number;
   }>;
-}
-
-export interface StatementLineItemDto {
-  productCode: string;
-  productName: string;
-  qty: number;
-  unitPrice: number;
-  lineTotal: number;
 }
 
 export interface CustomerStatementResponse {
@@ -86,77 +76,11 @@ export interface CustomerStatementResponse {
 }
 
 export function fetchSalesReceipts(params?: SalesReceiptsQueryParams, signal?: AbortSignal): Promise<SalesReceiptsRegisterResponse> {
-  const qs = new URLSearchParams();
-
-  if (params?.limit !== undefined) {
-    qs.set('limit', String(params.limit));
-  }
-
-  if (params?.offset) {
-    qs.set('offset', String(params.offset));
-  }
-
-  if (params?.q?.trim()) {
-    qs.set('q', params.q.trim());
-  }
-
-  if (params?.paymentMode && params.paymentMode !== 'all') {
-    qs.set('paymentMode', params.paymentMode);
-  }
-
-  if (params?.dateFrom) {
-    qs.set('dateFrom', params.dateFrom);
-  }
-
-  if (params?.dateTo) {
-    qs.set('dateTo', params.dateTo);
-  }
-
-  if (params?.sortBy) {
-    qs.set('sortBy', params.sortBy);
-    qs.set('sortDir', params.sortDir ?? 'desc');
-  }
-
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
-
-  return requestJson<SalesReceiptsRegisterResponse>(`/api/sales/receipts${suffix}`, { signal });
+  return requestJson<SalesReceiptsRegisterResponse>('/api/sales/receipts' + salesListQuery(params), { signal });
 }
 
-export function fetchSalesCustomers(params?: SalesReceiptsQueryParams, signal?: AbortSignal): Promise<SalesCustomersResponse> {
-  const qs = new URLSearchParams();
-
-  if (params?.limit !== undefined) {
-    qs.set('limit', String(params.limit));
-  }
-
-  if (params?.offset) {
-    qs.set('offset', String(params.offset));
-  }
-
-  if (params?.q?.trim()) {
-    qs.set('q', params.q.trim());
-  }
-
-  if (params?.paymentMode && params.paymentMode !== 'all') {
-    qs.set('paymentMode', params.paymentMode);
-  }
-
-  if (params?.dateFrom) {
-    qs.set('dateFrom', params.dateFrom);
-  }
-
-  if (params?.dateTo) {
-    qs.set('dateTo', params.dateTo);
-  }
-
-  if (params?.sortBy) {
-    qs.set('sortBy', params.sortBy);
-    qs.set('sortDir', params.sortDir ?? 'desc');
-  }
-
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
-
-  return requestJson<SalesCustomersResponse>(`/api/sales/customers${suffix}`, { signal });
+export function fetchSalesCustomers(params?: DirectoryParams, signal?: AbortSignal): Promise<SalesCustomersResponse> {
+  return requestJson<SalesCustomersResponse>('/api/sales/customers' + partyDirectoryQuery(params), { signal });
 }
 
 export function fetchCustomerStatement(

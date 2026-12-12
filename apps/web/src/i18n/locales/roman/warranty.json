@@ -53,6 +53,8 @@
     "writeOff": "Nuqsan Write Off Karein",
     "closed": "Band",
     "status": {
+      "notRequired": "Supplier RMA ki zaroorat nahi",
+      "needsReview": "Quarantine Stock check karein",
       "openWithSupplier": "Supplier ke paas open",
       "unrecoverable": "Wasool nahi ho sakta",
       "supplierReplacement": "Supplier ne badal diya",

@@ -152,6 +152,10 @@ export function serializeSafeCsv(
   rows: Array<Record<string, string | number | null | undefined>>
 ): string {
   const esc = (val: unknown): string => {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return String(val);
+    }
+
     const raw = val === null || val === undefined ? '' : String(val);
     const safe = neutralizeSpreadsheetFormula(raw);
 

@@ -67,8 +67,9 @@ export function createPdfRoutes(db: TezAccountDb, adminDb?: TezAccountDb) {
           throw new NotFoundError('Khata statement link not found');
         }
 
-        const stmt = await getCustomerStatement(db, match.organizationId, match.customerId, { fromDate, toDate, detailed: isDet });
-        const key = hashPdfCacheKey('stmt-c', match.organizationId, { kind: 'customer', day: toDate ? '' : todayIsoDate(), detailed: isDet, stmt });
+        const source = await getCustomerStatement(db, match.organizationId, match.customerId, { fromDate, toDate, detailed: isDet });
+        const stmt = { ...source, rows: source.rows.map(row => ({ ...row, notes: undefined })) };
+        const key = hashPdfCacheKey('stmt-public-c', match.organizationId, { kind: 'customer', day: toDate ? '' : todayIsoDate(), detailed: isDet, stmt });
         const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }));
 
         return new Response(new Uint8Array(bytes), {
@@ -123,7 +124,7 @@ export function createPdfRoutes(db: TezAccountDb, adminDb?: TezAccountDb) {
       const { id } = c.req.valid('param');
       const { fromDate, toDate, detailed, download } = c.req.valid('query');
       const isDet = isTruthyFlag(detailed);
-      const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate, detailed: isDet });
+      const stmt = await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate, includeClaimItems: true, detailed: isDet });
       const key = hashPdfCacheKey('stmt-c', c.get('organizationId'), { kind: 'customer', day: toDate ? '' : todayIsoDate(), detailed: isDet, stmt });
       const bytes = await getOrRenderCachedPdf(key, () => renderPartyStatementPdf('customer', { ...stmt, party: stmt.customer }));
 

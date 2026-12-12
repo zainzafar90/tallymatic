@@ -1,5 +1,5 @@
 import { and, eq, gte, lte, ne } from 'drizzle-orm';
-import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
+import { advanceSalesOrder, quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs, claims, commissionPayouts, customers, fiscalOutboxEvents, fulfillmentNotes,
   invoiceUnitSlices, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders,
@@ -7,6 +7,7 @@ import {
 } from '@tezaccount/db';
 import type { VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { recordSalesOrderProgressTx } from './sales-order-progress.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
@@ -94,7 +95,7 @@ export async function voidSalesInvoice(
           }
 
           const [sourceDoc] = await tx
-            .select({ id: salesOrders.id, docType: salesOrders.docType, status: salesOrders.status, version: salesOrders.version })
+            .select({ id: salesOrders.id, organizationId: salesOrders.organizationId, docType: salesOrders.docType, status: salesOrders.status, version: salesOrders.version })
             .from(salesOrders)
             .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, inv.sourceOrderId)))
             .for('update');
@@ -108,8 +109,9 @@ export async function voidSalesInvoice(
             await tx.update(salesOrders).set({ status: nextStatus, version: sourceDoc.version + 1, updatedAt: new Date() })
               .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, sourceDoc.id)));
           } else if (sourceDoc) {
-            await tx.update(salesOrders).set({ status: 'approved', updatedAt: new Date() })
-              .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, sourceDoc.id)));
+            const next = advanceSalesOrder(sourceDoc.status, 'INVOICE_VOIDED', []);
+
+            await recordSalesOrderProgressTx(tx, sourceDoc, next);
           }
         }
 

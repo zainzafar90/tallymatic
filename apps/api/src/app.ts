@@ -90,7 +90,7 @@ export function createApp(options: CreateAppOptions) {
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : null),
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Branch-Id', 'X-Billing-Admin-Token', 'X-Request-Id'],
+      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Branch-Id', 'X-Pos-Expected-Total-Minor', 'X-Billing-Admin-Token', 'X-Request-Id'],
       exposeHeaders: ['X-Request-Id'],
       credentials: true,
     })

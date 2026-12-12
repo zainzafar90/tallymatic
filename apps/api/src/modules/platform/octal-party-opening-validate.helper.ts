@@ -55,10 +55,20 @@ export function validatePartyOpeningRows(params: {
 
     const code = (r.accountnumber || r.accountno || r.code || '').toUpperCase().trim();
     const amountMinor = sanitizeMoneyCsv(r.amount ?? r.balance ?? r.openingbalance);
-    const unitId = (r.divisioncode ? params.unitByCode.get(r.divisioncode.toUpperCase()) : undefined) ?? params.defaultUnitId;
+    const division = (r.divisioncode ?? '').trim().toUpperCase();
+    const unitId = division ? params.unitByCode.get(division) : params.defaultUnitId;
 
-    if (!code || amountMinor === null || amountMinor <= 0n || !unitId) {
-      errors.push({ row: i + 2, reason: 'Requires existing accountNumber/code, positive amount, and active division' });
+    if (!unitId) {
+      const reason = division
+        ? `Unknown or inactive Business Unit code ${division}`
+        : 'Specify divisionCode or configure one active default Business Unit';
+
+      errors.push({ row: i + 2, reason });
+      continue;
+    }
+
+    if (!code || amountMinor === null || amountMinor <= 0n) {
+      errors.push({ row: i + 2, reason: 'Requires existing accountNumber/code and positive amount' });
       continue;
     }
 

@@ -80,7 +80,7 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
       data: {
         customerId,
         invoiceDate: today,
-        lines: [{ productId, qty: 1, unitPriceMajor: '3500', taxRatePct: 0 }],
+        lines: [{ productId, qty: 1, unitPriceMajor: '3500', discountPct: 10, taxRatePct: 0 }],
       },
     });
 
@@ -99,17 +99,25 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     const dialog = page.getByRole('dialog');
 
     await expect(dialog.getByRole('combobox', { name: 'Invoice & Item' })).toHaveValue(new RegExp(productName));
+    await expect(dialog.getByRole('spinbutton')).toHaveValue('3150.00');
+    await dialog.getByRole('textbox', { name: 'Notes', exact: true }).fill('Keep original receipt');
     await dialog.getByRole('button', { name: 'Post Claim' }).click();
     await expect(page.getByText(/Logged warranty claim:/i)).toBeVisible({ timeout: 15_000 });
 
+    await assertE2eTenantInvariants(request, 'e2e-claims-rma-open');
     await page.goto('/inventory/warranty');
     await expect(page.getByRole('heading', { name: 'Stock Warranty & Supplier Claims' })).toBeVisible();
 
-    const claimCard = page.locator('div', { hasText: productName }).filter({ has: page.getByRole('button', { name: 'Supplier Replaced Stock' }) }).first();
+    const claimCard = page.getByRole('group', { name: /^CLM-/ }).filter({ hasText: productName });
 
-    await expect(claimCard).toBeVisible();
+    await expect(claimCard).toContainText('Keep original receipt');
+    await claimCard.getByRole('textbox', { name: 'Notes', exact: true }).fill('Replacement received');
     await claimCard.getByRole('button', { name: 'Supplier Replaced Stock' }).click();
     await expect(page.getByText(/Settled supplier claim:/i)).toBeVisible({ timeout: 15_000 });
+
+    await expect(claimCard).toContainText('Keep original receipt');
+    await expect(claimCard).toContainText('Replacement received');
+    await expect(claimCard).toContainText('Supplier replacement');
 
     guard.assertClean();
     await assertE2eTenantInvariants(request, 'e2e-claims-rma-settled');

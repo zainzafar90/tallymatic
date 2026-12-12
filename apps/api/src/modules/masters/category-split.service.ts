@@ -1,6 +1,13 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { categories, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { SplitFlatCategoriesInput } from '@tezaccount/shared';
+import { DomainError } from '../../infra/errors.js';
+
+function assertActiveDestination(row: { status: string; name: string } | undefined) {
+  if (row && row.status !== 'active') {
+    throw new DomainError(`Category "${row.name}" is archived`, 400, 'ARCHIVED_CATEGORY');
+  }
+}
 
 function parentMatchClause(parentId: string | null) {
   return parentId === null ? isNull(categories.parentId) : eq(categories.parentId, parentId);
@@ -21,7 +28,7 @@ export async function applyFlatCategorySplits(db: TezAccountDb, orgId: string, i
         .limit(1);
 
       if (!target || target.parentId !== null || target.status !== 'active') {
-        continue;
+        throw new DomainError('Category changed since preview. Refresh the list.', 409, 'CATEGORY_SPLIT_CONFLICT');
       }
 
       let currentParentId: string | null = null;
@@ -30,10 +37,12 @@ export async function applyFlatCategorySplits(db: TezAccountDb, orgId: string, i
 
       for (const seg of ancestorSegments) {
         const [found] = await tx
-          .select({ id: categories.id })
+          .select({ id: categories.id, status: categories.status, name: categories.name })
           .from(categories)
           .where(and(eq(categories.organizationId, orgId), parentMatchClause(currentParentId), sql`LOWER(${categories.name}) = LOWER(${seg})`))
           .limit(1);
+
+        assertActiveDestination(found);
 
         if (found) {
           currentParentId = found.id;
@@ -52,11 +61,11 @@ export async function applyFlatCategorySplits(db: TezAccountDb, orgId: string, i
       }
 
       if (!currentParentId || currentParentId === target.id) {
-        continue;
+        throw new DomainError('Cannot split a category into itself', 400, 'CATEGORY_CYCLE');
       }
 
       const [existingLeaf] = await tx
-        .select({ id: categories.id })
+        .select({ id: categories.id, status: categories.status, name: categories.name })
         .from(categories)
         .where(
           and(
@@ -67,6 +76,8 @@ export async function applyFlatCategorySplits(db: TezAccountDb, orgId: string, i
           )
         )
         .limit(1);
+
+      assertActiveDestination(existingLeaf);
 
       if (existingLeaf) {
         await tx

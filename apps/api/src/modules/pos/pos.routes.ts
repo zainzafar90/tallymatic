@@ -7,10 +7,11 @@ import {
   requireRoles,
   type ApiEnv,
 } from '../../infra/tenant-context.js';
-import { getCustomerPriceListRates, getPriceListRatesById } from '../inventory/price-lists-helpers.js';
+import { getPriceListRatesById } from '../inventory/price-lists-helpers.js';
 import { runPosCheckout } from './pos-checkout.service.js';
+import { getPosCustomerPrices } from './pos-prices.query.js';
 
-const customerIdParam = z.object({ customerId: z.string().uuid() });
+const customerIdParam = z.object({ customerId: z.union([z.literal('walk-in'), z.string().uuid()]) });
 const priceListIdParam = z.object({ priceListId: z.string().uuid() });
 const productIdsQuery = z.object({
   productIds: z
@@ -43,7 +44,7 @@ export function createPosRoutes(db: TezAccountDb) {
       const resolvedOverride = priceListId === 'none' ? null : priceListId;
 
       return c.json(
-        await getCustomerPriceListRates(db, c.get('organizationId'), customerId, scopedIds, resolvedOverride)
+        await getPosCustomerPrices(db, c.get('organizationId'), customerId === 'walk-in' ? undefined : customerId, scopedIds, resolvedOverride)
       );
     }
   );
@@ -93,6 +94,7 @@ export function createPosRoutes(db: TezAccountDb) {
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
         idempotencyKey: c.req.header('Idempotency-Key'),
+        legacyTotalMinor: c.req.header('X-Pos-Expected-Total-Minor'),
       });
 
       return c.json({ ok: true, ...res }, 201);

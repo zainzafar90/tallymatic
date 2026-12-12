@@ -1,8 +1,11 @@
-import type { CreateSupplierBillInput, RecordSupplierPaymentInput } from '@tezaccount/shared';
+import type { CreateSupplierBillInput, ListRanges, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type { PurchasesOverviewDto } from './purchases.types';
 
-export interface PurchasesOverviewParams {
+export interface PurchasesOverviewParams extends ListRanges {
+  registerOnly?: boolean;
+  filter?: string;
+  bankAccountId?: string;
   limit?: number;
   offset?: number;
   slim?: boolean;
@@ -30,6 +33,22 @@ export function fetchPurchasesOverview(params?: PurchasesOverviewParams, signal?
 
   if (params?.slim) {
     qs.set('slim', '1');
+  }
+
+  if (params?.registerOnly) {
+    qs.set('registerOnly', '1');
+  }
+
+  for (const key of ['bankAccountId', 'docNo', 'numberFrom', 'numberTo', 'minAmount', 'maxAmount', 'minBalance', 'maxBalance'] as const) {
+    const value = params?.[key];
+
+    if (value) {
+      qs.set(key, value);
+    }
+  }
+
+  if (params?.filter) {
+    qs.set(params.tab === 'bills' ? 'billType' : 'purchaseStatus', params.filter);
   }
 
   if (params?.tab) {

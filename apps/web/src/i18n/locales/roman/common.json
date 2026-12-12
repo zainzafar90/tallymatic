@@ -1,4 +1,19 @@
 {
+  "ranges": {
+    "advanced": "Mazeed filters",
+    "numberFrom": "Number se",
+    "numberTo": "Number tak",
+    "docNo": "Doc No.",
+    "minUnallocated": "Kam az kam ghair taqseem shuda",
+    "maxUnallocated": "Zyada se zyada ghair taqseem shuda",
+    "title": "Raqam ke filters",
+    "minAmount": "Kam az kam raqam",
+    "maxAmount": "Zyada se zyada raqam",
+    "minBalance": "Kam az kam baqaya",
+    "maxBalance": "Zyada se zyada baqaya",
+    "apply": "Filters lagayein",
+    "invalid": "Pehli had doosri se bari na ho. Raqam mein ashariya ke baad do tak hindse likhein."
+  },
   "actions": {
     "add": "Shamil karein",
     "cancel": "Cancel",

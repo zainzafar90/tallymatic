@@ -18,7 +18,6 @@ export interface InvoiceHeaderCardProps {
   customerFallback?: ComboboxOption;
   invoiceDate: string;
   dueDate: string;
-  reference: string;
   salespersonId: string;
   priceListId: string;
   appliedPriceListName?: string | null;
@@ -30,7 +29,6 @@ export interface InvoiceHeaderCardProps {
   onChangeCustomer: (id: string, hit?: SearchPartyHit) => void;
   onChangeDate: (val: string) => void;
   onChangeDueDate: (val: string) => void;
-  onChangeRef: (val: string) => void;
   onChangeSalesperson: (val: string) => void;
   onChangePriceList: (val: string) => void;
   onChangeNotes: (val: string) => void;
@@ -45,8 +43,8 @@ const mapCustomerOption = (c: SearchPartyHit, termLabel: string): ComboboxOption
 
 export function InvoiceHeaderCard({
   salespeople, priceLists = [], activeCustomerId, selectedCustomer, customerFallback,
-  invoiceDate, dueDate, reference, salespersonId, priceListId, appliedPriceListName, notes, currencyPrefix,
-  moreOpen, onToggleMore, onCreateCustomer, onChangeCustomer, onChangeDate, onChangeDueDate, onChangeRef,
+  invoiceDate, dueDate, salespersonId, priceListId, appliedPriceListName, notes, currencyPrefix,
+  moreOpen, onToggleMore, onCreateCustomer, onChangeCustomer, onChangeDate, onChangeDueDate,
   onChangeSalesperson, onChangePriceList, onChangeNotes,
 }: InvoiceHeaderCardProps) {
   const { t } = useTranslation(['sales', 'common']);
@@ -103,7 +101,6 @@ export function InvoiceHeaderCard({
       {moreOpen && (
         <>
           <Input type="date" label={t('header.dueDateOptional')} value={dueDate} onChange={(e) => onChangeDueDate(e.target.value)} />
-          <Input label={t('header.refOrder')} placeholder={t('common:states.optional')} value={reference} onChange={(e) => onChangeRef(e.target.value)} />
           {salespeople.length > 0 && (
             <Select
               label={t('header.salesperson')}

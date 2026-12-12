@@ -18,7 +18,9 @@
     },
     "postInvoice": "Post Invoice",
     "saveAndNew": "Save & New",
-    "totalUpdating": "Total is still updating. Try again in a moment."
+    "totalUpdating": "Total is still updating. Try again in a moment.",
+    "updatingTotal": "Updating invoice total…",
+    "previewFailed": "Could not confirm the invoice total"
   },
   "header": {
     "customerPlaceholder": "Type to search customer...",
@@ -30,7 +32,7 @@
     "priceTierAuto": "Auto (Customer / Default)",
     "priceTierStandard": "Standard (Retail)",
     "dueDateOptional": "Due Date (Optional)",
-    "refOrder": "Ref / Order #",
+
     "salesperson": "Salesperson",
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Shown on printed invoice...",
@@ -59,6 +61,8 @@
     "productPlaceholder": "Type SKU or product...",
     "stockQty": "Q: {{qty}}",
     "priceListApplied": "Wholesale Price List rate applied ({{price}})",
+    "requiredPrice": "Your account requires a rate of {{price}}.",
+    "belowPurchaseCost": "The price after discounts and before tax is below purchase cost.",
     "oversold": "Only {{stock}} in stock (oversale warning)",
     "autoFifo": "Auto FIFO",
     "defaultDivision": "Default",
@@ -84,6 +88,12 @@
     "inStock": "Stock on Hand"
   },
   "inlineReceipt": {
+    "add": "Add another receipt",
+    "remove": "Remove receipt",
+    "row": "Receipt {{number}}",
+    "invalidAmount": "Enter a positive amount for every receipt",
+    "excess": "Receipts exceed the invoice total",
+    "remaining": "Remaining on invoice",
     "title": "Add Immediate Receipt (Optional Cash / Bank Payment)",
     "paying": "Paying",
     "receiving": "Receiving",
@@ -124,8 +134,8 @@
     "loadFailed": "Failed to load sales invoices",
     "loading": "Loading sales invoices...",
     "title": "Sales Invoices & Credit Notes",
-    "subtitle_one": "{{total}} document · Page Unpaid: {{unpaid}}",
-    "subtitle_other": "{{total}} documents · Page Unpaid: {{unpaid}}",
+    "subtitle_one": "{{total}} document · Unpaid {{unpaid}}",
+    "subtitle_other": "{{total}} documents · Unpaid {{unpaid}}",
     "batchInvoices": "Batch Invoices",
     "returnClaim": "Return / Claim",
     "recordReceipt": "Record Receipt",
@@ -270,6 +280,10 @@
     "quotationCount_other": "{{count}} quotations",
     "orderCount": "{{orders}} · {{dispatches}}",
     "newQuotation": "New Quotation",
+    "searchOrders": "Search order #, Doc No., customer, mobile, or notes...",
+    "partiallyDispatched": "Partly dispatched",
+    "partiallyInvoiced": "Partly invoiced",
+    "dispatchesOnPage": "Dispatch notes for orders on this page",
     "newOrder": "New Order",
     "quotationsTab": "Quotations ({{n}})",
     "ordersTab": "Sales Orders ({{n}})",
@@ -294,11 +308,12 @@
     "dispatches_other": "{{count}} dispatch notes"
   },
   "quotations": {
-    "searchPlaceholder": "Search quotation #, Doc No., or customer...",
+    "searchPlaceholder": "Quotation #, Doc No. or customer",
     "loadFailed": "Failed to load quotations",
     "loading": "Loading quotations...",
     "workbenchSubtitle": "Edit lines, check last purchase rates, print PDF, or approve directly into a posted Sales Invoice.",
     "filters": {
+      "mobile": "Customer mobile",
       "all": "All",
       "inProgress": "In Progress",
       "invoiced": "Invoiced",
@@ -348,6 +363,12 @@
     }
   },
   "statement": {
+    "itemDiscount": "discount",
+    "itemTax": "tax",
+    "invoiceCredit": "Invoice credit",
+    "itemQty": "Qty",
+    "itemNet": "Net",
+    "currentOpenByUnit": "Current open by Business Unit",
     "title": "Customer Statement",
     "shareSummary": "Customer Statement — {{name}} ({{account}})\nClosing Balance: {{balance}}",
     "ledgerTable": "Ledger Table",
@@ -436,7 +457,10 @@
     },
     "overrideExpired": "Manager override: accept out-of-warranty claim",
     "previewSwap": "Will issue {{qty}} fresh replacement unit from stock & quarantine faulty item from {{invoice}} (balance unchanged).",
-    "previewCut": "Will cut {{amount}} directly off {{invoice}} (new balance: {{afterBalance}}). Other invoices stay untouched.",
+    "selectedLine": "Choose how to handle this item. Review both balances before posting.",
+    "fromLine": "Return or claim",
+    "previewCut": "Credit {{amount}} · {{invoice}} balance after {{afterBalance}}",
+    "afterCustomer": "Customer balance after this transaction {{amount}}",
     "defaultClaimReason": "Customer warranty return",
     "posting": "Posting...",
     "submitReturn": "Post Return & Cut Invoice",
@@ -477,7 +501,24 @@
     "statement": "Statement",
     "receipt": "Receipt"
   },
+  "register": {
+    "overdue": "Overdue",
+    "unallocated": "Unallocated",
+    "number": "Number",
+    "createdAt": "Created on",
+    "mode": "Payment mode",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "tax": "Tax",
+    "anyMode": "All methods",
+    "anyAccount": "All accounts",
+    "sortBy": "Sort by",
+    "ascending": "Sort ascending",
+    "descending": "Sort descending"
+  },
   "returnsPage": {
+    "subtitle_one": "{{total}} Credit Note",
+    "subtitle_other": "{{total}} Credit Notes",
     "title": "Returns & Claims"
   },
   "settlement": {

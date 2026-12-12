@@ -4,7 +4,6 @@ import {
   businessUnits,
   customers,
   journalLines,
-  organizations,
   receiptUnitAllocations,
   salesInvoices,
   salesReceipts,
@@ -13,15 +12,15 @@ import {
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
+import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
 
 export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: string, receiptId: string) {
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [[org], [rcp]] = await Promise.all([
-        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+      const [org, [rcp]] = await Promise.all([
+        loadOrgLetterheadTx(tx, organizationId),
         tx.select().from(salesReceipts).where(and(eq(salesReceipts.id, receiptId), eq(salesReceipts.organizationId, organizationId))).limit(1),
       ]);
 
@@ -55,7 +54,7 @@ export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: st
       const acctById = new Map(acctRows.map((a) => [a.id, a]));
 
       return {
-        org: mapOrgLetterhead(org),
+        org,
         receipt: {
           id: rcp.id, voucherNo: rcp.voucherNo, docType: rcp.docType, receiptDate: rcp.receiptDate,
           paymentMode: rcp.paymentMode, allocationMode: rcp.allocationMode,

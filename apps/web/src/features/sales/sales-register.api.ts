@@ -1,3 +1,4 @@
+import { salesListQuery, type SalesListParams } from './sales-register-params';
 import { requestJson } from '../../app/http-client';
 
 export interface SalesRegisterInvoiceRow {
@@ -52,10 +53,12 @@ export interface SalesRegisterProduct {
 
 export interface SalesRegisterResponse {
   totalInvoices?: number;
+  totalOpen?: number;
   invoices: SalesRegisterInvoiceRow[];
   customers: SalesRegisterCustomer[];
   products: SalesRegisterProduct[];
   businessUnits: Array<{ id: string; code: string; name: string }>;
+  supportsSplitReceipts?: boolean;
   bankAccounts: Array<{ code: string; name: string }>;
   salespeople: Array<{ id: string; name: string; commissionRatePct: number }>;
   priceLists?: Array<{ id: string; name: string; isDefault: boolean }>;
@@ -92,7 +95,7 @@ export interface SalesInvoiceDetailResponse {
   };
   lines: Array<{
     id: string; productId: string; productCode: string; productName: string;
-    businessUnitId?: string; unitName: string; lotCode: string; qty: number; creditedQty: number;
+    businessUnitId?: string; unitName: string; lotCode: string; qty: number; qtyBase?: number; claimedQty?: number; creditedQty: number;
     unitPrice: number; discount: number; tax: number; lineTotal: number; claimExpiresAt: string | null;
   }>;
   slices: Array<{ businessUnitId?: string; unitName: string; original: number; paid: number; credited: number; remaining: number }>;
@@ -110,8 +113,17 @@ export interface NewInvoiceLineInput {
   taxRatePct?: number;
 }
 
+export interface InvoiceReceiptInput {
+  amountMajor: string | number;
+  paymentMode?: string;
+  bankAccountCode?: string;
+  reference?: string;
+  notes?: string;
+}
+
 export interface CreateFullSalesInvoicePayload {
   customerId: string;
+  expectedTotalMinor?: string;
   priceListId?: string | null;
   invoiceDate: string;
   dueDate?: string;
@@ -120,57 +132,19 @@ export interface CreateFullSalesInvoicePayload {
   salespersonId?: string;
   overrideCreditLimit?: boolean;
   lines: NewInvoiceLineInput[];
-  inlineReceipt?: {
-    amountMajor: string | number;
-    paymentMode?: string;
-    bankAccountCode?: string;
-    reference?: string;
-    notes?: string;
-  };
+  inlineReceipt?: InvoiceReceiptInput;
+  inlineReceipts?: InvoiceReceiptInput[];
   idempotencyKey?: string;
 }
 
-export interface SalesRegisterParams {
-  limit?: number;
-  offset?: number;
-  q?: string;
+export interface SalesRegisterParams extends SalesListParams {
   slim?: boolean;
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
-  customerId?: string;
-  customerIds?: string[];
-  dateFrom?: string;
-  dateTo?: string;
-  sortBy?: string;
-  sortDir?: 'asc' | 'desc';
 }
 
 export function fetchSalesRegister(params?: SalesRegisterParams, signal?: AbortSignal): Promise<SalesRegisterResponse> {
-  const qs = new URLSearchParams();
-  const entries: Array<[string, string | undefined]> = [
-    ['limit', params?.limit !== undefined ? String(params.limit) : undefined],
-    ['offset', params?.offset ? String(params.offset) : undefined],
-    ['q', params?.q?.trim() || undefined],
-    ['slim', params?.slim ? '1' : undefined],
-    ['docType', params?.docType],
-    ['statusFilter', params?.statusFilter && params.statusFilter !== 'all' ? params.statusFilter : undefined],
-    ['customerId', params?.customerId],
-    ['customerIds', params?.customerIds?.length ? params.customerIds.join(',') : undefined],
-    ['dateFrom', params?.dateFrom],
-    ['dateTo', params?.dateTo],
-    ['sortBy', params?.sortBy],
-    ['sortDir', params?.sortBy ? (params.sortDir ?? 'desc') : undefined],
-  ];
-
-  for (const [k, v] of entries) {
-    if (v) {
-      qs.set(k, v);
-    }
-  }
-
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
-
-  return requestJson<SalesRegisterResponse>(`/api/sales/invoices${suffix}`, { signal });
+  return requestJson<SalesRegisterResponse>('/api/sales/invoices' + salesListQuery(params), { signal });
 }
 
 export function fetchSalesInvoiceDetail(id: string, signal?: AbortSignal): Promise<SalesInvoiceDetailResponse> {

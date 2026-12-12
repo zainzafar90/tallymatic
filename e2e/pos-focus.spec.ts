@@ -81,6 +81,7 @@ test.describe('POS focus between controls', () => {
 
     await expect(page.locator('[data-pos-product-id]').first()).toBeVisible();
     await page.keyboard.press('Enter');
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await page.keyboard.press('F9');
     await expect(dialog).toBeVisible();
     await expect(newSale).toBeFocused();

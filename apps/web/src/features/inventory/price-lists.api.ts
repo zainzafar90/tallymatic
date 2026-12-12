@@ -1,15 +1,5 @@
 import { requestJson } from '../../app/http-client';
 
-export interface PriceListItemDto {
-  id: string;
-  productId: string;
-  productCode: string;
-  productName: string;
-  basePrice: number;
-  customPrice: number;
-  overrideDiscounts: boolean;
-}
-
 export interface PriceListDto {
   id: string;
   name: string;
@@ -18,19 +8,50 @@ export interface PriceListDto {
   status: string;
   productCount: number;
   customerCount: number;
-  customerIds: string[];
-  customers: Array<{ id: string; name: string; accountNumber: string }>;
-  items: PriceListItemDto[];
+}
+
+export interface PriceListProduct {
+  id: string;
+  code: string;
+  name: string;
+  salePrice: string;
+  customPrice: string | null;
+  overrideDiscounts: boolean | null;
+}
+
+export interface PriceListCustomer {
+  id: string;
+  accountNumber: string;
+  name: string;
+  assigned: boolean;
 }
 
 export interface PriceListsOverviewResponse {
   priceLists: PriceListDto[];
-  products: Array<{ id: string; code: string; name: string; salePrice: number }>;
-  customers: Array<{ id: string; accountNumber: string; name: string }>;
+  selected: PriceListDto | null;
+  total: number;
 }
 
-export function fetchPriceListsOverview(): Promise<PriceListsOverviewResponse> {
-  return requestJson<PriceListsOverviewResponse>('/api/inventory/price-lists');
+const endpoint = '/api/inventory/price-lists';
+
+export function fetchPriceListsOverview(filter: string) {
+  return requestJson<PriceListsOverviewResponse>(endpoint + '?' + filter);
+}
+
+export function fetchPriceListOptions() {
+  return requestJson<{ priceLists: Pick<PriceListDto, 'id' | 'name' | 'isDefault'>[] }>(endpoint + '/options');
+}
+
+export function fetchPriceListCustomers(id: string, filter: string) {
+  return requestJson<{ customers: PriceListCustomer[]; total: number }>(
+    `${endpoint}/${encodeURIComponent(id)}/customers?${filter}`
+  );
+}
+
+export function fetchPriceListProducts(id: string, filter: string) {
+  return requestJson<{ products: PriceListProduct[]; total: number }>(
+    `${endpoint}/${encodeURIComponent(id)}/products?${filter}`
+  );
 }
 
 export function createPriceListApi(payload: {
@@ -47,7 +68,7 @@ export function createPriceListApi(payload: {
 export function savePriceListRatesApi(
   id: string,
   items: Array<{ productId: string; customPriceMajor: string | number; overrideDiscounts: boolean }>
-): Promise<{ ok: boolean; updated: number }> {
+): Promise<{ ok: boolean; updatedCount: number }> {
   return requestJson(`/api/inventory/price-lists/${encodeURIComponent(id)}/rates`, {
     method: 'PUT',
     body: JSON.stringify({ items }),
@@ -56,11 +77,12 @@ export function savePriceListRatesApi(
 
 export function assignPriceListCustomersApi(
   id: string,
-  customerIds: string[]
-): Promise<{ ok: boolean; assigned: number }> {
+  customerId: string,
+  assigned: boolean
+): Promise<{ ok: boolean; assignedCount: number }> {
   return requestJson(`/api/inventory/price-lists/${encodeURIComponent(id)}/customers`, {
     method: 'PUT',
-    body: JSON.stringify({ customerIds }),
+    body: JSON.stringify({ customerIds: assigned ? [customerId] : [], scopeCustomerIds: [customerId] }),
   });
 }
 

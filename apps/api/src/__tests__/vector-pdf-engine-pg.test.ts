@@ -1,4 +1,4 @@
-import { inflateSync } from 'node:zlib';
+import { extractPdfText } from './pdf-text.helper.js';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
@@ -121,12 +121,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Real Backend-Generated Vector PDF En
     expect(miniBytes.toString('latin1')).toContain('226.77');
     expect(miniBytes.toString('latin1')).toContain('/Count 1');
     const urduBytes = await assertValidPdf(await appA.request(`/api/sales/invoices/${inv.invoiceId}/pdf?template=urdu`), inv.invoiceNumber);
-    const urduText = [...urduBytes.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)]
-      .map((m) => inflateSync(Buffer.from(m[1] ?? '', 'latin1')).toString('latin1'))
-      .join('\n');
-    const urduShown = [...urduText.matchAll(/\[([^\]]*)\] TJ/g)]
-      .map((m) => [...(m[1] ?? '').matchAll(/<([0-9a-f]+)>/gi)].map((h) => Buffer.from(h[1] ?? '', 'hex').toString('latin1')).join(''))
-      .join('\n');
+    const urduShown = extractPdfText(urduBytes);
 
     expect(urduShown).toContain('Tareekh / Date');
     expect(urduBytes.toString('latin1')).not.toMatch(/Naskh/);

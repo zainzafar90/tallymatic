@@ -120,15 +120,32 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Wave 3: archive guards and historica
     expect(blockedProdVi.status).toBe(400);
     expect(((await blockedProdVi.json()) as { code?: string }).code).toBe('ARCHIVED_PRODUCT');
 
-    const offlinePos = await post('/api/pos/checkout', {
+    const retryId = `arc-offline-${sfx}`;
+    const sale = {
       saleDate: today,
       paymentMode: 'cash',
       tenderedMajor: '1500',
-      clientOfflineId: `arc-offline-${sfx}`,
+      clientOfflineId: retryId,
       lines: [{ productId: prodB.id, qty: 1, taxRatePct: 0 }],
-    }, `arc-offline-${sfx}`);
+    };
+    const staleOnline = await post('/api/pos/checkout', sale, retryId);
 
-    expect(offlinePos.status).toBe(201);
+    expect(staleOnline.status).toBe(400);
+    expect(await staleOnline.json()).toMatchObject({ code: 'ARCHIVED_PRODUCT' });
+    expect((await post('/api/pos/checkout', { ...sale, capturedOffline: true }, retryId)).status).toBe(400);
+
+    const queued = {
+      ...sale,
+      capturedOffline: true,
+      acceptedQuote: {
+        priceListId: null, totalMinor: '150000',
+        lines: [{ productId: prodB.id, unitPriceMinor: '150000', discountMinor: '0', lineTotalMinor: '150000' }],
+      },
+    };
+    const offlinePos = await post('/api/pos/checkout', queued, retryId);
+
+    expect(offlinePos.status, await offlinePos.clone().text()).toBe(201);
+    expect(await (await post('/api/pos/checkout', queued, retryId)).json()).toMatchObject({ replayed: true });
 
     const historicalReturn = await post('/api/sales/credits', {
       invoiceId: priorSiBody.invoiceId,

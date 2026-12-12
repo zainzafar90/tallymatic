@@ -96,3 +96,43 @@ export function calculateDocumentLine(input: LinePricingInput): LinePricingResul
     commissionMinor,
   };
 }
+
+export function defaultSalesDiscountBps(customerBps: number, itemBps: number, overrideDiscounts = false): number {
+  if (overrideDiscounts) {
+    return 0;
+  }
+
+  return customerBps > 0 ? customerBps : itemBps;
+}
+
+function compareRemainders(a: { idx: number; rem: bigint }, b: { idx: number; rem: bigint }): number {
+  if (a.rem === b.rem) {
+    return a.idx - b.idx;
+  }
+
+  return b.rem > a.rem ? 1 : -1;
+}
+
+export function splitPosDiscount(totalMinor: MinorUnits, grosses: MinorUnits[]): MinorUnits[] {
+  const grossSum = grosses.reduce((acc, g) => acc + g, 0n);
+
+  if (grossSum === 0n || totalMinor === 0n) {
+    return grosses.map(() => 0n);
+  }
+
+  const shares = grosses.map((g) => (totalMinor * g) / grossSum);
+  const byRemainder = grosses.map((g, idx) => ({ idx, rem: (totalMinor * g) % grossSum })).sort(compareRemainders);
+  let leftover = totalMinor - shares.reduce((acc, s) => acc + s, 0n);
+
+  for (const { idx } of byRemainder) {
+    const gross = grosses[idx] ?? 0n;
+    const share = shares[idx] ?? 0n;
+
+    if (leftover > 0n && share < gross) {
+      shares[idx] = share + 1n;
+      leftover -= 1n;
+    }
+  }
+
+  return shares;
+}

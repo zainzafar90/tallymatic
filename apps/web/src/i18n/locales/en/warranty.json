@@ -53,6 +53,8 @@
     "writeOff": "Write Off Loss",
     "closed": "Closed",
     "status": {
+      "notRequired": "No Supplier RMA required",
+      "needsReview": "Review Quarantine Stock",
       "openWithSupplier": "Open with supplier",
       "unrecoverable": "Unrecoverable",
       "supplierReplacement": "Supplier replacement",

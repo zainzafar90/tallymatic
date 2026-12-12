@@ -4,10 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
+import type { PriceListPage } from './use-price-list-page';
 import type { PriceListDto } from './price-lists.api';
 
 export interface PriceListsSidebarProps {
   priceLists: PriceListDto[];
+  paging: PriceListPage;
+  total: number;
   activeId: string | undefined;
   newName: string;
   newDesc: string;
@@ -19,7 +23,7 @@ export interface PriceListsSidebarProps {
 }
 
 export const PriceListsSidebar = forwardRef<HTMLDivElement, PriceListsSidebarProps>(function PriceListsSidebar(
-  { priceLists, activeId, newName, newDesc, isCreating, onNameChange, onDescChange, onCreate, onSelect },
+  { priceLists, paging, total, activeId, newName, newDesc, isCreating, onNameChange, onDescChange, onCreate, onSelect },
   ref
 ) {
   const { t } = useTranslation(['inventory', 'common']);
@@ -35,9 +39,16 @@ export const PriceListsSidebar = forwardRef<HTMLDivElement, PriceListsSidebarPro
         </Button>
       </form>
 
+      <Input
+        aria-label={t('priceLists.searchLists')}
+        placeholder={t('priceLists.searchLists')}
+        maxLength={120}
+        value={paging.search}
+        onChange={(e) => paging.onSearch(e.target.value)}
+      />
       <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
         {priceLists.length === 0 ? (
-          <p className="p-4 text-xs text-zinc-500">{t('priceLists.empty')}</p>
+          <p className="p-4 text-xs text-zinc-500">{paging.search ? t('priceLists.noMatches') : t('priceLists.empty')}</p>
         ) : (
           priceLists.map((pl) => (
             <button
@@ -65,6 +76,7 @@ export const PriceListsSidebar = forwardRef<HTMLDivElement, PriceListsSidebarPro
           ))
         )}
       </div>
+      <PaginationBar {...paging.pagination} total={total} />
     </div>
   );
 });

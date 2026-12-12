@@ -11,6 +11,8 @@ export interface ReturnableLineDto {
   invoiceStatus: string;
   invoiceTotal: number;
   invoiceBalanceDue: number;
+  lineTotalMinor?: string;
+  customerBalanceMinor?: string;
   customerId: string;
   customerName: string;
   customerAccountNumber: string;
@@ -34,6 +36,7 @@ export interface ReturnableLinesParams {
   customerId?: string;
   productId?: string;
   invoiceId?: string;
+  lineId?: string;
   q?: string;
   limit?: number;
 }
@@ -44,6 +47,7 @@ export function fetchReturnableLines(params?: ReturnableLinesParams): Promise<{ 
     ['customerId', params?.customerId || undefined],
     ['productId', params?.productId || undefined],
     ['invoiceId', params?.invoiceId || undefined],
+    ['lineId', params?.lineId || undefined],
     ['q', params?.q?.trim() || undefined],
     ['limit', params?.limit !== undefined ? String(params.limit) : undefined],
   ];
@@ -90,6 +94,7 @@ export function postQuickWarrantyClaim(
     surplusMode: ClaimSurplusMode;
     managerOverrideExpired: boolean;
     reason: string;
+    notes?: string;
   },
   idempotencyKey: string
 ): Promise<{ ok: boolean; claimId: string; claimNumber: string; eligibilityStatus: string }> {

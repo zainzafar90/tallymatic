@@ -1,9 +1,14 @@
 import { and, desc, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
-import { purchaseOrders, supplierBills, supplierPayments } from '@tezaccount/db';
+import { purchaseOrders, supplierBills, supplierPayments, suppliers } from '@tezaccount/db';
+import type { ListRanges } from '@tezaccount/shared';
+import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 
-export interface PurchasesFilterOpts {
+export interface PurchasesFilterOpts extends ListRanges {
+  registerOnly?: boolean;
+  filter?: string;
+  bankAccountId?: string;
   limit?: number;
   offset?: number;
   slim?: boolean;
@@ -45,7 +50,7 @@ export function buildPurchaseBillsWhere(
         sql`LOWER(COALESCE(${supplierBills.reference}, '')) LIKE ${esc} ESCAPE '\\'`,
         sql`LOWER(COALESCE(${supplierBills.notes}, '')) LIKE ${esc} ESCAPE '\\'`,
         sql`LOWER(COALESCE(${supplierBills.shipmentRef}, '')) LIKE ${esc} ESCAPE '\\'`,
-        sql`EXISTS (SELECT 1 FROM suppliers s WHERE s.id = ${supplierBills.supplierId} AND s.organization_id = ${organizationId} AND ${supTok ?? sql`TRUE`})`
+        sql`${supplierBills.supplierId} IN (SELECT s.id FROM suppliers s WHERE s.organization_id = ${organizationId} AND (${supTok ?? sql`TRUE`} OR LOWER(s.mobile) LIKE ${esc}))`
       ) ?? sql`TRUE`
     );
   }
@@ -68,7 +73,13 @@ export function buildPurchaseBillsWhere(
     clauses.push(sql`${supplierBills.balanceDueMinor} <= 0 AND ${supplierBills.status} <> 'voided'`);
   }
 
-  return and(...clauses);
+  return and(...clauses,
+    opts?.filter ? eq(supplierBills.docType, opts.filter) : undefined,
+    listDocumentReference(supplierBills.reference, opts?.docNo),
+    listNumberRange(supplierBills.billNumber, opts?.numberFrom, opts?.numberTo),
+    listAmountRange(supplierBills.totalMinor, opts?.minAmount, opts?.maxAmount),
+    listAmountRange(supplierBills.balanceDueMinor, opts?.minBalance, opts?.maxBalance)
+  );
 }
 
 export function buildPurchasePaymentsWhere(organizationId: string, opts?: PurchasesFilterOpts): SQL | undefined {
@@ -89,7 +100,7 @@ export function buildPurchasePaymentsWhere(organizationId: string, opts?: Purcha
         sql`LOWER(${supplierPayments.voucherNo}) LIKE ${esc} ESCAPE '\\'`,
         sql`LOWER(COALESCE(${supplierPayments.reference}, '')) LIKE ${esc} ESCAPE '\\'`,
         sql`LOWER(COALESCE(${supplierPayments.notes}, '')) LIKE ${esc} ESCAPE '\\'`,
-        sql`EXISTS (SELECT 1 FROM suppliers s WHERE s.id = ${supplierPayments.supplierId} AND s.organization_id = ${organizationId} AND ${supTok ?? sql`TRUE`})`
+        sql`${supplierPayments.supplierId} IN (SELECT s.id FROM suppliers s WHERE s.organization_id = ${organizationId} AND (${supTok ?? sql`TRUE`} OR LOWER(s.mobile) LIKE ${esc}))`
       ) ?? sql`TRUE`
     );
   }
@@ -110,7 +121,14 @@ export function buildPurchasePaymentsWhere(organizationId: string, opts?: Purcha
     clauses.push(lte(supplierPayments.paymentDate, opts.dateTo));
   }
 
-  return and(...clauses);
+  return and(...clauses,
+    opts?.bankAccountId ? eq(supplierPayments.bankAccountId, opts.bankAccountId) : undefined,
+    opts?.filter ? eq(supplierPayments.status, opts.filter) : undefined,
+    listDocumentReference(supplierPayments.reference, opts?.docNo),
+    listNumberRange(supplierPayments.voucherNo, opts?.numberFrom, opts?.numberTo),
+    listAmountRange(supplierPayments.totalSettledMinor, opts?.minAmount, opts?.maxAmount),
+    listAmountRange(supplierPayments.unallocatedMinor, opts?.minBalance, opts?.maxBalance)
+  );
 }
 
 export function buildPurchaseOrdersWhere(organizationId: string, opts?: PurchasesFilterOpts): SQL | undefined {
@@ -130,7 +148,8 @@ export function buildPurchaseOrdersWhere(organizationId: string, opts?: Purchase
       or(
         sql`LOWER(${purchaseOrders.poNumber}) LIKE ${esc} ESCAPE '\\'`,
         sql`LOWER(COALESCE(${purchaseOrders.notes}, '')) LIKE ${esc} ESCAPE '\\'`,
-        sql`EXISTS (SELECT 1 FROM suppliers s WHERE s.id = ${purchaseOrders.supplierId} AND s.organization_id = ${organizationId} AND ${supTok ?? sql`TRUE`})`
+        sql`LOWER(${purchaseOrders.shipmentRef}) LIKE ${esc}`,
+        sql`${purchaseOrders.supplierId} IN (SELECT s.id FROM suppliers s WHERE s.organization_id = ${organizationId} AND (${supTok ?? sql`TRUE`} OR LOWER(s.mobile) LIKE ${esc}))`
       ) ?? sql`TRUE`
     );
   }
@@ -147,17 +166,18 @@ export function buildPurchaseOrdersWhere(organizationId: string, opts?: Purchase
     clauses.push(lte(purchaseOrders.orderDate, opts.dateTo));
   }
 
-  return and(...clauses);
+  return and(...clauses,
+    opts?.filter ? eq(purchaseOrders.status, opts.filter) : undefined,
+    listNumberRange(purchaseOrders.poNumber, opts?.numberFrom, opts?.numberTo),
+    listAmountRange(purchaseOrders.totalMinor, opts?.minAmount, opts?.maxAmount)
+  );
 }
 
-export function buildPurchasesOrders(organizationId: string, hideCost: boolean, opts?: PurchasesFilterOpts) {
-  const billSup = sql`(SELECT s.business_name FROM suppliers s WHERE s.id = ${supplierBills.supplierId} AND s.organization_id = ${organizationId})`;
-  const paySup = sql`(SELECT s.business_name FROM suppliers s WHERE s.id = ${supplierPayments.supplierId} AND s.organization_id = ${organizationId})`;
-  const poSup = sql`(SELECT s.business_name FROM suppliers s WHERE s.id = ${purchaseOrders.supplierId} AND s.organization_id = ${organizationId})`;
+export function buildPurchasesOrders(hideCost: boolean, opts?: PurchasesFilterOpts) {
   const billOrder = buildAllowlistedOrder({
     map: {
       number: supplierBills.billNumber, date: supplierBills.billDate, dueDate: supplierBills.dueDate,
-      status: supplierBills.status, supplier: billSup,
+      status: supplierBills.status, supplier: suppliers.businessName,
       ...(hideCost ? {} : { total: supplierBills.totalMinor, balanceDue: supplierBills.balanceDueMinor }),
     },
     sortBy: !opts?.tab || opts.tab === 'bills' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
@@ -166,8 +186,8 @@ export function buildPurchasesOrders(organizationId: string, hideCost: boolean, 
   });
   const payOrder = buildAllowlistedOrder({
     map: {
-      voucherNo: supplierPayments.voucherNo, date: supplierPayments.paymentDate, supplier: paySup,
-      ...(hideCost ? {} : { cashAmount: supplierPayments.cashAmountMinor, totalSettled: supplierPayments.totalSettledMinor }),
+      voucherNo: supplierPayments.voucherNo, date: supplierPayments.paymentDate, supplier: suppliers.businessName,
+      ...(hideCost ? {} : { cashAmount: supplierPayments.cashAmountMinor, wht: supplierPayments.whtAmountMinor, totalSettled: supplierPayments.totalSettledMinor }),
     },
     sortBy: opts?.tab === 'payments' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
     fallback: [desc(supplierPayments.paymentDate), desc(supplierPayments.createdAt), desc(supplierPayments.id)],
@@ -175,7 +195,7 @@ export function buildPurchasesOrders(organizationId: string, hideCost: boolean, 
   });
   const poOrder = buildAllowlistedOrder({
     map: {
-      number: purchaseOrders.poNumber, date: purchaseOrders.orderDate, status: purchaseOrders.status, supplier: poSup,
+      number: purchaseOrders.poNumber, date: purchaseOrders.orderDate, status: purchaseOrders.status, supplier: suppliers.businessName,
       ...(hideCost ? {} : { total: purchaseOrders.totalMinor }),
     },
     sortBy: opts?.tab === 'orders' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,

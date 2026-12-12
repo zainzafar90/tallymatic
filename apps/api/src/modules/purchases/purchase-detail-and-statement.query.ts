@@ -6,7 +6,6 @@ import {
   inventoryCostLayers,
   invoiceUnitSlices,
   journalLines,
-  organizations,
   products,
   receiptUnitAllocations,
   stockLots,
@@ -20,7 +19,7 @@ import {
 import { CURRENCY_BY_CODE, minorToNumber, mulQtyMinor } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { assertActorPermission } from '../../infra/tenant-context.js';
-import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
+import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
 
 export async function getSupplierBillDetail(
   db: TezAccountDb,
@@ -32,8 +31,8 @@ export async function getSupplierBillDetail(
     db,
     organizationId,
     async (tx) => {
-      const [[org], [bill]] = await Promise.all([
-        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+      const [org, [bill]] = await Promise.all([
+        loadOrgLetterheadTx(tx, organizationId),
         tx.select().from(supplierBills).where(and(eq(supplierBills.id, billId), eq(supplierBills.organizationId, organizationId))).limit(1),
       ]);
 
@@ -109,7 +108,7 @@ export async function getSupplierBillDetail(
           });
 
       return {
-        org: mapOrgLetterhead(org),
+        org,
         bill: {
           id: bill.id, docType: bill.docType, billNumber: bill.billNumber, billDate: bill.billDate,
           dueDate: bill.dueDate, status: bill.status,
@@ -155,8 +154,8 @@ export async function getSupplierPaymentDetail(db: TezAccountDb, organizationId:
     db,
     organizationId,
     async (tx) => {
-      const [[org], [pay]] = await Promise.all([
-        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+      const [org, [pay]] = await Promise.all([
+        loadOrgLetterheadTx(tx, organizationId),
         tx.select().from(supplierPayments).where(and(eq(supplierPayments.id, paymentId), eq(supplierPayments.organizationId, organizationId))).limit(1),
       ]);
 
@@ -186,7 +185,7 @@ export async function getSupplierPaymentDetail(db: TezAccountDb, organizationId:
       const acctById = new Map(acctRows.map((a) => [a.id, a]));
 
       return {
-        org: mapOrgLetterhead(org),
+        org,
         payment: {
           id: pay.id, voucherNo: pay.voucherNo, docType: pay.docType, paymentDate: pay.paymentDate,
           currencyCode: pay.currencyCode, exchangeRate: Number(pay.exchangeRate),

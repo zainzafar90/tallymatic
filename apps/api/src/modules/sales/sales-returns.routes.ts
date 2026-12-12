@@ -7,6 +7,7 @@ const returnableLinesQuerySchema = z.object({
   customerId: z.string().uuid().optional(),
   productId: z.string().uuid().optional(),
   invoiceId: z.string().uuid().optional(),
+  lineId: z.string().uuid().optional(),
   q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });

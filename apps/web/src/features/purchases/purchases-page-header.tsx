@@ -5,14 +5,13 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import type { PurchasesTab } from './purchases-page';
+import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchasesPageHeaderProps {
   tab: PurchasesTab;
   currencyPrefix: string;
   hideCost: boolean;
-  totalPayables: number;
-  openBills: number;
-  openOrders: number;
+  summary: PurchasesOverviewDto['summary'];
   canAddPo: boolean;
   canAddBill: boolean;
   canAddCredit: boolean;
@@ -39,9 +38,7 @@ export function PurchasesPageHeader({
   tab,
   currencyPrefix,
   hideCost,
-  totalPayables,
-  openBills,
-  openOrders,
+  summary,
   canAddPo,
   canAddBill,
   canAddCredit,
@@ -52,6 +49,7 @@ export function PurchasesPageHeader({
   onPaySupplier,
 }: PurchasesPageHeaderProps) {
   const { t } = useTranslation(['purchases', 'common']);
+  const amount = tab === 'payments' ? summary.totalPaid : summary.totalPayables;
   const canPrimary = (tab === 'orders' && canAddPo) || (tab === 'payments' && canAddPayment) || (tab === 'bills' && canAddBill);
 
   function handlePrimaryAction() {
@@ -69,12 +67,16 @@ export function PurchasesPageHeader({
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{t(TAB_TITLES[tab])}</h1>
         <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-          {t('page.payable')}{' '}
-          <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-400">
-            {hideCost ? 'Hidden' : formatDisplayCurrency(totalPayables, currencyPrefix)}
-          </span>
-          {' · '}
-          {t('page.unpaidBills', { count: openBills })} · {t('page.openOrders', { count: openOrders })}
+          {tab === 'orders' && t('page.openOrders', { count: summary.openOrders })}
+          {tab !== 'orders' && (
+            <>
+              {tab === 'payments' ? t('payments.columns.totalSettled') : t('page.payable')}{' '}
+              <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-400">
+                {hideCost ? t('page.hidden') : formatDisplayCurrency(amount, currencyPrefix)}
+              </span>
+            </>
+          )}
+          {tab === 'bills' && <> · {t('page.unpaidBills', { count: summary.openBills })}</>}
         </p>
       </div>
 

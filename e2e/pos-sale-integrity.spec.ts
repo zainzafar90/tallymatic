@@ -71,6 +71,7 @@ test.describe('POS sale integrity', () => {
     const { tiles } = await openDesktopPos(page);
 
     await tiles.first().click();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await page.getByRole('button', { name: /Filter by product category/i }).click();
     await expect(page.getByPlaceholder('Search categories...')).toBeFocused();
     await page.keyboard.press('Escape');
@@ -93,6 +94,7 @@ test.describe('POS sale integrity', () => {
       await route.continue();
     });
     await tiles.first().click();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await search.pressSequentially(lateCode, { delay: 0 });
     await page.keyboard.press('Enter');
     await page.keyboard.press('F9');
@@ -115,6 +117,7 @@ test.describe('POS sale integrity', () => {
     await page.getByRole('option', { name: /Bismillah/ }).first().click();
     await page.getByRole('button', { name: 'Payment Method' }).click();
     await page.getByRole('option', { name: 'Card / POS' }).click();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await page.keyboard.press('F9');
     await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
 

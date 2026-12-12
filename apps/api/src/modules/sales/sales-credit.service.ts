@@ -150,6 +150,7 @@ export async function createSalesCreditNote(
 
             return {
               organizationId, invoiceId: scDoc.id, lineNo: idx + 1, productId: item.productId,
+              soldProductCode: item.soldProductCode, soldProductName: item.soldProductName,
               businessUnitId: item.businessUnitId, warehouseId: whId, uomId: item.uomId,
               qtyUom: qtyStr, qtyBase: qtyStr, unitPriceMinor: item.unitPriceMinor,
               discountBps: item.discountBps, discountMinor: 0n, taxBps: item.taxBps, taxMinor: item.lineTaxMinor,

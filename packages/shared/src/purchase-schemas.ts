@@ -4,6 +4,12 @@ import { exchangeRateInputSchema } from './fx-rate.js';
 import { currencyCodeSchema } from './fx-schemas.js';
 import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
+export const PURCHASE_REGISTER_OPTIONS = {
+  bills: ['VI', 'VC'],
+  orders: ['approved', 'partially_fulfilled', 'fulfilled', 'voided'],
+  payments: ['posted', 'voided'],
+} as const;
+
 export const createPurchaseOrderSchema = z.object({
   supplierId: z.string().uuid(),
   orderDate: isoDateSchema,

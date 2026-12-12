@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { products, salesInvoiceLines, warehouses, type TezAccountTx } from '@tezaccount/db';
+import { soldProductFields } from './sold-product-fields.js';
 
 export interface SalesCreditLineSummaryItem {
   productCode: string;
@@ -26,8 +27,7 @@ export async function loadSalesCreditSummariesTx(
   const rows = await tx
     .select({
       invoiceId: salesInvoiceLines.invoiceId,
-      productCode: products.code,
-      productName: products.name,
+      ...soldProductFields,
       qtyBase: salesInvoiceLines.qtyBase,
       warehouseType: warehouses.warehouseType,
     })

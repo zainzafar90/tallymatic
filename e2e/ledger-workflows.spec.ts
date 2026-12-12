@@ -68,7 +68,7 @@ test.describe('Customer & Supplier Ledger naming, current-month default, and pay
       customerId, invoiceDate: `${prevMonth}-15`, lines: [{ productId, qty: 2, unitPriceMajor: '1500', taxRatePct: 0 }],
     }, `e2e-lgr-si-prev-${suffix}`);
     await post201('/api/sales/invoices', {
-      customerId, invoiceDate: `${thisMonth}-03`, lines: [{ productId, qty: 1, unitPriceMajor: '1500', taxRatePct: 0 }],
+      customerId, invoiceDate: `${thisMonth}-03`, lines: [{ productId, qty: 1, unitPriceMajor: '1500', discountPct: 10, taxRatePct: 10 }],
     }, `e2e-lgr-si-curr-${suffix}`);
   });
 
@@ -169,11 +169,20 @@ test.describe('Customer & Supplier Ledger naming, current-month default, and pay
     await expect(custDialog.getByText('Brought Forward')).toBeVisible();
     await expect(custDialog.getByText(currDateDisplay).first()).toBeVisible();
     await expect(custDialog.getByText(prevDateDisplay)).toHaveCount(0);
+    await expect(custDialog.getByText('Current open by Business Unit')).toHaveCount(0);
+    const detail = custDialog.getByText('1 × 1,500.00 - 150.00 discount + 135.00 tax = 1,485.00');
+
+    await expect(detail).toBeVisible();
+    await custDialog.getByRole('button', { name: 'Detailed (Items)' }).click();
+    await expect(detail).toHaveCount(0);
+    await custDialog.getByRole('button', { name: 'Detailed (Items)' }).click();
+    await expect(detail).toBeVisible();
     await expect(custDialog.locator('thead th').first()).toHaveCSS('position', 'sticky');
     expect(statementUrls.some((u) => u.includes(`/customers/${customerId}/statement`) && u.includes(`fromDate=${thisMonth}-01`))).toBe(true);
 
     await custDialog.getByRole('button', { name: 'All Time', exact: true }).click();
     await expect(custDialog.getByText(prevDateDisplay).first()).toBeVisible();
+    await expect(custDialog.getByText('Current open by Business Unit')).toBeVisible();
     await page.keyboard.press('Escape');
 
     await page.goto('/purchases/suppliers');

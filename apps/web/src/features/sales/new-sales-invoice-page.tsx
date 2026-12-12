@@ -11,12 +11,12 @@ import { useSessionQuery } from '../auth/auth.queries';
 import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { defaultSettlement } from './default-settlement';
-import { InlineReceiptPanel } from './inline-receipt-panel';
-import { previewLinesOf } from './invoice-post-payload';
+import { minorToDecimalString } from '@tezaccount/shared';
+import { emptyReceipt, InlineReceiptRows } from './inline-receipt-rows';
+import { buildInvoiceLines, receiptMinor } from './invoice-post-payload';
 import { InvoicePostSave, type PostedInvoice } from './invoice-post-save';
+import { InvoicePreviewFeedback } from './invoice-preview-feedback';
 import { InvoiceQuickCreate } from './invoice-quick-create';
-import { CASH_ACCOUNT_CODE } from './payment-method-account';
-import { sumDraftLinesTotal } from './sales-invoice-fallback-total';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import type { PrintTemplateKind } from './invoice-print-modal';
 import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
@@ -37,7 +37,6 @@ export interface NewSalesInvoicePageProps {
 }
 
 const EMPTY_HDR = () => ({ invoiceDate: todayPktIsoDate(), dueDate: '', reference: '', salespersonId: '', notes: '', priceListId: '' });
-const EMPTY_RCP = { amount: '', bank: '', mode: 'cash' };
 
 export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopyInvoiceId }: NewSalesInvoicePageProps) {
   const { currencyPrefix } = useLocale();
@@ -53,7 +52,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const [hdr, setHdr] = useState(EMPTY_HDR);
   const [lines, setLines] = useState<SalesDraftLine[]>([createEmptySalesLine('l-1')]);
   const [settlementChoice, setSettlementChoice] = useState<Settlement | null>(null);
-  const [rcp, setRcp] = useState(EMPTY_RCP);
+  const [receipts, setReceipts] = useState(() => [emptyReceipt()]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [posted, setPosted] = useState<PostedInvoice | null>(null);
@@ -76,10 +75,10 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     ? { value: selectedCustomer.id, label: selectedCustomer.businessName, description: selectedCustomer.accountNumber }
     : fallbackParty && { value: fallbackParty.id, label: fallbackParty.name, description: fallbackParty.accountNumber };
   const settlement = settlementChoice ?? defaultSettlement({ customerId, customerName: selectedCustomer?.businessName ?? fallbackParty?.name });
-  const typedReceipt = settlement === 'now' ? rcp.amount.trim() : '';
+  const typedReceipt = settlement === 'now' ? receiptMinor(receipts) : 0n;
   const previewQuery = useInvoicePreview({
     customerId, priceListId: toPriceListOverride(hdr.priceListId), invoiceDate: hdr.invoiceDate,
-    inlineReceiptAmountMajor: typedReceipt || undefined, lines: previewLinesOf(lines),
+    inlineReceiptAmountMajor: typedReceipt > 0n ? minorToDecimalString(typedReceipt) : undefined, lines: buildInvoiceLines(lines),
     enabled: Boolean(regQuery.data && customerId),
   });
 
@@ -92,11 +91,10 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     ? { creditLimit: selectedCustomer.creditLimit ?? 0, openBalance: balanceQuery.data?.closingBalance }
     : null;
   const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
-  const estimatedTotal = preview ? preview.total : sumDraftLinesTotal(lines, (id) => selectedProducts.get(id)?.salePrice ?? 0);
   const { post, isPending } = useInvoicePost(
     {
-      customerId, hdr, lines, settlement, receipt: rcp, overrideCreditLimit, total: estimatedTotal,
-      totalIsStale: previewQuery.isFetching || previewQuery.isPlaceholderData,
+      customerId, hdr, lines, settlement, receipts, overrideCreditLimit, total: preview?.total ?? 0,
+      expectedTotalMinor: previewQuery.status === 'ready' ? previewQuery.data.totalMinor : undefined,
       partyName: selectedCustomer?.businessName ?? customerFallback?.label ?? '', phone: selectedCustomer?.phone ?? '',
     },
     idemKeyRef,
@@ -119,7 +117,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     idemKeyRef.current = crypto.randomUUID();
     setLines([createEmptySalesLine(`l-${Date.now()}`)]);
     setHdr((h) => ({ ...EMPTY_HDR(), invoiceDate: keepParty ? h.invoiceDate : todayPktIsoDate() }));
-    setRcp(EMPTY_RCP);
+    setReceipts([emptyReceipt()]);
     setOverrideCreditLimit(false);
     setPosted(null);
 
@@ -152,17 +150,18 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
           isDuplicate={Boolean(initialCopyInvoiceId)}
           fiscalMode={org?.fiscalMode ?? 'off'}
           isPosting={isPending}
+          canPost={previewQuery.status === 'ready'}
           onBack={() => onNavigate('sales-invoices')}
           onSaveAndNew={() => void post('new')}
         />
         <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlementChoice} />
         <InvoiceHeaderCard
           salespeople={data.salespeople} priceLists={data.priceLists} activeCustomerId={customerId} selectedCustomer={customerSummary}
-          customerFallback={customerFallback || undefined} invoiceDate={hdr.invoiceDate} dueDate={hdr.dueDate} reference={hdr.reference}
+          customerFallback={customerFallback || undefined} invoiceDate={hdr.invoiceDate} dueDate={hdr.dueDate}
           salespersonId={hdr.salespersonId} priceListId={hdr.priceListId} appliedPriceListName={preview?.priceListName} notes={hdr.notes} currencyPrefix={currencyPrefix}
           moreOpen={moreOpen} onToggleMore={() => setMoreOpen((v) => !v)} onCreateCustomer={quick.setCustomerName}
           onChangeCustomer={handleCustomerChange} onChangeDate={(invoiceDate) => setHdr((h) => ({ ...h, invoiceDate }))}
-          onChangeDueDate={(dueDate) => setHdr((h) => ({ ...h, dueDate }))} onChangeRef={(reference) => setHdr((h) => ({ ...h, reference }))}
+          onChangeDueDate={(dueDate) => setHdr((h) => ({ ...h, dueDate }))}
           onChangeSalesperson={(salespersonId) => setHdr((h) => ({ ...h, salespersonId }))}
           onChangePriceList={(priceListId) => setHdr((h) => ({ ...h, priceListId }))} onChangeNotes={(notes) => setHdr((h) => ({ ...h, notes }))}
         />
@@ -186,15 +185,14 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
           onUpdateLine={(idx, patch) => setLines((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}
           onRemoveLine={(idx) => setLines((p) => p.filter((_, i) => i !== idx))}
         />
+        <InvoicePreviewFeedback state={previewQuery} />
         {preview?.creditLimitExceeded && (
           <CreditLimitBanner projectedExposure={preview.projectedExposure} creditLimit={preview.creditLimit} currencyPrefix={currencyPrefix} override={overrideCreditLimit} onChangeOverride={setOverrideCreditLimit} />
         )}
         {settlement === 'now' && (
-          <InlineReceiptPanel
-            alwaysOpen isOpen title={t('settlement.receivedInto')} bankAccounts={data.bankAccounts ?? []}
-            activeBank={rcp.bank} cashAccountCode={CASH_ACCOUNT_CODE} mode={rcp.mode} amount={rcp.amount} estimatedTotal={estimatedTotal}
-            currencyPrefix={currencyPrefix} onToggle={() => undefined} onChangeBank={(bank) => setRcp((r) => ({ ...r, bank }))}
-            onChangeMode={(mode) => setRcp((r) => ({ ...r, mode }))} onChangeAmount={(amount) => setRcp((r) => ({ ...r, amount }))}
+          <InlineReceiptRows
+            rows={receipts} onChange={setReceipts} bankAccounts={data.bankAccounts ?? []}
+            canSplit={Boolean(data.supportsSplitReceipts)} totalMinor={preview?.totalMinor} currencyPrefix={currencyPrefix}
           />
         )}
       </form>

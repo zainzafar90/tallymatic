@@ -2,13 +2,13 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { isoDateSchema, previewSalesInvoiceSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { hasActorPermission, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { previewSalesInvoice } from './sales-invoice-preview.service.js';
 import {
   getCustomerStatement,
   listSalesReceiptsRegister,
 } from './sales-receipts-and-statement.query.js';
-import { listSalesCustomersRegister } from './sales-statement-items.helper.js';
+import { listSalesCustomersRegister } from '../masters/party-directory.query.js';
 
 const customerIdParam = z.object({ id: z.string().uuid() });
 const stmtQuerySchema = z.object({
@@ -35,7 +35,7 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
       request: { body: { content: { 'application/json': { schema: previewSalesInvoiceSchema } } } },
       responses: { 200: { description: 'Dry-run authoritative invoice totals, price lists, tax, divisions, and credit-limit check' } },
     }),
-    async (c) => c.json(await previewSalesInvoice(db, c.get('organizationId'), c.req.valid('json')))
+    async (c) => c.json(await previewSalesInvoice(db, c.get('organizationId'), c.req.valid('json'), c.var))
   );
 
   router.openapi(
@@ -79,7 +79,13 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
       const { fromDate, toDate, detailed } = c.req.valid('query');
       const isDetailed = detailed === '1' || detailed === 'true';
 
-      return c.json(await getCustomerStatement(db, c.get('organizationId'), id, { fromDate, toDate, detailed: isDetailed }));
+      const actor = { isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') };
+      const includeReturns = hasActorPermission(actor, 'sales_invoices', 'view') &&
+        (hasActorPermission(actor, 'sales_credits', 'add') || hasActorPermission(actor, 'customer_claims', 'add'));
+
+      return c.json(await getCustomerStatement(db, c.get('organizationId'), id, {
+        fromDate, toDate, includeClaimItems: true, includeReturns, detailed: isDetailed,
+      }));
     }
   );
 

@@ -16,11 +16,12 @@ export interface NewSalesInvoiceHeaderProps {
   isDuplicate: boolean;
   fiscalMode: string;
   isPosting: boolean;
+  canPost: boolean;
   onBack: () => void;
   onSaveAndNew: () => void;
 }
 
-export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBack, onSaveAndNew }: NewSalesInvoiceHeaderProps) {
+export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, canPost, onBack, onSaveAndNew }: NewSalesInvoiceHeaderProps) {
   const { t } = useTranslation(['sales', 'common']);
   const fbrPill = FBR_PILL[fiscalMode];
 
@@ -34,10 +35,10 @@ export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, onBa
           <Button type="button" size="xs" variant="outline" onClick={onBack}>
             <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newInvoice.backToInvoices')}
           </Button>
-          <Button type="button" size="xs" variant="outline" disabled={isPosting} onClick={onSaveAndNew}>
+          <Button type="button" size="xs" variant="outline" disabled={isPosting || !canPost} onClick={onSaveAndNew}>
             {t('newInvoice.saveAndNew')}
           </Button>
-          <Button type="submit" name="post" size="xs" variant="primary" disabled={isPosting}>
+          <Button type="submit" name="post" size="xs" variant="primary" disabled={isPosting || !canPost}>
             {isPosting ? t('common:states.posting') : t('newInvoice.postInvoice')}
           </Button>
         </div>

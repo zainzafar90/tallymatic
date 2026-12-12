@@ -104,6 +104,7 @@ export function assertArSubledgerInvariants(params: {
   sliceRows: Array<typeof invoiceUnitSlices.$inferSelect>;
   receiptRows: Array<typeof salesReceipts.$inferSelect>;
   glDebtorsMinor: bigint;
+  claimCreditMinor: bigint;
   glCustAdvanceMinor: bigint;
 }): void {
   const { stage, invoiceRows, sliceRows, receiptRows, glDebtorsMinor, glCustAdvanceMinor } = params;
@@ -152,5 +153,5 @@ export function assertArSubledgerInvariants(params: {
 
   const unallocRcp = receiptRows.reduce((s, r) => s + r.unallocatedMinor, 0n);
 
-  assertEq(glDebtorsMinor - glCustAdvanceMinor, openSiMinor - openScMinor - unallocRcp, `${stage}: AR Debtors net parity`);
+  assertEq(glDebtorsMinor - glCustAdvanceMinor, openSiMinor - openScMinor - unallocRcp - params.claimCreditMinor, `${stage}: AR Debtors net parity`);
 }

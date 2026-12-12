@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { DirectoryParams } from '../masters/party-directory.api';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import { refreshInvoicePreviewOnConflict } from './sales-preview.api';
 import {
   postAllocateReceiptAdvance,
   postOffsetSalesCredit,
@@ -23,21 +25,15 @@ import {
 
 export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
   return useQuery({
-    queryKey: params
-      ? [
-          'sales-receipts', params.limit ?? 0, params.offset ?? 0, params.q ?? '',
-          params.paymentMode ?? '', params.dateFrom ?? '', params.dateTo ?? '',
-          params.sortBy ?? '', params.sortDir ?? '',
-        ]
-      : (['sales-receipts'] as const),
+    queryKey: params ? [...queryKeys.salesReceipts, params] : queryKeys.salesReceipts,
     queryFn: ({ signal }) => fetchSalesReceipts(params, signal),
     placeholderData: keepPreviousData,
   });
 }
 
-export function useSalesCustomers(params?: SalesReceiptsQueryParams) {
+export function useSalesCustomers(params?: DirectoryParams) {
   return useQuery({
-    queryKey: ['sales-customers', params?.limit ?? 0, params?.offset ?? 0, params?.q ?? ''] as const,
+    queryKey: [...queryKeys.salesCustomers, params] as const,
     queryFn: ({ signal }) => fetchSalesCustomers(params, signal),
     placeholderData: keepPreviousData,
   });
@@ -67,13 +63,7 @@ export function useRecordReceiptMutation() {
 
 export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
   return useQuery({
-    queryKey: params
-      ? [
-          ...queryKeys.salesRegister, params.limit ?? 0, params.offset ?? 0, params.q ?? '',
-          params.slim ? 1 : 0, params.docType ?? '', params.statusFilter ?? '', params.customerId ?? '', params.customerIds?.join(',') ?? '',
-          params.dateFrom ?? '', params.dateTo ?? '', params.sortBy ?? '', params.sortDir ?? '',
-        ]
-      : queryKeys.salesRegister,
+    queryKey: params ? [...queryKeys.salesRegister, params] : queryKeys.salesRegister,
     queryFn: ({ signal }) => fetchSalesRegister(params, signal),
     enabled,
     placeholderData: params?.customerId ? undefined : (prev) => prev,
@@ -93,6 +83,7 @@ export function useCreateFullInvoiceMutation() {
 
   return useMutation({
     mutationFn: (payload: CreateFullSalesInvoicePayload) => createFullSalesInvoice(payload),
+    onError: (error) => refreshInvoicePreviewOnConflict(qc, error),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
       void qc.invalidateQueries({ queryKey: ['customer-statement'] });

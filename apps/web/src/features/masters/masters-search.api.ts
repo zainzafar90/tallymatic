@@ -10,6 +10,8 @@ export interface SearchProductHit {
   categoryId?: string | null;
   defaultBusinessUnitId: string | null;
   salePrice: number;
+  salePriceMinor?: string;
+  itemDiscountBps?: number;
   purchaseCost: number;
   lowStockThreshold: number;
   stockOnHand: number;

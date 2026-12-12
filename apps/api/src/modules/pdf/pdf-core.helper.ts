@@ -1,5 +1,4 @@
 import PDFDocument from 'pdfkit';
-import type { organizations } from '@tezaccount/db';
 import type { DisplayDateFormat } from '@tezaccount/shared';
 
 export type PdfDoc = PDFKit.PDFDocument;
@@ -31,15 +30,6 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_THERMAL_H = 14000;
 const MONEY_FMT = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PLAIN_ASCII_RE = /^[\x20-\x7E]*$/;
-
-export function mapOrgLetterhead(org: typeof organizations.$inferSelect | undefined, dateFormat?: DisplayDateFormat): OrgLetterhead {
-  return {
-    name: org?.name ?? 'TezAccount', legalName: org?.legalName ?? '', ntn: org?.ntn ?? '', stn: org?.stn ?? '',
-    phone: org?.phone ?? '', email: org?.email ?? '', address: org?.address ?? '',
-    currency: org?.baseCurrency ?? 'PKR', fiscalMode: org?.fiscalMode ?? 'off', fbrPosId: org?.fbrPosId ?? '',
-    ...(dateFormat ? { dateFormat } : {}),
-  };
-}
 
 export function taxLabel(org: Pick<OrgLetterhead, 'ntn' | 'stn'>, registeredLabel: string): string {
   return org.ntn || org.stn ? registeredLabel : 'Tax';

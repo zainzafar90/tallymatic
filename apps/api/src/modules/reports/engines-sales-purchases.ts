@@ -1,11 +1,12 @@
 import { desc } from 'drizzle-orm';
 import { computeAgingBuckets } from '@tezaccount/accounting-core';
-import { customers, salesInvoices, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
+import { customers, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { CURRENCY_BY_CODE, minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
+import { querySalesRegisterTx } from './sales-register.query.js';
 
 function inDateRange(date: string, fromDate?: string, toDate?: string): boolean {
   if (fromDate && date < fromDate) {
@@ -26,22 +27,9 @@ export async function runSalesAndPurchasesEngine(
 ): Promise<ReportExecutionResult> {
   const asOfDate = req.toDate ?? todayIsoDate();
   const variant = resolveReportVariant(req.engineId, req.presetName);
-  const [allCust, allSupp, allInv, allBills] = await Promise.all([
-    tx.select().from(customers),
-    tx.select().from(suppliers),
-    tx.select().from(salesInvoices).orderBy(desc(salesInvoices.invoiceDate)),
-    tx.select().from(supplierBills).orderBy(desc(supplierBills.billDate)),
-  ]);
-  const partyId = req.partyId;
-  const custRows = partyId ? allCust.filter((c) => c.id === partyId) : allCust;
-  const suppRows = partyId ? allSupp.filter((s) => s.id === partyId) : allSupp;
-  const invRows = partyId ? allInv.filter((i) => i.customerId === partyId) : allInv;
-  const billRows = partyId ? allBills.filter((b) => b.supplierId === partyId) : allBills;
-  const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
-  const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
 
   if (req.engineId === 'sales_register') {
-    const filtered = invRows.filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance' && i.reference !== 'OPENING-BALANCE' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
+    const filtered = await querySalesRegisterTx(tx, req);
     const signedTotal = filtered.reduce((a, i) => a + i.totalMinor * (i.docType === 'SC' ? -1n : 1n), 0n);
 
     if (variant === 'sales_by_customer') {
@@ -49,7 +37,7 @@ export async function runSalesAndPurchasesEngine(
 
       for (const i of filtered) {
         const sign = i.docType === 'SC' ? -1n : 1n;
-        const prev = grouped.get(i.customerId) ?? { customer: custById.get(i.customerId) ?? 'Customer', count: 0, sub: 0n, tax: 0n, total: 0n, open: 0n };
+        const prev = grouped.get(i.customerId) ?? { customer: i.customer, count: 0, sub: 0n, tax: 0n, total: 0n, open: 0n };
 
         grouped.set(i.customerId, {
           customer: prev.customer, count: prev.count + (i.docType === 'SI' ? 1 : 0),
@@ -82,7 +70,7 @@ export async function runSalesAndPurchasesEngine(
 
       return {
         date: i.invoiceDate, docType: i.docType, number: i.invoiceNumber,
-        customer: custById.get(i.customerId) ?? 'Customer',
+        customer: i.customer,
         subtotal: minorToNumber(i.subtotalMinor * sign), tax: minorToNumber(i.taxMinor * sign),
         total: minorToNumber(i.totalMinor * sign), balance: minorToNumber(i.balanceDueMinor * sign), status: i.status,
       };
@@ -103,6 +91,17 @@ export async function runSalesAndPurchasesEngine(
       totals: { count: rows.length, total: minorToNumber(signedTotal) },
     };
   }
+
+  const [allCust, allSupp, allBills] = await Promise.all([
+    tx.select().from(customers),
+    tx.select().from(suppliers),
+    tx.select().from(supplierBills).orderBy(desc(supplierBills.billDate)),
+  ]);
+  const partyId = req.partyId;
+  const custRows = partyId ? allCust.filter((c) => c.id === partyId) : allCust;
+  const suppRows = partyId ? allSupp.filter((s) => s.id === partyId) : allSupp;
+  const billRows = partyId ? allBills.filter((b) => b.supplierId === partyId) : allBills;
+  const suppById = new Map(suppRows.map((s) => [s.id, s.businessName]));
 
   if (req.engineId === 'purchase_payables' && (variant === 'bills_by_supplier' || variant === 'fx_bills_detail')) {
     const fxOnly = variant === 'fx_bills_detail' || (req.presetName ?? '').toLowerCase().includes('fx');

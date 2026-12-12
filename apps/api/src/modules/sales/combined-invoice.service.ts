@@ -4,7 +4,7 @@ import {
   auditLogs, costLayerConsumptions, customers, invoiceUnitSlices,
   salesInvoiceLines, salesInvoices, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
-import type { CreateCombinedInvoiceInput } from '@tezaccount/shared';
+import { minorToDecimalString, toMinor, type CreateCombinedInvoiceInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -12,10 +12,10 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
-import { assertActorInvoiceGuardrailsTx, assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx } from './invoice-guard.helper.js';
+import { assertActorInvoiceGuardrailsTx, assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 
-export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'> {
+export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'>, InvoicePriceActor {
   overrideCreditLimit?: boolean;
   skipCreditLimitCheck?: boolean;
   skipZeroCreditLimitBlock?: boolean;
@@ -24,7 +24,6 @@ export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, '
   lines: InvoiceLineRequest[];
   organizationId: string;
   warehouseId?: string;
-  actorId?: string;
   idempotencyKey?: string;
 }
 
@@ -32,9 +31,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
   const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
   const branchId = await resolveInvoiceBranchIdTx(tx, input.organizationId, defaults.branchId, input.branchId);
   const warehouseId = input.warehouseId ?? defaults.mainWarehouseId;
-  const [customer] = await tx
-    .select()
-    .from(customers)
+  const [customer] = await tx.select().from(customers)
     .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)))
     .for('no key update');
 
@@ -52,7 +49,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     invoiceNumber,
     invoiceDate: input.invoiceDate,
     customerId: customer.id,
-    priceListId: input.priceListId,
+    priceListId: input.priceListId, expectedTotalMinor: input.expectedTotalMinor,
     customerDiscountBps: customer.defaultDiscountBps,
     warehouseId,
     allowArchivedProducts: Boolean(input.allowArchivedForOfflinePos),
@@ -61,6 +58,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
 
   const guard = await assertActorInvoiceGuardrailsTx(tx, {
     organizationId: input.organizationId, actorId: input.actorId,
+    isOrgAdmin: input.isOrgAdmin, permissions: input.permissions,
     lines: input.lines.map((l, i) => ({
       unitPriceMinor: l.unitPriceMinor, unitPriceMajor: l.unitPriceMajor, discountPct: l.discountPct, discountMinor: l.discountMinor,
       resolvedUnitPriceMinor: prepared.preparedLines[i]?.unitPriceMinor,
@@ -71,10 +69,17 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     overrideCreditLimit: input.overrideCreditLimit, skipPriceDiscountGuard: input.skipPriceDiscountGuard,
   });
 
+  const receipts = input.inlineReceipts ?? (input.inlineReceipt ? [input.inlineReceipt] : []);
+  const paidNow = receipts.reduce((sum, receipt) => sum + toMinor(receipt.amountMajor), 0n);
+
+  if (input.inlineReceipts && paidNow > prepared.totalMinor) {
+    throw new DomainError('Split receipts exceed the invoice total', 400, 'RECEIPTS_EXCEED_INVOICE');
+  }
+
   await assertCustomerCreditLimitTx(tx, {
     organizationId: input.organizationId, customerId: customer.id, customerName: customer.businessName,
     creditLimitMinor: customer.creditLimitMinor, invoiceTotalMinor: prepared.totalMinor,
-    inlineReceiptMajor: input.inlineReceipt?.amountMajor,
+    inlineReceiptMajor: minorToDecimalString(paidNow),
     overrideCreditLimit: Boolean(guard.allowCreditOverride || input.skipCreditLimitCheck),
     skipZeroCreditLimitBlock: input.skipZeroCreditLimitBlock,
   });
@@ -113,6 +118,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
       prepared.preparedLines.map((line) => ({
         organizationId: input.organizationId, invoiceId: invoice.id, lineNo: line.lineNo,
         productId: line.productId, businessUnitId: line.businessUnitId, warehouseId,
+        soldProductCode: line.soldProductCode, soldProductName: line.soldProductName,
         uomId: line.uomId, lotId: line.lotId, qtyUom: String(line.qtyUom), qtyBase: String(line.qtyBase),
         unitPriceMinor: line.unitPriceMinor, listPriceMinor: line.catalogueUnitPriceMinor,
         priceSource: line.priceSource, discountBps: line.discountBps, discountMinor: line.discountMinor,
@@ -170,15 +176,18 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     diffJson: { invoiceNumber, totalMinor: prepared.totalMinor.toString(), units: prepared.sliceTotals.size, overrideCreditLimit: Boolean(input.overrideCreditLimit) },
   });
 
-  const inlineReceiptResult = input.inlineReceipt
-    ? await recordTranchePaymentInTx(tx, {
-        organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id,
-        invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: input.inlineReceipt.amountMajor,
-        paymentMode: input.inlineReceipt.paymentMode, bankAccountCode: input.inlineReceipt.bankAccountCode,
-        allocationMode: 'pro_rata', reference: input.inlineReceipt.reference ?? `Inline ${invoiceNumber}`,
-        notes: input.inlineReceipt.notes ?? input.notes,
-      })
-    : undefined;
+  let inlineReceiptResult: Awaited<ReturnType<typeof recordTranchePaymentInTx>> | undefined;
+
+  for (const receipt of receipts) {
+    const posted = await recordTranchePaymentInTx(tx, {
+      organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id,
+      invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: receipt.amountMajor,
+      paymentMode: receipt.paymentMode, bankAccountCode: receipt.bankAccountCode,
+      allocationMode: 'pro_rata', reference: receipt.reference ?? `Inline ${invoiceNumber}`, notes: receipt.notes ?? input.notes,
+    });
+
+    inlineReceiptResult ??= posted;
+  }
 
   return { invoice, insertedLines, preparedLines: prepared.preparedLines, inlineReceiptResult };
 }
@@ -194,14 +203,14 @@ export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoi
         priceListId: input.priceListId === undefined ? 'auto' : input.priceListId,
         invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
         notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
-        overrideCreditLimit: Boolean(input.overrideCreditLimit),
-        inlineReceipt: input.inlineReceipt ?? null, lines: input.lines,
+        expectedTotalMinor: input.expectedTotalMinor, overrideCreditLimit: Boolean(input.overrideCreditLimit),
+        inlineReceipt: input.inlineReceipt ?? null, inlineReceipts: input.inlineReceipts, lines: input.lines,
       },
       statusCode: 201,
       execute: async () => {
-    const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, input);
+        const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, input);
 
-    return { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, lineCount: insertedLines.length };
+        return { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, lineCount: insertedLines.length };
       },
     });
 

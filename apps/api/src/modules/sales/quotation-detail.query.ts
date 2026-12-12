@@ -1,13 +1,13 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
-  businessUnits, customers, organizations, products, salesInvoices, salesOrderLines,
+  businessUnits, customers, products, salesInvoices, salesOrderLines,
   salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
-import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
+import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
 
 export async function getSalesQuotationDetail(
   db: TezAccountDb,
@@ -19,8 +19,8 @@ export async function getSalesQuotationDetail(
     db,
     organizationId,
     async (tx) => {
-      const [[org], [quote]] = await Promise.all([
-        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+      const [org, [quote]] = await Promise.all([
+        loadOrgLetterheadTx(tx, organizationId),
         tx
           .select()
           .from(salesOrders)
@@ -73,7 +73,7 @@ export async function getSalesQuotationDetail(
       const totalQty = mappedLines.reduce((sum, l) => sum + l.qty, 0);
 
       return {
-        org: mapOrgLetterhead(org),
+        org,
         quotation: {
           id: quote.id,
           docType: quote.docType,

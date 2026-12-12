@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ACCOUNTING_BASES,
+  PAYMENT_MODES,
   RBAC_PERMISSION_CATALOG,
   REPORT_ENGINES,
   REPORT_HINT_CODES,
@@ -66,6 +67,7 @@ const reportVariants = REPORT_ENGINES.flatMap((engine) => engine.presets.map((pr
 /* Every dynamic key head maps to its finite producer */
 const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
   'page.': ACCOUNTING_BASES,
+  'sales:paymentModes.': PAYMENT_MODES,
   'banking:': [],
   'banking:quickExpense.heads.': [...EXPENSE_HEAD_KEYS],
   'banking:drawer.titles.': ['pdc', 'transfer', 'expense', 'receipt', 'contra'],

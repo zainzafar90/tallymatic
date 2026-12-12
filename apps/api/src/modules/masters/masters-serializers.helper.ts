@@ -1,9 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm';
 import {
   type businessUnits,
   type categories,
   type customers,
-  products,
+  type products,
   type suppliers,
 } from '@tezaccount/db';
 import { buildOrderedCategoryTree, minorToNumber } from '@tezaccount/shared';
@@ -97,39 +96,6 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
     priorityRank: row.priorityRank, defaultCashAccountId: row.defaultCashAccountId,
     isDefault: row.isDefault, status: row.status,
   };
-}
-
-export function buildStockFilterSql(
-  organizationId: string,
-  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold'
-) {
-  if (!stockFilter || stockFilter === 'all') {
-    return undefined;
-  }
-
-  const qtyExpr = sql`COALESCE((
-    SELECT SUM(icl.qty_remaining_base)
-    FROM inventory_cost_layers icl
-    INNER JOIN warehouses w ON w.id = icl.warehouse_id
-    WHERE icl.organization_id = ${organizationId}
-      AND icl.product_id = ${products.id}
-      AND icl.qty_remaining_base > 0
-      AND w.warehouse_type <> 'quarantine_claim'
-  ), 0)`;
-
-  if (stockFilter === 'oversold') {
-    return and(eq(products.productType, 'stock'), sql`${qtyExpr} < 0`);
-  }
-
-  if (stockFilter === 'out_of_stock') {
-    return and(eq(products.productType, 'stock'), sql`${qtyExpr} = 0`);
-  }
-
-  if (stockFilter === 'low_stock') {
-    return and(eq(products.productType, 'stock'), sql`${qtyExpr} > 0 AND ${qtyExpr} <= COALESCE(${products.lowStockThreshold}, 0)`);
-  }
-
-  return and(eq(products.productType, 'stock'), sql`${qtyExpr} > COALESCE(${products.lowStockThreshold}, 0)`);
 }
 
 export function buildMastersCategoryTree(

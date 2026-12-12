@@ -1,19 +1,8 @@
-import type { ReportLocale } from '@tezaccount/shared';
+import type { ReportLocale, RunReportInput } from '@tezaccount/shared';
 import { ApiHttpError, fetchWithNetworkError, requestJson, serverErrorMessage } from '../../app/http-client';
 import type { ReportRunResult, ReportsCatalogResponse } from './reports.types';
 
-export interface RunReportPayload {
-  engineId: string;
-  presetName?: string;
-  fromDate?: string;
-  toDate?: string;
-  basis: 'accrual' | 'cash';
-  businessUnitId?: string;
-  branchId?: string;
-  partyId?: string;
-  year?: number;
-  dataset?: 'sales' | 'purchases' | 'bank' | 'nominal';
-}
+export type RunReportPayload = Omit<RunReportInput, 'dataset'> & { dataset?: RunReportInput['dataset'] };
 
 export function fetchReportsCatalog(signal?: AbortSignal): Promise<ReportsCatalogResponse> {
   return requestJson<ReportsCatalogResponse>('/api/reports/catalog', { signal });

@@ -47,7 +47,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   const pageCustomer = validSelectedId ? viewData.customers.find((cust) => cust.id === validSelectedId) : undefined;
   const activeCustomerId = validSelectedId ?? viewData.customers[0]?.id;
   const detailQuery = useKhataCustomerDetail(activeCustomerId);
-  const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
+  const isMobileDetailOpen = Boolean(validSelectedId && detailQuery.isSuccess);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
   const [statementCustomerId, setStatementCustomerId] = useState<string | null>(null);
   const [invMonth, setInvMonth] = useState('');
@@ -87,7 +87,6 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
 
   function handleSelectCustomer(customerId: string) {
     setSelectedId(customerId);
-    setIsMobileDetailOpen(true);
     setDrawer('none');
   }
 
@@ -119,7 +118,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
             <PartyHeader
               customer={activeCustomer}
               orgName={viewData.org.name}
-              onBackMobile={() => setIsMobileDetailOpen(false)}
+              onBackMobile={() => setSelectedId('')}
               onOpenDrawer={(kind) => setDrawer(kind)}
               onOpenStatement={() => setStatementCustomerId(activeCustomer.id)}
             />

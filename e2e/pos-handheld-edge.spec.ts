@@ -66,6 +66,7 @@ test.describe('POS on a phone: edge cases', () => {
 
     await search.fill(firstName ?? '');
     await page.locator('[data-pos-handheld-item]').first().tap();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await search.fill('iphone');
     await expect(page.locator('[data-pos-handheld-item]').first()).toBeVisible();
     await page.keyboard.press('Control+Enter');
@@ -87,6 +88,7 @@ test.describe('POS on a touch tablet with a keyboard', () => {
     await page.goto('/pos');
     expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true);
     await page.locator('[data-pos-product-id]').first().tap();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await page.keyboard.press('F9');
     await expect(page.locator('[data-pos-new-sale="true"]')).toBeFocused();
     await page.keyboard.press('Enter');

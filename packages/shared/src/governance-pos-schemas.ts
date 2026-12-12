@@ -82,7 +82,22 @@ export const updateTaskStatusSchema = z.object({
 export const POS_SALE_TYPES = ['paid', 'credit'] as const;
 export type PosSaleType = (typeof POS_SALE_TYPES)[number];
 
+const posQuoteSchema = z.object({
+  priceListId: z.string().uuid().nullable(),
+  totalMinor: minorStringSchema,
+  lines: z.array(z.object({
+    productId: z.string().uuid(),
+    unitPriceMinor: minorStringSchema,
+    discountMinor: minorStringSchema,
+    lineTotalMinor: minorStringSchema,
+  })).min(1),
+});
+
+export type PosQuote = z.infer<typeof posQuoteSchema>;
+
 export const posCheckoutSchema = z.object({
+  acceptedQuote: posQuoteSchema.optional(),
+  capturedOffline: z.literal(true).optional(),
   customerId: z.string().uuid().optional(),
   priceListId: z.string().uuid().nullable().optional(),
   warehouseId: z.string().uuid().optional(),
@@ -110,7 +125,10 @@ export const posCheckoutSchema = z.object({
       })
     )
     .min(1),
-});
+}).refine(
+  (sale) => !sale.capturedOffline || Boolean(sale.clientOfflineId && sale.acceptedQuote && sale.saleType !== 'credit'),
+  { message: 'Offline capture requires a paid sale, a retry ID and the accepted prices' }
+);
 
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;

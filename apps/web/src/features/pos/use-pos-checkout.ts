@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import type { PosQuote } from '@tezaccount/shared';
+import { ApiHttpError } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
@@ -24,6 +26,8 @@ export interface UsePosCheckoutParams {
   initialSubmitted: SubmittedPosSale | null;
   cart: PosCartLine[];
   cartTotal: number;
+  quote: PosQuote;
+  pricingState: 'loading' | 'unavailable' | 'ready';
   draft: PosCheckoutDraft;
   activeBankCode: string;
   postingBranchId: string | null;
@@ -70,6 +74,12 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     const pendingPayload = submittedRef.current?.payload;
 
     if (!pendingPayload) {
+      if (params.pricingState !== 'ready') {
+        toast.error(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
+
+        return;
+      }
+
       if (isInvalidPosTender(params.draft.tendered)) {
         toast.error(t('cart.invalidAmountHint'));
 
@@ -108,7 +118,9 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
           params.cart,
           params.today,
           clientOfflineId,
-          params.overrideCreditLimit
+          params.overrideCreditLimit,
+          params.quote,
+          params.isOffline
         ),
         summaryTotal: params.cartTotal,
       }),
@@ -151,7 +163,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     setIsBusy(true);
 
     try {
-      const res = await postPosCheckout(sale.payload, sale.branchId);
+      const res = await postPosCheckout(sale.payload, sale.branchId, sale.summaryTotal);
 
       params.onReceipt(res.receipt);
       clearSubmission();
@@ -159,6 +171,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       invalidateLedgerQueries(qc);
       void qc.invalidateQueries({ queryKey: ['customer-statement'] });
     } catch (error) {
+      if (error instanceof ApiHttpError && error.status === 412) {
+        void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
+      }
+
       if (isDefinitivePosClientError(error)) {
         submittedRef.current = null;
         setHasPendingRetry(false);

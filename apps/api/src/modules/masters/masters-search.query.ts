@@ -184,6 +184,8 @@ export async function searchMastersEntity(
           categoryId: p.categoryId,
           defaultBusinessUnitId: p.defaultBusinessUnitId,
           salePrice: minorToNumber(p.salePriceMinor),
+          salePriceMinor: p.salePriceMinor.toString(),
+          itemDiscountBps: p.itemDiscountBps,
           purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor),
           lowStockThreshold: p.lowStockThreshold,
           stockOnHand: stockByProd.get(p.id) ?? 0,

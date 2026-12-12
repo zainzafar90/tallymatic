@@ -1,3 +1,4 @@
+import type { ListRanges } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export type QuotationStatus = 'in_progress' | 'ordered' | 'invoiced' | 'rejected' | 'cancelled';
@@ -71,7 +72,7 @@ export interface QuotationDetailResponse {
   }>;
 }
 
-export interface QuotationsFilterParams {
+export interface QuotationsFilterParams extends ListRanges {
   limit?: number;
   offset?: number;
   q?: string;
@@ -80,6 +81,9 @@ export interface QuotationsFilterParams {
   status?: 'all' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
   dateFrom?: string;
   dateTo?: string;
+  mobile?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
 }
 
 export function fetchQuotations(params?: QuotationsFilterParams, signal?: AbortSignal): Promise<QuotationsListResponse> {
@@ -93,6 +97,14 @@ export function fetchQuotations(params?: QuotationsFilterParams, signal?: AbortS
     ['status', params?.status && params.status !== 'all' ? params.status : undefined],
     ['dateFrom', params?.dateFrom || undefined],
     ['dateTo', params?.dateTo || undefined],
+    ['mobile', params?.mobile],
+    ['docNo', params?.docNo],
+    ['numberFrom', params?.numberFrom],
+    ['numberTo', params?.numberTo],
+    ['minAmount', params?.minAmount],
+    ['maxAmount', params?.maxAmount],
+    ['sortBy', params?.sortBy],
+    ['sortDir', params?.sortDir],
   ];
 
   for (const [key, val] of entries) {

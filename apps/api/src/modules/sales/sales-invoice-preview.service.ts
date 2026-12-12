@@ -9,8 +9,8 @@ import {
   type TezAccountDb,
 } from '@tezaccount/db';
 import {
-  minorStringToBigInt,
   minorToNumber,
+  mulQtyMinor,
   pctToBps,
   toMinor,
   type PreviewSalesInvoiceInput,
@@ -18,11 +18,15 @@ import {
 import { NotFoundError } from '../../infra/errors.js';
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { canActorViewCostInsightTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
+import { canOverrideInvoicePrice, loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
+import { resolveLinePrice } from './invoice-line-builder.js';
 
 export async function previewSalesInvoice(
   db: TezAccountDb,
   organizationId: string,
-  input: PreviewSalesInvoiceInput
+  input: PreviewSalesInvoiceInput,
+  actor?: CostActorContext
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
     const [customer] = await tx
@@ -36,7 +40,7 @@ export async function previewSalesInvoice(
     }
 
     const prodIds = [...new Set(input.lines.map((l) => l.productId))];
-    const [prodRows, unitRows, resolvedPricing, balanceMap, [settingsRow]] = await Promise.all([
+    const [prodRows, unitRows, resolvedPricing, balanceMap, [settingsRow], policy, canViewCost] = await Promise.all([
       tx
         .select()
         .from(products)
@@ -54,8 +58,11 @@ export async function previewSalesInvoice(
         .from(orgSmartSettings)
         .where(eq(orgSmartSettings.organizationId, organizationId))
         .limit(1),
+      loadActorInvoicePolicyTx(tx, organizationId, actor?.actorId),
+      canActorViewCostInsightTx(tx, organizationId, actor),
     ]);
     const priceOverrides = resolvedPricing.rates;
+    const canChangePrice = canOverrideInvoicePrice(actor, policy);
 
     const prodById = new Map(prodRows.map((p) => [p.id, p]));
     const unitById = new Map(unitRows.map((u) => [u.id, u]));
@@ -73,6 +80,8 @@ export async function previewSalesInvoice(
       qty: number;
       unitPrice: number;
       priceSource: 'manual' | 'price_list' | 'catalog';
+      requiredUnitPriceMinor?: string;
+      belowPurchaseCost?: boolean;
       discountPct: number;
       discount: number;
       taxRatePct: number;
@@ -90,21 +99,8 @@ export async function previewSalesInvoice(
       const unitId = reqLine.businessUnitId ?? prod.defaultBusinessUnitId ?? '';
       const unit = unitById.get(unitId);
       const tierRate = priceOverrides.get(prod.id);
-
-      let unitPriceMinor = prod.salePriceMinor;
-      let priceSource: 'manual' | 'price_list' | 'catalog' = 'catalog';
-
-      if (reqLine.unitPriceMinor !== undefined) {
-        unitPriceMinor = minorStringToBigInt(reqLine.unitPriceMinor);
-        priceSource = 'manual';
-      } else if (reqLine.unitPriceMajor !== undefined) {
-        unitPriceMinor = toMinor(reqLine.unitPriceMajor);
-        priceSource = 'manual';
-      } else if (tierRate) {
-        unitPriceMinor = tierRate.customPriceMinor;
-        priceSource = 'price_list';
-      }
-
+      const permittedPrice = tierRate?.customPriceMinor ?? prod.salePriceMinor;
+      const { unitPriceMinor, priceSource } = resolveLinePrice(reqLine, permittedPrice, Boolean(tierRate));
       const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined);
       const pricing = calculateDocumentLine({
         qty: reqLine.qty,
@@ -133,6 +129,10 @@ export async function previewSalesInvoice(
         qty: reqLine.qty,
         unitPrice: minorToNumber(unitPriceMinor),
         priceSource,
+        requiredUnitPriceMinor: !canChangePrice && unitPriceMinor !== permittedPrice ? permittedPrice.toString() : undefined,
+        belowPurchaseCost: canViewCost
+          ? pricing.grossMinor - pricing.discountMinor < mulQtyMinor(reqLine.qty, prod.purchaseCostMinor)
+          : undefined,
         discountPct: pricing.appliedDiscountBps / 100,
         discount: minorToNumber(pricing.discountMinor),
         taxRatePct: reqLine.taxRatePct ?? 0,
@@ -164,6 +164,7 @@ export async function previewSalesInvoice(
       discount: minorToNumber(discountMinor),
       tax: minorToNumber(taxMinor),
       total: minorToNumber(totalMinor),
+      totalMinor: totalMinor.toString(),
       divisions: [...byUnit.entries()].map(([unitId, amount]) => ({
         businessUnitId: unitId,
         businessUnitName: unitById.get(unitId)?.name ?? 'General',

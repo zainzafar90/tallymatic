@@ -1,97 +1,117 @@
-import { and, desc, eq, gte, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
-import { salesInvoices } from '@tezaccount/db';
+import { and, desc, eq, gt, gte, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { customers, salesInvoices, salesReceipts } from '@tezaccount/db';
+import { type ListRanges } from '@tezaccount/shared';
+import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
-import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
+import { buildSearchTextTokenSql, escapeLikeToken, type ParsedPageQuery } from '../../infra/pagination.helper.js';
 
-export interface SalesInvoiceFilterOpts {
-  q?: string;
-  docType?: 'SI' | 'SC';
-  statusFilter?: 'all' | 'open' | 'paid';
-  customerId?: string;
-  customerIds?: string[];
-  dateFrom?: string;
-  dateTo?: string;
-  sortBy?: string;
-  sortDir?: SortDirection;
+type SalesDocumentFilters = ListRanges & Pick<ParsedPageQuery,
+  'q' | 'customerId' | 'customerIds' | 'dateFrom' | 'dateTo' | 'sortBy' | 'sortDir' | 'documentStatus'
+>;
+
+export type SalesInvoiceFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'docType' | 'statusFilter'>;
+export type SalesReceiptFilterOpts = SalesDocumentFilters & { paymentMode?: string; bankAccountId?: string };
+
+function salesDocumentWhere(organizationId: string, kind: 'invoices' | 'receipts', opts: SalesDocumentFilters) {
+  const invoice = kind === 'invoices';
+  const table = invoice ? salesInvoices : salesReceipts;
+  const number = invoice ? salesInvoices.invoiceNumber : salesReceipts.voucherNo;
+  const date = invoice ? salesInvoices.invoiceDate : salesReceipts.receiptDate;
+  const amount = invoice ? salesInvoices.totalMinor : salesReceipts.cashAmountMinor;
+  const balance = invoice ? salesInvoices.balanceDueMinor : salesReceipts.unallocatedMinor;
+  const q = opts.q?.trim();
+  let search: SQL | undefined;
+
+  if (q) {
+    const esc = '%' + escapeLikeToken(q.toLowerCase()) + '%';
+    const customerTokens = buildSearchTextTokenSql(q, 'c.search_text');
+
+    search = or(
+      sql`LOWER(${number}) LIKE ${esc}`,
+      sql`LOWER(${table.reference}) LIKE ${esc}`,
+      sql`LOWER(${table.notes}) LIKE ${esc}`,
+      sql`${table.customerId} IN (
+        SELECT c.id FROM customers c WHERE c.organization_id = ${organizationId}
+        AND (${customerTokens} OR LOWER(c.mobile) LIKE ${esc})
+      )`
+    );
+  }
+
+  return and(
+    eq(table.organizationId, organizationId),
+    search,
+    listDocumentReference(table.reference, opts.docNo),
+    opts.customerId ? eq(table.customerId, opts.customerId) : undefined,
+    opts.customerIds?.length ? inArray(table.customerId, opts.customerIds) : undefined,
+    opts.dateFrom ? gte(date, opts.dateFrom) : undefined,
+    opts.dateTo ? lte(date, opts.dateTo) : undefined,
+    listNumberRange(number, opts.numberFrom, opts.numberTo),
+    listAmountRange(amount, opts.minAmount, opts.maxAmount),
+    listAmountRange(balance, opts.minBalance, opts.maxBalance)
+  );
 }
+
+export const openInvoice = and(
+  eq(salesInvoices.docType, 'SI'),
+  inArray(salesInvoices.status, ['approved', 'partially_paid']),
+  gt(salesInvoices.balanceDueMinor, 0n)
+);
 
 export function buildSalesInvoicesWhere(
   organizationId: string,
   allowedDocTypes: Array<'SI' | 'SC'>,
-  opts?: SalesInvoiceFilterOpts
-): SQL | undefined {
-  const clauses: SQL[] = [eq(salesInvoices.organizationId, organizationId)];
-  const q = (opts?.q ?? '').trim();
+  today: string,
+  opts: SalesInvoiceFilterOpts = {}
+) {
+  const state = opts.documentStatus;
+  const status = state === 'overdue'
+    ? and(openInvoice, lt(salesInvoices.dueDate, today))
+    : undefined;
 
-  if (allowedDocTypes.length === 0) {
-    clauses.push(sql`FALSE`);
-  } else if (allowedDocTypes.length === 1) {
-    clauses.push(eq(salesInvoices.docType, allowedDocTypes[0] ?? 'SI'));
-  }
-
-  if (q) {
-    const esc = `%${escapeLikeToken(q.toLowerCase())}%`;
-    const custTok = buildSearchTextTokenSql(q, 'c.search_text');
-
-    clauses.push(
-      or(
-        sql`LOWER(${salesInvoices.invoiceNumber}) LIKE ${esc} ESCAPE '\\'`,
-        sql`LOWER(COALESCE(${salesInvoices.reference}, '')) LIKE ${esc} ESCAPE '\\'`,
-        sql`LOWER(COALESCE(${salesInvoices.notes}, '')) LIKE ${esc} ESCAPE '\\'`,
-        sql`EXISTS (SELECT 1 FROM customers c WHERE c.id = ${salesInvoices.customerId} AND c.organization_id = ${organizationId} AND ${custTok ?? sql`TRUE`})`
-      ) ?? sql`TRUE`
-    );
-  }
-
-  if (opts?.docType) {
-    clauses.push(eq(salesInvoices.docType, opts.docType));
-  }
-
-  if (opts?.customerId) {
-    clauses.push(eq(salesInvoices.customerId, opts.customerId));
-  }
-
-  if (opts?.customerIds && opts.customerIds.length > 0) {
-    clauses.push(inArray(salesInvoices.customerId, opts.customerIds));
-  }
-
-  if (opts?.dateFrom) {
-    clauses.push(gte(salesInvoices.invoiceDate, opts.dateFrom));
-  }
-
-  if (opts?.dateTo) {
-    clauses.push(lte(salesInvoices.invoiceDate, opts.dateTo));
-  }
-
-  if (opts?.statusFilter === 'open') {
-    clauses.push(sql`${salesInvoices.balanceDueMinor} > 0 AND ${salesInvoices.status} <> 'voided'`);
-  } else if (opts?.statusFilter === 'paid') {
-    clauses.push(sql`${salesInvoices.balanceDueMinor} <= 0 AND ${salesInvoices.status} <> 'voided'`);
-  }
-
-  return and(...clauses);
+  return and(
+    salesDocumentWhere(organizationId, 'invoices', opts),
+    allowedDocTypes.length < 2 ? inArray(salesInvoices.docType, allowedDocTypes) : undefined,
+    opts.docType ? eq(salesInvoices.docType, opts.docType) : undefined,
+    opts.statusFilter === 'open' ? openInvoice : undefined,
+    opts.statusFilter === 'paid' ? sql`${salesInvoices.balanceDueMinor} <= 0 AND ${salesInvoices.status} <> 'voided'` : undefined,
+    state && state !== 'all' ? status ?? eq(salesInvoices.status, state) : undefined
+  );
 }
 
-export function buildSalesInvoicesOrder(
-  organizationId: string,
-  sortBy?: string,
-  sortDir?: SortDirection
-): SQL[] {
-  const customerNameSql = sql`(SELECT c.business_name FROM customers c WHERE c.id = ${salesInvoices.customerId} AND c.organization_id = ${organizationId})`;
+export function buildSalesReceiptsWhere(organizationId: string, opts: SalesReceiptFilterOpts = {}) {
+  const state = opts.documentStatus;
+  const status = state === 'unallocated'
+    ? and(eq(salesReceipts.status, 'posted'), gt(salesReceipts.unallocatedMinor, 0n))
+    : undefined;
+
+  return and(
+    salesDocumentWhere(organizationId, 'receipts', opts),
+    opts.paymentMode && opts.paymentMode !== 'all' ? eq(salesReceipts.paymentMode, opts.paymentMode) : undefined,
+    opts.bankAccountId ? eq(salesReceipts.bankAccountId, opts.bankAccountId) : undefined,
+    state && state !== 'all' ? status ?? eq(salesReceipts.status, state) : undefined
+  );
+}
+
+export function salesDocumentOrder(kind: 'invoices' | 'receipts', sortBy?: string, sortDir?: SortDirection): SQL[] {
+  const invoice = kind === 'invoices';
+  const table = invoice ? salesInvoices : salesReceipts;
+  const date = invoice ? salesInvoices.invoiceDate : salesReceipts.receiptDate;
+  const fields = invoice ? {
+    dueDate: salesInvoices.dueDate, number: salesInvoices.invoiceNumber, total: salesInvoices.totalMinor,
+    balanceDue: salesInvoices.balanceDueMinor, docType: salesInvoices.docType, tax: salesInvoices.taxMinor,
+    subtotal: salesInvoices.subtotalMinor, discount: salesInvoices.discountMinor,
+  } : {
+    voucherNo: salesReceipts.voucherNo, cashAmount: salesReceipts.cashAmountMinor, totalSettled: salesReceipts.totalSettledMinor,
+    paymentMode: salesReceipts.paymentMode, whtAmount: salesReceipts.whtAmountMinor, unallocated: salesReceipts.unallocatedMinor,
+  };
 
   return buildAllowlistedOrder({
     map: {
-      date: salesInvoices.invoiceDate,
-      dueDate: salesInvoices.dueDate,
-      number: salesInvoices.invoiceNumber,
-      total: salesInvoices.totalMinor,
-      balanceDue: salesInvoices.balanceDueMinor,
-      status: salesInvoices.status,
-      customer: customerNameSql,
+      ...fields, date, reference: table.reference, status: table.status, createdAt: table.createdAt,
+      customer: customers.businessName, accountNumber: customers.accountNumber,
     },
-    sortBy,
-    sortDir,
-    fallback: [desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), desc(salesInvoices.id)],
-    tieBreaker: salesInvoices.id,
+    sortBy, sortDir,
+    fallback: [desc(date), desc(table.createdAt), desc(table.id)],
+    tieBreaker: table.id,
   });
 }

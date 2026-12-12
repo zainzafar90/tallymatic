@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { FileText, ListTree, Table2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, FileText, ListTree, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { currentMonthPeriod, isoYearMonth, monthDateRange } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
@@ -24,6 +25,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
   const [monthValue, setMonthValue] = useState(initialPeriod.month);
   const [fromDate, setFromDate] = useState(initialPeriod.from);
   const [toDate, setToDate] = useState(initialPeriod.to);
+  const [datesExpanded, setDatesExpanded] = useState(false);
   const [detailed, setDetailed] = useState(true);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
   const query = useCustomerStatement(customerId, fromDate || undefined, toDate || undefined, detailed);
@@ -67,15 +69,25 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
     : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 max-lg:overflow-y-auto">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-2">
+        <button
+          type="button" aria-expanded={datesExpanded} onClick={() => setDatesExpanded(!datesExpanded)}
+          className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-zinc-950/15 px-3 text-base sm:text-sm lg:hidden dark:border-white/15"
+        >
+          <CalendarDays className="size-4 shrink-0" />
+          {fromDate || toDate
+            ? <span><DateText value={fromDate} /> – <DateText value={toDate} /></span>
+            : t('statement.allTime')}
+          <ChevronDown className="ms-auto size-4 shrink-0" />
+        </button>
+        <div className={`flex w-full flex-wrap items-end gap-2 lg:w-auto ${datesExpanded ? '' : 'max-lg:hidden'}`}>
           <Input
             type="month"
             label={t('statement.monthLabel')}
             value={monthValue}
             onChange={(e) => applyMonth(e.target.value)}
-            className="w-40"
+            className="w-full sm:w-40"
           />
           <Input
             type="date"
@@ -85,7 +97,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
               setMonthValue('');
               setFromDate(e.target.value);
             }}
-            className="w-36"
+            className="w-full sm:w-44"
           />
           <Input
             type="date"
@@ -95,7 +107,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
               setMonthValue('');
               setToDate(e.target.value);
             }}
-            className="w-36"
+            className="w-full sm:w-44"
           />
           <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
             <Button size="xs" variant={monthValue === thisMonth ? 'dark' : 'outline'} onClick={() => applyMonth(thisMonth)}>
@@ -123,7 +135,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
       </div>
 
       {viewMode === 'pdf' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto max-lg:min-h-72">
           <PdfDocumentViewer
             pdfUrl={pdfUrl}
             filename={`${data?.customer.accountNumber ?? 'customer'}-statement`}

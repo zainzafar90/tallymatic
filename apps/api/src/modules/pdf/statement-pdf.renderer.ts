@@ -1,4 +1,4 @@
-import { formatDisplayDate } from '@tezaccount/shared';
+import { formatDisplayDate, formatStatementLine, type StatementLineItemDto } from '@tezaccount/shared';
 import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, type OrgLetterhead } from './pdf-core.helper.js';
 import {
   drawA4Letterhead,
@@ -27,7 +27,7 @@ export interface PartyStatementPdfInput {
     debit: number;
     credit: number;
     balance: number;
-    items?: Array<{ productCode: string; productName: string; qty: number; unitPrice: number; lineTotal: number }>;
+    items?: StatementLineItemDto[];
   }>;
 }
 
@@ -82,7 +82,7 @@ export async function renderPartyStatementPdf(
           tableRows.push([
             '',
             '',
-            `  - ${it.qty}x ${it.productName} (@ ${formatMoney(it.unitPrice, '')} = ${formatMoney(it.lineTotal, '')})`,
+            `  - ${it.productName} · ${formatStatementLine(it)}`,
             '',
             '',
             '',
@@ -106,7 +106,7 @@ export async function renderPartyStatementPdf(
     );
 
     const divisionNote = !stmt.toDate && stmt.openByUnit.length > 0
-      ? `Current Open by Division: ${stmt.openByUnit.map((u) => `${u.unitName}: ${formatMoney(u.remaining, stmt.org.currency)}`).join(' | ')}`
+      ? `Current open by Business Unit: ${stmt.openByUnit.map((u) => `${u.unitName}: ${formatMoney(u.remaining, stmt.org.currency)}`).join(' | ')}`
       : 'Please report any discrepancy within 7 days of statement date.';
 
     drawTotalsAndSignatures(

@@ -1,4 +1,4 @@
-import { minorToNumber } from '@tezaccount/shared';
+import { minorToNumber, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
@@ -40,7 +40,9 @@ export function buildPosCheckoutPayload(
   cart: PosCartLine[],
   saleDate: string,
   clientOfflineId: string,
-  overrideCreditLimit = false
+  overrideCreditLimit = false,
+  acceptedQuote?: PosQuote,
+  capturedOffline = false
 ): PosCheckoutPayload {
   const parsed = Math.max(0, Number(draft.discountValue) || 0);
   const discount = draft.discountType === 'pct' ? Math.min(parsed, 100) : minorToNumber(parseFlatDiscountMinor(draft.discountValue));
@@ -72,6 +74,8 @@ export function buildPosCheckoutPayload(
     discountValue: discount > 0 ? discount : undefined,
     ...(trimmedNotes ? { notes: trimmedNotes } : {}),
     clientOfflineId,
+    ...(acceptedQuote ? { acceptedQuote } : {}),
+    ...(capturedOffline && !isCredit ? { capturedOffline: true as const } : {}),
     lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct: draft.taxRatePct })),
   };
 }

@@ -8,7 +8,8 @@ import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
-import { createSalesOrder, listSalesOrders, markSalesOrderFulfilled } from './sales-order.service.js';
+import { markSalesOrderFulfilled } from './sales-order-progress.js';
+import { createSalesOrder, listSalesOrders } from './sales-order.service.js';
 import { convertQuoteToSalesOrder, convertSalesOrderToInvoice, dispatchSalesOrderGdn } from './sales-pipeline-actions.service.js';
 import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeline.service.js';
 import { batchCreateInvoices, getSalesInvoiceDetail, listSalesInvoicesRegister } from './sales-register.service.js';
@@ -68,7 +69,7 @@ export function createSalesRoutes(db: TezAccountDb) {
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-      const data = await dispatchSalesOrderGdn(db, { ...body, organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId') });
+      const data = await dispatchSalesOrderGdn(db, { ...body, idempotencyKey: c.req.header('Idempotency-Key'), organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId') });
 
       return c.json({ ok: true, ...data }, 201);
     }
@@ -147,11 +148,12 @@ export function createSalesRoutes(db: TezAccountDb) {
         assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'credit_limit_override', 'approve', 'owner', 'manager');
       }
 
-      if (body.invoices.some((inv) => Boolean(inv.inlineReceipt))) {
+      if (body.invoices.some((inv) => Boolean(inv.inlineReceipt || inv.inlineReceipts))) {
         assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'tranche_receipts', 'add');
       }
 
-      const data = await batchCreateInvoices(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+      const { organizationId, actorId, isOrgAdmin, permissions } = c.var;
+      const data = await batchCreateInvoices(db, { ...body, organizationId, actorId, isOrgAdmin, permissions, idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
     }
@@ -172,11 +174,12 @@ export function createSalesRoutes(db: TezAccountDb) {
         assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'credit_limit_override', 'approve', 'owner', 'manager');
       }
 
-      if (body.inlineReceipt) {
+      if (body.inlineReceipt || body.inlineReceipts) {
         assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'tranche_receipts', 'add');
       }
 
-      const { invoice, replayed } = await createCombinedInvoice(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+      const { organizationId, actorId, isOrgAdmin, permissions } = c.var;
+      const { invoice, replayed } = await createCombinedInvoice(db, { ...body, organizationId, actorId, isOrgAdmin, permissions, idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, invoiceNumber: invoice.invoiceNumber, invoiceId: invoice.id, replayed }, 201);
     }
@@ -184,7 +187,7 @@ export function createSalesRoutes(db: TezAccountDb) {
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/sales/orders', tags: ['Sales & Tranches'], responses: { 200: { description: 'List sales orders' } } }),
-    async (c) => c.json(await listSalesOrders(db, c.get('organizationId')))
+    async (c) => c.json(await listSalesOrders(db, c.get('organizationId'), c.req.query(), { isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') }))
   );
 
   router.openapi(
@@ -207,7 +210,7 @@ export function createSalesRoutes(db: TezAccountDb) {
     createRoute({ method: 'post', path: '/api/sales/orders/{id}/fulfill', tags: ['Sales & Tranches'], request: { params: docIdParam }, responses: { 200: { description: 'Marked sales order fulfilled' } } }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const order = await markSalesOrderFulfilled(db, { organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId') });
+      const order = await markSalesOrderFulfilled(db, { idempotencyKey: c.req.header('Idempotency-Key'), organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId') });
 
       return c.json({ ok: true, order });
     }

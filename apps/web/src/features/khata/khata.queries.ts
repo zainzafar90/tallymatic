@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import { refreshInvoicePreviewOnConflict } from '../sales/sales-preview.api';
 import { postCombinedInvoice, postWarrantyClaim } from './khata.api';
 import {
   fetchKhataCustomerDetail,
@@ -61,7 +62,11 @@ export function useKhataMutations({ onSuccessMessage, onErrorMessage }: Mutation
       onSuccessMessage(t('toast.invoicePosted', { invoiceNumber: res.invoiceNumber }));
       invalidateLedgerQueries(queryClient);
     },
-    onError: (err: Error) => onErrorMessage(apiErrorMessage(err)),
+    onError: (err: Error) => {
+      onErrorMessage(apiErrorMessage(err));
+
+      return refreshInvoicePreviewOnConflict(queryClient, err);
+    },
   });
 
   const claimMutation = useMutation({

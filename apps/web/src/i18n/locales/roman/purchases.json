@@ -23,11 +23,15 @@
     "postBill": "Bill Post Karein"
   },
   "page": {
+    "billType": "Bill ki qism",
+    "invoiceType": "Supplier Bill (VI)",
+    "creditType": "Supplier Credit (VC)",
     "loading": "Purchases load ho rahi hain...",
     "loadFailed": "Supplier payables load nahi ho sakin",
     "more": "Mazeed",
     "documentPdf": "Document PDF",
     "payable": "Qabil-e-Adaigi",
+    "hidden": "Posheeda",
     "unpaidBills_one": "{{count}} unpaid bill",
     "unpaidBills_other": "{{count}} unpaid bills",
     "openOrders_one": "{{count}} open order",
@@ -69,6 +73,7 @@
     "empty": "Abhi tak koi purchase order nahi bana."
   },
   "payments": {
+    "filterAccount": "Cash ya bank account se filter karein",
     "columns": {
       "voucher": "Voucher #",
       "cashBank": "Cash / Bank",
@@ -217,6 +222,7 @@
     "cashInHand": "Cash in hand"
   },
   "statement": {
+    "currentOpenByCurrency": "Currency ke mutabiq mojooda baqaya",
     "title": "Supplier Statement",
     "titleNamed": "Supplier Statement — {{name}}",
     "subtitle": "A/C {{account}} · Akhri Payable: {{amount}}",

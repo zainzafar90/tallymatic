@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
-  accounts, fixedAssets, fxRevaluations, inventoryCostLayers, invoiceUnitSlices, journalEntries,
+  accounts, claims, costLayerConsumptions, fixedAssets, fulfillmentNotes, fxRevaluations,
+  inventoryCostLayers, invoiceUnitSlices, journalEntries,
   journalLines, organizations, salesInvoices, salesReceipts, supplierBills,
-  supplierPayments, withTenantTx, type TezAccountDb,
+  supplierPayments, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { mulQtyMinor } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -23,7 +24,7 @@ export async function assertTenantInvariants(
     db,
     organizationId,
     async (tx) => {
-      const [[org], acctRows, entryRows, lineRows, billRows, sliceRows, payRows, invRows, rcpRows, layerRows, assetRows, fxrRows] =
+      const [[org], acctRows, entryRows, lineRows, billRows, sliceRows, payRows, invRows, rcpRows, layerRows, assetRows, fxrRows, quarantineRows, credits] =
         await Promise.all([
           tx.select({ id: organizations.id, baseCurrency: organizations.baseCurrency }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
           tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)),
@@ -37,6 +38,9 @@ export async function assertTenantInvariants(
           tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.organizationId, organizationId)),
           tx.select().from(fixedAssets).where(eq(fixedAssets.organizationId, organizationId)),
           tx.select({ jeId: fxRevaluations.journalEntryId, revId: fxRevaluations.reversalJournalEntryId }).from(fxRevaluations).where(and(eq(fxRevaluations.organizationId, organizationId), isNotNull(fxRevaluations.reversalJournalEntryId))),
+          tx.select({ id: warehouses.id }).from(warehouses).where(and(eq(warehouses.organizationId, organizationId), eq(warehouses.warehouseType, 'quarantine_claim'))),
+          tx.select({ amount: claims.customerCreditLeftoverMinor }).from(claims)
+            .where(and(eq(claims.organizationId, organizationId), eq(claims.direction, 'customer_claim'), ne(claims.claimStatus, 'rejected'))),
         ]);
 
       if (!org) {
@@ -147,20 +151,32 @@ export async function assertTenantInvariants(
       if (debtorsId) {
         assertArSubledgerInvariants({
           stage, invoiceRows: invRows, sliceRows, receiptRows: rcpRows,
+          claimCreditMinor: credits.reduce((sum, row) => sum + (row.amount ?? 0n), 0n),
           glDebtorsMinor: glByAcct.get(debtorsId) ?? 0n,
           glCustAdvanceMinor: custAdvId ? -(glByAcct.get(custAdvId) ?? 0n) : 0n,
         });
       }
 
-      const invAcctId = acctByCode.get(NOMINAL_CODES.STOCK)?.id;
+      const quarantine = new Set(quarantineRows.map(row => row.id));
+      const [pending] = await tx.select({ cost: sql<string>`COALESCE(SUM(${costLayerConsumptions.totalCostMinor}), 0)::text` })
+        .from(costLayerConsumptions)
+        .innerJoin(fulfillmentNotes, eq(fulfillmentNotes.id, costLayerConsumptions.consumerId))
+        .where(and(
+          eq(costLayerConsumptions.organizationId, organizationId), eq(fulfillmentNotes.organizationId, organizationId),
+          eq(costLayerConsumptions.consumerType, 'GDN'), eq(fulfillmentNotes.docType, 'GDN'),
+          eq(fulfillmentNotes.status, 'dispatched'), isNull(fulfillmentNotes.linkedInvoiceId),
+          isNull(costLayerConsumptions.invoiceLineId), isNull(costLayerConsumptions.journalEntryId)
+        ));
 
-      if (invAcctId) {
-        const layerTotal = layerRows.reduce(
-          (sum, l) => sum + (l.remainingCostMinor ?? mulQtyMinor(Number(l.qtyRemainingBase), l.unitCostMinor + l.landedCostPerUnitMinor)),
-          0n
-        );
+      for (const code of [NOMINAL_CODES.STOCK, NOMINAL_CODES.QUARANTINE_STOCK]) {
+        const accountId = acctByCode.get(code)?.id;
+        const layerTotal = layerRows
+          .filter(layer => quarantine.has(layer.warehouseId) === (code === NOMINAL_CODES.QUARANTINE_STOCK))
+          .reduce((sum, l) => sum + (l.remainingCostMinor ?? mulQtyMinor(Number(l.qtyRemainingBase), l.unitCostMinor + l.landedCostPerUnitMinor)), 0n);
 
-        assertEq(glByAcct.get(invAcctId) ?? 0n, layerTotal, `${stage}: Inventory parity`);
+        const dispatched = code === NOMINAL_CODES.STOCK ? BigInt(pending?.cost ?? '0') : 0n;
+
+        assertEq(accountId ? glByAcct.get(accountId) ?? 0n : 0n, layerTotal + dispatched, `${stage}: Inventory parity ${code}`);
       }
 
       const expectedFaByBranchAcct = new Map<string, bigint>();

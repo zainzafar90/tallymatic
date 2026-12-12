@@ -1,4 +1,5 @@
 import { requestJson } from '../../app/http-client';
+import { salesListQuery, type SalesListParams } from './sales-register-params';
 
 export interface SalesDocLine {
   id: string;
@@ -24,6 +25,7 @@ export interface SalesPipelineDoc {
   total: number;
   status: string;
   notes: string | null;
+  actions?: { canDispatch: boolean; canInvoice: boolean };
   lines: SalesDocLine[];
 }
 
@@ -39,6 +41,27 @@ export interface SalesPipelineOverview {
   warehouses: Array<{ id: string; code: string; name: string }>;
 }
 
+export interface SalesOrderRegister {
+  totalOrders: number;
+  totalMinor: string;
+  totalQuotations?: number;
+  canCreateOrder: boolean;
+  canCreateQuote: boolean;
+  orders: Array<Omit<SalesPipelineDoc, 'lines' | 'docType'> & {
+    accountNumber: string;
+    reference: string | null;
+    totalMinor: string;
+    ordered: string;
+    dispatched: string;
+    invoiced: string;
+  }>;
+  dispatches: Array<Omit<SalesPipelineOverview['dispatches'][number], 'notes'>>;
+}
+
+export function fetchSalesOrders(params: SalesListParams, signal?: AbortSignal) {
+  return requestJson<SalesOrderRegister>('/api/sales/orders' + salesListQuery(params), { signal });
+}
+
 export function fetchSalesPipelineOverview(): Promise<SalesPipelineOverview> {
   return requestJson<SalesPipelineOverview>('/api/sales/pipeline');
 }
@@ -52,11 +75,15 @@ export function convertQuoteToOrderApi(quoteId: string) {
 }
 
 export function dispatchSalesOrderApi(orderId: string, payload: { docDate: string; warehouseId?: string; notes?: string }) {
-  return requestJson(`/api/sales/orders/${orderId}/dispatch`, { method: 'POST', body: JSON.stringify(payload) });
+  return requestJson(`/api/sales/orders/${orderId}/dispatch`, {
+    method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
+  });
 }
 
 export function convertOrderToInvoiceApi(orderId: string, payload: { invoiceDate: string; dueDate?: string }) {
-  return requestJson(`/api/sales/orders/${orderId}/invoice`, { method: 'POST', body: JSON.stringify(payload) });
+  return requestJson(`/api/sales/orders/${orderId}/invoice`, {
+    method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
+  });
 }
 
 export function createSalesCreditApi(payload: Record<string, unknown>) {

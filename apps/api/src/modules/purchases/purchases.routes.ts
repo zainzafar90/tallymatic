@@ -1,14 +1,16 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
+  PURCHASE_REGISTER_OPTIONS,
   createPurchaseOrderSchema,
   createSupplierBillSchema,
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
 } from '@tezaccount/shared';
-import { ForbiddenError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { listPurchaseSuppliers } from '../masters/party-directory.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { createPurchaseOrder } from './purchase-order.service.js';
 import { getPurchasesOverview } from './purchases.query.js';
@@ -19,6 +21,7 @@ import { recordSupplierPayment } from './supplier-payment.service.js';
 export function createPurchasesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/purchases/suppliers', requirePermission('suppliers', 'view'));
   router.get('/api/purchases/overview', requireAnyPermission(['suppliers', 'purchase_orders', 'supplier_bills', 'supplier_payments', 'supplier_credits'], 'view'));
   router.post('/api/purchases/*', requireRoles('owner', 'manager', 'clerk'));
   router.post('/api/purchases/*', async (c, next) => {
@@ -43,6 +46,14 @@ export function createPurchasesRoutes(db: TezAccountDb) {
 
   router.openapi(
     createRoute({
+      method: 'get', path: '/api/purchases/suppliers', tags: ['Purchases & Payables'],
+      responses: { 200: { description: 'Paged Suppliers with visible ledger balances' } },
+    }),
+    async (c) => c.json(await listPurchaseSuppliers(db, c.get('organizationId'), c.var, parseListPageQuery(c.req.query())))
+  );
+
+  router.openapi(
+    createRoute({
       method: 'get',
       path: '/api/purchases/overview',
       tags: ['Purchases & Payables'],
@@ -50,13 +61,19 @@ export function createPurchasesRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
+      const filter = c.req.query(page.tab === 'bills' ? 'billType' : 'purchaseStatus');
+
+      if (filter && (!page.tab || !PURCHASE_REGISTER_OPTIONS[page.tab].some(option => option === filter))) {
+        throw new DomainError('Invalid purchase register filter', 400, 'INVALID_PURCHASE_FILTER');
+      }
+
       const data = await getPurchasesOverview(db, c.get('organizationId'), {
         actorId: c.get('actorId'),
         actorRole: c.get('actorRole'),
         isOrgAdmin: c.get('isOrgAdmin'),
         hideCostAndMargin: c.get('hideCostAndMargin'),
         permissions: c.get('permissions'),
-      }, page.isActive ? page : undefined);
+      }, page.isActive ? { ...page, filter, registerOnly: c.req.query('registerOnly') === '1' } : undefined);
 
       return c.json(data);
     }

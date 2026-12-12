@@ -58,7 +58,7 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
       .map((acct) => ({ value: acct.id, label: `${acct.code} · ${acct.name}` })),
   ];
   const priceListOptions = [
-    { value: '', label: t('masters:form.standardTier') },
+    { value: '', label: t('masters:form.organizationDefaultTier') },
     ...(data.priceLists ?? []).map((pl) => ({ value: pl.id, label: pl.name })),
   ];
 

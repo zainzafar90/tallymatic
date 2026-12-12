@@ -192,11 +192,14 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
 
     expect(fxRateRes.status()).toBe(201);
     const ovRes = await request.get('/api/purchases/overview?limit=5');
-    const ov = (await ovRes.json()) as { suppliers: Array<{ id: string }>; products: Array<{ id: string }> };
+    const ov = (await ovRes.json()) as { suppliers: Array<{ id: string; status: string }>; products: Array<{ id: string }> };
+    const supplier = ov.suppliers.find(item => item.status === 'active');
+
+    expect(supplier).toBeDefined();
     const openUsdRes = await request.post('/api/purchases/bills', {
       headers: { 'Idempotency-Key': 'e2e-fx-open-usd-bill' },
       data: {
-        supplierId: ov.suppliers[0]?.id,
+        supplierId: supplier?.id,
         billDate: '2026-06-01',
         currencyCode: 'USD',
         exchangeRate: '280',
@@ -204,7 +207,7 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
       },
     });
 
-    expect(openUsdRes.status()).toBe(201);
+    expect(openUsdRes.status(), await openUsdRes.text()).toBe(201);
 
     await page.goto('/accounts/currencies');
     await page.getByRole('button', { name: /Month-End Auto Reval/i }).click();

@@ -2,12 +2,15 @@ import { and, eq, ne } from 'drizzle-orm';
 import { auditLogs, priceListItems, priceLists, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { UpdatePriceListInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { lockPriceListsTx } from './price-lists-lock.js';
 
 export async function updatePriceList(
   db: TezAccountDb,
   params: UpdatePriceListInput & { organizationId: string; priceListId: string; actorId?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
+    await lockPriceListsTx(tx, params.organizationId);
+
     const [existing] = await tx
       .select()
       .from(priceLists)
@@ -37,7 +40,7 @@ export async function updatePriceList(
       await tx
         .update(priceLists)
         .set({ isDefault: false })
-        .where(and(eq(priceLists.organizationId, params.organizationId), ne(priceLists.id, existing.id)));
+        .where(and(eq(priceLists.organizationId, params.organizationId), ne(priceLists.id, existing.id), eq(priceLists.isDefault, true)));
     }
 
     const [updated] = await tx

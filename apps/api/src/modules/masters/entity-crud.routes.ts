@@ -25,6 +25,7 @@ import {
   updateTaxRate,
   updateWarehouse,
 } from './entity-crud.service.js';
+import { listCategoryOptions } from './masters.query.js';
 import { searchMastersEntity } from './masters-search.query.js';
 
 const idParam = z.object({ id: z.string().uuid() });
@@ -97,6 +98,14 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
         )
       );
     }
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get', path: '/api/masters/categories', tags: ['Masters'],
+      responses: { 200: { description: 'Product category names and hierarchy for selection' } },
+    }),
+    async (c) => c.json(await listCategoryOptions(db, c.get('organizationId'), c.var))
   );
 
   router.openapi(

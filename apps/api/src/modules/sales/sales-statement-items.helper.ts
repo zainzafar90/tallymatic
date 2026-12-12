@@ -1,147 +1,143 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
-  customers,
+  claims,
   products,
   salesInvoiceLines,
   salesInvoices,
-  withTenantTx,
-  type TezAccountDb,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
-import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
-import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { minorStringToBigInt, minorToNumber, type StatementLineItemDto } from '@tezaccount/shared';
+import { soldProductFields } from './sold-product-fields.js';
 
-export interface StatementLineItemDto {
-  productCode: string;
-  productName: string;
-  qty: number;
-  unitPrice: number;
-  lineTotal: number;
+interface StatementEntry {
+  journalId: string;
+  docType: string;
+  creditMinor: string;
 }
 
-export async function loadStatementInvoiceItemsTx(
+export async function loadStatementItemsTx(
   tx: TezAccountTx,
   organizationId: string,
   customerId: string,
-  journalIds: string[]
+  entries: StatementEntry[],
+  includeClaims: boolean,
+  includeReturns = false
 ): Promise<Map<string, StatementLineItemDto[]>> {
-  if (journalIds.length === 0) {
-    return new Map();
+  const map = new Map<string, StatementLineItemDto[]>();
+  const journalIds = entries.filter(r => r.docType === 'SI' || r.docType === 'SC').map(r => r.journalId);
+  const credits = new Map<string, string>();
+
+  if (includeClaims) {
+    for (const entry of entries) {
+      if (entry.docType === 'CLM') {
+        credits.set(entry.journalId, entry.creditMinor);
+      }
+    }
   }
 
-  const invRows = await tx
-    .select({ id: salesInvoices.id, journalEntryId: salesInvoices.journalEntryId })
-    .from(salesInvoices)
-    .where(
-      and(
+  const invoiceItems = journalIds.length > 0
+    ? await tx.select({
+        journalId: salesInvoices.journalEntryId,
+        docType: salesInvoices.docType,
+        invoiceId: salesInvoices.id,
+        lineId: salesInvoiceLines.id,
+        canReturn: includeReturns ? sql<boolean>`
+          ${salesInvoices.status} NOT IN ('draft', 'pending_approval', 'voided')
+          AND ${salesInvoiceLines.qtyBase} > ${salesInvoiceLines.creditedQtyBase} + COALESCE((
+            SELECT SUM(c.qty_base) FROM claims c
+            WHERE c.organization_id = ${organizationId} AND c.source_invoice_line_id = ${salesInvoiceLines.id}
+              AND c.claim_status <> 'rejected'
+          ), 0)
+        ` : sql<boolean>`false`,
+        qty: salesInvoiceLines.qtyUom,
+        unitPrice: salesInvoiceLines.unitPriceMinor,
+        discount: salesInvoiceLines.discountMinor,
+        tax: salesInvoiceLines.taxMinor,
+        total: salesInvoiceLines.lineTotalMinor,
+        ...soldProductFields,
+      })
+      .from(salesInvoices)
+      .innerJoin(salesInvoiceLines, eq(salesInvoiceLines.invoiceId, salesInvoices.id))
+      .innerJoin(products, eq(products.id, salesInvoiceLines.productId))
+      .where(and(
         eq(salesInvoices.organizationId, organizationId),
+        eq(salesInvoiceLines.organizationId, organizationId),
+        eq(products.organizationId, organizationId),
         eq(salesInvoices.customerId, customerId),
         ne(salesInvoices.origin, 'opening_balance'),
-        sql`${salesInvoices.reference} IS DISTINCT FROM 'OPENING-BALANCE'`,
-        sql`${salesInvoices.invoiceNumber} NOT LIKE 'OB-%'`,
         inArray(salesInvoices.journalEntryId, journalIds)
-      )
-    );
+      ))
+      .orderBy(asc(salesInvoiceLines.lineNo), asc(salesInvoiceLines.id))
+    : [];
 
-  if (invRows.length === 0) {
-    return new Map();
-  }
-
-  const invIds = invRows.map((r) => r.id);
-  const journalByInvId = new Map<string, string>();
-
-  for (const r of invRows) {
-    if (r.journalEntryId) {
-      journalByInvId.set(r.id, r.journalEntryId);
-    }
-  }
-
-  const lineRows = await tx
-    .select({
-      invoiceId: salesInvoiceLines.invoiceId,
-      qtyBase: salesInvoiceLines.qtyBase,
-      unitPriceMinor: salesInvoiceLines.unitPriceMinor,
-      lineTotalMinor: salesInvoiceLines.lineTotalMinor,
-      productCode: products.code,
-      productName: products.name,
-    })
-    .from(salesInvoiceLines)
-    .innerJoin(products, eq(salesInvoiceLines.productId, products.id))
-    .where(and(eq(salesInvoiceLines.organizationId, organizationId), inArray(salesInvoiceLines.invoiceId, invIds)))
-    .orderBy(asc(salesInvoiceLines.lineNo), asc(salesInvoiceLines.id));
-
-  const map = new Map<string, StatementLineItemDto[]>();
-
-  for (const l of lineRows) {
-    if (l.productName.trim().toLowerCase() === 'opening balance b/f') {
+  for (const line of invoiceItems) {
+    if (!line.journalId) {
       continue;
     }
 
-    const jId = journalByInvId.get(l.invoiceId);
+    const list = map.get(line.journalId) ?? [];
+    const item = {
+      productCode: line.productCode,
+      productName: line.productName,
+      qty: Number(line.qty),
+      unitPrice: minorToNumber(line.unitPrice),
+      unitPriceMinor: line.unitPrice.toString(),
+      taxMinor: line.tax.toString(),
+      lineTotal: minorToNumber(line.total),
+      lineTotalMinor: line.total.toString(),
+    };
 
-    if (!jId) {
+    list.push(line.docType === 'SC'
+      ? { ...item, kind: 'credit' }
+      : {
+          ...item, kind: 'invoice', discountMinor: line.discount.toString(),
+          returnTarget: line.canReturn ? { invoiceId: line.invoiceId, lineId: line.lineId } : undefined,
+        });
+    map.set(line.journalId, list);
+  }
+
+  if (credits.size === 0) {
+    return map;
+  }
+
+  const claimItems = await tx.select({
+    journalId: claims.journalEntryId,
+    qty: claims.qtyBase,
+    invoiceId: salesInvoices.id,
+    invoiceNumber: salesInvoices.invoiceNumber,
+    lineNo: salesInvoiceLines.lineNo,
+    ...soldProductFields,
+  })
+    .from(claims)
+    .innerJoin(salesInvoices, eq(salesInvoices.id, claims.sourceInvoiceId))
+    .innerJoin(salesInvoiceLines, and(eq(salesInvoiceLines.id, claims.sourceInvoiceLineId), eq(salesInvoiceLines.invoiceId, salesInvoices.id)))
+    .innerJoin(products, eq(products.id, salesInvoiceLines.productId))
+    .where(and(
+      eq(claims.organizationId, organizationId),
+      eq(salesInvoices.organizationId, organizationId),
+      eq(salesInvoiceLines.organizationId, organizationId),
+      eq(products.organizationId, organizationId),
+      eq(claims.customerId, customerId),
+      eq(salesInvoices.customerId, customerId),
+      eq(claims.direction, 'customer_claim'),
+      eq(claims.resolution, 'invoice_credit'),
+      inArray(claims.journalEntryId, [...credits.keys()])
+    ));
+
+  for (const line of claimItems) {
+    const postedCredit = line.journalId && credits.get(line.journalId);
+
+    if (!line.journalId || !postedCredit) {
       continue;
     }
 
-    const list = map.get(jId) ?? [];
-
-    list.push({
-      productCode: l.productCode,
-      productName: l.productName,
-      qty: Number(l.qtyBase),
-      unitPrice: minorToNumber(l.unitPriceMinor),
-      lineTotal: minorToNumber(l.lineTotalMinor),
-    });
-    map.set(jId, list);
+    map.set(line.journalId, [{
+      kind: 'claim', resolution: 'invoice_credit',
+      sourceInvoiceId: line.invoiceId, sourceInvoiceNumber: line.invoiceNumber, sourceLineNo: line.lineNo,
+      productCode: line.productCode, productName: line.productName, qty: Number(line.qty),
+      lineTotal: minorToNumber(minorStringToBigInt(postedCredit)), lineTotalMinor: postedCredit,
+    }]);
   }
 
   return map;
-}
-
-export async function listSalesCustomersRegister(
-  db: TezAccountDb,
-  organizationId: string,
-  opts?: { limit?: number; offset?: number; q?: string }
-) {
-  const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
-  const offset = Math.max(opts?.offset ?? 0, 0);
-  const q = (opts?.q ?? '').trim();
-
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const tokenSql = buildSearchTextTokenSql(q);
-      const custWhere = tokenSql ? and(eq(customers.organizationId, organizationId), tokenSql) : eq(customers.organizationId, organizationId);
-      const custQ = tx.select().from(customers).where(custWhere).orderBy(asc(customers.businessName), asc(customers.id));
-      const [[cnt], rows, balByCust] = await Promise.all([
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(custWhere),
-        limit !== undefined ? custQ.limit(limit).offset(offset) : custQ,
-        queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
-      ]);
-
-      let totalOpenMinor = 0n;
-
-      for (const amt of balByCust.values()) {
-        totalOpenMinor += amt;
-      }
-
-      return {
-        totalCustomers: cnt?.cnt ?? rows.length,
-        totalOpenBalance: minorToNumber(totalOpenMinor),
-        customers: rows.map((c) => ({
-          id: c.id,
-          accountNumber: c.accountNumber,
-          name: c.businessName,
-          phone: c.phone ?? '',
-          termDays: c.termDays,
-          creditLimit: minorToNumber(c.creditLimitMinor),
-          openBalance: minorToNumber(balByCust.get(c.id) ?? 0n),
-          defaultDiscountPct: c.defaultDiscountBps / 100,
-        })),
-      };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
 }

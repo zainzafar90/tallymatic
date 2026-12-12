@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { positiveMoneySchema } from '@tezaccount/shared';
+import { useUrlParam } from '../../app/url-state';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import { usePriceListPage, usePriceListPageBounds } from './use-price-list-page';
 import { PriceListCustomersCard } from './price-list-customers-card';
 import { PriceListHeaderCard } from './price-list-header-card';
 import { PriceListRatesCard } from './price-list-rates-card';
 import {
-  useAssignPriceListCustomersMutation,
   useCreatePriceListMutation,
   usePriceListsOverview,
   useRemovePriceListRateMutation,
@@ -18,6 +20,8 @@ import {
 } from './price-lists.queries';
 import { PriceListsSidebar } from './price-lists-sidebar';
 import { apiErrorMessage } from '../../app/api-error-message';
+
+type DraftRates = Record<string, { price: string; override: boolean }>;
 
 export interface PriceListsPageProps {
   initialAction?: NavActionValue;
@@ -28,16 +32,19 @@ export interface PriceListsPageProps {
 export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: PriceListsPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('inventory');
-  const query = usePriceListsOverview();
+  const paging = usePriceListPage('tier', 12);
+  const [selectedId, setSelectedId] = useUrlParam('selectedId', '');
+  const query = usePriceListsOverview(paging.filter, selectedId);
+
+  usePriceListPageBounds(paging, query);
+
   const createMut = useCreatePriceListMutation();
   const ratesMut = useSavePriceListRatesMutation();
   const removeRateMut = useRemovePriceListRateMutation();
-  const custMut = useAssignPriceListCustomersMutation();
 
-  const [selectedId, setSelectedId] = useState('');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [draftRates, setDraftRates] = useState<Record<string, { price: string; override: boolean }>>({});
+  const [drafts, setDrafts] = useState<Record<string, DraftRates>>({});
   const formWrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -62,8 +69,8 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
   }
 
   const data = query.data;
-  const active = data.priceLists.find((p) => p.id === selectedId) ?? data.priceLists[0] ?? null;
-  const assignedSet = new Set(active?.customerIds ?? []);
+  const active = query.isPlaceholderData && selectedId && data.selected?.id !== selectedId ? null : data.selected;
+  const draftRates = active ? drafts[active.id] ?? {} : {};
 
   async function handleCreateList(e: FormEvent) {
     e.preventDefault();
@@ -90,10 +97,9 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
     }
 
     const items = Object.entries(draftRates)
-      .filter(([, v]) => v.price.trim() !== '' && Number(v.price) > 0)
       .map(([productId, v]) => ({ productId, customPriceMajor: v.price.trim(), overrideDiscounts: v.override }));
 
-    if (items.length === 0) {
+    if (!items.length || items.some((item) => !positiveMoneySchema.safeParse(item.customPriceMajor).success)) {
       toast.info(t('priceLists.toast.enterRate'));
 
       return;
@@ -101,7 +107,7 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
 
     try {
       await ratesMut.mutateAsync({ id: active.id, items });
-      setDraftRates({});
+      setDrafts(({ [active.id]: _saved, ...rest }) => rest);
       toast.success(t('priceLists.toast.saved', { count: items.length }));
     } catch (err) {
       toast.error(apiErrorMessage(err));
@@ -115,29 +121,12 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
 
     try {
       await removeRateMut.mutateAsync({ id: active.id, productId });
-      setDraftRates(({ [productId]: _removed, ...rest }) => rest);
+      setDrafts((prior) => {
+        const { [productId]: _removed, ...rest } = prior[active.id] ?? {};
+
+        return { ...prior, [active.id]: rest };
+      });
       toast.success(t('priceLists.toast.rateRemoved'));
-    } catch (err) {
-      toast.error(apiErrorMessage(err));
-    }
-  }
-
-  async function handleToggleCustomer(customerId: string) {
-    if (!active) {
-      return;
-    }
-
-    const next = new Set(active.customerIds);
-
-    if (next.has(customerId)) {
-      next.delete(customerId);
-    } else {
-      next.add(customerId);
-    }
-
-    try {
-      await custMut.mutateAsync({ id: active.id, customerIds: [...next] });
-      toast.success(t('priceLists.toast.customersUpdated'));
     } catch (err) {
       toast.error(apiErrorMessage(err));
     }
@@ -154,6 +143,8 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
         <PriceListsSidebar
           ref={formWrapRef}
           priceLists={data.priceLists}
+          paging={paging}
+          total={data.total}
           activeId={active?.id}
           newName={newName}
           newDesc={newDesc}
@@ -161,10 +152,7 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
           onNameChange={setNewName}
           onDescChange={setNewDesc}
           onCreate={(e) => void handleCreateList(e)}
-          onSelect={(id) => {
-            setSelectedId(id);
-            setDraftRates({});
-          }}
+          onSelect={setSelectedId}
         />
 
         <div className="space-y-5 lg:col-span-8">
@@ -178,22 +166,18 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
 
               <PriceListRatesCard
                 active={active}
-                products={data.products}
                 draftRates={draftRates}
                 currencyPrefix={currencyPrefix}
                 isSaving={ratesMut.isPending}
                 isRemoving={removeRateMut.isPending}
-                onChangeDraft={(pid, next) => setDraftRates((p) => ({ ...p, [pid]: next }))}
+                onChangeDraft={(pid, next) => setDrafts((prior) => ({
+                  ...prior, [active.id]: { ...prior[active.id], [pid]: next },
+                }))}
                 onSave={() => void handleSaveRates()}
                 onRemoveRate={(pid) => void handleRemoveRate(pid)}
               />
 
-              <PriceListCustomersCard
-                customers={data.customers}
-                assignedIds={assignedSet}
-                isPending={custMut.isPending}
-                onToggle={(id) => void handleToggleCustomer(id)}
-              />
+              <PriceListCustomersCard active={active} />
             </>
           )}
         </div>

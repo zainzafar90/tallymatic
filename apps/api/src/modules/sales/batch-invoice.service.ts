@@ -2,10 +2,11 @@ import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToNumber, type BatchCreateInvoicesInput } from '@tezaccount/shared';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
+import type { InvoicePriceActor } from './invoice-guard.helper.js';
 
 export async function batchCreateInvoices(
   db: TezAccountDb,
-  params: BatchCreateInvoicesInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  params: BatchCreateInvoicesInput & InvoicePriceActor & { organizationId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
@@ -22,6 +23,8 @@ export async function batchCreateInvoices(
             ...item,
             organizationId: params.organizationId,
             actorId: params.actorId,
+            isOrgAdmin: params.isOrgAdmin,
+            permissions: params.permissions,
           });
 
           created.push({ id: invoice.id, invoiceNumber: invoice.invoiceNumber, total: minorToNumber(invoice.totalMinor) });

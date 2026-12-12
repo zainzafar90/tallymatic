@@ -18,7 +18,9 @@
     },
     "postInvoice": "Invoice Post Karein",
     "saveAndNew": "Save aur Nayi",
-    "totalUpdating": "Total abhi update ho raha hai. Zara dair baad dobara koshish karein."
+    "totalUpdating": "Total abhi update ho raha hai. Zara dair baad dobara koshish karein.",
+    "updatingTotal": "Invoice ka total update ho raha hai…",
+    "previewFailed": "Invoice ke total ki tasdeeq nahi ho saki"
   },
   "header": {
     "customerPlaceholder": "Customer talaash karein...",
@@ -30,7 +32,7 @@
     "priceTierAuto": "Auto (Customer / Default)",
     "priceTierStandard": "Standard (Retail)",
     "dueDateOptional": "Wasooli ki Tareekh (Zaroori Nahi)",
-    "refOrder": "Ref / Order #",
+
     "salesperson": "Salesman",
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Chhapay hue invoice par nazar aayega...",
@@ -59,6 +61,8 @@
     "productPlaceholder": "SKU ya product likhein...",
     "stockQty": "Miqdaar: {{qty}}",
     "priceListApplied": "Wholesale Price List ka rate lagaya gaya ({{price}})",
+    "requiredPrice": "Aap ke account ke liye {{price}} ka rate zaroori hai.",
+    "belowPurchaseCost": "Discount ke baad aur tax se pehle rate khareed ki qeemat se kam hai.",
     "oversold": "Stock mein sirf {{stock}} hain (zyada bechne ki tanbeeh)",
     "autoFifo": "Auto FIFO",
     "defaultDivision": "Default",
@@ -84,6 +88,12 @@
     "inStock": "Mojooda Stock"
   },
   "inlineReceipt": {
+    "add": "Mazeed receipt shamil karein",
+    "remove": "Receipt hatayein",
+    "row": "Receipt {{number}}",
+    "invalidAmount": "Har receipt ki raqam zero se zyada likhein",
+    "excess": "Receipts ki raqam invoice se zyada hai",
+    "remaining": "Invoice ki baqi raqam",
     "title": "Fori Receipt Shamil Karein (Cash / Bank Payment, Zaroori Nahi)",
     "paying": "Ada kar rahe hain",
     "receiving": "Wasool kar rahe hain",
@@ -124,8 +134,8 @@
     "loadFailed": "Sales invoices load nahi ho sakay",
     "loading": "Sales invoices load ho rahay hain...",
     "title": "Sales Invoices aur Credit Notes",
-    "subtitle_one": "{{total}} document · Is Page ka Baqaya: {{unpaid}}",
-    "subtitle_other": "{{total}} documents · Is Page ka Baqaya: {{unpaid}}",
+    "subtitle_one": "{{total}} document · Baqaya {{unpaid}}",
+    "subtitle_other": "{{total}} documents · Baqaya {{unpaid}}",
     "batchInvoices": "Batch Invoices",
     "returnClaim": "Return / Claim",
     "recordReceipt": "Receipt Darj Karein",
@@ -270,6 +280,10 @@
     "quotationCount_other": "{{count}} quotations",
     "orderCount": "{{orders}} · {{dispatches}}",
     "newQuotation": "Nayi Quotation",
+    "searchOrders": "Order #, Doc No., customer, mobile ya notes talash karein...",
+    "partiallyDispatched": "Kuch maal rawana",
+    "partiallyInvoiced": "Kuch ka invoice bana",
+    "dispatchesOnPage": "Is safhay ke orders ke dispatch notes",
     "newOrder": "Naya Order",
     "quotationsTab": "Quotations ({{n}})",
     "ordersTab": "Sales Orders ({{n}})",
@@ -294,11 +308,12 @@
     "dispatches_other": "{{count}} dispatch notes"
   },
   "quotations": {
-    "searchPlaceholder": "Quotation #, Doc No., ya customer talaash karein...",
+    "searchPlaceholder": "Quotation #, Doc No. ya customer",
     "loadFailed": "Quotations load nahi ho sakein",
     "loading": "Quotations load ho rahi hain...",
     "workbenchSubtitle": "Lines edit karein, aakhri khareed rate check karein, PDF print karein, ya seedha Sales Invoice approve karein.",
     "filters": {
+      "mobile": "Customer ka mobile",
       "all": "Sab",
       "inProgress": "Jaari",
       "invoiced": "Invoice Ban Chuka",
@@ -348,6 +363,12 @@
     }
   },
   "statement": {
+    "itemDiscount": "riayat",
+    "itemTax": "tax",
+    "invoiceCredit": "Invoice credit",
+    "itemQty": "Miqdaar",
+    "itemNet": "Net",
+    "currentOpenByUnit": "Business Unit ke mutabiq mojooda baqaya",
     "title": "Customer Statement",
     "shareSummary": "Customer Statement — {{name}} ({{account}})\nAakhri Balance: {{balance}}",
     "ledgerTable": "Ledger Table",
@@ -436,7 +457,10 @@
     },
     "overrideExpired": "Manager ijazat: warranty khatam hone ke bawajood claim qubool karein",
     "previewSwap": "Stock se {{qty}} naya piece jaari hoga aur {{invoice}} ka kharab piece quarantine hoga (bill baqaya tabdeel nahi hoga).",
-    "previewCut": "Seedha {{invoice}} se {{amount}} kaat jayega (naya baqaya: {{afterBalance}}). Baqi bills nahi chheray jayenge.",
+    "selectedLine": "Is item ka faisla karein. Post karne se pehle dono baqaye dekh lein.",
+    "fromLine": "Wapasi ya claim",
+    "previewCut": "Credit {{amount}} · {{invoice}} ka naya baqaya {{afterBalance}}",
+    "afterCustomer": "Is len den ke baad customer ka baqaya {{amount}}",
     "defaultClaimReason": "Customer warranty return",
     "posting": "Post ho raha hai...",
     "submitReturn": "Return Post Karein & Bill Kaatein",
@@ -477,7 +501,24 @@
     "statement": "Statement",
     "receipt": "Receipt"
   },
+  "register": {
+    "overdue": "Mutaakhir",
+    "unallocated": "Ghair taqseem shuda",
+    "number": "Number",
+    "createdAt": "Banane ki tareekh",
+    "mode": "Adaigi ka tareeqa",
+    "subtotal": "Zeli kul",
+    "discount": "Riayat",
+    "tax": "Tax",
+    "anyMode": "Tamam tareeqay",
+    "anyAccount": "Tamam accounts",
+    "sortBy": "Tarteeb",
+    "ascending": "Chhotay se baray",
+    "descending": "Baray se chhotay"
+  },
   "returnsPage": {
+    "subtitle_one": "{{total}} Credit Note",
+    "subtitle_other": "{{total}} Credit Notes",
     "title": "Wapsi aur Claims"
   },
   "settlement": {

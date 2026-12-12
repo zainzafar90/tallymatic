@@ -8,16 +8,16 @@ import {
   type TezAccountDb,
 } from '@tezaccount/db';
 import type { ClaimStatus, SettleSupplierRmaInput } from '@tezaccount/shared';
-import { NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { recordRmaCreditTx } from './rma-credit-document.js';
 import { toScaledQty } from './claim-validation.js';
 import {
   createReplacementStockLotTx,
-  QTY_SCALE,
   relieveQuarantineLotTx,
   resolveEffectiveSupplierTx,
   resolveQuarantineBranchAndWarehouseTx,
@@ -59,9 +59,17 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
         }
 
         const nextTransition = transition(claimMachine, claim.claimStatus as ClaimStatus, 'SETTLE_RMA', {
-          warrantyEligible: true,
           hasRmaOutcome: true,
         });
+
+        if (!claim.quarantineLotId) {
+          throw new StateConflictError('Claim has no linked Quarantine Stock', 'RMA_STOCK_MISSING');
+        }
+
+        if (input.settledDate < claim.claimDate) {
+          throw new DomainError('Settlement cannot precede the Claim', 400, 'RMA_DATE_INVALID');
+        }
+
         const [product] = await tx
           .select()
           .from(products)
@@ -79,24 +87,14 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
           claim.supplierId
         );
         const qtyScaled = toScaledQty(claim.qtyBase);
-        const fallbackCost = claim.carryingCostMinor > 0n
-          ? claim.carryingCostMinor
-          : (product.purchaseCostMinor * qtyScaled + QTY_SCALE / 2n) / QTY_SCALE;
-        let quarantineWhId: string | null = null;
-        let totalCostMinor = fallbackCost;
-
-        /* Relieve exact quarantine lot created when claim booked 230102 */
-        if (claim.quarantineLotId) {
-          const relieved = await relieveQuarantineLotTx(tx, {
-            organizationId: input.organizationId,
-            lotId: claim.quarantineLotId,
-            qtyScaled,
-            fallbackUnitCostMinor: product.purchaseCostMinor,
-          });
-
-          quarantineWhId = relieved.qLot.warehouseId;
-          totalCostMinor = relieved.relievedCostMinor > 0n ? relieved.relievedCostMinor : claim.carryingCostMinor;
-        }
+        const relieved = await relieveQuarantineLotTx(tx, {
+          organizationId: input.organizationId,
+          lotId: claim.quarantineLotId,
+          qtyScaled,
+          fallbackUnitCostMinor: product.purchaseCostMinor,
+        });
+        const quarantineWhId = relieved.qLot.warehouseId;
+        const totalCostMinor = relieved.relievedCostMinor > 0n ? relieved.relievedCostMinor : claim.carryingCostMinor;
 
         const { branchId, standardWarehouseId } = await resolveQuarantineBranchAndWarehouseTx(
           tx,
@@ -140,6 +138,13 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
             })
           : null;
 
+        const creditId = input.outcome === 'supplier_credit' && effectiveSupplierId && journal
+          ? await recordRmaCreditTx(tx, {
+              organizationId: input.organizationId, branchId, supplierId: effectiveSupplierId, settledDate: input.settledDate,
+              reference: claim.claimNumber, journalId: journal.id, totalMinor: totalCostMinor, relieved,
+            })
+          : undefined;
+
         if (input.outcome === 'supplier_replacement') {
           await createReplacementStockLotTx(tx, {
             organizationId: input.organizationId,
@@ -167,7 +172,7 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
           .update(claims)
           .set({
             claimStatus: nextTransition.to,
-            resolution: input.outcome,
+            supplierRmaOutcome: input.outcome,
             supplierId: effectiveSupplierId,
             notes: nextNotes,
           })
@@ -188,7 +193,7 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
             claimNumber: claim.claimNumber,
             outcome: input.outcome,
             supplierId: effectiveSupplierId,
-            journalId: journal?.id ?? null,
+            creditId, journalId: journal?.id ?? null,
             notes: input.notes ?? null,
           },
         });

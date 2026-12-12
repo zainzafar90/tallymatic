@@ -6,7 +6,7 @@ import { MultiSelect } from '../../components/ui/multi-select';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-options';
-import { useMastersOverview } from '../masters/masters.queries';
+import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
 import { resolvePosSearchHit } from './pos-product-search';
 import {
@@ -49,7 +49,7 @@ export function PosCatalogPanel({
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
 
-  const mastersCatsQuery = useMastersOverview({ limit: 1, entity: 'products' });
+  const mastersCatsQuery = useCategoryOptions();
   const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
   const catalogQuery = useMastersSearch<SearchProductHit>(

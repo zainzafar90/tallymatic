@@ -6,20 +6,19 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
-import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import type { SelectOption } from '../../components/ui/select';
 import { InvoicePrintModal, type PrintTemplateKind } from '../sales/invoice-print-modal';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { QuotationPrintModal } from './quotation-print-modal';
-import { QuotationsFilters, type QuotationStatusFilter } from './quotations-filters';
+import { QuotationsFilters } from './quotations-filters';
 import { QuotationsTable } from './quotations-table';
 import type { QuotationListRow } from './quotations.api';
 import { useApproveQuotationMutation, useQuotationActionMutation, useQuotationsList } from './quotations.queries';
+import { useQuotationFilters } from './use-quotation-filters';
 
 export interface QuotationsPageProps {
   onNavigate: NavigateFn;
@@ -27,17 +26,10 @@ export interface QuotationsPageProps {
   onConsumeAction?: () => void;
 }
 
-const PAGE_SIZE = 50;
-
 export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: QuotationsPageProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
-  const [search, setSearch] = useState('');
-  const [customers, setCustomers] = useState<SelectOption[]>([]);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [statusFilter, setStatusFilter] = useState<QuotationStatusFilter>('all');
-  const [page, setPage] = useState(0);
+  const filters = useQuotationFilters();
   const [printQuoteId, setPrintQuoteId] = useState<string | null>(null);
   const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
 
@@ -48,33 +40,10 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
     }
   }, [initialAction, onConsumeAction, onNavigate]);
 
-  const debouncedSearch = useDebouncedValue(search, 180);
-  const customerIds = customers.map((c) => c.value);
-  const customerIdsKey = customerIds.join(',');
-  const listQuery = useQuotationsList({
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
-    q: debouncedSearch || undefined,
-    customerIds: customerIds.length > 0 ? customerIds : undefined,
-    status: statusFilter,
-    dateFrom: dateFrom || undefined,
-    dateTo: dateTo || undefined,
-  });
+  const listQuery = useQuotationsList(filters.params);
   const smartQuery = useSmartSettings();
   const approveMut = useApproveQuotationMutation();
   const actionMut = useQuotationActionMutation();
-
-  useEffect(() => {
-    setPage(0);
-  }, [debouncedSearch, customerIdsKey, dateFrom, dateTo, statusFilter]);
-
-  function clearFilters() {
-    setSearch('');
-    setCustomers([]);
-    setDateFrom('');
-    setDateTo('');
-    setStatusFilter('all');
-  }
 
   async function handleQuickApprove(row: QuotationListRow) {
     try {
@@ -135,22 +104,13 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
         )}
       />
 
-      <QuotationsFilters
-        search={search}
-        customers={customers}
-        dateFrom={dateFrom}
-        dateTo={dateTo}
-        status={statusFilter}
-        onSearchChange={setSearch}
-        onCustomersChange={setCustomers}
-        onDateFromChange={setDateFrom}
-        onDateToChange={setDateTo}
-        onStatusChange={setStatusFilter}
-        onClear={clearFilters}
-      />
+      <QuotationsFilters filters={filters} />
 
       <QuotationsTable
         rows={rows}
+        sortBy={filters.sortBy}
+        sortDir={filters.sortDir}
+        onSort={filters.handleSort}
         currencyPrefix={currencyPrefix}
         busy={busy}
         onNavigate={onNavigate}
@@ -160,7 +120,7 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
         onPrintInvoice={setPrintInvoiceId}
       />
 
-      <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+      <PaginationBar page={filters.page} pageSize={filters.pageSize} total={total} onPageChange={filters.setPage} />
       <QuotationPrintModal quoteId={printQuoteId} onClose={() => setPrintQuoteId(null)} />
       <InvoicePrintModal invoiceId={printInvoiceId} initialTemplate={defaultInvTpl} onClose={() => setPrintInvoiceId(null)} />
     </div>

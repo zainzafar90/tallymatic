@@ -23,11 +23,15 @@
     "postBill": "Post Bill"
   },
   "page": {
+    "billType": "Bill type",
+    "invoiceType": "Supplier Bill (VI)",
+    "creditType": "Supplier Credit (VC)",
     "loading": "Loading purchases...",
     "loadFailed": "Failed to load supplier payables",
     "more": "More",
     "documentPdf": "Document PDF",
     "payable": "Payable",
+    "hidden": "Hidden",
     "unpaidBills_one": "{{count}} unpaid bill",
     "unpaidBills_other": "{{count}} unpaid bills",
     "openOrders_one": "{{count}} open order",
@@ -69,6 +73,7 @@
     "empty": "No purchase orders created yet."
   },
   "payments": {
+    "filterAccount": "Filter by cash or bank account",
     "columns": {
       "voucher": "Voucher #",
       "cashBank": "Cash / Bank",
@@ -217,6 +222,7 @@
     "cashInHand": "Cash in hand"
   },
   "statement": {
+    "currentOpenByCurrency": "Current open by currency",
     "title": "Supplier Statement",
     "titleNamed": "Supplier Statement — {{name}}",
     "subtitle": "A/C {{account}} · Closing Payable: {{amount}}",

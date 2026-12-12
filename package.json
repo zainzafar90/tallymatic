@@ -17,7 +17,8 @@
     "lint": "eslint packages apps",
     "lint:fix": "eslint --fix packages apps",
     "lint:structure": "node scripts/check-standards.mjs",
-    "check": "pnpm lint:structure && pnpm lint && pnpm typecheck && pnpm --filter @tezaccount/accounting-core test && pnpm --filter @tezaccount/web test && pnpm --filter @tezaccount/web build",
+    "check:statecharts": "node scripts/check-statecharts.mjs",
+    "check": "pnpm lint:structure && pnpm lint && pnpm typecheck && pnpm check:statecharts && pnpm --filter @tezaccount/accounting-core test && pnpm --filter @tezaccount/web test && pnpm --filter @tezaccount/web build",
     "db:generate": "pnpm --filter @tezaccount/db generate",
     "db:push": "pnpm --filter @tezaccount/db push",
     "db:studio": "pnpm --filter @tezaccount/db studio"

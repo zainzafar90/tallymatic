@@ -42,6 +42,14 @@ export const positiveMoneySchema = z.union([
 
 export const minorStringSchema = z.string().regex(/^\d+$/, 'Expected non-negative integer minor units');
 
+const inlineReceiptSchema = z.object({
+  amountMajor: positiveMoneySchema,
+  paymentMode: z.enum(PAYMENT_MODES).default('cash'),
+  bankAccountCode: z.string().min(1).optional(),
+  reference: z.string().max(120).optional(),
+  notes: z.string().max(500).optional(),
+});
+
 export const createCombinedInvoiceSchema = z
   .object({
     customerId: z.string().min(1),
@@ -51,6 +59,7 @@ export const createCombinedInvoiceSchema = z
     reference: z.string().max(120).optional(),
     notes: z.string().max(1000).optional(),
     priceListId: z.string().uuid().nullable().optional(),
+    expectedTotalMinor: minorStringSchema.optional(),
     salespersonId: z.string().optional(),
     overrideCreditLimit: z.boolean().default(false),
     lines: z
@@ -69,15 +78,15 @@ export const createCombinedInvoiceSchema = z
         })
       )
       .min(1),
-    inlineReceipt: z
-      .object({
-        amountMajor: positiveMoneySchema,
-        paymentMode: z.enum(PAYMENT_MODES).default('cash'),
-        bankAccountCode: z.string().min(1).optional(),
-        reference: z.string().max(120).optional(),
-        notes: z.string().max(500).optional(),
-      })
-      .optional(),
+    inlineReceipt: inlineReceiptSchema.optional(),
+    inlineReceipts: z.array(inlineReceiptSchema.refine(row => row.paymentMode === 'cash' || Boolean(row.bankAccountCode?.trim()), {
+      message: 'A non-cash receipt requires a bank account',
+      path: ['bankAccountCode'],
+    })).min(1).max(25).optional(),
+  })
+  .refine((v) => !(v.inlineReceipt && v.inlineReceipts), {
+    message: 'Choose a single receipt or a list of receipts',
+    path: ['inlineReceipts'],
   })
   .refine((v) => !v.dueDate || v.dueDate >= v.invoiceDate, {
     message: 'dueDate must be on or after invoiceDate',

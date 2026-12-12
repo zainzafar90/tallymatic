@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import { calculateDocumentLine, computeEffectiveSaleWarranty, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
+import { calculateDocumentLine, computeEffectiveSaleWarranty, defaultSalesDiscountBps, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
 import { businessUnits, products, type TezAccountTx } from '@tezaccount/db';
 import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
 import { consumeInvoiceLineStockTx } from './invoice-line-stock.helper.js';
@@ -27,6 +27,8 @@ export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
 export interface PreparedInvoiceLine {
   lineNo: number;
   productId: string;
+  soldProductCode: string;
+  soldProductName: string;
   businessUnitId: string;
   uomId: string | null;
   lotId: string | null;
@@ -59,8 +61,8 @@ export interface PreparedInvoiceTotals {
   preparedLines: PreparedInvoiceLine[];
 }
 
-function resolveLinePrice(
-  line: InvoiceLineRequest,
+export function resolveLinePrice(
+  line: Pick<InvoiceLineRequest, 'unitPriceMinor' | 'unitPriceMajor'>,
   fallbackPriceMinor: MinorUnits,
   hasTierRate: boolean
 ): { unitPriceMinor: MinorUnits; priceSource: 'catalog' | 'price_list' | 'manual' } {
@@ -84,6 +86,7 @@ export async function prepareInvoiceLinesTx(
   params: {
     organizationId: string; invoiceNumber: string; invoiceDate: string; customerId: string; priceListId?: string | null;
     customerDiscountBps: number; warehouseId: string; allowArchivedProducts?: boolean; lines: InvoiceLineRequest[];
+    expectedTotalMinor?: string;
   }
 ): Promise<PreparedInvoiceTotals> {
   const [validUnits, resolvedPricing] = await Promise.all([
@@ -137,8 +140,7 @@ export async function prepareInvoiceLinesTx(
     const consumeQtyBase = reqLine.qtyBase ?? reqLine.qty;
     const explicitDiscountMinor = reqLine.discountMinor !== undefined ? minorStringToBigInt(reqLine.discountMinor) : undefined;
     const suppressDiscounts = Boolean(tierRate?.overrideDiscounts && reqLine.discountPct === undefined && explicitDiscountMinor === undefined);
-    const nonOverrideDiscountBps = params.customerDiscountBps > 0 ? params.customerDiscountBps : product.itemDiscountBps;
-    const defaultDiscountBps = tierRate?.overrideDiscounts ? 0 : nonOverrideDiscountBps;
+    const defaultDiscountBps = defaultSalesDiscountBps(params.customerDiscountBps, product.itemDiscountBps, tierRate?.overrideDiscounts);
     const pricing = calculateDocumentLine({
       qty: reqLine.qty, unitPriceMinor,
       itemDiscountBps: suppressDiscounts ? 0 : product.itemDiscountBps,
@@ -178,6 +180,7 @@ export async function prepareInvoiceLinesTx(
 
     preparedLines.push({
       lineNo: index + 1, productId: product.id, businessUnitId: unitId,
+      soldProductCode: product.code, soldProductName: product.name,
       uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId,
       qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor, catalogueUnitPriceMinor: fallbackPrice, priceSource,
       discountBps: pricing.appliedDiscountBps, defaultDiscountBps, discountMinor: pricing.discountMinor,
@@ -186,6 +189,10 @@ export async function prepareInvoiceLinesTx(
       lotSupplierWarrantyUntil: firstW?.lotSupplierWarrantyUntil ?? chosenLot?.supplierWarrantyUntil ?? null,
       splits, splitWarranties, alreadyRecordedConsumption,
     });
+  }
+
+  if (params.expectedTotalMinor !== undefined && minorStringToBigInt(params.expectedTotalMinor) !== totalMinor) {
+    throw new StateConflictError('Invoice total changed. Review the updated prices before posting.', 'INVOICE_TOTAL_CHANGED');
   }
 
   return { resolvedPriceListId: resolvedPricing.priceListId, subtotalMinor, discountMinor, taxMinor, totalMinor, sliceTotals, journalLines, preparedLines };

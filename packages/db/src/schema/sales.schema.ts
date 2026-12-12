@@ -128,6 +128,8 @@ export const salesInvoiceLines = pgTable(
     unitPriceMinor: bigint('unit_price_minor', { mode: 'bigint' }).notNull(),
     listPriceMinor: bigint('list_price_minor', { mode: 'bigint' }),
     priceSource: varchar('price_source', { length: 24 }).notNull().default('catalog'),
+    soldProductCode: varchar('sold_product_code', { length: 64 }),
+    soldProductName: varchar('sold_product_name', { length: 255 }),
     discountBps: integer('discount_bps').notNull().default(0),
     discountMinor: bigint('discount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     taxBps: integer('tax_bps').notNull().default(0),

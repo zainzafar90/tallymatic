@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, invoiceUnitSlices, products, purchaseOrderLines,
   purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TezAccountDb,
@@ -6,8 +6,8 @@ import {
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { purchaseSuppliersTx } from './purchase-suppliers.query.js';
 import {
   buildPurchaseBillsWhere,
   buildPurchaseOrdersWhere,
@@ -26,6 +26,9 @@ export async function getPurchasesOverview(
   const offset = Math.max(opts?.offset ?? 0, 0);
   const slim = Boolean(opts?.slim);
   const tab = opts?.tab;
+  const register = slim && opts?.registerOnly && tab && limit !== undefined;
+  const units = !register || tab === 'bills';
+  const bankFilter = register && tab === 'payments';
   const canSup = hasActorPermission(actor, 'suppliers', 'view');
   const canPo = hasActorPermission(actor, 'purchase_orders', 'view');
   const canVi = hasActorPermission(actor, 'supplier_bills', 'view');
@@ -48,44 +51,54 @@ export async function getPurchasesOverview(
       const hideCost = actor
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
         : false;
-      const poWhere = buildPurchaseOrdersWhere(organizationId, opts);
-      const billWhere = buildPurchaseBillsWhere(organizationId, billTypes, opts);
-      const payWhere = buildPurchasePaymentsWhere(organizationId, opts);
-      const { billOrder, payOrder, poOrder } = buildPurchasesOrders(organizationId, hideCost, opts);
-      const poBase = tx.select().from(purchaseOrders).where(poWhere).orderBy(...poOrder);
-      const billBase = tx.select().from(supplierBills).where(billWhere).orderBy(...billOrder);
-      const payBase = tx.select().from(supplierPayments).where(payWhere).orderBy(...payOrder);
+      const filters = hideCost ? { ...opts, minAmount: undefined, maxAmount: undefined, minBalance: undefined, maxBalance: undefined } : opts;
+      const poWhere = buildPurchaseOrdersWhere(organizationId, filters);
+      const billWhere = buildPurchaseBillsWhere(organizationId, billTypes, filters);
+      const payWhere = buildPurchasePaymentsWhere(organizationId, filters);
+      const { billOrder, payOrder, poOrder } = buildPurchasesOrders(hideCost, opts);
+      const joinSupplier = (table: typeof supplierBills | typeof supplierPayments | typeof purchaseOrders) =>
+        and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, table.supplierId));
+      const poBase = tx.select(getTableColumns(purchaseOrders)).from(purchaseOrders).leftJoin(suppliers, joinSupplier(purchaseOrders)).where(poWhere).orderBy(...poOrder);
+      const billBase = tx.select(getTableColumns(supplierBills)).from(supplierBills).leftJoin(suppliers, joinSupplier(supplierBills)).where(billWhere).orderBy(...billOrder);
+      const payBase = tx.select(getTableColumns(supplierPayments)).from(supplierPayments).leftJoin(suppliers, joinSupplier(supplierPayments)).where(payWhere).orderBy(...payOrder);
       const poQ = limit !== undefined && (!tab || tab === 'orders') ? poBase.limit(limit).offset(offset) : poBase;
       const billQ = limit !== undefined && (!tab || tab === 'bills') ? billBase.limit(limit).offset(offset) : billBase;
       const payQ = limit !== undefined && (!tab || tab === 'payments') ? payBase.limit(limit).offset(offset) : payBase;
 
-      const [supRows, poRows, billRows, payRows, prodRows, unitRows, acctRows, payableBySup, [billSummary], [poSummary], [paySummary], [payAllCount]] =
+      const [poRows, billRows, payRows, prodRows, unitRows, acctRows, [billSummary], [poSummary], [paySummary]] =
         await Promise.all([
-          tx.select().from(suppliers).where(eq(suppliers.organizationId, organizationId)).orderBy(asc(suppliers.businessName)),
           loadPoRows ? poQ : Promise.resolve([]),
           loadBillRows ? billQ : Promise.resolve([]),
           loadPayRows ? payQ : Promise.resolve([]),
           slim || !canProd ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.name)),
-          canUnits ? tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)) : Promise.resolve([]),
-          canBanks || canExpAccts || canFaAccts ? tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)) : Promise.resolve([]),
-          canSup && (canVi || canVc || canPay) ? queryPartyBalancesAsOfTx(tx, organizationId, 'supplier') : Promise.resolve(new Map<string, bigint>()),
+          units && canUnits ? tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)) : Promise.resolve([]),
+          (bankFilter && canBanks) || (!register && (canBanks || canExpAccts || canFaAccts))
+            ? tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), bankFilter ? eq(accounts.isBankOrCash, true) : undefined)).orderBy(asc(accounts.code))
+            : Promise.resolve([]),
           billTypes.length > 0
-            ? tx.select({ openBills: sql<number>`COUNT(*) FILTER (WHERE ${supplierBills.docType} = 'VI' AND ${supplierBills.status} NOT IN ('voided', 'draft') AND ${supplierBills.balanceDueMinor} > 0)::int`, totalBills: sql<number>`COUNT(*)::int` }).from(supplierBills).where(billWhere)
-            : Promise.resolve([{ openBills: 0, totalBills: 0 }]),
+            ? tx.select({
+                openBills: sql<number>`COUNT(*) FILTER (WHERE ${supplierBills.docType} = 'VI' AND ${supplierBills.status} NOT IN ('voided', 'draft') AND ${supplierBills.balanceDueMinor} > 0)::int`,
+                totalBills: sql<number>`COUNT(*)::int`,
+                payable: sql<string>`COALESCE(SUM(CASE WHEN ${supplierBills.docType} = 'VC' THEN -${supplierBills.balanceDueMinor}
+                  ELSE ${supplierBills.balanceDueMinor} END) FILTER (WHERE ${supplierBills.status} NOT IN ('voided', 'draft')), 0)::text`,
+              }).from(supplierBills).where(billWhere)
+            : Promise.resolve([{ openBills: 0, totalBills: 0, payable: '0' }]),
           canPo
             ? tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(poWhere)
             : Promise.resolve([{ openOrders: 0, totalOrders: 0 }]),
           canPay
-            ? tx.select({ totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}), 0)::text`, totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(and(eq(supplierPayments.organizationId, organizationId), ne(supplierPayments.status, 'voided')))
+            ? tx.select({
+                totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}) FILTER (WHERE ${supplierPayments.status} <> 'voided'), 0)::text`,
+                totalPayments: sql<number>`COUNT(*)::int`,
+              }).from(supplierPayments).where(payWhere)
             : Promise.resolve([{ totalPaid: '0', totalPayments: 0 }]),
-          canPay
-            ? tx.select({ totalPayments: sql<number>`COUNT(*)::int` }).from(supplierPayments).where(payWhere)
-            : Promise.resolve([{ totalPayments: 0 }]),
         ]);
 
       const poIds = poRows.map((p) => p.id);
       const billIds = billRows.map((b) => b.id);
-      const [poLineRows, sliceRows] = await Promise.all([
+      const supplierIds = register ? [...poRows, ...billRows, ...payRows].map(row => row.supplierId).concat(opts?.supplierId ?? []) : undefined;
+      const [{ supRows, payableBySup }, poLineRows, sliceRows] = await Promise.all([
+        purchaseSuppliersTx(tx, organizationId, !hideCost && canSup && (canVi || canVc || canPay), supplierIds),
         poIds.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), limit !== undefined ? inArray(purchaseOrderLines.purchaseOrderId, poIds) : sql`true`)) : Promise.resolve([]),
         billIds.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), limit !== undefined ? inArray(invoiceUnitSlices.documentId, billIds) : sql`true`)) : Promise.resolve([]),
       ]);
@@ -113,12 +126,11 @@ export async function getPurchasesOverview(
         slicesByBill.set(slice.documentId, list);
       }
 
-      let totalPayablesMinor = 0n;
-
-      for (const bal of payableBySup.values()) {
-        totalPayablesMinor += bal;
-      }
-
+      const filteredBills = filters?.q || filters?.supplierId || filters?.dateFrom || filters?.dateTo || (filters?.statusFilter && filters.statusFilter !== 'all')
+        || filters?.docNo || filters?.numberFrom || filters?.numberTo || filters?.minAmount || filters?.maxAmount || filters?.minBalance || filters?.maxBalance;
+      const totalPayablesMinor = register || tab === 'bills' || (!tab && filteredBills)
+        ? BigInt(billSummary?.payable ?? '0')
+        : [...payableBySup.values()].reduce((total, balance) => total + balance, 0n);
       const totalPaidMinor = BigInt(paySummary?.totalPaid ?? '0');
       const m = (v: bigint, d = 2) => (hideCost ? 0 : minorToNumber(v, d));
       const ms = (v: bigint) => (hideCost ? '0' : v.toString());
@@ -127,7 +139,7 @@ export async function getPurchasesOverview(
         today: todayIsoDate(), hideCostAndMargin: hideCost,
         totalBills: billSummary?.totalBills ?? billRows.length,
         totalOrders: poSummary?.totalOrders ?? poRows.length,
-        totalPayments: payAllCount?.totalPayments ?? payRows.length,
+        totalPayments: paySummary?.totalPayments ?? payRows.length,
         summary: {
           totalPayables: m(totalPayablesMinor), totalPayablesMinor: ms(totalPayablesMinor),
           totalPaid: m(totalPaidMinor), openBills: billSummary?.openBills ?? 0, openOrders: poSummary?.openOrders ?? 0,

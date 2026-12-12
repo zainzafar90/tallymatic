@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, customers, employees, invoiceUnitSlices,
   products, salesInvoiceLines, salesInvoices, stockLots,
@@ -10,7 +10,7 @@ import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inv
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadSalesCreditSummariesTx } from './sales-register-credit-summary.helper.js';
 import {
-  buildSalesInvoicesOrder,
+  openInvoice, salesDocumentOrder,
   buildSalesInvoicesWhere,
   type SalesInvoiceFilterOpts,
 } from './sales-register-filter.helper.js';
@@ -42,11 +42,7 @@ export async function listSalesInvoicesRegister(
   const canSi = hasActorPermission(actor, 'sales_invoices', 'view');
   const canSc = hasActorPermission(actor, 'sales_credits', 'view');
   const allowedDocTypes: Array<'SI' | 'SC'> = [...(canSi ? ['SI' as const] : []), ...(canSc ? ['SC' as const] : [])];
-  const hasFilter = Boolean(
-    opts?.q?.trim() || opts?.docType || opts?.customerId || opts?.customerIds || opts?.dateFrom || opts?.dateTo ||
-    opts?.sortBy || (opts?.statusFilter && opts.statusFilter !== 'all')
-  );
-  const isPaginated = opts?.limit !== undefined || opts?.slim === true || hasFilter;
+  const isPaginated = Boolean(opts);
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const slim = Boolean(opts?.slim);
@@ -56,13 +52,20 @@ export async function listSalesInvoicesRegister(
     db,
     organizationId,
     async (tx) => {
-      const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-      const invWhere = buildSalesInvoicesWhere(organizationId, allowedDocTypes, opts);
-      const invOrder = buildSalesInvoicesOrder(organizationId, opts?.sortBy, opts?.sortDir);
-      const baseInvQ = tx.select().from(salesInvoices).where(invWhere).orderBy(...invOrder);
+      const defaults = slim ? undefined : await resolveTenantDefaultsTx(tx, organizationId);
+      const invWhere = buildSalesInvoicesWhere(organizationId, allowedDocTypes, todayIso, opts);
+      const invOrder = salesDocumentOrder('invoices', opts?.sortBy, opts?.sortDir);
+      const selection = tx.select(getTableColumns(salesInvoices)).from(salesInvoices);
+      const ordered = opts?.sortBy === 'customer' || opts?.sortBy === 'accountNumber'
+        ? selection.innerJoin(customers, and(eq(customers.organizationId, organizationId), eq(customers.id, salesInvoices.customerId)))
+        : selection;
+      const baseInvQ = ordered.where(invWhere).orderBy(...invOrder);
 
       const [[totalRow], invRows, unitRows, empRows, acctRows] = await Promise.all([
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesInvoices).where(invWhere),
+        tx.select({
+          cnt: sql<number>`COUNT(*)::int`,
+          open: sql<string>`COALESCE(SUM(${salesInvoices.balanceDueMinor}) FILTER (WHERE ${openInvoice}), 0)::text`,
+        }).from(salesInvoices).where(invWhere),
         limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
         tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
         tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
@@ -85,7 +88,7 @@ export async function listSalesInvoicesRegister(
         invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
         custQuery,
         slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
-        slim ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
+        !defaults ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
         slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         loadSalesCreditSummariesTx(tx, organizationId, pageScIds),
         listActivePriceListsSummaryTx(tx, organizationId),
@@ -130,6 +133,7 @@ export async function listSalesInvoicesRegister(
       }
 
       return {
+        totalOpen: minorToNumber(BigInt(totalRow?.open ?? '0')),
         totalInvoices: totalRow?.cnt ?? invRows.length,
         invoices: invRows.map((i) => {
           const c = custById.get(i.customerId);
@@ -166,6 +170,7 @@ export async function listSalesInvoicesRegister(
           };
         }),
         businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+        supportsSplitReceipts: true,
         bankAccounts: acctRows.filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt).map((a) => ({ code: a.code, name: a.name })),
         salespeople: empRows.filter((e) => e.commissionEligible && e.status === 'active').map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
       };

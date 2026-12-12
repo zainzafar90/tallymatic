@@ -1,12 +1,12 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, ne, sql } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
+  claims,
   costLayerConsumptions,
   customers,
   invoiceUnitSlices,
   journalLines,
-  organizations,
   priceLists,
   products,
   salesInvoiceLines,
@@ -20,7 +20,8 @@ import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, hasActorPermission, type ActorRole } from '../../infra/tenant-context.js';
 import { COST_SENSITIVE_NOMINAL_CODES } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
-import { mapOrgLetterhead } from '../pdf/pdf-core.helper.js';
+import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
+import { soldProductFields } from './sold-product-fields.js';
 
 export interface InvoiceDetailActor {
   actorId?: string;
@@ -40,8 +41,8 @@ export async function getSalesInvoiceDetail(
     db,
     organizationId,
     async (tx) => {
-      const [[org], [inv], hideCostPolicy] = await Promise.all([
-        tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
+      const [org, [inv], hideCostPolicy] = await Promise.all([
+        loadOrgLetterheadTx(tx, organizationId),
         tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
         actor
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
@@ -64,11 +65,20 @@ export async function getSalesInvoiceDetail(
         inv.priceListId
           ? tx.select({ name: priceLists.name }).from(priceLists).where(and(eq(priceLists.id, inv.priceListId), eq(priceLists.organizationId, organizationId))).limit(1)
           : Promise.resolve([]),
-        tx.select().from(salesInvoiceLines).where(and(eq(salesInvoiceLines.invoiceId, inv.id), eq(salesInvoiceLines.organizationId, organizationId))).orderBy(asc(salesInvoiceLines.lineNo)),
+        tx.select({ ...getTableColumns(salesInvoiceLines), ...soldProductFields }).from(salesInvoiceLines)
+          .innerJoin(products, and(eq(products.organizationId, organizationId), eq(products.id, salesInvoiceLines.productId)))
+          .where(and(eq(salesInvoiceLines.invoiceId, inv.id), eq(salesInvoiceLines.organizationId, organizationId)))
+          .orderBy(asc(salesInvoiceLines.lineNo)),
         tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, inv.docType), eq(invoiceUnitSlices.documentId, inv.id))),
         inv.journalEntryId ? tx.select().from(journalLines).where(and(eq(journalLines.journalEntryId, inv.journalEntryId), eq(journalLines.organizationId, organizationId))).orderBy(asc(journalLines.lineNo)) : Promise.resolve([]),
       ]);
       const lineIds = lines.map((l) => l.id);
+      const claimedRows = lineIds.length ? await tx.select({
+        lineId: claims.sourceInvoiceLineId, qty: sql<string>`sum(${claims.qtyBase})`,
+      }).from(claims).where(and(
+        eq(claims.organizationId, organizationId), eq(claims.sourceInvoiceId, inv.id), ne(claims.claimStatus, 'rejected')
+      )).groupBy(claims.sourceInvoiceLineId) : [];
+      const claimedByLine = new Map(claimedRows.map(row => [row.lineId, Number(row.qty)]));
       let fifoRows: Array<typeof costLayerConsumptions.$inferSelect> = [];
 
       if (!hideCost) {
@@ -77,19 +87,16 @@ export async function getSalesInvoiceDetail(
           : await tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, inv.docType), eq(costLayerConsumptions.consumerId, inv.id)));
       }
 
-      const prodIds = [...new Set(lines.map((l) => l.productId))];
       const lotIds = [...new Set(lines.map((l) => l.lotId).filter((id): id is string => Boolean(id)))];
       const unitIds = [...new Set([...lines.map((l) => l.businessUnitId), ...slices.map((s) => s.businessUnitId)])];
       const acctIds = [...new Set(jLines.map((jl) => jl.accountId))];
 
-      const [prodRows, lotRows, unitRows, acctRows] = await Promise.all([
-        prodIds.length > 0 ? tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))) : Promise.resolve([]),
+      const [lotRows, unitRows, acctRows] = await Promise.all([
         lotIds.length > 0 ? tx.select({ id: stockLots.id, lotCode: stockLots.lotCode }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), inArray(stockLots.id, lotIds))) : Promise.resolve([]),
         unitIds.length > 0 ? tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(and(eq(businessUnits.organizationId, organizationId), inArray(businessUnits.id, unitIds))) : Promise.resolve([]),
         acctIds.length > 0 ? tx.select({ id: accounts.id, code: accounts.code, name: accounts.name }).from(accounts).where(and(eq(accounts.organizationId, organizationId), inArray(accounts.id, acctIds))) : Promise.resolve([]),
       ]);
 
-      const prodById = new Map(prodRows.map((p) => [p.id, p]));
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
       const lotById = new Map(lotRows.map((l) => [l.id, l.lotCode]));
       const acctById = new Map(acctRows.map((a) => [a.id, a]));
@@ -107,7 +114,7 @@ export async function getSalesInvoiceDetail(
       const canViewKhataLink = canActorViewPublicKhata(actor);
 
       return {
-        org: mapOrgLetterhead(org),
+        org,
         hideCostAndMargin: hideCost,
         invoice: {
           id: inv.id, docType: inv.docType, origin: inv.origin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
@@ -125,20 +132,16 @@ export async function getSalesInvoiceDetail(
             ? (cust.liveKhataToken ?? '')
             : '',
         },
-        lines: lines.map((l) => {
-          const prod = prodById.get(l.productId);
-
-          return {
-            id: l.id, productId: l.productId, productCode: prod?.code ?? '', productName: prod?.name ?? 'Item',
-            businessUnitId: l.businessUnitId, unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
-            qty: Number(l.qtyUom), qtyBase: Number(l.qtyBase), creditedQty: Number(l.creditedQtyBase),
-            unitPrice: minorToNumber(l.unitPriceMinor),
-            listPrice: l.listPriceMinor !== null ? minorToNumber(l.listPriceMinor) : null,
-            priceSource: l.priceSource,
-            discount: minorToNumber(l.discountMinor),
-            tax: minorToNumber(l.taxMinor), lineTotal: minorToNumber(l.lineTotalMinor), claimExpiresAt: l.claimExpiresAt,
-          };
-        }),
+        lines: lines.map((l) => ({
+          id: l.id, productId: l.productId, productCode: l.productCode, productName: l.productName,
+          businessUnitId: l.businessUnitId, unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
+          qty: Number(l.qtyUom), qtyBase: Number(l.qtyBase), claimedQty: claimedByLine.get(l.id) ?? 0, creditedQty: Number(l.creditedQtyBase),
+          unitPrice: minorToNumber(l.unitPriceMinor),
+          listPrice: l.listPriceMinor !== null ? minorToNumber(l.listPriceMinor) : null,
+          priceSource: l.priceSource,
+          discount: minorToNumber(l.discountMinor),
+          tax: minorToNumber(l.taxMinor), lineTotal: minorToNumber(l.lineTotalMinor), claimExpiresAt: l.claimExpiresAt,
+        })),
         slices: slices.map((s) => ({
           businessUnitId: s.businessUnitId,
           unitName: unitById.get(s.businessUnitId) ?? 'General',

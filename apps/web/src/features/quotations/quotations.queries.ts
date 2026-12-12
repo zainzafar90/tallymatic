@@ -12,17 +12,7 @@ import {
 
 export function useQuotationsList(params: QuotationsFilterParams) {
   return useQuery({
-    queryKey: [
-      'quotations',
-      params.limit ?? 50,
-      params.offset ?? 0,
-      params.q ?? '',
-      params.customerId ?? '',
-      (params.customerIds ?? []).join(','),
-      params.status ?? 'all',
-      params.dateFrom ?? '',
-      params.dateTo ?? '',
-    ] as const,
+    queryKey: ['quotations', params] as const,
     queryFn: ({ signal }) => fetchQuotations(params, signal),
     placeholderData: keepPreviousData,
   });

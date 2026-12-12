@@ -117,7 +117,7 @@ export async function runAnalyticsAndAuditEngine(
     const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
 
     points = invRows
-      .filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance' && i.reference !== 'OPENING-BALANCE')
+      .filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance')
       .map((i) => {
         const sign = i.docType === 'SC' ? -1n : 1n;
 

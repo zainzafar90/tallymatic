@@ -1,3 +1,4 @@
+import { toMinor } from '@tezaccount/shared';
 import { and, eq } from 'drizzle-orm';
 import {
   inventoryCostLayers,
@@ -10,7 +11,7 @@ import {
 const QTY_SCALE = 10_000n;
 
 export function toScaledQty(qty: number | string): bigint {
-  return BigInt(Math.round(Number(qty) * 10_000));
+  return toMinor(qty, 4);
 }
 
 export interface CreditRestockBucket {

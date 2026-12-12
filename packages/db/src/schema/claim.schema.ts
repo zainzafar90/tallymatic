@@ -46,6 +46,9 @@ export const claims = pgTable(
     claimDate: varchar('claim_date', { length: 10 }).notNull(),
     qtyBase: numeric('qty_base', { precision: 18, scale: 4 }).notNull(),
     resolution: varchar('resolution', { length: 32 }).notNull(),
+    supplierRmaOutcome: varchar('supplier_rma_outcome', { length: 32 }),
+    customerCreditLeftoverMinor: bigint('customer_credit_leftover_minor', { mode: 'bigint' }),
+    cashRefundMinor: bigint('cash_refund_minor', { mode: 'bigint' }),
     surplusMode: varchar('surplus_mode', { length: 40 }).default('cross_offset_with_clearing'),
     approvedAmountMinor: bigint('approved_amount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     claimStatus: varchar('claim_status', { length: 24 }).notNull().default('logged'),
@@ -61,6 +64,7 @@ export const claims = pgTable(
   (t) => [
     uniqueIndex('uq_claims_org_num').on(t.organizationId, t.claimNumber),
     index('idx_claims_org_status').on(t.organizationId, t.claimStatus, t.direction),
+    index('idx_claims_org_source_line').on(t.organizationId, t.sourceInvoiceLineId),
     index('idx_claims_org_unit').on(t.organizationId, t.businessUnitId),
   ]
 );

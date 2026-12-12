@@ -9,6 +9,7 @@ import type { DirectoryRow } from './masters-directory-rows';
 
 export interface MastersDirectoryTableProps {
   rows: DirectoryRow[];
+  pending?: boolean;
   isProducts: boolean;
   sortable?: boolean;
   sortBy?: string;
@@ -21,7 +22,7 @@ export interface MastersDirectoryTableProps {
 }
 
 export function MastersDirectoryTable({
-  rows,
+  rows, pending,
   isProducts,
   sortable = false,
   sortBy,
@@ -52,7 +53,11 @@ export function MastersDirectoryTable({
             )}
             {isProducts ? (
               <>
-                <th className="px-4 py-3 text-start">{t('masters:table.category')}</th>
+                {sortable && onSort ? (
+                  <SortableHeader label={t('masters:table.category')} sortKey="category" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+                ) : (
+                  <th className="px-4 py-3 text-start">{t('masters:table.category')}</th>
+                )}
                 {sortable && onSort ? (
                   <>
                     <SortableHeader label={t('masters:table.salePrice')} sortKey="salePrice" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
@@ -80,7 +85,7 @@ export function MastersDirectoryTable({
           {rows.length === 0 ? (
             <tr>
               <td colSpan={isProducts ? 7 : 5} className="px-4 py-8 text-center text-xs text-zinc-500">
-                {t('masters:table.empty')}
+                {pending ? t('masters:page.loading') : t('masters:table.empty')}
               </td>
             </tr>
           ) : (

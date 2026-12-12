@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
-import { approveQuotationSchema, isoDateSchema, updateQuotationSchema } from '@tezaccount/shared';
+import { approveQuotationSchema, isoDateSchema, updateQuotationSchema, validListRanges } from '@tezaccount/shared';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getOrRenderCachedPdf, hashPdfCacheKey } from '../pdf/pdf-cache.helper.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
@@ -24,7 +24,15 @@ const listQuerySchema = z.object({
   status: z.enum(['all', 'in_progress', 'ordered', 'invoiced', 'rejected']).optional(),
   dateFrom: isoDateSchema.optional(),
   dateTo: isoDateSchema.optional(),
-});
+  mobile: z.string().trim().max(40).optional(),
+  docNo: z.string().trim().max(120).optional(),
+  numberFrom: z.string().trim().min(1).max(80).optional(),
+  numberTo: z.string().trim().min(1).max(80).optional(),
+  minAmount: z.string().optional(),
+  maxAmount: z.string().optional(),
+  sortBy: z.enum(['date', 'number', 'reference', 'customer', 'qty', 'total', 'status']).optional(),
+  sortDir: z.enum(['asc', 'desc']).optional(),
+}).refine(validListRanges);
 
 const quotePdfQuery = z.object({
   template: z.enum(['a4', 'a4_en', 'mini', 'mini80mm', 'urdu']).default('a4'),

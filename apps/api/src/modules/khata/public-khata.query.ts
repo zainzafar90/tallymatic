@@ -124,6 +124,7 @@ export async function getPublicKhataByToken(
     const sanitizedParty = {
       ...party,
       liveKhataToken: '',
+      receipts: party.receipts.map(receipt => ({ ...receipt, notes: undefined })),
       invoices: party.invoices.map((inv) => ({
         ...inv,
         lines: inv.lines.map((line) => ({

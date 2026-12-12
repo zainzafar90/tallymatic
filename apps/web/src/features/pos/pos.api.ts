@@ -1,6 +1,9 @@
+import { toMinor, type PosQuote } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export interface PosCheckoutPayload {
+  acceptedQuote?: PosQuote;
+  capturedOffline?: true;
   customerId?: string;
   priceListId?: string | null;
   saleDate: string;
@@ -51,10 +54,10 @@ export interface PosReceiptDto {
 export interface PosCustomerPricesResponse {
   priceListId: string | null;
   priceListName: string | null;
-  rates: Record<string, number>;
+  prices: Record<string, { name?: string; unitPriceMinor: string; defaultDiscountBps: number }>;
 }
 
-export function fetchPosCustomerPrices(
+async function fetchRatePage(
   customerId: string,
   productIds: string[],
   priceListOverride?: string | null,
@@ -74,32 +77,46 @@ export function fetchPosCustomerPrices(
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId)}${suffix}`, {
+  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId || 'walk-in')}${suffix}`, {
     signal,
   });
 }
 
-export function fetchPosPriceListRates(
-  priceListId: string,
+export async function fetchPosCustomerPrices(
+  customerId: string,
   productIds: string[],
+  priceListOverride?: string | null,
   signal?: AbortSignal
 ): Promise<PosCustomerPricesResponse> {
-  const qs = productIds.length > 0 ? `?productIds=${encodeURIComponent(productIds.join(','))}` : '';
+  const pages: PosCustomerPricesResponse[] = [];
 
-  return requestJson<PosCustomerPricesResponse>(
-    `/api/pos/price-list-rates/${encodeURIComponent(priceListId)}${qs}`,
-    { signal }
-  );
+  for (let start = 0; start < productIds.length; start += 50) {
+    pages.push(await fetchRatePage(customerId, productIds.slice(start, start + 50), priceListOverride, signal));
+  }
+
+  const first = pages[0];
+  const prices = Object.assign({}, ...pages.map((page) => page.prices)) as PosCustomerPricesResponse['prices'];
+
+  if (!first || pages.some((page) => page.priceListId !== first.priceListId) || productIds.some((id) => !prices[id])) {
+    throw new Error('Could not resolve consistent prices for every item');
+  }
+
+  return { ...first, prices };
 }
 
 export function postPosCheckout(
   payload: PosCheckoutPayload,
-  branchId?: string | null
+  branchId?: string | null,
+  summaryTotal?: number
 ): Promise<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }> {
   return requestJson<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }>('/api/pos/checkout', {
     method: 'POST',
     branchId,
-    headers: { 'Idempotency-Key': payload.clientOfflineId },
+    headers: {
+      'Idempotency-Key': payload.clientOfflineId,
+      /* Preserve the original hash on legacy retries */
+      ...(!payload.acceptedQuote && summaryTotal !== undefined ? { 'X-Pos-Expected-Total-Minor': toMinor(summaryTotal).toString() } : {}),
+    },
     body: JSON.stringify(payload),
   });
 }

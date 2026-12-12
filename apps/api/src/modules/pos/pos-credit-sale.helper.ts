@@ -13,6 +13,7 @@ import { DomainError } from '../../infra/errors.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import type { InvoiceLineRequest } from '../sales/invoice-line-builder.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { assertPosQuote } from './pos-quote.js';
 
 type AccountRow = typeof accounts.$inferSelect;
 type CustomerRow = typeof customers.$inferSelect;
@@ -117,6 +118,7 @@ export interface ExecutePosCreditSaleParams {
   organizationId: string;
   actorId?: string;
   payload: PosCheckoutInput;
+  legacyTotalMinor?: string;
   customer: CustomerRow;
   checkoutBranchId: string;
   bankCode: string;
@@ -161,17 +163,18 @@ export async function executePosCreditSaleTx(
 
   const reference = payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale';
   const notes = payload.notes?.trim() || undefined;
-  const { invoice, insertedLines, inlineReceiptResult } = await createCombinedInvoiceInTx(tx, {
+  const { invoice, preparedLines, insertedLines, inlineReceiptResult } = await createCombinedInvoiceInTx(tx, {
     organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
     customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate, reference, notes,
     overrideCreditLimit: Boolean(payload.overrideCreditLimit),
-    allowArchivedForOfflinePos: Boolean(payload.clientOfflineId),
     skipCreditLimitCheck: false,
     inlineReceipt: tenderedMinor > 0n
       ? { amountMajor: minorToDecimalString(tenderedMinor), paymentMode: payload.paymentMode, bankAccountCode: bankCode, reference, notes }
       : undefined,
     lines: discountedLines,
   });
+
+  assertPosQuote(payload.acceptedQuote, invoice, preparedLines, params.legacyTotalMinor);
 
   if (invoice.totalMinor <= 0n) {
     throw new DomainError('Credit POS sale total must be greater than zero', 400, 'ZERO_TOTAL_CREDIT_SALE');

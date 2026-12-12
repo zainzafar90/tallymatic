@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { requestJson } from '../../app/http-client';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../app/query-keys';
+import { ApiHttpError, requestJson } from '../../app/http-client';
 
 export interface InvoicePreviewLineInput {
   productId: string;
@@ -24,6 +25,7 @@ export interface InvoicePreviewResponse {
   discount: number;
   tax: number;
   total: number;
+  totalMinor: string;
   divisions: Array<{ businessUnitId: string; businessUnitName: string; amount: number }>;
   lines: Array<{
     productId: string;
@@ -33,6 +35,8 @@ export interface InvoicePreviewResponse {
     qty: number;
     unitPrice: number;
     priceSource: 'manual' | 'price_list' | 'catalog';
+    requiredUnitPriceMinor?: string;
+    belowPurchaseCost?: boolean;
     discountPct: number;
     discount: number;
     taxRatePct: number;
@@ -53,53 +57,50 @@ export function toPriceListOverride(choice: string): string | null | undefined {
   return choice;
 }
 
-export function fetchInvoicePreview(payload: {
+interface InvoicePreviewRequest {
   customerId: string;
   priceListId?: string | null;
   invoiceDate?: string;
   inlineReceiptAmountMajor?: string;
   lines: InvoicePreviewLineInput[];
-}): Promise<InvoicePreviewResponse> {
-  return requestJson<InvoicePreviewResponse>('/api/sales/invoices/preview', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
 }
 
-export function useInvoicePreview(params: {
-  customerId: string;
-  priceListId?: string | null;
-  invoiceDate?: string;
-  inlineReceiptAmountMajor?: string;
-  lines: InvoicePreviewLineInput[];
-  enabled?: boolean;
-}) {
-  const validLines = params.lines.filter((l) => Boolean(l.productId) && l.qty > 0);
-  const canRun = (params.enabled ?? true) && Boolean(params.customerId) && validLines.length > 0;
-  const fingerprint = JSON.stringify({
-    c: params.customerId,
-    pl: params.priceListId === undefined ? 'auto' : (params.priceListId ?? 'standard'),
-    d: params.invoiceDate,
-    r: params.inlineReceiptAmountMajor ?? '',
-    l: validLines,
+export type PreviewState =
+  | { status: 'empty' | 'loading'; data?: undefined }
+  | { status: 'error'; data?: undefined; error: unknown; retry: () => void }
+  | { status: 'ready' | 'restricted'; data: InvoicePreviewResponse };
+
+export function refreshInvoicePreviewOnConflict(client: QueryClient, error: unknown) {
+  return error instanceof ApiHttpError && error.status === 409
+    ? client.invalidateQueries({ queryKey: queryKeys.invoicePreviewRoot })
+    : undefined;
+}
+
+export function useInvoicePreview({ enabled = true, ...payload }: InvoicePreviewRequest & { enabled?: boolean }): PreviewState {
+  const canRun = enabled && Boolean(payload.customerId) && payload.lines.length > 0;
+  const query = useQuery({
+    queryKey: [...queryKeys.invoicePreviewRoot, payload],
+    queryFn: ({ signal }) => requestJson<InvoicePreviewResponse>('/api/sales/invoices/preview', {
+      method: 'POST', body: JSON.stringify(payload), signal,
+    }),
+    enabled: canRun,
+    staleTime: 0,
+    retry: false,
   });
 
-  return useQuery({
-    queryKey: ['invoice-preview', fingerprint],
-    queryFn: () =>
-      fetchInvoicePreview({
-        customerId: params.customerId,
-        priceListId: params.priceListId,
-        invoiceDate: params.invoiceDate,
-        inlineReceiptAmountMajor:
-          params.inlineReceiptAmountMajor && Number(params.inlineReceiptAmountMajor) > 0
-            ? params.inlineReceiptAmountMajor
-            : undefined,
-        lines: validLines,
-      }),
-    enabled: canRun,
-    staleTime: 10_000,
-    retry: false,
-    placeholderData: (prev) => prev,
-  });
+  if (!canRun) {
+    return { status: 'empty' };
+  }
+
+  if (query.fetchStatus !== 'idle' || query.isPending) {
+    return { status: 'loading' };
+  }
+
+  if (query.isError || !query.data?.totalMinor) {
+    return { status: 'error', error: query.error, retry: () => void query.refetch() };
+  }
+
+  const restricted = query.data.lines.some(line => line.requiredUnitPriceMinor !== undefined);
+
+  return { status: restricted ? 'restricted' : 'ready', data: query.data };
 }

@@ -35,7 +35,7 @@ export function ReturnableLineList({
   }
 
   return (
-    <div className="max-h-56 space-y-2 overflow-y-auto pe-1">
+    <div className={lines.length > 1 ? "max-h-72 space-y-2 overflow-y-auto pe-1" : undefined}>
       {lines.map((line) => {
         const active = line.lineId === selectedLineId;
         const hasOpenBalance = line.invoiceBalanceDue > 0.005;
@@ -45,31 +45,32 @@ export function ReturnableLineList({
             key={line.lineId}
             type="button"
             onClick={() => onSelect(line)}
-            className={`w-full cursor-pointer rounded-xl border p-3 text-start transition ${
+            aria-pressed={active}
+            className={`@container w-full cursor-pointer rounded-xl border p-3 text-start transition ${
               active
                 ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-500/40 dark:border-emerald-500 dark:bg-emerald-500/15'
                 : 'border-zinc-950/10 bg-white hover:border-zinc-950/25 hover:bg-zinc-50/70 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-white/25 dark:hover:bg-white/[4%]'
             }`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-2 @2xl:flex-row @2xl:justify-between">
+              <div className="min-w-0 @2xl:flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
+                  <span className="font-mono-num wrap-anywhere text-base font-semibold sm:text-xs text-zinc-950 dark:text-white">
                     {line.invoiceNumber}
                   </span>
                   {line.reference && (
-                    <Badge color="zinc">{line.reference}</Badge>
+                    <Badge color="zinc" className="wrap-anywhere whitespace-normal">{line.reference}</Badge>
                   )}
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="wrap-anywhere text-base text-zinc-500 sm:text-[11px]">
                     <DateText value={line.invoiceDate} /> · {line.customerName}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                <p className="mt-1 wrap-anywhere text-base font-medium sm:text-xs text-zinc-900 dark:text-zinc-100">
                   {line.productCode} · {line.productName}
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 @2xl:max-w-1/2">
                 {hasOpenBalance ? (
                   <Badge color="amber">
                     {t('quickReturn.openInv', { amount: isolateLtr(formatDisplayCurrency(line.invoiceBalanceDue, currencyPrefix)) })}
@@ -91,7 +92,7 @@ export function ReturnableLineList({
               </div>
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">
               <span>{t('quickReturn.ratePerUnit', { rate: isolateLtr(formatDisplayCurrency(line.unitNetRate, currencyPrefix)) })}</span>
               <span>{t('quickReturn.returnableLeft', { qty: line.returnableQty, sold: line.qtySold })}</span>
             </div>

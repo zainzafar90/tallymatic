@@ -6,18 +6,22 @@ import {
   updatePriceListSchema,
   upsertPriceListRatesSchema,
 } from '@tezaccount/shared';
-import { NotFoundError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { serializeSafeCsv } from '../reports/ooxml-xlsx.js';
 import {
   assignPriceListCustomers,
   createPriceList,
-  getPriceListsOverview,
   removePriceListRate,
   updatePriceList,
   upsertPriceListRates,
 } from './price-lists.service.js';
+import { getPriceListCustomers, getPriceListExport, getPriceListOptions, getPriceListProducts, getPriceListsOverview } from './price-lists.query.js';
 
+const pageQuery = z.object({
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
 const idParam = z.object({ id: z.string().uuid() });
 const rateParam = z.object({ id: z.string().uuid(), productId: z.string().uuid() });
 
@@ -34,9 +38,36 @@ export function createPriceListsRoutes(db: TezAccountDb) {
       method: 'get',
       path: '/api/inventory/price-lists',
       tags: ['Inventory'],
-      responses: { 200: { description: 'Wholesale price lists, custom product rates, and customer assignments' } },
+      request: { query: pageQuery.extend({ selectedId: z.string().uuid().optional() }) },
+      responses: { 200: { description: 'Paged wholesale price lists with assignment and rate counts' } },
     }),
-    async (c) => c.json(await getPriceListsOverview(db, c.get('organizationId')))
+    async (c) => c.json(await getPriceListsOverview(db, c.get('organizationId'), c.req.valid('query')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get', path: '/api/inventory/price-lists/options', tags: ['Inventory'],
+      responses: { 200: { description: 'Active Price Lists for tier selection' } },
+    }),
+    async (c) => c.json(await getPriceListOptions(db, c.get('organizationId')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get', path: '/api/inventory/price-lists/{id}/products', tags: ['Inventory'],
+      request: { params: idParam, query: pageQuery.extend({ customOnly: z.enum(['0', '1']).optional() }) },
+      responses: { 200: { description: 'Paged Products with custom rates from this Price List' } },
+    }),
+    async (c) => c.json(await getPriceListProducts(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('query')))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get', path: '/api/inventory/price-lists/{id}/customers', tags: ['Inventory'],
+      request: { params: idParam, query: pageQuery },
+      responses: { 200: { description: 'Paged Customers with their assignment to this Price List' } },
+    }),
+    async (c) => c.json(await getPriceListCustomers(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('query')))
   );
 
   router.openapi(
@@ -139,6 +170,7 @@ export function createPriceListsRoutes(db: TezAccountDb) {
         organizationId: c.get('organizationId'),
         priceListId: id,
         customerIds: body.customerIds,
+        scopeCustomerIds: body.scopeCustomerIds,
         actorId: c.get('actorId'),
       });
 
@@ -156,13 +188,7 @@ export function createPriceListsRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const { id } = c.req.valid('param');
-      const overview = await getPriceListsOverview(db, c.get('organizationId'));
-      const pl = overview.priceLists.find((p) => p.id === id);
-
-      if (!pl) {
-        throw new NotFoundError('Price list not found');
-      }
-
+      const pl = await getPriceListExport(db, c.get('organizationId'), id);
       const csv = serializeSafeCsv(
         [
           { key: 'code', label: 'Code', type: 'string' },
@@ -171,13 +197,7 @@ export function createPriceListsRoutes(db: TezAccountDb) {
           { key: 'customPrice', label: 'Custom Price', type: 'number' },
           { key: 'overrideDiscounts', label: 'Override Discounts', type: 'string' },
         ],
-        pl.items.map((i) => ({
-          code: i.productCode,
-          name: i.productName,
-          basePrice: i.basePrice,
-          customPrice: i.customPrice,
-          overrideDiscounts: i.overrideDiscounts ? 'Yes' : 'No',
-        }))
+        pl.items
       );
       const safeName = pl.name.replace(/[^a-zA-Z0-9_-]/g, '_');
 

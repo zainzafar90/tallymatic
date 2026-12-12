@@ -154,7 +154,8 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
 
     const sliceNote = d.slices.length > 0
       ? `Divisions: ${d.slices.map((s) => `${s.unitName} (${formatMoney(s.remaining, d.org.currency)} due)`).join(' | ')}`
-      : d.invoice.notes;
+      : '';
+    const note = [d.lines.length ? d.invoice.notes : '', sliceNote].filter(Boolean).join('\n');
 
     const balanceLabel = isUrdu ? 'Baqaya Raqam' : 'Balance Due';
 
@@ -169,7 +170,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
         { label: isSc ? 'Credit Issued' : balanceLabel, value: formatMoney(isSc ? d.invoice.total : d.invoice.balanceDue, d.org.currency), bold: true, accent: true },
       ],
       [isUrdu ? 'Tayyar Kuninda' : 'Prepared By', isUrdu ? 'Khareedar' : 'Customer Signature'],
-      sliceNote
+      note
     );
   });
 }

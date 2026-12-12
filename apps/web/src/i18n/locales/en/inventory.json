@@ -14,6 +14,9 @@
     },
     "empty": "No price lists yet. Create your first wholesale rate sheet above.",
     "selectPrompt": "Select or create a price list to manage product custom rates and assigned wholesale customers.",
+    "searchLists": "Search price lists",
+    "searchCustomers": "Search customers by name or account",
+    "noMatches": "No matches found.",
     "assignedHeading": "Assigned Wholesale Customers",
     "toast": {
       "created": "Created Price List \"{{name}}\"",

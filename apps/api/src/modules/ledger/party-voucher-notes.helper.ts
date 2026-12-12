@@ -7,59 +7,45 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 
-export async function loadPartyVoucherNotesTx(
+interface VoucherMetadata {
+  notes: string;
+  origin?: string;
+}
+
+export async function loadPartyVoucherMetadataTx(
   tx: TezAccountTx,
   organizationId: string,
   partyType: 'customer' | 'supplier',
   journalIds: string[]
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
+) {
+  const byJournal = new Map<string, VoucherMetadata>();
 
   if (journalIds.length === 0) {
-    return map;
+    return byJournal;
   }
 
-  if (partyType === 'customer') {
-    const [invs, rcps] = await Promise.all([
-      tx
-        .select({ journalEntryId: salesInvoices.journalEntryId, notes: salesInvoices.notes })
-        .from(salesInvoices)
-        .where(and(eq(salesInvoices.organizationId, organizationId), inArray(salesInvoices.journalEntryId, journalIds))),
-      tx
-        .select({ journalEntryId: salesReceipts.journalEntryId, notes: salesReceipts.notes })
-        .from(salesReceipts)
-        .where(and(eq(salesReceipts.organizationId, organizationId), inArray(salesReceipts.journalEntryId, journalIds))),
-    ]);
+  const docs = partyType === 'customer' ? salesInvoices : supplierBills;
+  const payments = partyType === 'customer' ? salesReceipts : supplierPayments;
+  const rows = await tx
+    .select({ journalId: docs.journalEntryId, notes: docs.notes, origin: docs.origin })
+    .from(docs)
+    .where(and(eq(docs.organizationId, organizationId), inArray(docs.journalEntryId, journalIds)));
+  const settlements = await tx
+    .select({ journalId: payments.journalEntryId, notes: payments.notes })
+    .from(payments)
+    .where(and(eq(payments.organizationId, organizationId), inArray(payments.journalEntryId, journalIds)));
 
-    for (const r of [...invs, ...rcps]) {
-      const note = (r.notes ?? '').trim();
-
-      if (r.journalEntryId && note) {
-        map.set(r.journalEntryId, note);
-      }
-    }
-
-    return map;
-  }
-
-  const [bills, pays] = await Promise.all([
-    tx
-      .select({ journalEntryId: supplierBills.journalEntryId, notes: supplierBills.notes })
-      .from(supplierBills)
-      .where(and(eq(supplierBills.organizationId, organizationId), inArray(supplierBills.journalEntryId, journalIds))),
-    tx
-      .select({ journalEntryId: supplierPayments.journalEntryId, notes: supplierPayments.notes })
-      .from(supplierPayments)
-      .where(and(eq(supplierPayments.organizationId, organizationId), inArray(supplierPayments.journalEntryId, journalIds))),
-  ]);
-
-  for (const r of [...bills, ...pays]) {
-    const note = (r.notes ?? '').trim();
-
-    if (r.journalEntryId && note) {
-      map.set(r.journalEntryId, note);
+  for (const row of rows) {
+    if (row.journalId) {
+      byJournal.set(row.journalId, { origin: row.origin, notes: row.notes?.trim() ?? '' });
     }
   }
 
-  return map;
+  for (const row of settlements) {
+    if (row.journalId && row.notes) {
+      byJournal.set(row.journalId, { ...byJournal.get(row.journalId), notes: row.notes.trim() });
+    }
+  }
+
+  return byJournal;
 }

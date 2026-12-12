@@ -16,11 +16,12 @@ export interface SaleDraftLine {
   productId: string;
   lotId: string;
   qty: number;
-  unitPriceMajor: number;
+  unitPriceMajor?: string;
 }
 
 export interface SaleLineRowProps {
   line: SaleDraftLine;
+  automaticRate?: number;
   today: string;
   selectedProduct?: SearchProductHit;
   businessUnits: BusinessUnitSummary[];
@@ -80,14 +81,12 @@ const mapProductOption = (item: SearchProductHit, t: LedgerT): ComboboxOption =>
 });
 
 export function SaleLineRow({
-  line, today, selectedProduct, businessUnits, onProductChange, onUpdateLine,
+  line, automaticRate, today, selectedProduct, businessUnits, onProductChange, onUpdateLine,
 }: SaleLineRowProps) {
   const { t } = useTranslation('ledger');
   const dateFormat = useDateFormat();
   const mapOption = useCallback((item: SearchProductHit) => mapProductOption(item, t), [t]);
-  /* Local text drafts let operators backspace to empty before typing */
   const [qtyDraft, setQtyDraft] = useState<string | null>(null);
-  const [rateDraft, setRateDraft] = useState<string | null>(null);
 
   const lot = selectedProduct?.lots.find((item) => item.id === line.lotId);
   const unit = businessUnits.find((item) => item.id === selectedProduct?.defaultBusinessUnitId);
@@ -107,7 +106,7 @@ export function SaleLineRow({
             placeholder={t('line.productPlaceholder')}
             mapOption={mapOption}
             onSelect={(val, hit) => {
-              setRateDraft(null);
+              setQtyDraft(null);
               onProductChange(line.key, val, hit);
             }}
           />
@@ -140,28 +139,21 @@ export function SaleLineRow({
               const parsed = Number(qtyDraft ?? line.qty);
               const clamped = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
 
-              onUpdateLine(line.key, { qty: clamped });
+              if (line.qty !== clamped) {
+                onUpdateLine(line.key, { qty: clamped });
+              }
+
               setQtyDraft(null);
             }}
           />
           <Input
-            label={t('line.rate')} type="number" min="0" isMono value={rateDraft ?? String(line.unitPriceMajor)}
-            onChange={(e) => {
-              const raw = e.target.value;
-
-              setRateDraft(raw);
-              const parsed = Number(raw);
-
-              if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 0) {
-                onUpdateLine(line.key, { unitPriceMajor: parsed });
-              }
-            }}
+            label={t('line.rate')} type="number" min="0" step="0.01" isMono
+            value={line.unitPriceMajor ?? automaticRate ?? ''}
+            onChange={(e) => onUpdateLine(line.key, { unitPriceMajor: e.target.value })}
             onBlur={() => {
-              const parsed = Number(rateDraft ?? line.unitPriceMajor);
-              const clamped = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-
-              onUpdateLine(line.key, { unitPriceMajor: clamped });
-              setRateDraft(null);
+              if (line.unitPriceMajor === '') {
+                onUpdateLine(line.key, { unitPriceMajor: undefined });
+              }
             }}
           />
         </div>

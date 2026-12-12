@@ -23,14 +23,16 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   const { t } = useTranslation(['ledger', 'common']);
   const { currencyPrefix } = useLocale();
   const dateFormat = useDateFormat();
-  const firstInvoice = invoices[0];
+  const available = invoices.map(inv => ({ ...inv, lines: inv.lines.filter(l => (l.claimableQty ?? l.qty) >= 1) }));
+  const firstInvoice = available.find(inv => inv.lines.length > 0);
   const firstLine = firstInvoice?.lines[0];
 
   const [invoiceId, setInvoiceId] = useState<string>(firstInvoice?.id ?? '');
   const [lineId, setLineId] = useState<string>(firstLine?.id ?? '');
   const [resolution, setResolution] = useState<ClaimResolutionKind>('invoice_credit');
   const [surplusMode, setSurplusMode] = useState<ClaimSurplusMode>('cross_offset_with_clearing');
-  const [amountInput, setAmountInput] = useState<string>(firstLine ? firstLine.unitPrice.toFixed(2) : '');
+  const [amountInput, setAmountInput] = useState<string>(firstLine ? (firstLine.claimUnitCredit ?? firstLine.unitPrice).toFixed(2) : '');
+  const [notes, setNotes] = useState('');
   const [reason, setReason] = useState<string>(() => t('claim.defaultReason'));
   const [isOverrideExpired, setIsOverrideExpired] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
@@ -57,7 +59,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
     setIdempotencyKey(crypto.randomUUID());
 
     if (line) {
-      setAmountInput(line.unitPrice.toFixed(2));
+      setAmountInput((line.claimUnitCredit ?? line.unitPrice).toFixed(2));
     }
   }
 
@@ -80,7 +82,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   }
 
   function handleConfirm() {
-    if (!targetInvoice || !targetLine) {
+    if (!targetInvoice || !targetLine || (targetLine.claimableQty ?? targetLine.qty) < 1) {
       return;
     }
 
@@ -94,7 +96,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
       approvedAmountMajor: resolution === 'direct_swap' ? undefined : amountInput.trim(),
       surplusMode,
       managerOverrideExpired: isOverrideExpired,
-      reason,
+      reason, notes: notes.trim() || undefined,
       idempotencyKey,
     });
   }
@@ -108,11 +110,11 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
     );
   }
 
-  const itemOptions = invoices.flatMap((inv) =>
+  const itemOptions = available.flatMap((inv) =>
     inv.lines.map((line) => ({
       value: `${inv.id}::${line.id}`,
       label: `${inv.invoiceNumber} · ${line.productName}`,
-      description: formatDisplayCurrency(line.unitPrice, currencyPrefix),
+      description: formatDisplayCurrency(line.claimUnitCredit ?? line.unitPrice, currencyPrefix),
     }))
   );
 
@@ -204,6 +206,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
         placeholder={t('claim.defectPlaceholder')}
       />
 
+      <Input label={t('common:fields.notes')} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onCancel}>
           {t('common:actions.cancel')}

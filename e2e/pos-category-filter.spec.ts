@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
+const glassPrefix = 'Glass Protector ' + crypto.randomUUID().slice(0, 8);
 const CATEGORY_NAMES = [
   'Airbuds',
   'Battery',
   'Battery - NOG',
-  'Glass Protector : 11 Pro OG Glass',
-  'Glass Protector : MEGO OG Glass',
-  'Glass Protector : Ortho OG Glass',
+  glassPrefix + ' : 11 Pro OG Glass',
+  glassPrefix + ' : MEGO OG Glass',
+  glassPrefix + ' : Ortho OG Glass',
 ];
 
 test.describe('POS category filter search', () => {
@@ -34,11 +35,11 @@ test.describe('POS category filter search', () => {
     const options = page.getByRole('option');
 
     await expect(search).toBeFocused();
-    await search.fill('glass');
+    await search.fill(glassPrefix.toLowerCase());
     await expect(options).toHaveCount(3);
 
     for (const text of await options.allInnerTexts()) {
-      expect(text.toLowerCase()).toContain('glass');
+      expect(text).toContain(glassPrefix);
     }
 
     await page.keyboard.press('ArrowDown');

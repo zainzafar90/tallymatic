@@ -5,16 +5,15 @@ import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, StockFilterValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
-import { useDebouncedValue } from '../../app/use-debounced-value';
+import { useDirectoryFilters, useDirectoryPagePending } from './directory-filters';
 import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { nextSortState, type SortDir } from '../../components/ui/sortable-header';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { MasterEntityTab } from './master-create-drawer';
 import {
-  buildDirectoryRows, findDirectoryRecord, MASTER_TABS, normalizeMasterStatus, normalizeMasterTab,
+  buildDirectoryRows, findDirectoryRecord, MASTER_TABS, STOCK_FILTER_OPTIONS, normalizeMasterTab,
   type DirectoryRow,
 } from './masters-directory-rows';
 import { MastersDirectoryTable } from './masters-directory-table';
@@ -33,8 +32,6 @@ export interface MastersPageProps {
   onBarcodeLabels?: () => void;
 }
 
-const PAGE_SIZE = 50;
-
 export function MastersPage({
   lockedTab,
   initialStockFilter,
@@ -44,16 +41,14 @@ export function MastersPage({
   onBarcodeLabels,
 }: MastersPageProps) {
   const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
-  const [rawStatus, setStatusParam] = useUrlParam('status', 'active');
-  const [sortBy, setSortByParam] = useUrlParam('sortBy', '');
-  const [rawSortDir, setSortDirParam] = useUrlParam('sortDir', 'asc');
-  const sortDir: SortDir = rawSortDir === 'desc' ? 'desc' : 'asc';
   const activeTab = lockedTab ?? normalizeMasterTab(rawTab);
-  const statusFilter = normalizeMasterStatus(rawStatus);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
-  const [stockFilter, setStockFilter] = useState<StockFilterValue>(initialStockFilter ?? 'all');
-  const [categoryId, setCategoryId] = useState('');
+  const isProducts = activeTab === 'products';
+  const filters = useDirectoryFilters(isProducts ? 'products' : 'masters');
+  const { list, status: statusFilter, sort } = filters;
+  const [rawStock, setStockFilter] = useUrlParam('stockFilter', 'all');
+  const stockFilter = STOCK_FILTER_OPTIONS.find((opt) => opt.id === rawStock)?.id ?? initialStockFilter ?? 'all';
+  const [categoryId, setCategoryId] = useUrlParam('categoryId', '');
+  const [businessUnitId, setBusinessUnitId] = useUrlParam('businessUnitId', '');
   const [showCategories, setShowCategories] = useState(false);
   const [transferProductId, setTransferProductId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -63,28 +58,16 @@ export function MastersPage({
   const { t } = useTranslation(['masters', 'common']);
   const smartQuery = useSmartSettings();
   const showDivisions = smartQuery.data?.modules.divisions ?? true;
-  const debouncedSearch = useDebouncedValue(search, 180);
   const mastersQuery = useMastersOverview({
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
-    q: debouncedSearch,
-    status: statusFilter,
-    stockFilter: activeTab === 'products' ? stockFilter : undefined,
-    categoryId: activeTab === 'products' && categoryId ? categoryId : undefined,
+    ...filters.params,
+    stockFilter: isProducts ? stockFilter : undefined,
+    categoryId: isProducts && categoryId ? categoryId : undefined,
+    businessUnitId: isProducts && businessUnitId && showDivisions ? businessUnitId : undefined,
     entity: activeTab !== 'units' ? activeTab : undefined,
-    sortBy: activeTab !== 'units' && sortBy ? sortBy : undefined,
-    sortDir: activeTab !== 'units' && sortBy ? sortDir : undefined,
   });
   const toggleStatus = useToggleMasterStatusMutation();
-
-  useEffect(() => {
-    setStockFilter(initialStockFilter ?? 'all');
-    setPage(0);
-  }, [initialStockFilter, actionSeq]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [activeTab, debouncedSearch, statusFilter, stockFilter, categoryId, sortBy, sortDir]);
+  const total = activeTab !== 'units' ? mastersQuery.data?.totals?.[activeTab] : undefined;
+  const pending = useDirectoryPagePending(list, total, mastersQuery.isPlaceholderData);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -111,10 +94,9 @@ export function MastersPage({
   const data = mastersQuery.data;
   const visibleTabs = MASTER_TABS.filter((tab) => tab.id !== 'units' || showDivisions);
   const rows = buildDirectoryRows({
-    data, activeTab, stockFilter: 'all', statusFilter, search: activeTab === 'units' ? search : '', currencyPrefix, t,
+    data, activeTab, stockFilter: 'all', statusFilter, search: activeTab === 'units' ? list.search : '', currencyPrefix, t,
   });
   const tabTotal = activeTab === 'units' ? rows.length : (data.totals?.[activeTab] ?? rows.length);
-  const isProducts = activeTab === 'products';
   const activeCategoryCount = (data.categories ?? []).filter((c) => c.status === 'active').length;
 
   async function handleToggle(row: DirectoryRow) {
@@ -138,16 +120,20 @@ export function MastersPage({
     setIsDrawerOpen(true);
   }
 
-  function handleSort(key: string) {
-    const next = nextSortState(sortBy, sortDir, key, key === 'salePrice' || key === 'stockOnHand' ? 'desc' : 'asc');
-
-    setSortByParam(next.sortBy);
-    setSortDirParam(next.sortDir);
-  }
-
   function handleTabChange(nextTab: MasterEntityTab) {
     setTabParam(nextTab);
-    setSortByParam('');
+    filters.clearSort();
+    filters.ranges.clear();
+    setBusinessUnitId('');
+    setCategoryId('');
+    setStockFilter('all');
+  }
+
+  function updateFilter(set: (value: string) => void) {
+    return (value: string) => {
+      set(value);
+      filters.resetPage();
+    };
   }
 
   const title = lockedTab ? t(`masters:tabs.${lockedTab}`) : t('masters:directory');
@@ -181,29 +167,37 @@ export function MastersPage({
       <MastersFilterBar
         showTabs={!lockedTab} visibleTabs={visibleTabs} activeTab={activeTab} isProducts={isProducts}
         statusFilter={statusFilter} stockFilter={stockFilter} categoryId={categoryId}
-        categories={data.categories ?? []} search={search}
-        onTabChange={handleTabChange} onStatusFilterChange={setStatusParam}
-        onStockFilterChange={setStockFilter} onCategoryChange={setCategoryId} onSearchChange={setSearch}
+        categories={data.categories ?? []} search={list.search}
+        businessUnits={showDivisions ? data.businessUnits : []} businessUnitId={businessUnitId}
+        onUnitChange={updateFilter(setBusinessUnitId)}
+        onTabChange={handleTabChange} onStatusFilterChange={filters.updateStatus}
+        onStockFilterChange={updateFilter(setStockFilter)} onCategoryChange={updateFilter(setCategoryId)} onSearchChange={list.setSearch}
       />
 
+      {filters.ranges.controls}
+
       <MastersDirectoryTable
-        rows={rows} isProducts={isProducts} sortable={activeTab !== 'units'}
-        sortBy={sortBy} sortDir={sortDir} onSort={handleSort} currencyPrefix={currencyPrefix}
+        rows={pending ? [] : rows} pending={pending} isProducts={isProducts} sortable={activeTab !== 'units'}
+        sortBy={sort.activeSortBy} sortDir={sort.activeSortDir} onSort={sort.onSort} currencyPrefix={currencyPrefix}
         onEdit={handleOpenEdit} onTransfer={(row) => setTransferProductId(row.id)}
         onToggleStatus={(row) => void handleToggle(row)}
       />
 
-      {activeTab !== 'units' && <PaginationBar page={page} pageSize={PAGE_SIZE} total={tabTotal} onPageChange={setPage} />}
+      {activeTab !== 'units' && <PaginationBar page={list.page} pageSize={list.pageSize} total={tabTotal} onPageChange={list.setPage} />}
 
       <MastersDrawers
         activeTab={activeTab} isProducts={isProducts} data={data} showCategories={showCategories}
         transferProductId={transferProductId} isDrawerOpen={isDrawerOpen} editRecord={editRecord}
         actionSeq={actionSeq} onCloseCategories={() => setShowCategories(false)}
         onFilterByCategory={(id) => {
-          setCategoryId(id);
+          updateFilter(setCategoryId)(id);
           setShowCategories(false);
         }}
-        onCategoryArchived={(id) => setCategoryId((curr) => (curr === id ? '' : curr))}
+        onCategoryArchived={(id) => {
+          if (categoryId === id) {
+            updateFilter(setCategoryId)('');
+          }
+        }}
         onCloseTransfer={() => setTransferProductId(null)} onCloseDrawer={() => setIsDrawerOpen(false)}
       />
     </div>

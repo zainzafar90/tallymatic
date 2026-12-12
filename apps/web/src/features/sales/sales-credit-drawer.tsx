@@ -46,7 +46,9 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
 
   const detail = detailQuery.data;
   const bankAccounts = banksQuery.data?.accounts ?? [];
-  const returnableLines = (detail?.lines ?? []).filter((l) => l.qty - l.creditedQty > 0);
+  const returnableLines = (detail?.lines ?? []).map(line => ({
+    ...line, qty: line.qtyBase ?? line.qty, creditedQty: line.creditedQty + (line.claimedQty ?? 0),
+  })).filter(line => line.qty > line.creditedQty);
   const estSurplus = estimateCreditReturnSurplus({
     lines: returnableLines,
     slices: detail?.slices ?? [],
