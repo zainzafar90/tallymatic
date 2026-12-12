@@ -144,4 +144,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Daily accounting reconciliation', ()
       expect(await reconcileOrganization(tx, orgId)).toEqual(balanced);
     });
   });
+
+  it('keeps two legacy Sales Credits against the same partially paid Invoice unattributed', async () => {
+    const { orgId, invoice, receipt, post, line } = await settlementShop();
+    const invoiceId = await invoice();
+
+    await receipt(invoiceId, '700');
+
+    for (let i = 0; i < 2; i++) {
+      await post('sales/credits', {
+        invoiceId, creditDate: today, restockType: 'good_stock', refundMode: 'credit_khata',
+        lines: [{ productId: line.productId, qty: 0.2 }],
+      });
+    }
+
+    expect(await reconcileOrganization(db, orgId)).toEqual(balanced);
+    await withTenantTx(db, orgId, async tx => {
+      await tx.execute(sql`CREATE TEMP TABLE sales_invoices ON COMMIT DROP AS SELECT * FROM public.sales_invoices`);
+      await tx.execute(sql`UPDATE pg_temp.sales_invoices SET credited_minor = 0 WHERE doc_type = 'SC'`);
+      await tx.execute(sql`
+        CREATE TEMP TABLE audit_logs ON COMMIT DROP AS SELECT * FROM public.audit_logs WHERE entity_type <> 'sales_credit'
+      `);
+      expect(await reconcileOrganization(tx, orgId)).toEqual({ ...balanced, unresolvedCredits: 2 });
+      await tx.execute(sql`UPDATE pg_temp.sales_invoices SET balance_due_minor = 1 WHERE id = ${invoiceId}`);
+      expect(await reconcileOrganization(tx, orgId)).toMatchObject({ receivables: true, unresolvedCredits: 2 });
+    });
+  });
 });

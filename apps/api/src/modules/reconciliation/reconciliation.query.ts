@@ -25,7 +25,7 @@ export async function reconcileOrganization(db: TezAccountDb, org: string): Prom
                        ${NOMINAL_CODES.TRADE_CREDITORS}, ${NOMINAL_CODES.STOCK}, ${NOMINAL_CODES.QUARANTINE_STOCK})
         GROUP BY code, party_id, currency
       ), invoices AS (
-        SELECT id, branch_id, doc_type, customer_id, balance_due_minor, total_minor, credited_minor, status, reference, invoice_number
+        SELECT id, doc_type, customer_id, balance_due_minor, total_minor, credited_minor, status
         FROM sales_invoices WHERE organization_id = ${org} AND status NOT IN ('draft', 'pending_approval', 'voided')
       ), bills AS (
         SELECT id, doc_type, supplier_id, balance_due_minor, balance_due_txn_minor, status, upper(currency_code) AS currency
@@ -44,11 +44,9 @@ export async function reconcileOrganization(db: TezAccountDb, org: string): Prom
       ), credits AS (
         SELECT c.customer_id, c.total_minor, c.credited_minor, coalesce(h.refunded, 0) AS refunded,
                h.applied + coalesce(h.refunded, 0) + coalesce(h.offset_amount, 0) AS recorded,
-               h.traced, h.applied IS NULL AND i.id IS NULL AS unresolved,
-               coalesce(nullif(c.credited_minor, 0), h.applied, least(c.total_minor, coalesce(i.credited_minor, 0))) AS consumed
+               h.traced, h.applied IS NULL AS unresolved,
+               coalesce(nullif(c.credited_minor, 0), h.applied, 0) AS consumed
         FROM invoices c LEFT JOIN credit_history h ON c.id = h.entity_id
-        LEFT JOIN invoices i ON h.applied IS NULL AND i.doc_type = 'SI' AND i.customer_id = c.customer_id
-          AND i.invoice_number = c.reference AND i.branch_id IS NOT DISTINCT FROM c.branch_id
         WHERE c.doc_type = 'SC'
       ), customer_deltas AS (
         SELECT party_id, base AS difference, 0 AS unattributed, 0 AS used
