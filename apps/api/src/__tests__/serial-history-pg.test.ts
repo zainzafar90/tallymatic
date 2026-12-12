@@ -63,6 +63,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Serialized inventory', () => {
     }));
 
     expect((await report('Serial Stock', { warehouseId: warehouse.id })).rows).toMatchObject([{ serial: serialNumber, qty: 1 }]);
+    const filter = { productIds: [line.productId, crypto.randomUUID()], categoryIds: [crypto.randomUUID()] };
+
+    expect((await report('Serial Stock', filter)).rows).toEqual([]);
+    expect((await report('Serial Stock', { productIds: filter.productIds })).rows).toMatchObject([{ serial: serialNumber }]);
     expect((await request('inventory/transfers', {
       transferDate: today, fromWarehouseId: warehouse.id, toWarehouseId: destination, productId: line.productId, qty: 1, serialNumber,
     })).status).toBe(201);
@@ -81,6 +85,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Serialized inventory', () => {
     expect((await report('Serial Sales', serial)).rows).toMatchObject([{ serial: serialNumber, qty: 1 }]);
     expect((await report('Serial Sales', { warehouseId: warehouse.id })).rows).toEqual([]);
     expect((await report('Serial Stock')).rows).toEqual([]);
+    expect((await report('Serial & Lot Trace', filter)).rows).toEqual([]);
+    expect((await report('Serial Sales', filter)).rows).toEqual([]);
     const trace = await report('Serial & Lot Trace', serial);
 
     expect(trace.rows.map(r => [r.date, r.source, r.qty])).toEqual([[past, 'ADI', 1], [today, 'TRF', -1], [today, 'TRF', 1], [today, 'SI', -1]]);

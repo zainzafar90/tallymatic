@@ -1,4 +1,4 @@
-import type { DocumentPreferences } from '@tezaccount/shared';
+import type { BarcodeTemplate, DocumentPreferences, PrintTemplate } from '@tezaccount/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -37,6 +37,8 @@ export interface SmartModulesConfig {
 }
 
 export interface SmartPreferencesConfig extends Partial<DocumentPreferences> {
+  printTemplates?: PrintTemplate[];
+  barcodeTemplates?: BarcodeTemplate[];
   defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
   warnOnOversale: boolean;
   roundOffSales: boolean;

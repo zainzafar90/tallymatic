@@ -1,4 +1,15 @@
 {
+  "smsLog": {
+    "title": "SMS Log",
+    "notice": "Dates use creation time in Karachi (PKT). These stored statuses do not confirm provider delivery.",
+    "status": "Stored status",
+    "all": "All statuses",
+    "created": "Created",
+    "sent": "Marked sent",
+    "total": "Matching SMS records · {{total}}",
+    "loading": "Loading SMS records…",
+    "error": "Could not load the SMS Log"
+  },
   "page": {
     "loading": "Loading SaaS platform & integrations...",
     "loadFailed": "Failed to load platform controls.",
@@ -69,6 +80,7 @@
     "imported_other": "Imported {{count}} rows"
   },
   "integration": {
+    "stockDifferences": "Shopify Stock Differences",
     "configure": "Configure Connector",
     "send": "Send Notification",
     "provider": "Provider",

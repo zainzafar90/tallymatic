@@ -88,6 +88,7 @@ export function fetchTasksWorkspace(signal?: AbortSignal): Promise<TasksWorkspac
 export function fetchAuditLogs(filters: {
   entityType?: string;
   eventType?: string;
+  auditUserId?: string;
   fromDate?: string;
   toDate?: string;
   limit?: number;
@@ -106,6 +107,10 @@ export function fetchAuditLogs(filters: {
 
   if (filters.eventType) {
     qs.set('eventType', filters.eventType);
+  }
+
+  if (filters.auditUserId) {
+    qs.set('auditUserId', filters.auditUserId);
   }
 
   if (filters.fromDate) {

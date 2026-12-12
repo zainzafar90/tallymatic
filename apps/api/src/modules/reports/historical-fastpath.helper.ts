@@ -1,3 +1,4 @@
+import { selectedValues } from './report-selection.js';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { salesInvoices, supplierBills, type TezAccountTx } from '@tezaccount/db';
 import type { HistoricalOpenDoc } from './historical-aging.helper.js';
@@ -58,6 +59,7 @@ export async function tryFastCurrentStockLayersTx(
     return null;
   }
 
+  const productIds = selectedValues(scope.productId, scope.productIds);
   const res = await tx.execute(sql`
     SELECT l.id, l.product_id, l.warehouse_id, l.lot_id, l.source_type, l.layer_date,
            l.qty_remaining_base::text AS qty_rem,
@@ -68,7 +70,7 @@ export async function tryFastCurrentStockLayersTx(
     LEFT JOIN supplier_bills b ON l.source_type = 'VI' AND l.source_id = b.id AND b.organization_id = ${orgId}
     WHERE l.organization_id = ${orgId}
       AND l.qty_remaining_base > 0
-      ${scope.productId ? sql`AND l.product_id = ${scope.productId}` : sql.empty()}
+      ${productIds ? sql`AND l.product_id IN ${productIds}` : sql.empty()}
       ${scope.warehouseId ? sql`AND l.warehouse_id = ${scope.warehouseId}` : sql.empty()}
       ${scope.serialNumber ? sql`AND l.lot_id IN (
         SELECT id FROM stock_lots WHERE organization_id = ${orgId} AND lower(btrim(serial_number)) = lower(btrim(${scope.serialNumber}))

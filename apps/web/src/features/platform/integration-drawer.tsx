@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { SECTION_PATHS } from '../../app/section-paths';
+import { useShopifyStockAccess } from '../inventory/use-shopify-stock-access';
 
 export interface IntegrationDrawerProps {
   isSubmitting: boolean;
@@ -12,6 +14,7 @@ export interface IntegrationDrawerProps {
 
 export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessage }: IntegrationDrawerProps) {
   const { t } = useTranslation('platform');
+  const canCompare = useShopifyStockAccess();
   const [mode, setMode] = useState<'integration' | 'message'>('integration');
   const [provider, setProvider] = useState('shopify');
   const [displayName, setDisplayName] = useState('Shopify Storefront');
@@ -33,6 +36,12 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
 
       {mode === 'integration' ? (
         <div className="space-y-3">
+          {provider === 'shopify' && canCompare && (
+            <a href={SECTION_PATHS.warehouses + '?shopifyStock=1'}
+              className="inline-flex text-sm font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-300">
+              {t('integration.stockDifferences')}
+            </a>
+          )}
           <div>
             <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.provider')}</label>
             <Select

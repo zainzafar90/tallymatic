@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { accounts, auditLogs, journalEntries as j, journalLines as l, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryWithholdingTx } from '../tax/withholding.query.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
@@ -18,15 +19,45 @@ async function remittances(tx: TezAccountTx, req: ReportRunRequest) {
     amount: sql`${l.debitBaseMinor} - ${l.creditBaseMinor}`.mapWith(BigInt),
   }).from(j)
     .innerJoin(auditLogs, and(
-      eq(auditLogs.entityType, 'wht_remittance'), eq(auditLogs.eventType, 'post'),
+      eq(auditLogs.organizationId, req.organizationId), eq(auditLogs.entityType, 'wht_remittance'), eq(auditLogs.eventType, 'post'),
       eq(auditLogs.entityId, sql`coalesce(${j.reversalOfEntryId}, ${j.id})`)
     ))
-    .innerJoin(l, eq(l.journalEntryId, j.id))
-    .innerJoin(accounts, eq(accounts.id, l.accountId))
+    .innerJoin(l, and(eq(l.journalEntryId, j.id), eq(l.organizationId, req.organizationId)))
+    .innerJoin(accounts, and(eq(accounts.id, l.accountId), eq(accounts.organizationId, req.organizationId)))
     .where(and(
       eq(j.organizationId, req.organizationId), inArray(j.status, ['posted', 'reversed']),
+      req.branchId ? eq(j.branchId, req.branchId) : undefined,
       eq(accounts.code, NOMINAL_CODES.WHT_DEDUCTIONS), reportPeriod(j.entryDate, req)
     )).orderBy(j.entryDate, j.voucherNo);
+}
+
+async function withholdingEvidence(tx: TezAccountTx, req: ReportRunRequest, customer: boolean) {
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+  const items = await queryWithholdingTx(tx, customer ? 'customer' : 'supplier', req);
+  const showRemittances = !customer && !req.partyId && !req.supplierIds;
+  const payments = showRemittances ? await remittances(tx, req) : [];
+  const rows = [
+    ...items.map(row => ({
+      date: row.date, voucher: row.voucher, account: row.account, party: row.party,
+      wht: minorToNumber(row.whtMinor, baseDigits),
+      ...showRemittances ? { cpr: null, taxPeriod: null, remitted: null } : {},
+    })),
+    ...payments.map(p => ({
+      date: p.date, voucher: p.voucher, account: null, party: null, wht: null,
+      cpr: p.cpr, taxPeriod: p.taxPeriod, remitted: minorToNumber(p.amount, baseDigits),
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.voucher.localeCompare(b.voucher));
+  const totals = { count: rows.length, wht: sumMinor(items, row => row.whtMinor, baseDigits) };
+
+  return reportTable(req, [
+    date, { key: 'voucher', label: 'Voucher #' }, { key: 'account', label: 'Account #' },
+    customer ? { key: 'party', label: 'Customer' } : { key: 'party', label: 'Supplier' },
+    { key: 'wht', label: 'WHT Withheld', type: 'number' },
+    ...showRemittances ? [
+      { key: 'cpr', label: 'CPR #' }, { key: 'taxPeriod', label: 'Tax Period' },
+      { key: 'remitted', label: 'Remitted Without Supplier Link', type: 'number' },
+    ] as const : [],
+  ], rows, showRemittances ? { ...totals, remitted: sumMinor(payments, p => p.amount, baseDigits) } : totals);
 }
 
 async function fbrReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
@@ -61,6 +92,10 @@ async function fbrReport(tx: TezAccountTx, req: ReportRunRequest, variant: strin
 }
 
 export async function whtSummaryReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
+  if (variant === 'wht_advance_unrated' || variant === 'wht_deductions_supplier_control') {
+    return withholdingEvidence(tx, req, variant === 'wht_advance_unrated');
+  }
+
   if (variant.startsWith('wht_remittances') || variant === 'wht_monthly') {
     return fbrReport(tx, req, variant);
   }

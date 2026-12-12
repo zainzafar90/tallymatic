@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   accounts, bankReconciliations as rec, journalEntries as entry, journalLines as line,
@@ -7,6 +8,7 @@ import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { loadHiddenEntryIdsTx } from '../banking/bank-hidden-entries.helper.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { runPdcReport } from './pdc-report.js';
+import { groupedBankActivity } from './grouped-bank-activity.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -18,7 +20,7 @@ const VOUCHERS: Record<string, string[]> = {
 async function bankLines(tx: TezAccountTx, req: ReportRunRequest, variant: string, hideCost: boolean) {
   const types = VOUCHERS[variant];
   const org = req.organizationId;
-  const asOf = variant === 'bank_balances';
+  const asOf = variant === 'bank_balances' || (variant === 'bank_grouped' && req.includeOpening);
   const settlement = variant === 'bank_supplier_payments' ? supplierPayments : salesReceipts;
   const party = variant === 'bank_supplier_payments' ? supplierPayments.supplierId : salesReceipts.customerId;
   const partyEntries = req.partyId ? tx.select({ id: settlement.journalEntryId }).from(settlement)
@@ -34,7 +36,7 @@ async function bankLines(tx: TezAccountTx, req: ReportRunRequest, variant: strin
     .where(and(
       eq(line.organizationId, org), eq(accounts.isBankOrCash, true), inArray(entry.status, ['posted', 'reversed']),
       partyEntries ? or(inArray(entry.id, partyEntries), inArray(entry.reversalOfEntryId, partyEntries)) : undefined,
-      req.bankAccountId ? eq(line.accountId, req.bankAccountId) : undefined,
+      matchesSelection(line.accountId, req.bankAccountId, req.bankAccountIds),
       reportPeriod(entry.entryDate, asOf ? { ...req, fromDate: undefined } : req),
       types ? or(inArray(entry.voucherType, types), inArray(entry.reversalOfEntryId,
         tx.select({ id: entry.id }).from(entry).where(and(eq(entry.organizationId, org), inArray(entry.voucherType, types))))) : undefined
@@ -58,7 +60,7 @@ async function bankLines(tx: TezAccountTx, req: ReportRunRequest, variant: strin
 async function balances(tx: TezAccountTx, req: ReportRunRequest, hideCost: boolean, lines: Awaited<ReturnType<typeof bankLines>>) {
   const org = req.organizationId;
   const banks = await tx.select({ id: accounts.id, account: accounts.name, code: accounts.code }).from(accounts)
-    .where(and(eq(accounts.organizationId, org), eq(accounts.isBankOrCash, true), req.bankAccountId ? eq(accounts.id, req.bankAccountId) : undefined))
+    .where(and(eq(accounts.organizationId, org), eq(accounts.isBankOrCash, true), matchesSelection(accounts.id, req.bankAccountId, req.bankAccountIds)))
     .orderBy(accounts.code);
   const cheques = await tx.select({ id: pdc.bankAccountId, count: sql`count(*)`.mapWith(Number) }).from(pdc).where(and(
     eq(pdc.organizationId, org), inArray(pdc.status, ['received', 'presented']), hideCost ? eq(pdc.direction, 'PDCR') : undefined,
@@ -92,7 +94,7 @@ export async function runBankReport(
     return runPdcReport(tx, req, variant, hideCost);
   }
 
-  const matchBank = req.bankAccountId ? eq(rec.bankAccountId, req.bankAccountId) : undefined;
+  const matchBank = matchesSelection(rec.bankAccountId, req.bankAccountId, req.bankAccountIds);
   const accountsCols = [{ key: 'code', label: 'Code' }, { key: 'account', label: 'Bank / Cash Account' }];
 
   if (variant === 'bank_reconciliation') {
@@ -118,6 +120,10 @@ export async function runBankReport(
   }
 
   let lines = await bankLines(tx, req, variant, hideCost);
+
+  if (variant === 'bank_grouped') {
+    return groupedBankActivity(tx, req, hideCost, lines);
+  }
 
   if (variant === 'bank_balances') {
     return balances(tx, req, hideCost, lines);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentMonthPeriod, formatDisplayDate, isoYearMonth, monthDateRange, todayPktIsoDate } from './format-date';
+import { currentMonthPeriod, formatDisplayDate, formatKarachiTimestamp, isoYearMonth, monthDateRange, todayPktIsoDate } from './format-date';
 
 describe('PKT date formatting and Smart Settings dateFormat', () => {
   it('computes today in Asia/Karachi (PKT +05:00) across UTC midnight boundary', () => {
@@ -7,6 +7,7 @@ describe('PKT date formatting and Smart Settings dateFormat', () => {
     const utcLateEvening = new Date('2026-12-06T20:30:00.000Z');
 
     expect(todayPktIsoDate(utcLateEvening)).toBe('2026-12-07');
+    expect(formatKarachiTimestamp('2026-12-06T19:00:00.000Z')).toBe('2026-12-07 00:00:00');
   });
 
   it('resolves current and previous month ranges in PKT across month boundaries', () => {

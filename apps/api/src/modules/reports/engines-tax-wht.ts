@@ -1,9 +1,11 @@
 import type { TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
+import { DomainError } from '../../infra/errors.js';
 import { queryIrisAnnexH1Tx, queryIrisAnnexJTx } from '../tax/iris-annex.query.js';
 import { queryTaxDocumentsTx } from '../tax/tax-documents.query.js';
 import { queryWithholdingTx } from '../tax/withholding.query.js';
 import { gstReport } from './gst-report.js';
+import { reportProductFilterTx } from './report-product-filter.js';
 import { taxControlReport, taxRatesReport } from './tax-control-report.js';
 import { whtDocumentsReport } from './wht-documents-report.js';
 import { whtSummaryReport } from './wht-summary-report.js';
@@ -32,12 +34,16 @@ export async function runTaxAndWhtEngine(
   }
 
   if (req.engineId === 'tax_compliance') {
-    if (variant === 'adt_annual' || variant === 'fed_annual') {
+    if (req.branchId && (variant === 'iris_j' || variant === 'iris_h1')) {
+      throw new DomainError('IRIS annexes cannot be filtered by branch', 400, 'BRANCH_FILTER_UNSUPPORTED');
+    }
+
+    if (variant.startsWith('adt_') || variant.startsWith('fed_')) {
       return taxControlReport(tx, req, variant);
     }
 
     if (variant === 'iris_h1') {
-      const rows = await queryIrisAnnexH1Tx(tx, req);
+      const rows = await queryIrisAnnexH1Tx(tx, req, await reportProductFilterTx(tx, req));
 
       return {
         engineId: req.engineId, title: 'FBR IRIS Annexure H1 — Stock & Output Sales Tax',

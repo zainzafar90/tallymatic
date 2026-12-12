@@ -1,14 +1,12 @@
-import { and, eq, gte, lte, ne } from 'drizzle-orm';
+import { cashSettlementDatesTx } from './cash-settlement-dates.query.js';
+import { and, eq, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { CashBasisSettlementLink, UnitCashSettlementRatio } from '@tezaccount/accounting-core';
 import {
   invoiceUnitSlices,
   journalEntries,
-  receiptUnitAllocations,
   salesInvoiceLines,
   salesInvoices,
-  salesReceipts,
   supplierBills,
-  supplierPayments,
   type TezAccountTx,
 } from '@tezaccount/db';
 import type { MinorUnits } from '@tezaccount/shared';
@@ -22,15 +20,14 @@ interface UnitSliceSummary {
 function buildLinksForDocuments(params: {
   docs: Array<{ id: string; journalEntryId: string | null; totalMinor: MinorUnits }>;
   slices: UnitSliceSummary[];
-  allocations: Array<typeof receiptUnitAllocations.$inferSelect>;
+  allocations: Awaited<ReturnType<typeof cashSettlementDatesTx>>;
   allowedTypes: Set<string>;
-  validSettlementIds: Set<string>;
 }): CashBasisSettlementLink[] {
   const paidByDocUnit = new Map<string, Map<string, MinorUnits>>();
   const paidByDoc = new Map<string, MinorUnits>();
 
   for (const alloc of params.allocations) {
-    if (!params.allowedTypes.has(alloc.settlementType) || !params.validSettlementIds.has(alloc.settlementId)) {
+    if (!params.allowedTypes.has(alloc.settlementType)) {
       continue;
     }
 
@@ -86,56 +83,47 @@ function buildLinksForDocuments(params: {
 
 export async function buildCashSettlementLinksTx(
   tx: TezAccountTx,
+  org: string,
   options?: { fromDate?: string; toDate?: string }
 ): Promise<CashBasisSettlementLink[]> {
-  const receiptFilters = [ne(salesReceipts.status, 'voided')];
-  const payFilters = [ne(supplierPayments.status, 'voided')];
-  const contraFilters = [eq(journalEntries.voucherType, 'CN'), eq(journalEntries.status, 'posted')];
-  const rsrFilters = [eq(journalEntries.voucherType, 'RSR'), eq(journalEntries.status, 'posted')];
+  const allocations = await cashSettlementDatesTx(tx, org, options?.toDate);
 
-  if (options?.fromDate) {
-    receiptFilters.push(gte(salesReceipts.receiptDate, options.fromDate));
-    payFilters.push(gte(supplierPayments.paymentDate, options.fromDate));
-    contraFilters.push(gte(journalEntries.entryDate, options.fromDate));
-    rsrFilters.push(gte(journalEntries.entryDate, options.fromDate));
+  if (!allocations.length) {
+    return [];
   }
 
-  if (options?.toDate) {
-    receiptFilters.push(lte(salesReceipts.receiptDate, options.toDate));
-    payFilters.push(lte(supplierPayments.paymentDate, options.toDate));
-    contraFilters.push(lte(journalEntries.entryDate, options.toDate));
-    rsrFilters.push(lte(journalEntries.entryDate, options.toDate));
-  }
-
-  const [invoices, invLines, bills, allSlices, receipts, payments, contras, rsrJournals, allocations] = await Promise.all([
-    tx.select().from(salesInvoices).where(ne(salesInvoices.status, 'voided')),
-    tx
-      .select({
-        invoiceId: salesInvoiceLines.invoiceId,
-        businessUnitId: salesInvoiceLines.businessUnitId,
-        lineTotalMinor: salesInvoiceLines.lineTotalMinor,
-      })
-      .from(salesInvoiceLines),
-    tx.select().from(supplierBills).where(and(eq(supplierBills.docType, 'VI'), ne(supplierBills.status, 'voided'))),
-    tx.select().from(invoiceUnitSlices),
-    tx.select().from(salesReceipts).where(and(...receiptFilters)),
-    tx.select().from(supplierPayments).where(and(...payFilters)),
-    tx.select({ id: journalEntries.id }).from(journalEntries).where(and(...contraFilters)),
-    tx.select({ id: journalEntries.id }).from(journalEntries).where(and(...rsrFilters)),
-    tx.select().from(receiptUnitAllocations),
-  ]);
-
-  const contraIds = contras.map((c) => c.id);
+  const ids = [...new Set(allocations.map(a => a.documentId))];
+  const included = sql`ANY(${sql.param(ids)}::uuid[])`;
+  const invoices = await tx.select({
+    reversed: journalEntries.entryDate, id: salesInvoices.id, docType: salesInvoices.docType, journalEntryId: salesInvoices.journalEntryId, totalMinor: salesInvoices.totalMinor,
+  }).from(salesInvoices)
+    .leftJoin(journalEntries, and(eq(journalEntries.id, salesInvoices.voidedByJournalId), eq(journalEntries.organizationId, org)))
+    .where(and(
+      eq(salesInvoices.organizationId, org), eq(salesInvoices.id, included),
+      or(ne(salesInvoices.status, 'voided'), isNotNull(journalEntries.id))
+    ));
+  const bills = await tx.select({
+    reversed: journalEntries.entryDate, id: supplierBills.id, journalEntryId: supplierBills.journalEntryId, totalMinor: supplierBills.totalMinor,
+  }).from(supplierBills)
+    .leftJoin(journalEntries, and(eq(journalEntries.id, supplierBills.voidedByJournalId), eq(journalEntries.organizationId, org)))
+    .where(and(
+      eq(supplierBills.organizationId, org), eq(supplierBills.docType, 'VI'), eq(supplierBills.id, included),
+      or(ne(supplierBills.status, 'voided'), isNotNull(journalEntries.id))
+    ));
+  const allSlices = await tx.select().from(invoiceUnitSlices).where(and(
+    eq(invoiceUnitSlices.organizationId, org), eq(invoiceUnitSlices.documentId, included)
+  ));
   const siDocs = invoices.filter((doc) => doc.docType === 'SI');
   const scDocs = invoices.filter((doc) => doc.docType === 'SC');
   const scDocIds = new Set(scDocs.map((doc) => doc.id));
+  const invLines = scDocIds.size ? await tx.select({
+    invoiceId: salesInvoiceLines.invoiceId, businessUnitId: salesInvoiceLines.businessUnitId, lineTotalMinor: salesInvoiceLines.lineTotalMinor,
+  }).from(salesInvoiceLines).where(and(
+    eq(salesInvoiceLines.organizationId, org), sql`${salesInvoiceLines.invoiceId} = ANY(${sql.param([...scDocIds])}::uuid[])`
+  )) : [];
   const scSliceTotals = new Map<string, UnitSliceSummary>();
 
   for (const line of invLines) {
-    if (!scDocIds.has(line.invoiceId)) {
-      continue;
-    }
-
     const key = `${line.invoiceId}::${line.businessUnitId}`;
     const existing = scSliceTotals.get(key);
 
@@ -150,27 +138,41 @@ export async function buildCashSettlementLinksTx(
     }
   }
 
-  const arLinks = buildLinksForDocuments({
-    docs: siDocs,
-    slices: allSlices.filter((s) => s.documentType === 'SI'),
-    allocations,
-    allowedTypes: new Set(['SR', 'CN_AR']),
-    validSettlementIds: new Set([...receipts.map((r) => r.id), ...contraIds]),
-  });
-  const scRefundLinks = buildLinksForDocuments({
-    docs: scDocs,
-    slices: [...scSliceTotals.values()],
-    allocations,
-    allowedTypes: new Set(['RSR_SC']),
-    validSettlementIds: new Set(rsrJournals.map((j) => j.id)),
-  });
-  const apLinks = buildLinksForDocuments({
-    docs: bills,
-    slices: allSlices.filter((s) => s.documentType === 'VI'),
-    allocations,
-    allowedTypes: new Set(['VP', 'CN_AP']),
-    validSettlementIds: new Set([...payments.map((p) => p.id), ...contraIds]),
-  });
+  function through(date: string | undefined, opening: boolean) {
+    const before = (value: string) => !date || value < date || (!opening && value === date);
+    const active = (item: { reversed: string | null }) => !item.reversed || !before(item.reversed);
+    const scoped = allocations.filter(a => before(a.applied) && active(a));
 
-  return [...arLinks, ...scRefundLinks, ...apLinks];
+    return [
+      ...buildLinksForDocuments({
+        docs: siDocs.filter(active), slices: allSlices.filter(s => s.documentType === 'SI'),
+        allocations: scoped, allowedTypes: new Set(['SR', 'CN_AR']),
+      }),
+      ...buildLinksForDocuments({
+        docs: scDocs.filter(active), slices: [...scSliceTotals.values()],
+        allocations: scoped, allowedTypes: new Set(['RSR_SC']),
+      }),
+      ...buildLinksForDocuments({
+        docs: bills.filter(active), slices: allSlices.filter(s => s.documentType === 'VI'),
+        allocations: scoped, allowedTypes: new Set(['VP', 'CN_AP']),
+      }),
+    ];
+  }
+
+  const closing = through(options?.toDate, false);
+
+  if (!options?.fromDate) {
+    return closing;
+  }
+
+  const links = new Map(closing.map(link => [link.journalEntryId, link]));
+
+  for (const opening of through(options.fromDate, true)) {
+    const id = opening.journalEntryId;
+    const end = links.get(id) ?? { journalEntryId: id, totalMinor: opening.totalMinor, settledMinor: 0n };
+
+    links.set(id, { ...end, opening });
+  }
+
+  return [...links.values()];
 }

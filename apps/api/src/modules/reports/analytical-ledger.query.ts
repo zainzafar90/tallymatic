@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { accounts, journalEntries as entry, journalLines as line, projects, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
 import type { AnalyticalPreset } from '@tezaccount/shared';
@@ -21,13 +22,13 @@ export async function ledgerPoints(
   const bankEntries = tx.select({ id: line.journalEntryId }).from(line)
     .innerJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, line.accountId)))
     .where(and(eq(line.organizationId, org), eq(accounts.isBankOrCash, true),
-      req.bankAccountId ? eq(line.accountId, req.bankAccountId) : undefined));
+      matchesSelection(line.accountId, req.bankAccountId, req.bankAccountIds)));
   const types = payment ? ['EP'] : ['ER'];
   const voucherEntries = tx.select({ id: entry.id }).from(entry)
     .where(and(eq(entry.organizationId, org), inArray(entry.voucherType, types)));
   const nominal = and(
-    req.sectionId ? eq(accounts.sectionId, req.sectionId) : undefined,
-    req.nominalId ? eq(accounts.id, req.nominalId) : undefined
+    matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds),
+    matchesSelection(accounts.id, req.nominalId, req.nominalIds)
   );
   const rows = await tx.select({
     date: entry.entryDate, id: accounts.id, code: accounts.code, name: accounts.name,
@@ -44,7 +45,7 @@ export async function ledgerPoints(
       inArray(entry.status, bills ? ['posted'] : ['posted', 'reversed']),
       bills ? and(documentConditions(req, false), ne(accounts.code, NOMINAL_CODES.TRADE_CREDITORS)) : undefined,
       voucher ? and(inArray(entry.id, bankEntries), or(inArray(entry.voucherType, types), inArray(entry.reversalOfEntryId, voucherEntries))) : undefined,
-      bank && req.bankAccountId ? eq(line.accountId, req.bankAccountId) : undefined,
+      bank ? matchesSelection(line.accountId, req.bankAccountId, req.bankAccountIds) : undefined,
       bank || voucher || !canViewBanks ? eq(accounts.isBankOrCash, bank) : undefined,
       source === 'expenses' ? eq(accounts.category, 'expense') : undefined,
       profit ? inArray(accounts.category, ['income', 'expense']) : undefined,

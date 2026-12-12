@@ -1,4 +1,44 @@
 {
+  "namedPrint": {
+    "title": "Document print templates",
+    "barcodes": "Barcode templates",
+    "help": "Har document ki qisam ke liye naam aur style save karein. Print preview mein pehle named default dikhega. Archive karne se pehli style wapas aayegi. Download mein template ka naam bhi hoga.",
+    "type": "Document ki qisam",
+    "name": "Template ka naam",
+    "style": "Style",
+    "default": "Default",
+    "add": "Template save karein",
+    "archive": "Archive karein",
+    "restore": "Bahaal karein",
+    "active": "Fa'al",
+    "archived": "Archive shuda",
+    "copy": "Print template",
+    "standard": "Mamool ki copy",
+    "empty": "Is document ka koi template save nahi hua.",
+    "invalid": "Alag naam dein jo file ke liye munasib ho. 200 templates tak save ho sakte hain.",
+    "styles": {
+      "mini": "Mini slip (80 mm)",
+      "urdu": "Do zabaan (Roman Urdu)",
+      "a4_en": "A4 English",
+      "delivery_note": "Delivery Note",
+      "a4": "A4",
+      "mini80mm": "80 mm thermal"
+    },
+    "types": {
+      "SI": "Sales Invoice",
+      "SC": "Sales Credit Note",
+      "SO": "Sales Order",
+      "SR": "Sales Receipt",
+      "GDNSI": "Delivery Note · Sales Invoice",
+      "GDNSO": "Maal rawangi · Sales Order",
+      "VI": "Supplier Bill",
+      "VC": "Supplier Credit Note",
+      "PO": "Purchase Order",
+      "VP": "Supplier ki adaigi",
+      "GRNPO": "Maal ki raseed · Purchase Order",
+      "GRNVI": "Maal ki raseed · Supplier Bill"
+    }
+  },
   "hub": {
     "title": "Settings",
     "groups": {
@@ -227,8 +267,12 @@
   "activity": {
     "title": "Activity ki Tareekh",
     "subtitle": "Har post hone wali invoice, badli hui permission, reconcile hua bank ya save ki gayi setting hamesha ke liye log hoti hai.",
+    "allUsers": "Tamam Users",
+    "system": "System",
+    "optionsFailed": "Activity filters load nahi huay",
+    "period": "Tareekhein Karachi ke waqt (PKT) ke mutabiq hain. Z par khatam hone wale waqt UTC mein hain.",
     "recordType": "Record ki Qism",
-    "action": "Amal",
+    "action": "Amal ki Qism",
     "fromDate": "Shuru ki Tareekh",
     "toDate": "Akhri Tareekh",
     "restricted": "Sirf karobar ke malik aur managers adaare ki activity history dekh sakte hain.",

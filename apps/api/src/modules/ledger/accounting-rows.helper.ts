@@ -1,6 +1,9 @@
-import type { JournalEntryRecord } from '@tezaccount/accounting-core';
+import {
+  CASH_BASIS_VOUCHER_TYPES, forEachSettledCashLine, type CashBasisSettlementLink,
+  type JournalEntryRecord, type JournalLineInput, type StatementFilterOptions,
+} from '@tezaccount/accounting-core';
 import type { journalEntries, journalLines } from '@tezaccount/db';
-import { minorToNumber, type AccountingBasis, type JournalStatus, type VoucherType } from '@tezaccount/shared';
+import { minorToNumber, type JournalStatus, type VoucherType } from '@tezaccount/shared';
 
 export function assembleJournalEntries(
   entryRows: Array<typeof journalEntries.$inferSelect>,
@@ -38,62 +41,60 @@ export function assembleJournalEntries(
   }));
 }
 
-export function buildNominalActivityRows(params: {
+function settledLines(lines: JournalLineInput[], settlement: CashBasisSettlementLink, options: StatementFilterOptions) {
+  const scaled = new Map<JournalLineInput, JournalLineInput>();
+
+  forEachSettledCashLine(lines, settlement, (line, debitBaseMinor, creditBaseMinor) => {
+    if (debitBaseMinor || creditBaseMinor) {
+      scaled.set(line, { ...line, debitBaseMinor, creditBaseMinor });
+    }
+  }, options.businessUnitId, options.projectId);
+
+  /* Restore Journal Entry order after grouped scaling. */
+  return lines.flatMap(line => scaled.get(line) ?? []);
+}
+
+export function buildNominalActivityRows(params: StatementFilterOptions & {
   entries: JournalEntryRecord[];
-  basis: AccountingBasis;
-  businessUnitId?: string;
-  dateRange?: { fromDate?: string; toDate?: string };
-  settlementIds: Set<string>;
   nameByCode: Map<string, string>;
   unitNameById: Map<string, string>;
 }) {
-  return params.entries
-    .filter((entry) => {
-      if (entry.status !== 'posted' && entry.status !== 'reversed') {
-        return false;
+  const settlements = new Map(params.cashSettlements?.map(link => [link.journalEntryId, link]));
+
+  return params.entries.flatMap(entry => {
+    if (entry.status !== 'posted' && entry.status !== 'reversed') {
+      return [];
+    }
+
+    const settlement = params.basis === 'cash' ? settlements.get(entry.id) : undefined;
+    let lines: JournalLineInput[];
+
+    if (settlement) {
+      lines = settledLines(entry.lines, settlement, params);
+    } else {
+      if ((params.fromDate && entry.entryDate < params.fromDate) || (params.toDate && entry.entryDate > params.toDate)) {
+        return [];
       }
 
-      if (params.basis === 'cash' && params.settlementIds.has(entry.id)) {
-        return true;
-      }
+      lines = entry.lines.filter(line =>
+        (!params.businessUnitId || line.businessUnitId === params.businessUnitId) &&
+        (!params.projectId || line.projectId === params.projectId) &&
+        (params.basis !== 'cash' || line.cashSettledAt || CASH_BASIS_VOUCHER_TYPES.has(entry.voucherType))
+      );
+    }
 
-      if (params.dateRange?.fromDate && entry.entryDate < params.dateRange.fromDate) {
-        return false;
-      }
-
-      if (params.dateRange?.toDate && entry.entryDate > params.dateRange.toDate) {
-        return false;
-      }
-
-      return true;
-    })
-    .flatMap((entry) =>
-      entry.lines
-        .filter((line) => {
-          if (params.businessUnitId && line.businessUnitId !== params.businessUnitId) {
-            return false;
-          }
-
-          if (params.basis === 'cash' && !params.settlementIds.has(entry.id) && !line.cashSettledAt) {
-            return false;
-          }
-
-          return true;
-        })
-        .map((line) => ({
-          entryId: entry.id,
-          voucherType: entry.voucherType,
-          voucherNo: entry.voucherNo,
-          date: entry.entryDate,
-          reference: entry.reference ?? '',
-          accountCode: line.accountCode,
-          accountName: params.nameByCode.get(line.accountCode) ?? line.accountCode,
-          businessUnitName: line.businessUnitId
-            ? (params.unitNameById.get(line.businessUnitId) ?? 'Shared')
-            : 'Shared',
-          description: line.description ?? entry.memo ?? '',
-          debit: minorToNumber(line.debitBaseMinor),
-          credit: minorToNumber(line.creditBaseMinor),
-        }))
-    );
+    return lines.map(line => ({
+      entryId: entry.id,
+      voucherType: entry.voucherType,
+      voucherNo: entry.voucherNo,
+      date: entry.entryDate,
+      reference: entry.reference ?? '',
+      accountCode: line.accountCode,
+      accountName: params.nameByCode.get(line.accountCode) ?? line.accountCode,
+      businessUnitName: line.businessUnitId ? (params.unitNameById.get(line.businessUnitId) ?? 'Shared') : 'Shared',
+      description: line.description ?? entry.memo ?? '',
+      debit: minorToNumber(line.debitBaseMinor),
+      credit: minorToNumber(line.creditBaseMinor),
+    }));
+  });
 }

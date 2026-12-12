@@ -92,6 +92,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Analytical report presets', () => {
     expect((await run('bills_payments_pivot', { partyId: crypto.randomUUID() })).rows).toEqual([]);
     expect((await run('sales_receipts_pivot', { masterFields: [['Other'], [], [], []] })).rows).toEqual([]);
     expect((await run('bills_payments_pivot', { masterFields: [['Other'], [], [], []] })).rows).toEqual([]);
+    expect((await run('sales_receipts_pivot', { customerIds: [crypto.randomUUID()] })).rows).toEqual([]);
+    expect((await run('bills_payments_pivot', { supplierIds: [crypto.randomUUID()] })).rows).toEqual([]);
     expect((await run('receipts_pivot', { toDate: past })).rows).toEqual([]);
     expect((await run('payments_pivot', { toDate: past })).rows).toEqual([]);
 
@@ -124,6 +126,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Analytical report presets', () => {
     await read('sales/pipeline', { ...order, docType: 'SO' });
     await read('purchases/orders', { orderDate: today, supplierId, lines: [{ productId: line.productId, qty: 3, unitCostMajor: '12.34' }] });
 
+    const customerIds = [crypto.randomUUID(), customerId];
+    const supplierIds = [crypto.randomUUID(), supplierId];
+
+    expect((await run('sales_orders_pivot', { customerIds })).rows).toMatchObject([{ annual: 2000 }]);
+    expect((await run('sales_orders_pivot', { customerIds: [crypto.randomUUID()] })).rows).toEqual([]);
+    expect((await run('purchase_orders_products_pivot', { supplierIds })).rows).toMatchObject([{ annual: 37.02 }]);
+    expect((await run('purchase_orders_products_pivot', { supplierIds: [crypto.randomUUID()] })).rows).toEqual([]);
     expect((await run('sales_orders_pivot')).rows).toMatchObject([{ annual: 2000, measureTwo: 2 }]);
     expect((await run('purchase_orders_products_pivot')).rows).toMatchObject([{ annual: 37.02, measureTwo: 3 }]);
     expect((await run('sales_orders_products_pivot', { productId: crypto.randomUUID() })).rows).toEqual([]);
@@ -143,6 +152,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Analytical report presets', () => {
     const expense = nominal.find(a => a.code === NOMINAL_CODES.TEA_REFRESHMENTS);
     const only = { nominalId: expense?.id, sectionId: expense?.sectionId };
 
+    const bankAccountIds = [crypto.randomUUID(), nominal.find(a => a.code === bankAccountCode)?.id];
+
+    expect((await run('bank_payments_pivot', { bankAccountIds })).rows).toMatchObject([{ annual: 12.03 }]);
+    expect((await run('bank_receipts_pivot', { bankAccountIds: [crypto.randomUUID()] })).rows).toEqual([]);
     expect((await run('bank_pivot')).rows).toMatchObject([{ annual: 201.03, measureTwo: 12.03 }]);
     expect((await run('bank_receipts_pivot')).rows).toMatchObject([{ annual: 201.03 }]);
     expect((await run('bank_payments_pivot', only)).rows).toMatchObject([{ annual: 12.03 }]);

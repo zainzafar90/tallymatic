@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
@@ -10,6 +11,8 @@ export interface LandedCostsTableProps {
 }
 
 export function LandedCostsTable({ rows, currencyPrefix }: LandedCostsTableProps) {
+  const { t } = useTranslation('manufacturing');
+
   if (rows.length === 0) {
     return null;
   }
@@ -35,11 +38,15 @@ export function LandedCostsTable({ rows, currencyPrefix }: LandedCostsTableProps
               <tr key={row.id}>
                 <td className="px-3 py-2 font-mono-num font-semibold">
                   <div>{row.voucherNo}</div>
+                  {row.lcNumber && <div className="font-normal">{t('landed.lcNumber')} · {row.lcNumber}</div>}
                   {row.shipmentRef && <div className="text-[10px] font-normal text-zinc-400">{row.shipmentRef}</div>}
                 </td>
                 <td className="px-3 py-2">{row.reference}</td>
                 <td className="px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.date} /></td>
-                <td className="px-3 py-2"><Badge color="zinc">{row.allocationMethod}</Badge></td>
+                <td className="px-3 py-2">
+                  <Badge color="zinc">{row.allocationMethod}</Badge>
+                  <div className="mt-1 text-zinc-500 dark:text-zinc-400">{t('landed.layers', { count: row.layerCount })}</div>
+                </td>
                 <td className="px-3 py-2 text-end font-mono-num">{formatDisplayCurrency(row.capitalized, currencyPrefix)}</td>
                 <td className="px-3 py-2 text-end font-mono-num text-zinc-500">{formatDisplayCurrency(row.cogsCatchup, currencyPrefix)}</td>
                 <td className="px-3 py-2 text-end font-mono-num font-semibold">{formatDisplayCurrency(row.totalCharges, currencyPrefix)}</td>

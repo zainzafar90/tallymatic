@@ -41,7 +41,7 @@ export function SalesInvoicesPage({
   const { t } = useTranslation(['sales', 'common']);
   const filters = useSalesRegisterFilters(returnsMode ? 'returns' : 'invoices');
   const { sortBy, sortDir, handleSort, page, pageSize, setPage } = filters;
-  const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind } | null>(null);
+  const [printState, setPrintState] = useState<{ id: string; template: PrintTemplateKind; manualStyle?: boolean } | null>(null);
   const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
   const [quickReturnTarget, setQuickReturnTarget] = useState<{ customerId?: string; invoiceId?: string } | null>(null);
   const [offsetTarget, setOffsetTarget] = useState<CreditOffsetTarget | null>(null);
@@ -102,7 +102,7 @@ export function SalesInvoicesPage({
         onSort={handleSort}
         currencyPrefix={currencyPrefix}
         defaultTpl={defaultTpl}
-        onPrint={(id, tpl) => setPrintState({ id, template: tpl })}
+        onPrint={(id, template, manualStyle) => setPrintState({ id, template, manualStyle })}
         onRecordReceipt={(custId, invId) => setReceiptTarget({ customerId: custId, invoiceId: invId })}
         onDuplicate={(invId) => onNavigate('new-invoice', { invoiceId: invId })}
         onQuickReturn={(custId, invId) => setQuickReturnTarget({ customerId: custId, invoiceId: invId })}
@@ -122,7 +122,10 @@ export function SalesInvoicesPage({
 
       <PaginationBar page={page} pageSize={pageSize} total={totalInvoices} onPageChange={setPage} />
 
-      <InvoicePrintModal invoiceId={printState?.id ?? null} initialTemplate={printState?.template ?? defaultTpl} onClose={() => setPrintState(null)} />
+      <InvoicePrintModal
+        invoiceId={printState?.id ?? null} initialTemplate={printState?.template ?? defaultTpl}
+        manualStyle={printState?.manualStyle} onClose={() => setPrintState(null)}
+      />
       <QuickReturnDrawer
         key={`${quickReturnTarget?.customerId ?? ''}-${quickReturnTarget?.invoiceId ?? ''}-${quickReturnTarget ? 'open' : 'closed'}`}
         isOpen={Boolean(quickReturnTarget)}

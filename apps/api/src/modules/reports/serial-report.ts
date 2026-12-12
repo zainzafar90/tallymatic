@@ -1,3 +1,5 @@
+import { reportProductFilterTx } from './report-product-filter.js';
+import { matchesSelection } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import {
@@ -34,7 +36,7 @@ async function serialSalesTx(tx: TezAccountTx, req: ReportRunRequest, asOfDate: 
       eq(lines.organizationId, req.organizationId), eq(invoices.docType, 'SI'), isNotNull(lines.serialNumber),
       masterFieldFilter(products.customFields, req), reportPeriod(invoices.invoiceDate, req), lte(invoices.invoiceDate, asOfDate),
       req.serialNumber ? sql`lower(btrim(${lines.serialNumber})) = lower(btrim(${req.serialNumber}))` : undefined,
-      req.productId ? eq(lines.productId, req.productId) : undefined,
+      await reportProductFilterTx(tx, req),
       req.warehouseId ? eq(lines.warehouseId, req.warehouseId) : undefined
     )).orderBy(invoices.invoiceDate, invoices.invoiceNumber, lines.id);
   const rows = sales.map(row => ({ ...row, qty: Number(row.qty) }));
@@ -46,16 +48,17 @@ async function serialSalesTx(tx: TezAccountTx, req: ReportRunRequest, asOfDate: 
 
 async function stockSnapshotTx(tx: TezAccountTx, req: ReportRunRequest, variant: string, asOfDate: string) {
   const org = req.organizationId;
+  const productFilter = await reportProductFilterTx(tx, req);
   const [layers, items, sites, lotRows] = await Promise.all([
     reconstructHistoricalLayersTx(tx, org, asOfDate, req),
     tx.select({ id: products.id, sku: products.code, name: products.name }).from(products)
-      .where(and(eq(products.organizationId, org), masterFieldFilter(products.customFields, req), req.productId ? eq(products.id, req.productId) : undefined)),
+      .where(and(eq(products.organizationId, org), masterFieldFilter(products.customFields, req), productFilter)),
     tx.select({ id: warehouses.id, name: warehouses.name }).from(warehouses)
       .where(and(eq(warehouses.organizationId, org), req.warehouseId ? eq(warehouses.id, req.warehouseId) : undefined)),
     tx.select({ id: lots.id, serial: lots.serialNumber, lot: lots.lotCode, received: lots.receivedDate }).from(lots)
       .where(and(eq(lots.organizationId, org), isNotNull(lots.serialNumber),
         req.serialNumber ? sql`lower(btrim(${lots.serialNumber})) = lower(btrim(${req.serialNumber}))` : undefined,
-        req.productId ? eq(lots.productId, req.productId) : undefined,
+        matchesSelection(lots.productId, req.productId, req.productIds),
         req.warehouseId ? eq(lots.warehouseId, req.warehouseId) : undefined)),
   ]);
   const byProduct = new Map(items.map(p => [p.id, p]));

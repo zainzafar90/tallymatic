@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
 import { useUrlParam } from '../../app/url-state';
 import { StockHistoryPanel } from './stock-history-panel';
+import { ShopifyStockDialog } from './shopify-stock-dialog';
+import { useShopifyStockAccess } from './use-shopify-stock-access';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { ActionMenu } from '../../components/ui/action-menu';
@@ -12,6 +14,10 @@ import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
+import { useSmartSettings } from '../settings/smart-settings.queries';
+import { BarcodeTemplatePicker } from './barcode-template-picker';
 import { BarcodeLabelsPanel } from './barcode-labels-panel';
 import { InventoryExtrasPanels } from './inventory-extras-panels';
 import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-adjustment-drawer';
@@ -50,10 +56,18 @@ export function WarehousesPage({
   onConsumeAction,
 }: WarehousesPageProps) {
   const [history, setHistory] = useUrlParam('stockHistory', '');
+  const [comparison, setComparison] = useUrlParam('shopifyStock', '');
+  const canCompare = useShopifyStockAccess();
   const [tab, setTab] = useState<WarehousesViewTab>(initialTab);
   const [isTransferOpen, setTransferOpen] = useState(false);
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
   const [extraKind, setExtraKind] = useState<InventoryExtraDrawerKind | null>(null);
+  const [barcodeTemplate, setBarcodeTemplate] = useUrlParam('barcodeTemplate', '');
+  const settings = useSmartSettings(tab === 'barcodes');
+  const session = useSessionQuery().data;
+  const templates = settings.data?.preferences.barcodeTemplates ?? [];
+  const canEdit = hasSessionPermission(session, 'org_profile', 'modify') && hasSessionPermission(session, 'barcode_labels', 'view');
+  const canPrint = hasSessionPermission(session, 'barcode_labels', 'print') && (!barcodeTemplate || templates.some(row => row.id === barcodeTemplate));
   const [labelsPdfOpen, setLabelsPdfOpen] = useState(false);
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('inventory');
@@ -139,7 +153,7 @@ export function WarehousesPage({
               { label: t('warehouses.menu.addUom'), icon: <PackagePlus className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('uom') },
             ]}
           />
-          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={tab === 'barcodes' && labelTotal === 0}>
+          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={tab === 'barcodes' && (!canPrint || labelTotal === 0)}>
             {tab === 'barcodes' ? <Printer className="size-3.5" /> : <SlidersHorizontal className="size-3.5" />}
             <span>{t(PRIMARY_LABELS[tab])}</span>
           </Button>
@@ -147,9 +161,17 @@ export function WarehousesPage({
       </div>
 
       {tab === 'warehouses' && (
-        <Button size="sm" variant="outline" aria-expanded={history === '1'} onClick={() => setHistory(history === '1' ? '' : '1')}>
-          {t('history.title')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" aria-expanded={history === '1'} onClick={() => setHistory(history === '1' ? '' : '1')}>
+            {t('history.title')}
+          </Button>
+          {canCompare && (
+            <Button size="sm" aria-haspopup="dialog" onClick={() => setComparison('1')}>{t('shopify.title')}</Button>
+          )}
+        </div>
+      )}
+      {tab === 'warehouses' && canCompare && comparison === '1' && (
+        <ShopifyStockDialog warehouses={data.warehouses} onClose={() => setComparison('')} />
       )}
       {tab === 'warehouses' && history === '1' && <StockHistoryPanel warehouses={data.warehouses} />}
       {tab === 'warehouses' && (
@@ -165,6 +187,13 @@ export function WarehousesPage({
         <InventoryExtrasPanels productUoms={data.productUoms} currencyPrefix={currencyPrefix} />
       )}
 
+      {tab === 'barcodes' && settings.data && (
+        <BarcodeTemplatePicker templates={templates} selected={barcodeTemplate} onSelect={setBarcodeTemplate}
+          canEdit={canEdit && Boolean(settings.data) && !settings.isPlaceholderData} />
+      )}
+      {tab === 'barcodes' && settings.isError && (
+        <QueryErrorState title={t('barcodeTemplate.loadFailed')} error={settings.error} onRetry={() => void settings.refetch()} />
+      )}
       {tab === 'barcodes' && <BarcodeLabelsPanel currencyPrefix={currencyPrefix} />}
 
       {isTransferOpen && <StockTransferDrawer isOpen onClose={() => setTransferOpen(false)} />}
@@ -173,7 +202,7 @@ export function WarehousesPage({
       <VoucherPdfModal
         isOpen={labelsPdfOpen}
         title={t('warehouses.barcodes.pdfTitle')}
-        basePdfUrl="/api/inventory/labels/pdf"
+        basePdfUrl={'/api/inventory/labels/pdf' + (barcodeTemplate ? '?barcodeTemplate=' + encodeURIComponent(barcodeTemplate) : '')}
         filename="shelf-labels"
         supportsThermal={false}
         onClose={() => setLabelsPdfOpen(false)}

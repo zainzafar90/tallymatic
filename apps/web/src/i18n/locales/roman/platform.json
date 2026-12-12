@@ -1,4 +1,15 @@
 {
+  "smsLog": {
+    "title": "SMS Log",
+    "notice": "Tareekhein Karachi ke waqt (PKT) ke mutabiq record banne ki hain. Mehfooz status se provider ki delivery ki tasdeeq nahi hoti.",
+    "status": "Mehfooz status",
+    "all": "Tamam status",
+    "created": "Banaya gaya",
+    "sent": "Bheja hua darj kiya",
+    "total": "Mutabiq SMS records · {{total}}",
+    "loading": "SMS records load ho rahe hain…",
+    "error": "SMS Log load nahi hua"
+  },
   "page": {
     "loading": "SaaS platform aur integrations load ho rahe hain...",
     "loadFailed": "Platform controls load nahi ho sake.",
@@ -69,6 +80,7 @@
     "imported_other": "{{count}} rows import ho gayin"
   },
   "integration": {
+    "stockDifferences": "Shopify Stock ka farq",
     "configure": "Connector Set karein",
     "send": "Notification Bhejein",
     "provider": "Provider",

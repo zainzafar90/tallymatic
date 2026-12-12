@@ -1,19 +1,20 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
-import { createMemberSchema, isoDateSchema, updateRoleSchema } from '@tezaccount/shared';
+import { auditUserIdSchema, createMemberSchema, isoDateSchema, updateRoleSchema } from '@tezaccount/shared';
 import { requireAnyPermission, requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { addOrgMember, deleteCustomRole, updateRoleDetails } from './governance-members.service.js';
-import { deleteTask, getTasksWorkspace, queryAuditLogs } from './governance-tasks.service.js';
+import { deleteTask, getTasksWorkspace, queryAuditLogs, queryAuditOptions } from './governance-tasks.service.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 const auditQuery = z.object({
   entityType: z.string().max(64).optional(),
   eventType: z.string().max(64).optional(),
+  auditUserId: auditUserIdSchema.optional(),
   fromDate: isoDateSchema.optional(),
   toDate: isoDateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
-});
+}).refine(q => !q.fromDate || !q.toDate || q.fromDate <= q.toDate);
 
 export function createGovernanceExtRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -127,6 +128,19 @@ export function createGovernanceExtRoutes(db: TezAccountDb, adminDb: TezAccountD
   router.openapi(
     createRoute({
       method: 'get',
+      path: '/api/governance/audit-options',
+      tags: ['Activity History'],
+      responses: { 200: { description: 'Recorded activity types and actors' } },
+    }),
+    async c => c.json(await queryAuditOptions(db, c.get('organizationId'), {
+      actorId: c.get('actorId'), actorRole: c.get('actorRole'),
+      hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
+    }))
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
       path: '/api/governance/audit-logs',
       tags: ['Activity History'],
       request: { query: auditQuery },
@@ -139,6 +153,7 @@ export function createGovernanceExtRoutes(db: TezAccountDb, adminDb: TezAccountD
         await queryAuditLogs(db, {
           organizationId: c.get('organizationId'),
           ...q,
+          auditType: q.eventType, auditEntityType: q.entityType,
           actor: {
             actorId: c.get('actorId'),
             actorRole: c.get('actorRole'),

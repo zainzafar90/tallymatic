@@ -118,7 +118,7 @@ export function createTaxRoutes(db: TezAccountDb) {
       method: 'get',
       path: '/api/tax/iris/annex-h1',
       tags: ['Tax & IRIS'],
-      request: { query: irisAnnexQuerySchema },
+      request: { query: irisAnnexQuerySchema.strict() },
       responses: { 200: { description: 'FBR IRIS Annexure H1 (JSON or CSV)' } },
     }),
     async (c) => {
@@ -145,7 +145,7 @@ export function createTaxRoutes(db: TezAccountDb) {
       method: 'get',
       path: '/api/tax/iris/annex-j',
       tags: ['Tax & IRIS'],
-      request: { query: irisAnnexQuerySchema },
+      request: { query: irisAnnexQuerySchema.strict() },
       responses: { 200: { description: 'FBR IRIS Annexure J (JSON or CSV)' } },
     }),
     async (c) => {

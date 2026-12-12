@@ -1,4 +1,4 @@
-import { Ban, FileText } from 'lucide-react';
+import { Ban, FileText, PackageCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
@@ -74,6 +74,24 @@ export function PurchaseBillsTable({
                 const billPrefix = isForeign ? (bill.currencyCode ?? currencyPrefix) : currencyPrefix;
                 const displayTotal = isForeign ? (bill.totalTxn ?? bill.total) : bill.total;
                 const displayDue = isForeign ? (bill.balanceDueTxn ?? bill.balanceDue) : bill.balanceDue;
+                const receiptTitle = t('goods.billReceipt', { number: bill.billNumber });
+                const receipt = bill.canPrintGoodsReceipt && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    className="-ms-1.5 px-1.5 font-sans"
+                    aria-label={receiptTitle}
+                    onClick={() => onOpenPdf({
+                      title: receiptTitle,
+                      url: `/api/purchases/bills/${encodeURIComponent(bill.id)}/goods-receipt/pdf`,
+                      filename: `GRNVI-${bill.billNumber}`,
+                      documentType: 'GRNVI',
+                      supportsThermal: false,
+                    })}
+                  >
+                    <PackageCheck className="size-3.5" /> {t('goods.receipt')}
+                  </Button>
+                );
 
                 return (
                   <tr key={bill.id} className={bill.status === 'voided' ? 'opacity-55' : ''}>
@@ -89,6 +107,7 @@ export function PurchaseBillsTable({
                       {bill.shipmentRef && <p className="mt-0.5 text-[10px] font-normal text-zinc-400">{bill.shipmentRef}</p>}
                       {bill.reference && <p className="mt-0.5 max-w-[200px] truncate text-[10px] font-normal text-zinc-400" title={bill.reference}>{bill.reference}</p>}
                       {bill.notes && <p className="mt-0.5 max-w-[220px] truncate font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400" title={bill.notes}>{bill.notes}</p>}
+                      {!columns.hidden('number') && receipt}
                     </td>
                     <td hidden={columns.hidden('supplier')} className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={bill.supplierName}>{bill.supplierName}</td>
                     <td hidden={columns.hidden('date')} className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>
@@ -103,6 +122,7 @@ export function PurchaseBillsTable({
                     <td hidden={columns.hidden('status')} className="whitespace-nowrap px-3 py-2.5"><StatusBadge status={bill.status} /></td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-end">
                       <div className="inline-flex items-center gap-1.5">
+                        {columns.hidden('number') && receipt}
                         <Button
                           size="xs"
                           variant="outline"
@@ -111,6 +131,7 @@ export function PurchaseBillsTable({
                               title: t('bills.pdfTitle', { number: bill.billNumber }),
                               url: `/api/purchases/bills/${encodeURIComponent(bill.id)}/pdf`,
                               filename: bill.billNumber,
+                              documentType: bill.docType === 'VC' ? 'VC' : 'VI',
                               supportsThermal: true,
                               sharePhone: sup?.phone ?? undefined,
                               summary: t('bills.summary', {

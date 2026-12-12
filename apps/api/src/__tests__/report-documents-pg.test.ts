@@ -146,6 +146,28 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Report detail and grouped totals', (
     expect((await run(engine, 'bank_balances', { bankAccountId })).rows).toMatchObject([{ bookBalance: 1.03 }]);
     expect((await run(engine, 'bank_by_type', { bankAccountId, fromDate: today })).rows).toMatchObject([{ net: -200 }]);
     expect((await run(engine, 'bank_activity_summary', { bankAccountId })).rows).toMatchObject([{ net: 1.03 }]);
+    const [cash] = await withTenantTx(db, orgId, tx => tx.select().from(accounts).where(eq(accounts.code, NOMINAL_CODES.CASH_ON_HAND)));
+    const grouped = { fromDate: today, includeOpening: true, includePending: true, bankAccountIds: [bankAccountId], bankDisplay: 'code' };
+    const summary = await run(engine, 'bank_grouped', grouped);
+
+    expect(summary.rows).toEqual([{ group: bankAccountCode, opening: 201.03, closing: 1.03, moneyIn: 0, moneyOut: 200, net: -200, pendingPdcs: 1 }]);
+    expect(summary.totals).toMatchObject({ count: 1, total: -200 });
+    expect((await run(engine, 'bank_grouped', { bankAccountIds: [crypto.randomUUID()] })).rows).toEqual([]);
+    expect((await run(engine, 'bank_grouped', { bankAccountId, toDate: past, includePending: true })).rows)
+      .toMatchObject([{ net: 201.03, pendingPdcs: 0 }]);
+    const both = { ...grouped, bankAccountIds: [bankAccountId, cash?.id, bankAccountId] };
+
+    expect((await run(engine, 'bank_grouped', { ...both, bankGroup: 'section' })).totals).toMatchObject({ total: 0, count: 2 });
+    expect((await run(engine, 'bank_grouped', both)).rows).toHaveLength(2);
+    expect((await request('reports/run', { engineId: engine, presetName: 'bank_grouped', ...grouped, bankAccountId })).status).toBe(400);
+    expect((await request('reports/run', { engineId: engine, presetName: 'bank_activity', bankGroup: 'section' })).status).toBe(400);
+    const csv = await request('reports/export', { ...grouped, engineId: engine, presetName: 'bank_grouped', format: 'csv' });
+
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).toContain('201.03');
+    const cashEntries = await run('ledger_activity', 'nominal_activities', { nominalIds: [bankAccountId], basis: 'cash' });
+
+    expect(cashEntries.rows).toMatchObject([{ debit: 201.03 }, { credit: 200 }]);
     expect((await run(engine, 'bank_reconciled', { bankAccountId, toDate: past })).rows).toEqual([]);
     expect((await run(engine, 'bank_reconciled', { bankAccountId })).rows).toMatchObject([{ moneyIn: 201.03 }]);
     expect((await run(engine, 'bank_unreconciled', { bankAccountId })).rows).toMatchObject([{ moneyOut: 200 }]);

@@ -55,6 +55,7 @@ export function PdfDocumentViewer({
   const { t } = useTranslation(['ui', 'common']);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [state, setState] = useState<PdfState>({ status: 'loading', blob: null, blobUrl: null, error: null });
+  const canPreview = typeof navigator !== 'undefined' && navigator.pdfViewerEnabled !== false;
 
   useEffect(() => {
     const cleanUrl = pdfUrl.trim();
@@ -191,7 +192,12 @@ export function PdfDocumentViewer({
         </div>
       )}
 
-      {state.status === 'ready' && state.blobUrl && (
+      {state.status === 'ready' && !canPreview && (
+        <p className="rounded-xl border border-zinc-950/10 p-4 text-sm text-zinc-600 dark:border-white/10 dark:text-zinc-300">
+          {t('pdf.noPreview')}
+        </p>
+      )}
+      {state.status === 'ready' && canPreview && state.blobUrl && (
         <iframe
           src={state.blobUrl}
           title={`${filename}.pdf`}

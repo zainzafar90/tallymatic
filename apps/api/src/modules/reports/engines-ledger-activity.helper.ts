@@ -1,78 +1,44 @@
-import { CASH_BASIS_VOUCHER_TYPES } from '@tezaccount/accounting-core';
-import type { journalEntries, journalLines } from '@tezaccount/db';
-import { minorToNumber, type VoucherType } from '@tezaccount/shared';
+import type { TezAccountTx } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
+import { ledgerActivityLines } from './ledger-activity.query.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
-export function buildLedgerActivityReport(params: {
-  req: ReportRunRequest;
-  variant: string;
-  entryRows: Array<typeof journalEntries.$inferSelect>;
-  lineRows: Array<typeof journalLines.$inferSelect>;
-  codeById: Map<string, string>;
-  nameById: Map<string, string>;
-}): ReportExecutionResult {
-  const { req, variant, entryRows, lineRows, codeById, nameById } = params;
-  const entryById = new Map(entryRows.map((e) => [e.id, e]));
-  const filteredLines = lineRows.filter((l) => {
-    const je = entryById.get(l.journalEntryId);
-
-    if (!je || (je.status !== 'posted' && je.status !== 'reversed')) {
-      return false;
-    }
-
-    if (req.basis === 'cash' && !l.cashSettledAt && !CASH_BASIS_VOUCHER_TYPES.has(je.voucherType as VoucherType)) {
-      return false;
-    }
-
-    if (req.fromDate && je.entryDate < req.fromDate) {
-      return false;
-    }
-
-    if (req.toDate && je.entryDate > req.toDate) {
-      return false;
-    }
-
-    if (req.businessUnitId && l.businessUnitId !== req.businessUnitId) {
-      return false;
-    }
-
-    if (req.branchId && l.branchId !== req.branchId) {
-      return false;
-    }
-
-    if (req.projectId && l.projectId !== req.projectId) {
-      return false;
-    }
-
-    return true;
-  });
+export async function buildLedgerActivityReport(
+  tx: TezAccountTx, req: ReportRunRequest, variant: string, canViewBanks: boolean
+): Promise<ReportExecutionResult> {
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+  const filteredLines = await ledgerActivityLines(tx, req, canViewBanks);
+  const dateColumn = req.basis === 'cash'
+    ? { key: 'date', label: 'Voucher Date', type: 'string' as const }
+    : { key: 'date', label: 'Date', type: 'string' as const };
 
   if (variant === 'journal_day_book') {
-    const byEntry = new Map<string, { lines: number; debit: bigint; credit: bigint }>();
+    const byEntry = new Map<string, { je: typeof filteredLines[number]; lines: number; debit: bigint; credit: bigint }>();
 
     for (const l of filteredLines) {
-      const prev = byEntry.get(l.journalEntryId) ?? { lines: 0, debit: 0n, credit: 0n };
+      const prev = byEntry.get(l.journalEntryId) ?? { je: l, lines: 0, debit: 0n, credit: 0n };
 
       byEntry.set(l.journalEntryId, {
-        lines: prev.lines + 1,
+        je: prev.je, lines: prev.lines + 1,
         debit: prev.debit + l.debitBaseMinor,
         credit: prev.credit + l.creditBaseMinor,
       });
     }
 
-    const rows = [...byEntry.entries()].map(([entryId, agg]) => {
-      const je = entryById.get(entryId);
+    const rows = [...byEntry.values()].map(agg => {
+      const { je } = agg;
 
       return {
-        date: je?.entryDate ?? '',
-        voucher: je?.voucherNo ?? '',
-        type: je?.voucherType ?? '',
-        reference: je?.reference ?? '',
-        memo: je?.memo ?? '',
+        date: je.entryDate ?? '',
+        voucher: je.voucherNo ?? '',
+        type: je.voucherType ?? '',
+        reference: je.reference ?? '',
+        memo: je.memo ?? '',
         lines: agg.lines,
-        totalDebit: minorToNumber(agg.debit),
-        totalCredit: minorToNumber(agg.credit),
-        status: je?.status ?? '',
+        totalDebit: minorToNumber(agg.debit, baseDigits),
+        totalCredit: minorToNumber(agg.credit, baseDigits),
+        status: je.status ?? '',
       };
     });
 
@@ -84,7 +50,7 @@ export function buildLedgerActivityReport(params: {
       generatedAt: new Date().toISOString(),
       emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
       columns: [
-        { key: 'date', label: 'Date', type: 'string' },
+        dateColumn,
         { key: 'voucher', label: 'Voucher #', type: 'string' },
         { key: 'type', label: 'Type', type: 'string' },
         { key: 'reference', label: 'Reference', type: 'string' },
@@ -99,19 +65,10 @@ export function buildLedgerActivityReport(params: {
     };
   }
 
-  const rows = filteredLines.map((l) => {
-    const je = entryById.get(l.journalEntryId);
-
-    return {
-      date: je?.entryDate ?? '',
-      voucher: je?.voucherNo ?? '',
-      code: codeById.get(l.accountId) ?? '',
-      account: nameById.get(l.accountId) ?? '',
-      description: l.description ?? je?.memo ?? '',
-      debit: minorToNumber(l.debitBaseMinor),
-      credit: minorToNumber(l.creditBaseMinor),
-    };
-  });
+  const rows = filteredLines.map(l => ({
+    date: l.entryDate, voucher: l.voucherNo, code: l.code, account: l.account, description: l.description ?? l.memo ?? '',
+    debit: minorToNumber(l.debitBaseMinor, baseDigits), credit: minorToNumber(l.creditBaseMinor, baseDigits),
+  }));
 
   return {
     engineId: req.engineId,
@@ -123,7 +80,7 @@ export function buildLedgerActivityReport(params: {
     nextStepHint: rows.length === 0 ? 'Widen the date filter or post a voucher to populate ledger activity.' : undefined,
     hintCode: rows.length === 0 ? 'ledger_activity' : undefined,
     columns: [
-      { key: 'date', label: 'Date', type: 'string' },
+      dateColumn,
       { key: 'voucher', label: 'Voucher', type: 'string' },
       { key: 'code', label: 'Code', type: 'string' },
       { key: 'account', label: 'Account', type: 'string' },

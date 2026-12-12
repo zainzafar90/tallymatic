@@ -1,3 +1,4 @@
+export { forEachSettledCashLine } from './cash-basis-scaler.js';
 export * from './errors.js';
 export * from './journal.js';
 export * from './statements.js';

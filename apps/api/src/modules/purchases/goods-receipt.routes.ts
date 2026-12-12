@@ -3,7 +3,7 @@ import type { TezAccountDb } from '@tezaccount/db';
 import { createGoodsReceiptSchema, documentDraftPostingSchema, voidDocumentSchema } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
-import { goodsReceiptPdf } from './goods-receipt-pdf.js';
+import { goodsReceiptPdf, supplierBillReceiptPdf } from './goods-receipt-pdf.js';
 import { getGoodsReceipts } from './goods-receipt.query.js';
 import { createGoodsReceipt } from './goods-receipt.service.js';
 import { voidGoodsReceipt } from './goods-receipt-void.service.js';
@@ -16,6 +16,7 @@ export function createGoodsReceiptRoutes(db: TezAccountDb) {
 
   router.get('/api/purchases/orders/:id/goods-receipts', requirePermission('purchase_orders', 'view'), requirePermission('grn', 'view'));
   router.get('/api/purchases/goods-receipts/:id/pdf', requirePermission('purchase_orders', 'view'), requirePermission('grn', 'view'), requirePermission('grn', 'print'));
+  router.get('/api/purchases/bills/:id/goods-receipt/pdf', requirePermission('supplier_bills', 'view'), requirePermission('grn', 'view'), requirePermission('grn', 'print'));
   router.post('/api/purchases/goods-receipts', requirePermission('purchase_orders', 'view'), requirePermission('grn', 'add'));
   router.post('/api/purchases/goods-receipts/:id/void', requireRoles('owner', 'manager'), requirePermission('grn', 'void'));
 
@@ -33,6 +34,15 @@ export function createGoodsReceiptRoutes(db: TezAccountDb) {
     responses: { 200: { description: 'Printable Goods Receipt Note with Stock Lots and serials' } },
   }), async c => {
     const { bytes, number } = await goodsReceiptPdf(db, c.var.organizationId, c.req.valid('param').id);
+
+    return new Response(new Uint8Array(bytes), { headers: buildPdfHeaders(number, false) });
+  });
+
+  router.openapi(createRoute({
+    method: 'get', path: '/api/purchases/bills/{id}/goods-receipt/pdf', tags, request: { params },
+    responses: { 200: { description: 'Goods Receipt Note for stock billed on this Supplier Bill' } },
+  }), async c => {
+    const { bytes, number } = await supplierBillReceiptPdf(db, c.var.organizationId, c.req.valid('param').id);
 
     return new Response(new Uint8Array(bytes), { headers: buildPdfHeaders(number, false) });
   });

@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { LOCK_DATE_MODES, PAYMENT_MODES, RBAC_ACTIONS } from './enums.js';
 import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
+export const auditUserIdSchema = z.union([z.string().uuid(), z.literal('system')]);
+
 export const createRoleSchema = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(400).optional(),

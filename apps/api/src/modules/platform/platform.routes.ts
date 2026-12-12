@@ -18,6 +18,7 @@ import {
   queueOutboundMessage,
   submitPublicPortalPaymentProof,
 } from './integrations.service.js';
+import { createSmsLogRoutes } from './sms-log.routes.js';
 import { runOctalDataImport } from './octal-importer.service.js';
 import { getPlatformOverview, toggleOrganizationAddon, updateOrganizationPlan } from './saas-plans.service.js';
 
@@ -77,8 +78,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
 
   router.openapi(
     createRoute({
-      method: 'post',
-      path: '/api/platform/integrations',
+      method: 'post', path: '/api/platform/integrations',
       tags: ['Platform & SaaS'],
       request: { body: { content: { 'application/json': { schema: configureIntegrationSchema } } } },
       responses: { 200: { description: 'Configured integration provider' } },
@@ -93,9 +93,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
 
   router.openapi(
     createRoute({
-      method: 'post',
-      path: '/api/platform/messages',
-      tags: ['Platform & SaaS'],
+      method: 'post', path: '/api/platform/messages', tags: ['Platform & SaaS'],
       request: { body: { content: { 'application/json': { schema: queueOutboundMessageSchema } } } },
       responses: { 201: { description: 'Queued outbound WhatsApp/Email/SMS notification' } },
     }),
@@ -215,6 +213,8 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
       return c.json({ ok: true, ...data }, 201);
     }
   );
+
+  router.route('/', createSmsLogRoutes(db));
 
   return router;
 }

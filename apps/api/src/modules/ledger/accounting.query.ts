@@ -40,8 +40,8 @@ export async function getTrialBalanceFromPg(
 
       const [entryRows, lineRows, cashSettlements] = await Promise.all([
         tx.select().from(journalEntries).where(eq(journalEntries.organizationId, organizationId)),
-        tx.select().from(journalLines).where(eq(journalLines.organizationId, organizationId)),
-        buildCashSettlementLinksTx(tx, { fromDate: options?.fromDate, toDate: options?.toDate }),
+        tx.select().from(journalLines).where(eq(journalLines.organizationId, organizationId)).orderBy(journalLines.journalEntryId, journalLines.lineNo),
+        buildCashSettlementLinksTx(tx, organizationId, { fromDate: options?.fromDate, toDate: options?.toDate }),
       ]);
 
       return computeTrialBalance(
@@ -140,9 +140,9 @@ export async function getAccountingStatements(
       nominalRows = sqlNominal.rows;
     } else {
       const [entryRows, lineRows, cashSettlements] = await Promise.all([
-        tx.select().from(journalEntries).where(eq(journalEntries.organizationId, organizationId)).orderBy(desc(journalEntries.createdAt)),
-        tx.select().from(journalLines).where(eq(journalLines.organizationId, organizationId)),
-        basis === 'cash' ? buildCashSettlementLinksTx(tx, dateRange) : Promise.resolve(undefined),
+        tx.select().from(journalEntries).where(eq(journalEntries.organizationId, organizationId)).orderBy(desc(journalEntries.createdAt), desc(journalEntries.id)),
+        tx.select().from(journalLines).where(eq(journalLines.organizationId, organizationId)).orderBy(journalLines.journalEntryId, journalLines.lineNo),
+        basis === 'cash' ? buildCashSettlementLinksTx(tx, organizationId, dateRange) : Promise.resolve(undefined),
       ]);
       const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
       const nameByCode = new Map(acctRows.map((a) => [a.code, a.name]));
@@ -160,9 +160,7 @@ export async function getAccountingStatements(
       tb = hideCost || !canViewBanks ? computeTrialBalance(visibleEntries, accountMap, filterOpts) : computeTrialBalance(rawEntries, accountMap, filterOpts);
       pnl = computeProfitAndLoss(rawEntries, accountMap, filterOpts);
       const allNominal = buildNominalActivityRows({
-        entries: visibleEntries, basis, businessUnitId, dateRange,
-        settlementIds: new Set((cashSettlements ?? []).map((s) => s.journalEntryId)),
-        nameByCode, unitNameById,
+        entries: visibleEntries, nameByCode, unitNameById, ...filterOpts,
       });
 
       nominalActivityCount = allNominal.length;

@@ -1,3 +1,4 @@
+import { ReportMultiSelect } from './report-multi-select';
 import type { AnalyticalMeasure, AnalyticalPreset } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
@@ -29,7 +30,7 @@ export function ProjectFilter({ values, onChange }: Props) {
 export function NominalFilters({ pivot, values, onChange }: Props) {
   const { t } = useTranslation(['reports', 'sales']);
   const { data } = useChartOfAccounts();
-  const all = { value: '', label: t('sales:invoices.filters.all') };
+  const all = t('sales:invoices.filters.all');
   const accounts = (data?.accounts ?? []).filter(a => {
     if (!pivot) {
       return true;
@@ -47,18 +48,18 @@ export function NominalFilters({ pivot, values, onChange }: Props) {
   });
   const sectionIds = new Set(accounts.map(a => a.sectionId));
   const sections = (data?.sections ?? []).filter(s => sectionIds.has(s.id));
-  const nominals = accounts.filter(a => !values.sectionId || a.sectionId === values.sectionId);
+  const nominals = accounts.filter(a => !values.sectionIds || values.sectionIds.includes(a.sectionId));
 
   return (
     <>
-      <Select
-        label={t('runner.section')} searchable value={values.sectionId ?? ''}
-        onChange={sectionId => onChange({ sectionId, nominalId: undefined })}
-        options={[all, ...sections.map(s => ({ value: s.id, label: s.code + ' · ' + s.name }))]}
+      <ReportMultiSelect
+        label={t('runner.section')} allLabel={all} value={values.sectionIds}
+        onChange={sectionIds => onChange({ sectionIds, nominalIds: undefined })}
+        options={sections.map(s => ({ value: s.id, label: s.code + ' · ' + s.name }))}
       />
-      <Select
-        label={t('runner.nominal')} searchable value={values.nominalId ?? ''} onChange={nominalId => onChange({ nominalId })}
-        options={[all, ...nominals.map(n => ({ value: n.id, label: n.code + ' · ' + n.name }))]}
+      <ReportMultiSelect
+        label={t('runner.nominal')} allLabel={all} value={values.nominalIds} onChange={nominalIds => onChange({ nominalIds })}
+        options={nominals.map(n => ({ value: n.id, label: n.code + ' · ' + n.name }))}
       />
     </>
   );

@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, eq } from 'drizzle-orm';
 import { accounts, customers, postDatedCheques as pdc, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
@@ -14,7 +15,7 @@ export async function runPdcReport(tx: TezAccountTx, req: ReportRunRequest, vari
     .where(and(
       eq(pdc.organizationId, org), reportPeriod(pdc.chequeDate, req),
       req.partyId ? eq(pdc.partyId, req.partyId) : undefined, req.status ? eq(pdc.status, req.status) : undefined,
-      req.bankAccountId ? eq(pdc.bankAccountId, req.bankAccountId) : undefined,
+      matchesSelection(pdc.bankAccountId, req.bankAccountId, req.bankAccountIds),
       hideCost || variant === 'pdc_customer' ? eq(pdc.direction, 'PDCR') : undefined,
       variant === 'pdc_supplier' ? eq(pdc.direction, 'PDCP') : undefined
     )).orderBy(pdc.chequeDate, pdc.chequeNumber, pdc.id);

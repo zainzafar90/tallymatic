@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { barcodeTemplatesSchema } from './barcode-templates.js';
 import { reportPrintPreferences } from './report-paper.js';
+import { printTemplatesSchema } from './print-templates.js';
 import { createCombinedInvoiceSchema, positiveMoneySchema } from './schemas.js';
 
 const smartModulesBaseShape = {
@@ -38,7 +40,13 @@ export const DOCUMENT_PRINT_DEFAULTS: DocumentPreferences = {
   journalTemplate: 'a4',
 };
 
+const templatePreferences = {
+  barcodeTemplates: barcodeTemplatesSchema.optional(),
+  printTemplates: printTemplatesSchema.optional(),
+};
+
 const smartPreferencesBaseShape = {
+  ...templatePreferences,
   ...reportPrintPreferences,
   ...documentPreferences,
   defaultInvoiceTemplate: z.enum(['mini', 'urdu', 'a4_en']),
@@ -67,6 +75,8 @@ export const smartModulesSchema = z.object({
 });
 
 export const smartPreferencesSchema = z.object({
+  barcodeTemplates: smartPreferencesBaseShape.barcodeTemplates,
+  printTemplates: smartPreferencesBaseShape.printTemplates,
   ...reportPrintPreferences,
   salesOrderTemplate: documentTemplateSchema.default('a4'),
   purchaseOrderTemplate: documentTemplateSchema.default('a4'),
@@ -84,6 +94,7 @@ export const smartPreferencesSchema = z.object({
 export const updateSmartSettingsSchema = z.object({
   modules: z.object(smartModulesBaseShape).partial().optional(),
   preferences: z.object(smartPreferencesBaseShape).partial().optional(),
+  expectedTemplates: z.object(templatePreferences).strict().optional(),
   favouriteReports: z.array(z.string().min(1).max(160)).max(80).optional(),
 });
 

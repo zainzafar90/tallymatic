@@ -25,7 +25,7 @@ export interface SalesInvoicesTableProps {
   onSort?: (key: string) => void;
   currencyPrefix: string;
   defaultTpl: PrintTemplateKind;
-  onPrint: (invoiceId: string, tpl: PrintTemplateKind) => void;
+  onPrint: (invoiceId: string, tpl: PrintTemplateKind, manualStyle?: boolean) => void;
   onRecordReceipt: (customerId: string, invoiceId: string) => void;
   onDuplicate: (invoiceId: string) => void;
   onQuickReturn: (customerId: string, invoiceId: string) => void;
@@ -136,7 +136,7 @@ export function SalesInvoicesTable({
                     <SalesInvoiceRowActions
                       invoice={inv}
                       defaultTpl={defaultTpl}
-                      onPrint={(tpl) => onPrint(inv.id, tpl)}
+                      onPrint={(tpl, manualStyle) => onPrint(inv.id, tpl, manualStyle)}
                       onRecordReceipt={() => onRecordReceipt(inv.customerId, inv.id)}
                       onDuplicate={() => onDuplicate(inv.id)}
                       onQuickReturn={() => onQuickReturn(inv.customerId, inv.id)}

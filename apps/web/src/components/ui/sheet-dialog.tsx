@@ -9,7 +9,7 @@ export interface SheetDialogProps {
   title: string;
   subtitle?: string;
   size?: 'md' | 'lg' | 'xl' | '2xl' | 'full';
-  layout?: 'scroll' | 'fill';
+  layout?: 'scroll' | 'fill' | 'page';
   onClose: () => void;
   children: ReactNode;
 }
@@ -43,9 +43,10 @@ export function SheetDialog({
       <div className="fixed inset-0 z-10 overflow-hidden">
         <div className="flex h-full items-end justify-center p-0 sm:items-center sm:p-4">
           <DialogPanel
-            transition
+            transition={layout !== 'page'}
             className={cn(
               'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:max-h-[90dvh] sm:rounded-2xl sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:bg-zinc-900 dark:ring-white/10',
+              layout === 'page' && 'h-[92dvh]',
               SIZE_CLASSES[size]
             )}
           >
@@ -75,7 +76,7 @@ export function SheetDialog({
             <div
               className={cn(
                 'min-h-0 flex-1 px-5 py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6',
-                layout === 'fill' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
+                layout === 'scroll' ? 'overflow-y-auto' : 'flex flex-col overflow-hidden'
               )}
             >
               {children}

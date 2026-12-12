@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, eq, gte, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { depreciationRuns as run, fixedAssets as asset, journalEntries as entry, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
@@ -17,8 +18,8 @@ export async function runAssetReport(tx: TezAccountTx, req: ReportRunRequest, va
   const amount = (value: bigint) => minorToNumber(value, baseDigits);
   const filters = and(
     eq(asset.organizationId, org),
-    req.assetCategory ? eq(asset.category, req.assetCategory) : undefined,
-    req.depreciationMethod ? eq(asset.depreciationMethod, req.depreciationMethod) : undefined
+    matchesSelection(asset.category, req.assetCategory, req.assetCategories),
+    matchesSelection(asset.depreciationMethod, req.depreciationMethod, req.depreciationMethods)
   );
 
   if (variant.startsWith('asset_depreciation')) {

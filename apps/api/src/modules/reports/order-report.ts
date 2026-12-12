@@ -1,17 +1,18 @@
 import { reportProductFilterTx } from './report-product-filter.js';
 import { groupDetailRows } from './report-groups.js';
 import { masterFieldFilter } from './master-field-filter.js';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import {
   customers, products, purchaseOrderLines as pl, purchaseOrders as po, salesOrderLines as sl,
   salesOrders as so, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
-import { CURRENCY_BY_CODE, toMinor } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, reportFilters, toMinor } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
+import { todayIsoDate } from '../../infra/tenant-context.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
-async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: string, variant: string) {
+async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: string, variant: string, ageDate?: string) {
   const purchasing = type === 'PO';
   const header = purchasing ? po : so;
   const line = purchasing ? pl : sl;
@@ -37,6 +38,7 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
     .innerJoin(products, and(eq(products.id, line.productId), eq(products.organizationId, orgId)))
     .where(and(
       eq(header.organizationId, orgId), purchasing ? undefined : eq(so.docType, type),
+      ageDate ? and(lte(date, ageDate), inArray(header.status, [...reportFilters(req.engineId, variant).statuses])) : undefined,
       masterFieldFilter(party.customFields, req), reportPeriod(date, req), listNumberRange(number, req.numberFrom, req.numberTo),
       req.status ? eq(header.status, req.status) : defaultStatus,
       req.partyId ? eq(partyId, req.partyId) : undefined,
@@ -48,7 +50,8 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
 export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
   const type = variant.slice(0, 2).toUpperCase();
   const quote = type === 'SQ';
-  const lines = (await loadOrderLines(tx, req, type, variant)).map(l => {
+  const ageDate = variant.endsWith('_aged_pending') ? todayIsoDate() : undefined;
+  const lines = (await loadOrderLines(tx, req, type, variant, ageDate)).map(l => {
     const ordered = toMinor(l.ordered, 4);
     const fulfilled = toMinor(l.fulfilled, 4);
     const billed = toMinor(l.billed, 4);
@@ -122,19 +125,25 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
   }
 
   const header = variant.endsWith('_by_date') || variant === 'sq_rejected';
+  const ageColumns = ageDate ? [
+    { key: 'ageDate', label: 'Age Calculated On' },
+    { key: 'ageDays', label: 'Document Age (Days)', type: 'number' },
+  ] as const : [];
   const groups = header ? groupRows(lines, l => l.id) : lines.map((l): [typeof l] => [l]);
   const rows = groups.map(group => {
     const { docNumber, date, party, code, product, currency, status } = group[0];
 
     return {
-      type, docNumber, date, party, ...header ? {} : { code, product },
+      type, docNumber, date, ...ageDate ? { ageDate, ageDays: (Date.parse(ageDate) - Date.parse(date)) / 86400000 } : {},
+      party, ...header ? {} : { code, product },
       currency, ...metrics([...group]), status,
     };
   });
 
   return groupDetailRows(req, reportTable(req, [
     { key: 'type', label: 'Type' }, { key: 'docNumber', label: 'Document #' }, { key: 'date', label: 'Date' },
-    { key: 'party', label: 'Party' }, ...header ? [] : productColumns, ...amounts, { key: 'status', label: 'Status' },
+    ...ageColumns, { key: 'party', label: 'Party' }, ...header ? [] : productColumns, ...amounts,
+    ageDate ? { key: 'status', label: 'Current Status' } : { key: 'status', label: 'Status' },
   ], rows, totals), groups, group => {
     const first = group[0];
     const code = req.groupBy === 'product' ? first.code : first.account;

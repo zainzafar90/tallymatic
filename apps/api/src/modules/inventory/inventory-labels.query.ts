@@ -79,6 +79,7 @@ export async function listLabelLots(db: TezAccountDb, organizationId: string, op
           qtyRemaining: Number(r.qty),
           supplierWarrantyUntil: r.warranty,
           salePrice: minorToNumber(r.salePriceMinor),
+          salePriceMinor: r.salePriceMinor.toString(),
           qrPayload: `TM|${r.productCode}|${r.lotCode}|${r.warranty ?? 'NONE'}`,
         })),
       };

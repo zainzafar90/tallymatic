@@ -3,6 +3,7 @@ import { computeTargetAttainmentPct } from '@tezaccount/accounting-core';
 import { commissionPayouts, employees, journalEntries, salesOrders, salesTargets, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { commissionChanges } from './commission-changes.js';
+import { commissionAttributionReport } from './product-attribution-report.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 import { salespersonDocuments, signedTotal, type SellerDocument } from './salesperson.query.js';
@@ -75,6 +76,10 @@ export async function workforceReport(tx: TezAccountTx, req: ReportRunRequest, v
 
   if (variant === 'commission_changes') {
     return commissionChanges(tx, req);
+  }
+
+  if (variant === 'commission_products' || variant === 'commission_seller_products') {
+    return commissionAttributionReport(tx, req, variant === 'commission_seller_products');
   }
 
   if (variant === 'employee_rates') {

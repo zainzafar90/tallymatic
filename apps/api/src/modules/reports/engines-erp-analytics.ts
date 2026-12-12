@@ -53,7 +53,7 @@ export async function runErpAndAnalyticsEngine(
     const entries = assembleJournalEntries(entryRows, lineRows, codeById);
     const cashSettlements =
       req.basis === 'cash'
-        ? await buildCashSettlementLinksTx(tx, { fromDate: req.fromDate, toDate: req.toDate })
+        ? await buildCashSettlementLinksTx(tx, org, { fromDate: req.fromDate, toDate: req.toDate })
         : undefined;
     const rows = projRows.map((p) => {
       const pnl = computeProfitAndLoss(entries, catalog, {

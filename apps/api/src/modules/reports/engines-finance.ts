@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { computeTrialBalance, type LedgerAccount, type TrialBalanceReport } from '@tezaccount/accounting-core';
 import { accounts, accountSections, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
@@ -24,6 +25,16 @@ export async function runFinancialStatementsEngine(
     await assertOrgBranchTx(tx, req.organizationId, req.branchId, { activeOnly: false });
   }
 
+  const preset = req.presetName ?? 'Trial Balance';
+  const variant = resolveReportVariant(req.engineId, preset);
+
+  if (req.engineId === 'ledger_activity') {
+    return buildLedgerActivityReport(tx, req, variant, canViewBanks);
+  }
+
+  const selection = variant === 'nominal_directory' ? and(
+    matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds), matchesSelection(accounts.id, req.nominalId, req.nominalIds)
+  ) : undefined;
   const acctRows = await tx
     .select({
       id: accounts.id, code: accounts.code, name: accounts.name, category: accounts.category, isBankOrCash: accounts.isBankOrCash,
@@ -31,18 +42,15 @@ export async function runFinancialStatementsEngine(
     })
     .from(accounts)
     .innerJoin(accountSections, and(eq(accountSections.id, accounts.sectionId), eq(accountSections.organizationId, req.organizationId)))
-    .where(eq(accounts.organizationId, req.organizationId))
+    .where(and(eq(accounts.organizationId, req.organizationId), selection))
     .orderBy(asc(accounts.code));
-  const preset = req.presetName ?? 'Trial Balance';
-  const variant = resolveReportVariant(req.engineId, preset);
 
   if (req.branchId && ['balance_sheet', 'periodic_balance_sheet'].includes(variant)) {
     throw new DomainError('Balance sheet cannot be filtered by branch', 400, 'BRANCH_FILTER_UNSUPPORTED');
   }
 
   if (variant === 'nominal_directory') {
-    const rows = acctRows.filter(a => (canViewBanks || !a.isBankOrCash) && (!req.status || a.status === req.status) &&
-      (!req.sectionId || req.sectionId === a.sectionId) && (!req.nominalId || req.nominalId === a.id))
+    const rows = acctRows.filter(a => (canViewBanks || !a.isBankOrCash) && (!req.status || a.status === req.status))
       .map(a => ({ section: a.section, code: a.code, account: a.name, currency: a.currency, status: a.status }));
 
     return reportTable(req, [
@@ -53,7 +61,7 @@ export async function runFinancialStatementsEngine(
 
   let trialBalance: (fromDate?: string, toDate?: string) => Promise<TrialBalanceReport>;
 
-  if (req.engineId !== 'ledger_activity' && req.basis === 'accrual') {
+  if (req.basis === 'accrual') {
     trialBalance = (fromDate, toDate) => queryAccrualTrialBalanceSqlTx(tx, {
       organizationId: req.organizationId, acctRows, fromDate, toDate, businessUnitId: req.businessUnitId,
       branchId: req.branchId, projectId: req.projectId, excludeBankAccounts: !canViewBanks, staleMonthsOut,
@@ -61,17 +69,12 @@ export async function runFinancialStatementsEngine(
   } else {
     const [entryRows, rawLineRows] = await Promise.all([
       tx.select().from(journalEntries).where(eq(journalEntries.organizationId, req.organizationId)),
-      tx.select().from(journalLines).where(eq(journalLines.organizationId, req.organizationId)),
+      tx.select().from(journalLines).where(eq(journalLines.organizationId, req.organizationId)).orderBy(journalLines.journalEntryId, journalLines.lineNo),
     ]);
     const bankIds = new Set(acctRows.filter((a) => a.isBankOrCash).map((a) => a.id));
     const visibleLineRows = canViewBanks ? rawLineRows : rawLineRows.filter((l) => !bankIds.has(l.accountId));
     const lineRows = req.branchId ? visibleLineRows.filter((l) => l.branchId === req.branchId) : visibleLineRows;
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
-    const nameById = new Map(acctRows.map((a) => [a.id, a.name]));
-
-    if (req.engineId === 'ledger_activity') {
-      return buildLedgerActivityReport({ req, variant, entryRows, lineRows, codeById, nameById });
-    }
 
     const catalog = new Map<string, LedgerAccount>(
       acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
@@ -80,7 +83,7 @@ export async function runFinancialStatementsEngine(
 
     trialBalance = async (fromDate, toDate) => computeTrialBalance(entries, catalog, {
       basis: req.basis, fromDate, toDate, businessUnitId: req.businessUnitId, projectId: req.projectId,
-      cashSettlements: await buildCashSettlementLinksTx(tx, { fromDate, toDate }),
+      cashSettlements: await buildCashSettlementLinksTx(tx, req.organizationId, { fromDate, toDate }),
     });
   }
 

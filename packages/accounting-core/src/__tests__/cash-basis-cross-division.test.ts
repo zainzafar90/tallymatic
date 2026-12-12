@@ -7,6 +7,30 @@ function line(accountCode: string, dr: bigint, cr: bigint, businessUnitId: strin
 }
 
 describe('cash-basis scaler with cross-division stock line', () => {
+  it('attributes half-pennies once and reverses only previously recognized amounts', () => {
+    const lines = [
+      line('230201', 10000n, 0n, 'div-a'), line('410101', 0n, 10000n, 'div-a'),
+      line('510205', 6001n, 0n, 'div-a'), line('230101', 0n, 6001n, 'div-a'),
+    ];
+    const link = { journalEntryId: 'journal', totalMinor: 10000n, settledMinor: 5000n };
+    const cost = (opening: bigint, closing: bigint) => {
+      const totals = new Map<string, { dr: bigint; cr: bigint }>();
+
+      applySettledCashLines(lines, {
+        ...link, settledMinor: closing, opening: { ...link, settledMinor: opening },
+      }, totals);
+
+      expect([...totals.values()].reduce((sum, value) => sum + value.dr - value.cr, 0n)).toBe(0n);
+
+      return totals.get('510205');
+    };
+
+    expect(cost(0n, 5000n)).toEqual({ dr: 3001n, cr: 0n });
+    expect(cost(5000n, 10000n)).toEqual({ dr: 3000n, cr: 0n });
+    expect(cost(5000n, 5000n)).toBeUndefined();
+    expect(cost(5000n, 0n)).toEqual({ dr: 0n, cr: 3001n });
+  });
+
   it('never reports more cash revenue than settled receipts', () => {
     const lines = [
       line('230201', 100_000n, 0n, 'div-a'),

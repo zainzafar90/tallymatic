@@ -103,7 +103,7 @@ export async function runTreasuryAndBudgetEngine(
     const entryRows = await tx.select().from(journalEntries).where(eq(journalEntries.organizationId, org));
     const lineRows = await tx.select().from(journalLines).where(eq(journalLines.organizationId, org));
     const entries = assembleJournalEntries(entryRows, lineRows, new Map(acctRows.map(a => [a.id, a.code])));
-    const cashSettlements = await buildCashSettlementLinksTx(tx, { fromDate, toDate });
+    const cashSettlements = await buildCashSettlementLinksTx(tx, org, { fromDate, toDate });
 
     return computeTrialBalance(entries, catalog, { ...scope, basis: req.basis, cashSettlements });
   }

@@ -1,104 +1,94 @@
-import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
-import {
-  auditLogs,
-  orgMemberPolicies,
-  users,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { auditLogs, orgMemberPolicies, users, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import { ForbiddenError } from '../../infra/errors.js';
-import type { ActorRole } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { karachiPeriod } from '../../infra/karachi-period.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
-export interface AuditLogActor {
-  actorId?: string;
-  actorRole: ActorRole;
-  hideCostAndMargin?: boolean;
-  permissions?: Record<string, string[]>;
+interface AuditFilters {
+  organizationId: string;
+  auditUserId?: string;
+  auditType?: string;
+  auditEntityType?: string;
+  fromDate?: string;
+  toDate?: string;
+}
+
+async function assertAuditAccess(tx: TezAccountTx, organizationId: string, actor: CostActorContext) {
+  const hideCost = await isCostHiddenForActorTx(
+    tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin
+  );
+  const canAudit = actor.actorRole === 'owner' ||
+    (actor.permissions !== undefined ? Boolean(actor.permissions.audit_log?.includes('view')) : actor.actorRole === 'manager');
+
+  if (!canAudit || hideCost) {
+    throw new ForbiddenError('Activity history requires audit_log:view and cost visibility');
+  }
+}
+
+export function auditConditions(filters: AuditFilters) {
+  const { organizationId, auditUserId, auditType, auditEntityType } = filters;
+  const byUser = auditUserId === 'system' ? isNull(auditLogs.actorId) : eq(auditLogs.actorId, auditUserId ?? '');
+
+  return and(
+    eq(auditLogs.organizationId, organizationId),
+    auditUserId ? byUser : undefined,
+    auditType ? eq(auditLogs.eventType, auditType) : undefined,
+    auditEntityType ? eq(auditLogs.entityType, auditEntityType) : undefined,
+    karachiPeriod(auditLogs.createdAt, filters)
+  );
+}
+
+export const auditMember = and(
+  eq(orgMemberPolicies.organizationId, auditLogs.organizationId),
+  eq(orgMemberPolicies.userId, auditLogs.actorId)
+);
+
+export async function queryAuditOptions(db: TezAccountDb, organizationId: string, actor: CostActorContext) {
+  return withTenantTx(db, organizationId, async tx => {
+    await assertAuditAccess(tx, organizationId, actor);
+
+    const tenant = eq(auditLogs.organizationId, organizationId);
+    const records = await tx.selectDistinct({ type: auditLogs.eventType, entity: auditLogs.entityType }).from(auditLogs).where(tenant);
+    const actors = await tx.selectDistinct({ id: auditLogs.actorId, name: users.name }).from(auditLogs)
+      .leftJoin(orgMemberPolicies, auditMember).leftJoin(users, eq(users.id, orgMemberPolicies.userId))
+      .where(tenant).orderBy(users.name, auditLogs.actorId);
+
+    return {
+      types: [...new Set(records.map(r => r.type))].sort(),
+      entities: [...new Set(records.map(r => r.entity))].sort(),
+      users: actors.map(a => ({ id: a.id ?? 'system', name: a.name })),
+    };
+  }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }
 
 export async function queryAuditLogs(
   db: TezAccountDb,
-  params: {
-    organizationId: string;
-    entityType?: string;
-    eventType?: string;
-    fromDate?: string;
-    toDate?: string;
-    limit?: number;
-    offset?: number;
-    actor?: AuditLogActor;
-  }
+  params: AuditFilters & { actor: CostActorContext; limit?: number; offset?: number }
 ) {
-  return withTenantTx(
-    db,
-    params.organizationId,
-    async (tx) => {
-      if (params.actor) {
-        const hideCostPolicy = await isCostHiddenForActorTx(
-          tx,
-          params.organizationId,
-          params.actor.actorId,
-          params.actor.actorRole,
-          params.actor.permissions
-        );
-        const hideCost = Boolean(params.actor.hideCostAndMargin || hideCostPolicy);
-        const canAudit =
-          params.actor.actorRole === 'owner' ||
-          (params.actor.permissions !== undefined
-            ? Boolean(params.actor.permissions.audit_log?.includes('view'))
-            : params.actor.actorRole === 'manager');
+  return withTenantTx(db, params.organizationId, async tx => {
+    await assertAuditAccess(tx, params.organizationId, params.actor);
 
-        if (!canAudit || hideCost) {
-          throw new ForbiddenError('Activity history requires audit_log:view and cost visibility');
-        }
-      }
+    const where = auditConditions(params);
+    const limit = Math.min(Math.max(params.limit ?? 50, 1), 500);
+    const offset = Math.max(params.offset ?? 0, 0);
+    const rows = await tx.select({
+      id: auditLogs.id, eventType: auditLogs.eventType, entityType: auditLogs.entityType, entityId: auditLogs.entityId,
+      actorId: auditLogs.actorId, name: users.name, diffJson: auditLogs.diffJson, createdAt: auditLogs.createdAt,
+    }).from(auditLogs).leftJoin(orgMemberPolicies, auditMember).leftJoin(users, eq(users.id, orgMemberPolicies.userId))
+      .where(where).orderBy(desc(auditLogs.createdAt), auditLogs.id).limit(limit).offset(offset);
+    const [count] = await tx.select({ total: sql<number>`COUNT(*)::int` }).from(auditLogs).where(where);
 
-      const conds = [eq(auditLogs.organizationId, params.organizationId)];
-
-      if (params.entityType) {
-        conds.push(eq(auditLogs.entityType, params.entityType));
-      }
-
-      if (params.eventType) {
-        conds.push(eq(auditLogs.eventType, params.eventType));
-      }
-
-      if (params.fromDate) {
-        conds.push(gte(auditLogs.createdAt, new Date(`${params.fromDate}T00:00:00.000Z`)));
-      }
-
-      if (params.toDate) {
-        conds.push(lte(auditLogs.createdAt, new Date(`${params.toDate}T23:59:59.999Z`)));
-      }
-
-      const limit = Math.min(Math.max(params.limit ?? 50, 1), 500);
-      const offset = Math.max(params.offset ?? 0, 0);
-      const [rows, policyRows, [countRow]] = await Promise.all([
-        tx.select().from(auditLogs).where(and(...conds)).orderBy(desc(auditLogs.createdAt), desc(auditLogs.id)).limit(limit).offset(offset),
-        tx.select({ userId: orgMemberPolicies.userId }).from(orgMemberPolicies),
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(auditLogs).where(and(...conds)),
-      ]);
-
-      const ids = [...new Set(policyRows.map((p) => p.userId))];
-      const userRows = ids.length > 0
-        ? await tx.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids))
-        : [];
-      const userById = new Map(userRows.map((u) => [u.id, u.name]));
-
-      return {
-        total: countRow?.cnt ?? rows.length,
-        rows: rows.map((r) => ({
-          id: r.id,
-          eventType: r.eventType,
-          entityType: r.entityType,
-          entityId: r.entityId,
-          actorName: r.actorId ? (userById.get(r.actorId) ?? 'Staff') : 'System',
-          diffJson: r.diffJson,
-          createdAt: r.createdAt.toISOString(),
-        })),
-      };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
+    return {
+      total: count?.total ?? rows.length,
+      rows: rows.map(r => ({
+        id: r.id,
+        eventType: r.eventType,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        actorName: r.name ?? r.actorId ?? 'System',
+        diffJson: r.diffJson,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    };
+  }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

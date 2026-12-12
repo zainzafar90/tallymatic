@@ -154,6 +154,8 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Sale Recovery Summary (By Date)', variant: 'receipts_daily' },
       { label: 'Sale Recovery Summary (By Customers)', variant: 'receipts_by_customer' },
       { label: 'Sale Recovery (By Creation Date)', variant: 'receipts_by_creation' },
+      { label: 'Sale Recovery with Invoice Data (Receipt Date)', variant: 'receipts_invoice_recovery' },
+      { label: 'Sale Recovery with Invoice Data (Invoice Date)', variant: 'receipts_invoice_recovery_by_invoice_date' },
       { label: 'Sales and Recovery Data with Comparative', variant: 'recovery_comparative' },
     ],
   }),
@@ -199,12 +201,14 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Sale Quotations Summary By Products', variant: 'sq_products' },
       { label: 'Sale Quotations Detail Closed', variant: 'sq_closed' },
       { label: 'Sale Quotations Detail Pending', variant: 'sq_pending' },
+      { label: 'Aged Sale Quotations Detail (Currently Open)', variant: 'sq_aged_pending' },
       { label: 'Sale Quotations Summary By Customer', variant: 'sq_by_customer' },
       { label: 'Rejected Sale Quotations', variant: 'sq_rejected' },
       { label: 'Rejected Sale Quotations Detail', variant: 'sq_rejected_detail' },
       { label: 'Sale Orders By Date', variant: 'so_by_date' },
       { label: 'Sale Orders By Status', variant: 'so_by_status' },
       { label: 'Sale Orders Detail By Date', variant: 'so_detail' },
+      { label: 'Aged Sale Orders Detail (Currently Open)', variant: 'so_aged_pending' },
       { label: 'Sale Orders Summary By Products', variant: 'so_products' },
       { label: 'Sale Orders Detail Closed', variant: 'so_closed' },
       { label: 'Sale Orders Detail OverBilled', variant: 'so_overbilled' },
@@ -297,6 +301,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Bank Payments', variant: 'bank_payments' },
       { label: 'Bank Transfers', variant: 'bank_transfers' },
       { label: 'Bank Activity Summary', variant: 'bank_activity_summary' },
+      { label: 'Grouped Bank Activity', variant: 'bank_grouped' },
       { label: 'Bank Activity', variant: 'bank_activity' },
       { label: 'Bank Reconciled Items', variant: 'bank_reconciled' },
       { label: 'Bank Un-Reconciled Items', variant: 'bank_unreconciled' },
@@ -377,8 +382,12 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'GST Rates List', variant: 'gst_rates' },
       { label: 'GST Sales Lines by Posted Rate', variant: 'gst_sales_lines' },
       { label: 'ADT Control Movements by Month', variant: 'adt_annual' },
+      { label: 'ADT Control Activity by Voucher', variant: 'adt_control_detail' },
+      { label: 'ADT Control Summary by Linked Rate Code', variant: 'adt_control_rate' },
       { label: 'ADT Rates List', variant: 'adt_rates' },
       { label: 'FED Control Movements by Month', variant: 'fed_annual' },
+      { label: 'FED Control Activity by Voucher', variant: 'fed_control_detail' },
+      { label: 'FED Control Summary by Linked Rate Code', variant: 'fed_control_rate' },
       { label: 'FED Rates List', variant: 'fed_rates' },
       { label: 'Annexure H1 — All Products Stock Statement (IRIS)', variant: 'iris_h1' },
       { label: 'Supplier Purchases & Input Tax', variant: 'iris_j' },
@@ -397,6 +406,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Customer WHT by Date', variant: 'wht_advance_daily' },
       { label: 'Customer WHT by Customer', variant: 'wht_advance_customer' },
       { label: 'Customer WHT by Month', variant: 'wht_advance_monthly' },
+      { label: 'Customer WHT Vouchers Without Recorded Rates', variant: 'wht_advance_unrated' },
       { label: 'Sales Invoices and Credits with Allocated WHT by Date', variant: 'wht_sales_date' },
       { label: 'Sales Invoices and Credits with Allocated WHT by Customer', variant: 'wht_sales_customer' },
       { label: 'Supplier Bills with WHT by Date', variant: 'wht_bills_deductions_date' },
@@ -406,6 +416,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'FBR WHT Payments by Date', variant: 'wht_remittances' },
       { label: 'FBR WHT Payment Summary by Date', variant: 'wht_remittances_daily' },
       { label: 'WHT Deductions and FBR Payments by Month', variant: 'wht_monthly' },
+      { label: 'Supplier WHT Deductions and Unassigned FBR Payments', variant: 'wht_deductions_supplier_control' },
       { label: 'WHT Deductions by Rate Code', variant: 'wht_deductions_rate' },
       { label: 'WHT Rates List', variant: 'wht_rates' },
       { label: 'Supplier Bills and Credits with Allocated WHT by Date', variant: 'wht_bills_date' },
@@ -432,6 +443,8 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Commission by Salesperson', variant: 'commission_by_seller' },
       { label: 'Commission Changes After Accrual', variant: 'commission_changes' },
       { label: 'Posted Commission Statement', variant: 'commission_accruals' },
+      { label: 'Invoice Commission Estimates by Salesperson and Product Attribution', variant: 'commission_seller_products' },
+      { label: 'Invoice Commission Estimates by Product Attribution', variant: 'commission_products' },
     ],
   }),
   def({
@@ -551,6 +564,7 @@ const STATUS_OPTIONS: Record<string, readonly string[]> = {
 };
 
 const REPORT_STATUSES: Record<string, readonly string[]> = {
+  sq_aged_pending: ['in_progress'], so_aged_pending: ['approved', 'dispatched'],
   sq_pending: ['in_progress'], sq_closed: ['ordered', 'invoiced'],
   sq_rejected: ['rejected'], sq_rejected_detail: ['rejected'],
   so_pending: ['approved', 'dispatched'], so_closed: ['completed', 'fulfilled'],
@@ -596,9 +610,10 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const assets = engineId === 'fixed_assets';
   const project = engineId === 'projects_accounting' || variant === 'project_budget_comparative';
   const projectBank = ['project_payments', 'project_receipts', 'project_cash_flow', 'project_cash_summary'].includes(variant);
-  const nominal = variant === 'nominal_directory' || variant === 'assembly_nominals' || variant === 'project_activity';
+  const nominal = variant === 'nominal_directory' || variant === 'nominal_activities' || variant === 'assembly_nominals' || variant === 'project_activity';
   const invoiceStatement = variant === 'customer_invoice_statement_detail';
-  const includeOpening = variant.startsWith('combined_statement') || (projectBank && variant !== 'project_cash_summary') || variant === 'project_activity';
+  const includeOpening = variant.startsWith('combined_statement') || (projectBank && variant !== 'project_cash_summary')
+    || variant === 'project_activity' || variant === 'bank_grouped';
   const order = engineId === 'order_pipeline';
   const note = engineId === 'fulfillment_notes';
   const serial = engineId === 'serial_trace';
@@ -607,7 +622,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const bank = engineId === 'cash_bank_reconciliation';
   const salesAnalysis = sales && (variant.endsWith('_performance') || variant.endsWith('_field') || variant.endsWith('_recency'));
   const workforce = engineId === 'workforce_commissions' || variant === 'sales_customer_performance';
-  const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller'].includes(variant);
+  const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller', 'commission_seller_products'].includes(variant);
   const ledger = engineId === 'financial_statements' || engineId === 'ledger_activity';
   const scope = REPORT_ENGINES.find(e => e.id === engineId)?.partyScope;
   const balanceSummary = engineId === 'party_statements' && variant.endsWith('_summary');
@@ -691,15 +706,15 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     saleType: ['seller_summary', 'seller_detail'].includes(variant), fieldSource: fieldSource(),
     excludeZero: balanceSummary,
     comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
-    sales: sales || source === 'sales' || invoiceStatement || ['customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
-      'receipts_by_creation', 'recovery_comparative'].includes(variant),
-    bills: bills || source === 'purchases' || source === 'billNominals' || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
+    sales: sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
+      'receipts_by_creation', 'recovery_comparative', 'commission_seller_products'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
+    bills: bills || ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source ?? '') || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
     bank: bank || projectBank || Boolean(source?.startsWith('bank')),
     rateCode: rateList || variant === 'wht_deductions_rate' || variant.startsWith('wht_bills_deductions_'),
     regionCode: rateList, party: partyScope(),
     docType: invoiceStatement || (documents && !variant.endsWith('_recency') && !variant.includes('_deductions_')) || ['sales', 'purchases', 'billNominals'].includes(source ?? ''),
     numbers: !pivot && (documents || order || note || family === 'receipts' || family === 'payments'),
-    inventory: category, product: category || serial,
+    inventory: category || serial, product: category || serial,
     warehouse: warehouseStock || note || serial,
     businessUnit: (engineId === 'sales_register' && variant !== 'sales_opening') || (ledger && variant !== 'nominal_directory') || family === 'sq' || family === 'so',
     statuses: directory ? ['active', 'inactive'] : reportStatuses(family, variant),

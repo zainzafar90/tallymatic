@@ -45,6 +45,7 @@ export function BillPostSave({ posted, currencyPrefix, onNew, onClose }: BillPos
         title={posted?.number ?? ''}
         basePdfUrl={posted ? `/api/purchases/bills/${encodeURIComponent(posted.id)}/pdf` : null}
         filename={posted?.number ?? 'supplier-bill'}
+        documentType="VI"
         supportsThermal
         onClose={() => setPrintOpen(false)}
       />

@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { auditConditions, auditMember } from '../governance/governance-audit.query.js';
 import { reportTable } from './report-table.js';
 import { resolveReportVariant } from '@tezaccount/shared';
 import { auditLogs, orgMemberPolicies as policy, roles, users, type TezAccountTx } from '@tezaccount/db';
@@ -70,14 +71,14 @@ export async function runAnalyticsAndAuditEngine(
   }
 
   const logs = await tx.select({
+    date: sql<string>`to_char(${auditLogs.createdAt} at time zone 'Asia/Karachi', 'YYYY-MM-DD')`,
     createdAt: auditLogs.createdAt, eventType: auditLogs.eventType, entityType: auditLogs.entityType,
-    actorId: auditLogs.actorId, entityId: auditLogs.entityId,
-  }).from(auditLogs).where(and(
-    eq(auditLogs.organizationId, req.organizationId),
-    req.fromDate ? sql`${auditLogs.createdAt} >= ${req.fromDate}::date::timestamp at time zone 'Asia/Karachi'` : undefined,
-    req.toDate ? sql`${auditLogs.createdAt} < (${req.toDate}::date + 1)::timestamp at time zone 'Asia/Karachi'` : undefined
-  )).orderBy(desc(auditLogs.createdAt), auditLogs.id);
+    actorId: auditLogs.actorId, name: users.name, entityId: auditLogs.entityId,
+  }).from(auditLogs).leftJoin(policy, auditMember).leftJoin(users, eq(users.id, policy.userId))
+    .where(auditConditions(req)).orderBy(desc(auditLogs.createdAt), auditLogs.id);
   const rows = logs.map((l) => ({
+    date: l.date,
+    name: l.name ?? l.actorId ?? 'System',
     timestamp: l.createdAt.toISOString(),
     eventType: l.eventType,
     entityType: l.entityType,
@@ -93,9 +94,11 @@ export async function runAnalyticsAndAuditEngine(
     generatedAt: new Date().toISOString(),
     emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
     columns: [
-      { key: 'timestamp', label: 'Timestamp', type: 'string' },
+      { key: 'date', label: 'Date', type: 'string' },
+      { key: 'name', label: 'Name', type: 'string' },
       { key: 'eventType', label: 'Event', type: 'string' },
       { key: 'entityType', label: 'Entity', type: 'string' },
+      { key: 'timestamp', label: 'Timestamp', type: 'string' },
       { key: 'actor', label: 'Actor', type: 'string' },
       { key: 'entityId', label: 'Entity ID', type: 'string' },
     ],

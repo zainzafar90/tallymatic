@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, type SQL } from 'drizzle-orm';
 import {
   products,
   salesInvoiceLines,
@@ -41,18 +41,16 @@ export function rowsToCsv<T extends Record<string, string | number | boolean | n
 }
 
 export async function queryIrisAnnexH1Tx(
-  tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string; productId?: string; categoryId?: string }
+  tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string }, productFilter?: SQL
 ) {
   const period = await assertIrisAnnexAllowedTx(tx, 'H1', opts);
   const [prodRows, invRows, lineRows, purchased, whRows, layers] = await Promise.all([
-    tx.select().from(products).where(and(
-      opts?.productId ? eq(products.id, opts.productId) : undefined,
-      opts?.categoryId ? eq(products.categoryId, opts.categoryId) : undefined
-    )).orderBy(asc(products.code)),
+    tx.select().from(products).where(and(eq(products.organizationId, period.organizationId), productFilter)).orderBy(asc(products.code)),
     queryTaxDocumentsTx(tx, 'sales', period),
-    tx.select().from(salesInvoiceLines),
+    tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.organizationId, period.organizationId)),
     queryPurchasedQuantitiesTx(tx, period),
-    tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses),
+    tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses)
+      .where(eq(warehouses.organizationId, period.organizationId)),
     reconstructHistoricalLayersTx(tx, period.organizationId, period.toDate),
   ]);
   const invSignById = new Map(invRows.map(i => [i.id, i.sign]));
@@ -115,7 +113,7 @@ export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: st
   const period = await assertIrisAnnexAllowedTx(tx, 'J', opts);
 
   const [supRows, billRows, payRows] = await Promise.all([
-    tx.select().from(suppliers).orderBy(asc(suppliers.accountNumber)),
+    tx.select().from(suppliers).where(eq(suppliers.organizationId, period.organizationId)).orderBy(asc(suppliers.accountNumber)),
     queryTaxDocumentsTx(tx, 'purchases', period),
     queryWithholdingTx(tx, 'supplier', period),
   ]);

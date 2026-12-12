@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq } from 'drizzle-orm';
 import { customers, type TezAccountTx } from '@tezaccount/db';
@@ -17,7 +18,7 @@ const balance = { key: 'balance', label: 'Balance', type: 'number' } as const;
 async function outstanding(tx: TezAccountTx, req: ReportRunRequest, digits: number) {
   const docs = await loadHistoricalOpenDocsTx(tx, req.organizationId, 'customer', req.toDate ?? todayIsoDate());
   const parties = await tx.select({ id: customers.id, party: customers.businessName, account: customers.accountNumber })
-    .from(customers).where(and(eq(customers.organizationId, req.organizationId), masterFieldFilter(customers.customFields, req), req.partyId ? eq(customers.id, req.partyId) : undefined))
+    .from(customers).where(and(eq(customers.organizationId, req.organizationId), masterFieldFilter(customers.customFields, req), matchesSelection(customers.id, req.partyId, req.customerIds)))
     .orderBy(customers.accountNumber);
   const ordered = docs.filter(d => !req.fromDate || d.date >= req.fromDate)
     .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));

@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { reportProductFilterTx } from './report-product-filter.js';
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import {
@@ -161,7 +162,7 @@ export async function orderPoints(tx: TezAccountTx, req: ReportRunRequest, pivot
       masterFieldFilter(party.customFields, req),
       eq(header.organizationId, org), purchase ? undefined : eq(so.docType, 'SO'), reportPeriod(date, req),
       inArray(header.status, ['approved', 'partially_fulfilled', 'dispatched', 'completed', 'fulfilled']),
-      req.partyId ? eq(partyId, req.partyId) : undefined, await reportProductFilterTx(tx, req)
+      matchesSelection(partyId, req.partyId, purchase ? req.supplierIds : req.customerIds), await reportProductFilterTx(tx, req)
     ));
 
   return rows.map(l => {

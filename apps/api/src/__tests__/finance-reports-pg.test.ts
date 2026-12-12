@@ -109,8 +109,36 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Management statements', () => {
 
     const [bank] = await withTenantTx(db, orgId, tx => tx.select().from(accounts)
       .where(and(eq(accounts.organizationId, orgId), eq(accounts.code, codes.CURRENT_BANK))));
-    const directory = await run('nominal_directory', { sectionId: bank?.sectionId, nominalId: bank?.id });
+    if (!bank) {
+      throw new Error('Bank fixture missing');
+    }
 
+    const directory = await run('nominal_directory', { sectionId: bank.sectionId, nominalId: bank.id });
+    const selected = { sectionIds: [bank.sectionId, crypto.randomUUID()], nominalIds: [bank.id, crypto.randomUUID()] };
+
+    expect((await run('nominal_directory', selected)).rows).toEqual(directory.rows);
+    expect((await request('reports/run', { engineId, presetName: 'trial_balance', basis: 'cash', ...selected })).status).toBe(400);
+    expect((await run('nominal_directory', { ...selected, sectionIds: [crypto.randomUUID()] })).rows).toEqual([]);
+
+    const activity = { engineId: 'ledger_activity', ...selected };
+    const ledger = await run('nominal_activities', activity);
+
+    expect(ledger.rows).toMatchObject([
+      { code: codes.CURRENT_BANK, debit: 0, credit: 180.01 },
+      { code: codes.CURRENT_BANK, debit: 50, credit: 0 },
+    ]);
+    expect((await run('nominal_activities', { ...activity, basis: 'cash' })).rows).toEqual([]);
+    expect((await run('nominal_activities', { ...activity, sectionIds: [crypto.randomUUID()] })).rows).toEqual([]);
+    const hiddenBank = await executeReportEngine(db, {
+      ...activity, organizationId: orgId, presetName: 'nominal_activities', actorRole: 'manager', dataset: 'sales', basis: 'accrual',
+      actorPermissions: { gl_daybook: ['view'], cost_visibility: ['view'] },
+    });
+
+    expect(hiddenBank.rows).toEqual([]);
+    const journalSummary = await run('journal_day_book', { engineId: 'ledger_activity' });
+
+    expect(journalSummary.rows).toHaveLength(3);
+    expect(journalSummary.rows.every(row => row.totalCredit === row.totalDebit)).toBe(true);
     expect(directory.rows).toEqual([expect.objectContaining({ code: codes.CURRENT_BANK, currency: 'PKR', status: 'active' })]);
 
     for (const presetName of ['nominal_directory', 'trial_balance_six_columns', 'periodic_balance_sheet']) {

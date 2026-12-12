@@ -1,3 +1,4 @@
+import type { PostLandedCostInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export interface ManufacturingOverviewDto {
@@ -36,6 +37,8 @@ export interface ManufacturingOverviewDto {
   landedCosts: Array<{
     id: string;
     voucherNo: string;
+    lcId: string | null;
+    lcNumber: string | null;
     reference: string;
     shipmentRef?: string | null;
     date: string;
@@ -93,10 +96,10 @@ export const manufacturingApi = {
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
-  postLandedCost: (body: Record<string, unknown>) =>
+  postLandedCost: ({ body, key }: { body: PostLandedCostInput; key: string }) =>
     requestJson<{ ok: boolean; landedCost: { voucherNo: string } }>('/api/manufacturing/landed-costs', {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'Idempotency-Key': key },
       body: JSON.stringify(body),
     }),
   openLc: (body: Record<string, unknown>) =>

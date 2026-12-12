@@ -11,6 +11,7 @@ export interface CashBasisSettlementLink {
   settledMinor: MinorUnits;
   totalMinor: MinorUnits;
   byBusinessUnit?: Record<string, UnitCashSettlementRatio>;
+  opening?: Omit<CashBasisSettlementLink, 'opening'>;
 }
 
 const INVENTORY_COGS_CODES = new Set(['510205', '230101', '230102']);
@@ -72,11 +73,13 @@ function scaleSideBalanced(amounts: MinorUnits[], targetSum: MinorUnits, sideTot
   return out;
 }
 
-function scaleBalancedSubset(
-  subset: JournalLineInput[],
+type SettledLine<T> = (line: T, debit: MinorUnits, credit: MinorUnits) => void;
+
+function scaleBalancedSubset<T extends JournalLineInput>(
+  subset: T[],
   settledMinor: MinorUnits,
   totalMinor: MinorUnits,
-  totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>
+  emit: SettledLine<T>
 ): void {
   if (subset.length === 0 || totalMinor <= 0n || settledMinor <= 0n) {
     return;
@@ -102,7 +105,7 @@ function scaleBalancedSubset(
       continue;
     }
 
-    addAccountTotals(totals, line.accountCode, scaledDr[index] ?? 0n, scaledCr[index] ?? 0n);
+    emit(line, scaledDr[index] ?? 0n, scaledCr[index] ?? 0n);
   }
 }
 
@@ -113,10 +116,10 @@ function isBalanced(subset: JournalLineInput[]): boolean {
   );
 }
 
-export function applySettledCashLines(
-  lines: JournalLineInput[],
+function scaleSettlement<T extends JournalLineInput>(
+  lines: T[],
   settlement: CashBasisSettlementLink,
-  totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>,
+  emit: SettledLine<T>,
   businessUnitId?: string,
   projectId?: string
 ): void {
@@ -136,7 +139,7 @@ export function applySettledCashLines(
     return;
   }
 
-  const byUnit = new Map<string, JournalLineInput[]>();
+  const byUnit = new Map<string, T[]>();
 
   for (const line of scoped) {
     const key = line.businessUnitId ?? '__shared__';
@@ -147,7 +150,7 @@ export function applySettledCashLines(
   }
 
   if (byUnit.size > 1 && isBalanced(scoped) && [...byUnit.values()].some((subset) => !isBalanced(subset))) {
-    scaleBalancedSubset(scoped, settlement.settledMinor, settlement.totalMinor, totals);
+    scaleBalancedSubset(scoped, settlement.settledMinor, settlement.totalMinor, emit);
 
     return;
   }
@@ -171,10 +174,46 @@ export function applySettledCashLines(
     const cogsCr = cogsLines.reduce((acc, line) => acc + line.creditBaseMinor, 0n);
 
     if (revDr === revCr && cogsDr === cogsCr) {
-      scaleBalancedSubset(revenueLines, ratio.settledMinor, ratio.totalMinor, totals);
-      scaleBalancedSubset(cogsLines, ratio.settledMinor, ratio.totalMinor, totals);
+      scaleBalancedSubset(revenueLines, ratio.settledMinor, ratio.totalMinor, emit);
+      scaleBalancedSubset(cogsLines, ratio.settledMinor, ratio.totalMinor, emit);
     } else {
-      scaleBalancedSubset(unitLines, ratio.settledMinor, ratio.totalMinor, totals);
+      scaleBalancedSubset(unitLines, ratio.settledMinor, ratio.totalMinor, emit);
     }
   }
+}
+
+export function forEachSettledCashLine<T extends JournalLineInput>(
+  lines: T[], settlement: CashBasisSettlementLink, emit: SettledLine<T>, businessUnitId?: string, projectId?: string
+): void {
+  if (!settlement.opening) {
+    scaleSettlement(lines, settlement, emit, businessUnitId, projectId);
+
+    return;
+  }
+
+  const movement = new Map<T, bigint>();
+  const accumulate = (sign: bigint): SettledLine<T> => (line, debit, credit) => {
+    movement.set(line, (movement.get(line) ?? 0n) + sign * (debit - credit));
+  };
+
+  scaleSettlement(lines, settlement.opening, accumulate(-1n), businessUnitId, projectId);
+  scaleSettlement(lines, settlement, accumulate(1n), businessUnitId, projectId);
+
+  for (const [line, net] of movement) {
+    if (net !== 0n) {
+      emit(line, net > 0n ? net : 0n, net < 0n ? -net : 0n);
+    }
+  }
+}
+
+export function applySettledCashLines(
+  lines: JournalLineInput[],
+  settlement: CashBasisSettlementLink,
+  totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>,
+  businessUnitId?: string,
+  projectId?: string
+) {
+  forEachSettledCashLine(lines, settlement, (line, dr, cr) => {
+    addAccountTotals(totals, line.accountCode, dr, cr);
+  }, businessUnitId, projectId);
 }

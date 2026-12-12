@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { Plug, Upload } from 'lucide-react';
+import { MessageSquareText, Plug, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -10,6 +10,9 @@ import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
+import { SmsLog } from './sms-log';
 import { IntegrationDrawer } from './integration-drawer';
 import { OctalImportDrawer } from './octal-import-drawer';
 import { PlatformOverviewCards } from './platform-overview-cards';
@@ -29,7 +32,9 @@ export function PlatformPage() {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('platform');
   const query = usePlatformOverview();
-  const [drawer, setDrawer] = useState<'none' | 'import' | 'integration'>('none');
+  const { data: session } = useSessionQuery();
+  const canReadSms = hasSessionPermission(session, 'whatsapp_reminders', 'view');
+  const [drawer, setDrawer] = useState<'none' | 'import' | 'integration' | 'sms'>('none');
   const muts = usePlatformMutations(
     (msg, keepOpen) => {
       toast.success(msg);
@@ -58,6 +63,11 @@ export function PlatformPage() {
         subtitle={t('page.subtitle')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canReadSms && (
+              <Button size="xs" variant="outline" onClick={() => setDrawer('sms')}>
+                <MessageSquareText className="size-3.5" /> {t('smsLog.title')}
+              </Button>
+            )}
             <Button size="xs" variant="outline" onClick={() => setDrawer('integration')}>
               <Plug className="size-3.5" /> {t('page.connectors')}
             </Button>
@@ -127,6 +137,7 @@ export function PlatformPage() {
       </div>
 
       <PlatformOverviewCards data={d} currencyPrefix={currencyPrefix} />
+      {canReadSms && drawer === 'sms' && <SmsLog onClose={() => setDrawer('none')} />}
 
       <SheetDialog isOpen={drawer === 'import'} onClose={() => setDrawer('none')} title={t('dialogs.import')}>
         <OctalImportDrawer

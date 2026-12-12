@@ -46,8 +46,10 @@ test('sales summaries retain the selected Product across batch, category and Cus
     await page.getByRole('option', { name: label, exact: true }).click();
 
     if (label === 'Product Sale Summary (By Batch)') {
-      await dialog.getByRole('combobox', { name: 'Product', exact: true }).fill(code);
+      await dialog.getByRole('button', { name: 'Product', exact: true }).click();
+      await page.getByRole('combobox', { name: 'Type to search...' }).fill(code);
       await page.getByRole('option', { name: new RegExp(code) }).click();
+      await page.keyboard.press('Escape');
     }
 
     await run.click();
@@ -56,10 +58,12 @@ test('sales summaries retain the selected Product across batch, category and Cus
     await expect(rows.first().locator('td').last()).toHaveText('30.09');
   }
 
-  const categoryFilter = dialog.getByRole('combobox', { name: 'Category', exact: true });
+  const categoryFilter = dialog.getByRole('button', { name: 'Category', exact: true });
 
-  await categoryFilter.fill(category);
+  await categoryFilter.click();
+  await page.getByRole('combobox', { name: 'Type to search...' }).fill(category);
   await page.getByRole('option', { name: category, exact: true }).click();
+  await page.keyboard.press('Escape');
 
   const response = page.waitForResponse(r => r.url().endsWith('/api/reports/run'));
 

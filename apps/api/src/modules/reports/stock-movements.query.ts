@@ -1,7 +1,8 @@
+import { selectedValues } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { sql } from 'drizzle-orm';
 import type { TezAccountTx } from '@tezaccount/db';
-import { resolveCategorySubtreeIdsTx } from '../masters/category-tree.helper.js';
+import { reportCategoryIdsTx } from './report-product-filter.js';
 import type { ReportRunRequest } from './report-types.js';
 
 interface Movement extends Record<string, string | null> {
@@ -20,7 +21,8 @@ interface Movement extends Record<string, string | null> {
 
 export async function stockMovementsTx(tx: TezAccountTx, req: ReportRunRequest, asOfDate: string, finished = false) {
   const org = req.organizationId;
-  const categories = req.categoryId ? await resolveCategorySubtreeIdsTx(tx, org, [req.categoryId]) : null;
+  const categories = await reportCategoryIdsTx(tx, req);
+  const productIds = selectedValues(req.productId, req.productIds);
   const fields = masterFieldFilter(sql`p.custom_fields`, req);
   const result = await tx.execute<Movement>(sql`
     WITH layers AS (
@@ -36,7 +38,7 @@ export async function stockMovementsTx(tx: TezAccountTx, req: ReportRunRequest, 
         ))` : sql.empty()}
         ${fields ? sql`AND ${fields}` : sql.empty()}
         ${categories ? sql`AND p.category_id IN ${categories}` : sql.empty()}
-        ${req.productId ? sql`AND l.product_id = ${req.productId}` : sql.empty()}
+        ${productIds ? sql`AND l.product_id IN ${productIds}` : sql.empty()}
         ${req.warehouseId ? sql`AND l.warehouse_id = ${req.warehouseId}` : sql.empty()}
         ${req.serialNumber ? sql`AND lower(btrim(s.serial_number)) = lower(btrim(${req.serialNumber}))` : sql.empty()}
     ), movements AS (

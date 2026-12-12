@@ -105,6 +105,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Party and purchase reports', () => {
     const { closingBalance } = await ledger.json() as { closingBalance: number };
 
     expect(detail.totals.grandTotal).toBe(closingBalance);
+    expect((await run(party, 'customer_outstanding', { customerIds: [crypto.randomUUID()] })).rows).toEqual([]);
     expect((await run(party, 'customer_outstanding', { toDate: past })).rows).toMatchObject([{ amount: 1120.21 }]);
     expect((await run(party, 'customer_outstanding')).rows).toMatchObject([{ amount: 1000.18 }]);
     expect((await run(party, 'customer_statement_detail', { partyId: crypto.randomUUID() })).rows).toEqual([]);

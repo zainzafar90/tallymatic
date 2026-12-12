@@ -6,6 +6,8 @@ export type ReportPaper = z.infer<typeof reportPaperSchema>;
 export const REPORT_PRINT_PRESETS = [
   { variant: 'asset_register', key: 'assetRegisterPaper' },
   { variant: 'products_list', key: 'productsListPaper' },
+  { variant: 'journal_day_book', key: 'journalDayBookPaper' },
+  { variant: 'bank_grouped', key: 'groupedBankPaper' },
   { variant: 'bank_activity', key: 'bankActivityPaper' },
   { variant: 'lc_statement', key: 'lcStatementPaper' },
   { variant: 'adjustment_detail', key: 'adjustmentDetailPaper' },

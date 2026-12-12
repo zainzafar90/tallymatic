@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, eq } from 'drizzle-orm';
 import {
   priceListItems,
@@ -132,7 +133,7 @@ export async function runInventoryVariantTx(
 
   if (variant === 'stock_by_batch') {
     const lotRows = await tx.select().from(stockLots).where(and(eq(stockLots.organizationId, req.organizationId),
-      req.productId ? eq(stockLots.productId, req.productId) : undefined, req.warehouseId ? eq(stockLots.warehouseId, req.warehouseId) : undefined));
+      matchesSelection(stockLots.productId, req.productId, req.productIds), req.warehouseId ? eq(stockLots.warehouseId, req.warehouseId) : undefined));
     const lotById = new Map(lotRows.map((l) => [l.id, l]));
     const rows = sellableLayers.map((l) => {
       const prod = prodById.get(l.productId);

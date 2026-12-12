@@ -1,4 +1,5 @@
 import { useDocumentPrintLabels } from './document-print-labels';
+import { NamedPrintTemplates } from './named-print-templates';
 import { ReportPrintDefaults } from '../reports/report-print-controls';
 import { Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -86,6 +87,7 @@ export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }:
         </div>
       </div>
 
+      <NamedPrintTemplates templates={prefs.printTemplates ?? []} />
       <ReportPrintDefaults prefs={prefs} onSave={onSave} />
       <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-zinc-950/10 pt-4 sm:grid-cols-2 dark:border-white/10">
         <label

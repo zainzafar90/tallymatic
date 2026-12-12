@@ -1,5 +1,8 @@
-import { DOCUMENT_PRINT_DEFAULTS, type DocumentPreferences, type ReportPrintPreferences } from '@tezaccount/shared';
-import { requestJson } from '../../app/http-client';
+import {
+  type BarcodeTemplate, DOCUMENT_PRINT_DEFAULTS, type DocumentPreferences, type PrintTemplate,
+  type ReportPrintPreferences, type UpdateSmartSettingsInput,
+} from '@tezaccount/shared';
+import { ApiHttpError, requestJson } from '../../app/http-client';
 
 export interface SmartModulesDto {
   divisions: boolean;
@@ -19,6 +22,8 @@ export interface SmartModulesDto {
 }
 
 export interface SmartPreferencesDto extends DocumentPreferences, ReportPrintPreferences {
+  printTemplates?: PrintTemplate[];
+  barcodeTemplates?: BarcodeTemplate[];
   defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
   warnOnOversale: boolean;
   roundOffSales: boolean;
@@ -66,11 +71,11 @@ export function fetchSmartSettings(): Promise<SmartSettingsResponse> {
   return requestJson<SmartSettingsResponse>('/api/settings/smart');
 }
 
-export function updateSmartSettings(payload: {
-  modules?: Partial<SmartModulesDto>;
-  preferences?: Partial<SmartPreferencesDto>;
-  favouriteReports?: string[];
-}): Promise<{ ok: boolean; settings: SmartSettingsResponse }> {
+export function isTemplateConflict(error: unknown) {
+  return error instanceof ApiHttpError && error.status === 409;
+}
+
+export function updateSmartSettings(payload: UpdateSmartSettingsInput): Promise<{ ok: boolean; settings: SmartSettingsResponse }> {
   return requestJson('/api/settings/smart', {
     method: 'PUT',
     body: JSON.stringify(payload),

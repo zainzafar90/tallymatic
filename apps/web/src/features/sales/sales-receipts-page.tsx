@@ -164,6 +164,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
         title={pdfReceipt ? t('receipts.pdfTitleWithNo', { voucherNo: pdfReceipt.voucherNo }) : t('receipts.pdfTitle')}
         basePdfUrl={pdfReceipt ? `/api/sales/receipts/${encodeURIComponent(pdfReceipt.id)}/pdf` : null}
         filename={pdfReceipt?.voucherNo ?? 'customer-receipt'}
+        documentType="SR"
         sharePhone={pdfReceipt?.customerPhone}
         shareSummary={pdfReceipt ? t('receipts.shareSummary', { voucherNo: pdfReceipt.voucherNo, customer: pdfReceipt.customerName, settled: formatCurrency(pdfReceipt.totalSettled, currencyPrefix) }) : undefined}
         onClose={() => setPdfReceipt(null)}

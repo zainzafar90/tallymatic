@@ -79,6 +79,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Category selection on document lines
       const run = (extra = {}) => post<{ report: ReportExecutionResult }>('reports/run', { ...input, ...extra });
 
       expect((await run()).report.rows, presetName).toMatchObject([{ code: 'SCREEN', ...expected }]);
+      const multi = { categoryId: undefined, categoryIds: [parent.id, category.id], productIds: [line.productId, product.id] };
+
+      expect((await run(multi)).report.rows, presetName).toMatchObject([{ code: 'SCREEN', ...expected }]);
+      expect((await run({ ...multi, productIds: [line.productId, crypto.randomUUID()] })).report.rows).toEqual([]);
       expect((await run({ productId: line.productId })).report.rows).toEqual([]);
       expect((await run({ categoryId: crypto.randomUUID() })).report.rows).toEqual([]);
     }
@@ -95,6 +99,32 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Category selection on document lines
 
     expect(await orderLines('po_pending')).toMatchObject([{ code: 'SKU1', open: 6 }]);
     expect(await orderLines('po_closed')).toMatchObject([{ code: 'SCREEN', billed: 6, status: 'partially_fulfilled' }]);
+
+    const multi = { categoryIds: [parent.id, category.id], productIds: [line.productId, product.id] };
+
+    for (const presetName of ['stock_valuation', 'stock_movement']) {
+      const input = { engineId: 'inventory_valuation', presetName, ...multi };
+      const { report } = await post<{ report: ReportExecutionResult }>('reports/run', input);
+
+      expect(report.rows.length).toBeGreaterThan(0);
+      expect(JSON.stringify(report.rows)).toContain('SCREEN');
+      expect(JSON.stringify(report.rows)).not.toContain('SKU1');
+      const other = await post<{ report: ReportExecutionResult }>('reports/run', { ...input, productIds: [line.productId] });
+
+      expect(other.report.rows).toHaveLength(0);
+    }
+
+    const sales = { engineId: 'sales_register', presetName: 'sales_detail', ...multi };
+    const file = await request('reports/export', { ...sales, format: 'csv' });
+    const text = await file.text();
+
+    expect(file.status).toBe(200);
+    expect(text).toContain('20.06');
+    expect(text).not.toContain('SKU1');
+
+    for (const invalid of [{ categoryId }, { productId: line.productId }, { productIds: [] }, { presetName: 'sales_by_date' }]) {
+      expect((await request('reports/run', { ...sales, ...invalid })).status).toBe(400);
+    }
 
     const base = { engineId: 'sales_register', categoryId };
     const csv = await request('reports/export', { ...base, presetName: 'sales_detail', groupBy: 'party', format: 'csv' });

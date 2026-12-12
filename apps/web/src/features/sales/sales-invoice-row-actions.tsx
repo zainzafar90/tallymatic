@@ -29,7 +29,7 @@ export interface SalesInvoiceRowActionsProps {
     balanceDue: number;
   };
   defaultTpl: PrintTemplateKind;
-  onPrint: (tpl: PrintTemplateKind) => void;
+  onPrint: (tpl: PrintTemplateKind, manualStyle?: boolean) => void;
   onRecordReceipt: () => void;
   onDuplicate: () => void;
   onQuickReturn?: () => void;
@@ -77,7 +77,7 @@ export function SalesInvoiceRowActions({
               <MenuItem key={opt.tpl}>
                 <button
                   type="button"
-                  onClick={() => onPrint(opt.tpl)}
+                  onClick={() => onPrint(opt.tpl, true)}
                   className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-xs text-zinc-700 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10"
                 >
                   {t(opt.labelKey)}

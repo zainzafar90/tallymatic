@@ -1,6 +1,7 @@
-import type { DocumentTemplate } from '@tezaccount/shared';
+import type { DocumentTemplate, VoucherDocument } from '@tezaccount/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePrintTemplate } from '../../features/settings/use-print-template';
 import { Button } from './button';
 import { PdfDocumentViewer } from './pdf-document-viewer';
 import { SheetDialog } from './sheet-dialog';
@@ -12,6 +13,7 @@ export interface VoucherPdfModalProps {
   filename: string;
   supportsThermal?: boolean;
   defaultTemplate?: DocumentTemplate;
+  documentType?: VoucherDocument;
   sharePhone?: string;
   shareSummary?: string;
   onClose: () => void;
@@ -22,6 +24,7 @@ function VoucherPdfBody({
   filename,
   supportsThermal,
   defaultTemplate,
+  documentType,
   sharePhone,
   shareSummary,
 }: {
@@ -29,30 +32,39 @@ function VoucherPdfBody({
   filename: string;
   supportsThermal: boolean;
   defaultTemplate: DocumentTemplate;
+  documentType?: VoucherDocument;
   sharePhone?: string;
   shareSummary?: string;
 }) {
   const { t } = useTranslation('ui');
   const [override, setTemplate] = useState<DocumentTemplate>();
-  const template = override ?? defaultTemplate;
+  const named = usePrintTemplate(documentType);
+  const paper = named.selected?.style;
+  const template = paper ?? override ?? defaultTemplate;
   const separator = basePdfUrl.includes('?') ? '&' : '?';
   const pdfUrl = supportsThermal ? `${basePdfUrl}${separator}template=${template}` : basePdfUrl;
 
+  function changePaper(next: DocumentTemplate) {
+    named.setChoice('');
+    setTemplate(next);
+  }
+
   return (
     <div className="space-y-3">
+      {named.selector}
       {supportsThermal && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="xs" aria-pressed={template === 'a4'} variant={template === 'a4' ? 'dark' : 'outline'} onClick={() => setTemplate('a4')}>
+          <Button size="xs" aria-pressed={template === 'a4'} variant={template === 'a4' ? 'dark' : 'outline'} onClick={() => changePaper('a4')}>
             {t('voucher.a4')}
           </Button>
-          <Button size="xs" aria-pressed={template === 'mini80mm'} variant={template === 'mini80mm' ? 'dark' : 'outline'} onClick={() => setTemplate('mini80mm')}>
+          <Button size="xs" aria-pressed={template === 'mini80mm'} variant={template === 'mini80mm' ? 'dark' : 'outline'} onClick={() => changePaper('mini80mm')}>
             {t('voucher.thermal')}
           </Button>
         </div>
       )}
       <PdfDocumentViewer
         pdfUrl={pdfUrl}
-        filename={filename}
+        filename={named.filename(filename)}
         sharePhone={sharePhone}
         shareSummary={shareSummary}
       />
@@ -67,6 +79,7 @@ export function VoucherPdfModal({
   filename,
   supportsThermal = true,
   defaultTemplate = 'a4',
+  documentType,
   sharePhone,
   shareSummary,
   onClose,
@@ -83,6 +96,7 @@ export function VoucherPdfModal({
         filename={filename}
         supportsThermal={supportsThermal}
         defaultTemplate={defaultTemplate}
+        documentType={documentType}
         sharePhone={sharePhone}
         shareSummary={shareSummary}
       />

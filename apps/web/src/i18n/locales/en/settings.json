@@ -1,4 +1,44 @@
 {
+  "namedPrint": {
+    "title": "Document print templates",
+    "barcodes": "Barcode templates",
+    "help": "Save a name and style for one document type. A named default takes priority in print preview. Archiving it restores the usual style. Downloads include the template name.",
+    "type": "Document type",
+    "name": "Template name",
+    "style": "Style",
+    "default": "Default",
+    "add": "Save template",
+    "archive": "Archive",
+    "restore": "Restore",
+    "active": "Active",
+    "archived": "Archived",
+    "copy": "Print template",
+    "standard": "Standard copy",
+    "empty": "No saved templates for this document.",
+    "invalid": "Use a unique, filename-safe name. Up to 200 templates can be saved.",
+    "styles": {
+      "mini": "Mini slip (80 mm)",
+      "urdu": "Bilingual (Roman Urdu)",
+      "a4_en": "A4 English",
+      "delivery_note": "Delivery Note",
+      "a4": "A4",
+      "mini80mm": "80 mm thermal"
+    },
+    "types": {
+      "SI": "Sales Invoice",
+      "SC": "Sales Credit Note",
+      "SO": "Sales Order",
+      "SR": "Sales Receipt",
+      "GDNSI": "Delivery Note · Sales Invoice",
+      "GDNSO": "Goods Dispatch Note · Sales Order",
+      "VI": "Supplier Bill",
+      "VC": "Supplier Credit Note",
+      "PO": "Purchase Order",
+      "VP": "Supplier Payment",
+      "GRNPO": "Goods Receipt Note · Purchase Order",
+      "GRNVI": "Goods Receipt Note · Supplier Bill"
+    }
+  },
   "hub": {
     "title": "Settings",
     "groups": {
@@ -227,8 +267,12 @@
   "activity": {
     "title": "Activity History",
     "subtitle": "Every invoice posted, permission changed, bank reconciled, or setting saved is logged permanently.",
+    "allUsers": "All Users",
+    "system": "System",
+    "optionsFailed": "Could not load activity filters",
+    "period": "Dates follow Karachi time (PKT). ISO timestamps ending in Z are in UTC.",
     "recordType": "Record Type",
-    "action": "Action",
+    "action": "Action Type",
     "fromDate": "From Date",
     "toDate": "To Date",
     "restricted": "Only business owners and managers can view the organization activity history.",

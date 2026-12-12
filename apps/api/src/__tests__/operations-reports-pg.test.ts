@@ -93,6 +93,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Project, assembly and fixed asset re
     expect((await report('asset_depreciation', { fromDate: today })).rows).toEqual([]);
     expect((await report('asset_depreciation_journals', { depreciationMethod: 'wdv' })).rows).toEqual([]);
     expect((await report('asset_details', { assetCategory: 'Vehicles' })).rows).toEqual([]);
+    const groups = { assetCategories: ['Fixtures', 'Vehicles'], depreciationMethods: ['slm', 'wdv'] };
+
+    expect((await report('asset_disposal', groups)).rows).toMatchObject([{ proceeds: 1150 }]);
+    expect((await report('asset_disposal', { ...groups, depreciationMethods: ['wdv'] })).rows).toEqual([]);
     expect((await request('reports/run', { engineId: assets, branchId: crypto.randomUUID() })).status).toBe(400);
   });
 

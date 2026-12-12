@@ -8,13 +8,13 @@ import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/te
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { purchaseSuppliersTx } from './purchase-suppliers.query.js';
+import { printableBillReceiptIdsTx } from './supplier-bill-receipt.query.js';
 import {
   buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere, buildPurchasesOrders, type PurchasesFilterOpts,
 } from './purchases-query-filters.helper.js';
 
 export async function getPurchasesOverview(
-  db: TezAccountDb,
-  organizationId: string,
+  db: TezAccountDb, organizationId: string,
   actor?: { actorId?: string; actorRole: ActorRole; isOrgAdmin?: boolean; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> },
   opts?: PurchasesFilterOpts
 ) {
@@ -93,8 +93,9 @@ export async function getPurchasesOverview(
       const poIds = poRows.map((p) => p.id);
       const billIds = billRows.map((b) => b.id);
       const supplierIds = register ? [...poRows, ...billRows, ...payRows].map(row => row.supplierId).concat(opts?.supplierId ?? []) : undefined;
-      const [{ supRows, payableBySup }, poLineRows, sliceRows] = await Promise.all([
+      const [{ supRows, payableBySup }, receiptIds, poLineRows, sliceRows] = await Promise.all([
         purchaseSuppliersTx(tx, organizationId, !hideCost && canSup && (canVi || canVc || canPay), supplierIds),
+        canVi && hasActorPermission(actor, 'grn', 'view') && hasActorPermission(actor, 'grn', 'print') ? printableBillReceiptIdsTx(tx, billRows) : new Set<string>(),
         poIds.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), limit !== undefined ? inArray(purchaseOrderLines.purchaseOrderId, poIds) : sql`true`)) : Promise.resolve([]),
         billIds.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), limit !== undefined ? inArray(invoiceUnitSlices.documentId, billIds) : sql`true`)) : Promise.resolve([]),
       ]);
@@ -171,7 +172,7 @@ export async function getPurchasesOverview(
           return {
             id: bill.id, docType: bill.docType, origin: bill.origin, billNumber: bill.billNumber, sourcePoId: bill.sourcePoId,
             supplierId: bill.supplierId, supplierName: supNameById.get(bill.supplierId) ?? 'Supplier',
-            billDate: bill.billDate, dueDate: bill.dueDate, currencyCode: bill.currencyCode,
+            billDate: bill.billDate, dueDate: bill.dueDate, currencyCode: bill.currencyCode, canPrintGoodsReceipt: receiptIds.has(bill.id),
             exchangeRate: Number(bill.exchangeRate), shipmentRef: bill.shipmentRef, reference: bill.reference ?? '', notes: bill.notes ?? '',
             totalTxn: m(bill.totalTxnMinor || bill.totalMinor, ccyDigits),
             balanceDueTxn: m(bill.balanceDueTxnMinor || bill.balanceDueMinor, ccyDigits),

@@ -10,6 +10,7 @@ import type { VoidDocumentTarget } from '../../components/ui/void-document-dialo
 import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchasePdfTarget {
+  documentType?: 'VI' | 'VC' | 'VP' | 'GRNVI';
   title: string;
   url: string;
   filename: string;
@@ -159,6 +160,7 @@ export function PurchasePaymentsTable({
                             url: `/api/purchases/payments/${encodeURIComponent(pay.id)}/pdf`,
                             filename: pay.voucherNo,
                             supportsThermal: true,
+                            documentType: 'VP',
                             sharePhone: sup?.phone ?? undefined,
                             summary: t('payments.summary', {
                               number: pay.voucherNo,

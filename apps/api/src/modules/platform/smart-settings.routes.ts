@@ -64,7 +64,10 @@ export function createSmartSettingsRoutes(db: TezAccountDb, adminDb: TezAccountD
       path: '/api/settings/smart',
       tags: ['Platform & SaaS'],
       request: { body: { content: { 'application/json': { schema: updateSmartSettingsSchema } } } },
-      responses: { 200: { description: 'Updated organization smart settings' } },
+      responses: {
+        200: { description: 'Updated organization smart settings' },
+        409: { description: 'The saved templates have changed since editing began' },
+      },
     }),
     async (c) => {
       const body = c.req.valid('json');

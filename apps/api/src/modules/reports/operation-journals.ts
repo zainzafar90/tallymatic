@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { accounts, journalEntries as entry, journalLines as line, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
@@ -21,8 +22,8 @@ export async function operationJournals(
       .where(and(
         eq(line.organizationId, org), inArray(entry.id, ids.slice(i, i + 10000)), eq(entry.status, 'posted'),
         req.branchId ? eq(line.branchId, req.branchId) : undefined,
-        req.nominalId ? eq(accounts.id, req.nominalId) : undefined,
-        req.sectionId ? eq(accounts.sectionId, req.sectionId) : undefined
+        matchesSelection(accounts.id, req.nominalId, req.nominalIds),
+        matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds)
       )).orderBy(entry.entryDate, entry.voucherNo, entry.id, line.lineNo);
 
     postings.push(...lines);

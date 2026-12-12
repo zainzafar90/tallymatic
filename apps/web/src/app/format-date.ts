@@ -38,3 +38,11 @@ export function currentMonthPeriod(now: Date = new Date()): { month: string; fro
 
   return { month, from: range.from, to: range.to };
 }
+
+const karachiTimestamp = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Karachi', dateStyle: 'short', timeStyle: 'medium',
+});
+
+export function formatKarachiTimestamp(timestamp: string): string {
+  return karachiTimestamp.format(new Date(timestamp));
+}

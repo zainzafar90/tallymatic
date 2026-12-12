@@ -23,6 +23,11 @@ export function requireEngineForRequest(req: ReportRunRequest) {
 }
 
 export function requirePartyReportAccess(variant: string, hasAny: (keys: string[]) => boolean) {
+  if (variant.startsWith('receipts_invoice_recovery') && !hasAny(['sales_reports']) &&
+    !(hasAny(['sales_invoices']) && hasAny(['tranche_receipts']))) {
+    throw new ForbiddenError('Invoice recovery requires sales reports or both Invoice and Receipt access');
+  }
+
   if (ENGINE_BY_ID.get('workforce_commissions')?.presets.some(p => p.variant === variant) && !hasAny(['workforce_reports'])) {
     throw new ForbiddenError('Workforce reports require workforce_reports:view permission');
   }

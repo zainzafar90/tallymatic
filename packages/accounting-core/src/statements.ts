@@ -66,8 +66,8 @@ export function computeTrialBalance(
 
     const settlement = basis === 'cash' ? settlementMap.get(entry.id) : undefined;
 
-    if (settlement && settlement.totalMinor > 0n && settlement.settledMinor > 0n) {
-      /* Cash-basis settlements are already scoped to receipt dates in range */
+    if (settlement && settlement.totalMinor > 0n && (settlement.settledMinor > 0n || settlement.opening)) {
+      /* Links carry both period boundaries. */
       applySettledCashLines(entry.lines, settlement, totals, options?.businessUnitId, options?.projectId);
       continue;
     }

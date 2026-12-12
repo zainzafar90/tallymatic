@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
-test('sales detail filters and sorts every page and preserves that order in the full CSV', async ({ page, request }) => {
+test('sales detail filters and sorts every page and preserves that order in the full CSV', async ({ page, request }, info) => {
   const guard = attachBrowserErrorGuards(page);
   const suffix = crypto.randomUUID().slice(0, 8);
   const code = 'RPT-' + suffix;
@@ -36,8 +36,10 @@ test('sales detail filters and sorts every page and preserves that order in the 
 
   await preset.fill('Sale Invoices/Credits Detail (By Date)');
   await page.getByRole('option', { name: 'Sale Invoices/Credits Detail (By Date)', exact: true }).click();
-  await dialog.getByRole('combobox', { name: 'Product', exact: true }).fill(code);
+  await dialog.getByRole('button', { name: 'Product', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Type to search...' }).fill(code);
   await page.getByRole('option', { name: new RegExp(code) }).click();
+  await page.keyboard.press('Escape');
   await run.click();
   await expect(rows).toHaveCount(50);
   await expect(dialog.getByText(/^Total:/).locator('bdi')).toHaveText('5151');
@@ -52,6 +54,25 @@ test('sales detail filters and sorts every page and preserves that order in the 
   await total.click();
   await expect(rows).toHaveCount(50);
   await expect(rows.first().locator('td').last()).toHaveText('101');
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'View row 50', exact: true }).click();
+
+  const detail = page.getByRole('dialog').filter({ has: page.locator('dl') });
+
+  await expect(detail).toContainText('Row 50 of 101');
+  await expect(detail.locator('dd').last()).toHaveText('52');
+  await detail.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(detail).toContainText('Row 51 of 101');
+  await expect(detail.locator('dd').last()).toHaveText('51');
+  await expect(detail).toContainText(code);
+  await page.screenshot({ path: info.outputPath('sales-row-375.png') });
+  await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await expect(rows.first().locator('td').last()).toHaveText('51');
+  await page.setViewportSize({ width: 768, height: 960 });
+  await expect(page.getByRole('button', { name: 'View row 51', exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   const file = page.waitForEvent('download');
 

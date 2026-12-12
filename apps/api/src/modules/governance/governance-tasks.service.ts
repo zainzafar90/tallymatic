@@ -167,4 +167,4 @@ export async function deleteTask(
   });
 }
 
-export { queryAuditLogs } from './governance-audit.query.js';
+export { queryAuditLogs, queryAuditOptions } from './governance-audit.query.js';

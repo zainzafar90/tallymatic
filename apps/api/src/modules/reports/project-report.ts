@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { accounts, journalEntries as entry, journalLines as line, projects, type TezAccountTx } from '@tezaccount/db';
@@ -38,8 +39,8 @@ export async function runProjectReport(tx: TezAccountTx, req: ReportRunRequest, 
       eq(line.organizationId, org), inArray(entry.status, ['posted', 'reversed']), account,
       reportPeriod(entry.entryDate, opening ? { ...req, fromDate: undefined } : req),
       req.branchId ? eq(line.branchId, req.branchId) : undefined,
-      req.bankAccountId ? eq(accounts.id, req.bankAccountId) : undefined,
-      req.sectionId ? eq(accounts.sectionId, req.sectionId) : undefined, req.nominalId ? eq(accounts.id, req.nominalId) : undefined
+      matchesSelection(accounts.id, req.bankAccountId, req.bankAccountIds),
+      matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds), matchesSelection(accounts.id, req.nominalId, req.nominalIds)
     )).orderBy(projects.code, accounts.code, entry.entryDate, entry.createdAt, entry.id, line.lineNo);
   const amounts = [
     nominal ? { key: 'debit', label: 'Debit', type: 'number' } : { key: 'debit', label: 'Money In', type: 'number' },

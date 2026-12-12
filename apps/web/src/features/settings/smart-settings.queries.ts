@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { UpdateSmartSettingsInput } from '@tezaccount/shared';
 import {
   FALLBACK_SMART_SETTINGS,
   fetchSmartSettings,
   toggleFavouriteReportApi,
   updateSmartSettings,
-  type SmartModulesDto,
-  type SmartPreferencesDto,
   type SmartSettingsResponse,
 } from './smart-settings.api';
 
@@ -50,17 +49,11 @@ function writeCachedSmartSettings(orgId: string | null | undefined, settings: Sm
   }
 }
 
-type SmartPatch = {
-  modules?: Partial<SmartModulesDto>;
-  preferences?: Partial<SmartPreferencesDto>;
-  favouriteReports?: string[];
-};
-
 let serializedSaveTail: Promise<unknown> = Promise.resolve();
 let inFlightSaves = 0;
 let activeSmartOrgId: string | null = null;
 
-function enqueueSmartSave(payload: SmartPatch) {
+function enqueueSmartSave(payload: UpdateSmartSettingsInput) {
   inFlightSaves += 1;
   const next = serializedSaveTail
     .catch(() => undefined)
@@ -75,7 +68,7 @@ function enqueueSmartSave(payload: SmartPatch) {
 
 function mergeSmartPatch(
   prev: SmartSettingsResponse | undefined,
-  patch: SmartPatch
+  patch: UpdateSmartSettingsInput
 ): SmartSettingsResponse {
   const base = prev ?? FALLBACK_SMART_SETTINGS;
 
@@ -110,9 +103,14 @@ export function useUpdateSmartSettingsMutation() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: SmartPatch) => enqueueSmartSave(payload),
+    mutationFn: enqueueSmartSave,
     onMutate: (payload) => {
       void qc.cancelQueries({ queryKey: SMART_SETTINGS_KEY });
+
+      if (payload.expectedTemplates) {
+        return;
+      }
+
       const previous = qc.getQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY);
 
       qc.setQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY, (curr) => mergeSmartPatch(curr, payload));
@@ -130,7 +128,7 @@ export function useUpdateSmartSettingsMutation() {
         qc.setQueryData(SMART_SETTINGS_KEY, ctx.previous);
       }
 
-      void qc.invalidateQueries({ queryKey: SMART_SETTINGS_KEY });
+      return qc.invalidateQueries({ queryKey: SMART_SETTINGS_KEY });
     },
   });
 }

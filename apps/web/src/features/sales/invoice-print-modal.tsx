@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { useDateFormat } from '../../components/ui/date-text';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { usePrintTemplate } from '../settings/use-print-template';
 import { useSalesInvoiceDetail } from './sales-register.queries';
 
 export type PrintTemplateKind = 'mini' | 'urdu' | 'a4_en' | 'journal_fifo' | 'delivery_note';
@@ -14,6 +15,7 @@ export type PrintTemplateKind = 'mini' | 'urdu' | 'a4_en' | 'journal_fifo' | 'de
 export interface InvoicePrintModalProps {
   invoiceId: string | null;
   initialTemplate?: PrintTemplateKind;
+  manualStyle?: boolean;
   onClose: () => void;
 }
 
@@ -27,15 +29,18 @@ const TEMPLATES: Array<{ id: PrintTemplateKind; apiTemplate: string; labelKey: S
   { id: 'journal_fifo', apiTemplate: 'journal_fifo', labelKey: 'print.templates.journalFifo', costOnly: true },
 ];
 
-function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; initialTemplate: PrintTemplateKind }) {
-  const { t } = useTranslation('sales');
+function InvoicePdfBody({ invoiceId, initialTemplate, manualStyle }: { invoiceId: string; initialTemplate: PrintTemplateKind; manualStyle?: boolean }) {
+  const { t } = useTranslation(['sales', 'ui']);
   const dateFormat = useDateFormat();
   const [template, setTemplate] = useState<PrintTemplateKind>(initialTemplate);
   const detailQuery = useSalesInvoiceDetail(invoiceId);
   const data = detailQuery.data;
+  const source = data?.invoice.docType === 'SC' ? 'SC' : 'SI';
+  const type = template === 'delivery_note' ? 'GDNSI' : source;
+  const named = usePrintTemplate(!data || template === 'journal_fifo' ? undefined : type, manualStyle && type !== 'GDNSI');
   const hideCost = Boolean((data as { hideCostAndMargin?: boolean } | undefined)?.hideCostAndMargin);
   const availableTemplates = TEMPLATES.filter((tpl) => !tpl.costOnly || !hideCost);
-  const activeTpl = availableTemplates.find((tpl) => tpl.id === template) ?? availableTemplates[0];
+  const activeTpl = availableTemplates.find((tpl) => tpl.id === (named.selected?.style ?? template)) ?? availableTemplates[0];
   const apiTpl = activeTpl ? activeTpl.apiTemplate : 'a4';
   const pdfUrl = `/api/sales/invoices/${encodeURIComponent(invoiceId)}/pdf?template=${apiTpl}`;
   const summary = data
@@ -58,15 +63,23 @@ function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; ini
         .join('\n')
     : undefined;
 
+  if (detailQuery.isPending) {
+    return <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('ui:pdf.generating')}</p>;
+  }
+
   return (
     <div className="space-y-4">
+      {named.selector}
       <div className="flex flex-wrap gap-1.5">
         {availableTemplates.map((tpl) => (
           <Button
             key={tpl.id}
             size="xs"
             variant={activeTpl?.id === tpl.id ? 'dark' : 'outline'}
-            onClick={() => setTemplate(tpl.id)}
+            onClick={() => {
+              named.setChoice(tpl.id === 'delivery_note' ? undefined : '');
+              setTemplate(tpl.id);
+            }}
           >
             {t(tpl.labelKey)}
           </Button>
@@ -75,7 +88,7 @@ function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; ini
 
       <PdfDocumentViewer
         pdfUrl={pdfUrl}
-        filename={data?.invoice.invoiceNumber ?? 'sales-invoice'}
+        filename={named.filename(data?.invoice.invoiceNumber ?? 'sales-invoice')}
         sharePhone={data?.customer.phone}
         shareSummary={summary}
       />
@@ -83,7 +96,7 @@ function InvoicePdfBody({ invoiceId, initialTemplate }: { invoiceId: string; ini
   );
 }
 
-export function InvoicePrintModal({ invoiceId, initialTemplate = 'a4_en', onClose }: InvoicePrintModalProps) {
+export function InvoicePrintModal({ invoiceId, initialTemplate = 'a4_en', manualStyle, onClose }: InvoicePrintModalProps) {
   const { t } = useTranslation('sales');
 
   return (
@@ -94,7 +107,7 @@ export function InvoicePrintModal({ invoiceId, initialTemplate = 'a4_en', onClos
       subtitle={t('print.subtitle')}
       size="xl"
     >
-      {invoiceId && <InvoicePdfBody key={`${invoiceId}-${initialTemplate}`} invoiceId={invoiceId} initialTemplate={initialTemplate} />}
+      {invoiceId && <InvoicePdfBody key={`${invoiceId}-${initialTemplate}`} invoiceId={invoiceId} initialTemplate={initialTemplate} manualStyle={manualStyle} />}
     </SheetDialog>
   );
 }

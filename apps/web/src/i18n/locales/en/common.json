@@ -1,4 +1,5 @@
 {
+  "templateConflict": "Someone changed these templates. Your changes were not saved. Reopen the editor to review the latest templates.",
   "ranges": {
     "advanced": "More filters",
     "numberFrom": "Number from",

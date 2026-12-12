@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { eq } from 'drizzle-orm';
 import {
   auditLogs,
@@ -9,7 +10,7 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import type { ReportPrintPreferences, UpdateSmartSettingsInput } from '@tezaccount/shared';
-import { DomainError, ForbiddenError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError, StateConflictError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import {
   DEFAULT_FAVOURITE_REPORTS,
@@ -103,6 +104,14 @@ export async function updateOrgSmartSettings(
 
     if (changingAdminPolicy && params.actorRole !== 'owner' && !params.isOrgAdmin) {
       throw new ForbiddenError('Only an organization owner or admin can change credit sales policies');
+    }
+
+    for (const key of ['printTemplates', 'barcodeTemplates'] as const) {
+      const expected = params.expectedTemplates?.[key];
+
+      if (expected !== undefined && !isDeepStrictEqual(existing?.preferencesJson?.[key] ?? [], expected)) {
+        throw new StateConflictError('Templates changed. Review the latest templates before saving.', 'STALE_TEMPLATES');
+      }
     }
 
     const nextModules: SmartModulesConfig = {

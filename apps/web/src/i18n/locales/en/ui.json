@@ -77,6 +77,7 @@
     "copySummary": "Copy Summary",
     "whatsApp": "WhatsApp",
     "openPrint": "Open / Print PDF",
+    "noPreview": "This browser cannot show a PDF preview. Open or download the PDF to view and print it.",
     "download": "Download PDF",
     "generating": "Generating vector PDF on server...",
     "noUrl": "No PDF URL specified",

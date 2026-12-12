@@ -1,6 +1,8 @@
 {
   "goods": {
     "title": "Goods Receipt Notes",
+    "receipt": "Maal ki raseed",
+    "billReceipt": "Maal ki raseed · Supplier Bill {{number}}",
     "receive": "Maal wasool karein",
     "post": "Raseed post karein",
     "view": "Maal ki raseedein",

@@ -1,6 +1,8 @@
 {
   "goods": {
     "title": "Goods Receipt Notes",
+    "receipt": "Goods Receipt Note",
+    "billReceipt": "Goods Receipt Note · Supplier Bill {{number}}",
     "receive": "Receive goods",
     "post": "Post receipt",
     "view": "Goods receipts",

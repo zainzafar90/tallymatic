@@ -11,12 +11,17 @@ import { listNumberRange } from '../../infra/list-range.helper.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 import { recoveryComparative } from './recovery-comparative.js';
+import { invoiceRecoveryReport } from './product-attribution-report.js';
 
 export async function runSettlementReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
 
   if (variant === 'recovery_comparative') {
     return recoveryComparative(tx, req, baseDigits);
+  }
+
+  if (variant.startsWith('receipts_invoice_recovery')) {
+    return invoiceRecoveryReport(tx, req, baseDigits, variant.endsWith('_by_invoice_date'));
   }
 
   const byCreation = variant === 'receipts_by_creation';

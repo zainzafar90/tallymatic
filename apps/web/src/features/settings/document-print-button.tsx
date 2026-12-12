@@ -20,6 +20,8 @@ const DOCUMENT_PATHS = {
   journalTemplate: 'accounting/journals',
 };
 
+const PAPER_TYPES = { salesOrderTemplate: 'SO', purchaseOrderTemplate: 'PO', dispatchTemplate: 'GDNSO', journalTemplate: undefined } as const;
+
 function DocumentPreview({ template, id, number, onClose }: PrintTarget & { onClose: () => void }) {
   const labels = useDocumentPrintLabels();
   const settings = useSmartSettings();
@@ -32,6 +34,7 @@ function DocumentPreview({ template, id, number, onClose }: PrintTarget & { onCl
       filename={number}
       basePdfUrl={url}
       defaultTemplate={settings.data?.preferences[template]}
+      documentType={PAPER_TYPES[template]}
       onClose={onClose}
     />
   );

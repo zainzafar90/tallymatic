@@ -1,3 +1,4 @@
+import { ReportMultiSelect } from './report-multi-select';
 import { createCatalogLookup, reportFilters } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
@@ -9,6 +10,8 @@ import { NominalFilters, ProjectFilter } from './analytical-filters';
 import { useWarehousesOverview } from '../inventory/warehouses.queries';
 import { useMastersOverview } from '../masters/masters.queries';
 import { useWorkforceOverview } from '../workforce-recurring/workforce-recurring.queries';
+import { AuditFilters } from '../governance/audit-filters';
+import { BankFilters } from './bank-filters';
 import { ReportDateRange } from './report-date-range';
 import { ReportMasterFields } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
@@ -54,18 +57,18 @@ function AssetFilters({ values, onChange }: Pick<FilterProps, 'values' | 'onChan
   const { data } = useFixedAssetsOverview();
   const groups = new Set([...(data?.assets ?? []), ...(data?.depreciationRuns ?? [])].map(a => a.category));
   const options = [...groups].flatMap(name => name ? [{ value: name, label: name }] : []);
-  const all = { value: '', label: t('sales:invoices.filters.all') };
+  const all = t('sales:invoices.filters.all');
 
   return (
     <>
-      <Select
-        label={t('runner.assetCategory')} value={values.assetCategory ?? ''} searchable
-        onChange={assetCategory => onChange({ assetCategory })} options={[all, ...options]}
+      <ReportMultiSelect
+        label={t('runner.assetCategory')} value={values.assetCategories} allLabel={all}
+        onChange={assetCategories => onChange({ assetCategories })} options={options}
       />
-      <Select
-        label={t('columns.method')} value={values.depreciationMethod ?? ''}
-        onChange={v => onChange({ depreciationMethod: v as Values['depreciationMethod'] })}
-        options={[all, { value: 'slm', label: t('values.method.slm') }, { value: 'wdv', label: t('values.method.wdv') }]}
+      <ReportMultiSelect
+        label={t('columns.method')} value={values.depreciationMethods} allLabel={all}
+        onChange={v => onChange({ depreciationMethods: v as Values['depreciationMethods'] })}
+        options={[{ value: 'slm', label: t('values.method.slm') }, { value: 'wdv', label: t('values.method.wdv') }]}
       />
     </>
   );
@@ -92,6 +95,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
       {fields.dates && (
         <Input type="date" label={fields.asOf ? t('runner.asOf') : t('common:fields.to')} value={values.toDate ?? ''} onChange={e => onChange({ toDate: e.target.value })} />
       )}
+      {fields.variant === 'audit_log' && <AuditFilters values={values} onChange={onChange} />}
       {fields.regionCode && (
         <Input label={t('columns.region_code')} maxLength={16} value={values.regionCode ?? ''} onChange={e => onChange({ regionCode: e.target.value })} />
       )}
@@ -172,27 +176,23 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         </>
       )}
       {fields.inventory && (
-        <Select
-          label={t('columns.category')} searchable value={values.categoryId ?? ''} onChange={categoryId => onChange({ categoryId })}
-          options={[{ value: '', label: all }, ...(data?.categories ?? []).map(c => ({ value: c.id, label: c.name }))]}
+        <ReportMultiSelect
+          label={t('columns.category')} value={values.categoryIds} allLabel={all} onChange={categoryIds => onChange({ categoryIds })}
+          options={(data?.categories ?? []).map(c => ({ value: c.id, label: c.name }))}
         />
       )}
       {fields.product && (
-        <Select
-          label={t('columns.product')} searchable value={values.productId ?? ''} onChange={productId => onChange({ productId })}
-          options={[{ value: '', label: t('runner.allProducts') }, ...(data?.products ?? []).map(p => ({ value: p.id, label: p.code + ' · ' + p.name }))]}
+        <ReportMultiSelect
+          label={t('columns.product')} value={values.productIds} allLabel={t('runner.allProducts')} onChange={productIds => onChange({ productIds })}
+          options={(data?.products ?? []).map(p => ({ value: p.id, label: p.code + ' · ' + p.name }))}
         />
       )}
       {fields.warehouse && <WarehouseFilter value={values.warehouseId} onChange={warehouseId => onChange({ warehouseId })} />}
       {fields.serial && (
         <Input label={t('runner.serialNumber')} maxLength={120} value={values.serialNumber ?? ''} onChange={e => onChange({ serialNumber: e.target.value })} />
       )}
-      {fields.bank && (
-        <Select
-          label={t('columns.bank_cash_account')} searchable value={values.bankAccountId ?? ''} onChange={bankAccountId => onChange({ bankAccountId })}
-          options={[{ value: '', label: t('runner.allBanks') }, ...(data?.bankAccounts ?? []).map(b => ({ value: b.id, label: b.code + ' · ' + b.name }))]}
-        />
-      )}
+      {fields.bank && <BankFilters grouped={fields.variant === 'bank_grouped'} values={values} onChange={onChange}
+        options={(data?.bankAccounts ?? []).map(b => ({ value: b.id, label: b.code + ' · ' + b.name }))} />}
       {fields.detailGroup && (
         <Select
           label={t('runner.groupBy')} value={values.groupBy ?? ''}

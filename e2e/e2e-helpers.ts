@@ -12,7 +12,7 @@ const E2E_APP_DB_URL =
 
 let sharedAppDb: ReturnType<typeof createDb> | null = null;
 
-function getE2eAppDb() {
+export function getE2eAppDb() {
   if (!sharedAppDb) {
     sharedAppDb = createDb(E2E_APP_DB_URL);
   }

@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { and, eq } from 'drizzle-orm';
 import {
   claims,
@@ -15,6 +16,7 @@ import { tryFastCurrentStockLayersTx } from './historical-fastpath.helper.js';
 
 export interface StockScope {
   productId?: string;
+  productIds?: string[];
   warehouseId?: string;
   serialNumber?: string;
 }
@@ -52,7 +54,7 @@ export async function reconstructHistoricalLayersTx(
   const [layers, consumptions, jeRows, gdnRows, trfRows, claimRows, billRows, lndRows, grnRows] = await Promise.all([
     tx.select().from(inventoryCostLayers).where(and(
       eq(inventoryCostLayers.organizationId, orgId),
-      scope.productId ? eq(inventoryCostLayers.productId, scope.productId) : undefined,
+      matchesSelection(inventoryCostLayers.productId, scope.productId, scope.productIds),
       scope.warehouseId ? eq(inventoryCostLayers.warehouseId, scope.warehouseId) : undefined
     )),
     tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.organizationId, orgId)),

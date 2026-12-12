@@ -40,6 +40,7 @@ export interface SupplierBillDto {
   docType: string;
   origin?: string;
   billNumber: string;
+  canPrintGoodsReceipt?: boolean;
   supplierId: string;
   supplierName: string;
   billDate: string;

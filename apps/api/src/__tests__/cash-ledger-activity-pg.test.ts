@@ -1,0 +1,55 @@
+import { toMinor } from '@tezaccount/shared';
+import { describe, expect, it } from 'vitest';
+import { NOMINAL_CODES as codes } from '../modules/ledger/nominal-codes.js';
+import { executeReportEngine } from '../modules/reports/report-runner.service.js';
+import type { ReportExecutionResult } from '../modules/reports/report-types.js';
+import { db, shop, today } from './workflow-shop.fixture.js';
+
+describe.skipIf(!process.env.RUN_PG_TESTS)('Cash basis ledger activity', () => {
+  it('uses exactly the settled portion in the Receipt period and keeps the original voucher date', async () => {
+    const { request, orgId, customerId, line, past } = await shop();
+    const sale = await request('sales/invoices', {
+      customerId, invoiceDate: past, lines: [line, { ...line, unitPriceMajor: '120.21' }],
+    });
+
+    expect(sale.status).toBe(201);
+
+    const { invoiceId } = await sale.json() as { invoiceId: string };
+    const run = async (engineId: string, presetName: string, dates: object) => {
+      const res = await request('reports/run', { engineId, presetName, basis: 'cash', ...dates });
+
+      expect(res.status, await res.clone().text()).toBe(200);
+
+      return (await res.json() as { report: ReportExecutionResult }).report;
+    };
+
+    for (const amountMajor of ['110.01', '10.02']) {
+      const receipt = await request('sales/tranches', {
+        customerId, invoiceId, paymentDate: today, amountMajor, paymentMode: 'bank_transfer', bankAccountCode: codes.CURRENT_BANK,
+      });
+
+      expect(receipt.status).toBe(201);
+    }
+
+    const range = { fromDate: today, toDate: today };
+    const activity = await run('ledger_activity', 'nominal_activities', range);
+    const income = activity.rows.filter(r => r.code === codes.SALES_INCOME);
+    const trial = await run('financial_statements', 'trial_balance', { toDate: today });
+    const opened = await run('ledger_activity', 'nominal_activities', { toDate: past });
+
+    expect(opened.rows.some(r => r.code === codes.SALES_INCOME)).toBe(false);
+    expect(trial.rows.find(r => r.code === codes.SALES_INCOME)).toMatchObject({ credit: 120.03 });
+    expect(income.length).toBeGreaterThan(0);
+    expect(income.every(r => r.date === past)).toBe(true);
+    expect(income.reduce((sum, r) => sum + toMinor(String(r.credit)), 0n)).toBe(12003n);
+
+    const book = await run('ledger_activity', 'journal_day_book', range);
+
+    expect(book.rows.some(r => r.type === 'SI')).toBe(true);
+    expect(book.rows.every(r => r.totalDebit === r.totalCredit)).toBe(true);
+    await expect(executeReportEngine(db, {
+      organizationId: orgId, actorRole: 'manager', actorPermissions: { analytical_reports: ['view'], cost_visibility: ['view'] },
+      engineId: 'analytical_crosstab', presetName: 'bank_pivot', basis: 'accrual', dataset: 'sales',
+    })).rejects.toThrow(/bank/i);
+  });
+});

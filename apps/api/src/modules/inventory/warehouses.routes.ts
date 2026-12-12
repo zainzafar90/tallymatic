@@ -6,7 +6,7 @@ import {
   createWarehouseSchema,
   upsertProductUomSchema,
 } from '@tezaccount/shared';
-import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { renderShelfLabelsPdf } from './inventory-labels-pdf.service.js';
@@ -19,6 +19,7 @@ const prodParam = z.object({ id: z.string().uuid() });
 export function createWarehouseRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/inventory/labels/pdf', requirePermission('barcode_labels', 'print'));
   router.post('/api/inventory/warehouses', requireRoles('owner', 'manager'));
   router.post('/api/inventory/transfers', requireRoles('owner', 'manager', 'clerk'));
   router.post('/api/inventory/uoms', requireRoles('owner', 'manager'));
@@ -74,10 +75,11 @@ export function createWarehouseRoutes(db: TezAccountDb) {
       method: 'get',
       path: '/api/inventory/labels/pdf',
       tags: ['Inventory & Warehouses'],
-      responses: { 200: { description: 'Printable A4 shelf barcode and warranty labels PDF' } },
+      request: { query: z.object({ barcodeTemplate: z.string().uuid().optional(), download: z.string().optional() }) },
+      responses: { 200: { description: 'Printable shelf barcode and warranty labels PDF' } },
     }),
     async (c) => {
-      const pdf = await renderShelfLabelsPdf(db, c.get('organizationId'));
+      const pdf = await renderShelfLabelsPdf(db, c.get('organizationId'), c.req.valid('query').barcodeTemplate);
       const download = c.req.query('download') === '1';
 
       return new Response(new Uint8Array(pdf), { status: 200, headers: buildPdfHeaders('shelf-labels', download) });

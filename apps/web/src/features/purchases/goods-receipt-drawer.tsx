@@ -40,7 +40,7 @@ export function GoodsReceiptDrawer({ order, canReceive, canBill, canVoid, canPri
 
   if (pdf && canPrint) {
     return <VoucherPdfModal isOpen title={pdf.number} basePdfUrl={`/api/purchases/goods-receipts/${pdf.id}/pdf`}
-      filename={pdf.number + '.pdf'} supportsThermal={false} onClose={() => setPdf(null)} />;
+      filename={pdf.number + '.pdf'} documentType="GRNPO" supportsThermal={false} onClose={() => setPdf(null)} />;
   }
 
   if (voidTarget) {

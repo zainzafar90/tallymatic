@@ -1,4 +1,4 @@
-import { asc, desc, eq, isNull } from 'drizzle-orm';
+import { asc, desc, eq, getTableColumns, isNull } from 'drizzle-orm';
 import {
   accounts,
   assemblyJobs,
@@ -37,7 +37,9 @@ export async function getManufacturingOverview(
       ] = await Promise.all([
         tx.select().from(boms).orderBy(asc(boms.code)),
         tx.select().from(assemblyJobs).orderBy(desc(assemblyJobs.jobDate), desc(assemblyJobs.createdAt)).limit(40),
-        tx.select().from(landedCosts).orderBy(desc(landedCosts.date), desc(landedCosts.createdAt)).limit(40),
+        tx.select({ ...getTableColumns(landedCosts), lcNumber: lettersOfCredit.lcNumber }).from(landedCosts)
+          .leftJoin(lettersOfCredit, eq(lettersOfCredit.id, landedCosts.lcId))
+          .orderBy(desc(landedCosts.date), desc(landedCosts.createdAt)).limit(40),
         tx.select().from(lettersOfCredit).orderBy(desc(lettersOfCredit.openDate), desc(lettersOfCredit.createdAt)).limit(40),
         tx.select().from(inventoryCostLayers).where(isNull(landedCostBlocker(tx, today)))
           .orderBy(desc(inventoryCostLayers.layerDate), asc(inventoryCostLayers.createdAt)).limit(60),
@@ -112,6 +114,8 @@ export async function getManufacturingOverview(
         landedCosts: lndRows.map((r) => ({
           id: r.id,
           voucherNo: r.voucherNo,
+          lcId: r.lcId,
+          lcNumber: r.lcNumber,
           reference: r.reference,
           shipmentRef: r.shipmentRef,
           date: r.date,

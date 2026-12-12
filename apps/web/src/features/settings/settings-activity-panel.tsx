@@ -2,46 +2,22 @@ import { useState } from 'react';
 import { useUrlParam } from '../../app/url-state';
 import { History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
+import { formatKarachiTimestamp } from '../../app/format-date';
 import { usePageParam } from '../../app/use-page-param';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
-import { Select } from '../../components/ui/select';
+import { AuditFilters, useAuditLabels } from '../governance/audit-filters';
+import { ReportDateRange } from '../reports/report-date-range';
 import { TableContainer } from '../../components/ui/table-container';
 import { useAuditLogs } from '../governance/governance.queries';
 
 const AUDIT_PAGE_SIZE = 50;
 
-type SettingsKey = ParseKeys<'settings'>;
-
-const ENTITY_OPTIONS: Array<{ value: string; labelKey: SettingsKey }> = [
-  { value: '', labelKey: 'activity.entities.all' },
-  { value: 'sales_invoice', labelKey: 'activity.entities.salesInvoice' },
-  { value: 'supplier_bill', labelKey: 'activity.entities.supplierBill' },
-  { value: 'bank_reconciliation', labelKey: 'activity.entities.bankReconciliation' },
-  { value: 'org_member_policy', labelKey: 'activity.entities.orgMemberPolicy' },
-  { value: 'role', labelKey: 'activity.entities.role' },
-  { value: 'task', labelKey: 'activity.entities.task' },
-  { value: 'account', labelKey: 'activity.entities.account' },
-];
-
-const EVENT_OPTIONS: Array<{ value: string; labelKey: SettingsKey }> = [
-  { value: '', labelKey: 'activity.events.all' },
-  { value: 'post', labelKey: 'activity.events.post' },
-  { value: 'create', labelKey: 'activity.events.create' },
-  { value: 'update', labelKey: 'activity.events.update' },
-  { value: 'void', labelKey: 'activity.events.void' },
-  { value: 'reconcile', labelKey: 'activity.events.reconcile' },
-  { value: 'delete', labelKey: 'activity.events.delete' },
-];
-
-function formatEntity(raw: string): string {
-  return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
-}
-
 export function SettingsActivityPanel() {
-  const { t } = useTranslation('settings');
+  const { t } = useTranslation(['settings', 'reports']);
+  const labels = useAuditLabels();
+  const [auditUserId, setUserRaw] = useUrlParam('auser', '');
   const [entityType, setEntityTypeRaw] = useUrlParam('aentity', '');
   const [eventType, setEventTypeRaw] = useUrlParam('aevent', '');
   const [fromDate, setFromDateRaw] = useUrlParam('afrom', '');
@@ -56,6 +32,7 @@ export function SettingsActivityPanel() {
     };
   }
 
+  const setUser = withPageReset(setUserRaw);
   const setEntityType = withPageReset(setEntityTypeRaw);
   const setEventType = withPageReset(setEventTypeRaw);
   const setFromDate = withPageReset(setFromDateRaw);
@@ -64,20 +41,14 @@ export function SettingsActivityPanel() {
     limit: AUDIT_PAGE_SIZE,
     offset: page * AUDIT_PAGE_SIZE,
     entityType: entityType || undefined,
+    auditUserId: auditUserId || undefined,
     eventType: eventType || undefined,
     fromDate: fromDate || undefined,
     toDate: toDate || undefined,
   });
 
   const rows = query.data?.rows ?? [];
-  const entityOptions = ENTITY_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }));
-  const eventOptions = EVENT_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }));
-
-  function labelFor(options: typeof ENTITY_OPTIONS, raw: string): string {
-    const match = options.find((o) => o.value !== '' && o.value === raw);
-
-    return match ? t(match.labelKey) : formatEntity(raw);
-  }
+  const invalidDate = fromDate && toDate && fromDate > toDate;
 
   return (
     <div className="space-y-4">
@@ -91,15 +62,31 @@ export function SettingsActivityPanel() {
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Select label={t('activity.recordType')} value={entityType} options={entityOptions} onChange={setEntityType} />
-          <Select label={t('activity.action')} value={eventType} options={eventOptions} onChange={setEventType} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ReportDateRange fromDate={fromDate || undefined} toDate={toDate || undefined} comparative={false} onChange={range => {
+            setFromDate(range.fromDate ?? '');
+            setToDate(range.toDate ?? '');
+          }} />
           <Input id="audit-from" type="date" label={t('activity.fromDate')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           <Input id="audit-to" type="date" label={t('activity.toDate')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <AuditFilters values={{ auditEntityType: entityType, auditType: eventType, auditUserId }} onChange={patch => {
+            if (patch.auditEntityType !== undefined) {
+              setEntityType(patch.auditEntityType);
+            }
+
+            if (patch.auditType !== undefined) {
+              setEventType(patch.auditType);
+            }
+
+            if (patch.auditUserId !== undefined) {
+              setUser(patch.auditUserId);
+            }
+          }} />
         </div>
       </div>
 
-      {query.isError ? (
+      {invalidDate && <p role="alert" className="text-sm text-rose-600">{t('reports:runner.invalidDate')}</p>}
+      {!invalidDate && (query.isError ? (
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
           {t('activity.restricted')}
         </div>
@@ -129,14 +116,14 @@ export function SettingsActivityPanel() {
                   return (
                     <tr key={row.id} className="align-top hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
                       <td dir="ltr" className="px-4 py-2.5 text-start font-mono-num text-zinc-500">
-                        {row.createdAt.slice(0, 19).replace('T', ' ')}
+                        {formatKarachiTimestamp(row.createdAt)}
                       </td>
                       <td className="px-4 py-2.5 font-medium text-zinc-900 dark:text-white">{row.actorName}</td>
                       <td className="px-4 py-2.5">
-                        <Badge color="zinc">{labelFor(EVENT_OPTIONS, row.eventType)}</Badge>
+                        <Badge color="zinc">{labels.event(row.eventType)}</Badge>
                       </td>
                       <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">
-                        {labelFor(ENTITY_OPTIONS, row.entityType)}
+                        {labels.entity(row.entityType)}
                         {isOpen && row.diffJson && (
                           <pre className="mt-2 max-w-md overflow-x-auto rounded-lg bg-zinc-100 p-2 font-mono-num text-[11px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                             {JSON.stringify(row.diffJson, null, 2)}
@@ -161,7 +148,7 @@ export function SettingsActivityPanel() {
             </tbody>
           </table>
         </TableContainer>
-      )}
+      ))}
 
       <PaginationBar page={page} pageSize={AUDIT_PAGE_SIZE} total={query.data?.total ?? 0} onPageChange={setPage} />
     </div>

@@ -62,7 +62,8 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const result = JSON.stringify(payload) === JSON.stringify(run.variables) ? run.data?.report : undefined;
 
   function update(patch: Partial<RunReportPayload>) {
-    if ('groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
+    if ('bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
+      || 'groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
       setSort(undefined);
     }
 
@@ -84,7 +85,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
 
     setPresetName(next);
     update({
-      status: undefined,
+      status: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
       budgetId: target.project && !fields.project ? undefined : values.budgetId,
       rateCode: target.rateCode ? values.rateCode : undefined,
       regionCode: target.regionCode ? values.regionCode : undefined,
@@ -93,16 +94,17 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       masterFields: target.fieldSource === fields.fieldSource ? values.masterFields : undefined,
       partyId: target.party === fields.party && !target.bills && !target.sales ? values.partyId : undefined,
       customerIds: target.sales ? values.customerIds : undefined,
-      measureOne: undefined, measureTwo: undefined, sectionId: undefined, nominalId: undefined,
+      measureOne: undefined, measureTwo: undefined, sectionIds: undefined, nominalIds: undefined,
       projectId: target.project ? values.projectId : undefined,
       movementType: target.assemblyMovement ? values.movementType : undefined,
       includeOpening: target.includeOpening ? values.includeOpening : undefined,
       excludeZero: target.excludeZero ? values.excludeZero : undefined,
-      bankAccountId: target.bank ? values.bankAccountId : undefined,
+      bankAccountIds: target.bank ? values.bankAccountIds : undefined,
+      bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
       supplierIds: target.bills ? values.supplierIds : undefined,
       docType: (target.docType || target.saleType) && target.sales === fields.sales ? values.docType : undefined,
-      productId: target.product ? values.productId : undefined,
-      categoryId: target.inventory ? values.categoryId : undefined,
+      productIds: target.product ? values.productIds : undefined,
+      categoryIds: target.inventory ? values.categoryIds : undefined,
       warehouseId: target.warehouse ? values.warehouseId : undefined,
       serialNumber: target.serial ? values.serialNumber : undefined,
       toDate: target.dates ? values.toDate : undefined,
@@ -189,7 +191,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 gap-2 max-sm:[&>button]:min-h-12 sm:flex sm:flex-wrap sm:items-center">
         <Button size="sm" variant="primary" disabled={disabled} onClick={() => submit('run')}>
           <Play className="size-3.5" /> {run.isPending ? t('runner.generating') : t('runner.run')}
         </Button>

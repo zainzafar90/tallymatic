@@ -58,6 +58,7 @@ export function PurchasesDrawers({
         title={pdfTarget?.title ?? t('page.documentPdf')}
         basePdfUrl={pdfTarget?.url ?? null}
         filename={pdfTarget?.filename ?? 'purchase-document'}
+        documentType={pdfTarget?.documentType}
         supportsThermal={pdfTarget?.supportsThermal ?? true}
         sharePhone={pdfTarget?.sharePhone}
         shareSummary={pdfTarget?.summary}
