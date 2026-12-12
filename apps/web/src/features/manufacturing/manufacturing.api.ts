@@ -3,6 +3,7 @@ import { requestJson } from '../../app/http-client';
 
 export interface ManufacturingOverviewDto {
   today: string;
+  baseCurrency: string;
   hideCostAndMargin: boolean;
   summary: {
     bomCount: number;

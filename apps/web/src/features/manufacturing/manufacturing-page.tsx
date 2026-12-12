@@ -3,7 +3,7 @@ import { Factory, Plus, Ship } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { useLocale } from '../../app/locale-context';
+import { CURRENCY_BY_CODE } from '@tezaccount/shared';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -28,7 +28,6 @@ export function ManufacturingPage() {
 }
 
 function ManufacturingOverview() {
-  const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['manufacturing', 'common']);
   const [bomKind, setBomKind] = useState<BomDrawerKind | null>(null);
   const [importKind, setImportKind] = useState<ImportDrawerKind | null>(null);
@@ -47,7 +46,9 @@ function ManufacturingOverview() {
   }
 
   const data = query.data;
-  const cost = (amount: number, currency: string) => data.hideCostAndMargin ? t('bom.hidden') : formatDisplayCurrency(amount, currency);
+  const cost = (amount: number, currency = data.baseCurrency) => data.hideCostAndMargin
+    ? t('bom.hidden')
+    : formatDisplayCurrency(amount, currency, CURRENCY_BY_CODE.get(currency)?.minorDigits ?? 2);
 
   function openSettleLc(lc: LcRow) {
     setSettlingLc(lc);
@@ -100,11 +101,11 @@ function ManufacturingOverview() {
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('page.kpi.landed')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{cost(data.summary.totalLandedCharges, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">{cost(data.summary.totalLandedCharges)}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('page.kpi.exposure')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{cost(data.summary.openLcExposureBase, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">{cost(data.summary.openLcExposureBase)}</div>
         </div>
       </div>
 
@@ -129,7 +130,7 @@ function ManufacturingOverview() {
                     </td>
                   </tr>
                 ) : (
-                  data.assemblyJobs.map(job => <AssemblyRow key={job.id} job={job} unitCost={cost(job.unitCost, currencyPrefix)} />)
+                  data.assemblyJobs.map(job => <AssemblyRow key={job.id} job={job} unitCost={cost(job.unitCost)} />)
                 )}
               </tbody>
             </table>
@@ -165,7 +166,7 @@ function ManufacturingOverview() {
                       <td className="px-3 py-2">{lc.supplierName}</td>
                       <td className="px-3 py-2 text-end font-mono-num">
                         <div>{cost(lc.foreignAmount, lc.currencyCode)}</div>
-                        <div className="text-[10px] text-zinc-400">{cost(lc.baseAmount, currencyPrefix)}</div>
+                        <div className="text-[10px] text-zinc-400">{cost(lc.baseAmount)}</div>
                       </td>
                       <td className="px-3 py-2 text-end">
                         {lc.status !== 'settled' && lc.status !== 'cancelled' ? (
@@ -183,25 +184,25 @@ function ManufacturingOverview() {
         </div>
       </div>
 
-      <LandedCostsTable rows={data.landedCosts} cost={amount => cost(amount, currencyPrefix)} />
+      <LandedCostsTable rows={data.landedCosts} cost={cost} />
 
       <BomAssemblyDrawer kind={bomKind} data={data} onClose={() => setBomKind(null)} />
       <LandedCostLcDrawer kind={importKind} data={data} onClose={() => setImportKind(null)} />
       <SheetDialog
         isOpen={Boolean(settlingLc)}
         onClose={() => setSettlingLc(null)}
-        title={settlingLc ? `Settle LC ${settlingLc.lcNumber}` : t('page.lc.settle')}
-        subtitle="Releases margin deposit, clears LC liability, and books bank FX gain/loss."
+        title={settlingLc ? t('page.lc.settleTitle', { number: settlingLc.lcNumber }) : t('page.lc.settle')}
+        subtitle={t('page.lc.settleEffect')}
         size="md"
       >
         <form className="space-y-4" onSubmit={(e) => void submitSettleLc(e)}>
           <div className="grid grid-cols-2 gap-3">
-            <Input type="date" label="Settlement Date" value={settledDate} onChange={(e) => setSettledDate(e.target.value)} required />
-            <Input label={settlingLc ? `Settlement Rate (1 ${settlingLc.currencyCode} = PKR)` : 'Settlement Rate'} value={settlementRate} onChange={(e) => setSettlementRate(e.target.value)} isMono required />
+            <Input type="date" label={t('page.lc.settleDate')} value={settledDate} onChange={(e) => setSettledDate(e.target.value)} required />
+            <Input label={t('page.lc.settleRate', { from: settlingLc?.currencyCode, to: data.baseCurrency })} value={settlementRate} onChange={(e) => setSettlementRate(e.target.value)} isMono required />
           </div>
           {settlingLc && (
             <p className="rounded-lg bg-zinc-50 px-3 py-2 font-mono-num text-xs text-zinc-600 dark:bg-white/5 dark:text-zinc-300">
-              LC Amount: {cost(settlingLc.foreignAmount, settlingLc.currencyCode)} · Carrying: {cost(settlingLc.baseAmount, currencyPrefix)}
+              {t('page.lc.values', { amount: cost(settlingLc.foreignAmount, settlingLc.currencyCode), base: cost(settlingLc.baseAmount) })}
             </p>
           )}
           <div className="flex justify-end gap-2 pt-2">

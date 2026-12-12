@@ -36,7 +36,7 @@ async function documents(request: APIRequestContext) {
     supplierId, billDate: today, shipmentRef, lines: [{ productId, lotCode: suffix, qty: 2, unitCostMajor: '100' }],
   });
   const opened = await post('manufacturing/lcs', {
-    supplierId, lcNumber, shipmentRef, openDate: today, maturityDate: today, amountMajor: '100', currencyCode: 'USD', exchangeRate: '275',
+    supplierId, lcNumber, shipmentRef, openDate: today, maturityDate: today, amountMajor: '100.123', currencyCode: 'KWD', exchangeRate: '275',
   });
   const { lc } = await opened.json() as { lc: { id: string } };
   const layers = await withTenantTx(getE2eAppDb(), await getActiveOrgId(request), tx => tx.select({
@@ -80,6 +80,16 @@ for (const width of [375, 1440]) {
     await page.goto('/accounts/fixed-assets');
     await preview(page, info, assetCode, 'admin-asset');
     await page.goto('/inventory/manufacturing');
+    const row = page.getByRole('row').filter({ hasText: lcNumber }).filter({ has: page.getByRole('button', { name: 'Settle', exact: true }) });
+
+    await expect(row).toContainText('KWD 100.123');
+    await row.getByRole('button', { name: 'Settle', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+
+    await expect(dialog.getByLabel('Settlement Rate (1 KWD = PKR)')).toBeVisible();
+    await expect(dialog).toContainText('KWD 100.123');
+    await page.screenshot({ path: info.outputPath('lc-settlement-' + width + '.png'), animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.getByRole('button', { name: 'Shipment Documents', exact: true }).click();
     const search = page.getByLabel('Search documents');
 

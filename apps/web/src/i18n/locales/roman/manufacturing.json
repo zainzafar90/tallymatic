@@ -43,6 +43,11 @@
     "lc": {
       "heading": "Import Letters of Credit (LC)",
       "empty": "Abhi tak koi Letter of Credit nahi khula.",
+      "settleTitle": "LC {{number}} Settle Karein",
+      "settleEffect": "Margin deposit release karein, LC ki adaigi clear karein aur exchange ka nafa ya nuqsan record karein.",
+      "settleDate": "Settlement Ki Tareekh",
+      "settleRate": "Settlement Rate (1 {{from}} = {{to}})",
+      "values": "LC ki raqam {{amount}} · Kitabi raqam {{base}}",
       "settle": "Settle Karein",
       "columns": {
         "lcNumber": "LC #",

@@ -43,6 +43,11 @@
     "lc": {
       "heading": "Import Letters of Credit (LC)",
       "empty": "No Letters of Credit opened yet.",
+      "settleTitle": "Settle LC {{number}}",
+      "settleEffect": "Release the margin deposit, clear the LC liability and record any exchange gain or loss.",
+      "settleDate": "Settlement Date",
+      "settleRate": "Settlement Rate (1 {{from}} = {{to}})",
+      "values": "LC amount {{amount}} · Carrying amount {{base}}",
       "settle": "Settle",
       "columns": {
         "lcNumber": "LC #",

@@ -61,7 +61,8 @@ export async function getManufacturingOverview(
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
           : Promise.resolve(false),
       ]);
-      const baseDigits = CURRENCY_BY_CODE.get((orgRows[0]?.baseCurrency ?? 'PKR').toUpperCase())?.minorDigits ?? 2;
+      const baseCurrency = (orgRows[0]?.baseCurrency ?? 'PKR').toUpperCase();
+      const baseDigits = CURRENCY_BY_CODE.get(baseCurrency)?.minorDigits ?? 2;
 
       const prodNameById = new Map(prodRows.map((p) => [p.id, p.name]));
       const whById = new Map(whRows.map((w) => [w.id, w]));
@@ -74,7 +75,7 @@ export async function getManufacturingOverview(
       const m = (val: bigint, digits = baseDigits) => (hideCost ? 0 : minorToNumber(val, digits));
 
       return {
-        today,
+        today, baseCurrency,
         hideCostAndMargin: hideCost,
         summary: {
           bomCount: activeBoms.length,
