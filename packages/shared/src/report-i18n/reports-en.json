@@ -33,8 +33,10 @@
     "toggleFavourite": "Toggle favourite {{preset}}"
   },
   "runner": {
+    "plannedOnly": "This statement covers budgeted Nominals only. Use the comparative report to include other actuals.",
     "firstBudget": "Latest matching budget",
     "actualPeriod": "Dates limit actuals within the budget period. Budget amounts stay in full.",
+    "compareProjects": "Choose one budget per Project, up to {{limit}}. Each row covers the selected dates within its budget period. Totals appear only for matching periods.",
     "projectBudget": "Only budgets assigned to a project are included.",
     "run": "Run Report",
     "generating": "Generating Report...",

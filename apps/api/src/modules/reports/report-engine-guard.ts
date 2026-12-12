@@ -118,8 +118,8 @@ export function requireOperationsAccess(engine: string, variant: string, hasAny:
     throw new ForbiddenError('Budget reports require budget access');
   }
 
-  if (variant === 'project_budget_comparative' && !hasAny(['project_master', 'project_pnl'])) {
-    throw new ForbiddenError('Project budget reports require project access');
+  if (variant === 'project_budget_comparative' && !hasAny(['project_pnl'])) {
+    throw new ForbiddenError('Project budget reports require access to Project Profit & Loss');
   }
 
   if (engine === 'landed_cost_lc' && !hasAny(variant === 'lc_statement'

@@ -13,7 +13,7 @@ const projectReport = 'project_budget_comparative';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Budget statement scopes', () => {
   it('selects fiscal and project budgets, preserves annual allocations and isolates dated actuals', async () => {
-    const { request, past } = await shop();
+    const { request, past, orgId } = await shop();
     const post = async <T>(path: string, payload: object) => {
       const response = await request(path, payload);
 
@@ -84,6 +84,44 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Budget statement scopes', () => {
     expect((await run(projectReport, { projectId: project.id })).totals.netActual).toBe(165.04);
     expect((await run(projectReport, { budgetId, fromDate: addDaysIso(past, -3), toDate: addDaysIso(today, 3) })).rows[0])
       .toMatchObject({ fromDate: past, toDate: today, actual: 165.01, budget: 200 });
+    const { project: second } = await post<{ project: { id: string } }>('projects-budgets/projects', {
+      code: 'SHOP', name: 'Shop', budgetMajor: '450',
+    });
+    const secondId = await budget('Shop plan', '40.01', second.id);
+    const budgetIds = [budgetId, secondId];
+
+    await journal(today, codes.SALES_INCOME, '9.97', second.id);
+    const listed = {
+      engineId, basis: 'accrual' as const, dataset: 'sales' as const, organizationId: orgId, actorRole: 'manager' as const,
+      actorPermissions: { budget_variance: ['view'], project_master: ['view'], cost_visibility: ['view'] },
+    };
+
+    await expect(executeReportEngine(db, { ...listed, presetName: comparative, budgetId })).rejects.toThrow(/Budget not found/);
+    await expect(executeReportEngine(db, { ...listed, presetName: projectReport, budgetIds })).rejects.toThrow(/Project Profit/);
+    const pair = await run(projectReport, { budgetIds, fromDate: today });
+
+    expect(pair.totals).toEqual({ netBudget: 220.01, netActual: 100.01 });
+    expect(pair.rows.filter(row => row.project === 'Office')).toEqual(scoped.rows);
+    expect(pair.rows).toContainEqual(expect.objectContaining({ project: 'Shop', actual: 9.97, variance: -30.04 }));
+    expect((await run(projectReport, { budgetIds, basis: 'cash' })).totals.netBudget).toBe(220.01);
+    const next = await post<{ budget: { id: string } }>('projects-budgets/budgets', {
+      name: 'Office revised', projectId: project.id, fiscalYear: 'Test', startDate: today, endDate: today,
+      lines: [{ accountCode: codes.SALES_INCOME, annualBudgetMajor: '35' }],
+    });
+
+    expect((await run(projectReport, { budgetIds: [next.budget.id, secondId] })).totals).toEqual({});
+    const multi = { engineId, presetName: projectReport, budgetIds };
+
+    for (const bad of [{ projectId: project.id }, { budgetId }, { presetName: comparative }, { budgetIds: [budgetId, fiscalId] },
+      { budgetIds: [budgetId, next.budget.id] }, { budgetIds: [budgetId, budgetId.toUpperCase()] }]) {
+      expect((await request('reports/run', { ...multi, ...bad })).status).toBe(400);
+    }
+
+    expect((await request('reports/run', { ...multi, budgetIds: [secondId, crypto.randomUUID()] })).status).toBe(404);
+    const csv = await request('reports/export', { ...multi, format: 'csv' });
+
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).toMatch(/Shop plan/);
     expect((await request('reports/run', { engineId, presetName: comparative, budgetId, toDate: addDaysIso(past, -1) })).status).toBe(400);
     expect((await request('reports/run', { engineId, presetName: projectReport, budgetId: fiscalId })).status).toBe(400);
     expect((await request('reports/run', { engineId, presetName: projectReport, budgetId, projectId: crypto.randomUUID() })).status).toBe(400);

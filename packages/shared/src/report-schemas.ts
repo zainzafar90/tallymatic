@@ -7,6 +7,8 @@ import { validListRanges } from './list-ranges.js';
 import { normalizeReportLocale, REPORT_LOCALES } from './report-i18n/report-catalogs.js';
 import { isoDateSchema } from './schemas.js';
 
+export const MAX_PROJECT_BUDGETS = 12;
+
 const reportNumber = z.string().trim().min(1).max(80);
 
 const reportDocType = z.enum(['SI', 'SC', 'VI', 'VC']);
@@ -21,6 +23,8 @@ export const runReportSchema = z.object({
   auditUserId: auditUserIdSchema.optional(),
   engineId: z.string().min(2).max(64),
   budgetId: z.string().uuid().optional(),
+  budgetIds: z.array(z.string().uuid().toLowerCase()).min(1).max(MAX_PROJECT_BUDGETS)
+    .refine(ids => new Set(ids).size === ids.length).optional(),
   salespersonId: z.string().uuid().optional(),
   groupField: z.number().int().min(1).max(4).optional(),
   groupBy: z.enum(['party', 'product']).optional(),
@@ -100,6 +104,7 @@ export const runReportSchema = z.object({
     && (f.variant !== 'organization_users' || !(value.fromDate || value.toDate || value.branchId))
     && (f.variant !== 'nominal_directory' || !(value.fromDate || value.toDate || value.branchId))
     && (f.variant !== 'periodic_balance_sheet' || !value.branchId)
+    && (!value.budgetIds || (value.engineId === 'budget_variance' && f.variant === 'project_budget_comparative' && !value.projectId && !value.budgetId))
     && (!value.budgetId || value.engineId === 'budget_variance')
     && (value.engineId !== 'budget_variance' || (!value.branchId && (!value.projectId || f.variant === 'project_budget_comparative')))
     && (!value.salespersonId || f.workforce)

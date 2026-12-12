@@ -6,8 +6,8 @@ import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { ledgerActivityLines } from './ledger-activity.query.js';
-import { buildTrialBalanceFromTotals, deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
+import { cashTrialBalance } from './ledger-activity.query.js';
+import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
 import { buildLedgerActivityReport } from './engines-ledger-activity.helper.js';
 import { openingWindow, periodicBalanceSheet, periodicTrialBalance, sixColumnTrialBalance } from './finance-balances.js';
 import { comparativePeriods, comparativeProfit, profitStatement } from './finance-profit.js';
@@ -66,20 +66,7 @@ export async function runFinancialStatementsEngine(
       branchId: req.branchId, projectId: req.projectId, excludeBankAccounts: !canViewBanks, staleMonthsOut,
     });
   } else {
-    trialBalance = async (fromDate, toDate) => {
-      const rows = await ledgerActivityLines(tx, { ...req, fromDate, toDate }, canViewBanks);
-      const totals = new Map<string, { dr: bigint; cr: bigint }>();
-
-      for (const row of rows) {
-        const current = totals.get(row.accountId) ?? { dr: 0n, cr: 0n };
-
-        current.dr += row.debitBaseMinor;
-        current.cr += row.creditBaseMinor;
-        totals.set(row.accountId, current);
-      }
-
-      return { ...buildTrialBalanceFromTotals(acctRows, totals, !canViewBanks), basis: 'cash' };
-    };
+    trialBalance = (fromDate, toDate) => cashTrialBalance(tx, { ...req, fromDate, toDate }, acctRows, canViewBanks);
   }
 
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);

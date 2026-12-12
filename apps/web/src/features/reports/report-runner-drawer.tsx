@@ -71,7 +71,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
     }
 
     if ('projectId' in patch && patch.projectId !== values.projectId && engine.id === 'budget_variance') {
-      patch = { ...patch, budgetId: undefined };
+      patch = { ...patch, budgetId: undefined, budgetIds: undefined };
     }
 
     if ('fromDate' in patch && !patch.fromDate) {
@@ -92,7 +92,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
     update({
       memberName: undefined, salePriceMode: undefined,
       status: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
-      budgetId: target.project && !fields.project ? undefined : values.budgetId,
+      budgetId: target.project === fields.project ? values.budgetId : undefined, budgetIds: undefined,
       rateCode: target.rateCode ? values.rateCode : undefined,
       regionCode: target.regionCode ? values.regionCode : undefined,
       salespersonId: target.workforce ? values.salespersonId : undefined, groupField: undefined,
@@ -156,7 +156,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {engine.id === 'budget_variance' && (
-          <ReportBudgetFilter byProject={fields.project} values={values} onChange={budgetId => update({ budgetId })} />
+          <ReportBudgetFilter variant={fields.variant} values={values} onChange={update} />
         )}
         <ReportFilters fields={fields} values={values} invalidRange={invalidRange} onChange={update} />
         {(fields.includePdc || fields.excludeZero) && <ReportPartyOptions fields={fields} values={values} onChange={update} />}

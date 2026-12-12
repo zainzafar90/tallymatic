@@ -1,3 +1,4 @@
+import { buildTrialBalanceFromTotals, type SqlTbAccountMeta } from '../ledger/ledger-sql-aggregate.helper.js';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { CASH_BASIS_VOUCHER_TYPES, forEachSettledCashLine } from '@tezaccount/accounting-core';
 import { accounts, journalEntries as entry, journalLines as line, type TezAccountTx } from '@tezaccount/db';
@@ -65,4 +66,19 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
 
     return scaled;
   });
+}
+
+export async function cashTrialBalance(tx: TezAccountTx, req: ReportRunRequest, acctRows: SqlTbAccountMeta[], canViewBanks: boolean) {
+  const rows = await ledgerActivityLines(tx, req, canViewBanks);
+  const totals = new Map<string, { dr: bigint; cr: bigint }>();
+
+  for (const row of rows) {
+    const current = totals.get(row.accountId) ?? { dr: 0n, cr: 0n };
+
+    current.dr += row.debitBaseMinor;
+    current.cr += row.creditBaseMinor;
+    totals.set(row.accountId, current);
+  }
+
+  return { ...buildTrialBalanceFromTotals(acctRows, totals, !canViewBanks), basis: 'cash' as const };
 }

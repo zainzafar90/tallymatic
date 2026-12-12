@@ -125,7 +125,7 @@ export async function executeReportEngine(
     }
 
     if (['business_unit_settlement', 'cash_bank_reconciliation', 'budget_variance'].includes(req.engineId)) {
-      return runTreasuryAndBudgetEngine(tx, req, hideCost);
+      return runTreasuryAndBudgetEngine(tx, req, hideCost, hasAny(['project_pnl']));
     }
 
     if (

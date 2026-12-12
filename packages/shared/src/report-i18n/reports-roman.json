@@ -33,8 +33,10 @@
     "toggleFavourite": "{{preset}} favourite on/off karein"
   },
   "runner": {
+    "plannedOnly": "Yahan sirf budget walay Nominals shamil hain. Baqi asal raqam ke liye comparative report dekhein.",
     "firstBudget": "Taaza mutabiq budget",
     "actualPeriod": "Tareekhein budget ki muddat mein asal raqam ko mehdood karti hain. Budget poora rehta hai.",
+    "compareProjects": "Har Project ka aik budget chunein, zyada se zyada {{limit}}. Har qataar budget ki muddat mein chuni hui tareekhein dikhati hai. Kul raqam sirf aik jaisi muddat ke liye nazar aati hai.",
     "projectBudget": "Sirf project se munsalik budget shamil hain.",
     "run": "Report Chalayein",
     "generating": "Report ban rahi hai...",

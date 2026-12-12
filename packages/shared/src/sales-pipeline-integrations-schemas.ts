@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { decimalMoneySchema, isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
-export { runReportSchema, exportReportSchema, type RunReportInput, type ExportReportInput } from './report-schemas.js';
+export { MAX_PROJECT_BUDGETS, runReportSchema, exportReportSchema, type RunReportInput, type ExportReportInput } from './report-schemas.js';
 
 export const salesPipelineLineSchema = z.object({
   productId: z.string().uuid(),
