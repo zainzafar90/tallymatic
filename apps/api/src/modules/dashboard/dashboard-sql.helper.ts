@@ -195,7 +195,7 @@ export async function queryDashboardUnitReceivablesSqlTx(tx: TezAccountTx, organ
 
 export async function queryDashboardCountsSqlTx(tx: TezAccountTx, organizationId: string, branchId?: string) {
   const [[orderRow], [claimRow]] = await Promise.all([
-    tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), notInArray(salesOrders.status, ['completed', 'cancelled']), branchId ? eq(salesOrders.branchId, branchId) : undefined)),
+    tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), notInArray(salesOrders.status, ['completed', 'cancelled', 'rejected', 'review_rejected', 'customer_declined', 'pending_approval']), branchId ? eq(salesOrders.branchId, branchId) : undefined)),
     tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), notInArray(claims.claimStatus, ['settled', 'rejected']))),
   ]);
 

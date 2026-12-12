@@ -1,8 +1,8 @@
 import { toMinor } from '@tezaccount/shared';
 import { getAllowedEvents, transition, type StateMachineDef } from './machine.js';
 
-type SalesOrderStatus = 'approved' | 'dispatched' | 'completed' | 'fulfilled';
-type SalesOrderEvent = 'DISPATCH' | 'VOID_DISPATCH' | 'INVOICE' | 'FULFILL' | 'INVOICE_VOIDED';
+type SalesOrderStatus = 'pending_approval' | 'rejected' | 'approved' | 'dispatched' | 'completed' | 'fulfilled';
+type SalesOrderEvent = 'APPROVE' | 'REJECT' | 'DISPATCH' | 'VOID_DISPATCH' | 'INVOICE' | 'FULFILL' | 'INVOICE_VOIDED';
 
 interface LineProgress {
   qtyOrdered: string;
@@ -42,11 +42,15 @@ function awaitingInvoice({ lines }: SalesOrderFacts) {
 
 export const salesOrderMachine: StateMachineDef<SalesOrderStatus, SalesOrderEvent, SalesOrderFacts> = {
   name: 'SalesOrder',
-  initial: 'approved',
-  states: ['approved', 'dispatched', 'completed', 'fulfilled'],
-  events: ['DISPATCH', 'VOID_DISPATCH', 'INVOICE', 'FULFILL', 'INVOICE_VOIDED'],
-  terminalStates: ['fulfilled'],
+  initial: 'pending_approval',
+  states: ['pending_approval', 'rejected', 'approved', 'dispatched', 'completed', 'fulfilled'],
+  events: ['APPROVE', 'REJECT', 'DISPATCH', 'VOID_DISPATCH', 'INVOICE', 'FULFILL', 'INVOICE_VOIDED'],
+  terminalStates: ['rejected', 'fulfilled'],
   transitions: {
+    pending_approval: {
+      APPROVE: { to: 'approved', guard: untouched },
+      REJECT: { to: 'rejected', guard: untouched },
+    },
     approved: {
       DISPATCH: { to: 'dispatched', guard: untouched },
       INVOICE: { to: 'completed', guard: untouched },

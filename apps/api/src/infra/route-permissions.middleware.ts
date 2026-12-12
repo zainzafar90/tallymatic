@@ -30,6 +30,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('DELETE', '^/api/drafts/[^/]+/[^/]+$', ...Object.values(DOCUMENT_DRAFT_RESOURCES).map(scope => [scope, 'add'] as const)),
   r('POST', '^/api/sales/invoices/batch$', ['sales_invoices', 'add']),
   r('POST', '^/api/sales/invoices/[^/]+/void$', ['sales_invoices', 'void']),
+  r('POST', '^/api/document-reviews/[^/]+/[^/]+$', ['purchase_orders', 'approve'], ['sales_orders', 'approve'], ['sales_quotations', 'approve']),
   r('POST', '^/api/sales/orders$', ['sales_orders', 'add']),
   r('POST', '^/api/sales/pipeline$', ['sales_orders', 'add'], ['sales_quotations', 'add']),
   r('PATCH', '^/api/sales/quotes/[^/]+$', ['sales_quotations', 'edit'], ['sales_quotations', 'modify']),

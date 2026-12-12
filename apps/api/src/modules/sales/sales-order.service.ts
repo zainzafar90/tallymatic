@@ -20,6 +20,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { requestDocumentReviewTx } from '../governance/document-review.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
@@ -119,14 +120,14 @@ export async function createSalesOrder(
 
         await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, lines: guardLines });
 
-        const approvedStatus = salesOrderMachine.initial;
+        const initialStatus = payload.requestApproval ? salesOrderMachine.initial : 'approved';
         const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO', payload.docDate);
         const [order] = await tx
           .insert(salesOrders)
           .values({
             organizationId, branchId: defaults.branchId, docType: 'SO', docNumber, customerId: customer.id,
             docDate: payload.docDate, dueDate: payload.dueDate ?? null, totalMinor,
-            status: approvedStatus, notes: payload.notes ?? null,
+            status: initialStatus, notes: payload.notes ?? null,
           })
           .returning();
 
@@ -149,16 +150,20 @@ export async function createSalesOrder(
           }))
         );
 
+        if (payload.requestApproval) {
+          await requestDocumentReviewTx(tx, organizationId, actorId, { type: 'SO', id: order.id });
+        }
+
         await tx.insert(auditLogs).values({
           organizationId,
           actorId,
           eventType: 'post',
           entityType: 'sales_order',
           entityId: order.id,
-          diffJson: { docNumber, totalMinor: totalMinor.toString(), status: approvedStatus, priceValidated: true },
+          diffJson: { docNumber, totalMinor: totalMinor.toString(), status: initialStatus, priceValidated: true },
         });
 
-        return { id: order.id, docNumber, status: approvedStatus, totalMinor: totalMinor.toString() };
+        return { id: order.id, docNumber, status: initialStatus, totalMinor: totalMinor.toString() };
       },
     });
 

@@ -20,6 +20,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { resolveEffectiveExchangeRateTx } from '../fx/fx-context.helper.js';
+import { requestDocumentReviewTx } from '../governance/document-review.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 export interface CreatePurchaseOrderCommand extends CreatePurchaseOrderInput {
@@ -90,7 +91,7 @@ export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchas
           return { lineNo: index + 1, productId: product.id, qty: line.qty, unitCostMinor };
         });
 
-        const approvedStatus = transition(orderMachine, 'draft', 'APPROVE', {
+        const initialStatus = transition(orderMachine, 'draft', payload.requestApproval ? 'SUBMIT' : 'APPROVE', {
           lines: resolvedLines.map((l) => ({
             lineNo: l.lineNo,
             qtyOrdered: l.qty,
@@ -113,7 +114,7 @@ export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchas
             exchangeRate: fx.rateStr,
             shipmentRef: payload.shipmentRef?.trim() || null,
             totalMinor,
-            status: approvedStatus,
+            status: initialStatus,
             notes: payload.notes ?? null,
           })
           .returning();
@@ -134,16 +135,20 @@ export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchas
           }))
         );
 
+        if (payload.requestApproval) {
+          await requestDocumentReviewTx(tx, organizationId, actorId, { type: 'PO', id: po.id });
+        }
+
         await tx.insert(auditLogs).values({
           organizationId,
           actorId,
           eventType: 'post',
           entityType: 'purchase_order',
           entityId: po.id,
-          diffJson: { poNumber, totalMinor: totalMinor.toString(), status: approvedStatus },
+          diffJson: { poNumber, totalMinor: totalMinor.toString(), status: initialStatus },
         });
 
-        return { id: po.id, poNumber, status: approvedStatus, totalMinor: totalMinor.toString() };
+        return { id: po.id, poNumber, status: initialStatus, totalMinor: totalMinor.toString() };
       },
     });
 

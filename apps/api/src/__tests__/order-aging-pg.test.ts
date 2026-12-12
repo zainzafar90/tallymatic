@@ -77,7 +77,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Currently open Sales Quotations and 
     const path = 'sales/orders/' + converted.id;
     const dates = { fromDate: past, toDate: past };
 
-    expect(reportFilters(engineId, order).statuses).toEqual(['approved', 'dispatched']);
+    expect(reportFilters(engineId, order).statuses).toEqual(['approved', 'partially_dispatched', 'dispatched', 'partially_invoiced']);
     expect((await request('reports/run', { engineId, presetName: order, status: 'completed' })).status).toBe(400);
     expect((await run(quotation, dates)).rows).toEqual([]);
     expect((await run(order, dates)).rows).toMatchObject([{ status: 'approved', date: past, ageDays: 4, open: 1, unbilled: 0 }]);
@@ -101,7 +101,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Currently open Sales Quotations and 
     const path = 'sales/quotes/' + id;
     const current = async () => (await run(quotation, { toDate: past })).rows;
 
-    expect(reportFilters(engineId, quotation).statuses).toEqual(['in_progress']);
+    expect(reportFilters(engineId, quotation).statuses).toEqual(['in_progress', 'accepted', 'awaiting_acceptance']);
     expect((await request('reports/run', { engineId, presetName: quotation, status: 'rejected' })).status).toBe(400);
     await post(path + '/reject', {});
     expect(await current()).toEqual([]);

@@ -4,6 +4,10 @@ import type { BadgeColor } from './badge';
 export type StatusKey = ParseKeys<'common'>;
 
 export const STATUS_MAP: Record<string, { key: StatusKey; color: BadgeColor }> = {
+  awaiting_acceptance: { key: 'status.awaiting_acceptance', color: 'sky' },
+  accepted: { key: 'status.accepted', color: 'emerald' },
+  customer_declined: { key: 'status.customer_declined', color: 'rose' },
+  review_rejected: { key: 'status.review_rejected', color: 'rose' },
   approved: { key: 'status.approved', color: 'amber' },
   partially_paid: { key: 'status.partially_paid', color: 'amber' },
   paid: { key: 'status.paid', color: 'emerald' },

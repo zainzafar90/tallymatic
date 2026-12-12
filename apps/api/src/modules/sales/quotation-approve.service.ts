@@ -8,6 +8,7 @@ import { minorToNumber, type ApproveQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertBaseCurrencySalesDocTx } from './invoice-guard.helper.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 
 export async function approveQuotationToInvoice(
@@ -29,6 +30,10 @@ export async function approveQuotationToInvoice(
       },
       statusCode: 201,
       execute: async () => {
+        if (params.dueDate && params.dueDate < invoiceDate) {
+          throw new DomainError('Invoice due date cannot precede the Invoice date', 400, 'INVALID_DUE_DATE');
+        }
+
         const [quoteMeta] = await tx
           .select({ customerId: salesOrders.customerId })
           .from(salesOrders)
@@ -64,6 +69,8 @@ export async function approveQuotationToInvoice(
           throw new StateConflictError('Quotation changed before approval; reload and retry', 'STALE_VERSION');
         }
 
+        await assertBaseCurrencySalesDocTx(tx, params.organizationId, quote.currencyCode);
+
         const qLines = await tx
           .select()
           .from(salesOrderLines)
@@ -79,7 +86,7 @@ export async function approveQuotationToInvoice(
         const { invoice } = await createCombinedInvoiceInTx(tx, {
           customerId: quote.customerId,
           invoiceDate,
-          dueDate: params.dueDate ?? quote.dueDate ?? undefined,
+          dueDate: params.dueDate ?? (quote.dueDate && quote.dueDate >= invoiceDate ? quote.dueDate : undefined),
           reference: quote.reference ?? undefined,
           notes: quote.notes ?? undefined,
           salespersonId: quote.salespersonId ?? undefined,

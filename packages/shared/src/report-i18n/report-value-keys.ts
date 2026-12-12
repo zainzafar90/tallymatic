@@ -7,6 +7,7 @@ const REPORT_STATUSES = [
   ...JOURNAL_STATUSES, ...CLAIM_STATUSES, ...PDC_STATUSES,
   'partially_paid', 'paid', 'ordered', 'dispatched', 'completed', 'fulfilled', 'in_progress', 'partially_fulfilled',
   'voided', 'overbilled', 'invoiced', 'cancelled', 'active', 'inactive', 'open', 'margin_funded', 'utilized',
+  'awaiting_acceptance', 'review_rejected', 'customer_declined', 'accepted',
   'allocated', 'on_hold', 'fully_depreciated', 'disposed',
 ];
 const SHELF_RISKS = ['expired', 'critical_7d', 'warning_15d', 'watch_30d', 'healthy'];

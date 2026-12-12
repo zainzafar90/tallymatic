@@ -80,7 +80,7 @@ export async function getPurchasesOverview(
               }).from(supplierBills).where(billWhere)
             : Promise.resolve([{ openBills: 0, totalBills: 0, payable: '0' }]),
           canPo
-            ? tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(poWhere)
+            ? tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided', 'rejected', 'pending_approval'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(poWhere)
             : Promise.resolve([{ openOrders: 0, totalOrders: 0 }]),
           canPay
             ? tx.select({

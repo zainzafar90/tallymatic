@@ -27,6 +27,7 @@ export const reverseJournalSchema = z.object({
 });
 
 export const createSalesOrderSchema = z.object({
+  requestApproval: z.boolean().optional(),
   customerId: z.string().uuid(),
   docDate: isoDateSchema,
   dueDate: isoDateSchema.optional(),

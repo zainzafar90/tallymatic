@@ -36,7 +36,7 @@ export function QuotationStatusMenu({
     );
   }
 
-  if (row.status !== 'in_progress' && row.status !== 'rejected') {
+  if (row.status !== 'in_progress' && row.status !== 'accepted' && row.status !== 'rejected') {
     return <StatusBadge status={row.status} />;
   }
 
@@ -54,7 +54,7 @@ export function QuotationStatusMenu({
         anchor="bottom start"
         className="z-40 mt-1 w-48 rounded-xl border border-zinc-950/10 bg-white p-1 shadow-lg focus:outline-none dark:border-white/10 dark:bg-zinc-900"
       >
-        {row.status === 'in_progress' && (
+        {(row.status === 'in_progress' || row.status === 'accepted') && (
           <>
             <MenuItem>
               <button
@@ -76,7 +76,7 @@ export function QuotationStatusMenu({
                 <span>{t('pipeline.convertToOrder')}</span>
               </button>
             </MenuItem>
-            <MenuItem>
+            {row.status === 'in_progress' && <MenuItem>
               <button
                 type="button"
                 onClick={onReject}
@@ -85,7 +85,7 @@ export function QuotationStatusMenu({
                 <XCircle className="size-3.5" />
                 <span>{t('quotations.actions.reject')}</span>
               </button>
-            </MenuItem>
+            </MenuItem>}
           </>
         )}
 

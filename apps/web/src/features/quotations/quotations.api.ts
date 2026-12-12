@@ -1,7 +1,7 @@
 import type { ListRanges } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
-export type QuotationStatus = 'in_progress' | 'ordered' | 'invoiced' | 'rejected' | 'cancelled';
+export type QuotationStatus = 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected' | 'cancelled';
 
 export interface QuotationListRow {
   id: string;
@@ -78,7 +78,7 @@ export interface QuotationsFilterParams extends ListRanges {
   q?: string;
   customerId?: string;
   customerIds?: string[];
-  status?: 'all' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
+  status?: 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
   dateFrom?: string;
   dateTo?: string;
   mobile?: string;
@@ -123,6 +123,8 @@ export function fetchQuotationDetail(id: string, signal?: AbortSignal): Promise<
 }
 
 export function createPipelineDocument(payload: {
+  requestApproval?: boolean;
+  idempotencyKey?: string;
   docType: 'SQ' | 'SO';
   customerId: string;
   salespersonId?: string;
@@ -139,11 +141,14 @@ export function createPipelineDocument(payload: {
     taxPct: number;
   }>;
 }) {
+  const { idempotencyKey, ...body } = payload;
+
   return requestJson<{ ok: boolean; document: { id: string; docType: string; docNumber: string; version: number } }>(
     '/api/sales/pipeline',
     {
       method: 'POST',
-      body: JSON.stringify(payload),
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+      body: JSON.stringify(body),
     }
   );
 }

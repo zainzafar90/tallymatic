@@ -1,3 +1,4 @@
+import { isDocumentReview } from '@tezaccount/shared';
 import { and, eq } from 'drizzle-orm';
 import {
   approvalRequests,
@@ -19,6 +20,10 @@ export async function createApprovalRequest(
   input: CreateApprovalRequestInput & { organizationId: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
+    if (isDocumentReview(input.entityType)) {
+      throw new ForbiddenError('Use the document register to submit for review');
+    }
+
     const [existingPending] = await tx
       .select({ id: approvalRequests.id })
       .from(approvalRequests)
@@ -83,6 +88,10 @@ export async function decideApprovalRequest(
 
     if (!existing) {
       throw new NotFoundError('Approval request not found');
+    }
+
+    if (isDocumentReview(existing.entityType)) {
+      throw new ForbiddenError('Use the document register to decide this request');
     }
 
     if (existing.requestedBy && input.actorId && existing.requestedBy === input.actorId) {

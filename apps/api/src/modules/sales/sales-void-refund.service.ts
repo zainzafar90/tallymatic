@@ -7,6 +7,7 @@ import {
 } from '@tezaccount/db';
 import type { VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { isApprovedQuotationTx } from '../governance/document-review.js';
 import { recordSalesOrderProgressTx } from './sales-order-progress.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
@@ -110,7 +111,9 @@ export async function voidSalesInvoice(
             .where(and(eq(salesOrderLines.organizationId, input.organizationId), eq(salesOrderLines.orderId, inv.sourceOrderId)));
 
           if (sourceDoc?.docType === 'SQ') {
-            const nextStatus = transition(quotationMachine, sourceDoc.status as QuotationDocStatus, 'INVOICE_VOIDED', {}).to;
+            const reviewed = await isApprovedQuotationTx(tx, input.organizationId, sourceDoc.id);
+            const event = reviewed ? 'ACCEPTED_INVOICE_VOIDED' : 'INVOICE_VOIDED';
+            const nextStatus = transition(quotationMachine, sourceDoc.status as QuotationDocStatus, event, {}).to;
 
             await tx.update(salesOrders).set({ status: nextStatus, version: sourceDoc.version + 1, updatedAt: new Date() })
               .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, sourceDoc.id)));

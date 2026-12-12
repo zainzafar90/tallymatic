@@ -10,6 +10,7 @@ import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { ReviewOption } from '../governance/document-review';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -29,6 +30,7 @@ export interface PurchaseOrderDrawerProps {
 export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDrawerProps) {
   const { t } = useTranslation(['purchases', 'common']);
   const qc = useQueryClient();
+  const [requestApproval, setRequestApproval] = useState(false);
   const [supplierId, setSupplierId] = useState('');
   const [orderDate, setOrderDate] = useState(data.today);
   const [expectedDate, setExpectedDate] = useState('');
@@ -62,7 +64,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
         method: 'POST',
         headers: { 'Idempotency-Key': idemKeyRef.current },
         body: JSON.stringify({
-          supplierId,
+          supplierId, requestApproval,
           orderDate,
           expectedDate: expectedDate || undefined,
           notes: notes.trim() || undefined,
@@ -143,6 +145,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
           ))}
         </div>
 
+        <ReviewOption checked={requestApproval} onChange={setRequestApproval} />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} size="sm" variant="primary" disabled={submitting}>

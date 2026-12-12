@@ -10,7 +10,7 @@ import { useMastersSearch, type SearchPartyHit } from '../masters/masters-search
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SORT_KEYS = ['date', 'number', 'reference', 'customer', 'qty', 'total', 'status'];
-const STATUSES = ['in_progress', 'ordered', 'invoiced', 'rejected'] as const;
+const STATUSES = ['pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'in_progress', 'ordered', 'invoiced', 'rejected'] as const;
 
 export function useQuotationFilters() {
   const list = useUrlPagedList('', 50);

@@ -143,7 +143,7 @@ export function SalesPipelinePage({
                   <div className="flex items-center gap-2">
                     <span className="font-mono-num font-semibold">{formatDisplayCurrency(q.total, currencyPrefix)}</span>
                     <StatusBadge status={q.status} />
-                    {data.canCreateOrder && q.status === 'in_progress' && (
+                    {data.canCreateOrder && (q.status === 'in_progress' || q.status === 'accepted') && (
                       <Button size="xs" variant="primary" disabled={muts.convertQuote.isPending || quotes.isFetching} onClick={() => muts.convertQuote.mutate(q.id)}>
                         {t('pipeline.convertToOrder')} <ArrowRight className="size-3 rtl:rotate-180" />
                       </Button>

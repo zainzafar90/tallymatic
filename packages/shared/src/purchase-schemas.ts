@@ -6,7 +6,7 @@ import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, pos
 
 export const PURCHASE_REGISTER_OPTIONS = {
   bills: ['VI', 'VC'],
-  orders: ['approved', 'partially_fulfilled', 'fulfilled', 'voided'],
+  orders: ['pending_approval', 'rejected', 'approved', 'partially_fulfilled', 'fulfilled', 'voided'],
   payments: ['posted', 'voided'],
 } as const;
 
@@ -39,6 +39,7 @@ export const createGoodsReceiptSchema = z.object({
 export type CreateGoodsReceiptInput = z.infer<typeof createGoodsReceiptSchema>;
 
 export const createPurchaseOrderSchema = z.object({
+  requestApproval: z.boolean().optional(),
   supplierId: z.string().uuid(),
   orderDate: isoDateSchema,
   expectedDate: isoDateSchema.optional(),

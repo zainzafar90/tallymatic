@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/input';
 import type { useQuotationFilters } from './use-quotation-filters';
 
 type SalesKey = ParseKeys<'sales'>;
-type QuotationStatusFilter = 'all' | 'in_progress' | 'invoiced' | 'ordered' | 'rejected';
+type QuotationStatusFilter = 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'invoiced' | 'ordered' | 'rejected';
 
 const STATUS_PILLS: ReadonlyArray<readonly [QuotationStatusFilter, SalesKey]> = [
   ['all', 'quotations.filters.all'],
@@ -20,6 +20,11 @@ const STATUS_PILLS: ReadonlyArray<readonly [QuotationStatusFilter, SalesKey]> = 
 
 export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQuotationFilters> }) {
   const { t } = useTranslation('sales');
+  const { t: common } = useTranslation('common');
+  const reviews = {
+    pending_approval: common('status.pending_approval'), awaiting_acceptance: common('status.awaiting_acceptance'),
+    review_rejected: common('status.review_rejected'), customer_declined: common('status.customer_declined'), accepted: common('status.accepted'),
+  };
   const { dateFrom, dateTo, status } = filters.params;
   const mobileLabel = t('quotations.filters.mobile');
   const searchLabel = t('quotations.searchPlaceholder');
@@ -66,6 +71,11 @@ export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQ
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        {(['pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined'] as const).map(id => (
+          <Button key={id} size="xs" variant={status === id ? 'dark' : 'outline'} aria-pressed={status === id} onClick={() => filters.setStatus(id)}>
+            {reviews[id]}
+          </Button>
+        ))}
         {STATUS_PILLS.map(([id, labelKey]) => (
           <Button key={id} size="xs" variant={status === id ? 'dark' : 'outline'} aria-pressed={status === id} onClick={() => filters.setStatus(id)}>
             {t(labelKey)}

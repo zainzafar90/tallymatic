@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
+import { DocumentReviewButton } from '../governance/document-review';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { PaginationBar } from '../../components/ui/pagination-bar';
@@ -72,6 +73,7 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
               <div className="flex flex-wrap items-center gap-1.5">
                 <bdi className="font-mono-num font-semibold">{formatMinor(BigInt(order.totalMinor), currencyPrefix)}</bdi>
                 {statusBadge(order.status)}
+                <DocumentReviewButton id={order.id} status={order.status} type="SO" />
                 {canPrintOrder && <DocumentPrintButton template="salesOrderTemplate" id={order.id} number={order.docNumber} />}
                 {order.actions?.canDispatch && (
                   <Button size="xs" variant="outline" disabled={busy} onClick={() => setTarget(order)}>

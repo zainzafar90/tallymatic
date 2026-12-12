@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
+import { computeDocumentLinePricing, quotationMachine, salesOrderMachine, transition } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -14,6 +14,7 @@ import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } fr
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { requestDocumentReviewTx } from '../governance/document-review.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
@@ -109,7 +110,14 @@ export async function createSalesPipelineDocTx(
   });
 
   const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType, payload.docDate);
-  const initialStatus = payload.docType === 'SQ' ? 'in_progress' : 'approved';
+  let initialStatus = payload.docType === 'SQ' ? quotationMachine.initial : 'approved';
+
+  if (payload.requestApproval) {
+    initialStatus = payload.docType === 'SQ'
+      ? transition(quotationMachine, quotationMachine.initial, 'SUBMIT', { lineCount: prepared.length }).to
+      : salesOrderMachine.initial;
+  }
+
   const [doc] = await tx
     .insert(salesOrders)
     .values({
@@ -146,6 +154,11 @@ export async function createSalesPipelineDocTx(
       lineTotalMinor: p.lineTotalMinor,
     }))
   );
+
+  if (payload.requestApproval) {
+    await requestDocumentReviewTx(tx, organizationId, actorId, { type: payload.docType, id: doc.id });
+  }
+
   await tx.insert(auditLogs).values({
     organizationId,
     actorId,

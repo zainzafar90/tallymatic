@@ -15,7 +15,7 @@ export interface QuotationListOptions extends ListRanges {
   q?: string;
   customerId?: string;
   customerIds?: string[];
-  status?: 'all' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
+  status?: 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
   dateFrom?: string;
   dateTo?: string;
   mobile?: string;

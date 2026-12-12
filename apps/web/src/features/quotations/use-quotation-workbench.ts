@@ -24,6 +24,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const approveMut = useApproveQuotationMutation();
   const actionMut = useQuotationActionMutation();
 
+  const [requestApproval, setRequestApproval] = useState(false);
   const [docType, setDocType] = useState<'SQ' | 'SO'>(initialDocType);
   const [customerId, setCustomerId] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<SearchPartyHit | null>(null);
@@ -117,7 +118,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     }
 
     const res = await createMut.mutateAsync({
-      docType,
+      docType, requestApproval, idempotencyKey: idemRef.current,
       customerId,
       salespersonId: salespersonId || undefined,
       docDate,
@@ -130,6 +131,8 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
         itemDiscountPct: Number(l.discountPct || 0), taxPct: Number(l.taxRatePct || 0),
       })),
     });
+
+    idemRef.current = crypto.randomUUID();
 
     return res.document;
   }
@@ -189,7 +192,6 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
         payload: {
           expectedVersion: saved.version,
           invoiceDate: todayPktIsoDate(),
-          dueDate: dueDate || undefined,
           idempotencyKey: idemRef.current,
           inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeBank } : undefined,
         },
@@ -204,6 +206,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   }
 
   return {
+    requestApproval: isNew && requestApproval, setRequestApproval,
     regQuery, detailQuery, d, activeQuoteId, isNew, isEditable, docType, setDocType,
     customerId, setCustomerId, selectedCustomer, setSelectedCustomer, custStmt,
     selectedProducts, setSelectedProducts, fallbackProducts, docDate, setDocDate, dueDate, setDueDate,

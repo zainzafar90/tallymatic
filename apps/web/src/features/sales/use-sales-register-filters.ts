@@ -14,7 +14,7 @@ const STATES = {
   invoices: ['approved', 'partially_paid', 'overdue', 'voided'],
   returns: ['voided'],
   receipts: ['posted', 'unallocated', 'voided'],
-  orders: ['approved', 'dispatched', 'completed', 'fulfilled', 'cancelled', 'in_progress', 'partially_dispatched', 'partially_invoiced'],
+  orders: ['pending_approval', 'rejected', 'approved', 'dispatched', 'completed', 'fulfilled', 'cancelled', 'in_progress', 'partially_dispatched', 'partially_invoiced'],
 };
 const BASE_SORT = ['date', 'customer', 'accountNumber', 'reference', 'createdAt', 'status'];
 const SORT_KEYS = {

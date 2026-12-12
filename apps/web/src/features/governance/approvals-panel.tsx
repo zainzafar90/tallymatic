@@ -1,3 +1,4 @@
+import { documentReviewTypes, isDocumentReview, type ReviewTarget } from '@tezaccount/shared';
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
@@ -8,6 +9,7 @@ import { Button } from '../../components/ui/button';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { GovernanceApprovalDto } from './governance.api';
+import { DocumentReviewButton } from './document-review';
 import { useGovernanceMutations } from './governance.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -19,6 +21,14 @@ export interface ApprovalsPanelProps {
 
 function formatEntity(raw: string): string {
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function reviewType(name: string): ReviewTarget['type'] {
+  if (name === documentReviewTypes.PO) {
+    return 'PO';
+  }
+
+  return name === documentReviewTypes.SQ ? 'SQ' : 'SO';
 }
 
 export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
@@ -74,7 +84,10 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                   <Badge color={a.status === 'approved' ? 'emerald' : 'amber'}>{statusLabel(a.status)}</Badge>
                 </td>
                 <td className="px-4 py-2.5 text-end">
-                  {a.status === 'pending' && canDecide && (
+                  {a.status === 'pending' && isDocumentReview(a.entityType) && (
+                    <DocumentReviewButton type={reviewType(a.entityType)} id={a.entityId} status="pending_approval" />
+                  )}
+                  {a.status === 'pending' && !isDocumentReview(a.entityType) && canDecide && (
                     <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                       <input
                         value={decisionNotes[a.id] ?? ''}
@@ -90,7 +103,7 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                       </Button>
                     </div>
                   )}
-                  {a.status === 'pending' && !canDecide && <Badge color="zinc">{t('approvals.awaitingManager')}</Badge>}
+                  {a.status === 'pending' && !isDocumentReview(a.entityType) && !canDecide && <Badge color="zinc">{t('approvals.awaitingManager')}</Badge>}
                 </td>
               </tr>
             ))

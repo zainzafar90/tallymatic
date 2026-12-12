@@ -13,6 +13,7 @@ export const salesPipelineLineSchema = z.object({
 });
 
 export const createSalesPipelineDocSchema = z.object({
+  requestApproval: z.boolean().optional(),
   docType: z.enum(['SQ', 'SO']).default('SQ'),
   customerId: z.string().uuid(),
   salespersonId: z.string().uuid().optional(),

@@ -21,7 +21,7 @@ const listQuerySchema = z.object({
     .max(1900)
     .refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success))
     .optional(),
-  status: z.enum(['all', 'in_progress', 'ordered', 'invoiced', 'rejected']).optional(),
+  status: z.enum(['all', 'pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'in_progress', 'ordered', 'invoiced', 'rejected']).optional(),
   dateFrom: isoDateSchema.optional(),
   dateTo: isoDateSchema.optional(),
   mobile: z.string().trim().max(40).optional(),

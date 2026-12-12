@@ -1,3 +1,4 @@
+import { quotationResponse } from '../governance/document-review.js';
 import { reportProductFilterTx } from './report-product-filter.js';
 import { groupDetailRows } from './report-groups.js';
 import { masterFieldFilter } from './master-field-filter.js';
@@ -6,7 +7,7 @@ import {
   customers, products, purchaseOrderLines as pl, purchaseOrders as po, salesOrderLines as sl,
   salesOrders as so, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
-import { CURRENCY_BY_CODE, reportFilters, toMinor } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, documentReviewTypes, reportFilters, toMinor } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
@@ -23,10 +24,22 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
   const orderId = purchasing ? pl.purchaseOrderId : sl.orderId;
   const orgId = req.organizationId;
   const approved = ['approved', 'partially_fulfilled', 'fulfilled'];
-  const defaultStatus = purchasing && !variant.endsWith('_by_status') ? inArray(po.status, approved) : undefined;
+  const rejection = variant.includes('_rejected');
+  const operational = ['approved', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled'];
+  const regularOrders = purchasing ? inArray(po.status, approved) : inArray(so.status, operational);
+  const active = type === 'SQ' ? undefined : regularOrders;
+  const defaultStatus = variant.endsWith('_by_status') ? undefined : active;
+  const reviewType = documentReviewTypes[type as keyof typeof documentReviewTypes];
+  const rejectionReason = rejection ? sql<string | null>`(
+    SELECT notes FROM approval_requests WHERE organization_id = ${orgId} AND entity_id = ${header.id}
+      AND entity_type = ${reviewType} AND status = 'rejected'
+  )` : sql<null>`NULL`;
+
+  const reason = rejection && type === 'SQ'
+    ? sql<string | null>`coalesce(${rejectionReason}, ${quotationResponse(orgId, header.id)})` : rejectionReason;
 
   return tx.select({
-    id: header.id, date, docNumber: number, status: header.status, currency: header.currencyCode,
+    id: header.id, reason, date, docNumber: number, status: header.status, currency: header.currencyCode,
     code: products.code, product: products.name, account: party.accountNumber, partyId, party: party.businessName,
     ordered: purchasing ? pl.qtyOrderedBase : sl.qtyOrdered,
     fulfilled: purchasing ? pl.qtyReceivedBase : sl.qtyDispatched,
@@ -40,7 +53,9 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
       eq(header.organizationId, orgId), purchasing ? undefined : eq(so.docType, type),
       ageDate ? and(lte(date, ageDate), inArray(header.status, [...reportFilters(req.engineId, variant).statuses])) : undefined,
       masterFieldFilter(party.customFields, req), reportPeriod(date, req), listNumberRange(number, req.numberFrom, req.numberTo),
-      req.status ? eq(header.status, req.status) : defaultStatus,
+      rejection ? inArray(header.status, [...reportFilters(req.engineId, variant).statuses]) : undefined,
+      req.status ? eq(header.status, req.status) : undefined,
+      req.status || rejection ? undefined : defaultStatus,
       req.partyId ? eq(partyId, req.partyId) : undefined,
       await reportProductFilterTx(tx, req),
       !purchasing && req.businessUnitId ? eq(sl.businessUnitId, req.businessUnitId) : undefined
@@ -50,6 +65,7 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
 export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
   const type = variant.slice(0, 2).toUpperCase();
   const quote = type === 'SQ';
+  const rejection = variant.includes('_rejected');
   const ageDate = variant.endsWith('_aged_pending') ? todayIsoDate() : undefined;
   const lines = (await loadOrderLines(tx, req, type, variant, ageDate)).map(l => {
     const ordered = toMinor(l.ordered, 4);
@@ -58,12 +74,12 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
 
     return {
       ...l, ordered, fulfilled, billed,
-      open: ordered > fulfilled ? ordered - fulfilled : 0n,
+      open: !['pending_approval', 'rejected', 'voided', 'cancelled', 'draft'].includes(l.status) && ordered > fulfilled ? ordered - fulfilled : 0n,
       unbilled: fulfilled > billed ? fulfilled - billed : 0n,
     };
   }).filter(l => {
     if (variant.endsWith('_pending')) {
-      return quote ? l.status === 'in_progress'
+      return quote ? ['in_progress', 'accepted', 'awaiting_acceptance'].includes(l.status)
         : !['voided', 'cancelled', 'rejected', 'draft', 'pending_approval'].includes(l.status) && (l.open > 0n || l.unbilled > 0n);
     }
 
@@ -75,12 +91,12 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
       return l.billed > l.ordered;
     }
 
-    return !variant.includes('_rejected') || l.status === 'rejected';
+    return true;
   });
   const amounts = [
     { key: 'currency', label: 'Currency' },
     { key: 'ordered', label: 'Ordered Qty', type: 'number' },
-    ...quote ? [] : [
+    ...(quote || rejection) ? [] : [
       { key: 'fulfilled', label: 'Dispatched/Recvd', type: 'number' },
       { key: 'billed', label: 'Billed Qty', type: 'number' },
       { key: 'open', label: 'Awaiting Fulfillment', type: 'number' },
@@ -91,7 +107,7 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
   const scale = (currency: string) => CURRENCY_BY_CODE.get(currency.toUpperCase())?.minorDigits ?? 2;
   const metrics = (group: typeof lines) => ({
     ordered: sumMinor(group, l => l.ordered, 4), total: sumMinor(group, l => l.total, scale(group[0]?.currency ?? '')),
-    ...quote ? {} : {
+    ...(quote || rejection) ? {} : {
       fulfilled: sumMinor(group, l => l.fulfilled, 4), billed: sumMinor(group, l => l.billed, 4),
       open: sumMinor(group, l => l.open, 4), unbilled: sumMinor(group, l => l.unbilled, 4),
     },
@@ -124,7 +140,7 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
     ], rows, totals);
   }
 
-  const header = variant.endsWith('_by_date') || variant === 'sq_rejected';
+  const header = variant.endsWith('_by_date') || variant.endsWith('_rejected');
   const ageColumns = ageDate ? [
     { key: 'ageDate', label: 'Age Calculated On' },
     { key: 'ageDays', label: 'Document Age (Days)', type: 'number' },
@@ -136,13 +152,14 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
     return {
       type, docNumber, date, ...ageDate ? { ageDate, ageDays: (Date.parse(ageDate) - Date.parse(date)) / 86400000 } : {},
       party, ...header ? {} : { code, product },
-      currency, ...metrics([...group]), status,
+      currency, ...metrics([...group]), status, ...rejection ? { reason: group[0].reason ?? '' } : {},
     };
   });
 
   return groupDetailRows(req, reportTable(req, [
     { key: 'type', label: 'Type' }, { key: 'docNumber', label: 'Document #' }, { key: 'date', label: 'Date' },
     ...ageColumns, { key: 'party', label: 'Party' }, ...header ? [] : productColumns, ...amounts,
+    ...rejection ? [{ key: 'reason', label: 'Reason' }] : [],
     ageDate ? { key: 'status', label: 'Current Status' } : { key: 'status', label: 'Status' },
   ], rows, totals), groups, group => {
     const first = group[0];

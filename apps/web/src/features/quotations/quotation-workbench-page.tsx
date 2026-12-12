@@ -8,6 +8,7 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { useSessionQuery } from '../auth/auth.queries';
+import { ReviewOption } from '../governance/document-review';
 import { InlineReceiptPanel } from '../sales/inline-receipt-panel';
 import { InvoicePrintModal, type PrintTemplateKind } from '../sales/invoice-print-modal';
 import { createEmptySalesLine } from '../sales/sales-lines/sales-line-draft.reducer';
@@ -100,7 +101,8 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
         onRemoveLine={(idx) => wb.setLines((p) => p.filter((_, i) => i !== idx))}
       />
 
-      {wb.docType === 'SQ' && wb.isEditable && (
+      {wb.isNew && <ReviewOption checked={wb.requestApproval} onChange={wb.setRequestApproval} />}
+      {wb.docType === 'SQ' && !wb.requestApproval && wb.isEditable && (
         <InlineReceiptPanel
           isOpen={wb.rcp.open} onToggle={() => wb.setRcp((r) => ({ ...r, open: !r.open }))}
           bankAccounts={wb.regQuery.data?.bankAccounts ?? []} activeBank={wb.activeBank}
@@ -112,7 +114,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       )}
 
       <QuotationWorkbenchActions
-        docType={wb.docType} isEditable={wb.isEditable} isBusy={wb.isBusy} quoteId={wb.activeQuoteId}
+        requestApproval={wb.requestApproval} docType={wb.docType} isEditable={wb.isEditable} isBusy={wb.isBusy} quoteId={wb.activeQuoteId}
         convertedInvoiceId={d?.quotation.convertedInvoiceId} status={d?.quotation.status}
         onCancel={() => onNavigate(backSection)}
         onSaveAndClose={() => void wb.handleSaveAndClose()}

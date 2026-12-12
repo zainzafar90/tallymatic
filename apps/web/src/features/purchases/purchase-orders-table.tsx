@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { DocumentReviewButton } from '../governance/document-review';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
@@ -111,6 +112,7 @@ export function PurchaseOrdersTable({
                     <td className="px-4 py-3 text-end">
                       <div className="flex flex-wrap justify-end gap-2">
                         {canPrint && <DocumentPrintButton template="purchaseOrderTemplate" id={po.id} number={po.poNumber} />}
+                        {!hideCost && <DocumentReviewButton id={po.id} status={po.status} type="PO" />}
                         {goods && (
                           <Button size="xs" variant={unbilled ? 'primary' : 'outline'} onClick={() => setSelectedId(po.id)}>
                             {receivedQty ? t('goods.view') : t('goods.receive')}

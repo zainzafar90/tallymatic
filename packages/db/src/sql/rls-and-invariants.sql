@@ -1243,6 +1243,81 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_entity
   ON approval_requests (organization_id, entity_type, entity_id)
   WHERE status = 'pending';
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_quotation_response
+  ON audit_logs (organization_id, entity_id)
+  WHERE entity_type = 'sales_quotation_review' AND event_type IN ('accept', 'decline');
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_document_review_entity
+  ON approval_requests (organization_id, entity_type, entity_id)
+  WHERE entity_type IN ('sales_order_review', 'sales_quotation_review', 'purchase_order_review');
+
+CREATE OR REPLACE FUNCTION guard_review_decision()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.entity_type IN ('sales_order_review', 'sales_quotation_review', 'purchase_order_review') AND (
+    TG_OP = 'DELETE' OR OLD.status <> 'pending' OR NEW.status NOT IN ('approved', 'rejected')
+    OR NEW.requested_by IS DISTINCT FROM OLD.requested_by OR NEW.requested_by IS NULL
+    OR NEW.decided_by IS NULL OR NEW.decided_by = OLD.requested_by OR NEW.decided_at IS NULL
+    OR (NEW.status = 'rejected' AND COALESCE(trim(NEW.notes), '') = '')
+    OR NEW.entity_id <> OLD.entity_id OR NEW.entity_type <> OLD.entity_type OR NEW.organization_id <> OLD.organization_id
+  ) THEN
+    RAISE EXCEPTION 'Expected independent review with decision evidence' USING ERRCODE = '23514';
+  END IF;
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_review_decision ON approval_requests;
+CREATE TRIGGER trg_review_decision BEFORE UPDATE OR DELETE ON approval_requests
+FOR EACH ROW EXECUTE FUNCTION guard_review_decision();
+
+CREATE OR REPLACE FUNCTION guard_document_review()
+RETURNS TRIGGER AS $$
+DECLARE
+  kind text;
+  decision text;
+BEGIN
+  IF TG_TABLE_NAME = 'purchase_orders' THEN
+    kind := 'purchase_order_review';
+  ELSIF OLD.doc_type = 'SO' THEN
+    kind := 'sales_order_review';
+  ELSE
+    kind := 'sales_quotation_review';
+  END IF;
+
+  IF OLD.status IN ('review_rejected', 'customer_declined') OR (OLD.status = 'rejected' AND kind <> 'sales_quotation_review') THEN
+    RAISE EXCEPTION 'Reviewed rejection is final' USING ERRCODE = '23514';
+  END IF;
+
+  IF OLD.status IN ('pending_approval', 'awaiting_acceptance', 'accepted') THEN
+    IF TG_OP = 'DELETE' THEN
+      RAISE EXCEPTION 'Document under review cannot be deleted' USING ERRCODE = '23514';
+    END IF;
+    IF OLD.status = 'pending_approval' THEN
+      SELECT status INTO decision FROM approval_requests
+        WHERE organization_id = OLD.organization_id AND entity_type = kind AND entity_id = OLD.id;
+      IF decision IS NULL OR decision NOT IN ('approved', 'rejected') OR NEW.status <>
+          (CASE WHEN kind <> 'sales_quotation_review' THEN decision
+               WHEN decision = 'approved' THEN 'awaiting_acceptance' ELSE 'review_rejected' END) THEN
+        RAISE EXCEPTION 'Expected a matching document decision' USING ERRCODE = '23514';
+      END IF;
+    ELSIF (OLD.status = 'awaiting_acceptance' AND NEW.status NOT IN ('accepted', 'customer_declined'))
+       OR (OLD.status = 'accepted' AND NEW.status NOT IN ('ordered', 'invoiced')) THEN
+      RAISE EXCEPTION 'Invalid quotation review step' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_sales_review ON sales_orders;
+CREATE TRIGGER trg_sales_review BEFORE UPDATE OF status OR DELETE ON sales_orders
+FOR EACH ROW EXECUTE FUNCTION guard_document_review();
+
+DROP TRIGGER IF EXISTS trg_purchase_review ON purchase_orders;
+CREATE TRIGGER trg_purchase_review BEFORE UPDATE OF status OR DELETE ON purchase_orders
+FOR EACH ROW EXECUTE FUNCTION guard_document_review();
+
 -- 4b. Sales pipeline and integrations composite tenant FKs & CHECK invariants
 DO $$
 BEGIN
@@ -1342,12 +1417,17 @@ BEGIN
      END
    WHERE so.doc_type = 'SQ' AND so.status = 'approved';
 
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sales_orders_doc_status'
+             AND pg_get_constraintdef(oid) NOT LIKE '%customer_declined%') THEN
+    ALTER TABLE sales_orders DROP CONSTRAINT chk_sales_orders_doc_status;
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sales_orders_doc_status') THEN
     ALTER TABLE sales_orders
       ADD CONSTRAINT chk_sales_orders_doc_status
       CHECK (
-        (doc_type = 'SQ' AND status IN ('in_progress', 'ordered', 'invoiced', 'rejected', 'cancelled'))
-        OR (doc_type = 'SO' AND status IN ('in_progress', 'approved', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled', 'cancelled'))
+        (doc_type = 'SQ' AND status IN ('pending_approval', 'awaiting_acceptance', 'review_rejected', 'customer_declined', 'accepted', 'in_progress', 'ordered', 'invoiced', 'rejected', 'cancelled'))
+        OR (doc_type = 'SO' AND status IN ('pending_approval', 'rejected', 'in_progress', 'approved', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled', 'cancelled'))
       );
   END IF;
 

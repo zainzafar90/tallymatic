@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { purchaseOrders, withTenantTx } from '@tezaccount/db';
+import { purchaseOrders, salesOrders, withTenantTx } from '@tezaccount/db';
 import { describe, expect, it } from 'vitest';
 import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
@@ -32,6 +32,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Category selection on document lines
     expect(await report('po_by_status')).toMatchObject([{ status: 'voided' }]);
     expect((await request('reports/run', { engineId, presetName: 'po_renamed' })).status).toBe(400);
     expect((await request('reports/export', { engineId, presetName: 'po_renamed', format: 'csv' })).status).toBe(400);
+  });
+
+  it('separates cancelled Sales Orders from operating totals and restricts grouping to line reports', async () => {
+    const { request, customerId, line, orgId } = await shop();
+    const input = { customerId, docDate: today, lines: [line], docType: 'SO' };
+    const result = await request('sales/pipeline', input);
+    const { document } = await result.json() as { document: { id: string } };
+    const engineId = 'order_pipeline';
+    const report = async (presetName: string) => {
+      const res = await request('reports/run', { engineId, presetName });
+
+      expect(res.status).toBe(200);
+
+      return (await res.json() as { report: ReportExecutionResult }).report.rows;
+    };
+
+    await withTenantTx(db, orgId, tx => tx.update(salesOrders).set({ status: 'cancelled' }).where(eq(salesOrders.id, document.id)));
+    expect((await request('sales/pipeline', input)).status).toBe(201);
+    expect(await report('so_by_customer')).toMatchObject([{ total: 1000, count: 1 }]);
+    expect(await report('so_by_status')).toContainEqual(expect.objectContaining({ status: 'cancelled', open: 0 }));
+    const groupBy = 'product';
+
+    expect((await request('reports/run', { engineId, presetName: 'po_rejected', groupBy })).status).toBe(400);
+    expect((await request('reports/run', { engineId, presetName: 'po_rejected_detail', groupBy })).status).toBe(200);
   });
 
   it('intersects Product and Category before computing line quantities, totals, grouping and downloads', async () => {

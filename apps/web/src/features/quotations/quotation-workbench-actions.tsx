@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 
 export interface QuotationWorkbenchActionsProps {
   docType: 'SQ' | 'SO';
+  requestApproval: boolean;
   isEditable: boolean;
   isBusy: boolean;
   quoteId?: string;
@@ -18,7 +19,7 @@ export interface QuotationWorkbenchActionsProps {
 }
 
 export function QuotationWorkbenchActions({
-  docType, isEditable, isBusy, quoteId, convertedInvoiceId, status,
+  docType, requestApproval, isEditable, isBusy, quoteId, convertedInvoiceId, status,
   onCancel, onSaveAndClose, onSaveAndPrint, onApproveAndPost, onReopen, onViewConvertedInvoice,
 }: QuotationWorkbenchActionsProps) {
   const { t } = useTranslation(['sales', 'common']);
@@ -42,7 +43,7 @@ export function QuotationWorkbenchActions({
           </Button>
         )}
 
-        {docType === 'SQ' && isEditable && (
+        {docType === 'SQ' && !requestApproval && isEditable && (
           <Button type="button" size="sm" variant="primary" onClick={onApproveAndPost} disabled={isBusy}>
             <FileCheck2 className="size-3.5" /> {t('quotations.actions.approveAndPost')}
           </Button>

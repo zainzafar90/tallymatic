@@ -205,6 +205,10 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Sale Quotations Summary By Customer', variant: 'sq_by_customer' },
       { label: 'Rejected Sale Quotations', variant: 'sq_rejected' },
       { label: 'Rejected Sale Quotations Detail', variant: 'sq_rejected_detail' },
+      { label: 'Rejected Sale Orders', variant: 'so_rejected' },
+      { label: 'Rejected Sale Orders Detail', variant: 'so_rejected_detail' },
+      { label: 'Rejected Purchase Orders', variant: 'po_rejected' },
+      { label: 'Rejected Purchase Orders Detail', variant: 'po_rejected_detail' },
       { label: 'Sale Orders By Date', variant: 'so_by_date' },
       { label: 'Sale Orders By Status', variant: 'so_by_status' },
       { label: 'Sale Orders Detail By Date', variant: 'so_detail' },
@@ -554,9 +558,9 @@ export function resolveReportVariant(engineId: string, presetName?: string): str
 }
 
 const STATUS_OPTIONS: Record<string, readonly string[]> = {
-  sq: ['in_progress', 'ordered', 'invoiced', 'rejected', 'cancelled'],
-  so: ['approved', 'dispatched', 'completed', 'fulfilled'],
-  po: ['approved', 'partially_fulfilled', 'fulfilled', 'voided'],
+  sq: ['pending_approval', 'awaiting_acceptance', 'review_rejected', 'customer_declined', 'accepted', 'in_progress', 'ordered', 'invoiced', 'rejected', 'cancelled'],
+  so: ['pending_approval', 'rejected', 'approved', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled'],
+  po: ['pending_approval', 'rejected', 'approved', 'partially_fulfilled', 'fulfilled', 'voided'],
   gdn: ['dispatched', 'invoiced', 'cancelled'],
   grn: ['received', 'voided'],
   pdc: PDC_STATUSES,
@@ -564,10 +568,12 @@ const STATUS_OPTIONS: Record<string, readonly string[]> = {
 };
 
 const REPORT_STATUSES: Record<string, readonly string[]> = {
-  sq_aged_pending: ['in_progress'], so_aged_pending: ['approved', 'dispatched'],
-  sq_pending: ['in_progress'], sq_closed: ['ordered', 'invoiced'],
-  sq_rejected: ['rejected'], sq_rejected_detail: ['rejected'],
-  so_pending: ['approved', 'dispatched'], so_closed: ['completed', 'fulfilled'],
+  sq_aged_pending: ['in_progress', 'accepted', 'awaiting_acceptance'], so_aged_pending: ['approved', 'partially_dispatched', 'dispatched', 'partially_invoiced'],
+  sq_pending: ['in_progress', 'accepted', 'awaiting_acceptance'], sq_closed: ['ordered', 'invoiced'],
+  sq_rejected: ['rejected', 'review_rejected', 'customer_declined'], sq_rejected_detail: ['rejected', 'review_rejected', 'customer_declined'],
+  so_rejected: ['rejected'], so_rejected_detail: ['rejected'],
+  po_rejected: ['rejected'], po_rejected_detail: ['rejected'],
+  so_pending: ['approved', 'partially_dispatched', 'dispatched', 'partially_invoiced'], so_closed: ['completed', 'fulfilled'],
   po_pending: ['approved', 'partially_fulfilled'], po_closed: ['partially_fulfilled', 'fulfilled'],
   po_products: ['approved', 'partially_fulfilled', 'fulfilled'],
   po_by_supplier: ['approved', 'partially_fulfilled', 'fulfilled'],
@@ -698,6 +704,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const detailGroup = ['sales_by_date', 'sales_detail', 'sales_unpaid', 'sales_partial', 'bills_unpaid', 'bills_partial',
     'receipts_register', 'receipts_by_creation', 'receipts_allocations', 'receipts_unallocated', 'payments_register', 'payments_allocations',
     'payments_unallocated', 'aged_debtors_detail', 'aged_creditors_detail',
+    'so_rejected', 'so_rejected_detail', 'po_rejected', 'po_rejected_detail',
     'sq_by_date', 'sq_detail', 'so_by_date', 'so_detail', 'po_by_date', 'po_detail',
     'grn_register', 'grn_by_date', 'gdn_register', 'grn_pending', 'gdn_pending',
     'grn_detail', 'gdn_detail', 'grn_pending_detail', 'gdn_pending_detail'].includes(variant);

@@ -60,6 +60,8 @@ export function PurchasesFilterBar({
       { value: 'VI', label: t('page.invoiceType') }, { value: 'VC', label: t('page.creditType') },
     ],
     orders: [
+      { value: 'pending_approval', label: t('common:status.pending_approval') },
+      { value: 'rejected', label: t('common:status.rejected') },
       { value: 'approved', label: t('common:status.approved') },
       { value: 'partially_fulfilled', label: t('common:status.partially_fulfilled') },
       { value: 'fulfilled', label: t('common:status.fulfilled') },

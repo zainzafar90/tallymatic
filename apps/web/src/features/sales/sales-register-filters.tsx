@@ -28,6 +28,8 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
   const allStatuses = { value: 'all', label: t('invoices.filters.anyStatus') };
   const statuses = orders ? [
     allStatuses,
+    { value: 'pending_approval', label: t('common:status.pending_approval') },
+    { value: 'rejected', label: t('common:status.rejected') },
     { value: 'approved', label: t('common:status.approved') },
     { value: 'dispatched', label: t('common:status.dispatched') },
     { value: 'completed', label: t('common:status.completed') },

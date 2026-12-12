@@ -102,6 +102,14 @@ export function requireOperationsAccess(engine: string, variant: string, hasAny:
     throw new ForbiddenError('Financial statements require trial_balance:view or general_reports:view permission');
   }
 
+  if (engine === 'order_pipeline' && variant.includes('_rejected')) {
+    const scope = variant.startsWith('po_') ? 'purchase_orders' : 'sales_orders';
+
+    if (!hasAny([variant.startsWith('sq_') ? 'sales_quotations' : scope])) {
+      throw new ForbiddenError('Rejected orders require access to the source register');
+    }
+  }
+
   if (engine === 'ledger_activity' && !hasAny(['gl_daybook', 'coa_nominals', 'general_reports'])) {
     throw new ForbiddenError('Ledger activity reports require gl_daybook:view or general_reports:view permission');
   }

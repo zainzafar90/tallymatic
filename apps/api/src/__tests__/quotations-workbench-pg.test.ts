@@ -1,5 +1,7 @@
+import { eq } from 'drizzle-orm';
+import { shop, today as todayDate } from './workflow-shop.fixture.js';
 import { describe, expect, it } from 'vitest';
-import { createDb, customers, journalEntries, products, suppliers, withTenantTx } from '@tezaccount/db';
+import { createDb, customers, journalEntries, products, salesOrders, suppliers, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate, type AuthenticatedContext } from '../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
@@ -14,6 +16,19 @@ const AUTH_URL = process.env.DATABASE_AUTH_URL ?? 'postgresql://tezaccount_auth:
 describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation Workbench, Cost Insight RBAC, Void Reopen & Org Switcher', () => {
   const adminDb = createDb(ADMIN_URL);
   const appDb = createDb(APP_URL);
+
+  it('rejects a foreign-currency Quotation without creating a base-currency Invoice', async () => {
+    const { orgId, customerId, line, request } = await shop();
+    const quote = await request('sales/pipeline', { customerId, docDate: todayDate, lines: [line], docType: 'SQ' });
+    const { document } = await quote.json() as { document: { id: string } };
+
+    await withTenantTx(appDb, orgId, tx => tx.update(salesOrders).set({ currencyCode: 'USD' }).where(eq(salesOrders.id, document.id)));
+
+    const result = await request('sales/quotes/' + document.id + '/approve', { invoiceDate: todayDate });
+
+    expect(result.status).toBe(400);
+    expect(await result.text()).toContain('FOREIGN_SALES_UNSUPPORTED');
+  });
 
   it('verifies quotation lifecycle, concurrent approve, void reopen, cost insight privacy, PDF formats & org switcher', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
