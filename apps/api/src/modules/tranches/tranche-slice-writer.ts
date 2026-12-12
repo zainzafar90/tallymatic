@@ -105,7 +105,7 @@ export async function applyPlannedSlicesTx(
         allocationMode: params.preserveBankAccount
           ? `${params.allocationMode}@${params.paymentDate}`
           : params.allocationMode,
-        allocatedAmountMinor: alloc.allocatedMinor,
+        allocatedAmountMinor: alloc.allocatedMinor, allocatedTxnMinor: alloc.allocatedMinor,
         cashAmountMinor: unitCash,
         cashAccountId: effectiveCashAccountId,
       });

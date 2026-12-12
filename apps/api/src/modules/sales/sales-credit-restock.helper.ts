@@ -19,6 +19,7 @@ export interface CreditRestockBucket {
   costMinor: bigint;
   unitCostMinor: bigint;
   supplierId: string | null;
+  serialNumber: string | null;
   mfgDate: string | null;
   shelfExpiryDate: string | null;
   supplierWarrantyUntil: string | null;
@@ -65,6 +66,7 @@ export function buildRestockBuckets(params: {
     cogsRestoreMinor += bucketCost;
     restockBuckets.push({
       qtyScaled: take, costMinor: bucketCost, unitCostMinor: (bucketCost * QTY_SCALE + take / 2n) / take,
+      serialNumber: origLot?.serialNumber ?? null,
       supplierId: origLot?.supplierId ?? null, mfgDate: origLot?.mfgDate ?? null,
       shelfExpiryDate: origLot?.shelfExpiryDate ?? null,
       supplierWarrantyUntil: restockSupWarr ?? null,
@@ -81,6 +83,7 @@ export function buildRestockBuckets(params: {
     cogsRestoreMinor += costMinor;
     restockBuckets.push({
       qtyScaled: needScaled, costMinor, unitCostMinor: params.prodPurchaseCostMinor,
+      serialNumber: origLot?.serialNumber ?? null,
       supplierId: origLot?.supplierId ?? null, mfgDate: origLot?.mfgDate ?? null,
       shelfExpiryDate: origLot?.shelfExpiryDate ?? null,
       supplierWarrantyUntil: fallbackSupWarr ?? null,
@@ -154,7 +157,7 @@ export async function persistCreditRestockLotsTx(
           organizationId: params.organizationId,
           productId: item.productId,
           warehouseId: whId,
-          supplierId: bucket.supplierId,
+          supplierId: bucket.supplierId, serialNumber: bucket.serialNumber,
           lotCode: `${params.scNumber}-${item.productCode}${dupLineSuffix}${lotSuffix}`,
           receivedDate: params.creditDate,
           mfgDate: bucket.mfgDate,

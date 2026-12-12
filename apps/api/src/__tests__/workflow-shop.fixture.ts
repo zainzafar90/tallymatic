@@ -22,7 +22,7 @@ export async function shop() {
     db, adminDb,
     resolveSession: async () => ({ organizationId: org.id, actorId, actorRole: 'owner', isOrgAdmin: true, canOverrideWarranty: true }),
   });
-  const request = (path: string, payload?: object, key = crypto.randomUUID(), method = payload ? 'POST' : 'GET') =>
+  const request = (path: string, payload?: object, key: string = crypto.randomUUID(), method = payload ? 'POST' : 'GET') =>
     app.request('/api/' + path, {
       method, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(payload),
     });

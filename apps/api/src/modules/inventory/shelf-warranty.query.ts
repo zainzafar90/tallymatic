@@ -104,7 +104,7 @@ export async function getShelfWarrantyBoard(
           null;
 
         return {
-          id: lot.id, lotCode: lot.lotCode, warehouseId: lot.warehouseId,
+          id: lot.id, lotCode: lot.lotCode, serialNumber: lot.serialNumber, warehouseId: lot.warehouseId,
           warehouseName: wh?.name ?? 'Warehouse', warehouseType: whType,
           productId: lot.productId, productName: product?.name ?? 'Unknown Product',
           businessUnitName: unit?.name ?? 'General',
@@ -133,7 +133,7 @@ export async function getShelfWarrantyBoard(
       return {
         id: claim.id, claimNumber: claim.claimNumber, claimDate: claim.claimDate,
         productName: product?.name ?? 'Product', businessUnitName: unit?.name ?? 'Division',
-        lotCode: lot?.lotCode ?? null, qty: Number(claim.qtyBase),
+        lotCode: lot?.lotCode ?? null, serialNumber: claim.serialNumber, qty: Number(claim.qtyBase),
         supplierId: claim.supplierId ?? null, supplierName: supplier?.businessName ?? null,
         customerName: claim.customerId ? (meta.customerNameById.get(claim.customerId) ?? null) : null,
         sourceInvoiceNumber: claim.sourceInvoiceId ? (meta.docNumberById.get(claim.sourceInvoiceId) ?? null) : null,

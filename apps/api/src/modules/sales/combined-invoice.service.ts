@@ -4,7 +4,7 @@ import {
   auditLogs, costLayerConsumptions, customers, invoiceUnitSlices,
   salesInvoiceLines, salesInvoices, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToDecimalString, toMinor, type CreateCombinedInvoiceInput } from '@tezaccount/shared';
+import { minorToDecimalString, toMinor, type CreateCombinedInvoiceInput, type DocumentDraftRef } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -14,6 +14,7 @@ import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
 import { assertActorInvoiceGuardrailsTx, assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 
 export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'>, InvoicePriceActor {
   overrideCreditLimit?: boolean;
@@ -119,7 +120,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
         organizationId: input.organizationId, invoiceId: invoice.id, lineNo: line.lineNo,
         productId: line.productId, businessUnitId: line.businessUnitId, warehouseId,
         soldProductCode: line.soldProductCode, soldProductName: line.soldProductName,
-        uomId: line.uomId, lotId: line.lotId, qtyUom: String(line.qtyUom), qtyBase: String(line.qtyBase),
+        uomId: line.uomId, lotId: line.lotId, serialNumber: line.serialNumber, qtyUom: String(line.qtyUom), qtyBase: String(line.qtyBase),
         unitPriceMinor: line.unitPriceMinor, listPriceMinor: line.catalogueUnitPriceMinor,
         priceSource: line.priceSource, discountBps: line.discountBps, discountMinor: line.discountMinor,
         taxBps: line.taxBps, taxMinor: line.taxMinor, lineTotalMinor: line.lineTotalMinor,
@@ -192,14 +193,12 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
   return { invoice, insertedLines, preparedLines: prepared.preparedLines, inlineReceiptResult };
 }
 
-export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoiceCommand) {
+export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoiceCommand & { draft?: DocumentDraftRef }) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, statusCode, replayed } = await runIdempotentTx(tx, {
-      organizationId: input.organizationId,
-      scope: 'sales_invoice',
-      idempotencyKey: input.idempotencyKey,
+      organizationId: input.organizationId, scope: 'sales_invoice', idempotencyKey: draftPostingKey(input),
       requestPayload: {
-        branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
+        draft: draftFingerprint(input), branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
         priceListId: input.priceListId === undefined ? 'auto' : input.priceListId,
         invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
         notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
@@ -208,6 +207,7 @@ export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoi
       },
       statusCode: 201,
       execute: async () => {
+        await consumeDocumentDraftTx(tx, input, 'invoice');
         const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, input);
 
         return { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, lineCount: insertedLines.length };

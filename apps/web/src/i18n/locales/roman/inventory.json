@@ -1,4 +1,28 @@
 {
+  "history": {
+    "title": "Stock ki history aur serial numbers",
+    "serial": "Serial number",
+    "find": "SKU, product, lot ya serial dhoondein",
+    "only": "Sirf serial wale units",
+    "all": "Sab",
+    "available": "Dastiyab",
+    "depleted": "Khatam",
+    "quarantine": "Quarantine Stock",
+    "total_one": "{{count}} lot · {{units}} mojood",
+    "total_other": "{{count}} lots · {{units}} mojood",
+    "stock": "Mojood",
+    "from": "Wasool honay ki shuru tareekh",
+    "to": "Wasool honay ki aakhri tareekh",
+    "sort": "Tarteeb",
+    "reverse": "Ulti tarteeb",
+    "date": "Wasool",
+    "product": "Product",
+    "location": "Godown",
+    "failed": "Stock Lots load nahi hue",
+    "empty": "In filters mein koi Stock Lot nahi mila.",
+    "balance": "{{received}} mein se {{units}} mojood",
+    "reversed": "Wapas"
+  },
   "priceLists": {
     "title": "Wholesale Price Lists",
     "subtitle": "Wholesale dealers ke liye tiered rate sheets banayein. Assign kiye gaye customers ko Sales Invoice par khud-ba-khud custom rates milte hain.",

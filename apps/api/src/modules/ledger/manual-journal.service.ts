@@ -1,3 +1,5 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { eq } from 'drizzle-orm';
 import type { JournalLineInput } from '@tezaccount/accounting-core';
 import { accounts, auditLogs, withTenantTx, type TezAccountDb } from '@tezaccount/db';
@@ -24,17 +26,19 @@ function resolveSideMinor(minorStr: string | undefined, major: string | number |
 
 export async function postManualJournal(
   db: TezAccountDb,
-  input: CreateManualJournalInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: CreateManualJournalInput & { organizationId: string; actorId?: string; idempotencyKey?: string; draft?: DocumentDraftRef }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/accounting/journals',
-      idempotencyKey,
-      requestPayload: payload,
+      idempotencyKey: draftPostingKey({ draft: input.draft, organizationId, idempotencyKey }),
+      requestPayload: { ...payload, draft: draftFingerprint(input) },
       statusCode: 201,
       execute: async () => {
+        await consumeDocumentDraftTx(tx, input, 'journal');
+
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const acctRows = await tx.select().from(accounts).where(eq(accounts.organizationId, organizationId));
         const acctByCode = new Map(acctRows.map((a) => [a.code, a]));

@@ -28,6 +28,7 @@ test('Price Lists keep draft rates across filters and edit only the chosen Custo
       expect(buyer.status(), await buyer.text()).toBe(201);
     }
 
+    await page.clock.install();
     await page.goto('/inventory/price-lists');
     await page.getByLabel('Search price lists').fill(key);
     await page.getByRole('button', { name: new RegExp(tier) }).click();
@@ -62,7 +63,20 @@ test('Price Lists keep draft rates across filters and edit only the chosen Custo
 
     expect(updated.status()).toBe(200);
     await expect(buyer(first)).not.toBeChecked();
+    await expect(buyer(first)).toBeEnabled();
+
+    const remove = page.getByRole('button', { name: 'Remove custom rate for Panel ' + second });
+
+    await expect(remove).toBeEnabled();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await filter.fill(first);
     await customers.fill(second);
+    await expect(remove).toBeDisabled();
+    await expect(rate(second)).toBeDisabled();
+    await expect(buyer(first)).toBeDisabled();
+    await page.clock.resume();
+    await expect(remove).toHaveCount(0);
+    await expect(rate(first)).toBeEnabled();
     await expect(buyer(second)).toBeChecked();
     await page.goto(page.url() + '&ratePage=7&customerPage=7');
     await expect(buyer(second)).toBeChecked();

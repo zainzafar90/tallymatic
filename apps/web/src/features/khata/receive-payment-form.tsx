@@ -6,6 +6,7 @@ import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import type { SearchPartyHit } from '../masters/masters-search.api';
+import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { classifyReceiveKey, focusNextField } from './receive-payment-keys';
 import { ReceivePaymentAmount } from './receive-payment-amount';
 import { ReceivePaymentMethod } from './receive-payment-method';
@@ -28,7 +29,7 @@ const toPartyOption = (c: SearchPartyHit) => ({
 });
 
 export function ReceivePaymentForm({ partyId, invoiceId, onClose }: ReceivePaymentFormProps) {
-  const { t } = useTranslation(['ledger', 'common']);
+  const { t } = useTranslation(['ledger', 'common', 'sales']);
   const { currencyPrefix } = useLocale();
   const state = useReceivePayment({ partyId, invoiceId, onClose });
 
@@ -68,7 +69,11 @@ export function ReceivePaymentForm({ partyId, invoiceId, onClose }: ReceivePayme
 
   return (
     <form onSubmit={(e) => e.preventDefault()} onKeyDown={handleKeyDown} className="space-y-4">
-      <fieldset disabled={state.pending} className="space-y-4 border-0 p-0">
+      <DocumentDraftPanel
+        state={state.drafts} payload={{ kind: 'receipt', values: state.effective, picks: state.picks }}
+        disabled={state.pending || state.mutation.isPending || !state.today} onRestore={state.restore}
+      />
+      <fieldset disabled={state.pending || state.mutation.isPending} className="space-y-4 border-0 p-0">
         <AsyncEntityCombobox<SearchPartyHit>
           label={t('common:fields.customer')}
           entityType="customers"
@@ -116,6 +121,13 @@ export function ReceivePaymentForm({ partyId, invoiceId, onClose }: ReceivePayme
           keepAdvance={state.keepAdvance}
           onKeepAdvance={state.setKeepAdvance}
         />
+
+        {(state.hasPicks || state.stalePicks) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {state.stalePicks && !state.khata.isFetching && <span role="alert">{t('sales:drafts.stalePicks')}</span>}
+            <Button size="xs" onClick={state.clearPicks}>{t('sales:drafts.clearPicks')}</Button>
+          </div>
+        )}
 
         {state.pdcBlocked && (
           <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">

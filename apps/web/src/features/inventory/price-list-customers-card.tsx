@@ -16,6 +16,7 @@ export function PriceListCustomersCard({ active }: { active: PriceListDto }) {
   usePriceListPageBounds(paging, query);
 
   const mutation = useAssignPriceListCustomersMutation();
+  const loading = paging.isSearchPending || query.isFetching;
 
   async function toggle(customerId: string, assigned: boolean) {
     try {
@@ -39,14 +40,14 @@ export function PriceListCustomersCard({ active }: { active: PriceListDto }) {
       {query.isError && <QueryErrorState title={t('priceLists.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />}
       {query.isPending && <p className="text-xs text-zinc-500">{t('priceLists.loading')}</p>}
       {query.data?.total === 0 && <p className="text-xs text-zinc-500">{t('priceLists.noMatches')}</p>}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-busy={query.isFetching}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-busy={loading}>
         {query.data?.customers.map((c) => (
           <label key={c.id} className="flex cursor-pointer items-center justify-between rounded-lg border border-zinc-950/5 px-3 py-2 text-xs hover:bg-zinc-950/[2%] dark:border-white/5 dark:hover:bg-white/[3%]">
             <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">{c.name} ({c.accountNumber})</span>
             <input
               type="checkbox"
               checked={c.assigned}
-              disabled={mutation.isPending || query.isFetching || (!c.assigned && active.status !== 'active')}
+              disabled={mutation.isPending || loading || (!c.assigned && active.status !== 'active')}
               onChange={(e) => void toggle(c.id, e.target.checked)}
               className="size-4 cursor-pointer accent-emerald-600"
             />

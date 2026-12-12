@@ -14,6 +14,8 @@ describe('Sales fulfillment and Customer remedies', () => {
     expect(advanceSalesOrder('approved', 'INVOICE', [fresh])).toBe('completed');
     expect(advanceSalesOrder('approved', 'DISPATCH', [fresh])).toBe('dispatched');
     expect(advanceSalesOrder('dispatched', 'INVOICE', [shipped])).toBe('completed');
+    expect(advanceSalesOrder('dispatched', 'VOID_DISPATCH', [shipped])).toBe('approved');
+    expect(() => advanceSalesOrder('dispatched', 'VOID_DISPATCH', [complete])).toThrow(InvalidTransitionError);
     expect(advanceSalesOrder('completed', 'INVOICE_VOIDED', [])).toBe('approved');
     expect(advanceSalesOrder('dispatched', 'FULFILL', [complete])).toBe('fulfilled');
 

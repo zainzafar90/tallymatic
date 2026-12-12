@@ -1,4 +1,4 @@
-import type {
+import type { DocumentDraftRef,
   CreateBankReconciliationInput,
   CreatePdcInput,
   PostBankTransferInput,
@@ -42,7 +42,7 @@ export function postTransitionPdc(pdcId: string, payload: TransitionPdcInput) {
   );
 }
 
-export function postBankTransfer(payload: PostBankTransferInput) {
+export function postBankTransfer(payload: PostBankTransferInput & { draft?: DocumentDraftRef }) {
   return requestJson<{ ok: boolean; transfer: { voucherNo: string } }>('/api/banking/transfers', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
@@ -50,7 +50,7 @@ export function postBankTransfer(payload: PostBankTransferInput) {
   });
 }
 
-export function postCashVoucher(payload: PostCashVoucherInput, idempotencyKey: string = crypto.randomUUID()) {
+export function postCashVoucher(payload: PostCashVoucherInput & { draft?: DocumentDraftRef }, idempotencyKey: string = crypto.randomUUID()) {
   return requestJson<{ ok: boolean; voucher: { voucherNo: string } }>('/api/banking/vouchers', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },

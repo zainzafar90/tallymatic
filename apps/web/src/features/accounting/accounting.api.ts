@@ -1,4 +1,4 @@
-import type { CreateManualJournalInput, ReverseJournalInput } from '@tezaccount/shared';
+import type { DocumentDraftRef, CreateManualJournalInput, ReverseJournalInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type { AccountingBasis, AccountingStatementsResponse } from './accounting.types';
 
@@ -101,7 +101,7 @@ export function fetchJournalDetail(journalId: string, signal?: AbortSignal): Pro
   return requestJson<JournalDetailDto>(`/api/accounting/journals/${encodeURIComponent(journalId)}`, { signal });
 }
 
-export function postManualJournalVoucher(payload: CreateManualJournalInput) {
+export function postManualJournalVoucher(payload: CreateManualJournalInput & { draft?: DocumentDraftRef }) {
   return requestJson<{ ok: boolean; journal: { voucherNo: string } }>('/api/accounting/journals', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },

@@ -32,8 +32,9 @@ export async function getBankReconciliationWorkspace(
         tx.select().from(accounts)
           .where(and(eq(accounts.id, params.bankAccountId), eq(accounts.organizationId, params.organizationId))).limit(1),
         tx.select().from(bankReconciliations)
-          .where(and(eq(bankReconciliations.bankAccountId, params.bankAccountId), eq(bankReconciliations.organizationId, params.organizationId)))
-          .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt)),
+          .where(and(eq(bankReconciliations.bankAccountId, params.bankAccountId), eq(bankReconciliations.organizationId, params.organizationId),
+            lte(bankReconciliations.statementDate, cutoff)))
+          .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt), desc(bankReconciliations.id)),
         tx.select({
           id: journalLines.id, entryDate: journalEntries.entryDate, voucherType: journalEntries.voucherType,
           voucherNo: journalEntries.voucherNo, reference: journalEntries.reference, description: journalLines.description,
@@ -43,7 +44,7 @@ export async function getBankReconciliationWorkspace(
           .from(journalLines)
           .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
           .where(and(eq(journalLines.accountId, params.bankAccountId), inArray(journalEntries.status, ['posted', 'reversed']), lte(journalEntries.entryDate, cutoff)))
-          .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt)),
+          .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt), asc(journalLines.id)),
       ]);
 
       if (!acct || !acct.isBankOrCash) {
@@ -76,13 +77,14 @@ export async function getBankReconciliationWorkspace(
             id: l.id, entryDate: l.entryDate, voucherType: l.voucherType,
             typeLabel: BANK_VOUCHER_LABELS[l.voucherType] ?? l.voucherType, voucherNo: l.voucherNo,
             reference: l.reference ?? '', description: l.description || l.memo || '',
+            netMinor: net.toString(), moneyInMinor: moneyInMinor.toString(), moneyOutMinor: moneyOutMinor.toString(),
             moneyIn: minorToNumber(moneyInMinor, digits), moneyOut: minorToNumber(moneyOutMinor, digits), netAmount: minorToNumber(net, digits),
           });
         }
       }
 
       return {
-        asOfDate: cutoff,
+        asOfDate: cutoff, minorDigits: digits, bookMinor: bookMinor.toString(), priorReconciledMinor: clearedPriorMinor.toString(),
         account: { id: acct.id, code: acct.code, name: acct.name, currencyCode: acctCcy },
         bookBalance: minorToNumber(bookMinor, digits),
         priorReconciledBalance: minorToNumber(clearedPriorMinor, digits),
@@ -91,6 +93,8 @@ export async function getBankReconciliationWorkspace(
           id: r.id,
           statementDate: r.statementDate,
           currencyCode: r.currencyCode,
+          statementMinor: (isForeign ? r.statementBalanceTxnMinor : r.statementBalanceMinor).toString(),
+          differenceMinor: (isForeign ? r.differenceTxnMinor : r.differenceMinor).toString(),
           statementBalance: minorToNumber(isForeign ? r.statementBalanceTxnMinor : r.statementBalanceMinor, digits),
           bookBalance: minorToNumber(isForeign ? r.bookBalanceTxnMinor : r.bookBalanceMinor, digits),
           difference: minorToNumber(isForeign ? r.differenceTxnMinor : r.differenceMinor, digits),
@@ -127,7 +131,7 @@ export async function saveBankReconciliation(
         const [priorRecs, postedLines] = await Promise.all([
           tx.select().from(bankReconciliations)
             .where(and(eq(bankReconciliations.bankAccountId, payload.bankAccountId), eq(bankReconciliations.organizationId, organizationId)))
-            .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt)),
+            .orderBy(desc(bankReconciliations.statementDate), desc(bankReconciliations.createdAt), desc(bankReconciliations.id)),
           tx.select({
             id: journalLines.id, debitBaseMinor: journalLines.debitBaseMinor, creditBaseMinor: journalLines.creditBaseMinor,
             debitTxnMinor: journalLines.debitTxnMinor, creditTxnMinor: journalLines.creditTxnMinor,
@@ -171,6 +175,11 @@ export async function saveBankReconciliation(
 
           return s + (isForeign ? row.debitTxnMinor - row.creditTxnMinor : row.debitBaseMinor - row.creditBaseMinor);
         }, 0n);
+
+        if ((payload.statementBalanceMajor.split('.')[1]?.length ?? 0) > digits) {
+          throw new DomainError('Statement balance exceeds currency precision', 400, 'INVALID_STATEMENT_PRECISION');
+        }
+
         const statementBalanceTxnMinor = parseSignedMinor(payload.statementBalanceMajor, digits);
         const differenceTxnMinor = statementBalanceTxnMinor - (priorTxnMinor + newlyMatchedTxnMinor);
         const [saved] = await tx.insert(bankReconciliations).values({

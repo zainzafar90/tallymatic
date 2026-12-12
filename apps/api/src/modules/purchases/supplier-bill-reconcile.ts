@@ -1,92 +1,13 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  applyClaimCreditToSlices, deriveThreeWayOrderStatus, orderMachine, transition,
-  transitionInvoiceSettlement, type OrderDocStatus,
+  applyClaimCreditToSlices,
+  transitionInvoiceSettlement,
 } from '@tezaccount/accounting-core';
 import {
-  interUnitClearingEntries, invoiceUnitSlices, purchaseOrderLines, purchaseOrders,
+  interUnitClearingEntries, invoiceUnitSlices,
   receiptUnitAllocations, supplierBills, type TezAccountTx,
 } from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
-import type { PreparedBillLotLine } from './supplier-bill-helpers.js';
-
-export async function reconcileLinkedPurchaseOrderTx(
-  tx: TezAccountTx,
-  params: { sourcePoId: string; supplierId: string; allowOverbilling: boolean; lines: PreparedBillLotLine[] }
-): Promise<void> {
-  if (params.lines.length === 0) {
-    throw new DomainError('Purchase Order linkage requires at least one product line', 400, 'PO_REQUIRES_PRODUCT_LINES');
-  }
-
-  const [po] = await tx
-    .select()
-    .from(purchaseOrders)
-    .where(and(eq(purchaseOrders.id, params.sourcePoId), eq(purchaseOrders.supplierId, params.supplierId)))
-    .for('update');
-
-  if (!po) {
-    throw new NotFoundError('Linked purchase order not found for supplier');
-  }
-
-  if (po.status !== 'approved' && po.status !== 'partially_fulfilled') {
-    throw new DomainError(`Cannot link supplier bill to PO ${po.poNumber} in status ${po.status}`, 409, 'PO_NOT_BILLABLE');
-  }
-
-  const poLines = await tx
-    .select()
-    .from(purchaseOrderLines)
-    .where(eq(purchaseOrderLines.purchaseOrderId, po.id))
-    .orderBy(asc(purchaseOrderLines.id))
-    .for('update');
-  const poProdIds = new Set(poLines.map((pl) => pl.productId));
-  const remainingBillQty = new Map<string, number>();
-
-  for (const line of params.lines) {
-    if (!poProdIds.has(line.productId) && !params.allowOverbilling) {
-      throw new DomainError(`Product ${line.productId} is not on linked PO ${po.poNumber}`, 400, 'PO_UNORDERED_PRODUCT_REJECTED');
-    }
-
-    remainingBillQty.set(line.productId, (remainingBillQty.get(line.productId) ?? 0) + line.qty);
-  }
-
-  const lastIndexByProd = new Map<string, number>();
-
-  poLines.forEach((pl, idx) => {
-    lastIndexByProd.set(pl.productId, idx);
-  });
-
-  const updatedThreeWay = poLines.map((pl, idx) => {
-    const qtyOrdered = Number(pl.qtyOrderedBase);
-    const prevRec = Number(pl.qtyReceivedBase);
-    const prevBilled = Number(pl.qtyBilledBase);
-    const pendingToAllocate = remainingBillQty.get(pl.productId) ?? 0;
-    const lineOpen = Math.max(0, qtyOrdered - prevBilled);
-    const allocated = lastIndexByProd.get(pl.productId) === idx ? pendingToAllocate : Math.min(pendingToAllocate, lineOpen);
-
-    remainingBillQty.set(pl.productId, Math.max(0, pendingToAllocate - allocated));
-
-    return { id: pl.id, lineNo: idx + 1, qtyOrdered, qtyReceived: prevRec + allocated, qtyBilled: prevBilled + allocated };
-  });
-
-  let targetStatus: 'approved' | 'partially_fulfilled' | 'fulfilled';
-
-  try {
-    targetStatus = deriveThreeWayOrderStatus({ lines: updatedThreeWay, allowOverbilling: params.allowOverbilling });
-  } catch (error) {
-    throw new DomainError((error as Error).message, 400, 'PO_OVERBILLING_REJECTED');
-  }
-
-  const event = targetStatus === 'fulfilled' ? 'COMPLETE' : 'RECORD_PARTIAL';
-  const nextPoStatus = transition(orderMachine, po.status as OrderDocStatus, event, { lines: updatedThreeWay, allowOverbilling: params.allowOverbilling }).to;
-
-  for (const row of updatedThreeWay) {
-    await tx.update(purchaseOrderLines)
-      .set({ qtyReceivedBase: row.qtyReceived.toFixed(4), qtyBilledBase: row.qtyBilled.toFixed(4) })
-      .where(eq(purchaseOrderLines.id, row.id));
-  }
-
-  await tx.update(purchaseOrders).set({ status: nextPoStatus }).where(eq(purchaseOrders.id, po.id));
-}
 
 export interface PlannedBillCredit {
   bill: typeof supplierBills.$inferSelect;

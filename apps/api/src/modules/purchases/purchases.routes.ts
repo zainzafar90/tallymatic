@@ -4,6 +4,7 @@ import {
   PURCHASE_REGISTER_OPTIONS,
   createPurchaseOrderSchema,
   createSupplierBillSchema,
+  documentDraftPostingSchema,
   createSupplierCreditSchema,
   recordSupplierPaymentSchema,
 } from '@tezaccount/shared';
@@ -12,6 +13,7 @@ import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listPurchaseSuppliers } from '../masters/party-directory.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { createGoodsReceiptRoutes } from './goods-receipt.routes.js';
 import { createPurchaseOrder } from './purchase-order.service.js';
 import { getPurchasesOverview } from './purchases.query.js';
 import { createSupplierBill } from './supplier-bill.service.js';
@@ -39,6 +41,7 @@ export function createPurchasesRoutes(db: TezAccountDb) {
 
     await next();
   });
+  router.route('/', createGoodsReceiptRoutes(db));
   router.post('/api/purchases/orders', requirePermission('purchase_orders', 'add'));
   router.post('/api/purchases/bills', requirePermission('supplier_bills', 'add'));
   router.post('/api/purchases/payments', requirePermission('supplier_payments', 'add'));
@@ -105,11 +108,16 @@ export function createPurchasesRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/purchases/bills',
       tags: ['Purchases & Payables'],
-      request: { body: { content: { 'application/json': { schema: createSupplierBillSchema } } } },
+      request: { body: { content: { 'application/json': { schema: createSupplierBillSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Posted Supplier Bill with dual-clock stock lots and FIFO layers' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
+
+      if (body.sourceReceiptId) {
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'grn', 'view');
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'purchase_orders', 'view');
+      }
 
       if (body.allowOverbilling) {
         assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'po_overbilling', 'approve', 'owner', 'manager');
@@ -139,7 +147,7 @@ export function createPurchasesRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/purchases/payments',
       tags: ['Purchases & Payables'],
-      request: { body: { content: { 'application/json': { schema: recordSupplierPaymentSchema } } } },
+      request: { body: { content: { 'application/json': { schema: recordSupplierPaymentSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Posted Supplier Payment (VP/VPW)' } },
     }),
     async (c) => {

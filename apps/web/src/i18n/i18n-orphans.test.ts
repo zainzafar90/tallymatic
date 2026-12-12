@@ -54,7 +54,7 @@ function producedColumnSlugs(source: string): string[] {
 }
 
 function producedTotalKeys(source: string): string[] {
-  return [...source.matchAll(/totals:\s*\{([^{}]*)\}/g)].flatMap((match) =>
+  return [...source.matchAll(/(?:\btotals\s*[:=]|\breportTable\(req,[^;]*?\],\s*\w+,)\s*\{([^{}]*)\}/g)].flatMap((match) =>
     [...(match[1] ?? '').matchAll(/(?:^|[,{]|\s)(\w+)\s*(?::|,|$)/g)].map((key) => key[1] ?? '')
   );
 }

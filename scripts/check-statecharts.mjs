@@ -31,6 +31,7 @@ const contexts = {
       lines: [{ qtyOrdered: '2', qtyDispatched, qtyInvoiced }],
     })),
   ],
+  goodsReceiptMachine: combinations(['hasUnbilled', 'hasBills', 'stockIntact']),
   orderMachine: [
     order(0, 0), order(5, 0), order(10, 5), order(10, 10), order(10, 11), order(10, 11, true),
     { lines: [] }, order(-1, 0), { lines: [...order(10, 10).lines, { ...order(0, 0).lines[0], lineNo: 2 }] },

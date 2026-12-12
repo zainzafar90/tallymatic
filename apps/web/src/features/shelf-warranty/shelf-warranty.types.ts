@@ -2,6 +2,7 @@ import type { LotSeverity } from '../khata/khata.types';
 
 export interface ShelfWarrantyLotItem {
   id: string;
+  serialNumber?: string | null;
   lotCode: string;
   warehouseId: string;
   warehouseName?: string;
@@ -35,6 +36,7 @@ export interface ShelfWarrantyClaimItem {
   claimDate: string;
   productName: string;
   businessUnitName: string;
+  serialNumber?: string | null;
   lotCode: string | null;
   qty: number;
   supplierId?: string | null;

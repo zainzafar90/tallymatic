@@ -44,8 +44,8 @@ export async function runTaxAndWhtEngine(
       const rows = await queryIrisAnnexJTx(tx, { fromDate: req.fromDate, toDate: req.toDate });
 
       return {
-        engineId: req.engineId, title: 'FBR IRIS Annexure J — Supplier Purchases & Input Tax',
-        presetName: req.presetName ?? 'Annexure J — Finished Products Stock Statement (IRIS)',
+        engineId: req.engineId, title: 'Supplier Purchases & Input Tax',
+        presetName: 'Supplier Purchases & Input Tax',
         basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
         columns: [
           { key: 'supplierCode', label: 'Code', type: 'string' }, { key: 'supplierName', label: 'Supplier', type: 'string' },

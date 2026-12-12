@@ -41,6 +41,7 @@
     "linkedClaimHint": "Claim {{claimNumber}} — settle below"
   },
   "rma": {
+    "serial": "Replacement serial number",
     "heading": "Customer Warranty Claims & Supplier Recovery ({{count}})",
     "empty": "No warranty claims logged yet. Open <b>Customer Ledger</b> and log a claim on any invoice to watch defective items move into Quarantine Claim Stock (230102) and queue here.",
     "unassignedSupplier": "Unassigned / Direct Stock",

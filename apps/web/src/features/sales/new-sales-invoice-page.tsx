@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
@@ -8,35 +8,31 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
-import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { defaultSettlement } from './default-settlement';
 import { minorToDecimalString } from '@tezaccount/shared';
-import { emptyReceipt, InlineReceiptRows } from './inline-receipt-rows';
+import { InlineReceiptRows } from './inline-receipt-rows';
 import { buildInvoiceLines, receiptMinor } from './invoice-post-payload';
-import { InvoicePostSave, type PostedInvoice } from './invoice-post-save';
+import { InvoicePostSave } from './invoice-post-save';
 import { InvoicePreviewFeedback } from './invoice-preview-feedback';
 import { InvoiceQuickCreate } from './invoice-quick-create';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import type { PrintTemplateKind } from './invoice-print-modal';
 import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
-import { createEmptySalesLine, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
+import { createEmptySalesLine } from './sales-lines/sales-line-draft.reducer';
 import { SalesLinesEditor } from './sales-lines/sales-lines-editor';
 import { toPriceListOverride, useInvoicePreview } from './sales-preview.api';
 import { useCustomerStatement, useSalesInvoiceDetail, useSalesRegister } from './sales-register.queries';
-import type { Settlement } from './settlement-plan';
 import { SettlementToggle } from './settlement-toggle';
-import { useInvoiceCopyPrefill } from './use-invoice-copy-prefill';
+import { DocumentDraftPanel } from '../drafts/document-draft-panel';
+import { useInvoiceForm } from './use-invoice-form';
 import { useInvoicePost } from './use-invoice-post';
-import { useInvoiceQuickCreate } from './use-invoice-quick-create';
 
 export interface NewSalesInvoicePageProps {
   onNavigate: NavigateFn;
   initialCustomerId?: string;
   initialCopyInvoiceId?: string;
 }
-
-const EMPTY_HDR = () => ({ invoiceDate: todayPktIsoDate(), dueDate: '', reference: '', salespersonId: '', notes: '', priceListId: '' });
 
 export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopyInvoiceId }: NewSalesInvoicePageProps) {
   const { currencyPrefix } = useLocale();
@@ -46,28 +42,20 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const sessionQuery = useSessionQuery();
   const copyQuery = useSalesInvoiceDetail(initialCopyInvoiceId ?? null);
 
-  const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
-  const [selectedCustomer, setSelectedCustomer] = useState<SearchPartyHit | null>(null);
-  const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
-  const [hdr, setHdr] = useState(EMPTY_HDR);
-  const [lines, setLines] = useState<SalesDraftLine[]>([createEmptySalesLine('l-1')]);
-  const [settlementChoice, setSettlementChoice] = useState<Settlement | null>(null);
-  const [receipts, setReceipts] = useState(() => [emptyReceipt()]);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
-  const [posted, setPosted] = useState<PostedInvoice | null>(null);
-  const quick = useInvoiceQuickCreate();
-  const idemKeyRef = useRef(crypto.randomUUID());
+  const {
+    customerId, selectedCustomer, selectedProducts, hdr, setHdr, lines, setLines, settlementChoice, setSettlementChoice,
+    receipts, setReceipts, moreOpen, setMoreOpen, overrideCreditLimit, setOverrideCreditLimit, posted, setPosted, quick,
+    idemKeyRef, drafts, resetForm, restore, handleCustomerChange, handleSelectProduct,
+  } = useInvoiceForm(initialCustomerId, copyQuery.data);
   const initCustQuery = useCustomerStatement(initialCustomerId && !selectedCustomer ? initialCustomerId : null);
-
-  useInvoiceCopyPrefill(copyQuery.data, { setCustomerId, setHdr, setLines, setSelectedProducts });
 
   const fallbackProductOptions = useMemo(
     () => new Map<string, ComboboxOption>([
       ...(copyQuery.data?.lines ?? []).map((l): [string, ComboboxOption] => [l.productId, { value: l.productId, label: `${l.productCode} · ${l.productName}` }]),
       ...quick.extraProductOptions,
+      ...Array.from(selectedProducts.values(), (p): [string, ComboboxOption] => [p.id, { value: p.id, label: p.code + ' · ' + p.name }]),
     ]),
-    [copyQuery.data, quick.extraProductOptions]
+    [copyQuery.data, quick.extraProductOptions, selectedProducts]
   );
 
   const fallbackParty = copyQuery.data?.customer ?? initCustQuery.data?.customer;
@@ -93,7 +81,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const customerSummary = preview ? { creditLimit: preview.creditLimit, openBalance: preview.customerBalance } : fallbackCust;
   const { post, isPending } = useInvoicePost(
     {
-      customerId, hdr, lines, settlement, receipts, overrideCreditLimit, total: preview?.total ?? 0,
+      customerId, hdr, lines, settlement, receipts, overrideCreditLimit, draft: drafts.source, total: preview?.total ?? 0,
       expectedTotalMinor: previewQuery.status === 'ready' ? previewQuery.data.totalMinor : undefined,
       partyName: selectedCustomer?.businessName ?? customerFallback?.label ?? '', phone: selectedCustomer?.phone ?? '',
     },
@@ -101,7 +89,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     { onSaveAndNew: () => resetForm(true), onPosted: setPosted }
   );
 
-  const { formProps } = usePostingForm(() => post('sheet'));
+  const { formProps } = usePostingForm(() => !drafts.open && post('sheet'));
 
   if (regQuery.isError && !regQuery.data) {
     return <QueryErrorState title={t('newInvoice.loadFailed')} error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
@@ -113,36 +101,6 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
 
   const data = regQuery.data;
 
-  function resetForm(keepParty: boolean) {
-    idemKeyRef.current = crypto.randomUUID();
-    setLines([createEmptySalesLine(`l-${Date.now()}`)]);
-    setHdr((h) => ({ ...EMPTY_HDR(), invoiceDate: keepParty ? h.invoiceDate : todayPktIsoDate() }));
-    setReceipts([emptyReceipt()]);
-    setOverrideCreditLimit(false);
-    setPosted(null);
-
-    if (!keepParty) {
-      setCustomerId('');
-      setSelectedCustomer(null);
-      setSettlementChoice(null);
-    }
-  }
-
-  function handleCustomerChange(id: string, hit?: SearchPartyHit) {
-    setCustomerId(id);
-    setSelectedCustomer(hit ?? null);
-    setOverrideCreditLimit(false);
-    idemKeyRef.current = crypto.randomUUID();
-  }
-
-  function handleSelectProduct(idx: number, productId: string, hit?: SearchProductHit) {
-    if (hit) {
-      setSelectedProducts((prev) => new Map(prev).set(productId, hit));
-    }
-
-    setLines((p) => p.map((r, i) => (i === idx ? { ...r, productId, lotId: '' } : r)));
-  }
-
   return (
     <>
       <form {...formProps} className="space-y-5">
@@ -150,10 +108,12 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
           isDuplicate={Boolean(initialCopyInvoiceId)}
           fiscalMode={org?.fiscalMode ?? 'off'}
           isPosting={isPending}
-          canPost={previewQuery.status === 'ready'}
+          canPost={!drafts.open && previewQuery.status === 'ready'}
           onBack={() => onNavigate('sales-invoices')}
           onSaveAndNew={() => void post('new')}
         />
+        <DocumentDraftPanel state={drafts} payload={{ kind: 'invoice', customerId, hdr, lines, settlement, receipts }}
+          disabled={isPending || copyQuery.isFetching} onRestore={restore} />
         <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlementChoice} />
         <InvoiceHeaderCard
           salespeople={data.salespeople} priceLists={data.priceLists} activeCustomerId={customerId} selectedCustomer={customerSummary}

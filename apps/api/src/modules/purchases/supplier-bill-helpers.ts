@@ -1,12 +1,5 @@
-import { eq } from 'drizzle-orm';
 import { addDaysIso, convertTxnToBaseMinor, type JournalLineInput } from '@tezaccount/accounting-core';
-import {
-  inventoryCostLayers,
-  products,
-  stockLots,
-  type suppliers,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import type { products, suppliers } from '@tezaccount/db';
 import {
   minorStringToBigInt,
   mulBps,
@@ -21,7 +14,10 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export interface PreparedBillLotLine {
   productId: string;
+  businessUnitId: string;
+  serialNumber?: string;
   isStock: boolean;
+  lineSubTxn: bigint;
   qty: number;
   unitCostMinor: bigint;
   lineSub: bigint;
@@ -36,7 +32,9 @@ export function prepareSupplierBillLines(params: {
   billDate: string;
   fx: ResolvedDocumentFx;
   supplier: typeof suppliers.$inferSelect;
-  lines: CreateSupplierBillInput['lines'];
+  lines: Array<CreateSupplierBillInput['lines'][number] & {
+    receipt?: { amountMinor: bigint; amountTxnMinor: bigint };
+  }>;
   prodById: Map<string, typeof products.$inferSelect>;
   fallbackUnitId: string;
 }) {
@@ -70,11 +68,11 @@ export function prepareSupplierBillLines(params: {
       throw new DomainError(`Unit cost must be positive for ${product.name}`, 400, 'INVALID_UNIT_COST');
     }
 
-    const lineSubTxn = mulQtyMinor(line.qty, unitCostTxnMinor);
+    const lineSubTxn = line.receipt?.amountTxnMinor ?? mulQtyMinor(line.qty, unitCostTxnMinor);
     const lineTaxTxn = line.taxRatePct > 0 ? mulBps(lineSubTxn, pctToBps(line.taxRatePct)) : 0n;
-    const lineSubBase = params.fx.isForeign
+    const lineSubBase = line.receipt?.amountMinor ?? (params.fx.isForeign
       ? convertTxnToBaseMinor(lineSubTxn, params.fx.rateStr, params.fx.foreignDigits, params.fx.baseDigits)
-      : lineSubTxn;
+      : lineSubTxn);
     const lineTaxBase = params.fx.isForeign
       ? convertTxnToBaseMinor(lineTaxTxn, params.fx.rateStr, params.fx.foreignDigits, params.fx.baseDigits)
       : lineTaxTxn;
@@ -83,6 +81,16 @@ export function prepareSupplierBillLines(params: {
       : unitCostTxnMinor;
     const isStock = product.productType !== 'service';
 
+    if (isStock && !line.receipt && product.trackSerials && !line.serialNumber?.trim()) {
+      throw new DomainError(`Enter a serial number for ${product.name}`, 400, 'MISSING_SERIAL');
+    }
+
+    if (line.serialNumber && (line.qty !== 1 || !isStock)) {
+      throw new DomainError('A serial number requires one stock unit', 400, 'INVALID_SERIAL_QUANTITY');
+    }
+
+    const debitCode = isStock ? NOMINAL_CODES.STOCK : NOMINAL_CODES.SUPPLIES_EXPENSE;
+
     subtotalTxnMinor += lineSubTxn;
     taxTxnMinor += lineTaxTxn;
     subtotalMinor += lineSubBase;
@@ -90,7 +98,7 @@ export function prepareSupplierBillLines(params: {
     unitTotalsTxn.set(unitId, (unitTotalsTxn.get(unitId) ?? 0n) + lineSubTxn + lineTaxTxn);
     unitTotalsBase.set(unitId, (unitTotalsBase.get(unitId) ?? 0n) + lineSubBase + lineTaxBase);
     journalLines.push({
-      accountCode: isStock ? NOMINAL_CODES.STOCK : NOMINAL_CODES.SUPPLIES_EXPENSE,
+      accountCode: line.receipt ? NOMINAL_CODES.ACCRUALS : debitCode,
       description: `${params.billNumber} ${product.name}`,
       currencyCode: params.fx.baseCurrency,
       debitBaseMinor: lineSubBase,
@@ -116,6 +124,9 @@ export function prepareSupplierBillLines(params: {
 
     return {
       productId: product.id,
+      businessUnitId: unitId,
+      serialNumber: line.serialNumber,
+      lineSubTxn,
       isStock,
       qty: line.qty,
       unitCostMinor: unitCostBase,
@@ -158,62 +169,5 @@ export function appendCreditorJournalLines(params: {
       partyType: 'supplier',
       partyId: params.supplierId,
     });
-  }
-}
-
-export async function createDualClockLotsAndLayersTx(
-  tx: TezAccountTx,
-  params: {
-    organizationId: string;
-    warehouseId: string;
-    supplierId: string;
-    billId: string;
-    billDate: string;
-    lines: PreparedBillLotLine[];
-  }
-): Promise<void> {
-  for (const item of params.lines) {
-    if (!item.isStock) {
-      continue;
-    }
-
-    const [lot] = await tx
-      .insert(stockLots)
-      .values({
-        organizationId: params.organizationId,
-        productId: item.productId,
-        warehouseId: params.warehouseId,
-        supplierId: params.supplierId,
-        lotCode: item.lotCode,
-        receivedDate: params.billDate,
-        mfgDate: item.mfgDate,
-        shelfExpiryDate: item.shelfExpiryDate,
-        supplierWarrantyUntil: item.supplierWarrantyUntil,
-        sourceDocType: 'VI',
-        sourceDocId: params.billId,
-        qtyReceivedBase: item.qty.toFixed(4),
-        qtyRemainingBase: item.qty.toFixed(4),
-      })
-      .returning();
-
-    if (!lot) {
-      throw new DomainError('Failed to create dual-clock stock lot', 500, 'LOT_INSERT_FAILED');
-    }
-
-    await tx.insert(inventoryCostLayers).values({
-      organizationId: params.organizationId,
-      productId: item.productId,
-      warehouseId: params.warehouseId,
-      lotId: lot.id,
-      layerDate: params.billDate,
-      sourceType: 'VI',
-      sourceId: params.billId,
-      qtyInBase: item.qty.toFixed(4),
-      qtyRemainingBase: item.qty.toFixed(4),
-      unitCostMinor: item.unitCostMinor,
-      landedCostPerUnitMinor: 0n,
-      remainingCostMinor: item.lineSub,
-    });
-    await tx.update(products).set({ purchaseCostMinor: item.unitCostMinor }).where(eq(products.id, item.productId));
   }
 }

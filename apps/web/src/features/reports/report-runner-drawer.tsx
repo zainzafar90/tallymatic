@@ -1,17 +1,16 @@
 import { useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { validListRanges } from '@tezaccount/shared';
+import { reportFilters, validListRanges, type ReportSort } from '@tezaccount/shared';
 import { Download, FileText, Play } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { MultiSelect } from '../../components/ui/multi-select';
+import { ReportFilters } from './report-filters';
 import { Select } from '../../components/ui/select';
 import { BranchFilterSelect } from '../../app/branch-filter-select';
 import { useLocale } from '../../app/locale-context';
 import { useUrlParam } from '../../app/url-state';
-import { useMastersOverview } from '../masters/masters.queries';
 import { downloadReportExport, runReportEngineApi, type RunReportPayload } from './reports.api';
 import { reportSupportsBranch } from './report-branch-support';
 import { useReportLabels } from './report-labels';
@@ -30,20 +29,13 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const { t } = useTranslation(['reports', 'common', 'sales']);
   const labels = useReportLabels();
   const { locale } = useLocale();
-  const mastersQuery = useMastersOverview();
   const [presetName, setPresetName] = useState(initialPreset);
   const [basis, setBasis] = useState<'accrual' | 'cash'>('accrual');
   const [dataset, setDataset] = useState<'sales' | 'purchases' | 'bank' | 'nominal'>('sales');
-  const [businessUnitId, setBusinessUnitId] = useState('');
+  const [values, setValues] = useState<Partial<RunReportPayload>>({});
+  const [sort, setSort] = useState<ReportSort>();
   const [branchId, setBranchId] = useUrlParam('branch', '');
-  const [partyId, setPartyId] = useState('');
-  const [customerIds, setCustomerIds] = useState<string[]>([]);
-  const [docType, setDocType] = useState<RunReportPayload['docType']>();
-  const [numberFrom, setNumberFrom] = useState('');
-  const [numberTo, setNumberTo] = useState('');
   const [year, setYear] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
   const queryClient = useQueryClient();
   const mutationKey = ['report-action', useId()];
   const run = useMutation({ mutationKey, mutationFn: runReportEngineApi, onError: (err) => toast.error(apiErrorMessage(err)) });
@@ -54,38 +46,45 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
     onError: (err) => toast.error(apiErrorMessage(err)),
   });
 
-  const units = mastersQuery.data?.businessUnits ?? [];
-  const salesRegister = engine.id === 'sales_register';
-  const scope = engine.partyScope;
+  const fields = reportFilters(engine.id, presetName);
   const supportsBranch = reportSupportsBranch(engine.id, presetName);
-  const showCustomers = !salesRegister && (scope === 'customer' || scope === 'both');
-  const showSuppliers = scope === 'supplier' || scope === 'both';
-  const parties = [
-    ...(showCustomers ? (mastersQuery.data?.customers ?? []) : []).map((c) => ({ value: c.id, label: t('runner.partyCustomer', { name: c.businessName }) })),
-    ...(showSuppliers ? (mastersQuery.data?.suppliers ?? []) : []).map((s) => ({ value: s.id, label: t('runner.partySupplier', { name: s.businessName }) })),
-  ];
-
   const payload: RunReportPayload = {
-    engineId: engine.id,
-    presetName,
-    basis,
-    dataset,
-    businessUnitId: businessUnitId || undefined,
-    branchId: supportsBranch && branchId ? branchId : undefined,
-    partyId: scope && partyId ? partyId : undefined,
+    engineId: engine.id, presetName, basis, dataset, ...values,
     year: year ? Number(year) : undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-    ...(salesRegister && {
-      customerIds: customerIds.length ? customerIds : undefined,
-      docType,
-      numberFrom: numberFrom.trim() || undefined,
-      numberTo: numberTo.trim() || undefined,
-    }),
+    branchId: supportsBranch && branchId ? branchId : undefined,
   };
-  const invalidRange = salesRegister && !validListRanges(payload);
-  const disabled = invalidRange || run.isPending || download.isPending || !engine.entitled;
+  const invalidRange = !validListRanges(payload);
+  const invalidDate = Boolean(payload.fromDate && payload.toDate && payload.fromDate > payload.toDate);
+  const disabled = invalidRange || invalidDate || run.isPending || download.isPending || !engine.entitled;
   const result = JSON.stringify(payload) === JSON.stringify(run.variables) ? run.data?.report : undefined;
+
+  function update(patch: Partial<RunReportPayload>) {
+    setValues(current => Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, v]) =>
+      Array.isArray(v) ? v.length : Boolean(v)
+    )));
+  }
+
+  function choosePreset(next: string) {
+    const target = reportFilters(engine.id, next);
+
+    setSort(undefined);
+    setPresetName(next);
+    update({
+      status: undefined,
+      partyId: target.party === fields.party && !target.bills ? values.partyId : undefined,
+      supplierIds: target.bills ? values.supplierIds : undefined,
+      docType: target.sales || target.bills ? values.docType : undefined,
+      productId: target.product ? values.productId : undefined,
+      categoryId: target.inventory ? values.categoryId : undefined,
+      warehouseId: target.warehouse ? values.warehouseId : undefined,
+      serialNumber: target.serial ? values.serialNumber : undefined,
+      toDate: target.dates ? values.toDate : undefined,
+      businessUnitId: target.businessUnit ? values.businessUnitId : undefined,
+      fromDate: target.asOf || !target.dates ? undefined : values.fromDate,
+      numberFrom: target.numbers ? values.numberFrom : undefined,
+      numberTo: target.numbers ? values.numberTo : undefined,
+    });
+  }
 
   function submit(action: 'run' | 'xlsx' | 'csv' | 'pdf') {
     if (queryClient.isMutating({ mutationKey })) {
@@ -95,74 +94,36 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
     if (action === 'run') {
       run.mutate(payload);
     } else {
-      download.mutate({ ...payload, format: action, locale });
+      download.mutate({ ...payload, sort, format: action, locale });
     }
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {engine.samplePresets.map((p) => (
-          <Button key={p} size="xs" variant={presetName === p ? 'dark' : 'outline'} onClick={() => setPresetName(p)}>
-            {labels.presetLabel(engine.id, p)}
-          </Button>
-        ))}
-      </div>
+      {engine.samplePresets.length > 6 ? (
+        <Select
+          label={t('runner.preset')} value={presetName} onChange={choosePreset} searchable
+          options={engine.samplePresets.map(p => ({ value: p, label: labels.presetLabel(engine.id, p) }))}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {engine.samplePresets.map(p => (
+            <Button key={p} size="xs" variant={presetName === p ? 'dark' : 'outline'} onClick={() => choosePreset(p)}>
+              {labels.presetLabel(engine.id, p)}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
-        <Select
-          label={t('runner.businessDivision')}
-          value={businessUnitId}
-          onChange={setBusinessUnitId}
-          options={[{ value: '', label: t('runner.allDivisions') }, ...units.map((u) => ({ value: u.id, label: u.name }))]}
-        />
+        <ReportFilters fields={fields} values={values} invalidRange={invalidRange} onChange={update} />
         {supportsBranch && <BranchFilterSelect labeled value={branchId} onChange={setBranchId} />}
         {engine.id === 'analytical_crosstab' && (
           <Input type="number" label={t('runner.yearOptional')} value={year} onChange={(e) => setYear(e.target.value)} placeholder={t('runner.yearPlaceholder')} isMono />
         )}
-        {salesRegister && (
-          <>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-white">{t('sales:customers.title')}</span>
-              <MultiSelect
-                ariaLabel={t('sales:customers.title')}
-                value={customerIds}
-                onChange={setCustomerIds}
-                options={(mastersQuery.data?.customers ?? []).map(c => ({ value: c.id, label: `${c.businessName} · ${c.accountNumber}` }))}
-                allLabel={t('sales:invoices.filters.allCustomers')}
-                searchPlaceholder={t('sales:invoices.filters.customerSearch')}
-                countLabel={count => t('sales:invoices.filters.customersCount', { count })}
-                clearLabel={t('common:actions.clear')}
-              />
-            </div>
-            <Select
-              label={t('runner.transactionType')}
-              value={docType ?? 'all'}
-              onChange={value => setDocType(value === 'SI' || value === 'SC' ? value : undefined)}
-              options={[
-                { value: 'all', label: t('sales:invoices.filters.all') },
-                { value: 'SI', label: t('sales:invoices.filters.invoices') },
-                { value: 'SC', label: t('sales:invoices.filters.creditNotes') },
-              ]}
-            />
-            <Input label={t('runner.invoiceFrom')} isMono maxLength={80} value={numberFrom} onChange={e => setNumberFrom(e.target.value)} />
-            <Input label={t('runner.invoiceTo')} isMono maxLength={80} value={numberTo} onChange={e => setNumberTo(e.target.value)} aria-invalid={invalidRange} />
-          </>
-        )}
-        {scope && !salesRegister && engine.id !== 'analytical_crosstab' && (
-          <Select
-            searchable
-            label={t('runner.party')}
-            placeholder={t('runner.searchParty')}
-            value={partyId}
-            onChange={setPartyId}
-            options={[{ value: '', label: t('runner.allParties') }, ...parties]}
-          />
-        )}
       </div>
-      {invalidRange && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t('runner.invalidRange')}</p>}
+      {invalidRange && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{fields.sales ? t('runner.invalidRange') : t('runner.invalidNumbers')}</p>}
+      {invalidDate && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t('runner.invalidDate')}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
         {engine.supportsCashBasis && (
@@ -205,7 +166,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
         </div>
       )}
 
-      {result && <ReportResultView result={result} />}
+      {result && <ReportResultView result={result} sort={sort} onSort={setSort} />}
     </div>
   );
 }

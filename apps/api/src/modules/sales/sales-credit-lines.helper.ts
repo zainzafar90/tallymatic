@@ -18,6 +18,8 @@ export type { CreditRestockBucket };
 
 export interface PreparedCreditLine {
   origLineId: string;
+  serialNumber: string | null;
+  priorQtyScaled: bigint;
   productId: string;
   productCode: string;
   soldProductCode: string | null;
@@ -177,6 +179,7 @@ export async function prepareSalesCreditLinesTx(
     }
 
     prepared.push({
+      serialNumber: orig.serialNumber, priorQtyScaled: priorCredited + priorClaimed,
       origLineId: orig.id, productId: orig.productId, productCode: prod?.code ?? 'ITEM',
       soldProductCode: orig.soldProductCode, soldProductName: orig.soldProductName,
       businessUnitId: orig.businessUnitId, warehouseId: orig.warehouseId, uomId: orig.uomId,

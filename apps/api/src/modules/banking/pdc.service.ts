@@ -9,28 +9,34 @@ import {
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
-import type { CreatePdcInput, PdcStatus, TransitionPdcInput } from '@tezaccount/shared';
+import type { CreatePdcInput, PdcStatus, DocumentDraftRef, TransitionPdcInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { assertPermissionOrRole, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { settleClearedPdcInTx } from './pdc-settlement.js';
 
 export async function createPdc(
   db: TezAccountDb,
-  input: CreatePdcInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: CreatePdcInput & { organizationId: string; actorId?: string; idempotencyKey?: string; draft?: DocumentDraftRef }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/banking/pdcs',
-      idempotencyKey,
-      requestPayload: payload,
+      idempotencyKey: draftPostingKey({ draft: input.draft, organizationId, idempotencyKey }),
+      requestPayload: { ...payload, draft: draftFingerprint(input) },
       statusCode: 201,
       execute: async () => {
+        if (input.draft && input.direction !== 'PDCR') {
+          throw new DomainError('Receipt drafts require a receivable cheque');
+        }
+
+        await consumeDocumentDraftTx(tx, input, 'receipt');
         await assertDateNotLockedTx(tx, organizationId, actorId, payload.chequeDate);
         const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'cheque');
 

@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { salesInvoices, supplierBills, type TezAccountTx } from '@tezaccount/db';
 import type { HistoricalOpenDoc } from './historical-aging.helper.js';
-import type { HistoricalLayer } from './historical-stock.helper.js';
+import type { HistoricalLayer, StockScope } from './historical-stock.helper.js';
 
 export async function tryFastCurrentOpenDocsTx(
   tx: TezAccountTx,
@@ -25,13 +25,13 @@ export async function tryFastCurrentOpenDocsTx(
 
   if (partyType === 'customer') {
     return tx
-      .select({ partyId: salesInvoices.customerId, dueDate: salesInvoices.dueDate, balanceMinor: salesInvoices.balanceDueMinor })
+      .select({ partyId: salesInvoices.customerId, date: salesInvoices.invoiceDate, number: salesInvoices.invoiceNumber, dueDate: salesInvoices.dueDate, balanceMinor: salesInvoices.balanceDueMinor })
       .from(salesInvoices)
       .where(and(eq(salesInvoices.organizationId, orgId), eq(salesInvoices.docType, 'SI'), inArray(salesInvoices.status, ['approved', 'partially_paid']), gt(salesInvoices.balanceDueMinor, 0n)));
   }
 
   return tx
-    .select({ partyId: supplierBills.supplierId, dueDate: supplierBills.dueDate, balanceMinor: supplierBills.balanceDueMinor })
+    .select({ partyId: supplierBills.supplierId, date: supplierBills.billDate, number: supplierBills.billNumber, dueDate: supplierBills.dueDate, balanceMinor: supplierBills.balanceDueMinor })
     .from(supplierBills)
     .where(and(eq(supplierBills.organizationId, orgId), eq(supplierBills.docType, 'VI'), inArray(supplierBills.status, ['approved', 'partially_paid']), gt(supplierBills.balanceDueMinor, 0n)));
 }
@@ -39,17 +39,18 @@ export async function tryFastCurrentOpenDocsTx(
 export async function tryFastCurrentStockLayersTx(
   tx: TezAccountTx,
   orgId: string,
-  asOfDate: string
+  asOfDate: string,
+  scope: StockScope = {}
 ): Promise<HistoricalLayer[] | null> {
   const futureRes = await tx.execute(sql`
     SELECT (
       EXISTS(SELECT 1 FROM journal_entries WHERE organization_id = ${orgId} AND entry_date > ${asOfDate})
       OR EXISTS(SELECT 1 FROM inventory_cost_layers WHERE organization_id = ${orgId} AND layer_date > ${asOfDate})
-      OR EXISTS(SELECT 1 FROM fulfillment_notes WHERE organization_id = ${orgId} AND doc_date > ${asOfDate})
+      OR EXISTS(SELECT 1 FROM fulfillment_notes WHERE organization_id = ${orgId} AND (doc_date > ${asOfDate} OR dispatch_voided_on > ${asOfDate}))
       OR EXISTS(SELECT 1 FROM stock_transfers WHERE organization_id = ${orgId} AND transfer_date > ${asOfDate})
       OR EXISTS(SELECT 1 FROM claims WHERE organization_id = ${orgId} AND claim_date > ${asOfDate})
       OR EXISTS(SELECT 1 FROM landed_costs WHERE organization_id = ${orgId} AND date > ${asOfDate})
-      OR EXISTS(SELECT 1 FROM cost_layer_consumptions WHERE organization_id = ${orgId} AND created_at::date > ${asOfDate}::date)
+      OR EXISTS(SELECT 1 FROM cost_layer_consumptions WHERE organization_id = ${orgId} AND (created_at::date > ${asOfDate}::date OR effective_date > ${asOfDate}))
     ) AS has_future
   `);
 
@@ -67,6 +68,11 @@ export async function tryFastCurrentStockLayersTx(
     LEFT JOIN supplier_bills b ON l.source_type = 'VI' AND l.source_id = b.id AND b.organization_id = ${orgId}
     WHERE l.organization_id = ${orgId}
       AND l.qty_remaining_base > 0
+      ${scope.productId ? sql`AND l.product_id = ${scope.productId}` : sql.empty()}
+      ${scope.warehouseId ? sql`AND l.warehouse_id = ${scope.warehouseId}` : sql.empty()}
+      ${scope.serialNumber ? sql`AND l.lot_id IN (
+        SELECT id FROM stock_lots WHERE organization_id = ${orgId} AND lower(btrim(serial_number)) = lower(btrim(${scope.serialNumber}))
+      )` : sql.empty()}
       AND (b.id IS NULL OR b.status <> 'voided')
   `);
 

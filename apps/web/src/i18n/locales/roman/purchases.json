@@ -1,4 +1,29 @@
 {
+  "goods": {
+    "title": "Goods Receipt Notes",
+    "receive": "Maal wasool karein",
+    "post": "Raseed post karein",
+    "view": "Maal ki raseedein",
+    "date": "Wasooli ki tareekh",
+    "serial": "Serial number (aik unit)",
+    "warranty": "Warranty tak",
+    "expiry": "Shelf expiry",
+    "receiveQty": "Wasool tadaad",
+    "billQty": "Bill ki tadaad",
+    "posted": "Goods Receipt Note {{number}} post ho gaya",
+    "pending": "Baqi delivery · {{qty}}",
+    "unbilled": "Wasool, bill baqi · {{qty}}",
+    "progress": "Wasool {{received}} · Bill shuda {{billed}}",
+    "receiveHint": "Poora ya kuch maal wasool karein. Line chhorne ke liye 0 likhein. Raseed post karne par stock barhega.",
+    "bill": "Wasool maal ka bill",
+    "billFor": "{{number}} ka Supplier Bill",
+    "billHint": "Baqi tadaad tak tay shuda qeemat par bill karein. Line chhorne ke liye 0 likhein. Stock nahi badlega.",
+    "void": "Raseed mansookh karein",
+    "invalid": "Har line par tadaad, serial number aur tax check karein. Har serial number ke liye aik unit chahiye.",
+    "empty": "Is order ki koi raseed nahi.",
+    "draftSource": "Draft asal order aur receipt se kholein. Agar quantity badal gayi hai to naya draft banayein.",
+    "stale": "Order badal gaya hai. Bill banane se pehle Goods Receipt Notes check karein."
+  },
   "actions": {
     "newPurchaseOrder": "Naya Purchase Order",
     "newSupplierBill": "Naya Supplier Bill",
@@ -67,7 +92,7 @@
     "columns": {
       "number": "Order #",
       "orderDate": "Order ki Tareekh",
-      "orderedBilled": "Order / Bill Shuda",
+      "orderedBilled": "Order / Wasool / Bill Shuda",
       "action": "Amal"
     },
     "empty": "Abhi tak koi purchase order nahi bana."

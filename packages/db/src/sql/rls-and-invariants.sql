@@ -327,6 +327,29 @@ CREATE TRIGGER trg_terminal_claim
 BEFORE UPDATE OR DELETE ON claims
 FOR EACH ROW EXECUTE FUNCTION enforce_terminal_claim();
 
+CREATE OR REPLACE FUNCTION enforce_dispatch_reversal()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' AND OLD.dispatch_voided_on IS NOT NULL THEN
+    RAISE EXCEPTION 'A voided Goods Dispatch Note is immutable';
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  IF NEW.dispatch_voided_on IS NOT NULL AND
+      (NEW.doc_type <> 'GDN' OR NEW.status <> 'cancelled' OR NEW.linked_invoice_id IS NOT NULL
+       OR NEW.dispatch_voided_on::date < NEW.doc_date::date) THEN
+    RAISE EXCEPTION 'Invalid Goods Dispatch Note reversal';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_dispatch_reversal ON fulfillment_notes;
+CREATE TRIGGER trg_dispatch_reversal
+BEFORE INSERT OR UPDATE OR DELETE ON fulfillment_notes
+FOR EACH ROW EXECUTE FUNCTION enforce_dispatch_reversal();
+
 CREATE OR REPLACE FUNCTION enforce_sales_order_progress()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -1790,6 +1813,61 @@ FOR EACH ROW
 WHEN (NEW.status IN ('posted', 'reversed') AND OLD.status IS DISTINCT FROM NEW.status)
 EXECUTE FUNCTION bump_account_month_epoch();
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_fulfillment_org_id ON fulfillment_notes (organization_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pol_org_id ON purchase_order_lines (organization_id, id);
+CREATE INDEX IF NOT EXISTS idx_grn_order ON fulfillment_notes (organization_id, source_order_id) WHERE doc_type = 'GRN';
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_grl_org_note') THEN
+    ALTER TABLE goods_receipt_lines
+      ADD CONSTRAINT fk_grl_org_note FOREIGN KEY (organization_id, receipt_id) REFERENCES fulfillment_notes(organization_id, id),
+      ADD CONSTRAINT fk_grl_org_line FOREIGN KEY (organization_id, order_line_id) REFERENCES purchase_order_lines(organization_id, id),
+      ADD CONSTRAINT fk_grl_org_lot FOREIGN KEY (organization_id, lot_id) REFERENCES stock_lots(organization_id, id),
+      ADD CONSTRAINT fk_grl_org_journal FOREIGN KEY (organization_id, journal_entry_id) REFERENCES journal_entries(organization_id, id),
+      ADD CONSTRAINT fk_grl_org_unit FOREIGN KEY (organization_id, business_unit_id) REFERENCES business_units(organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_pba_org_bill') THEN
+    ALTER TABLE purchase_bill_allocations
+      ADD CONSTRAINT fk_pba_org_bill FOREIGN KEY (organization_id, bill_id) REFERENCES supplier_bills(organization_id, id),
+      ADD CONSTRAINT fk_pba_org_order_line FOREIGN KEY (organization_id, order_line_id) REFERENCES purchase_order_lines(organization_id, id),
+      ADD CONSTRAINT fk_pba_org_receipt_line FOREIGN KEY (organization_id, receipt_line_id, order_line_id)
+        REFERENCES goods_receipt_lines(organization_id, id, order_line_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_grl_amounts') THEN
+    ALTER TABLE goods_receipt_lines ADD CONSTRAINT chk_grl_amounts CHECK (qty_base > 0 AND amount_minor > 0 AND amount_txn_minor > 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_pba_amounts') THEN
+    ALTER TABLE purchase_bill_allocations ADD CONSTRAINT chk_pba_amounts CHECK (
+      qty_base > 0 AND (receipt_line_id IS NULL OR (COALESCE(amount_minor,0) > 0 AND COALESCE(amount_txn_minor,0) > 0))
+    );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_grn_document') THEN
+    ALTER TABLE fulfillment_notes ADD CONSTRAINT chk_grn_document CHECK (doc_type <> 'GRN' OR
+      (party_type = 'supplier' AND source_order_id IS NOT NULL AND warehouse_id IS NOT NULL AND status IN ('received', 'voided'))) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_pol_quantities') THEN
+    ALTER TABLE purchase_order_lines ADD CONSTRAINT chk_pol_quantities CHECK (
+      qty_ordered_base > 0 AND qty_received_base >= qty_billed_base AND qty_billed_base >= 0
+    ) NOT VALID;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION guard_goods_receipt() RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OP = 'DELETE' OR OLD.status <> 'received' OR NEW.status <> 'voided'
+      OR (to_jsonb(NEW) - 'status') <> (to_jsonb(OLD) - 'status') THEN
+    RAISE EXCEPTION 'A posted Goods Receipt Note can only be voided once';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_goods_receipt ON fulfillment_notes;
+CREATE TRIGGER trg_goods_receipt BEFORE UPDATE OR DELETE ON fulfillment_notes
+FOR EACH ROW WHEN (OLD.doc_type = 'GRN') EXECUTE FUNCTION guard_goods_receipt();
+
+
 -- 5. Multi-tenant STRICT RLS (ENABLE + FORCE) on all tenant-scoped tables
 DO $$
 DECLARE
@@ -1806,9 +1884,10 @@ DECLARE
     'stock_lots', 'inventory_cost_layers', 'cost_layer_consumptions',
     'sales_orders', 'sales_order_lines', 'sales_invoices', 'sales_invoice_lines', 'sales_receipts',
     'purchase_orders', 'purchase_order_lines', 'supplier_bills', 'supplier_payments',
+    'goods_receipt_lines', 'purchase_bill_allocations',
     'post_dated_cheques', 'cheque_books', 'bank_reconciliations',
     'claims', 'tax_regions', 'tax_rates', 'approval_requests', 'audit_logs',
-    'attachments', 'tasks', 'recurring_templates', 'idempotency_keys',
+    'attachments', 'tasks', 'recurring_templates', 'idempotency_keys', 'document_drafts',
     'stock_transfers', 'exchange_rates', 'fx_revaluations', 'fiscal_outbox_events',
     'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs',
     'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions',
@@ -1829,3 +1908,9 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+ALTER TABLE stock_lots DROP CONSTRAINT IF EXISTS chk_serial_unit;
+ALTER TABLE stock_lots ADD CONSTRAINT chk_serial_unit CHECK (
+  serial_number IS NULL OR
+  (length(btrim(serial_number)) > 0 AND qty_received_base = 1 AND qty_remaining_base IN (0, 1))
+);

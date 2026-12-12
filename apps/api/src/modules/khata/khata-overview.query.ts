@@ -47,7 +47,7 @@ export async function getKhataOverview(
         tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
         tx.select({
           id: stockLots.id, productId: stockLots.productId, warehouseId: stockLots.warehouseId,
-          lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase,
+          lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber, qtyRemainingBase: stockLots.qtyRemainingBase,
           supplierWarrantyUntil: stockLots.supplierWarrantyUntil, shelfExpiryDate: stockLots.shelfExpiryDate,
         }).from(stockLots).where(eq(stockLots.organizationId, organizationId)),
         tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses).where(eq(warehouses.organizationId, organizationId)),
@@ -167,7 +167,7 @@ export async function getKhataOverview(
           }
 
           return {
-            id: lot.id, lotCode: lot.lotCode, qtyRemaining: Number(lot.qtyRemainingBase),
+            id: lot.id, lotCode: lot.lotCode, serialNumber: lot.serialNumber, qtyRemaining: Number(lot.qtyRemainingBase),
             supplierWarrantyUntil: lot.supplierWarrantyUntil, shelfExpiryDate: lot.shelfExpiryDate,
             severity: risk.severity, daysRemaining: risk.minDaysRemaining,
           };

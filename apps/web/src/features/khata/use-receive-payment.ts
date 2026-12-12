@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { minorToDecimalString, toMinor } from '@tezaccount/shared';
+import { minorToDecimalString, toMinor, type SavedDocumentDraft } from '@tezaccount/shared';
+import { useDocumentDraft } from '../drafts/use-document-draft';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useKhataOverview } from './khata.queries';
 import {
   buildReceivePlan, describeFullBalance, oldestFirst, parseMinorOrZero, resolveReceiptRoute, resolveSplitMode,
-  selectableBankAccounts, sumOpenMinor, type SplitMode,
+  invalidInvoicePicks, selectableBankAccounts, sumOpenMinor, type SplitMode,
 } from './receive-payment-plan';
 import { isReceiveReady } from './receive-payment-ready';
 import { buildReceiveRequest, type ReceiveFormValues, type ReceiveRequest } from './receive-payment-request';
@@ -29,6 +30,7 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   const [splitChoice, setSplitChoice] = useState<SplitMode | undefined>();
   const [pending, setPending] = useState(false);
   const [session] = useState(() => createPostingSession<ReceiveRequest>());
+  const drafts = useDocumentDraft();
   const prefilled = useRef(false);
   const safeId = UUID_RE.test(values.customerId) ? values.customerId : undefined;
   const khata = useKhataOverview(true, { limit: 1, slim: true, customerId: safeId });
@@ -52,13 +54,14 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   const splitMode = resolveSplitMode(khata.data?.org.trancheDefaultMode, splitChoice);
   const full = describeFullBalance(sumOpenMinor(openInvoices), customer ? toMinor(customer.openReceivable.toFixed(2)) : 0n);
   const hasPicks = Object.values(picks).some((v) => parseMinorOrZero(v) > 0n);
+  const stalePicks = invalidInvoicePicks(openInvoices, picks);
   const totalMinor = parseMinorOrZero(values.amount) + parseMinorOrZero(values.wht);
   const plan = buildReceivePlan(openInvoices, totalMinor, splitMode ?? 'pro_rata', hasPicks ? picks : undefined);
   const pdcBlocked = route === 'pdc' && (hasPicks || parseMinorOrZero(values.wht) > 0n);
   const effective = { ...values, paymentDate: activePaymentDate, chequeDate: activeChequeDate, splitMode: splitMode ?? values.splitMode };
   const dateValid = route === 'pdc' || (activePaymentDate !== '' && activePaymentDate <= today);
   const ready = isReceiveReady({ values: effective, plan, route, keepAdvance, hasPicks, splitKnown: splitMode !== undefined })
-    && today !== '' && dateValid && !mutation.isPending;
+    && today !== '' && dateValid && !mutation.isPending && !drafts.open && !stalePicks && Boolean(customer) && !khata.isFetching;
   const unitCount = new Set(openInvoices.flatMap((inv) => inv.unitSlices.map((s) => s.businessUnitId))).size;
 
   useEffect(() => {
@@ -102,6 +105,24 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
     setKeepAdvance(false);
   }
 
+  function restore(row: SavedDocumentDraft) {
+    if (row.payload.kind !== 'receipt') {
+      throw new Error('Receipt draft required');
+    }
+
+    prefilled.current = true;
+    setPicks(row.payload.picks);
+    setValues(row.payload.values);
+    setSplitChoice(row.payload.values.splitMode);
+    setKeepAdvance(false);
+    setMoreOpen(true);
+  }
+
+  function clearPicks() {
+    setPicks({});
+    setKeepAdvance(false);
+  }
+
   async function handlePost() {
     if (!ready && !pending) {
       return;
@@ -110,7 +131,7 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
     try {
       const res = await session.run(
         buildReceiveRequest(effective, plan, today),
-        (request, idempotencyKey) => mutation.mutateAsync({ request, idempotencyKey })
+        (request, idempotencyKey) => mutation.mutateAsync({ request, idempotencyKey, draft: drafts.source })
       );
 
       if (res) {
@@ -135,6 +156,7 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   }
 
   return {
+    drafts, restore, stalePicks, clearPicks,
     values, effective, picks, keepAdvance, setKeepAdvance, moreOpen, setMoreOpen, pending,
     khata, bankQuery, mutation, today, activePaymentDate, activeChequeDate, route, customer,
     openInvoices, banks, full, hasPicks, plan, pdcBlocked, ready, unitCount,

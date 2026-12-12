@@ -1,13 +1,14 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 import {
   auditLogs, fixedAssets, inventoryCostLayers, invoiceUnitSlices, lettersOfCredit,
-  purchaseOrderLines, purchaseOrders, stockLots, supplierBills, suppliers, withTenantTx, type TezAccountDb,
+  stockLots, supplierBills, suppliers, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import type { VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
+import { lockOrderTx, reverseBillOrderTx } from './purchase-order-progress.js';
 
 export { voidSupplierPayment } from './supplier-payment-void.service.js';
 
@@ -72,6 +73,7 @@ export async function voidSupplierBill(
           await tx.delete(fixedAssets).where(and(eq(fixedAssets.organizationId, input.organizationId), eq(fixedAssets.sourceBillId, bill.id)));
         }
 
+        const order = bill.sourcePoId ? await lockOrderTx(tx, bill.sourcePoId, bill.supplierId) : null;
         const layers = await tx.select().from(inventoryCostLayers)
           .where(and(eq(inventoryCostLayers.organizationId, input.organizationId), eq(inventoryCostLayers.sourceType, 'VI'), eq(inventoryCostLayers.sourceId, bill.id)))
           .orderBy(asc(inventoryCostLayers.id)).for('update');
@@ -94,33 +96,8 @@ export async function voidSupplierBill(
           }
         }
 
-        if (bill.sourcePoId) {
-          const [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, bill.sourcePoId), eq(purchaseOrders.organizationId, input.organizationId))).for('update');
-
-          if (po) {
-            const poLines = await tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.purchaseOrderId, po.id), eq(purchaseOrderLines.organizationId, input.organizationId))).for('update');
-            const qtyByProd = new Map<string, number>();
-
-            for (const l of layers) {
-              qtyByProd.set(l.productId, (qtyByProd.get(l.productId) ?? 0) + Number(l.qtyInBase));
-            }
-
-            let anyBilled = false;
-
-            for (const pl of poLines) {
-              const sub = qtyByProd.get(pl.productId) ?? 0;
-              const nextRec = Math.max(0, Number(pl.qtyReceivedBase) - sub);
-              const nextBilled = Math.max(0, Number(pl.qtyBilledBase) - sub);
-
-              if (nextBilled > 0) {
-                anyBilled = true;
-              }
-
-              await tx.update(purchaseOrderLines).set({ qtyReceivedBase: nextRec.toFixed(4), qtyBilledBase: nextBilled.toFixed(4) }).where(eq(purchaseOrderLines.id, pl.id));
-            }
-
-            await tx.update(purchaseOrders).set({ status: anyBilled ? 'partially_fulfilled' : 'approved' }).where(eq(purchaseOrders.id, po.id));
-          }
+        if (order) {
+          await reverseBillOrderTx(tx, order, bill.id, layers);
         }
 
         const rev = await reverseSubledgerJournalTx(tx, {

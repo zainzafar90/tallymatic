@@ -99,7 +99,14 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('BOM Assembly (ASM), Landed Costs (LN
       lines: [{ productId: powerBank.id, qty: 1, unitPriceMajor: 3500, taxRatePct: 0 }],
     })).status).toBe(201);
 
-    /* Allocate 400 PKR landed cost */
+    const statement = await postJson(app, '/api/reports/run', {
+      engineId: 'inventory_valuation', presetName: 'Finished Products Stock Statement', fromDate: today, toDate: today,
+    });
+
+    expect(await statement.json()).toMatchObject({
+      report: { rows: [{ product: '20000mAh PowerBank', opening: 0, produced: 4, received: 0, issued: 1, closing: 3 }] },
+    });
+
     const lndRes = await postJson(app, '/api/manufacturing/landed-costs', {
       date: today,
       reference: 'BL-KHI-99',

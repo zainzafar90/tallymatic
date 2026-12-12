@@ -35,6 +35,13 @@ describe('hasPartialBillRows', () => {
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000', assetCode: 'FA-1', usefulLifeMonths: '60', depreciationMethod: 'wdv', wdvRatePct: '20' }])).toBe(false);
   });
 
+  it('accepts exactly one stock unit per serial number', () => {
+    const line = { ...blankProd, productId: 'x', serialNumber: 'SN-1', unitCost: '12' };
+
+    expect(hasPartialBillRows([line], [])).toBe(false);
+    expect(hasPartialBillRows([{ ...line, qty: '2' }], [])).toBe(true);
+  });
+
   it('accepts complete rows', () => {
     expect(hasPartialBillRows([{ ...blankProd, productId: 'x', unitCost: '5' }], [])).toBe(false);
   });

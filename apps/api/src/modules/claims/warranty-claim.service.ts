@@ -156,7 +156,7 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
           ? await createQuarantineStockLotTx(tx, {
               organizationId: input.organizationId,
               productId: target.product.id,
-              warehouseId: quarantineWhId,
+              warehouseId: quarantineWhId, serialNumber: target.line.serialNumber,
               supplierId: target.actualSupplierId,
               claimNumber,
               claimDate: input.claimDate,
@@ -182,7 +182,7 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
           supplierId: target.actualSupplierId, invoiceId: target.invoice.id,
           invoiceNumber: target.invoice.invoiceNumber, invoiceLineId: target.line.id,
           businessUnitId: target.line.businessUnitId, productId: target.product.id,
-          lotId: target.line.lotId, quarantineLotId, carryingCostMinor, claimDate: input.claimDate,
+          lotId: target.line.lotId, serialNumber: target.line.serialNumber, quarantineLotId, carryingCostMinor, claimDate: input.claimDate,
           qty: input.qty, resolution: input.resolution, surplusMode: input.surplusMode,
           approvedAmountMinor, claimStatus: nextClaimStatus, warrantyStatusAtClaim: target.warrantyStatusAtClaim,
           warrantyOverrideBy: target.overrideAuthorized ? input.actorId : undefined,

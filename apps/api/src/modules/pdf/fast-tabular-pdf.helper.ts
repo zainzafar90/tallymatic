@@ -1,3 +1,4 @@
+import { tabularPageSize } from './tabular-page-size.js';
 import { deflateSync } from 'node:zlib';
 import type { ReportExecutionResult } from '../reports/report-types.js';
 import { safeText } from './pdf-core.helper.js';
@@ -105,12 +106,10 @@ function assemblePdf14(pageW: number, pageH: number, pageStreams: Buffer[]): Buf
 }
 
 export async function renderFastTabularPdfBuffer(report: ReportExecutionResult): Promise<Buffer> {
-  const isWide = report.columns.length > 6;
-  const pageW = isWide ? 841.89 : 595.28;
-  const pageH = isWide ? 595.28 : 841.89;
+  const { pageW, pageH } = tabularPageSize(report.columns.length);
   const margin = 32;
   const contentW = pageW - margin * 2;
-  const cols = report.columns.slice(0, 12);
+  const cols = report.columns;
   const colW = cols.length > 0 ? contentW / cols.length : contentW;
   const fs = 7.5;
   const pageStreams: Buffer[] = [];
@@ -200,11 +199,14 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
       }
 
       const raw = row[col.key];
-      const text = fitText(raw === null || raw === undefined ? '-' : String(raw), colW - 8, fs);
+      const value = String(raw ?? '-');
+      const numeric = col.type === 'number';
+      const text = numeric ? safeText(value, '-') : fitText(value, colW - 8, fs);
+      const size = numeric ? fs * Math.min(1, (colW - 8) / Math.max(1, approxWidth(text, fs))) : fs;
       const cellX = margin + i * colW + 2;
-      const x = col.type === 'number' ? Math.max(cellX + 2, margin + (i + 1) * colW - 4 - approxWidth(text, fs)) : cellX + 2;
+      const x = numeric ? Math.max(cellX + 2, margin + (i + 1) * colW - 4 - approxWidth(text, size)) : cellX + 2;
 
-      parts.push(`q ${cellX.toFixed(1)} ${(y - 16).toFixed(1)} ${(colW - 4).toFixed(1)} 16 re W n BT /F1 7.5 Tf 1 0 0 1 ${x.toFixed(1)} ${ty} Tm (${escapePdf(text)}) Tj ET Q\n`);
+      parts.push(`q ${cellX.toFixed(1)} ${(y - 16).toFixed(1)} ${(colW - 4).toFixed(1)} 16 re W n BT /F1 ${size.toFixed(3)} Tf 1 0 0 1 ${x.toFixed(1)} ${ty} Tm (${escapePdf(text)}) Tj ET Q\n`);
     }
 
     y -= 16;

@@ -42,12 +42,11 @@ export function useBankAccountLedger(
   });
 }
 
-export function useBankReconciliation(bankAccountId: string | null, asOfDate?: string) {
+export function useBankReconciliation(bankAccountId: string | null, asOfDate: string) {
   return useQuery({
     queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate ?? ''],
     queryFn: ({ signal }) => fetchBankReconciliation(bankAccountId ?? '', asOfDate, signal),
-    enabled: Boolean(bankAccountId),
-    placeholderData: keepPreviousData,
+    enabled: Boolean(bankAccountId && asOfDate),
   });
 }
 

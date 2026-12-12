@@ -6,6 +6,7 @@ export async function createQuarantineStockLotTx(
   params: {
     organizationId: string;
     productId: string;
+    serialNumber: string | null;
     warehouseId: string;
     supplierId: string | null;
     claimNumber: string;
@@ -23,6 +24,7 @@ export async function createQuarantineStockLotTx(
       productId: params.productId,
       warehouseId: params.warehouseId,
       supplierId: params.supplierId,
+      serialNumber: params.serialNumber,
       lotCode: `QUAR-${params.claimNumber}`,
       receivedDate: params.claimDate,
       supplierWarrantyUntil: params.supplierWarrantyUntil,

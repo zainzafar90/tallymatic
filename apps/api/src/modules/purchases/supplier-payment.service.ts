@@ -3,10 +3,11 @@ import {
   accounts, auditLogs, businessUnits, invoiceUnitSlices, supplierBills, supplierPayments,
   suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
-import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
+import type { DocumentDraftRef, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -14,9 +15,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { recordForeignSupplierPaymentTx } from './supplier-payment-fx.helper.js';
 import {
-  applySupplierPaymentPlansTx,
-  buildSupplierPaymentJournalLines,
-  buildSupplierPaymentPlan,
+  applySupplierPaymentPlansTx, buildSupplierPaymentJournalLines, buildSupplierPaymentPlan,
 } from './supplier-payment-plan.js';
 
 export interface RecordSupplierPaymentCommand extends RecordSupplierPaymentInput {
@@ -200,16 +199,19 @@ export async function recordSupplierPaymentInTx(
   };
 }
 
-export async function recordSupplierPayment(db: TezAccountDb, input: RecordSupplierPaymentCommand) {
+export async function recordSupplierPayment(db: TezAccountDb, input: RecordSupplierPaymentCommand & { draft?: DocumentDraftRef }) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/purchases/payments',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
-      execute: () => recordSupplierPaymentInTx(tx, { ...payload, organizationId, actorId }),
+      idempotencyKey: draftPostingKey(input),
+      requestPayload: { ...payload, actorId: undefined, idempotencyKey: undefined, draft: draftFingerprint(input) },
+      execute: async () => {
+        await consumeDocumentDraftTx(tx, input, 'payment');
+
+        return recordSupplierPaymentInTx(tx, input);
+      },
     });
 
     return { payment: result, replayed };

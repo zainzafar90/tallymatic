@@ -41,7 +41,7 @@ export function PriceListRatesCard({
 
   usePriceListPageBounds(paging, query);
 
-  const locked = isSaving || isRemoving || query.isPlaceholderData;
+  const locked = isSaving || isRemoving || paging.isSearchPending || query.isPlaceholderData;
 
   function toggleCustomOnly() {
     setFilter(customOnly ? '0' : '1');
@@ -79,7 +79,7 @@ export function PriceListRatesCard({
       </div>
 
       {query.isError && <QueryErrorState title={t('priceLists.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />}
-      <div className="overflow-x-auto" aria-busy={query.isFetching}>
+      <div className="overflow-x-auto" aria-busy={paging.isSearchPending || query.isFetching}>
         <table className="w-full text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 text-[11px] text-zinc-500 dark:border-white/10">

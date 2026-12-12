@@ -150,7 +150,7 @@ export async function createSalesCreditNote(
 
             return {
               organizationId, invoiceId: scDoc.id, lineNo: idx + 1, productId: item.productId,
-              soldProductCode: item.soldProductCode, soldProductName: item.soldProductName,
+              serialNumber: item.serialNumber, soldProductCode: item.soldProductCode, soldProductName: item.soldProductName,
               businessUnitId: item.businessUnitId, warehouseId: whId, uomId: item.uomId,
               qtyUom: qtyStr, qtyBase: qtyStr, unitPriceMinor: item.unitPriceMinor,
               discountBps: item.discountBps, discountMinor: 0n, taxBps: item.taxBps, taxMinor: item.lineTaxMinor,
@@ -178,7 +178,13 @@ export async function createSalesCreditNote(
           .where(and(eq(salesInvoices.id, invoice.id), eq(salesInvoices.organizationId, organizationId)));
         await tx.insert(auditLogs).values({
           organizationId, actorId, eventType: 'post', entityType: 'sales_credit', entityId: scDoc.id,
-          diffJson: { scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(), appliedToInvoice: appliedToInvoice.toString(), unappliedByUnit },
+          diffJson: {
+            scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(),
+            appliedToInvoice: appliedToInvoice.toString(), unappliedByUnit,
+            sourceLines: built.prepared.map((line, index) => ({
+              lineNo: index + 1, sourceLineId: line.origLineId, priorQtyScaled: line.priorQtyScaled.toString(),
+            })),
+          },
         });
 
         let refundVoucherNo: string | null = null;

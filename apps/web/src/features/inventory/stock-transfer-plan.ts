@@ -7,6 +7,7 @@ export type TransferAttempt = {
   toWarehouseId: string;
   productId: string;
   qty: number;
+  serialNumber?: string;
   notes: string | undefined;
   idempotencyKey: string;
 };
@@ -58,6 +59,7 @@ export function attemptFor(attempts: TransferAttempts, line: TransferLine, draft
     toWarehouseId: draft.toId,
     productId: line.productId,
     qty: Number(line.qty),
+    serialNumber: line.serialNumber?.trim() || undefined,
     notes: draft.notes || undefined,
     idempotencyKey: line.key,
   };

@@ -31,13 +31,26 @@ export async function recordRmaCreditTx(tx: TezAccountTx, input: {
     throw new DomainError('Failed to persist Supplier Credit', 500, 'SUPPLIER_CREDIT_FAILED');
   }
 
+  await recordQuarantineUsageTx(tx, { organizationId, settledDate, journalId, relieved, creditId: credit.id });
+
+  return credit.id;
+}
+
+export async function recordQuarantineUsageTx(tx: TezAccountTx, input: {
+  organizationId: string;
+  settledDate: string;
+  journalId?: string;
+  creditId?: string;
+  relieved: QuarantineRelief;
+}) {
+  const { organizationId, relieved, journalId, settledDate, creditId } = input;
+
   if (relieved.splits.length > 0) {
     await tx.insert(costLayerConsumptions).values(relieved.splits.map((part, allocationSeq) => ({
-      organizationId, costLayerId: part.layerId, consumerType: 'VC' as const, consumerId: credit.id,
+      organizationId, costLayerId: part.layerId,
+      consumerType: creditId ? 'VC' : 'RMA', consumerId: creditId ?? journalId ?? relieved.qLot.id, effectiveDate: settledDate,
       journalEntryId: journalId, qtyConsumedBase: formatScaledQty(part.qtyScaled), allocationSeq,
       unitTotalCostMinor: (part.costMinor * QTY_SCALE + part.qtyScaled / 2n) / part.qtyScaled, totalCostMinor: part.costMinor,
     })));
   }
-
-  return credit.id;
 }

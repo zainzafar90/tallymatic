@@ -51,6 +51,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   const mode = allowCredit ? choice : 'warranty_claim';
   const canPost = mode === 'return_good' ? allowCredit : allowClaim;
   const [resolution, setResolution] = useState<ClaimResolutionKind>('invoice_credit');
+  const [replacementLotId, setReplacementLotId] = useState('');
   const [surplusMode, setSurplusMode] = useState<ClaimSurplusMode>('unit_customer_credit');
   const [refundMode, setRefundMode] = useState<SalesCreditRefundMode>('credit_khata');
   const [refundBankCode, setRefundBankCode] = useState(CASH_ACCOUNT_CODE);
@@ -83,6 +84,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
 
   useEffect(() => {
     if (selectedLineKey) {
+      setReplacementLotId('');
       setQtyStr(String(Math.min(1, selectedLineMax)));
       setApprovedAmount(selectedLineRate.toFixed(2));
       idemRef.current = crypto.randomUUID();
@@ -130,6 +132,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         const res = await postQuickWarrantyClaim({
           customerId: selectedLine.customerId, invoiceId: selectedLine.invoiceId, invoiceLineId: selectedLine.lineId,
           claimDate: docDate, qty, resolution,
+          replacementLotId: resolution === 'direct_swap' ? replacementLotId || undefined : undefined,
           approvedAmountMajor: resolution === 'partial_allowance' ? approvedAmount.trim() : undefined,
           surplusMode, managerOverrideExpired: overrideExpired, reason: t('quickReturn.defaultClaimReason'), notes: notes.trim() || undefined,
         }, idemRef.current);
@@ -193,6 +196,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
           <QuickReturnForm
             line={selectedLine} currencyPrefix={currencyPrefix} allowCredit={allowCredit} allowClaim={allowClaim}
             mode={mode} resolution={resolution} surplusMode={surplusMode}
+            replacementLotId={replacementLotId} onReplacementLot={setReplacementLotId}
             refundMode={refundMode} refundBankCode={refundBankCode} bankAccounts={bankAccounts}
             qtyStr={qtyStr} docDate={docDate} approvedAmount={approvedAmount}
             notes={notes} managerOverrideExpired={overrideExpired}

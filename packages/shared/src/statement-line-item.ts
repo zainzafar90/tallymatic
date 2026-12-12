@@ -3,6 +3,7 @@ import { formatMinor, minorStringToBigInt } from './money.js';
 interface StatementItem {
   productCode: string;
   productName: string;
+  serialNumber?: string | null;
   qty: number;
   lineTotal: number;
   lineTotalMinor: string;

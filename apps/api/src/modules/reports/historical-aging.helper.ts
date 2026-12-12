@@ -16,6 +16,8 @@ import { tryFastCurrentOpenDocsTx } from './historical-fastpath.helper.js';
 
 export interface HistoricalOpenDoc {
   partyId: string;
+  date: string;
+  number: string;
   dueDate: string;
   balanceMinor: bigint;
 }
@@ -117,8 +119,7 @@ export async function loadHistoricalOpenDocsTx(
       }
     }
 
-    /* Count only actual 230201 AR-credit legs on claims (cash_refund claims do not reduce AR) */
-    const activeClaims = claimRows.filter(
+      const activeClaims = claimRows.filter(
       (cl) => cl.sourceInvoiceId && cl.journalEntryId && cl.claimDate <= asOfDate && cl.claimStatus !== 'rejected' && cl.resolution !== 'direct_swap'
     );
     const claimJeIds = [...new Set(activeClaims.map((c) => c.journalEntryId).filter((id): id is string => Boolean(id)))];
@@ -161,7 +162,7 @@ export async function loadHistoricalOpenDocsTx(
       const balanceMinor = inv.totalMinor > settled ? inv.totalMinor - settled : 0n;
 
       if (balanceMinor > 0n) {
-        docs.push({ partyId: inv.customerId, dueDate: inv.dueDate, balanceMinor });
+        docs.push({ partyId: inv.customerId, date: inv.invoiceDate, number: inv.invoiceNumber, dueDate: inv.dueDate, balanceMinor });
       }
     }
 
@@ -211,7 +212,7 @@ export async function loadHistoricalOpenDocsTx(
     const balanceMinor = bill.totalMinor > settled ? bill.totalMinor - settled : 0n;
 
     if (balanceMinor > 0n) {
-      docs.push({ partyId: bill.supplierId, dueDate: bill.dueDate, balanceMinor });
+      docs.push({ partyId: bill.supplierId, date: bill.billDate, number: bill.billNumber, dueDate: bill.dueDate, balanceMinor });
     }
   }
 

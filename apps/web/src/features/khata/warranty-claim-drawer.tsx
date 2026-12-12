@@ -113,7 +113,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   const itemOptions = available.flatMap((inv) =>
     inv.lines.map((line) => ({
       value: `${inv.id}::${line.id}`,
-      label: `${inv.invoiceNumber} · ${line.productName}`,
+      label: [inv.invoiceNumber, line.productName, line.serialNumber].filter(Boolean).join(' · '),
       description: formatDisplayCurrency(line.claimUnitCredit ?? line.unitPrice, currencyPrefix),
     }))
   );

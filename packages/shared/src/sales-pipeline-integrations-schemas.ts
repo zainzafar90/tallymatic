@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reportFilters } from './report-registry.js';
 import { validListRanges } from './list-ranges.js';
 import { normalizeReportLocale, REPORT_LOCALES } from './report-i18n/report-catalogs.js';
 import { decimalMoneySchema, isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
@@ -16,15 +17,33 @@ export const runReportSchema = z.object({
   projectId: z.string().uuid().optional(),
   partyId: z.string().uuid().optional(),
   customerIds: z.array(z.string().uuid()).min(1).max(500).optional(),
-  docType: z.enum(['SI', 'SC']).optional(),
+  docType: z.enum(['SI', 'SC', 'VI', 'VC']).optional(),
+  supplierIds: z.array(z.string().uuid()).min(1).max(500).optional(),
+  productId: z.string().uuid().optional(),
+  bankAccountId: z.string().uuid().optional(),
+  warehouseId: z.string().uuid().optional(),
+  serialNumber: z.string().trim().min(1).max(120).optional(),
+  categoryId: z.string().uuid().optional(),
+  status: z.string().min(1).max(32).optional(),
+  sort: z.object({ key: z.string().min(1).max(64), direction: z.enum(['asc', 'desc']) }).optional(),
   numberFrom: reportNumber.optional(),
   numberTo: reportNumber.optional(),
   year: z.number().int().min(2000).max(2100).optional(),
   dataset: z.enum(['sales', 'purchases', 'bank', 'nominal']).default('sales'),
-}).refine(value => !value.partyId || !value.customerIds, {
-  path: ['customerIds'], message: 'Choose either partyId or customerIds',
-}).refine(value => value.engineId === 'sales_register' || !(value.customerIds || value.docType || value.numberFrom || value.numberTo), {
-  path: ['engineId'], message: 'Sales Register filters require the Sales Register report',
+}).refine(value => {
+  const f = reportFilters(value.engineId, value.presetName);
+
+  return (!value.fromDate || !value.toDate || value.fromDate <= value.toDate)
+    && (!value.partyId || (!value.customerIds && !value.supplierIds))
+    && (!value.customerIds || f.sales) && (!value.supplierIds || f.bills)
+    && (!value.docType || (f.sales && ['SI', 'SC'].includes(value.docType)) || (f.bills && ['VI', 'VC'].includes(value.docType)))
+    && (!(value.numberFrom || value.numberTo) || f.numbers)
+    && (!value.businessUnitId || f.businessUnit)
+    && (!value.productId || f.product) && (!value.bankAccountId || f.bank)
+    && (!value.categoryId || f.inventory) && (!value.warehouseId || f.warehouse) && (!value.serialNumber || f.serial)
+    && (!value.status || f.statuses.includes(value.status));
+}, {
+  path: ['engineId'], message: 'Invalid filters for selected report',
 }).refine(validListRanges, {
   path: ['numberTo'], message: 'Invalid invoice number range',
 });
@@ -55,6 +74,7 @@ export const createSalesPipelineDocSchema = z.object({
 });
 
 export const dispatchSalesOrderSchema = z.object({
+  expectedVersion: z.number().int().positive().optional(),
   docDate: isoDateSchema,
   warehouseId: z.string().uuid().optional(),
   notes: z.string().max(400).optional(),

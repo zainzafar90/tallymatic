@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   claims,
   costLayerConsumptions,
   fulfillmentNotes,
+  goodsReceiptLines,
   inventoryCostLayers,
   journalEntries,
   landedCosts,
@@ -11,6 +12,12 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { tryFastCurrentStockLayersTx } from './historical-fastpath.helper.js';
+
+export interface StockScope {
+  productId?: string;
+  warehouseId?: string;
+  serialNumber?: string;
+}
 
 export interface HistoricalLayer {
   id: string;
@@ -33,28 +40,39 @@ interface LndAllocEntry {
 export async function reconstructHistoricalLayersTx(
   tx: TezAccountTx,
   orgId: string,
-  asOfDate: string
+  asOfDate: string,
+  scope: StockScope = {}
 ): Promise<HistoricalLayer[]> {
-  const fastLayers = await tryFastCurrentStockLayersTx(tx, orgId, asOfDate);
+  const fastLayers = await tryFastCurrentStockLayersTx(tx, orgId, asOfDate, scope);
 
   if (fastLayers) {
     return fastLayers;
   }
 
-  const [layers, consumptions, jeRows, gdnRows, trfRows, claimRows, billRows, lndRows] = await Promise.all([
-    tx.select().from(inventoryCostLayers).where(eq(inventoryCostLayers.organizationId, orgId)),
+  const [layers, consumptions, jeRows, gdnRows, trfRows, claimRows, billRows, lndRows, grnRows] = await Promise.all([
+    tx.select().from(inventoryCostLayers).where(and(
+      eq(inventoryCostLayers.organizationId, orgId),
+      scope.productId ? eq(inventoryCostLayers.productId, scope.productId) : undefined,
+      scope.warehouseId ? eq(inventoryCostLayers.warehouseId, scope.warehouseId) : undefined
+    )),
     tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.organizationId, orgId)),
     tx.select({
       id: journalEntries.id, entryDate: journalEntries.entryDate,
       status: journalEntries.status, reversedByEntryId: journalEntries.reversedByEntryId,
     }).from(journalEntries).where(eq(journalEntries.organizationId, orgId)),
-    tx.select({ id: fulfillmentNotes.id, docDate: fulfillmentNotes.docDate, status: fulfillmentNotes.status }).from(fulfillmentNotes).where(eq(fulfillmentNotes.organizationId, orgId)),
+    tx.select({
+      id: fulfillmentNotes.id, docDate: fulfillmentNotes.docDate, status: fulfillmentNotes.status, voidDate: fulfillmentNotes.dispatchVoidedOn,
+    }).from(fulfillmentNotes).where(eq(fulfillmentNotes.organizationId, orgId)),
     tx.select({ id: stockTransfers.id, transferDate: stockTransfers.transferDate }).from(stockTransfers).where(eq(stockTransfers.organizationId, orgId)),
     tx.select({ id: claims.id, claimDate: claims.claimDate }).from(claims).where(eq(claims.organizationId, orgId)),
     tx.select({ id: supplierBills.id, status: supplierBills.status, voidedByJournalId: supplierBills.voidedByJournalId }).from(supplierBills).where(eq(supplierBills.organizationId, orgId)),
     tx.select({ date: landedCosts.date, allocationsJson: landedCosts.allocationsJson }).from(landedCosts).where(eq(landedCosts.organizationId, orgId)),
+    tx.select({
+      lotId: goodsReceiptLines.lotId, journalId: goodsReceiptLines.journalEntryId, amountMinor: goodsReceiptLines.amountMinor,
+    }).from(goodsReceiptLines).where(eq(goodsReceiptLines.organizationId, orgId)),
   ]);
 
+  const receiptByLot = new Map(grnRows.map(r => [r.lotId, r]));
   const jeById = new Map(jeRows.map((j) => [j.id, j]));
   const gdnById = new Map(gdnRows.map((g) => [g.id, g]));
   const trfDateById = new Map(trfRows.map((t) => [t.id, t.transferDate]));
@@ -72,7 +90,7 @@ export async function reconstructHistoricalLayersTx(
     const qty = Number(c.qtyConsumedBase);
     const je = c.journalEntryId ? jeById.get(c.journalEntryId) : undefined;
     const gdn = c.consumerType === 'GDN' ? gdnById.get(c.consumerId) : undefined;
-    const cDate =
+    const cDate = c.effectiveDate ??
       (c.consumerType === 'TRF' ? trfDateById.get(c.consumerId) : undefined) ??
       (c.consumerType === 'CLM' ? claimDateById.get(c.consumerId) : undefined) ??
       gdn?.docDate ??
@@ -80,7 +98,7 @@ export async function reconstructHistoricalLayersTx(
       c.createdAt.toISOString().slice(0, 10);
 
     /* Cancelled GDN or reversed JE was already restored to live qtyRemainingBase */
-    const revDate = je?.reversedByEntryId ? jeById.get(je.reversedByEntryId)?.entryDate : undefined;
+    const revDate = je?.reversedByEntryId ? jeById.get(je.reversedByEntryId)?.entryDate : gdn?.voidDate;
     const isRestored = Boolean(revDate) || je?.status === 'reversed' || gdn?.status === 'cancelled';
 
     if (isRestored) {
@@ -142,6 +160,22 @@ export async function reconstructHistoricalLayersTx(
 
         baseRemQty = Number(l.qtyInBase);
         baseRemCost = (BigInt(Math.round(baseRemQty * 10_000)) * unitTotal + 5000n) / 10_000n;
+      }
+    }
+
+    if (l.sourceType === 'GRN' && l.lotId) {
+      const receipt = receiptByLot.get(l.lotId);
+      const reversalId = receipt && jeById.get(receipt.journalId)?.reversedByEntryId;
+
+      if (reversalId) {
+        const voidDate = jeById.get(reversalId)?.entryDate;
+
+        if (!voidDate || voidDate <= asOfDate) {
+          continue;
+        }
+
+        baseRemQty = Number(l.qtyInBase);
+        baseRemCost = receipt.amountMinor;
       }
     }
 

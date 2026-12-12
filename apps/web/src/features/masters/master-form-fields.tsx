@@ -157,6 +157,12 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
               <span>{t('masters:form.trackExpiry')}</span>
             </label>
           </div>
+          {form.productType === 'stock' && (
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+              <input type="checkbox" checked={form.trackSerials} onChange={e => onChange('trackSerials', e.target.checked)} className="size-4 accent-emerald-600" />
+              <span>{t('masters:form.trackSerials')}</span>
+            </label>
+          )}
         </>
       )}
 

@@ -1,3 +1,4 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
 import { salesListQuery, type SalesListParams } from './sales-register-params';
 import { requestJson } from '../../app/http-client';
 
@@ -48,7 +49,7 @@ export interface SalesRegisterProduct {
   salePrice: number;
   defaultBusinessUnitId: string | null;
   stockOnHand: number;
-  lots: Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>;
+  lots: Array<{ id: string; lotCode: string; serialNumber?: string | null; qtyRemaining: number; supplierWarrantyUntil: string | null }>;
 }
 
 export interface SalesRegisterResponse {
@@ -95,7 +96,7 @@ export interface SalesInvoiceDetailResponse {
   };
   lines: Array<{
     id: string; productId: string; productCode: string; productName: string;
-    businessUnitId?: string; unitName: string; lotCode: string; qty: number; qtyBase?: number; claimedQty?: number; creditedQty: number;
+    businessUnitId?: string; unitName: string; lotCode: string; serialNumber?: string | null; qty: number; qtyBase?: number; claimedQty?: number; creditedQty: number;
     unitPrice: number; discount: number; tax: number; lineTotal: number; claimExpiresAt: string | null;
   }>;
   slices: Array<{ businessUnitId?: string; unitName: string; original: number; paid: number; credited: number; remaining: number }>;
@@ -122,6 +123,7 @@ export interface InvoiceReceiptInput {
 }
 
 export interface CreateFullSalesInvoicePayload {
+  draft?: DocumentDraftRef;
   customerId: string;
   expectedTotalMinor?: string;
   priceListId?: string | null;

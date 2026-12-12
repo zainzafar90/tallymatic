@@ -1,4 +1,28 @@
 {
+  "history": {
+    "title": "Stock history & serial numbers",
+    "serial": "Serial number",
+    "find": "Search SKU, product, lot or serial",
+    "only": "Serialized units only",
+    "all": "All",
+    "available": "Available",
+    "depleted": "Depleted",
+    "quarantine": "Quarantine Stock",
+    "total_one": "{{count}} lot · {{units}} on hand",
+    "total_other": "{{count}} lots · {{units}} on hand",
+    "stock": "On hand",
+    "from": "Received from",
+    "to": "Received to",
+    "sort": "Sort by",
+    "reverse": "Reverse order",
+    "date": "Received",
+    "product": "Product",
+    "location": "Warehouse",
+    "failed": "Could not load Stock Lots",
+    "empty": "No Stock Lots match these filters.",
+    "balance": "{{units}} of {{received}} on hand",
+    "reversed": "Reversed"
+  },
   "priceLists": {
     "title": "Wholesale Price Lists",
     "subtitle": "Create tiered rate sheets for wholesale dealers. Assigned customers automatically get custom prices on Sales Invoices.",

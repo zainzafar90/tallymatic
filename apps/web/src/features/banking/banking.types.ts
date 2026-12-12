@@ -108,6 +108,9 @@ export interface BankReconciliationWorkspaceDto {
   account: { id: string; code: string; name: string; currencyCode?: string };
   bookBalance: number;
   priorReconciledBalance: number;
+  priorReconciledMinor: string;
+  bookMinor: string;
+  minorDigits: number;
   unreconciledLines: Array<{
     id: string;
     entryDate: string;
@@ -119,11 +122,16 @@ export interface BankReconciliationWorkspaceDto {
     moneyIn: number;
     moneyOut: number;
     netAmount: number;
+    netMinor: string;
+    moneyInMinor: string;
+    moneyOutMinor: string;
   }>;
   history: Array<{
     id: string;
     statementDate: string;
     statementBalance: number;
+    statementMinor: string;
+    differenceMinor: string;
     bookBalance: number;
     difference: number;
     matchedCount: number;

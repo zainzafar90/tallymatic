@@ -1,3 +1,5 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { and, eq } from 'drizzle-orm';
 import { accounts, auditLogs, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { PostCashVoucherInput } from '@tezaccount/shared';
@@ -13,13 +15,17 @@ import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
 export async function postCashVoucher(
   db: TezAccountDb,
-  input: PostCashVoucherInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: PostCashVoucherInput & { organizationId: string; actorId?: string; idempotencyKey?: string; draft?: DocumentDraftRef }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId, scope: 'POST:/api/banking/vouchers', idempotencyKey, requestPayload: payload, statusCode: 201,
+      organizationId, scope: 'POST:/api/banking/vouchers',
+      idempotencyKey: draftPostingKey({ draft: input.draft, organizationId, idempotencyKey }),
+      requestPayload: { ...payload, draft: draftFingerprint(input) }, statusCode: 201,
       execute: async () => {
+        await consumeDocumentDraftTx(tx, input, payload.docType === 'ER' ? 'bank_receipt' : 'bank_payment');
+
         const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'voucher');
 
         if (amountMinor <= 0n) {

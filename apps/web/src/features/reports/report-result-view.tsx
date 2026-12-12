@@ -1,18 +1,37 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { createReportTranslator } from '@tezaccount/shared';
+import { createReportTranslator, sortReportRows, type ReportSort } from '@tezaccount/shared';
 import { Badge } from '../../components/ui/badge';
+import { nextSortState, SortableHeader } from '../../components/ui/sortable-header';
+import { PaginationBar } from '../../components/ui/pagination-bar';
 import { useReportLabels } from './report-labels';
 import type { ReportRunResult } from './reports.types';
 
 type ReportsKey = ParseKeys<'reports'>;
 
-export function ReportResultView({ result }: { result: ReportRunResult }) {
+const PAGE_SIZE = 50;
+
+interface ResultProps {
+  result: ReportRunResult;
+  sort?: ReportSort;
+  onSort?: (sort: ReportSort) => void;
+}
+
+export function ReportResultView({ result, sort, onSort }: ResultProps) {
+  const [page, setPage] = useState(0);
+  const rows = useMemo(() => sortReportRows(result.rows, sort), [result.rows, sort]);
   const { t } = useTranslation('reports');
   const labels = useReportLabels();
   const rt = useMemo(() => createReportTranslator((key, defaultValue, params) => t(key as ReportsKey, { defaultValue, ...params })), [t]);
   const cell = rt.cellFor(result);
+
+  function changeSort(key: string) {
+    const next = nextSortState(sort?.key ?? '', sort?.direction ?? 'asc', key);
+
+    setPage(0);
+    onSort?.({ key, direction: next.sortDir });
+  }
 
   return (
     <div className="space-y-3">
@@ -41,12 +60,16 @@ export function ReportResultView({ result }: { result: ReportRunResult }) {
             <thead className="sticky top-0 bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
               <tr>
                 {result.columns.map((c) => (
-                  <th key={c.key} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{rt.column(c)}</th>
+                  <SortableHeader
+                    key={c.key} sortKey={c.key} label={rt.column(c)} onSort={changeSort}
+                    className="whitespace-nowrap px-3 py-2 font-semibold" align={c.type === 'number' ? 'end' : 'start'}
+                    activeSortBy={sort?.key} activeSortDir={sort?.direction}
+                  />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-              {result.rows.slice(0, 100).map((row, idx) => (
+              {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row, idx) => (
                 <tr key={idx} className="hover:bg-zinc-50 dark:hover:bg-white/[3%]">
                   {result.columns.map((c) => (
                     <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 ${c.type === 'number' ? 'font-mono-num text-end' : ''}`}>
@@ -59,6 +82,7 @@ export function ReportResultView({ result }: { result: ReportRunResult }) {
           </table>
         </div>
       )}
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { stockLotLabel } from '../sales/stock-lot-label';
 import { useCallback, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { AlertTriangle } from 'lucide-react';
@@ -63,11 +64,11 @@ function buildLotWarning(lot: SearchLot | undefined, today: string, t: LedgerT, 
   const formattedDate = formatDisplayDate(lot.supplierWarrantyUntil, dateFormat);
 
   if (days !== null && days < 0) {
-    return t('line.warning.expired', { lot: lot.lotCode, date: formattedDate });
+    return t('line.warning.expired', { lot: stockLotLabel(lot), date: formattedDate });
   }
 
   if (days !== null && days <= 7) {
-    return t('line.warning.expiring', { lot: lot.lotCode, days, date: formattedDate });
+    return t('line.warning.expiring', { lot: stockLotLabel(lot), days, date: formattedDate });
   }
 
   return null;
@@ -92,7 +93,7 @@ export function SaleLineRow({
   const unit = businessUnits.find((item) => item.id === selectedProduct?.defaultBusinessUnitId);
   const warning = buildLotWarning(lot, today, t, dateFormat);
   const lotOptions = (selectedProduct?.lots ?? []).map((item) => ({
-    value: item.id, label: item.lotCode, description: formatLotHint(item, today, t),
+    value: item.id, label: stockLotLabel(item), description: formatLotHint(item, today, t),
   }));
 
   return (

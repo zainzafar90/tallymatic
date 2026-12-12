@@ -1,3 +1,4 @@
+import { tabularPageSize } from './tabular-page-size.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { SheetColumn } from '../reports/ooxml-xlsx.js';
@@ -10,7 +11,6 @@ const MARGIN = 32;
 const FONT_SIZE = 7.5;
 const ROW_H = 16;
 const HEADER_H = 20;
-const MAX_COLS = 12;
 const YIELD_EVERY_MS = 12;
 /* explicit features force whole-run RTL shaping */
 const WHOLE_RUN = { features: [] as PDFKit.Mixins.OpenTypeFeatures[] };
@@ -74,13 +74,13 @@ async function yieldToEventLoop(doc: PdfDoc): Promise<void> {
 
 async function drawTable(doc: PdfDoc, input: UnicodeTablePdfInput, pageW: number, pageH: number): Promise<void> {
   const contentW = pageW - MARGIN * 2;
-  const cols = input.columns.slice(0, MAX_COLS);
+  const cols = input.columns;
   const colW = cols.length > 0 ? contentW / cols.length : contentW;
   const start = input.rtl ? 'right' : 'left';
   const end = input.rtl ? 'left' : 'right';
   const colX = (i: number) => (input.rtl ? MARGIN + contentW - (i + 1) * colW : MARGIN + i * colW);
   const cellBox = (i: number, top: number, h: number, col: SheetColumn, bold = false): TextBox => ({
-    x: colX(i) + 4, top, w: colW - 8, h, size: FONT_SIZE, bold, fit: col.type === 'number' && !bold, align: col.type === 'number' ? end : start,
+    x: colX(i) + 4, top, w: colW - 8, h, size: FONT_SIZE, bold, fit: bold || col.type === 'number', align: col.type === 'number' ? end : start,
   });
   let page = 1;
   let y = 28;
@@ -144,9 +144,7 @@ async function drawTable(doc: PdfDoc, input: UnicodeTablePdfInput, pageW: number
 export function renderUnicodeTabularPdfBuffer(input: UnicodeTablePdfInput): Promise<Buffer> {
   assertArabicFontsBundled();
 
-  const isWide = input.columns.length > 6;
-  const pageW = isWide ? 841.89 : 595.28;
-  const pageH = isWide ? 595.28 : 841.89;
+  const { pageW, pageH } = tabularPageSize(input.columns.length);
 
   return renderPdfBuffer({ size: [pageW, pageH], margin: 0 }, async (doc) => {
     doc.registerFont('naskh', ARABIC_FONTS.regular);

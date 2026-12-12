@@ -86,6 +86,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Opening import lock and annex guards
 
     expect((await app.request(`/api/tax/iris/annex-h1?${PERIOD}`)).status).toBe(200);
     expect((await run(H1)).status).toBe(200);
-    expect((await run(J)).status).toBe(200);
+    for (const name of [J, 'Supplier Purchases & Input Tax']) {
+      const result = await run(name);
+
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({
+        report: { presetName: 'Supplier Purchases & Input Tax', columns: expect.arrayContaining([expect.objectContaining({ key: 'supplierName' })]) },
+      });
+    }
   });
 });

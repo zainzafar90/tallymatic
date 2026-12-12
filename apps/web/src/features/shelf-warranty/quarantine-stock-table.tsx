@@ -5,6 +5,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge } from '../../components/ui/badge';
+import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -27,6 +28,7 @@ const mapSupplierOption = (s: SearchPartyHit) => ({
 export function QuarantineStockTable({ lots, today, isSettling, onSettleLot }: QuarantineStockTableProps) {
   const { t } = useTranslation('warranty');
   const { currencyPrefix } = useLocale();
+  const [serials, setSerials] = useState<Record<string, string>>({});
   const [supplierByLot, setSupplierByLot] = useState<Record<string, string>>({});
 
   function triggerSettle(lot: ShelfWarrantyLotItem, outcome: RmaOutcome) {
@@ -34,6 +36,7 @@ export function QuarantineStockTable({ lots, today, isSettling, onSettleLot }: Q
 
     onSettleLot({
       lotId: lot.id,
+      replacementSerial: outcome === 'supplier_replacement' ? serials[lot.id]?.trim() : undefined,
       settledDate: today,
       outcome,
       supplierId: pickedSupplierId,
@@ -62,7 +65,7 @@ export function QuarantineStockTable({ lots, today, isSettling, onSettleLot }: Q
               <div key={lot.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 text-xs">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{lot.lotCode}</span>
+                    <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{lot.lotCode}{lot.serialNumber && ' · ' + lot.serialNumber}</span>
                     <Badge color="zinc">{lot.productName}</Badge>
                     <Badge color="amber">{t('lots.units', { count: lot.qtyRemaining })}</Badge>
                     <Badge color={lot.supplierId ? 'sky' : 'rose'}>
@@ -94,7 +97,11 @@ export function QuarantineStockTable({ lots, today, isSettling, onSettleLot }: Q
                         />
                       </div>
                     )}
-                    <Button variant="primary" size="xs" disabled={isSettling} onClick={() => triggerSettle(lot, 'supplier_replacement')}>
+                    {lot.serialNumber && (
+                      <Input label={t('rma.serial')} value={serials[lot.id] ?? ''} maxLength={120}
+                        onChange={event => setSerials({ ...serials, [lot.id]: event.target.value })} />
+                    )}
+                    <Button variant="primary" size="xs" disabled={isSettling || Boolean(lot.serialNumber && !serials[lot.id]?.trim())} onClick={() => triggerSettle(lot, 'supplier_replacement')}>
                       {t('rma.replaced')}
                     </Button>
                     <Button

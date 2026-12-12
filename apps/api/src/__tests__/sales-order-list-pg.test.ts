@@ -96,6 +96,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sales Order register', () => {
     expect(restricted.dispatches).toEqual([]);
     expect(restricted.canCreateOrder).toBe(false);
     expect(restricted.orders.every(row => !row.actions.canInvoice && !row.actions.canDispatch)).toBe(true);
+    const noteId = dispatched.dispatches[0]?.id;
+
+    session = { ...session, permissions: { sales_orders: ['view'], gdn: ['view', 'add'] } };
+    expect((await list()).dispatches[0]?.canVoid).toBe(false);
+    const denied = await app.request('/api/sales/orders/' + first + '/dispatch/' + noteId + '/void', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Not authorized' }),
+    });
+
+    expect(denied.status).toBe(403);
     session = { ...session, permissions: { sales_quotations: ['view'] } };
     expect((await app.request('/api/sales/orders?limit=1')).status).toBe(403);
   });

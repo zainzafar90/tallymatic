@@ -12,17 +12,21 @@ import {
   type TezAccountDb,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import type { DocumentDraftRef } from '@tezaccount/shared';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
+import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { recordSalesOrderProgressTx } from './sales-order-progress.js';
+import { assertOrderReopenedTx, recordSalesOrderProgressTx } from './sales-order-progress.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 interface DispatchRequest {
+  draft?: DocumentDraftRef;
   organizationId: string;
   orderId: string;
+  expectedVersion?: number;
   docDate: string;
   warehouseId?: string;
   notes?: string;
@@ -35,8 +39,11 @@ export async function dispatchSalesOrderGdn(db: TezAccountDb, params: DispatchRe
     const { result } = await runIdempotentTx(tx, {
       organizationId: params.organizationId,
       scope: 'POST:/api/sales/orders/dispatch',
-      idempotencyKey: params.idempotencyKey,
-      requestPayload: { orderId: params.orderId, docDate: params.docDate, warehouseId: params.warehouseId, notes: params.notes },
+      idempotencyKey: draftPostingKey(params),
+      requestPayload: {
+        orderId: params.orderId, docDate: params.docDate, warehouseId: params.warehouseId, notes: params.notes,
+        expectedVersion: params.expectedVersion, draft: draftFingerprint(params),
+      },
       statusCode: 201,
       execute: () => dispatchOrderTx(tx, params),
     });
@@ -46,12 +53,22 @@ export async function dispatchSalesOrderGdn(db: TezAccountDb, params: DispatchRe
 }
 
 async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
+  const draft = await consumeDocumentDraftTx(tx, params, 'dispatch');
+
+  if (draft && (draft.kind !== 'dispatch' || draft.orderId !== params.orderId || draft.expectedVersion !== params.expectedVersion)) {
+    throw new StateConflictError('The saved dispatch belongs to a different Sales Order revision', 'STALE_DISPATCH');
+  }
+
   await assertDateNotLockedTx(tx, params.organizationId, params.actorId, params.docDate);
   const [order] = await tx.select().from(salesOrders)
     .where(and(eq(salesOrders.id, params.orderId), eq(salesOrders.organizationId, params.organizationId))).for('update');
 
   if (!order || order.docType !== 'SO') {
     throw new NotFoundError('Sales order not found');
+  }
+
+  if (params.expectedVersion !== undefined && params.expectedVersion !== order.version) {
+    throw new StateConflictError('Sales Order changed. Refresh before dispatching.', 'ORDER_CHANGED');
   }
 
   if (params.docDate < order.docDate) {
@@ -63,22 +80,19 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
     .orderBy(asc(salesOrderLines.lineNo)).for('update');
   const next = advanceSalesOrder(order.status, 'DISPATCH', lines);
 
+  await assertOrderReopenedTx(tx, order, params.docDate);
   const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
-  let warehouseId = defaults.mainWarehouseId;
+  const warehouseId = params.warehouseId ?? defaults.mainWarehouseId;
+  const [wh] = await tx.select().from(warehouses)
+    .where(and(eq(warehouses.id, warehouseId), eq(warehouses.organizationId, params.organizationId)))
+    .for('share');
 
-  if (params.warehouseId) {
-    const [wh] = await tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses)
-      .where(and(eq(warehouses.id, params.warehouseId), eq(warehouses.organizationId, params.organizationId))).limit(1);
+  if (!wh || wh.status !== 'active' || (wh.branchId && wh.branchId !== (order.branchId ?? defaults.branchId))) {
+    throw new NotFoundError('Active warehouse not found for this Sales Order');
+  }
 
-    if (!wh) {
-      throw new NotFoundError('Warehouse not found');
-    }
-
-    if (wh.warehouseType === 'quarantine_claim') {
-      throw new DomainError('Cannot dispatch goods from a quarantine claim warehouse', 400, 'QUARANTINE_STOCK_FORBIDDEN');
-    }
-
-    warehouseId = wh.id;
+  if (wh.warehouseType === 'quarantine_claim') {
+    throw new DomainError('Cannot dispatch goods from a quarantine claim warehouse', 400, 'QUARANTINE_STOCK_FORBIDDEN');
   }
 
   const prodRows = await tx.select().from(products)
@@ -114,6 +128,7 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
       productId: prod.id,
       warehouseId,
       qty: openQty,
+      singleSerialLine: true,
       method,
       excludeExpiredAsOf: params.docDate,
     });

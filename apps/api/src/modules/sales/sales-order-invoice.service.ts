@@ -6,76 +6,17 @@ import {
 } from '@tezaccount/db';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { recordSalesOrderProgressTx } from './sales-order-progress.js';
+import { assertOrderReopenedTx, recordSalesOrderProgressTx } from './sales-order-progress.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 import { assertBaseCurrencySalesDocTx, loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
-import type { PreConsumedStockLine } from './invoice-line-builder.js';
-
-interface StoredGdnLine {
-  orderLineId?: string;
-  productId: string;
-  qty: number;
-  lotId?: string | null;
-  totalCostMinor?: string;
-  consumptionIds?: string[];
-  splits?: Array<{ layerId: string; lotId?: string; qtyConsumed: number; unitTotalCostMinor: string; totalCostMinor: string }>;
-}
-
-function buildPreConsumedByLine(
-  orderLines: Array<typeof salesOrderLines.$inferSelect>,
-  gdns: Array<typeof fulfillmentNotes.$inferSelect>
-): Map<string, PreConsumedStockLine> {
-  const byOrderLine = new Map<string, PreConsumedStockLine>();
-
-  for (const gdn of gdns) {
-    const rawLines = Array.isArray(gdn.linesJson) ? (gdn.linesJson as StoredGdnLine[]) : [];
-
-    for (const item of rawLines) {
-      if (!item.splits) {
-        continue;
-      }
-
-      const targetLine = item.orderLineId
-        ? orderLines.find((ol) => ol.id === item.orderLineId)
-        : orderLines.find((ol) => ol.productId === item.productId);
-
-      if (!targetLine) {
-        continue;
-      }
-
-      const existing = byOrderLine.get(targetLine.id) ?? {
-        lotId: item.lotId ?? null, totalCostMinor: 0n, consumptionIds: [], splits: [],
-      };
-
-      existing.lotId = existing.lotId ?? item.lotId ?? null;
-      existing.totalCostMinor += BigInt(item.totalCostMinor ?? '0');
-
-      if (item.consumptionIds) {
-        existing.consumptionIds = [...(existing.consumptionIds ?? []), ...item.consumptionIds];
-      }
-
-      for (const sp of item.splits) {
-        existing.splits.push({
-          layerId: sp.layerId,
-          lotId: sp.lotId,
-          qtyConsumed: sp.qtyConsumed,
-          unitTotalCostMinor: BigInt(sp.unitTotalCostMinor),
-          totalCostMinor: BigInt(sp.totalCostMinor),
-        });
-      }
-
-      byOrderLine.set(targetLine.id, existing);
-    }
-  }
-
-  return byOrderLine;
-}
+import { loadDispatchStockTx } from './sales-dispatch-stock.js';
 
 export async function convertSalesOrderToInvoice(
   db: TezAccountDb,
   params: {
     organizationId: string;
     orderId: string;
+    expectedVersion?: number;
     invoiceDate: string;
     dueDate?: string;
     actorId?: string;
@@ -87,7 +28,7 @@ export async function convertSalesOrderToInvoice(
       organizationId: params.organizationId,
       scope: 'POST:/api/sales/orders/invoice',
       idempotencyKey: params.idempotencyKey,
-      requestPayload: { orderId: params.orderId, invoiceDate: params.invoiceDate, dueDate: params.dueDate },
+      requestPayload: { orderId: params.orderId, invoiceDate: params.invoiceDate, dueDate: params.dueDate, expectedVersion: params.expectedVersion },
       statusCode: 201,
       execute: async () => {
         const [order] = await tx.select().from(salesOrders)
@@ -97,7 +38,12 @@ export async function convertSalesOrderToInvoice(
           throw new NotFoundError('Sales order not found');
         }
 
+        if (params.expectedVersion !== undefined && params.expectedVersion !== order.version) {
+          throw new StateConflictError('Sales Order changed. Refresh before invoicing.', 'ORDER_CHANGED');
+        }
+
         await assertBaseCurrencySalesDocTx(tx, params.organizationId, order.currencyCode);
+        await assertOrderReopenedTx(tx, order, params.invoiceDate);
 
         const [lines, openGdns] = await Promise.all([
           tx.select().from(salesOrderLines)
@@ -110,13 +56,17 @@ export async function convertSalesOrderToInvoice(
               eq(fulfillmentNotes.docType, 'GDN'),
               eq(fulfillmentNotes.status, 'dispatched'),
               isNull(fulfillmentNotes.linkedInvoiceId)
-            )),
+            )).orderBy(asc(fulfillmentNotes.id)).for('update'),
         ]);
 
         const next = advanceSalesOrder(order.status, 'INVOICE', lines);
 
         if ((order.status === 'dispatched') !== (openGdns.length > 0)) {
           throw new StateConflictError('Sales Order and dispatch records disagree', 'ORDER_DISPATCH_CONFLICT');
+        }
+
+        if (params.invoiceDate < order.docDate || openGdns.some(note => note.docDate > params.invoiceDate)) {
+          throw new StateConflictError('The invoice date cannot precede the order or dispatch date', 'INVALID_ORDER_INVOICE_DATE');
         }
 
         const auditEntityType = order.sourceQuoteId ? 'sales_quotation' : 'sales_order';
@@ -136,12 +86,7 @@ export async function convertSalesOrderToInvoice(
         const orderPriceApproved = Boolean(
           diffValidated || (creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount)))
         );
-        const preConsumedByOrderLine = buildPreConsumedByLine(lines, openGdns);
-
-        if (openGdns.length && preConsumedByOrderLine.size !== lines.length) {
-          throw new StateConflictError('Dispatch does not cover every Sales Order line', 'ORDER_DISPATCH_CONFLICT');
-        }
-
+        const preConsumedByOrderLine = await loadDispatchStockTx(tx, order, lines, openGdns);
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
           branchId: order.branchId ?? undefined,

@@ -1,4 +1,4 @@
-import type { CreatePdcInput } from '@tezaccount/shared';
+import type { CreatePdcInput, DocumentDraftRef } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import type { ClaimResolutionKind, ClaimSurplusMode, TrancheMode } from './khata.types';
 
@@ -21,6 +21,7 @@ export interface CreateCombinedInvoicePayload {
 }
 
 export interface RecordTranchePayload {
+  draft?: DocumentDraftRef;
   customerId: string;
   invoiceId?: string;
   invoiceAllocations?: Array<{ invoiceId: string; amountMajor: string | number }>;
@@ -85,7 +86,7 @@ export function postTranchePayment(
 }
 
 export function postReceivePdc(
-  payload: CreatePdcInput,
+  payload: CreatePdcInput & { draft?: DocumentDraftRef },
   idempotencyKey: string
 ): Promise<{ ok: boolean; pdc: { chequeNumber: string } }> {
   return requestJson('/api/banking/pdcs', {

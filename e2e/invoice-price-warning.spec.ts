@@ -42,7 +42,7 @@ for (const mode of ['Cash', 'Credit']) {
     await rate.fill('899.99');
     await expect(page.getByText(/Could not confirm the invoice total/)).toBeVisible();
     await expect(post).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Save & New' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Post & New' })).toBeDisabled();
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(warning).toBeVisible();
     await rate.fill('900');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toMinor } from '@tezaccount/shared';
 import type { InvoiceView } from './khata.types';
 import {
-  buildReceivePlan, describeFullBalance, resolveReceiptRoute, resolveSplitMode, selectableBankAccounts, sumOpenMinor,
+  buildReceivePlan, describeFullBalance, invalidInvoicePicks, resolveReceiptRoute, resolveSplitMode, selectableBankAccounts, sumOpenMinor,
 } from './receive-payment-plan';
 
 describe('selectableBankAccounts', () => {
@@ -54,6 +54,13 @@ const oldest = bill('inv-old', '2026-10-06', 3000, 2280);
 const open = [newest, oldest];
 
 describe('buildReceivePlan', () => {
+  it('requires fresh invoice picks after changed balances or malformed amounts', () => {
+    expect(invalidInvoicePicks(open, { 'inv-new': '2000.00' })).toBe(false);
+    expect(invalidInvoicePicks(open, { 'inv-new': '2000.01' })).toBe(true);
+    expect(invalidInvoicePicks([oldest], { 'inv-new': '1.00' })).toBe(true);
+    expect(invalidInvoicePicks(open, { 'inv-old': '1.000' })).toBe(true);
+  });
+
   it('settles the oldest bill first by default', () => {
     const plan = buildReceivePlan(open, toMinor('5280'), 'pro_rata');
 

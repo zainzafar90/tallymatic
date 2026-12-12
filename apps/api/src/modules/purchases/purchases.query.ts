@@ -9,9 +9,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { purchaseSuppliersTx } from './purchase-suppliers.query.js';
 import {
-  buildPurchaseBillsWhere,
-  buildPurchaseOrdersWhere,
-  buildPurchasePaymentsWhere,
+  buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere,
   buildPurchasesOrders,
   type PurchasesFilterOpts,
 } from './purchases-query-filters.helper.js';
@@ -104,9 +102,9 @@ export async function getPurchasesOverview(
       ]);
 
       const poProdIds = slim || !canProd ? [...new Set(poLineRows.map((l) => l.productId))] : [];
-      const slimPoProds = poProdIds.length > 0 ? await tx.select({ id: products.id, name: products.name }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, poProdIds))) : [];
+      const slimPoProds = poProdIds.length > 0 ? await tx.select({ id: products.id, name: products.name, productType: products.productType }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, poProdIds))) : [];
       const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
-      const prodNameById = new Map((slim || !canProd ? slimPoProds : prodRows).map((p) => [p.id, p.name]));
+      const prodById = new Map((slim || !canProd ? slimPoProds : prodRows).map((p) => [p.id, p]));
       const unitMap = new Map(unitRows.map((u) => [u.id, u]));
       const linesByPo = new Map<string, Array<typeof purchaseOrderLines.$inferSelect>>();
 
@@ -158,10 +156,12 @@ export async function getPurchasesOverview(
         purchaseOrders: poRows.map((po) => ({
           id: po.id, poNumber: po.poNumber, supplierId: po.supplierId,
           supplierName: supNameById.get(po.supplierId) ?? 'Supplier',
+          currencyCode: po.currencyCode, exchangeRate: po.exchangeRate,
           orderDate: po.orderDate, expectedDate: po.expectedDate, notes: po.notes ?? '',
           total: m(po.totalMinor), totalMinor: ms(po.totalMinor), status: po.status,
           lines: (linesByPo.get(po.id) ?? []).map((l) => ({
-            id: l.id, productId: l.productId, productName: prodNameById.get(l.productId) ?? 'Product',
+            id: l.id, productId: l.productId, productName: prodById.get(l.productId)?.name ?? 'Product',
+            isStock: prodById.get(l.productId)?.productType !== 'service',
             qtyOrdered: Number(l.qtyOrderedBase), qtyReceived: Number(l.qtyReceivedBase), qtyBilled: Number(l.qtyBilledBase),
             unitCost: m(l.unitCostMinor), unitCostMinor: ms(l.unitCostMinor),
           })),

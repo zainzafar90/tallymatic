@@ -1,6 +1,6 @@
 import { formatDisplayDate } from '@tezaccount/shared';
 import {
-  renderThermalSalesInvoicePdf,
+  printedLotCode, renderThermalSalesInvoicePdf,
   type SalesInvoicePdfDetail,
 } from './invoice-thermal.renderer.js';
 import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, safeText, taxLabel } from './pdf-core.helper.js';
@@ -13,6 +13,12 @@ import {
 } from './pdf-layout.helper.js';
 
 export type InvoicePdfTemplate = 'a4' | 'mini80mm' | 'urdu' | 'delivery_note' | 'journal_fifo';
+
+function printedItem(line: SalesInvoicePdfDetail['lines'][number]) {
+  const name = safeText(line.productName, line.productCode || 'Item');
+
+  return line.serialNumber ? name + ' (S/N ' + safeText(line.serialNumber) + ')' : name;
+}
 
 function resolveInvoiceTitle(docType: string, template: InvoicePdfTemplate): string {
   const base = docType === 'SC' ? 'SALES CREDIT NOTE' : 'SALES INVOICE';
@@ -76,7 +82,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
           { label: 'Division', width: 75 }, { label: 'Lot / Warranty', width: 90 }, { label: 'Qty', width: A4_CONTENT_W - 473, align: 'right' },
         ],
         d.lines.map((l, idx) => [
-          String(idx + 1), l.productCode, safeText(l.productName, l.productCode || 'Item'), l.unitName, l.lotCode || (l.claimExpiresAt ? fmtDate(l.claimExpiresAt) : '-'), String(l.qty),
+          String(idx + 1), l.productCode, printedItem(l), l.unitName, printedLotCode(l) || (l.claimExpiresAt ? fmtDate(l.claimExpiresAt) : '-'), String(l.qty),
         ])
       );
       drawTotalsAndSignatures(
@@ -133,7 +139,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
     const itemRows = d.lines.length > 0
       ? d.lines.map((l, idx) => [
           String(idx + 1),
-          `${safeText(l.productName, l.productCode || 'Item')}${l.claimExpiresAt ? ` (Wty: ${fmtDate(l.claimExpiresAt)})` : ''}`,
+          `${printedItem(l)}${l.claimExpiresAt ? ` (Wty: ${fmtDate(l.claimExpiresAt)})` : ''}`,
           l.unitName, String(l.qty), formatMoney(l.unitPrice, ''), l.tax > 0 ? formatMoney(l.tax, '') : '-', formatMoney(l.lineTotal, ''),
         ])
       : [['1', d.invoice.notes || (isSc ? 'Sales Credit / Return Adjustment' : 'Posted Sales Voucher'), 'General', '1', formatMoney(d.invoice.subtotal, ''), d.invoice.tax > 0 ? formatMoney(d.invoice.tax, '') : '-', formatMoney(d.invoice.total, '')]];

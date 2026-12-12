@@ -1,4 +1,29 @@
 {
+  "goods": {
+    "title": "Goods Receipt Notes",
+    "receive": "Receive goods",
+    "post": "Post receipt",
+    "view": "Goods receipts",
+    "date": "Receipt date",
+    "serial": "Serial number (one unit)",
+    "warranty": "Warranty until",
+    "expiry": "Shelf expiry",
+    "receiveQty": "Receive qty",
+    "billQty": "Bill qty",
+    "posted": "Goods Receipt Note {{number}} posted",
+    "pending": "Pending delivery · {{qty}}",
+    "unbilled": "Received, unbilled · {{qty}}",
+    "progress": "Received {{received}} · Billed {{billed}}",
+    "receiveHint": "Receive all or part of this order. Enter 0 to skip a line. Stock increases when you post the receipt.",
+    "bill": "Bill received goods",
+    "billFor": "Supplier Bill for {{number}}",
+    "billHint": "Bill up to the unbilled quantity at the agreed cost. Enter 0 to skip a line. Stock stays unchanged.",
+    "void": "Void receipt",
+    "invalid": "Check the quantity, serial number and tax on each line. Each serial number needs exactly one unit.",
+    "empty": "No Goods Receipt Notes for this order.",
+    "draftSource": "Open this draft from the original order and receipt. If the quantity changed, start a new draft.",
+    "stale": "This order has changed. Check the Goods Receipt Notes before billing."
+  },
   "actions": {
     "newPurchaseOrder": "New Purchase Order",
     "newSupplierBill": "New Supplier Bill",
@@ -67,7 +92,7 @@
     "columns": {
       "number": "Order #",
       "orderDate": "Order Date",
-      "orderedBilled": "Ordered / Billed",
+      "orderedBilled": "Ordered / Received / Billed",
       "action": "Action"
     },
     "empty": "No purchase orders created yet."

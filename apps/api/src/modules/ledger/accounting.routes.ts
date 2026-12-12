@@ -2,7 +2,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   createAccountSchema,
-  createManualJournalSchema,
+  createManualJournalSchema, documentDraftPostingSchema,
   reportQuerySchema,
   reverseJournalSchema,
   updateAccountSchema,
@@ -165,7 +165,7 @@ export function createAccountingRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/accounting/journals',
       tags: ['Accounting & Ledger'],
-      request: { body: { content: { 'application/json': { schema: createManualJournalSchema } } } },
+      request: { body: { content: { 'application/json': { schema: createManualJournalSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Posted balanced manual journal voucher (JN)' } },
     }),
     async (c) => {

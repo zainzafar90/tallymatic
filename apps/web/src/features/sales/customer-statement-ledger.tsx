@@ -82,7 +82,7 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
                     <ul className="mt-1 space-y-0.5 border-s-2 border-emerald-500/30 ps-2 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">
                       {r.items.map((item, iIdx) => (
                         <li key={`${item.productCode}-${iIdx}`} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 max-lg:flex-col max-lg:py-1">
-                          <span className="break-words">{item.productName}</span>
+                          <span className="break-words">{item.productName}{item.serialNumber && ' · ' + item.serialNumber}</span>
                           <bdi dir="ltr" className="font-mono-num tabular-nums">
                             {item.kind === 'claim' && (
                               <a

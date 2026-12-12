@@ -19,6 +19,7 @@ export interface ReturnableLineDto {
   productId: string;
   productCode: string;
   productName: string;
+  serialNumber?: string | null;
   businessUnitId: string;
   divisionName: string;
   unitSliceRemaining: number;
@@ -90,6 +91,7 @@ export function postQuickWarrantyClaim(
     claimDate: string;
     qty: number;
     resolution: ClaimResolutionKind;
+    replacementLotId?: string;
     approvedAmountMajor?: string;
     surplusMode: ClaimSurplusMode;
     managerOverrideExpired: boolean;

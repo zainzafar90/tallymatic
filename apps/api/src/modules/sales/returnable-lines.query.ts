@@ -54,6 +54,7 @@ export interface ReturnableLineDto {
   productId: string;
   productCode: string;
   productName: string;
+  serialNumber: string | null;
   businessUnitId: string;
   divisionName: string;
   unitSliceRemaining: number;
@@ -112,6 +113,7 @@ export async function listReturnableInvoiceLines(
             sql`LOWER(COALESCE(${salesInvoices.reference}, '')) LIKE ${esc} ESCAPE '\\'`,
             sql`LOWER(${salesInvoiceLines.soldProductCode}) LIKE ${esc} ESCAPE '\\'`,
             sql`LOWER(${salesInvoiceLines.soldProductName}) LIKE ${esc} ESCAPE '\\'`,
+            sql`LOWER(${salesInvoiceLines.serialNumber}) LIKE ${esc} ESCAPE '\\'`,
             sql`LOWER(${products.code}) LIKE ${esc} ESCAPE '\\'`,
             sql`LOWER(${products.name}) LIKE ${esc} ESCAPE '\\'`,
             sql`LOWER(${customers.businessName}) LIKE ${esc} ESCAPE '\\'`
@@ -137,7 +139,7 @@ export async function listReturnableInvoiceLines(
           invoiceDate: salesInvoices.invoiceDate, reference: salesInvoices.reference, invoiceStatus: salesInvoices.status,
           invoiceTotalMinor: salesInvoices.totalMinor, invoiceBalanceDueMinor: salesInvoices.balanceDueMinor,
           customerId: customers.id, customerName: customers.businessName, customerAccountNumber: customers.accountNumber,
-          productId: products.id, ...soldProductFields,
+          productId: products.id, serialNumber: salesInvoiceLines.serialNumber, ...soldProductFields,
           businessUnitId: salesInvoiceLines.businessUnitId, divisionName: businessUnits.name,
           claimedQty: claimed.qty,
           qtyBase: salesInvoiceLines.qtyBase, creditedQtyBase: salesInvoiceLines.creditedQtyBase,
@@ -190,7 +192,7 @@ export async function listReturnableInvoiceLines(
           invoiceBalanceDue: minorToNumber(row.invoiceBalanceDueMinor), customerId: row.customerId, customerName: row.customerName,
           lineTotalMinor: row.lineTotalMinor.toString(), customerBalanceMinor: (balances.get(row.customerId) ?? 0n).toString(),
           customerAccountNumber: row.customerAccountNumber, productId: row.productId, productCode: row.productCode,
-          productName: row.productName, businessUnitId: row.businessUnitId, divisionName: row.divisionName ?? 'General',
+          productName: row.productName, serialNumber: row.serialNumber, businessUnitId: row.businessUnitId, divisionName: row.divisionName ?? 'General',
           unitSliceRemaining: minorToNumber(sliceRemainingByKey.get(`${row.invoiceId}::${row.businessUnitId}`) ?? row.invoiceBalanceDueMinor),
           qtySold, qtyCredited: fromScaledQty(creditedScaled), qtyClaimed: fromScaledQty(claimedScaled),
           returnableQty: fromScaledQty(returnableScaled), unitNetRate, claimExpiresAt: row.claimExpiresAt ?? null,

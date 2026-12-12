@@ -11,6 +11,7 @@ export * from './pricing-tax.js';
 export * from './tax-engine.js';
 export * from './uom.js';
 export * from './fx.js';
+export * from './carrying-relief.js';
 export * from './bom-costing.js';
 export * from './lc-settlement.js';
 export * from './fixed-assets.js';

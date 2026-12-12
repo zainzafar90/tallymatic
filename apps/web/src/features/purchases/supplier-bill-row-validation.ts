@@ -1,6 +1,10 @@
 import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
 
 function isPartialProd(r: BillProdRow): boolean {
+  if (r.serialNumber?.trim() && (!r.productId || Number(r.qty) !== 1)) {
+    return true;
+  }
+
   if (!r.productId && !r.unitCost.trim()) {
     return false;
   }

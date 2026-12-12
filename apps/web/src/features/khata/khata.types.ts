@@ -25,6 +25,7 @@ export interface InvoiceLineView {
   businessUnitId: string;
   businessUnitName: string;
   lotCode: string | null;
+  serialNumber?: string | null;
   qty: number;
   unitPrice: number;
   lineTotal: number;
@@ -118,6 +119,7 @@ export interface CustomerKhataView {
 export interface ProductLotOption {
   id: string;
   lotCode: string;
+  serialNumber?: string | null;
   qtyRemaining: number;
   supplierWarrantyUntil: string | null;
   shelfExpiryDate: string | null;

@@ -78,6 +78,7 @@ export interface BarcodeLabelDto {
   productName: string;
   barcode: string;
   lotCode: string;
+  serialNumber: string | null;
   warehouseName: string;
   qtyRemaining: number;
   supplierWarrantyUntil: string | null;

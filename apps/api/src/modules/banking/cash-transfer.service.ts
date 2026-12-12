@@ -1,3 +1,5 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { convertTxnToBaseMinor, type JournalLineInput } from '@tezaccount/accounting-core';
 import { accounts, auditLogs, withTenantTx, type TezAccountDb } from '@tezaccount/db';
@@ -20,13 +22,17 @@ export { postCashVoucher } from './cash-voucher.service.js';
 
 export async function postBankTransfer(
   db: TezAccountDb,
-  input: PostBankTransferInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: PostBankTransferInput & { organizationId: string; actorId?: string; idempotencyKey?: string; draft?: DocumentDraftRef }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId, scope: 'POST:/api/banking/transfers', idempotencyKey, requestPayload: payload, statusCode: 201,
+      organizationId, scope: 'POST:/api/banking/transfers',
+      idempotencyKey: draftPostingKey({ draft: input.draft, organizationId, idempotencyKey }),
+      requestPayload: { ...payload, draft: draftFingerprint(input) }, statusCode: 201,
       execute: async () => {
+        await consumeDocumentDraftTx(tx, input, 'transfer');
+
         if (payload.fromAccountCode === payload.toAccountCode) {
           throw new DomainError('Source and destination accounts must differ', 400, 'SAME_TRANSFER_ACCOUNT');
         }

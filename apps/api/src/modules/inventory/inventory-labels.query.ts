@@ -21,7 +21,7 @@ function labelFilter(organizationId: string, q?: string): SQL | undefined {
     const esc = `%${escapeLikeToken(needle)}%`;
 
     clauses.push(
-      sql`(LOWER(${products.name}) LIKE ${esc} ESCAPE '\\' OR LOWER(${products.code}) LIKE ${esc} ESCAPE '\\' OR LOWER(${stockLots.lotCode}) LIKE ${esc} ESCAPE '\\')`
+      sql`(LOWER(${products.name}) LIKE ${esc} ESCAPE '\\' OR LOWER(${products.code}) LIKE ${esc} ESCAPE '\\' OR LOWER(${stockLots.serialNumber}) LIKE ${esc} ESCAPE '\\' OR LOWER(${stockLots.lotCode}) LIKE ${esc} ESCAPE '\\')`
     );
   }
 
@@ -45,7 +45,7 @@ export async function listLabelLots(db: TezAccountDb, organizationId: string, op
           productName: products.name,
           barcode: products.barcode,
           salePriceMinor: products.salePriceMinor,
-          lotCode: stockLots.lotCode,
+          lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber,
           warehouseName: warehouses.name,
           qty: stockLots.qtyRemainingBase,
           warranty: stockLots.supplierWarrantyUntil,
@@ -74,7 +74,7 @@ export async function listLabelLots(db: TezAccountDb, organizationId: string, op
           productCode: r.productCode,
           productName: r.productName,
           barcode: r.barcode ?? r.productCode,
-          lotCode: r.lotCode,
+          lotCode: r.lotCode, serialNumber: r.serialNumber,
           warehouseName: r.warehouseName,
           qtyRemaining: Number(r.qty),
           supplierWarrantyUntil: r.warranty,

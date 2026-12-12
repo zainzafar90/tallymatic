@@ -88,7 +88,7 @@ export async function listSalesInvoicesRegister(
         invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
         custQuery,
         slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
-        !defaults ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
+        !defaults ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
         slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         loadSalesCreditSummariesTx(tx, organizationId, pageScIds),
         listActivePriceListsSummaryTx(tx, organizationId),
@@ -113,7 +113,7 @@ export async function listSalesInvoicesRegister(
         divsByInv.set(s.documentId, list);
       }
 
-      const lotsByProd = new Map<string, Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>>();
+      const lotsByProd = new Map<string, Array<{ id: string; lotCode: string; serialNumber: string | null; qtyRemaining: number; supplierWarrantyUntil: string | null }>>();
 
       for (const l of lotRows) {
         const qty = Number(l.qtyRemainingBase);
@@ -122,7 +122,7 @@ export async function listSalesInvoicesRegister(
           continue;
         }
 
-        const item = { id: l.id, lotCode: l.lotCode, qtyRemaining: qty, supplierWarrantyUntil: l.supplierWarrantyUntil };
+        const item = { id: l.id, lotCode: l.lotCode, serialNumber: l.serialNumber, qtyRemaining: qty, supplierWarrantyUntil: l.supplierWarrantyUntil };
         const list = lotsByProd.get(l.productId);
 
         if (list) {

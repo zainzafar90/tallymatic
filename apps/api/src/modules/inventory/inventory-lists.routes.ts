@@ -2,6 +2,7 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { requirePermission, type ApiEnv } from '../../infra/tenant-context.js';
+import { getStockHistory } from './stock-history.query.js';
 import { listLabelLots } from './inventory-labels.query.js';
 import { listStockTransfersPage, listWarehousesPage } from './warehouses-list.query.js';
 
@@ -63,6 +64,10 @@ export function createInventoryListRoutes(db: TezAccountDb) {
 
       return c.json(await listLabelLots(db, c.get('organizationId'), { ...resolvePage(page, 24), q: page.q }));
     }
+  );
+
+  router.get('/api/inventory/stock-history', requirePermission('stock_lots', 'view'), async c =>
+    c.json(await getStockHistory(db, c.get('organizationId'), c.req.query()))
   );
 
   return router;

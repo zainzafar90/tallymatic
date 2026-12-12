@@ -54,6 +54,7 @@ export function SupplierRmaQueue({
 }: SupplierRmaQueueProps) {
   const { t } = useTranslation(['warranty', 'ui', 'common']);
   const { currencyPrefix } = useLocale();
+  const [serials, setSerials] = useState<Record<string, string>>({});
   const [notesByClaim, setNotesByClaim] = useState<Record<string, string>>({});
   const [supplierByClaim, setSupplierByClaim] = useState<Record<string, string>>({});
 
@@ -91,7 +92,7 @@ export function SupplierRmaQueue({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
-                      {claim.claimNumber}
+                      {claim.claimNumber}{claim.serialNumber && ' · ' + claim.serialNumber}
                     </span>
                     <Badge color="zinc">
                       {claim.productName} ({claim.businessUnitName})
@@ -133,11 +134,15 @@ export function SupplierRmaQueue({
                         />
                       </div>
                     )}
+                    {claim.serialNumber && (
+                      <Input label={t('rma.serial')} value={serials[claim.id] ?? ''} maxLength={120}
+                        onChange={event => setSerials({ ...serials, [claim.id]: event.target.value })} />
+                    )}
                     <Button
                       variant="primary"
                       size="sm"
-                      disabled={isSettling}
-                      onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_replacement' })}
+                      disabled={isSettling || Boolean(claim.serialNumber && !serials[claim.id]?.trim())}
+                      onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_replacement', replacementSerial: serials[claim.id]?.trim() })}
                     >
                       {t('rma.replaced')}
                     </Button>

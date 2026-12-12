@@ -16,6 +16,7 @@ export const createStockTransferSchema = z.object({
   qty: minQtySchema,
   uomId: z.string().uuid().optional(),
   lotId: z.string().uuid().optional(),
+  serialNumber: z.string().trim().min(1).max(120).optional(),
   notes: z.string().trim().max(500).optional(),
 });
 

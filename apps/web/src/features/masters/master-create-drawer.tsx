@@ -110,6 +110,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           purchaseCostMajor: form.purchaseCost || '0',
           lowStockThreshold: Number(form.lowStockThreshold) || 0,
           trackShelfExpiry: form.trackShelfExpiry,
+          trackSerials: form.productType === 'stock' && form.trackSerials,
           defaultSupplierWarrantyDays: Number(form.supplierWarrantyDays) || null,
           defaultCustomerWarrantyDays: Number(form.customerWarrantyDays) || null,
           warrantyCapPolicy: form.capPolicy,
@@ -121,7 +122,6 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           await createProduct.mutateAsync({
             ...common,
             trackLots: form.productType !== 'service',
-            trackSerials: false,
             supplierWarrantyBufferDays: 0,
           });
         }

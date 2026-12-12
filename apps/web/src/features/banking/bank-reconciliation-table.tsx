@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
+import { reconciliationMoney } from './reconciliation-amounts';
 import { formatDisplayDate } from '../../app/format-date';
 import { DateText, useDateFormat } from '../../components/ui/date-text';
 import { TableContainer } from '../../components/ui/table-container';
@@ -7,6 +7,7 @@ import type { BankReconciliationWorkspaceDto } from './banking.types';
 import { bankVoucherLabel } from './banking-voucher-types';
 
 export interface BankReconciliationTableProps {
+  digits: number;
   lines: BankReconciliationWorkspaceDto['unreconciledLines'];
   selectedIds: string[];
   statementDate: string;
@@ -16,7 +17,7 @@ export interface BankReconciliationTableProps {
 }
 
 export function BankReconciliationTable({
-  lines,
+  digits, lines,
   selectedIds,
   statementDate,
   currencyPrefix,
@@ -71,10 +72,10 @@ export function BankReconciliationTable({
               </td>
               <td className="max-w-xs truncate px-3 py-2 text-zinc-600 dark:text-zinc-300">{line.description}</td>
               <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-emerald-600">
-                {line.moneyIn > 0 ? formatDisplayCurrency(line.moneyIn, currencyPrefix) : '—'}
+                {line.moneyIn > 0 ? reconciliationMoney(BigInt(line.moneyInMinor), currencyPrefix, digits) : '—'}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-rose-600">
-                {line.moneyOut > 0 ? formatDisplayCurrency(line.moneyOut, currencyPrefix) : '—'}
+                {line.moneyOut > 0 ? reconciliationMoney(BigInt(line.moneyOutMinor), currencyPrefix, digits) : '—'}
               </td>
             </tr>
           ))

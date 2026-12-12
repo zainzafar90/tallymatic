@@ -2,6 +2,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   createPdcSchema,
+  documentDraftPostingSchema,
   postBankTransferSchema,
   postCashVoucherSchema,
   postContraPaymentSchema,
@@ -94,23 +95,22 @@ export function createBankingRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/banking/pdcs',
       tags: ['Banking & PDC'],
-      request: { body: { content: { 'application/json': { schema: createPdcSchema } } } },
+      request: { body: { content: { 'application/json': { schema: createPdcSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Recorded off-ledger post-dated cheque' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
 
-      assertActorPermission(
-        c.get('permissions'),
-        c.get('isOrgAdmin'),
-        body.direction === 'PDCR' ? 'pdc_receivable' : 'pdc_payable',
-        'add'
-      );
+      const resource = body.direction === 'PDCR' ? 'pdc_receivable' : 'pdc_payable';
+
+      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), resource, 'add');
+
+      if (body.draft) {
+        assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'tranche_receipts', 'add');
+      }
+
       const { pdc, replayed } = await createPdc(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, pdc, replayed }, 201);
@@ -151,7 +151,7 @@ export function createBankingRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/banking/transfers',
       tags: ['Banking & PDC'],
-      request: { body: { content: { 'application/json': { schema: postBankTransferSchema } } } },
+      request: { body: { content: { 'application/json': { schema: postBankTransferSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Posted inter-bank / cashbox transfer (TRI)' } },
     }),
     async (c) => {
@@ -172,7 +172,7 @@ export function createBankingRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/banking/vouchers',
       tags: ['Banking & PDC'],
-      request: { body: { content: { 'application/json': { schema: postCashVoucherSchema } } } },
+      request: { body: { content: { 'application/json': { schema: postCashVoucherSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Posted expense (EP) or other receipt (ER)' } },
     }),
     async (c) => {

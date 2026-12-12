@@ -1,5 +1,6 @@
 import { and, asc, gte, inArray, lte, ne } from 'drizzle-orm';
 import {
+  fulfillmentNotes,
   products,
   salesInvoiceLines,
   salesInvoices,
@@ -59,13 +60,16 @@ export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: s
     invFilters.push(lte(salesInvoices.invoiceDate, opts.toDate));
   }
 
-  const [prodRows, invRows, lineRows, lotRows, whRows] = await Promise.all([
+  const [prodRows, invRows, lineRows, lotRows, whRows, voidNotes, voidBills] = await Promise.all([
     tx.select().from(products).orderBy(asc(products.code)),
     tx.select().from(salesInvoices).where(and(...invFilters)),
     tx.select().from(salesInvoiceLines),
     tx.select().from(stockLots),
     tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses),
+    tx.select({ id: fulfillmentNotes.id }).from(fulfillmentNotes).where(inArray(fulfillmentNotes.status, ['voided'])),
+    tx.select({ id: supplierBills.id }).from(supplierBills).where(inArray(supplierBills.status, ['voided'])),
   ]);
+  const voided = new Set([...voidNotes, ...voidBills].map(row => row.id));
   const invSignById = new Map(invRows.map((i) => [i.id, i.docType === 'SC' ? -1 : 1]));
   const quarantineWhIds = new Set(whRows.filter((w) => w.warehouseType === 'quarantine_claim').map((w) => w.id));
   const salesByProd = new Map<string, { qty: number; taxable: bigint; tax: bigint }>();
@@ -91,7 +95,7 @@ export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: s
 
   for (const lot of lotRows) {
     const prev = lotsByProd.get(lot.productId) ?? { receivedQty: 0, remainingQty: 0 };
-    const isPurchase = lot.sourceDocType === 'VI' || lot.sourceDocType === 'GRN';
+    const isPurchase = (lot.sourceDocType === 'VI' || lot.sourceDocType === 'GRN') && !voided.has(lot.sourceDocId ?? '');
     const inFrom = !opts?.fromDate || lot.receivedDate >= opts.fromDate;
     const inTo = !opts?.toDate || lot.receivedDate <= opts.toDate;
     const addPurchased = isPurchase && inFrom && inTo ? Number(lot.qtyReceivedBase) : 0;

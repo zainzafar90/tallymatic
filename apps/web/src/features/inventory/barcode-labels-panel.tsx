@@ -41,7 +41,7 @@ export function BarcodeLabelsPanel({ currencyPrefix }: BarcodeLabelsPanelProps) 
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatDisplayCurrency(lbl.salePrice, currencyPrefix)}</span>
               </div>
               <p className="mt-1 truncate font-sans text-xs font-medium text-zinc-800 dark:text-zinc-200">{lbl.productName}</p>
-              <p className="mt-1 text-[11px] text-zinc-500">{t('warehouses.barcodes.batch', { lot: lbl.lotCode, warehouse: lbl.warehouseName, count: lbl.qtyRemaining })}</p>
+              <p className="mt-1 text-[11px] text-zinc-500">{t('warehouses.barcodes.batch', { lot: [lbl.lotCode, lbl.serialNumber].filter(Boolean).join(' · '), warehouse: lbl.warehouseName, count: lbl.qtyRemaining })}</p>
             </div>
           ))
         )}

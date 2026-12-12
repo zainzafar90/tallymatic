@@ -1,5 +1,5 @@
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
-import { REPORT_ENGINES, resolveReportVariant, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tezaccount/shared';
+import { REPORT_ENGINES, resolveReportVariant, sortReportRows, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
@@ -13,7 +13,7 @@ import { runSalesAndPurchasesEngine } from './engines-sales-purchases.js';
 import { runTaxAndWhtEngine } from './engines-tax-wht.js';
 import { runTreasuryAndBudgetEngine } from './engines-treasury.js';
 import { buildStrictXlsxBuffer, serializeSafeCsv } from './ooxml-xlsx.js';
-import { requireEngineForRequest } from './report-engine-guard.js';
+import { requireEngineForRequest, requirePartyReportAccess } from './report-engine-guard.js';
 import { isReportEngineEntitled, resolveOrgEntitlementsTx } from './report-entitlements.js';
 import { localizeReport } from './report-localize.helper.js';
 import { renderReportPdfBuffer } from './report-pdf.renderer.js';
@@ -70,6 +70,14 @@ export async function executeReportEngine(
       ? keys.some((k) => Boolean(req.actorPermissions?.[k]?.includes('view')))
       : req.actorRole === 'owner' || req.actorRole === 'manager');
 
+  const reconciliation = ['bank_reconciliation', 'bank_reconciled', 'bank_unreconciled'].includes(variant);
+
+  requirePartyReportAccess(variant, hasAny);
+
+  if (reconciliation && !hasAny(['bank_reconciliation'])) {
+    throw new ForbiddenError('Bank reconciliation reports require bank_reconciliation:view permission');
+  }
+
   if (req.engineId === 'governance_audit' && !hasAny(['audit_log'])) {
     throw new ForbiddenError('Audit log report requires owner, manager, or audit_log:view permission');
   }
@@ -93,8 +101,9 @@ export async function executeReportEngine(
     );
     const isRestrictedVariant =
       (req.engineId === 'analytical_crosstab' && (effectiveDataset === 'purchases' || effectiveDataset === 'nominal' || effectiveDataset === 'bank')) ||
-      (req.engineId === 'order_pipeline' && variant === 'po_pending') ||
-      (req.engineId === 'party_statements' && variant === 'supplier_summary');
+      (req.engineId === 'order_pipeline' && variant.startsWith('po_')) ||
+      (req.engineId === 'cash_bank_reconciliation' && (reconciliation || ['pdc_supplier', 'bank_supplier_payments'].includes(variant))) ||
+      (req.engineId === 'party_statements' && variant.startsWith('supplier_'));
 
     if (hideCost && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedVariant)) {
       throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');
@@ -119,11 +128,7 @@ export async function executeReportEngine(
       return runFinancialStatementsEngine(tx, req, canViewBanks, staleMonthsOut);
     }
 
-    if (
-      req.engineId === 'business_unit_settlement' ||
-      req.engineId === 'cash_bank_reconciliation' ||
-      req.engineId === 'budget_variance'
-    ) {
+    if (['business_unit_settlement', 'cash_bank_reconciliation', 'budget_variance'].includes(req.engineId)) {
       return runTreasuryAndBudgetEngine(tx, req, hideCost);
     }
 
@@ -140,12 +145,7 @@ export async function executeReportEngine(
       return runOrdersAndFulfillmentEngine(tx, req);
     }
 
-    if (
-      req.engineId === 'warranty_claims_rma' ||
-      req.engineId === 'inventory_valuation' ||
-      req.engineId === 'serial_trace' ||
-      req.engineId === 'landed_cost_lc'
-    ) {
+    if (['warranty_claims_rma', 'inventory_valuation', 'serial_trace', 'landed_cost_lc'].includes(req.engineId)) {
       const result = await runOpsAndTaxEngine(tx, req);
 
       if (hideCost && req.engineId === 'warranty_claims_rma') {
@@ -178,7 +178,11 @@ export async function executeReportEngine(
 
   scheduleSnapshotRefresh(db, req.organizationId, [...staleMonthsOut]);
 
-  return report;
+  if (req.sort && !report.columns.some(c => c.key === req.sort?.key)) {
+    throw new DomainError('Unknown report sort column', 400, 'INVALID_REPORT_SORT');
+  }
+
+  return { ...report, rows: sortReportRows(report.rows, req.sort) };
 }
 
 export async function exportReportFile(

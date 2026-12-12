@@ -66,7 +66,7 @@ export function ReturnableLineList({
                   </span>
                 </div>
                 <p className="mt-1 wrap-anywhere text-base font-medium sm:text-xs text-zinc-900 dark:text-zinc-100">
-                  {line.productCode} · {line.productName}
+                  {line.productCode} · {line.productName}{line.serialNumber && ' · ' + line.serialNumber}
                 </p>
               </div>
 

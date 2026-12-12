@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface VoidDocumentTarget {
   title: string;
+  subtitle?: string;
   endpoint: string;
   voucherNo: string;
   defaultDate: string;
@@ -78,7 +79,7 @@ export function VoidDocumentDialog({ target, onClose }: VoidDocumentDialogProps)
       isOpen={Boolean(target)}
       onClose={onClose}
       title={target.title}
-      subtitle={t('voidDocument.subtitle', { voucherNo: target.voucherNo })}
+      subtitle={target.subtitle ?? t('voidDocument.subtitle', { voucherNo: target.voucherNo })}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <Input type="date" label={t('voidDocument.dateLabel')} value={activeDate} onChange={(e) => setVoidDate(e.target.value)} required />

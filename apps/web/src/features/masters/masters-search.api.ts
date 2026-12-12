@@ -15,7 +15,7 @@ export interface SearchProductHit {
   purchaseCost: number;
   lowStockThreshold: number;
   stockOnHand: number;
-  lots: Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>;
+  lots: Array<{ id: string; lotCode: string; serialNumber?: string | null; qtyRemaining: number; supplierWarrantyUntil: string | null }>;
   status: string;
 }
 

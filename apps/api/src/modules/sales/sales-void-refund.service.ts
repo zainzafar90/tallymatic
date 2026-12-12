@@ -85,8 +85,11 @@ export async function voidSalesInvoice(
           .where(and(eq(fiscalOutboxEvents.organizationId, input.organizationId), eq(fiscalOutboxEvents.invoiceId, inv.id), eq(fiscalOutboxEvents.status, 'queued')));
 
         if (inv.sourceOrderId) {
-          const gdns = await tx.update(fulfillmentNotes).set({ status: 'cancelled', linkedInvoiceId: null })
-            .where(and(eq(fulfillmentNotes.organizationId, input.organizationId), eq(fulfillmentNotes.linkedInvoiceId, inv.id)))
+          const gdns = await tx.update(fulfillmentNotes).set({ status: 'cancelled', linkedInvoiceId: null, dispatchVoidedOn: voidDate })
+            .where(and(
+              eq(fulfillmentNotes.organizationId, input.organizationId), eq(fulfillmentNotes.linkedInvoiceId, inv.id),
+              eq(fulfillmentNotes.docType, 'GDN'), eq(fulfillmentNotes.sourceOrderId, inv.sourceOrderId)
+            ))
             .returning({ id: fulfillmentNotes.id });
 
           for (const g of gdns) {

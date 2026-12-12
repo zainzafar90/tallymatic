@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  batchCreateInvoicesSchema, createCombinedInvoiceSchema, createSalesCreditSchema,
+  batchCreateInvoicesSchema, createCombinedInvoiceSchema, createSalesCreditSchema, documentDraftPostingSchema,
   createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema,
 } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
@@ -15,7 +15,7 @@ import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeli
 import { batchCreateInvoices, getSalesInvoiceDetail, listSalesInvoicesRegister } from './sales-register.service.js';
 
 const docIdParam = z.object({ id: z.string().uuid() });
-const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional() });
+const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional(), expectedVersion: z.number().int().positive().optional() });
 
 export function createSalesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -63,7 +63,7 @@ export function createSalesRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/sales/orders/{id}/dispatch',
       tags: ['Sales & Tranches'],
-      request: { params: docIdParam, body: { content: { 'application/json': { schema: dispatchSalesOrderSchema } } } },
+      request: { params: docIdParam, body: { content: { 'application/json': { schema: dispatchSalesOrderSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Issued GDN dispatch note for sales order' } },
     }),
     async (c) => {
@@ -164,7 +164,7 @@ export function createSalesRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/sales/invoices',
       tags: ['Sales & Tranches'],
-      request: { body: { content: { 'application/json': { schema: createCombinedInvoiceSchema } } } },
+      request: { body: { content: { 'application/json': { schema: createCombinedInvoiceSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Posted combined multi-division invoice' } },
     }),
     async (c) => {

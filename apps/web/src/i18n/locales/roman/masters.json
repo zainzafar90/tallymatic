@@ -150,6 +150,7 @@
     },
     "supplierWarranty": "Supplier Warranty (din)",
     "customerWarranty": "Customer Warranty (din)",
+    "trackSerials": "Har naye unit ki wasooli par serial number lazmi rakhein",
     "trackExpiry": "Shelf Expiry Ki Tareekhein Track Karein (pehle expire hone wale batch pehle bechein)",
     "priority": "Adaigi Ki Tarjeeh Ka Number",
     "colorHex": "Tag Ka Color Hex",

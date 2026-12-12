@@ -147,7 +147,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                 return (
                   <div key={line.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-xs">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-zinc-950 dark:text-white">{line.productCode} · {line.productName}</p>
+                      <p className="font-semibold text-zinc-950 dark:text-white">{line.productCode} · {line.productName}{line.serialNumber && ' · ' + line.serialNumber}</p>
                       <p className="text-zinc-500">
                         {t('credit.lineSummary', { billed: line.qty, credited: line.creditedQty, rate: isolateLtr(formatDisplayCurrency(line.unitPrice, currencyPrefix)) })}
                       </p>

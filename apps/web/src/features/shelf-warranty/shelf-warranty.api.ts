@@ -7,6 +7,7 @@ export interface SettleRmaPayload {
   claimId: string;
   settledDate: string;
   outcome: RmaOutcome;
+  replacementSerial?: string;
   supplierId?: string;
   notes?: string;
 }
@@ -15,6 +16,7 @@ export interface SettleQuarantineLotPayload {
   lotId: string;
   settledDate: string;
   outcome: RmaOutcome;
+  replacementSerial?: string;
   supplierId?: string;
   qty?: number;
   notes?: string;

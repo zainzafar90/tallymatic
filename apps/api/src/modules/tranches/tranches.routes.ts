@@ -4,6 +4,7 @@ import {
   allocateReceiptAdvanceSchema,
   offsetSalesCreditSchema,
   recordTranchePaymentSchema,
+  documentDraftPostingSchema,
 } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { offsetSalesCreditNote } from './credit-offset.service.js';
@@ -24,7 +25,7 @@ export function createTranchesRoutes(db: TezAccountDb) {
       method: 'post',
       path: '/api/sales/tranches',
       tags: ['Sales & Tranches'],
-      request: { body: { content: { 'application/json': { schema: recordTranchePaymentSchema } } } },
+      request: { body: { content: { 'application/json': { schema: recordTranchePaymentSchema.and(documentDraftPostingSchema) } } } },
       responses: { 201: { description: 'Recorded receipt and posted division allocations' } },
     }),
     async (c) => {

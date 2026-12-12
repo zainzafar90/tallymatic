@@ -15,6 +15,7 @@ export interface BillProdRow {
   unitCost: string;
   taxRatePct: string;
   lotCode: string;
+  serialNumber?: string;
   warrantyDays: string;
   shelfExpiryDate?: string;
 }
@@ -108,11 +109,11 @@ export function SupplierBillLinesSection({
                     const isBaseCcy = !billCurrency || billCurrency === 'PKR';
                     const nextCost = isBaseCcy && chosen && chosen.purchaseCost > 0 ? String(chosen.purchaseCost) : row.unitCost;
 
-                    onUpdateProd(idx, { productId: pid, unitCost: nextCost });
+                    onUpdateProd(idx, { productId: pid, unitCost: nextCost, serialNumber: '' });
                   }}
                 />
               </div>
-              <div className="md:col-span-1"><Input label={t('lines.qty')} type="number" min={1} step="1" inputMode="numeric" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
+              <div className="md:col-span-1"><Input label={t('lines.qty')} type="number" min={0.0001} step="0.0001" inputMode="decimal" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
               <div className="md:col-span-2"><Input label={t('lines.unitCost')} value={row.unitCost} onChange={(e) => onUpdateProd(idx, { unitCost: e.target.value })} isMono /></div>
               <div className="md:col-span-1"><Input label={t('lines.batch')} placeholder={t('lines.auto')} value={row.lotCode} onChange={(e) => onUpdateProd(idx, { lotCode: e.target.value })} isMono /></div>
               <div className="md:col-span-2"><Input label={t('lines.expiryOptional')} type="date" value={row.shelfExpiryDate ?? ''} onChange={(e) => onUpdateProd(idx, { shelfExpiryDate: e.target.value })} /></div>
@@ -120,6 +121,10 @@ export function SupplierBillLinesSection({
               {showTax && <div className="md:col-span-1"><Input label={t('lines.taxPct')} type="number" min={0} max={100} value={row.taxRatePct} onChange={(e) => onUpdateProd(idx, { taxRatePct: e.target.value })} isMono /></div>}
               <div className="flex items-end justify-end md:col-span-1">
                 <Button type="button" size="xs" variant="outline" onClick={() => onRemoveProd(idx)}><Trash2 className="size-3.5" /></Button>
+              </div>
+              <div className="md:col-span-3">
+                <Input label={t('goods.serial')} value={row.serialNumber ?? ''} maxLength={120}
+                  onChange={e => onUpdateProd(idx, { serialNumber: e.target.value })} isMono />
               </div>
             </div>
           ))}

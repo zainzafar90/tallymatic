@@ -134,7 +134,7 @@ export async function getSalesInvoiceDetail(
         },
         lines: lines.map((l) => ({
           id: l.id, productId: l.productId, productCode: l.productCode, productName: l.productName,
-          businessUnitId: l.businessUnitId, unitName: unitById.get(l.businessUnitId) ?? 'General', lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
+          businessUnitId: l.businessUnitId, unitName: unitById.get(l.businessUnitId) ?? 'General', serialNumber: l.serialNumber, lotCode: l.lotId ? (lotById.get(l.lotId) ?? '') : '',
           qty: Number(l.qtyUom), qtyBase: Number(l.qtyBase), claimedQty: claimedByLine.get(l.id) ?? 0, creditedQty: Number(l.creditedQtyBase),
           unitPrice: minorToNumber(l.unitPriceMinor),
           listPrice: l.listPriceMinor !== null ? minorToNumber(l.listPriceMinor) : null,

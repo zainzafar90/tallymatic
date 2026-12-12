@@ -100,7 +100,7 @@ export async function transferStockBetweenWarehouses(
           warehouseId: fromWh.id,
           qty: qtyBase,
           method,
-          pinnedLotId: payload.lotId,
+          pinnedLotId: payload.lotId, serialNumber: payload.serialNumber,
         });
         const sourceLotIds = [...new Set(consumed.splits.map((s) => s.lotId).filter(Boolean))] as string[];
         const sourceLayerIds = [...new Set(consumed.splits.map((s) => s.layerId))];

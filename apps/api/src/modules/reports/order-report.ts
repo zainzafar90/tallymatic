@@ -1,0 +1,133 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import {
+  customers, products, purchaseOrderLines as pl, purchaseOrders as po, salesOrderLines as sl,
+  salesOrders as so, suppliers, type TezAccountTx,
+} from '@tezaccount/db';
+import { toMinor } from '@tezaccount/shared';
+import { listNumberRange } from '../../infra/list-range.helper.js';
+import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
+import type { ReportRunRequest } from './report-types.js';
+
+async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: string) {
+  const purchasing = type === 'PO';
+  const header = purchasing ? po : so;
+  const line = purchasing ? pl : sl;
+  const date = purchasing ? po.orderDate : so.docDate;
+  const number = purchasing ? po.poNumber : so.docNumber;
+  const party = purchasing ? suppliers : customers;
+  const partyId = purchasing ? po.supplierId : so.customerId;
+  const orderId = purchasing ? pl.purchaseOrderId : sl.orderId;
+  const orgId = req.organizationId;
+
+  return tx.select({
+    id: header.id, date, docNumber: number, status: header.status, currency: header.currencyCode,
+    code: products.code, product: products.name, partyId, party: party.businessName,
+    ordered: purchasing ? pl.qtyOrderedBase : sl.qtyOrdered,
+    fulfilled: purchasing ? pl.qtyReceivedBase : sl.qtyDispatched,
+    billed: purchasing ? pl.qtyBilledBase : sl.qtyInvoiced,
+    total: purchasing ? sql`round(${pl.qtyOrderedBase} * ${pl.unitCostMinor})`.mapWith(BigInt) : sl.lineTotalMinor,
+  }).from(header)
+    .innerJoin(line, and(eq(orderId, header.id), eq(line.organizationId, orgId)))
+    .innerJoin(party, and(eq(party.id, partyId), eq(party.organizationId, orgId)))
+    .innerJoin(products, and(eq(products.id, line.productId), eq(products.organizationId, orgId)))
+    .where(and(
+      eq(header.organizationId, orgId), purchasing ? undefined : eq(so.docType, type),
+      reportPeriod(date, req), listNumberRange(number, req.numberFrom, req.numberTo),
+      req.status ? eq(header.status, req.status) : undefined,
+      req.partyId ? eq(partyId, req.partyId) : undefined,
+      req.productId ? eq(products.id, req.productId) : undefined,
+      !purchasing && req.businessUnitId ? eq(sl.businessUnitId, req.businessUnitId) : undefined
+    )).orderBy(desc(date), desc(header.createdAt), header.id, purchasing ? pl.id : sl.lineNo);
+}
+
+export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
+  const type = variant.slice(0, 2).toUpperCase();
+  const quote = type === 'SQ';
+  const lines = (await loadOrderLines(tx, req, type)).map(l => {
+    const ordered = toMinor(l.ordered, 4);
+    const fulfilled = toMinor(l.fulfilled, 4);
+    const billed = toMinor(l.billed, 4);
+
+    return {
+      ...l, ordered, fulfilled, billed,
+      open: ordered > fulfilled ? ordered - fulfilled : 0n,
+      unbilled: fulfilled > billed ? fulfilled - billed : 0n,
+    };
+  }).filter(l => {
+    if (variant.endsWith('_pending')) {
+      return quote ? l.status === 'in_progress'
+        : !['voided', 'cancelled', 'rejected', 'draft', 'pending_approval'].includes(l.status) && (l.open > 0n || l.unbilled > 0n);
+    }
+
+    if (variant.endsWith('_closed')) {
+      return quote ? ['ordered', 'invoiced'].includes(l.status) : ['completed', 'fulfilled'].includes(l.status) && !l.open && !l.unbilled;
+    }
+
+    if (variant.endsWith('_overbilled')) {
+      return l.billed > l.ordered;
+    }
+
+    return !variant.includes('_rejected') || l.status === 'rejected';
+  });
+  const amounts = [
+    { key: 'currency', label: 'Currency' },
+    { key: 'ordered', label: 'Ordered Qty', type: 'number' },
+    ...quote ? [] : [
+      { key: 'fulfilled', label: 'Dispatched/Recvd', type: 'number' },
+      { key: 'billed', label: 'Billed Qty', type: 'number' },
+      { key: 'open', label: 'Awaiting Fulfillment', type: 'number' },
+      { key: 'unbilled', label: 'Unbilled Qty', type: 'number' },
+    ] as const,
+    { key: 'total', label: 'Amount', type: 'number' },
+  ] as const;
+  const metrics = (group: typeof lines) => ({
+    ordered: sumMinor(group, l => l.ordered, 4), total: sumMinor(group, l => l.total),
+    ...quote ? {} : {
+      fulfilled: sumMinor(group, l => l.fulfilled, 4), billed: sumMinor(group, l => l.billed, 4),
+      open: sumMinor(group, l => l.open, 4), unbilled: sumMinor(group, l => l.unbilled, 4),
+    },
+  });
+  const productColumns = [{ key: 'code', label: 'Code' }, { key: 'product', label: 'Product' }];
+  const totals = { orders: new Set(lines.map(l => l.id)).size };
+  const byStatus = variant.endsWith('_by_status');
+  const byProduct = variant.endsWith('_products');
+  const byParty = variant.endsWith('_by_customer') || variant.endsWith('_by_supplier');
+
+  if (byStatus || byProduct || byParty) {
+    const groups = groupRows(lines, l => {
+      const dimension = byProduct ? l.code : l.partyId;
+
+      return l.currency + (byStatus ? l.status : dimension);
+    });
+    const dimension = byStatus ? [{ key: 'status', label: 'Status' }] : [{ key: 'party', label: 'Party' }];
+    const rows = groups.map(group => {
+      const { code, product, party, status, currency } = group[0];
+      const name = { [byStatus ? 'status' : 'party']: byStatus ? status : party };
+
+      return {
+        ...byProduct ? { code, product } : name, currency,
+        count: new Set(group.map(l => l.id)).size, ...metrics(group),
+      };
+    });
+
+    return reportTable(req, [
+      ...byProduct ? productColumns : dimension, { key: 'count', label: 'Documents', type: 'number' }, ...amounts,
+    ], rows, totals);
+  }
+
+  const header = variant.endsWith('_by_date') || variant === 'sq_rejected';
+  const groups = header ? groupRows(lines, l => l.id) : lines.map(l => [l] as const);
+  const rows = groups.map(group => {
+    const { docNumber, date, party, code, product, currency, status } = group[0];
+
+    return {
+      type, docNumber, date, party, ...header ? {} : { code, product },
+      currency, ...metrics([...group]), status,
+    };
+  });
+
+  return reportTable(req, [
+    { key: 'type', label: 'Type' }, { key: 'docNumber', label: 'Document #' }, { key: 'date', label: 'Date' },
+    { key: 'party', label: 'Party' }, ...header ? [] : productColumns, ...amounts, { key: 'status', label: 'Status' },
+  ], rows, totals);
+}

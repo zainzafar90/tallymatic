@@ -40,7 +40,7 @@ export async function loadStatementItemsTx(
         journalId: salesInvoices.journalEntryId,
         docType: salesInvoices.docType,
         invoiceId: salesInvoices.id,
-        lineId: salesInvoiceLines.id,
+        lineId: salesInvoiceLines.id, serialNumber: salesInvoiceLines.serialNumber,
         canReturn: includeReturns ? sql<boolean>`
           ${salesInvoices.status} NOT IN ('draft', 'pending_approval', 'voided')
           AND ${salesInvoiceLines.qtyBase} > ${salesInvoiceLines.creditedQtyBase} + COALESCE((
@@ -78,7 +78,7 @@ export async function loadStatementItemsTx(
     const list = map.get(line.journalId) ?? [];
     const item = {
       productCode: line.productCode,
-      productName: line.productName,
+      productName: line.productName, ...line.serialNumber ? { serialNumber: line.serialNumber } : {},
       qty: Number(line.qty),
       unitPrice: minorToNumber(line.unitPrice),
       unitPriceMinor: line.unitPrice.toString(),

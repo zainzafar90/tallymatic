@@ -115,6 +115,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
           productName: line.soldProductName ?? prodById.get(line.productId)?.name ?? 'Product',
           businessUnitId: line.businessUnitId,
           businessUnitName: unitById.get(line.businessUnitId)?.name ?? 'Division',
+          serialNumber: line.serialNumber,
           lotCode: line.lotId ? (lotById.get(line.lotId)?.lotCode ?? null) : null,
           qty: Number(line.qtyBase),
           claimableQty: Number(sold - prior) / 10000,

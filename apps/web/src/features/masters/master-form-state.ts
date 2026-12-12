@@ -29,6 +29,7 @@ export interface MasterFormState {
   hsCode: string;
   preferredSupplierId: string;
   trackShelfExpiry: boolean;
+  trackSerials: boolean;
   supplierWarrantyDays: string;
   customerWarrantyDays: string;
   unitId: string;
@@ -47,7 +48,7 @@ export function buildInitialMasterState(
     name: '', code: '', phone: '', email: '', billingAddress: '', ntn: '', stn: '',
     defaultDiscountPct: '0', priceListId: '', termDays: '0', creditOrSale: '0', purchaseCost: '0',
     lowStockThreshold: '0', categoryId: '', productType: 'stock', barcode: '', hsCode: '',
-    preferredSupplierId: '', trackShelfExpiry: false, supplierWarrantyDays: '90', customerWarrantyDays: '30',
+    preferredSupplierId: '', trackShelfExpiry: false, trackSerials: false, supplierWarrantyDays: '90', customerWarrantyDays: '30',
     unitId: data.businessUnits[0]?.id ?? '', cashAccountId: '', priorityRank: '100',
     colorHex: '#0F766E', capPolicy: 'capped_by_supplier',
   };
@@ -83,7 +84,7 @@ export function buildInitialMasterState(
     return {
       ...base, name: p.name, code: p.code, barcode: p.barcode ?? '', hsCode: p.hsCode ?? '',
       productType: (p.productType === 'service' || p.productType === 'assembly') ? p.productType : 'stock',
-      preferredSupplierId: p.preferredSupplierId ?? '', trackShelfExpiry: Boolean(p.trackShelfExpiry),
+      preferredSupplierId: p.preferredSupplierId ?? '', trackShelfExpiry: Boolean(p.trackShelfExpiry), trackSerials: Boolean(p.trackSerials),
       creditOrSale: String(p.salePrice), purchaseCost: String(p.purchaseCost),
       lowStockThreshold: String(p.lowStockThreshold), categoryId: p.categoryId ?? '',
       unitId: p.defaultBusinessUnitId ?? base.unitId, capPolicy: p.warrantyCapPolicy,

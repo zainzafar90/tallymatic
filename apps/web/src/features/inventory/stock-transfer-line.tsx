@@ -11,6 +11,7 @@ export interface TransferLine {
   key: string;
   productId: string;
   qty: string;
+  serialNumber?: string;
 }
 
 export interface StockTransferLineProps {
@@ -44,7 +45,7 @@ export function StockTransferLine({ line, data, fromId, toId, canRemove, onChang
           label={t('common:fields.product')}
           placeholder={t('drawers.transfer.productPlaceholder')}
           value={line.productId}
-          onChange={(productId) => onChange({ ...line, productId })}
+          onChange={(productId) => onChange({ ...line, productId, serialNumber: undefined })}
           options={data.products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
         />
         <Input
@@ -64,6 +65,8 @@ export function StockTransferLine({ line, data, fromId, toId, canRemove, onChang
           </Button>
         )}
       </div>
+      <Input label={t('history.serial')} value={line.serialNumber ?? ''} maxLength={120}
+        onChange={e => onChange({ ...line, serialNumber: e.target.value })} />
       {showPreview && (
         <p className="font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
           {t('drawers.transfer.preview', {

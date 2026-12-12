@@ -1,14 +1,17 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
 import type { MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { planSettlement, type Settlement } from '../sales/settlement-plan';
+import type { PurchasesSupplierDto } from './purchases.types';
 import type { PostedBill } from './bill-post-save';
 import { useCreateSupplierBillMutation } from './purchases.queries';
 import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
 import { hasPartialBillRows } from './supplier-bill-row-validation';
 
 export interface BillPostDraft {
+  draft?: DocumentDraftRef;
   supplierId: string;
   sourcePoId: string;
   allowOverbilling: boolean;
@@ -24,7 +27,7 @@ export interface BillPostDraft {
   settlement: Settlement;
   payment: { amount: string; bank: string; mode: string };
   total: number;
-  supplierOf: (id: string) => { name: string; phone: string };
+  suppliers: PurchasesSupplierDto[];
 }
 
 export interface BillPostHandlers {
@@ -90,7 +93,7 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
         currencyCode: isForeign ? draft.currencyCode : undefined,
         exchangeRate: isForeign && draft.exchangeRate.trim() ? draft.exchangeRate.trim() : undefined,
         shipmentRef: draft.shipmentRef.trim() || undefined,
-        idempotencyKey: idemKeyRef.current,
+        idempotencyKey: idemKeyRef.current, draft: draft.draft,
         inlinePayment: plan.kind === 'pay'
           ? {
               amountMajor: plan.amountMajor,
@@ -102,6 +105,7 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
           : undefined,
         lines: validProds.map((r) => ({
           productId: r.productId, qty: Number(r.qty), unitCostMajor: r.unitCost,
+          serialNumber: r.serialNumber?.trim() || undefined,
           taxRatePct: Number(r.taxRatePct) || 0, lotCode: r.lotCode.trim() || undefined,
           shelfExpiryDate: r.shelfExpiryDate?.trim() || undefined,
           supplierWarrantyDays: r.warrantyDays.trim() === '' ? undefined : Number(r.warrantyDays),
@@ -140,9 +144,9 @@ export function useBillPost(draft: BillPostDraft, idemKeyRef: MutableRefObject<s
         return;
       }
 
-      const supplier = draft.supplierOf(draft.supplierId);
+      const supplier = draft.suppliers.find(s => s.id === draft.supplierId);
 
-      handlers.onPosted({ id: res.bill.id, number: res.bill.billNumber, total: draft.total, partyName: supplier.name, phone: supplier.phone });
+      handlers.onPosted({ id: res.bill.id, number: res.bill.billNumber, total: draft.total, partyName: supplier?.businessName ?? '', phone: supplier?.phone ?? '' });
     } catch (err) {
       toast.error(apiErrorMessage(err));
     }

@@ -6,7 +6,7 @@ import {
   warehouses,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { DomainError } from '../../infra/errors.js';
+import { DomainError, StateConflictError } from '../../infra/errors.js';
 
 export interface ConsumeInventoryParams {
   productId: string;
@@ -14,6 +14,8 @@ export interface ConsumeInventoryParams {
   qty: number;
   method: 'fifo' | 'fefo';
   pinnedLotId?: string;
+  serialNumber?: string;
+  singleSerialLine?: boolean;
   supplierId?: string;
   excludeExpiredAsOf?: string;
   allowQuarantine?: boolean;
@@ -37,6 +39,22 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     }
   }
 
+  let pinnedLotId = params.pinnedLotId;
+
+  if (params.serialNumber) {
+    const [unit] = await tx.select({ id: stockLots.id }).from(stockLots).where(and(
+      eq(stockLots.productId, params.productId), eq(stockLots.warehouseId, params.warehouseId),
+      gt(stockLots.qtyRemainingBase, '0'),
+      sql`lower(btrim(${stockLots.serialNumber})) = lower(btrim(${params.serialNumber}))`
+    ));
+
+    if (!unit || (pinnedLotId && unit.id !== pinnedLotId) || params.qty !== 1) {
+      throw new StateConflictError('This serial is unavailable for the selected Product and warehouse', 'SERIAL_UNAVAILABLE');
+    }
+
+    pinnedLotId = unit.id;
+  }
+
   const layerRows = await tx
     .select()
     .from(inventoryCostLayers)
@@ -44,15 +62,18 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
       and(
         eq(inventoryCostLayers.productId, params.productId),
         eq(inventoryCostLayers.warehouseId, params.warehouseId),
-        gt(inventoryCostLayers.qtyRemainingBase, '0')
+        gt(inventoryCostLayers.qtyRemainingBase, '0'),
+        pinnedLotId ? eq(inventoryCostLayers.lotId, pinnedLotId) : undefined
       )
     )
+    .orderBy(inventoryCostLayers.id)
     .for('update');
 
   const lotRows = await tx
     .select()
     .from(stockLots)
-    .where(and(eq(stockLots.productId, params.productId), eq(stockLots.warehouseId, params.warehouseId)));
+    .where(and(eq(stockLots.productId, params.productId), eq(stockLots.warehouseId, params.warehouseId),
+      gt(stockLots.qtyRemainingBase, '0'), pinnedLotId ? eq(stockLots.id, pinnedLotId) : undefined));
   const lotById = new Map(lotRows.map((lot) => [lot.id, lot]));
 
   const scopedLayers = layerRows.filter((layer) => {
@@ -90,13 +111,17 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     }),
     params.qty,
     params.method,
-    params.pinnedLotId,
+    pinnedLotId,
     params.excludeExpiredAsOf
   );
 
   const updatedById = new Map(consumed.updatedLayers.map((layer) => [layer.id, layer]));
 
   for (const split of consumed.splits) {
+    if (split.lotId && lotById.get(split.lotId)?.serialNumber && (split.qtyConsumed !== 1 || (params.singleSerialLine && params.qty !== 1))) {
+      throw new DomainError('Enter one serialized unit per line', 400, 'INVALID_SERIAL_QUANTITY');
+    }
+
     const nextLayer = updatedById.get(split.layerId);
 
     await tx
@@ -118,7 +143,7 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     }
   }
 
-  const chosenLotId = params.pinnedLotId ?? consumed.splits[0]?.lotId ?? null;
+  const chosenLotId = pinnedLotId ?? consumed.splits[0]?.lotId ?? null;
   const chosenLot = chosenLotId ? (lotById.get(chosenLotId) ?? null) : null;
 
   return { consumed, chosenLotId, chosenLot };

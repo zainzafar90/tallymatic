@@ -12,6 +12,7 @@ export const previewSalesInvoiceSchema = z.object({
         productId: z.string().min(1),
         businessUnitId: z.string().min(1).optional(),
         lotId: z.string().optional(),
+        serialNumber: z.string().trim().min(1).max(120).optional(),
         qty: z.number().positive(),
         unitPriceMajor: decimalMoneySchema.optional(),
         unitPriceMinor: minorStringSchema.optional(),

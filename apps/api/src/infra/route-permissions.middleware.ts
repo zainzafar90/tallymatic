@@ -1,3 +1,4 @@
+import { DOCUMENT_DRAFT_RESOURCES } from '@tezaccount/shared';
 import type { MiddlewareHandler } from 'hono';
 import { ForbiddenError } from './errors.js';
 import type { ApiEnv } from './tenant-context.js';
@@ -25,6 +26,8 @@ function r(method: string, regex: string, ...anyOf: ReadonlyArray<readonly [stri
 const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   /* Sales & Tranches */
   r('POST', '^/api/sales/invoices$', ['sales_invoices', 'add']),
+  r('POST', '^/api/drafts/[^/]+$', ...Object.values(DOCUMENT_DRAFT_RESOURCES).map(scope => [scope, 'add'] as const)),
+  r('DELETE', '^/api/drafts/[^/]+/[^/]+$', ...Object.values(DOCUMENT_DRAFT_RESOURCES).map(scope => [scope, 'add'] as const)),
   r('POST', '^/api/sales/invoices/batch$', ['sales_invoices', 'add']),
   r('POST', '^/api/sales/invoices/[^/]+/void$', ['sales_invoices', 'void']),
   r('POST', '^/api/sales/orders$', ['sales_orders', 'add']),
@@ -34,15 +37,18 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/sales/quotes/[^/]+/(reject|reopen)$', ['sales_quotations', 'edit'], ['sales_quotations', 'modify']),
   r('POST', '^/api/sales/quotes/[^/]+/convert$', ['sales_orders', 'add']),
   r('POST', '^/api/sales/orders/[^/]+/dispatch$', ['gdn', 'add']),
+  r('POST', '^/api/sales/orders/[^/]+/dispatch/[^/]+/void$', ['gdn', 'void']),
   r('POST', '^/api/sales/orders/[^/]+/invoice$', ['sales_invoices', 'add']),
   r('POST', '^/api/sales/orders/[^/]+/fulfill$', ['sales_orders', 'modify']),
   r('POST', '^/api/sales/credits$', ['sales_credits', 'add']),
   r('POST', '^/api/sales/credits/[^/]+/offset$', ['sales_credits', 'modify']),
-  r('POST', '^/api/sales/tranches$', ['tranche_receipts', 'add']),
+  r('POST', '^/api/sales/tranches(?:/batch)?$', ['tranche_receipts', 'add']),
   r('POST', '^/api/sales/receipts/[^/]+/allocate$', ['tranche_receipts', 'add']),
   r('POST', '^/api/sales/receipts/[^/]+/void$', ['tranche_receipts', 'void']),
   r('POST', '^/api/sales/receipts/[^/]+/refund$', ['customer_refunds', 'add']),
   /* Purchases & Payables */
+  r('POST', '^/api/purchases/goods-receipts$', ['grn', 'add']),
+  r('POST', '^/api/purchases/goods-receipts/[^/]+/void$', ['grn', 'void']),
   r('POST', '^/api/purchases/orders$', ['purchase_orders', 'add']),
   r('POST', '^/api/purchases/bills$', ['supplier_bills', 'add']),
   r('POST', '^/api/purchases/bills/[^/]+/void$', ['supplier_bills', 'void']),

@@ -16,10 +16,11 @@ import {
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
-import { CURRENCY_BY_CODE, minorToNumber, mulQtyMinor } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { assertActorPermission } from '../../infra/tenant-context.js';
 import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
+import { supplierBillStockTx } from './supplier-bill-stock.query.js';
 
 export async function getSupplierBillDetail(
   db: TezAccountDb,
@@ -48,7 +49,7 @@ export async function getSupplierBillDetail(
 
       const [[sup], layerRows, vcConsumptions, expRows, sliceRows, jLines] = await Promise.all([
         tx.select().from(suppliers).where(and(eq(suppliers.id, bill.supplierId), eq(suppliers.organizationId, organizationId))).limit(1),
-        isVc ? Promise.resolve([]) : tx.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.organizationId, organizationId), eq(inventoryCostLayers.sourceType, 'VI'), eq(inventoryCostLayers.sourceId, bill.id))),
+        isVc ? Promise.resolve([]) : supplierBillStockTx(tx, bill.id),
         isVc ? tx.select().from(costLayerConsumptions).where(and(eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, 'VC'), eq(costLayerConsumptions.consumerId, bill.id))) : Promise.resolve([]),
         tx.select().from(supplierBillExpenseLines).where(and(eq(supplierBillExpenseLines.organizationId, organizationId), eq(supplierBillExpenseLines.billId, bill.id))),
         tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, bill.docType), eq(invoiceUnitSlices.documentId, bill.id))),
@@ -97,7 +98,7 @@ export async function getSupplierBillDetail(
         : layerRows.map((layer) => {
             const prod = prodById.get(layer.productId);
             const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
-            const lineMinor = mulQtyMinor(Number(layer.qtyInBase), layer.unitCostMinor);
+            const lineMinor = layer.lineMinor ?? 0n;
 
             return {
               productCode: prod?.code ?? '', productName: prod?.name ?? 'Inventory Item',

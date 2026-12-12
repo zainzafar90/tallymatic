@@ -1,4 +1,5 @@
 import type { MutableRefObject } from 'react';
+import type { DocumentDraftRef } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -10,6 +11,7 @@ import { useCreateFullInvoiceMutation } from './sales-register.queries';
 import type { Settlement } from './settlement-plan';
 
 export interface InvoicePostDraft {
+  draft?: DocumentDraftRef;
   customerId: string;
   hdr: { invoiceDate: string; dueDate: string; reference: string; salespersonId: string; notes: string; priceListId: string };
   lines: SalesDraftLine[];
@@ -53,6 +55,7 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
         reference: hdr.reference.trim() || undefined, notes: hdr.notes.trim() || undefined,
         salespersonId: hdr.salespersonId || undefined, overrideCreditLimit: draft.overrideCreditLimit,
         idempotencyKey: idemKeyRef.current,
+        draft: draft.draft,
         inlineReceipt: check.payments.length === 1 ? check.payments[0] : undefined,
         inlineReceipts: check.payments.length > 1 ? check.payments : undefined,
         lines: buildInvoiceLines(draft.lines),

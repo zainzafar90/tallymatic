@@ -60,6 +60,7 @@ export interface ProductMasterDto {
   stockOnHand: number;
   preferredSupplierId?: string | null;
   trackShelfExpiry?: boolean;
+  trackSerials?: boolean;
   defaultShelfLifeDays: number | null;
   defaultSupplierWarrantyDays: number | null;
   defaultCustomerWarrantyDays: number | null;

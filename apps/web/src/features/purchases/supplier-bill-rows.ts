@@ -3,18 +3,27 @@ import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor }
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 import type { BillProdRow } from './supplier-bill-lines-section';
 
+export function hasPurchaseTaxId(org?: { ntn?: string | null; stn?: string | null } | null) {
+  return Boolean(org?.ntn?.trim() || org?.stn?.trim());
+}
+
 export function emptyBillProdRow(key: string): BillProdRow {
   return { key, productId: '', qty: '1', unitCost: '', taxRatePct: '0', lotCode: '', warrantyDays: '90', shelfExpiryDate: '' };
 }
 
+export function canBillOrderDirectly(po: PurchaseOrderDto) {
+  return (po.status === 'approved' || po.status === 'partially_fulfilled')
+    && po.lines.every(l => l.qtyReceived === l.qtyBilled)
+    && po.lines.some(l => l.qtyOrdered > l.qtyReceived);
+}
+
 export function buildRowsFromPo(po: PurchaseOrderDto, clearCosts = false): BillProdRow[] {
-  const openLines = po.lines.filter((l) => l.qtyOrdered > l.qtyBilled);
-  const src = openLines.length > 0 ? openLines : po.lines;
+  const src = po.lines.filter(l => l.qtyOrdered > l.qtyReceived && l.qtyReceived === l.qtyBilled);
 
   return src.map((l, idx) => ({
     key: `po-${po.id}-${idx}`,
     productId: l.productId,
-    qty: String(Math.max(1, l.qtyOrdered - l.qtyBilled)),
+    qty: String(Number((l.qtyOrdered - l.qtyReceived).toFixed(4))),
     unitCost: clearCosts ? '' : String(l.unitCost),
     taxRatePct: '0',
     lotCode: '',

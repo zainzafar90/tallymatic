@@ -95,6 +95,7 @@ export async function persistClaimAndClearingsTx(
     productId: string;
     lotId: string | null;
     quarantineLotId: string | null;
+    serialNumber: string | null;
     carryingCostMinor: MinorUnits;
     claimDate: string;
     qty: number;
@@ -124,7 +125,7 @@ export async function persistClaimAndClearingsTx(
       businessUnitId: params.businessUnitId,
       productId: params.productId,
       lotId: params.lotId,
-      quarantineLotId: params.quarantineLotId,
+      quarantineLotId: params.quarantineLotId, serialNumber: params.serialNumber,
       carryingCostMinor: params.carryingCostMinor,
       claimDate: params.claimDate,
       qtyBase: String(params.qty),

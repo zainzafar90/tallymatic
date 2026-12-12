@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   index,
+  uniqueIndex,
   integer,
   numeric,
   pgTable,
@@ -45,6 +46,9 @@ export const stockLots = pgTable(
   (t) => [
     index('idx_stock_lots_org_prod_wh').on(t.organizationId, t.productId, t.warehouseId),
     index('idx_stock_lots_org_warranty').on(t.organizationId, t.supplierWarrantyUntil),
+    uniqueIndex('uq_available_serial').on(t.organizationId, sql`lower(btrim(${t.serialNumber}))`)
+      .where(sql`${t.serialNumber} IS NOT NULL AND ${t.qtyRemainingBase} > 0`),
+    index('idx_lots_received').on(t.organizationId, t.receivedDate, t.id),
     index('idx_stock_lots_org_expiry').on(t.organizationId, t.shelfExpiryDate),
   ]
 );
@@ -88,6 +92,7 @@ export const costLayerConsumptions = pgTable(
       .references(() => inventoryCostLayers.id),
     consumerType: varchar('consumer_type', { length: 16 }).notNull(),
     consumerId: uuid('consumer_id').notNull(),
+    effectiveDate: varchar('effective_date', { length: 10 }),
     invoiceLineId: uuid('invoice_line_id'),
     allocationSeq: integer('allocation_seq').notNull().default(0),
     warrantySnapshotCaptured: boolean('warranty_snapshot_captured').notNull().default(false),
@@ -99,5 +104,8 @@ export const costLayerConsumptions = pgTable(
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index('idx_clc_consumer').on(t.organizationId, t.consumerType, t.consumerId)]
+  (t) => [
+    index('idx_clc_consumer').on(t.organizationId, t.consumerType, t.consumerId),
+    index('idx_clc_org_layer').on(t.organizationId, t.costLayerId),
+  ]
 );

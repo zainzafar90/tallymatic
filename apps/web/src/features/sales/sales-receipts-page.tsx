@@ -17,6 +17,7 @@ import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { ReceiptAllocateDrawer, type AllocateAdvanceTarget } from './receipt-allocate-drawer';
+import { ReceiptRowsButton } from './receipt-rows-dialog';
 import { ReceiptRefundDialog, type ReceiptRefundTarget } from './receipt-refund-dialog';
 import { paymentModeKey } from './sales-payment-modes';
 import { SalesRegisterFilters } from './sales-register-filters';
@@ -55,9 +56,12 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
         title={t('receipts.title')}
         subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
         actions={
-          <Button size="xs" variant="primary" onClick={() => onNavigate('record-receipt')}>
-            <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ReceiptRowsButton />
+            <Button size="xs" variant="primary" onClick={() => onNavigate('record-receipt')}>
+              <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
+            </Button>
+          </div>
         }
       />
 

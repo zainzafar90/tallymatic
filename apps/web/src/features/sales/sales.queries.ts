@@ -44,8 +44,7 @@ export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: 
       onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     dispatchOrder: useMutation({
-      mutationFn: (p: { orderId: string; docDate: string; warehouseId?: string }) =>
-        dispatchSalesOrderApi(p.orderId, { docDate: p.docDate, warehouseId: p.warehouseId }),
+      mutationFn: dispatchSalesOrderApi,
       onSuccess: () => {
         refresh();
         onDone(t('pipeline.toast.dispatchIssued'));
@@ -53,8 +52,7 @@ export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: 
       onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
     invoiceOrder: useMutation({
-      mutationFn: (p: { orderId: string; invoiceDate: string }) =>
-        convertOrderToInvoiceApi(p.orderId, { invoiceDate: p.invoiceDate }),
+      mutationFn: convertOrderToInvoiceApi,
       onSuccess: () => {
         refresh();
         onDone(t('pipeline.toast.orderInvoiced'));

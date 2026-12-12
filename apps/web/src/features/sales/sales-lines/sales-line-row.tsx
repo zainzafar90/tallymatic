@@ -1,3 +1,4 @@
+import { stockLotLabel } from '../stock-lot-label';
 import type { KeyboardEvent } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -100,7 +101,7 @@ export function SalesLineRow({
             value={line.lotId}
             options={[
               { value: '', label: t('lines.autoFifo') },
-              ...lots.map((lot) => ({ value: lot.id, label: `${lot.lotCode} (${lot.qtyRemaining})` })),
+              ...lots.map((lot) => ({ value: lot.id, label: `${stockLotLabel(lot)} (${lot.qtyRemaining})` })),
             ]}
             onChange={(val) => onUpdateLine(index, { lotId: val })}
           />

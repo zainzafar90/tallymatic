@@ -8,6 +8,7 @@ import { Select } from '../../../components/ui/select';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 import type { ReturnableLineDto } from './quick-return.api';
 import { ReturnRefundPicker } from './return-refund-picker';
+import { SwapLotPicker } from './swap-lot-picker';
 
 export interface QuickReturnFormProps {
   line: ReturnableLineDto;
@@ -16,6 +17,8 @@ export interface QuickReturnFormProps {
   currencyPrefix: string;
   mode: 'return_good' | 'warranty_claim';
   resolution: ClaimResolutionKind;
+  replacementLotId: string;
+  onReplacementLot: (id: string) => void;
   surplusMode: ClaimSurplusMode;
   refundMode: SalesCreditRefundMode;
   refundBankCode: string;
@@ -39,7 +42,7 @@ export interface QuickReturnFormProps {
 
 export function QuickReturnForm({
   line, allowCredit, allowClaim, currencyPrefix, mode, resolution, surplusMode, refundMode, refundBankCode, bankAccounts,
-  qtyStr, docDate, approvedAmount, notes, managerOverrideExpired,
+  qtyStr, docDate, approvedAmount, notes, managerOverrideExpired, replacementLotId, onReplacementLot,
   onChangeMode, onChangeResolution, onChangeSurplusMode, onChangeRefundMode, onChangeRefundBankCode,
   onChangeQty, onChangeDate, onChangeApprovedAmount, onChangeNotes, onToggleOverrideExpired,
 }: QuickReturnFormProps) {
@@ -103,6 +106,10 @@ export function QuickReturnForm({
             </button>
           ))}
         </div>
+      )}
+
+      {isDirectSwap && (
+        <SwapLotPicker productId={line.productId} qty={qtyNum} value={replacementLotId} onChange={onReplacementLot} />
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

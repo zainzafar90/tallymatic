@@ -13,6 +13,8 @@ export interface PurchasesSupplierDto {
 export interface PurchaseOrderDto {
   id: string;
   poNumber: string;
+  currencyCode: string;
+  exchangeRate: string;
   supplierId: string;
   supplierName: string;
   orderDate: string;
@@ -24,6 +26,8 @@ export interface PurchaseOrderDto {
     id: string;
     productId: string;
     productName: string;
+    isStock: boolean;
+    unitCostMinor: string;
     qtyOrdered: number;
     qtyReceived: number;
     qtyBilled: number;

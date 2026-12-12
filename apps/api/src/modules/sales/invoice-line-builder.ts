@@ -32,6 +32,7 @@ export interface PreparedInvoiceLine {
   businessUnitId: string;
   uomId: string | null;
   lotId: string | null;
+  serialNumber: string | null;
   qtyUom: number;
   qtyBase: number;
   unitPriceMinor: MinorUnits;
@@ -151,8 +152,12 @@ export async function prepareInvoiceLinesTx(
 
     const { cogsMinor, splits, chosenLotId, chosenLot, alreadyRecordedConsumption } = await consumeInvoiceLineStockTx(tx, {
       organizationId: params.organizationId, warehouseId: params.warehouseId, invoiceDate: params.invoiceDate,
-      product, consumeQtyBase, pinnedLotId: reqLine.lotId, preConsumed: reqLine.preConsumed,
+      product, consumeQtyBase, pinnedLotId: reqLine.lotId, serialNumber: reqLine.serialNumber, preConsumed: reqLine.preConsumed,
     });
+
+    if ((chosenLot?.serialNumber && consumeQtyBase !== 1) || (reqLine.serialNumber && !chosenLot?.serialNumber)) {
+      throw new DomainError('Sell a serialized unit on its own line', 400, 'INVALID_SERIAL_QUANTITY');
+    }
 
     const splitWarranties = await computeSplitWarrantiesTx(tx, {
       organizationId: params.organizationId, invoiceDate: params.invoiceDate,
@@ -181,7 +186,7 @@ export async function prepareInvoiceLinesTx(
     preparedLines.push({
       lineNo: index + 1, productId: product.id, businessUnitId: unitId,
       soldProductCode: product.code, soldProductName: product.name,
-      uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId,
+      uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId, serialNumber: chosenLot?.serialNumber ?? null,
       qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor, catalogueUnitPriceMinor: fallbackPrice, priceSource,
       discountBps: pricing.appliedDiscountBps, defaultDiscountBps, discountMinor: pricing.discountMinor,
       taxBps: pctToBps(reqLine.taxRatePct ?? 0), taxMinor: pricing.taxMinor,

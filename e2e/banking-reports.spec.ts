@@ -39,11 +39,19 @@ test.describe('Cash & Bank, Reconciliation, and Reports Center', () => {
     await expect(firstRowCheck).toBeVisible();
     await firstRowCheck.check();
 
-    const clearedText = await page
-      .locator('div', { has: page.getByText('Cleared Balance', { exact: true }) })
-      .locator('p.font-mono-num')
-      .first()
-      .innerText();
+    const statementDate = page.getByRole('button', { name: 'Statement Date' });
+
+    await page.locator('#rec-bal').fill('1.001');
+    await expect(page.getByRole('button', { name: 'Save Reconciliation' })).toBeDisabled();
+    await statementDate.click();
+    await page.locator('td[data-day]:not([data-selected]) button').first().click();
+    await expect(page.locator('#rec-bal')).toHaveValue('');
+    await statementDate.click();
+    await page.getByRole('button', { name: /^Today \(/ }).click();
+    await expect(firstRowCheck).toBeVisible();
+    await expect(firstRowCheck).not.toBeChecked();
+    await firstRowCheck.check();
+    const clearedText = await page.getByText('Cleared Balance', { exact: true }).locator('..').locator('p.font-mono-num').innerText();
     const clearedNumeric = clearedText.replace(/[^0-9.-]/g, '');
 
     await page.locator('#rec-bal').fill(clearedNumeric || '0');

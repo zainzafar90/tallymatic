@@ -47,6 +47,7 @@ import { createProjectsBudgetsRoutes } from './modules/projects-budgets/projects
 import { createPurchasesRoutes } from './modules/purchases/purchases.routes.js';
 import { createRecurringRoutes } from './modules/recurring/recurring.routes.js';
 import { createReportsRoutes } from './modules/reports/reports.routes.js';
+import { createDocumentDraftRoutes } from './modules/drafts/document-draft.routes.js';
 import { createQuotationRoutes } from './modules/sales/quotation.routes.js';
 import { createSalesActivityRoutes } from './modules/sales/sales-activity.routes.js';
 import { createInvoiceLineContextRoutes } from './modules/sales/invoice-line-context.routes.js';
@@ -147,6 +148,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createBankingRoutes(options.db));
   app.route('/', createBankReconciliationRoutes(options.db));
   app.route('/', createKhataRoutes(options.db, options.adminDb));
+  app.route('/', createDocumentDraftRoutes(options.db));
   app.route('/', createSalesRoutes(options.db));
   app.route('/', createQuotationRoutes(options.db));
   app.route('/', createSalesReturnsRoutes(options.db));

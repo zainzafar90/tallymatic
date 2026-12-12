@@ -79,18 +79,48 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await page.getByRole('button', { name: /^Sales Orders \(/ }).click();
   await expect(search).toHaveValue('Collect ' + suffix);
   await dispatch.click();
+  const dialog = page.getByRole('dialog', { name: 'Issue Goods Dispatch Note' });
+
+  await expect(dialog).toContainText('Order Part ' + suffix);
+  await dialog.getByLabel('Notes').fill('Deliver by van');
+  await dialog.getByRole('button', { name: 'Drafts' }).click();
+  const drafts = page.getByRole('dialog', { name: 'Drafts', exact: true });
+
+  await drafts.getByLabel('Name for saved work').fill(name);
+  await drafts.getByRole('button', { name: 'Save draft' }).click();
+  await expect(drafts).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dispatch.click();
+  await dialog.getByRole('button', { name: 'Drafts' }).click();
+  await drafts.getByRole('listitem').filter({ hasText: name }).getByText('Resume').click();
+  await drafts.getByRole('button', { name: 'Confirm' }).click();
+  await expect(dialog.getByLabel('Notes')).toHaveValue('Deliver by van');
+  await dialog.getByRole('button', { name: 'Confirm dispatch' }).click();
   await expect(page.getByText('No sales orders yet.')).toBeVisible();
   await pick('Status', 'Dispatched');
-  await expect(page.getByText(first, { exact: false })).toBeVisible();
+  await expect(page.getByText(first, { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Deliver by van')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Goods Dispatch Notes' })).toBeVisible();
   await assertE2eTenantInvariants(request, 'sales-orders-dispatched');
   await expect(dispatch).toHaveCount(0);
+  await page.getByRole('button', { name: 'Void dispatch' }).click();
+  await page.getByLabel('Audit Reason').fill('Returned undelivered');
+  await page.getByRole('button', { name: /Confirm Void/ }).click();
+  await expect(page.getByText('No sales orders yet.')).toBeVisible();
+  await pick('Status', 'Open');
+  await expect(page.getByText('Voided on', { exact: false })).toBeVisible();
+  await dispatch.click();
+  await dialog.getByRole('button', { name: 'Confirm dispatch' }).click();
+  await expect(page.getByText('No sales orders yet.')).toBeVisible();
+  await pick('Status', 'Dispatched');
+
   const invoice = page.getByRole('button', { name: 'Invoice', exact: true });
 
   await invoice.click();
   await expect(page.getByText('No sales orders yet.')).toBeVisible();
   await pick('Status', 'Completed');
-  await expect(page.getByText(first, { exact: false })).toBeVisible();
+  await expect(page.getByText(first, { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Void dispatch' })).toHaveCount(0);
   await expect(invoice).toHaveCount(0);
   await expect(dispatch).toHaveCount(0);
   expect(pipelineReads).toEqual([]);

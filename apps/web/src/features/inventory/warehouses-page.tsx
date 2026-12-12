@@ -3,6 +3,8 @@ import { ArrowRightLeft, Boxes, PackagePlus, Printer, SlidersHorizontal, Warehou
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
+import { useUrlParam } from '../../app/url-state';
+import { StockHistoryPanel } from './stock-history-panel';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { ActionMenu } from '../../components/ui/action-menu';
@@ -47,6 +49,7 @@ export function WarehousesPage({
   actionSeq,
   onConsumeAction,
 }: WarehousesPageProps) {
+  const [history, setHistory] = useUrlParam('stockHistory', '');
   const [tab, setTab] = useState<WarehousesViewTab>(initialTab);
   const [isTransferOpen, setTransferOpen] = useState(false);
   const [drawerKind, setDrawerKind] = useState<WarehouseDrawerKind | null>(null);
@@ -143,6 +146,12 @@ export function WarehousesPage({
         </div>
       </div>
 
+      {tab === 'warehouses' && (
+        <Button size="sm" variant="outline" aria-expanded={history === '1'} onClick={() => setHistory(history === '1' ? '' : '1')}>
+          {t('history.title')}
+        </Button>
+      )}
+      {tab === 'warehouses' && history === '1' && <StockHistoryPanel warehouses={data.warehouses} />}
       {tab === 'warehouses' && (
         <WarehousesLocationsPanel
           currencyPrefix={currencyPrefix}

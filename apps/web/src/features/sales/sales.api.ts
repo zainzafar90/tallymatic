@@ -1,3 +1,4 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { salesListQuery, type SalesListParams } from './sales-register-params';
 
@@ -47,7 +48,11 @@ export interface SalesOrderRegister {
   totalQuotations?: number;
   canCreateOrder: boolean;
   canCreateQuote: boolean;
+  warehouses: Array<{ id: string; name: string; branchId: string | null }>;
   orders: Array<Omit<SalesPipelineDoc, 'lines' | 'docType'> & {
+    version: number;
+    branchId: string | null;
+    items: Array<{ id: string; code: string; name: string; qty: string }>;
     accountNumber: string;
     reference: string | null;
     totalMinor: string;
@@ -55,7 +60,14 @@ export interface SalesOrderRegister {
     dispatched: string;
     invoiced: string;
   }>;
-  dispatches: Array<Omit<SalesPipelineOverview['dispatches'][number], 'notes'>>;
+  dispatches: Array<SalesPipelineOverview['dispatches'][number] & {
+    canVoid: boolean;
+    orderId: string;
+    orderNumber: string;
+    warehouse: string | null;
+    invoiceNumber: string | null;
+    voidDate: string | null;
+  }>;
 }
 
 export function fetchSalesOrders(params: SalesListParams, signal?: AbortSignal) {
@@ -74,13 +86,16 @@ export function convertQuoteToOrderApi(quoteId: string) {
   return requestJson(`/api/sales/quotes/${quoteId}/convert`, { method: 'POST', body: JSON.stringify({}) });
 }
 
-export function dispatchSalesOrderApi(orderId: string, payload: { docDate: string; warehouseId?: string; notes?: string }) {
+export function dispatchSalesOrderApi({ orderId, idempotencyKey, ...payload }: {
+  draft?: DocumentDraftRef;
+  orderId: string; expectedVersion: number; idempotencyKey: string; docDate: string; warehouseId?: string; notes?: string;
+}) {
   return requestJson(`/api/sales/orders/${orderId}/dispatch`, {
-    method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
+    method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload),
   });
 }
 
-export function convertOrderToInvoiceApi(orderId: string, payload: { invoiceDate: string; dueDate?: string }) {
+export function convertOrderToInvoiceApi({ orderId, ...payload }: { orderId: string; expectedVersion: number; invoiceDate: string; dueDate?: string }) {
   return requestJson(`/api/sales/orders/${orderId}/invoice`, {
     method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
   });

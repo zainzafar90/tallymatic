@@ -1,9 +1,11 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
-import { isoDateSchema, previewSalesInvoiceSchema } from '@tezaccount/shared';
+import { isoDateSchema, previewSalesInvoiceSchema, receiptRowsSchema, voidDocumentSchema } from '@tezaccount/shared';
+import { postReceiptRows } from './receipt-rows.service.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { hasActorPermission, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { previewSalesInvoice } from './sales-invoice-preview.service.js';
+import { voidSalesDispatch } from './sales-dispatch-void.service.js';
 import {
   getCustomerStatement,
   listSalesReceiptsRegister,
@@ -21,6 +23,35 @@ const stmtQuerySchema = z.object({
 
 export function createSalesActivityRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.post('/api/sales/tranches/batch', requireRoles('owner', 'manager', 'clerk'), requirePermission('tranche_receipts', 'add'));
+  router.openapi(createRoute({
+    method: 'post', path: '/api/sales/tranches/batch', tags: ['Sales & Tranches'],
+    request: { body: { content: { 'application/json': { schema: receiptRowsSchema } } } },
+    responses: { 201: { description: 'Post all Customer Receipt rows atomically' } },
+  }), async c => {
+    const { organizationId, actorId } = c.var;
+
+    return c.json(await postReceiptRows(db, {
+      ...c.req.valid('json'), organizationId, actorId, idempotencyKey: c.req.header('Idempotency-Key'),
+    }), 201);
+  });
+
+  router.post('/api/sales/orders/:orderId/dispatch/:noteId/void', requireRoles('owner', 'manager'), requirePermission('gdn', 'void'));
+  router.openapi(createRoute({
+    method: 'post', path: '/api/sales/orders/{orderId}/dispatch/{noteId}/void', tags: ['Sales & Tranches'],
+    request: {
+      params: z.object({ orderId: z.string().uuid(), noteId: z.string().uuid() }),
+      body: { content: { 'application/json': { schema: voidDocumentSchema } } },
+    },
+    responses: { 200: { description: 'Void one uninvoiced Goods Dispatch Note and restore stock' } },
+  }), async c => {
+    const { organizationId, actorId } = c.var;
+
+    return c.json(await voidSalesDispatch(db, {
+      ...c.req.valid('json'), ...c.req.valid('param'), organizationId, actorId, idempotencyKey: c.req.header('Idempotency-Key'),
+    }));
+  });
 
   router.get('/api/sales/receipts', requirePermission('tranche_receipts', 'view'));
   router.get('/api/sales/customers', requirePermission('customers', 'view'));

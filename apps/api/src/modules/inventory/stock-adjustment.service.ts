@@ -1,16 +1,8 @@
 import { and, eq, isNotNull, notInArray } from 'drizzle-orm';
 import { addDaysIso } from '@tezaccount/accounting-core';
 import {
-  accounts,
-  auditLogs,
-  claims,
-  costLayerConsumptions,
-  inventoryCostLayers,
-  products,
-  stockLots,
-  warehouses,
-  withTenantTx,
-  type TezAccountDb,
+  accounts, auditLogs, claims, costLayerConsumptions, inventoryCostLayers,
+  products, stockLots, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import {
   minorStringToBigInt,
@@ -47,6 +39,7 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
         unitCostMinor: input.unitCostMinor ?? null,
         offsetAccountCode: input.offsetAccountCode ?? null,
         lotCode: input.lotCode ?? null,
+        serialNumber: input.serialNumber, warehouseId: input.warehouseId,
         shelfExpiryDate: input.shelfExpiryDate ?? null,
         supplierWarrantyDays: input.supplierWarrantyDays ?? null,
         reference: input.reference ?? null,
@@ -58,6 +51,10 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
 
         if (!product) {
           throw new NotFoundError(`Product not found: ${input.productId}`);
+        }
+
+        if ((input.serialNumber && input.qty !== 1) || (input.direction === 'in' && product.trackSerials && !input.serialNumber)) {
+          throw new DomainError('Enter one serial number per unit', 400, 'INVALID_SERIAL_QUANTITY');
         }
 
         const unitId = product.defaultBusinessUnitId ?? undefined;
@@ -72,8 +69,20 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
           );
         }
 
+        const targetWhId = input.warehouseId ?? defaults.mainWarehouseId;
+        const [targetWh] = await tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses)
+          .where(and(eq(warehouses.id, targetWhId), eq(warehouses.status, 'active'), eq(warehouses.organizationId, input.organizationId))).limit(1);
+
+        if (!targetWh) {
+          throw new NotFoundError('Warehouse not found for stock adjustment');
+        }
+
         if (input.direction === 'in') {
-          const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADI');
+          if (targetWh.warehouseType === 'quarantine_claim') {
+            throw new DomainError('Use a Claim or return for Quarantine Stock', 400, 'INVALID_WAREHOUSE');
+          }
+
+          const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADI', input.date);
           let unitCostMinor = product.purchaseCostMinor;
 
           if (input.unitCostMinor !== undefined) {
@@ -91,8 +100,9 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
             .values({
               organizationId: input.organizationId,
               productId: product.id,
-              warehouseId: defaults.mainWarehouseId,
+              warehouseId: targetWh.id,
               supplierId: product.preferredSupplierId,
+              serialNumber: input.serialNumber,
               lotCode: input.lotCode ?? `ADI-${voucherNo}`,
               receivedDate: input.date,
               shelfExpiryDate: input.shelfExpiryDate ?? null,
@@ -125,7 +135,7 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
           await tx.insert(inventoryCostLayers).values({
             organizationId: input.organizationId,
             productId: product.id,
-            warehouseId: defaults.mainWarehouseId,
+            warehouseId: targetWh.id,
             lotId: lot.id,
             layerDate: input.date,
             sourceType: 'ADI',
@@ -149,14 +159,6 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
         }
 
         const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADO', input.date);
-        const targetWhId = input.warehouseId ?? defaults.mainWarehouseId;
-        const [targetWh] = await tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses)
-          .where(and(eq(warehouses.id, targetWhId), eq(warehouses.organizationId, input.organizationId))).limit(1);
-
-        if (!targetWh) {
-          throw new NotFoundError('Warehouse not found for stock adjustment');
-        }
-
         const isQuarantineOut = targetWh.warehouseType === 'quarantine_claim';
         const stockCreditAcct = isQuarantineOut ? NOMINAL_CODES.QUARANTINE_STOCK : NOMINAL_CODES.STOCK;
         let excludeLotIds: Set<string> | undefined;
@@ -178,7 +180,7 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
 
         const { consumed } = await consumeInventoryTx(tx, {
           productId: product.id, warehouseId: targetWh.id, qty: input.qty, method: 'fifo',
-          allowQuarantine: isQuarantineOut, excludeLotIds,
+          serialNumber: input.serialNumber, allowQuarantine: isQuarantineOut, excludeLotIds,
         });
 
         const journal = await postJournalInTx(tx, {

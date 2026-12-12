@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
-import { salesOrderActions, salesOrderMachine } from '@tezaccount/accounting-core';
-import { customers, fulfillmentNotes, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { canVoidDispatch, salesOrderActions, salesOrderMachine } from '@tezaccount/accounting-core';
+import { customers, fulfillmentNotes, products, salesInvoices, salesOrderLines, salesOrders, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
@@ -75,6 +75,7 @@ export async function listSalesOrders(
   return withTenantTx(db, organizationId, async (tx) => {
     const query = tx.select({
       id: salesOrders.id, docNumber: salesOrders.docNumber, docDate: salesOrders.docDate, dueDate: salesOrders.dueDate,
+      version: salesOrders.version, branchId: salesOrders.branchId,
       customerId: salesOrders.customerId, customerName: customers.businessName, accountNumber: customers.accountNumber,
       totalMinor: salesOrders.totalMinor, status: salesOrders.status, notes: salesOrders.notes, reference: salesOrders.reference,
     }).from(salesOrders).innerJoin(customers, join).where(where).orderBy(...sort).offset(offset);
@@ -87,10 +88,14 @@ export async function listSalesOrders(
       .where(and(eq(salesOrders.organizationId, organizationId), eq(salesOrders.docType, 'SQ'))) : [];
     const ids = rows.map(row => row.id);
     const lines = ids.length ? await tx.select({
+      id: salesOrderLines.id, code: products.code, name: products.name,
       orderId: salesOrderLines.orderId, qtyOrdered: salesOrderLines.qtyOrdered,
       qtyDispatched: salesOrderLines.qtyDispatched, qtyInvoiced: salesOrderLines.qtyInvoiced,
-    }).from(salesOrderLines).where(and(eq(salesOrderLines.organizationId, organizationId), inArray(salesOrderLines.orderId, ids))) : [];
-    const progress = new Map<string, Progress[]>();
+    }).from(salesOrderLines)
+      .innerJoin(products, and(eq(products.organizationId, organizationId), eq(products.id, salesOrderLines.productId)))
+      .where(and(eq(salesOrderLines.organizationId, organizationId), inArray(salesOrderLines.orderId, ids)))
+      .orderBy(asc(salesOrderLines.lineNo)) : [];
+    const progress = new Map<string, typeof lines>();
 
     for (const line of lines) {
       const group = progress.get(line.orderId) ?? [];
@@ -99,15 +104,25 @@ export async function listSalesOrders(
       progress.set(line.orderId, group);
     }
 
+    const options = canDispatch ? await tx.select({ id: warehouses.id, name: warehouses.name, branchId: warehouses.branchId })
+      .from(warehouses).where(and(
+        eq(warehouses.organizationId, organizationId), eq(warehouses.status, 'active'), ne(warehouses.warehouseType, 'quarantine_claim')
+      )).orderBy(asc(warehouses.name)) : [];
     const dispatches = ids.length && hasActorPermission(actor, 'gdn', 'view') ? await tx.select({
       id: fulfillmentNotes.id, docNumber: fulfillmentNotes.docNumber, docDate: fulfillmentNotes.docDate,
       customerName: customers.businessName, status: fulfillmentNotes.status,
+      orderId: fulfillmentNotes.sourceOrderId, notes: fulfillmentNotes.notes, warehouse: warehouses.name, voidDate: fulfillmentNotes.dispatchVoidedOn,
+      invoiceNumber: hasActorPermission(actor, 'sales_invoices', 'view') ? salesInvoices.invoiceNumber : sql<null>`null`,
     }).from(fulfillmentNotes)
       .innerJoin(customers, and(eq(customers.id, fulfillmentNotes.partyId), eq(customers.organizationId, organizationId)))
+      .leftJoin(warehouses, and(eq(warehouses.id, fulfillmentNotes.warehouseId), eq(warehouses.organizationId, organizationId)))
+      .leftJoin(salesInvoices, and(eq(salesInvoices.id, fulfillmentNotes.linkedInvoiceId), eq(salesInvoices.organizationId, organizationId)))
       .where(and(
         eq(fulfillmentNotes.organizationId, organizationId), eq(fulfillmentNotes.docType, 'GDN'),
         eq(fulfillmentNotes.partyType, 'customer'), inArray(fulfillmentNotes.sourceOrderId, ids)
       )).orderBy(desc(fulfillmentNotes.docDate), desc(fulfillmentNotes.id)) : [];
+
+    const byId = new Map(rows.map(row => [row.id, row]));
 
     return {
       totalOrders: summary?.count ?? 0,
@@ -115,12 +130,24 @@ export async function listSalesOrders(
       totalQuotations: quotes?.count,
       canCreateOrder: hasActorPermission(actor, 'sales_orders', 'add'),
       canCreateQuote: hasActorPermission(actor, 'sales_quotations', 'add'),
-      dispatches,
+      warehouses: options,
+      dispatches: dispatches.map(note => {
+        const orderId = note.orderId ?? '';
+        const source = byId.get(orderId);
+        const items = progress.get(orderId) ?? [];
+
+        return {
+          ...note, orderNumber: source?.docNumber,
+          canVoid: hasActorPermission(actor, 'gdn', 'void') && note.status === 'dispatched' && canVoidDispatch(source?.status ?? '', items),
+        };
+      }),
       orders: rows.map(order => {
         const items = progress.get(order.id) ?? [];
         const actions = salesOrderActions(order.status, items);
 
         return {
+          version: order.version, branchId: order.branchId,
+          items: items.map(item => ({ id: item.id, code: item.code, name: item.name, qty: quantity([item], 'qtyOrdered') })),
           id: order.id, docNumber: order.docNumber, docDate: order.docDate, dueDate: order.dueDate,
           customerId: order.customerId, customerName: order.customerName, accountNumber: order.accountNumber,
           total: minorToNumber(order.totalMinor), totalMinor: order.totalMinor.toString(),

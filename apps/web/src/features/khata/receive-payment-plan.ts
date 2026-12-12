@@ -36,6 +36,14 @@ export function isMoneyInput(value: string): boolean {
   return /^\d{1,12}(\.\d{1,2})?$/.test(value.trim());
 }
 
+export function invalidInvoicePicks(openInvoices: InvoiceView[], picks: Record<string, string>): boolean {
+  const open = new Map(openInvoices.map(inv => [inv.id, sumOpenMinor([inv])]));
+
+  return Object.entries(picks).some(([id, amount]) =>
+    amount.trim() !== '' && (!isMoneyInput(amount) || parseMinorOrZero(amount) > (open.get(id) ?? 0n))
+  );
+}
+
 export function parseMinorOrZero(value: string): MinorUnits {
   try {
     return toMinor(value.trim() === '' ? '0' : value);

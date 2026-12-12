@@ -98,7 +98,7 @@ export function InvoiceSliceCard({ invoice, businessUnits }: InvoiceSliceCardPro
             {invoice.lines.map((line) => (
               <div key={line.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <div className="min-w-0">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100">{line.productName}</span>{' '}
+                  <span className="font-medium text-zinc-900 dark:text-zinc-100">{line.productName}{line.serialNumber && ' · ' + line.serialNumber}</span>{' '}
                   <span className="text-zinc-500 dark:text-zinc-400">
                     × {line.qty} ({line.businessUnitName})
                   </span>

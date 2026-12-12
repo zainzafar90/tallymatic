@@ -26,12 +26,12 @@ const AUDIT_ENTITIES = [
   'integration_config', 'journal_entry', 'landed_cost', 'letter_of_credit', 'org_addon', 'org_member_policy',
   'org_smart_settings', 'org_subscription', 'organization', 'outbound_message', 'post_dated_cheque', 'price_list',
   'price_list_customers', 'price_list_rates', 'project', 'purchase_order', 'quarantine_lot_rma', 'recurring_template', 'role', 'role_permissions',
-  'sales_credit', 'sales_invoice', 'sales_order', 'sales_quotation', 'sales_receipt', 'sales_target', 'stock_adjustment',
+  'sales_credit', 'sales_invoice', 'sales_order', 'sales_quotation', 'sales_receipt', 'receipt_batch', 'sales_target', 'stock_adjustment',
   'stock_transfer', 'supplier_bill', 'supplier_credit', 'supplier_payment', 'supplier_rma', 'task', 'tax_rate', 'uom',
   'warehouse', 'wht_remittance',
 ];
 
-export const GENERATED_VALUE_CODES = ['shop_cashbox', 'direct_claim'] as const;
+export const GENERATED_VALUE_CODES = ['shop_cashbox', 'direct_claim', 'unassigned_lot', 'uncategorized'] as const;
 
 export type GeneratedValueCode = (typeof GENERATED_VALUE_CODES)[number];
 

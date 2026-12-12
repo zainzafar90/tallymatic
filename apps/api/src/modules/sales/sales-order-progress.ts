@@ -1,8 +1,23 @@
 import { advanceSalesOrder } from '@tezaccount/accounting-core';
-import { auditLogs, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
-import { and, asc, eq } from 'drizzle-orm';
+import { auditLogs, fulfillmentNotes, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
+
+export async function assertOrderReopenedTx(
+  tx: TezAccountTx,
+  order: Pick<typeof salesOrders.$inferSelect, 'organizationId' | 'id'>,
+  date: string
+) {
+  const [reversal] = await tx.select({ id: fulfillmentNotes.id }).from(fulfillmentNotes).where(and(
+    eq(fulfillmentNotes.organizationId, order.organizationId), eq(fulfillmentNotes.sourceOrderId, order.id),
+    eq(fulfillmentNotes.docType, 'GDN'), gt(fulfillmentNotes.dispatchVoidedOn, date)
+  )).limit(1);
+
+  if (reversal) {
+    throw new StateConflictError('The document date cannot precede the previous dispatch reversal', 'ORDER_NOT_REOPENED');
+  }
+}
 
 export async function recordSalesOrderProgressTx(
   tx: TezAccountTx,

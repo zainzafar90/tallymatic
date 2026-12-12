@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   priceListItems,
   priceLists,
@@ -7,8 +7,12 @@ import {
   warehouses,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
+import { INVENTORY_MOVEMENTS, minorToNumber } from '@tezaccount/shared';
 import { reconstructHistoricalLayersTx } from './historical-stock.helper.js';
+import { inventoryMovementsTx } from './inventory-movements.js';
+import { productDirectoryTx, reportProductsTx } from './product-directory-report.js';
+import { groupRows, reportTable } from './report-table.js';
+import { runSerialReportTx } from './serial-report.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runInventoryVariantTx(
@@ -17,22 +21,31 @@ export async function runInventoryVariantTx(
   variant: string,
   asOfDate: string
 ): Promise<ReportExecutionResult> {
-  const [prodRows, whRows, histLayers] = await Promise.all([
-    tx.select().from(products).where(eq(products.organizationId, req.organizationId)),
-    tx.select().from(warehouses).where(eq(warehouses.organizationId, req.organizationId)),
-    reconstructHistoricalLayersTx(tx, req.organizationId, asOfDate),
-  ]);
-  const prodById = new Map(prodRows.map((p) => [p.id, p]));
-  const whById = new Map(whRows.map((w) => [w.id, w]));
-  const sellableLayers = histLayers.filter((l) => whById.get(l.warehouseId)?.warehouseType !== 'quarantine_claim');
+  if (req.engineId === 'serial_trace') {
+    return runSerialReportTx(tx, req, variant, asOfDate);
+  }
+
+  if (INVENTORY_MOVEMENTS.includes(variant)) {
+    return inventoryMovementsTx(tx, req, variant, asOfDate);
+  }
+
+  if (['products_list', 'product_rates', 'multi_unit_price'].includes(variant)) {
+    return productDirectoryTx(tx, req, variant);
+  }
+
+  const where = await reportProductsTx(tx, req);
+  const prodRows = await tx.select().from(products).where(where).orderBy(products.code);
+  const prodById = new Map(prodRows.map(p => [p.id, p]));
 
   if (variant === 'price_list') {
     const [lists, items] = await Promise.all([
       tx.select().from(priceLists).where(eq(priceLists.organizationId, req.organizationId)),
-      tx.select().from(priceListItems).where(eq(priceListItems.organizationId, req.organizationId)),
+      tx.select({ item: priceListItems }).from(priceListItems)
+        .innerJoin(products, and(eq(products.id, priceListItems.productId), where))
+        .where(eq(priceListItems.organizationId, req.organizationId)).orderBy(priceListItems.priceListId, products.code),
     ]);
     const listById = new Map(lists.map((pl) => [pl.id, pl]));
-    const rows = items.map((item) => {
+    const rows = items.map(({ item }) => {
       const pl = listById.get(item.priceListId);
       const prod = prodById.get(item.productId);
 
@@ -55,6 +68,35 @@ export async function runInventoryVariantTx(
       rows,
       totals: { priceLists: lists.length, customRates: rows.length },
     };
+  }
+
+  const whRows = await tx.select().from(warehouses).where(and(
+    eq(warehouses.organizationId, req.organizationId), req.warehouseId ? eq(warehouses.id, req.warehouseId) : undefined
+  ));
+  const whById = new Map(whRows.map(w => [w.id, w]));
+  const history = await reconstructHistoricalLayersTx(tx, req.organizationId, asOfDate, req);
+  const scoped = history.filter(l => prodById.has(l.productId) && whById.has(l.warehouseId))
+    .sort((a, b) => a.layerDate.localeCompare(b.layerDate) || a.id.localeCompare(b.id));
+  const quarantine = (id: string) => whById.get(id)?.warehouseType === 'quarantine_claim';
+  const sellableLayers = scoped.filter(l => !quarantine(l.warehouseId));
+
+  if (variant === 'advanced_stock') {
+    const rows = groupRows(scoped, layer => layer.productId).map(group => {
+      const product = prodById.get(group[0].productId);
+      const total = group.reduce((sum, l) => sum + Math.round(l.qtyAsOf * 10000), 0);
+      const held = group.reduce((sum, l) => sum + (quarantine(l.warehouseId) ? Math.round(l.qtyAsOf * 10000) : 0), 0);
+
+      return {
+        sku: product?.code ?? '-', product: product?.name ?? '-', sellable: (total - held) / 10000,
+        quarantine: held / 10000, qty: total / 10000, value: minorToNumber(group.reduce((sum, l) => sum + l.valuationMinor, 0n)),
+      };
+    });
+
+    return reportTable(req, [
+      { key: 'sku', label: 'SKU' }, { key: 'product', label: 'Product' },
+      { key: 'sellable', label: 'Sellable Qty', type: 'number' }, { key: 'quarantine', label: 'Quarantine Qty', type: 'number' },
+      { key: 'qty', label: 'Total Qty', type: 'number' }, { key: 'value', label: 'Stock Value', type: 'number' },
+    ], rows, { products: rows.length, totalValue: minorToNumber(scoped.reduce((sum, l) => sum + l.valuationMinor, 0n)) });
   }
 
   if (variant === 'out_of_stock' || variant === 'low_stock') {
@@ -89,7 +131,8 @@ export async function runInventoryVariantTx(
   }
 
   if (variant === 'stock_by_batch') {
-    const lotRows = await tx.select().from(stockLots).where(eq(stockLots.organizationId, req.organizationId));
+    const lotRows = await tx.select().from(stockLots).where(and(eq(stockLots.organizationId, req.organizationId),
+      req.productId ? eq(stockLots.productId, req.productId) : undefined, req.warehouseId ? eq(stockLots.warehouseId, req.warehouseId) : undefined));
     const lotById = new Map(lotRows.map((l) => [l.id, l]));
     const rows = sellableLayers.map((l) => {
       const prod = prodById.get(l.productId);
@@ -114,7 +157,7 @@ export async function runInventoryVariantTx(
         { key: 'valuation', label: 'Value', type: 'number' },
       ],
       rows,
-      totals: { batches: rows.length, totalValue: Number(rows.reduce((a, r) => a + r.valuation, 0).toFixed(2)) },
+      totals: { batches: rows.length, totalValue: minorToNumber(sellableLayers.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
     };
   }
 
@@ -130,7 +173,7 @@ export async function runInventoryVariantTx(
 
   return {
     engineId: req.engineId,
-    title: req.engineId === 'serial_trace' ? 'Serial & Lot Traceability' : `FIFO & Landed Stock Valuation (As of ${asOfDate})`,
+    title: `FIFO & Landed Stock Valuation (As of ${asOfDate})`,
     titleParams: { asOf: asOfDate },
     presetName: req.presetName ?? 'Stock Valuation (By Location)',
     basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
@@ -141,6 +184,6 @@ export async function runInventoryVariantTx(
       { key: 'unitCost', label: 'Unit Cost', type: 'number' }, { key: 'valuation', label: 'Valuation', type: 'number' },
     ],
     rows,
-    totals: { layers: rows.length, totalValue: Number(rows.reduce((a, r) => a + r.valuation, 0).toFixed(2)) },
+    totals: { layers: rows.length, totalValue: minorToNumber(sellableLayers.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
   };
 }

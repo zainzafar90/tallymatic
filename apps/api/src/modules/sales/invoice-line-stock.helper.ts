@@ -23,6 +23,7 @@ export async function consumeInvoiceLineStockTx(
     product: typeof products.$inferSelect;
     consumeQtyBase: number;
     pinnedLotId?: string;
+    serialNumber?: string;
     preConsumed?: PreConsumedStockLine;
   }
 ): Promise<ConsumedInvoiceLineStock> {
@@ -46,6 +47,10 @@ export async function consumeInvoiceLineStockTx(
         .where(and(eq(stockLots.id, params.preConsumed.lotId), eq(stockLots.organizationId, params.organizationId)))
         .limit(1);
 
+      if (lot?.serialNumber && (preQty !== 1 || (params.serialNumber && params.serialNumber.toLowerCase() !== lot.serialNumber.toLowerCase()))) {
+        throw new DomainError('Serial must match the dispatch', 400, 'GDN_SERIAL_MISMATCH');
+      }
+
       chosenLot = lot ?? null;
     }
 
@@ -63,9 +68,9 @@ export async function consumeInvoiceLineStockTx(
   const stockRes = await consumeInventoryTx(tx, {
     productId: params.product.id,
     warehouseId: params.warehouseId,
-    qty: params.consumeQtyBase,
+    qty: params.consumeQtyBase, singleSerialLine: true,
     method,
-    pinnedLotId: params.pinnedLotId,
+    pinnedLotId: params.pinnedLotId, serialNumber: params.serialNumber,
     excludeExpiredAsOf: params.invoiceDate,
   });
 

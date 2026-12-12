@@ -1,19 +1,23 @@
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { DocumentDraftRef } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { recordTranchePaymentInTx, type RecordTrancheCommand } from './tranche-payment-tx.js';
 
 export type { RecordTrancheCommand } from './tranche-payment-tx.js';
 
-export async function recordTranchePayment(db: TezAccountDb, input: RecordTrancheCommand) {
+export async function recordTranchePayment(db: TezAccountDb, input: RecordTrancheCommand & { draft?: DocumentDraftRef }) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, statusCode, replayed } = await runIdempotentTx(tx, {
       organizationId: input.organizationId,
       scope: 'tranche_payment',
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey: draftPostingKey(input),
       requestPayload: {
+        draft: draftFingerprint(input),
+        holdAsAdvance: input.holdAsAdvance || undefined,
         branchId: input.branchId ?? null,
         customerId: input.customerId,
         invoiceId: input.invoiceId ?? null,
@@ -39,6 +43,8 @@ export async function recordTranchePayment(db: TezAccountDb, input: RecordTranch
             'FUTURE_PAYMENT_DATE'
           );
         }
+
+        await consumeDocumentDraftTx(tx, input, 'receipt');
 
         return recordTranchePaymentInTx(tx, input);
       },

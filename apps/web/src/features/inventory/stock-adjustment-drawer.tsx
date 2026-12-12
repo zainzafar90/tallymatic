@@ -36,6 +36,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
   const [offsetAccountCode, setOffsetAccountCode] = useState('');
   const [qty, setQty] = useState('1');
   const [unitCost, setUnitCost] = useState('');
+  const [serialNumber, setSerialNumber] = useState('');
   const [lotCode, setLotCode] = useState('');
   const [warrantyDays, setWarrantyDays] = useState('90');
   const [reference, setReference] = useState('');
@@ -49,7 +50,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
     [data.products]
   );
   const warehouseOptions = data.warehouses
-    .filter((w) => w.status === 'active')
+    .filter(w => w.status === 'active' && (direction === 'out' || w.warehouseType !== 'quarantine_claim'))
     .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
 
   const needsPick = !productId || (kind === 'product_uom' && !uomId);
@@ -70,6 +71,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
           offsetAccountCode: offsetAccountCode || undefined,
           qty: Number(qty),
           unitCostMajor: direction === 'in' ? unitCost : undefined,
+          serialNumber: serialNumber.trim() || undefined,
           lotCode: lotCode.trim() || undefined,
           supplierWarrantyDays: direction === 'in' && warrantyDays ? Number(warrantyDays) : undefined,
           reference: reference.trim() || undefined,
@@ -106,7 +108,13 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
               <Select
                 label={t('drawers.adjustment.type')}
                 value={direction}
-                onChange={(v) => setDirection(v as 'in' | 'out')}
+                onChange={value => {
+                  if (value === 'in' && data.warehouses.some(w => w.id === warehouseId && w.warehouseType === 'quarantine_claim')) {
+                    setWarehouseId(defaultWh?.id ?? '');
+                  }
+
+                  setDirection(value as 'in' | 'out');
+                }}
                 options={[
                   { value: 'in', label: t('drawers.adjustment.typeIn') },
                   { value: 'out', label: t('drawers.adjustment.typeOut') },
@@ -135,6 +143,7 @@ export function StockAdjustmentDrawer({ kind, data, onClose }: StockAdjustmentDr
                 <Input label={t('drawers.adjustment.warrantyDays')} type="number" min={0} isMono value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value)} />
               </div>
             )}
+            <Input label={t('history.serial')} maxLength={120} isMono value={serialNumber} onChange={e => setSerialNumber(e.target.value)} />
             <Input label={t('drawers.adjustment.reference')} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('drawers.adjustment.referencePlaceholder')} />
           </>
         )}

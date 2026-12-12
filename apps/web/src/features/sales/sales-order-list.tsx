@@ -1,5 +1,6 @@
 import { formatMinor } from '@tezaccount/shared';
 import { Truck } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
@@ -8,6 +9,8 @@ import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { StatusBadge } from '../../components/ui/status-badge';
+import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
+import { DispatchDialog } from './dispatch-dialog';
 import type { SalesOrderRegister } from './sales.api';
 import type { useSalesPipelineMutations } from './sales.queries';
 import type { useSalesRegisterFilters } from './use-sales-register-filters';
@@ -22,6 +25,8 @@ interface Props {
 export function SalesOrderList({ data, filters, mutations, refreshing }: Props) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
+  const [target, setTarget] = useState<SalesOrderRegister['orders'][number] | null>(null);
+  const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const { dispatchOrder, invoiceOrder } = mutations;
   const busy = refreshing || dispatchOrder.isPending || invoiceOrder.isPending;
   const today = todayPktIsoDate();
@@ -62,12 +67,12 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
                 <bdi className="font-mono-num font-semibold">{formatMinor(BigInt(order.totalMinor), currencyPrefix)}</bdi>
                 {statusBadge(order.status)}
                 {order.actions?.canDispatch && (
-                  <Button size="xs" variant="outline" disabled={busy} onClick={() => dispatchOrder.mutate({ orderId: order.id, docDate: today })}>
+                  <Button size="xs" variant="outline" disabled={busy} onClick={() => setTarget(order)}>
                     <Truck className="size-3" /> {t('pipeline.dispatch')}
                   </Button>
                 )}
                 {order.actions?.canInvoice && (
-                  <Button size="xs" variant="primary" disabled={busy} onClick={() => invoiceOrder.mutate({ orderId: order.id, invoiceDate: today })}>
+                  <Button size="xs" variant="primary" disabled={busy} onClick={() => invoiceOrder.mutate({ orderId: order.id, expectedVersion: order.version, invoiceDate: today })}>
                     {t('print.invoice')}
                   </Button>
                 )}
@@ -84,13 +89,29 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
           <div className="mt-2 divide-y divide-zinc-950/5 dark:divide-white/5">
             {data.dispatches.map(note => (
               <div key={note.id} className="flex flex-wrap items-center justify-between gap-1 py-2 text-xs">
-                <span><strong>{note.docNumber}</strong> · {note.customerName} (<DateText value={note.docDate} />)</span>
+                <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+                  <span><strong>{note.docNumber}</strong> · {note.customerName} (<DateText value={note.docDate} />)</span>
+                  <p className="text-zinc-500 dark:text-zinc-400">
+                    {[note.orderNumber, note.warehouse, note.invoiceNumber].filter(Boolean).join(' · ')}
+                    {note.voidDate && <> · {t('pipeline.voidedOn')} <DateText value={note.voidDate} /></>}
+                  </p>
+                  {note.notes && <p>{note.notes}</p>}
+                </div>
                 <StatusBadge status={note.status} />
+                {note.canVoid && (
+                  <Button size="xs" variant="dangerOutline" disabled={busy} onClick={() => setVoidTarget({
+                    title: t('pipeline.voidDispatch'), subtitle: t('pipeline.voidInfo', { number: note.docNumber }),
+                    endpoint: '/api/sales/orders/' + note.orderId + '/dispatch/' + note.id + '/void',
+                    voucherNo: note.docNumber, defaultDate: today,
+                  })}>{t('pipeline.voidDispatch')}</Button>
+                )}
               </div>
             ))}
           </div>
         </div>
       )}
+      {target && <DispatchDialog order={target} warehouses={data.warehouses} mutation={dispatchOrder} onClose={() => setTarget(null)} />}
+      {voidTarget && <VoidDocumentDialog target={voidTarget} onClose={() => setVoidTarget(null)} />}
     </div>
   );
 }

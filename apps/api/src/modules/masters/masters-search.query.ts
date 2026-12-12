@@ -161,19 +161,19 @@ export async function searchMastersEntity(
               .where(and(eq(inventoryCostLayers.organizationId, organizationId), inArray(inventoryCostLayers.productId, prodIds), sql`${inventoryCostLayers.qtyRemainingBase} > 0`, ne(warehouses.warehouseType, 'quarantine_claim'), branchWarehouseId ? eq(inventoryCostLayers.warehouseId, branchWarehouseId) : undefined))
               .groupBy(inventoryCostLayers.productId),
             tx
-              .select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil })
+              .select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil })
               .from(stockLots)
               .where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), inArray(stockLots.productId, prodIds), sql`${stockLots.qtyRemainingBase} > 0`)),
           ])
         : [[], []];
 
       const stockByProd = new Map(stockAgg.map((r) => [r.productId, Number(r.qty)]));
-      const lotsByProd = new Map<string, Array<{ id: string; lotCode: string; qtyRemaining: number; supplierWarrantyUntil: string | null }>>();
+      const lotsByProd = new Map<string, Array<{ id: string; lotCode: string; serialNumber: string | null; qtyRemaining: number; supplierWarrantyUntil: string | null }>>();
 
       for (const l of lotRows) {
         const list = lotsByProd.get(l.productId) ?? [];
 
-        list.push({ id: l.id, lotCode: l.lotCode, qtyRemaining: Number(l.qtyRemainingBase), supplierWarrantyUntil: l.supplierWarrantyUntil });
+        list.push({ id: l.id, lotCode: l.lotCode, serialNumber: l.serialNumber, qtyRemaining: Number(l.qtyRemainingBase), supplierWarrantyUntil: l.supplierWarrantyUntil });
         lotsByProd.set(l.productId, list);
       }
 

@@ -83,6 +83,9 @@ async function returnFromLedger({ page, request }: Pick<PlaywrightTestArgs, 'pag
   expect(await selected.locator('p').first().evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   expect(await selected.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await drawer.getByRole('button', { name: /Warranty Claim \(Defective\)/ }).click();
+  await drawer.getByRole('button', { name: '1-for-1 Swap' }).click();
+  await expect(drawer.getByLabel('Replacement Stock Lot')).toBeVisible();
+  await drawer.getByRole('button', { name: 'Cut Off Invoice', exact: true }).click();
   await expect(drawer.getByRole('status')).toContainText('900.00');
   await expect(drawer.getByRole('status')).toContainText('1,400.00');
   await expect(drawer.getByRole('status')).toContainText('5,400.00');

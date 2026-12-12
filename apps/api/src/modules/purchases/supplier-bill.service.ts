@@ -1,19 +1,21 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { addDaysIso } from '@tezaccount/accounting-core';
 import {
-  auditLogs, businessUnits, invoiceUnitSlices, products, supplierBills, suppliers, withTenantTx, type TezAccountDb,
+  auditLogs, businessUnits, invoiceUnitSlices, products, purchaseBillAllocations, supplierBills, suppliers, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import type { CreateSupplierBillInput } from '@tezaccount/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import type { DocumentDraftRef, CreateSupplierBillInput } from '@tezaccount/shared';
+import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { persistBillFixedAssetsTx } from '../fixed-assets/bill-asset-persist.helper.js';
 import { resolveEffectiveExchangeRateTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { persistSupplierBillExpenseLinesTx, prepareSupplierBillExpenseLinesTx } from './supplier-bill-expense.helper.js';
-import { appendCreditorJournalLines, createDualClockLotsAndLayersTx, prepareSupplierBillLines } from './supplier-bill-helpers.js';
-import { reconcileLinkedPurchaseOrderTx } from './supplier-bill-reconcile.js';
+import { appendCreditorJournalLines, prepareSupplierBillLines } from './supplier-bill-helpers.js';
+import { prepareOrderBillTx } from './goods-receipt-billing.js';
+import { createDualClockLotsAndLayersTx } from './purchase-stock.js';
 import { recordSupplierPaymentInTx } from './supplier-payment.service.js';
 
 export interface CreateSupplierBillCommand extends CreateSupplierBillInput {
@@ -22,12 +24,25 @@ export interface CreateSupplierBillCommand extends CreateSupplierBillInput {
   idempotencyKey?: string;
 }
 
-export async function createSupplierBill(db: TezAccountDb, input: CreateSupplierBillCommand) {
+export async function createSupplierBill(db: TezAccountDb, input: CreateSupplierBillCommand & { draft?: DocumentDraftRef }) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actorId, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId, scope: 'POST:/api/purchases/bills', idempotencyKey, requestPayload: payload, statusCode: 201,
+      organizationId, scope: 'POST:/api/purchases/bills', idempotencyKey: draftPostingKey(input),
+      requestPayload: { ...payload, idempotencyKey: undefined, draft: draftFingerprint(input) }, statusCode: 201,
       execute: async () => {
+        const draft = await consumeDocumentDraftTx(tx, input, 'bill');
+
+        if (draft?.kind === 'bill') {
+          const received = draft.receipt;
+          const stale = received && payload.lines.some(line => !received.lines.some(saved =>
+            saved.id === line.receiptLineId && saved.expectedBilled === line.expectedBilled));
+
+          if (draft.sourcePoId !== (payload.sourcePoId ?? '') || received?.id !== payload.sourceReceiptId || stale) {
+            throw new StateConflictError('The draft source has changed. Save the updated draft before posting.');
+          }
+        }
+
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const [supplier] = await tx.select().from(suppliers)
           .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId)))
@@ -44,10 +59,11 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
         const fx = await resolveEffectiveExchangeRateTx(tx, {
           organizationId, currencyCode: payload.currencyCode, asOfDate: payload.billDate, explicitRate: payload.exchangeRate,
         });
+        const { lines, allocations } = await prepareOrderBillTx(tx, payload, defaults.branchId, fx);
         const productIds = [...new Set(payload.lines.map((l) => l.productId))];
         const [prodRows, unitRows] = await Promise.all([
           productIds.length > 0
-            ? tx.select().from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds)))
+            ? tx.select().from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds))).orderBy(asc(products.id)).for('no key update')
             : Promise.resolve([]),
           tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
         ]);
@@ -66,7 +82,7 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
         const billNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'VI', payload.billDate);
         const dueDate = payload.dueDate ?? addDaysIso(payload.billDate, supplier.termDays);
         const productRes = prepareSupplierBillLines({
-          billNumber, billDate: payload.billDate, fx, supplier, lines: payload.lines,
+          billNumber, billDate: payload.billDate, fx, supplier, lines,
           prodById: new Map(prodRows.map((p) => [p.id, p])), fallbackUnitId: fallbackUnit.id,
         });
         const expRes = await prepareSupplierBillExpenseLinesTx(tx, {
@@ -87,12 +103,6 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
         const subtotalMinor = productRes.subtotalMinor + expRes.subtotalMinor;
         const taxMinor = productRes.taxMinor + expRes.taxMinor;
         const totalMinor = subtotalMinor + taxMinor;
-
-        if (payload.sourcePoId) {
-          await reconcileLinkedPurchaseOrderTx(tx, {
-            sourcePoId: payload.sourcePoId, supplierId: supplier.id, allowOverbilling: payload.allowOverbilling, lines: prepared,
-          });
-        }
 
         const journal = await postJournalInTx(tx, {
           organizationId, branchId: defaults.branchId, actorId, voucherType: 'VI', voucherNo: billNumber,
@@ -127,12 +137,18 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
           journalEntryId: journal.id, actorId, pendingAssets: expRes.pendingAssets,
         });
 
-        await createDualClockLotsAndLayersTx(tx, {
-          organizationId, warehouseId: defaults.mainWarehouseId, supplierId: supplier.id, billId: bill.id, billDate: payload.billDate, lines: prepared,
+        if (allocations.length) {
+          await tx.insert(purchaseBillAllocations).values(allocations.map(a => ({ ...a, organizationId, billId: bill.id })));
+        }
+
+        const lots = payload.sourceReceiptId ? [] : await createDualClockLotsAndLayersTx(tx, {
+          organizationId, warehouseId: defaults.mainWarehouseId, supplierId: supplier.id, sourceType: 'VI',
+          sourceId: bill.id, receivedDate: payload.billDate, lines: prepared,
         });
+
         await tx.insert(auditLogs).values({
           organizationId, actorId, eventType: 'post', entityType: 'supplier_bill', entityId: bill.id,
-          diffJson: { billNumber, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr, totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(), lotsCreated: prepared.length, expenseLines: expRes.preparedExpenses.length, assetsCreated },
+          diffJson: { billNumber, receiptId: payload.sourceReceiptId, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr, totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(), lotsCreated: lots.length, expenseLines: expRes.preparedExpenses.length, assetsCreated },
         });
 
         if (payload.inlinePayment) {
@@ -149,7 +165,7 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
         return {
           id: bill.id, billNumber, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr,
           totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(),
-          lotsCreated: prepared.length, expenseLines: expRes.preparedExpenses.length, assetsCreated,
+          lotsCreated: lots.length, expenseLines: expRes.preparedExpenses.length, assetsCreated,
         };
       },
     });

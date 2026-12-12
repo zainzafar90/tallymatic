@@ -153,6 +153,8 @@ export async function createReplacementStockLotTx(
     organizationId: string;
     productId: string;
     standardWarehouseId: string;
+    originalSerial: string | null;
+    replacementSerial?: string;
     supplierId: string | null;
     lotCode: string;
     settledDate: string;
@@ -163,10 +165,14 @@ export async function createReplacementStockLotTx(
     totalCostMinor: bigint;
   }
 ): Promise<void> {
+  if (params.originalSerial && !params.replacementSerial) {
+    throw new DomainError('Enter the serial of the replacement unit', 400, 'REPLACEMENT_SERIAL_REQUIRED');
+  }
+
   const unitCostMinor = params.qtyScaled > 0n ? (params.totalCostMinor * QTY_SCALE) / params.qtyScaled : 0n;
   const [newLot] = await tx.insert(stockLots).values({
     organizationId: params.organizationId, productId: params.productId, warehouseId: params.standardWarehouseId,
-    supplierId: params.supplierId, lotCode: params.lotCode, receivedDate: params.settledDate,
+    supplierId: params.supplierId, serialNumber: params.replacementSerial, lotCode: params.lotCode, receivedDate: params.settledDate,
     supplierWarrantyUntil: addDaysIso(params.settledDate, params.freshWarrantyDays),
     sourceDocType: 'CLM', sourceDocId: params.sourceDocId, qtyReceivedBase: params.qtyBase, qtyRemainingBase: params.qtyBase,
   }).returning();

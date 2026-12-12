@@ -13,6 +13,10 @@ import {
 
 export type SalesInvoicePdfDetail = Awaited<ReturnType<typeof getSalesInvoiceDetail>>;
 
+export function printedLotCode(line: SalesInvoicePdfDetail['lines'][number]) {
+  return line.serialNumber?.trim().toLowerCase() === line.lotCode.trim().toLowerCase() ? '' : line.lotCode;
+}
+
 function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
   const m = 10;
   const w = THERMAL_80MM_W - m * 2;
@@ -50,8 +54,14 @@ function drawThermalBody(doc: PdfDoc, d: SalesInvoicePdfDetail): number {
     doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#09090b').text(safeText(line.productName, line.productCode || 'Item'), m, doc.y, { width: w });
     drawThermalTwoCol(doc, m, w, `${line.qty} x ${formatMoney(line.unitPrice, '')}`, formatMoney(line.lineTotal, ''), { leftFont: 'Courier', rightFont: 'Courier-Bold' });
 
+    if (line.serialNumber) {
+      doc.font('Courier').fontSize(7).text(safeText('S/N ' + line.serialNumber), m, doc.y, { width: w });
+    }
+
     if (line.claimExpiresAt) {
-      doc.font('Helvetica').fontSize(6.5).fillColor('#047857').text(safeText(`Warranty until ${fmtDate(line.claimExpiresAt)}${line.lotCode ? ` | Lot ${line.lotCode}` : ''}`), m, doc.y, { width: w });
+      const lot = printedLotCode(line);
+
+      doc.font('Helvetica').fontSize(6.5).fillColor('#047857').text(safeText(`Warranty until ${fmtDate(line.claimExpiresAt)}${lot ? ` | Lot ${lot}` : ''}`), m, doc.y, { width: w });
     }
 
     doc.y += 2;

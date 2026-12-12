@@ -14,7 +14,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { recordRmaCreditTx } from './rma-credit-document.js';
+import { recordRmaCreditTx, recordQuarantineUsageTx } from './rma-credit-document.js';
 import { toScaledQty } from './claim-validation.js';
 import {
   createReplacementStockLotTx,
@@ -37,6 +37,7 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
       scope: 'supplier_rma',
       idempotencyKey: input.idempotencyKey,
       requestPayload: {
+        replacementSerial: input.replacementSerial,
         claimId: input.claimId,
         settledDate: input.settledDate,
         outcome: input.outcome,
@@ -145,8 +146,15 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
             })
           : undefined;
 
+        if (!creditId) {
+          await recordQuarantineUsageTx(tx, {
+            organizationId: input.organizationId, settledDate: input.settledDate, journalId: journal?.id, relieved,
+          });
+        }
+
         if (input.outcome === 'supplier_replacement') {
           await createReplacementStockLotTx(tx, {
+            originalSerial: relieved.qLot.serialNumber, replacementSerial: input.replacementSerial,
             organizationId: input.organizationId,
             productId: product.id,
             standardWarehouseId,

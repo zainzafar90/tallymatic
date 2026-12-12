@@ -15,6 +15,7 @@ export function usePriceListPage(prefix: string, pageSize: number) {
 
   return {
     search,
+    isSearchPending: search.trim() !== q,
     onSearch,
     filter: { q, limit: String(pageSize), offset: String(pageSize * page) },
     pagination: { page, pageSize, onPageChange: (next: number) => setPage(String(next)) },

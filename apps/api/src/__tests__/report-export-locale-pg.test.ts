@@ -2,6 +2,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '@tezaccount/db';
 import { createCatalogLookup } from '@tezaccount/shared';
+import { extractPdfText } from './pdf-text.helper.js';
 import { createApp } from '../app.js';
 import { verifyZipEntries } from '../modules/reports/zip-store.js';
 import { localizeReport } from '../modules/reports/report-localize.helper.js';
@@ -60,6 +61,19 @@ describe('Report export localization (unit)', () => {
     expect(ur.rows[0]).toMatchObject({ group: RM('values.asset', ''), account: 'Cash', balance: -1250.5 });
     expect(ur.rows[1]?.account).toBe(RM('values.current_period_net_profit', ''));
     expect(ur.totals).toEqual({ [RM('totals.balanced', '')]: RM('values.yes', '') });
+  });
+
+  it('prints every column and complete amounts on wide English and Roman Urdu reports', async () => {
+    const columns = Array.from({ length: 15 }, (_, i) => ({ key: 'm' + i, label: 'Measure ' + i, type: 'number' as const }));
+    const wide = { ...balanceSheet, columns, rows: [{ m14: -123456789012345.67 }] };
+    const last = String(wide.rows[0]?.m14);
+    const en = pdfStreams(await renderReportPdfBuffer(wide));
+    const roman = extractPdfText(await renderReportPdfBuffer(wide, 'roman'));
+
+    expect(en).toContain('Measure 14');
+    expect(roman).toContain('Measure 14');
+    expect(en).toContain(last);
+    expect(roman).toContain(last);
   });
 
   it('renders Roman Urdu PDFs', async () => {

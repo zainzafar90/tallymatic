@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { minorToNumber } from '@tezaccount/shared';
+import { useDocumentDraft } from '../drafts/use-document-draft';
+import { DocumentDraftPanel } from '../drafts/document-draft-panel';
+import { journalDraftTotals } from './journal-draft-totals';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -38,10 +42,9 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
   const { currencyPrefix } = useLocale();
   const { postJournal } = useManualJournalMutations();
 
-  const totalDr = lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0);
-  const totalCr = lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0);
-  const isBalanced = totalDr > 0 && Math.abs(totalDr - totalCr) < 0.005;
-  const canPost = isBalanced && lines.every((l) => l.accountCode);
+  const drafts = useDocumentDraft();
+  const { totalDr, totalCr, isBalanced } = journalDraftTotals(lines);
+  const canPost = isBalanced && !drafts.open && memo.trim().length >= 2 && lines.every(l => l.accountCode);
 
   const accountOptions = register.accounts.map((a) => ({
     value: a.code,
@@ -69,7 +72,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
 
     try {
       const res = await postJournal.mutateAsync({
-        entryDate,
+        entryDate, draft: drafts.source,
         memo,
         lines: lines.map((line) => ({
           accountCode: line.accountCode,
@@ -79,7 +82,10 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
       });
 
       toast.success(t('manual.posted', { voucherNo: res.journal.voucherNo }));
+      drafts.reset();
       setMemo('');
+      setLines([{ accountCode: '', debit: '', credit: '' }, { accountCode: '', debit: '', credit: '' }]);
+      setEntryDate(register.today);
       onClose();
     } catch (error) {
       toast.error(apiErrorMessage(error));
@@ -94,6 +100,20 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
       size="2xl"
       onClose={onClose}
     >
+      <div className="mb-4">
+        <DocumentDraftPanel
+          state={drafts} payload={{ kind: 'journal', entryDate, memo, lines }} disabled={postJournal.isPending}
+          onRestore={({ payload, template }) => {
+            if (payload.kind !== 'journal') {
+              throw new Error('Journal draft required');
+            }
+
+            setEntryDate(template ? register.today : payload.entryDate);
+            setMemo(payload.memo);
+            setLines(payload.lines);
+          }}
+        />
+      </div>
       <form {...formProps} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Input id="jv-date" type="date" label={t('manual.entryDate')} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required />
@@ -153,8 +173,8 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
             <Plus className="size-3.5" /> {t('manual.addLine')}
           </Button>
           <div className="flex items-center gap-3 font-mono-num">
-            <span>{t('manual.drTotal', { amount: formatDisplayCurrency(totalDr, currencyPrefix) })}</span>
-            <span>{t('manual.crTotal', { amount: formatDisplayCurrency(totalCr, currencyPrefix) })}</span>
+            <span>{t('manual.drTotal', { amount: formatDisplayCurrency(minorToNumber(totalDr), currencyPrefix) })}</span>
+            <span>{t('manual.crTotal', { amount: formatDisplayCurrency(minorToNumber(totalCr), currencyPrefix) })}</span>
             <Badge color={isBalanced ? 'emerald' : 'rose'}>
               {isBalanced ? t('manual.balanced') : t('manual.outOfBalance')}
             </Badge>

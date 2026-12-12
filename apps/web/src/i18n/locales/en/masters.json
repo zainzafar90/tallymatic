@@ -150,6 +150,7 @@
     },
     "supplierWarranty": "Supplier Warranty (days)",
     "customerWarranty": "Customer Warranty (days)",
+    "trackSerials": "Require a serial number for each new unit received",
     "trackExpiry": "Track Shelf Expiry Dates (sell oldest expiring batches first)",
     "priority": "Payment Priority Order",
     "colorHex": "Tag Color Hex",

@@ -10,6 +10,34 @@ export const PURCHASE_REGISTER_OPTIONS = {
   payments: ['posted', 'voided'],
 } as const;
 
+const purchaseQtySchema = minQtySchema.max(900_000_000_000).refine(qty => Number(qty.toFixed(4)) === qty, {
+  message: 'Quantities accept up to four decimal places',
+});
+
+const receiptLotFields = {
+  lotCode: z.string().trim().min(1).max(80).optional(),
+  serialNumber: z.string().trim().min(1).max(120).optional(),
+  mfgDate: isoDateSchema.optional(),
+  shelfExpiryDate: isoDateSchema.optional(),
+  supplierWarrantyDays: z.number().int().min(0).max(3650).optional(),
+  supplierWarrantyUntil: isoDateSchema.optional(),
+};
+
+export const createGoodsReceiptSchema = z.object({
+  sourcePoId: z.string().uuid(),
+  supplierId: z.string().uuid(),
+  receiptDate: isoDateSchema,
+  notes: z.string().trim().max(1000).optional(),
+  lines: z.array(z.object({
+    orderLineId: z.string().uuid(),
+    expectedReceived: z.number().finite().nonnegative(),
+    qty: purchaseQtySchema,
+    ...receiptLotFields,
+  })).min(1).max(500),
+});
+
+export type CreateGoodsReceiptInput = z.infer<typeof createGoodsReceiptSchema>;
+
 export const createPurchaseOrderSchema = z.object({
   supplierId: z.string().uuid(),
   orderDate: isoDateSchema,
@@ -22,7 +50,7 @@ export const createPurchaseOrderSchema = z.object({
     .array(
       z.object({
         productId: z.string().uuid(),
-        qty: minQtySchema,
+        qty: purchaseQtySchema,
         unitCostMajor: positiveMoneySchema.optional(),
         unitCostMinor: minorStringSchema.optional(),
       })
@@ -66,6 +94,7 @@ export const createSupplierBillSchema = z
   .object({
     supplierId: z.string().uuid(),
     sourcePoId: z.string().uuid().optional(),
+    sourceReceiptId: z.string().uuid().optional(),
     allowOverbilling: z.boolean().default(false),
     billDate: isoDateSchema,
     dueDate: isoDateSchema.optional(),
@@ -79,15 +108,13 @@ export const createSupplierBillSchema = z
         z.object({
           productId: z.string().uuid(),
           businessUnitId: z.string().uuid().optional(),
-          qty: minQtySchema,
+          qty: purchaseQtySchema,
           unitCostMajor: positiveMoneySchema.optional(),
           unitCostMinor: minorStringSchema.optional(),
           taxRatePct: z.number().min(0).max(100).default(0),
-          lotCode: z.string().trim().max(80).optional(),
-          mfgDate: isoDateSchema.optional(),
-          shelfExpiryDate: isoDateSchema.optional(),
-          supplierWarrantyDays: z.number().int().min(0).max(3650).optional(),
-          supplierWarrantyUntil: isoDateSchema.optional(),
+          receiptLineId: z.string().uuid().optional(),
+          expectedBilled: z.number().finite().nonnegative().optional(),
+          ...receiptLotFields,
         })
       )
       .default([]),
@@ -103,6 +130,11 @@ export const createSupplierBillSchema = z
         notes: z.string().max(500).optional(),
       })
       .optional(),
+  })
+  .refine((v) => v.sourceReceiptId
+    ? v.sourcePoId && !v.allowOverbilling && v.lines.length > 0 && v.lines.every(l => l.receiptLineId && l.expectedBilled !== undefined)
+    : v.lines.every(l => !l.receiptLineId && l.expectedBilled === undefined), {
+    message: 'Bill only selected lines from one Goods Receipt Note against its Purchase Order',
   })
   .refine((v) => v.lines.length + v.expenseLines.length >= 1, {
     message: 'Supplier bill requires at least one product or expense line',

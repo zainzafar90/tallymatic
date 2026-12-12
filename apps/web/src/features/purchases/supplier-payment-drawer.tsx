@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useReducer } from 'react';
 import type { ParseKeys } from 'i18next';
-import { CURRENCIES_148, CURRENCY_BY_CODE, minorToDecimalString, toMinor, type PaymentMode, type TrancheAllocationMode } from '@tezaccount/shared';
+import { CURRENCIES_148, CURRENCY_BY_CODE, minorToDecimalString, minorToNumber, toMinor, type PaymentDraft, type PaymentMode, type TrancheAllocationMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -11,6 +11,8 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { bankOnlyAccounts, resolvePayAccount } from '../sales/payment-method-account';
+import { DocumentDraftPanel } from '../drafts/document-draft-panel';
+import { useDocumentDraft } from '../drafts/use-document-draft';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useRecordSupplierPaymentMutation } from './purchases.queries';
@@ -51,18 +53,14 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const defaultSupplier = initialSupplierId ? data.suppliers.find((s) => s.id === initialSupplierId) : undefined;
   const initDefaults = defaultSupplier ? resolveSupplierPaymentDefaults(data, defaultSupplier.id, true) : null;
 
-  const [supplierId, setSupplierId] = useState(defaultSupplier?.id ?? '');
-  const [paymentDate, setPaymentDate] = useState(data.today);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>(initDefaults?.preferBank ? 'bank_transfer' : 'cash');
-  const [cashMajor, setCashMajor] = useState(initDefaults?.amount ?? '');
-  const [whtPreset, setWhtPreset] = useState('0');
-  const [whtMajor, setWhtMajor] = useState('0');
-  const [bankCode, setBankCode] = useState('');
-  const [allocationMode, setAllocationMode] = useState<TrancheAllocationMode>('pro_rata');
-  const [currencyCode, setCurrencyCode] = useState(initDefaults?.currencyCode ?? 'PKR');
-  const [exchangeRate, setExchangeRate] = useState('');
-  const [notes, setNotes] = useState('');
-
+  const draft = useDocumentDraft();
+  const [values, update] = useReducer((state: PaymentDraft, patch: Partial<PaymentDraft>) => ({ ...state, ...patch }), {
+    kind: 'payment', supplierId: defaultSupplier?.id ?? '', paymentDate: data.today,
+    paymentMode: initDefaults?.preferBank ? 'bank_transfer' : 'cash', cashMajor: initDefaults?.amount ?? '',
+    whtPreset: '0', whtMajor: '0', bankCode: '', allocationMode: 'pro_rata',
+    currencyCode: initDefaults?.currencyCode ?? 'PKR', exchangeRate: '', notes: '',
+  });
+  const { supplierId, paymentDate, paymentMode, cashMajor, whtPreset, whtMajor, bankCode, allocationMode, currencyCode, exchangeRate, notes } = values;
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'common']);
   const fxEnabled = Boolean(useSmartSettings().data?.modules.fx);
@@ -70,7 +68,10 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
 
   const isForeign = currencyCode !== 'PKR';
   const displayPrefix = isForeign ? currencyCode : currencyPrefix;
-  const totalSettled = (Number(cashMajor) || 0) + (Number(whtMajor) || 0);
+  const digits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits ?? 2;
+  const parseAmount = (raw: string) => (/^\d+(?:\.\d+)?$/.test(raw.trim()) ? toMinor(raw.trim(), digits) : 0n);
+  const grossMinor = parseAmount(cashMajor) + parseAmount(whtMajor);
+  const totalSettled = minorToNumber(grossMinor, digits);
   const supplierOptions = data.suppliers.map((s) => ({
     value: s.id,
     label: s.businessName,
@@ -94,39 +95,24 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const basePreview = isForeign && !isSameForeignBank ? previewForeignMajorBase(cashMajor, currencyCode, exchangeRate) : null;
 
   function handleSelectSupplier(nextId: string) {
-    setSupplierId(nextId);
     const next = resolveSupplierPaymentDefaults(data, nextId, fxEnabled);
 
-    setCurrencyCode(next.currencyCode);
-    setCashMajor(next.amount);
-    setExchangeRate('');
-    setWhtPreset('0');
-    setWhtMajor('0');
-
-    if (next.preferBank) {
-      setPaymentMode('bank_transfer');
-    }
+    update({
+      supplierId: nextId, currencyCode: next.currencyCode, cashMajor: next.amount, exchangeRate: '', whtPreset: '0', whtMajor: '0',
+      paymentMode: next.preferBank ? 'bank_transfer' : paymentMode,
+    });
   }
 
   function handlePresetChange(rateStr: string) {
-    setWhtPreset(rateStr);
-    const digits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits ?? 2;
-    const parseOpt = (raw: string) => (/^\d+(?:\.\d+)?$/.test(raw.trim()) ? toMinor(raw.trim(), digits) : 0n);
-    const rateBps = /^\d+(?:\.\d+)?$/.test(rateStr.trim()) ? toMinor(rateStr.trim(), 2) : 0n;
-    const grossMinor = parseOpt(cashMajor) + parseOpt(whtMajor);
+    const rateBps = toMinor(rateStr, 2);
+    const whtMinor = (grossMinor * rateBps + 5000n) / 10000n;
+    const format = (minor: bigint) => digits === 0 ? minor.toString() : minorToDecimalString(minor, digits);
 
-    const fmtOpt = (minor: bigint) => (digits === 0 ? minor.toString() : minorToDecimalString(minor, digits));
-
-    if (rateBps > 0n && grossMinor > 0n) {
-      const whtMinor = (grossMinor * rateBps + 5000n) / 10000n;
-      const netMinor = grossMinor > whtMinor ? grossMinor - whtMinor : 0n;
-
-      setWhtMajor(fmtOpt(whtMinor));
-      setCashMajor(fmtOpt(netMinor));
-    } else if (rateBps === 0n) {
-      setCashMajor(grossMinor > 0n ? fmtOpt(grossMinor) : '');
-      setWhtMajor('0');
-    }
+    update({
+      whtPreset: rateStr,
+      cashMajor: grossMinor > 0n ? format(grossMinor - whtMinor) : '',
+      whtMajor: whtMinor ? format(whtMinor) : '0',
+    });
   }
 
   async function handlePost() {
@@ -144,6 +130,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
 
     try {
       const res = await payMutation.mutateAsync({
+        draft: draft.source,
         supplierId,
         paymentDate,
         currencyCode,
@@ -168,19 +155,23 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   return (
     <SheetDialog isOpen={isOpen} title={t('payment.title')} subtitle={t('payment.subtitle')} size="xl" onClose={onClose}>
       <form {...formProps} className="space-y-4">
+        <DocumentDraftPanel state={draft} payload={values} disabled={payMutation.isPending} onRestore={({ payload }) => {
+          if (payload.kind === 'payment') {
+            update(payload);
+          }
+        }} />
         <Combobox label={t('common:fields.supplier')} value={supplierId} placeholder={t('payment.searchSupplier')} options={supplierOptions} onChange={handleSelectSupplier} />
         <div className="grid grid-cols-2 gap-3">
-          <Input id="vp-date" type="date" label={t('payment.paymentDate')} value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} required />
-          <Select label={t('payment.method')} value={paymentMode} options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setPaymentMode(v as PaymentMode)} />
+          <Input id="vp-date" type="date" label={t('payment.paymentDate')} value={paymentDate} onChange={(e) => update({ paymentDate: e.target.value })} required />
+          <Select label={t('payment.method')} value={paymentMode} options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => update({ paymentMode: v as PaymentMode })} />
         </div>
         {(fxEnabled || isForeign) && (
           <div className="grid grid-cols-2 gap-3">
             <Select searchable label="Payment Currency" value={currencyCode} options={PAY_CURRENCIES} onChange={(c) => {
-              setCurrencyCode(c);
-              setExchangeRate('');
+              update({ currencyCode: c, exchangeRate: '' });
             }} />
             {isForeign && !isSameForeignBank ? (
-              <Input label={`Exchange Rate (1 ${currencyCode} = PKR)`} value={exchangeRate} onChange={(e) => setExchangeRate(e.target.value)} placeholder="e.g. 280.00" isMono />
+              <Input label={`Exchange Rate (1 ${currencyCode} = PKR)`} value={exchangeRate} onChange={(e) => update({ exchangeRate: e.target.value })} placeholder="e.g. 280.00" isMono />
             ) : (
               <Input label="FX Settlement" value={isSameForeignBank ? `Moving-avg ${currencyCode} bank rate` : 'Base currency (PKR)'} disabled readOnly />
             )}
@@ -188,8 +179,8 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         )}
         <Select label={t('payment.whtRate')} value={whtPreset} options={WHT_PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey) }))} onChange={handlePresetChange} />
         <div className="grid grid-cols-2 gap-3">
-          <Input id="vp-cash" label={isForeign ? `Cash / Bank Payout (${currencyCode})` : t('payment.cashBankPayout')} value={cashMajor} onChange={(e) => setCashMajor(e.target.value)} isMono required />
-          <Input id="vp-wht" label={t('payment.taxWithheld')} value={whtMajor} onChange={(e) => setWhtMajor(e.target.value)} isMono />
+          <Input id="vp-cash" label={isForeign ? `Cash / Bank Payout (${currencyCode})` : t('payment.cashBankPayout')} value={cashMajor} onChange={(e) => update({ cashMajor: e.target.value })} isMono required />
+          <Input id="vp-wht" label={t('payment.taxWithheld')} value={whtMajor} onChange={(e) => update({ whtMajor: e.target.value })} isMono />
         </div>
         <div className="flex items-center justify-between rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/5">
           <span className="text-zinc-600 dark:text-zinc-300">{t('payment.formula')}</span>
@@ -202,11 +193,11 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
           {isCash ? (
             <Input id="vp-from" label={t('payment.payFrom')} value={t('payment.cashInHand')} disabled readOnly />
           ) : (
-            <Select label={t('payment.payFrom')} value={validBankCode} placeholder={t('payment.payFromPlaceholder')} options={bankOptions} onChange={setBankCode} />
+            <Select label={t('payment.payFrom')} value={validBankCode} placeholder={t('payment.payFromPlaceholder')} options={bankOptions} onChange={value => update({ bankCode: value })} />
           )}
-          <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => setAllocationMode(v as TrancheAllocationMode)} />
+          <Select label={t('payment.allocation')} value={allocationMode} options={MODE_OPTIONS.map((m) => ({ value: m.value, label: t(m.labelKey) }))} onChange={(v) => update({ allocationMode: v as TrancheAllocationMode })} />
         </div>
-        <Input id="vp-notes" label={t('payment.notesLabel')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('payment.notesPlaceholder')} />
+        <Input id="vp-notes" label={t('payment.notesLabel')} value={notes} onChange={(e) => update({ notes: e.target.value })} placeholder={t('payment.notesPlaceholder')} />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} variant="primary" disabled={payMutation.isPending}>

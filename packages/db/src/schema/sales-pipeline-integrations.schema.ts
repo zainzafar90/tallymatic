@@ -66,6 +66,7 @@ export const fulfillmentNotes = pgTable(
     docDate: varchar('doc_date', { length: 10 }).notNull(),
     status: varchar('status', { length: 24 }).notNull().default('dispatched'),
     linkedInvoiceId: uuid('linked_invoice_id').references(() => salesInvoices.id),
+    dispatchVoidedOn: varchar('dispatch_voided_on', { length: 10 }),
     linesJson: jsonb('lines_json').notNull().default([]),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
