@@ -62,6 +62,7 @@ test('Sales Register matches Customer, transaction and invoice filters in the pr
   await expect(customers).toHaveText('2 customers');
   await type.click();
   await page.getByRole('option', { name: 'Invoices', exact: true }).click();
+  await page.keyboard.press('Escape');
 
   let runs = 0;
 
@@ -87,7 +88,9 @@ test('Sales Register matches Customer, transaction and invoice filters in the pr
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(nameB);
   await type.click();
+  await page.getByRole('option', { name: 'Invoices', exact: true }).click();
   await page.getByRole('option', { name: 'Credit Notes', exact: true }).click();
+  await page.keyboard.press('Escape');
   await run.click();
   await expect(dialog.getByText('No Records in Selected Period')).toBeVisible();
   await lower.fill(credit.creditNumber.toLowerCase());

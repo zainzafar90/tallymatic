@@ -12,6 +12,7 @@ import { useMastersOverview } from '../masters/masters.queries';
 import { useWorkforceOverview } from '../workforce-recurring/workforce-recurring.queries';
 import { AuditFilters } from '../governance/audit-filters';
 import { BankFilters } from './bank-filters';
+import { ReportDocumentTypeFilter } from './report-document-type-filter';
 import { ReportDateRange } from './report-date-range';
 import { ReportMasterFields } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
@@ -148,15 +149,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         );
       })}
       {(fields.docType || fields.saleType) && (
-          <Select
-            label={t('runner.transactionType')} value={values.docType ?? 'all'}
-            onChange={value => onChange({ docType: value === 'all' ? undefined : value as Values['docType'] })}
-            options={[
-              { value: 'all', label: all },
-              { value: !bills ? 'SI' : 'VI', label: !bills ? t('sales:invoices.filters.invoices') : t('runner.bills') },
-              { value: !bills ? 'SC' : 'VC', label: t('sales:invoices.filters.creditNotes') },
-            ]}
-          />
+        <ReportDocumentTypeFilter bills={bills} multiple={fields.docType} values={values} onChange={onChange} />
       )}
       {party && !sales && !bills && (
         <Select

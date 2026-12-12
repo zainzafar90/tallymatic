@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportFilters, runReportSchema, sortReportRows } from '@tezaccount/shared';
+import { ANALYTICAL_PRESETS, exportReportSchema, reportFilters, runReportSchema, sortReportRows } from '@tezaccount/shared';
 
 describe('Report filters and sorting', () => {
   it('only accepts zero exclusion for Customer, Supplier and Combined Account balances', () => {
@@ -63,6 +63,36 @@ describe('Report filters and sorting', () => {
     expect(runReportSchema.safeParse({ ...sales, productId: id }).success).toBe(false);
     expect(runReportSchema.safeParse({ ...bills, customerIds: [id] }).success).toBe(false);
     expect(runReportSchema.safeParse({ ...sales, customerIds: [id], partyId: id }).success).toBe(false);
+  });
+
+  it('limits document selections to supported analytical sources for both preset labels and keys', () => {
+    const engineId = 'analytical_crosstab';
+    const invoices = ['SI', 'SC'];
+    const bills = ['VI', 'VC'];
+
+    for (const { source, label, variant } of ANALYTICAL_PRESETS) {
+      const sales = source === 'sales';
+      const purchases = source === 'purchases' || source === 'billNominals';
+
+      for (const presetName of [variant, label]) {
+        const input = { engineId, presetName, dataset: sales ? 'purchases' : 'sales' };
+
+        expect(reportFilters(engineId, presetName).docType).toBe(sales || purchases);
+        expect(runReportSchema.safeParse({ ...input, docTypes: invoices }).success).toBe(sales);
+        expect(exportReportSchema.safeParse({ ...input, docTypes: bills }).success).toBe(purchases);
+      }
+    }
+
+    expect(runReportSchema.parse({ engineId, dataset: 'purchases', docTypes: bills }).docTypes).toEqual(bills);
+    expect(runReportSchema.safeParse({ engineId, dataset: 'bank', docTypes: bills }).success).toBe(false);
+    expect(exportReportSchema.safeParse({ engineId, docTypes: ['SC', 'VI'] }).success).toBe(false);
+  });
+
+  it('keeps the existing scalar filter on seller reports that also show Claim allowances', () => {
+    const seller = { engineId: 'workforce_commissions', presetName: 'seller_detail' };
+
+    expect(runReportSchema.parse({ ...seller, docType: 'SC' }).docType).toBe('SC');
+    expect(runReportSchema.safeParse({ ...seller, docTypes: ['SC', 'SI'] }).success).toBe(false);
   });
 
   it('limits tax filters to fields recorded by each source', () => {

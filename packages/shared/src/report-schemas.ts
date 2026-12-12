@@ -9,6 +9,8 @@ import { isoDateSchema } from './schemas.js';
 
 const reportNumber = z.string().trim().min(1).max(80);
 
+const reportDocType = z.enum(['SI', 'SC', 'VI', 'VC']);
+
 const reportIds = z.array(z.string().uuid()).min(1).max(500).optional();
 
 export const runReportSchema = z.object({
@@ -32,7 +34,8 @@ export const runReportSchema = z.object({
   projectId: z.string().uuid().optional(),
   partyId: z.string().uuid().optional(),
   customerIds: reportIds,
-  docType: z.enum(['SI', 'SC', 'VI', 'VC']).optional(),
+  docType: reportDocType.optional(),
+  docTypes: z.array(reportDocType).min(1).max(2).optional(),
   supplierIds: reportIds,
   productId: z.string().uuid().optional(),
   productIds: reportIds,
@@ -70,6 +73,8 @@ export const runReportSchema = z.object({
   const f = reportFilters(value.engineId, value.presetName, value.dataset);
   const pivot = f.pivot;
   const trade = pivot?.source === 'trade';
+  const types = value.docTypes ?? (value.docType ? [value.docType] : []);
+  const allowed = f.bills ? ['VI', 'VC'] : ['SI', 'SC'];
   const nominal = f.nominal || pivot?.group === 'nominal' || pivot?.group === 'partyNominal';
 
   if (value.engineId === 'analytical_crosstab' && (!pivot || value.basis !== 'accrual' || value.branchId
@@ -108,7 +113,8 @@ export const runReportSchema = z.object({
     && (!value.partyId || (!value.customerIds && !value.supplierIds))
     && (!value.customerIds || f.sales || trade) && (!value.supplierIds || f.bills || trade)
     && (!value.docType || f.docType || f.saleType)
-    && (!value.docType || ((f.sales || f.saleType) && ['SI', 'SC'].includes(value.docType)) || (f.bills && ['VI', 'VC'].includes(value.docType)))
+    && (!value.docTypes || (f.docType && !value.docType))
+    && new Set(types).size === types.length && types.every(type => allowed.includes(type))
     && (!(value.numberFrom || value.numberTo) || f.numbers)
     && (!value.rateCode || f.rateCode) && (!value.regionCode || f.regionCode)
     && (!value.businessUnitId || f.businessUnit)

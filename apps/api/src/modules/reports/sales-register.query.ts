@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { reportProductFilterTx } from './report-product-filter.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
@@ -6,7 +7,7 @@ import { listNumberRange } from '../../infra/list-range.helper.js';
 import type { ReportRunRequest } from './report-types.js';
 
 export function salesWhere(req: ReportRunRequest, origin = 'transaction', fields: typeof customers.customFields | typeof products.customFields = customers.customFields) {
-  const { organizationId, fromDate, toDate, partyId, customerIds, docType } = req;
+  const { organizationId, fromDate, toDate, partyId, customerIds, docType, docTypes } = req;
 
   return and(
     eq(salesInvoices.organizationId, organizationId),
@@ -14,7 +15,7 @@ export function salesWhere(req: ReportRunRequest, origin = 'transaction', fields
     notInArray(salesInvoices.status, ['voided', 'draft', 'pending_approval']),
     partyId ? eq(salesInvoices.customerId, partyId) : undefined,
     customerIds ? inArray(salesInvoices.customerId, customerIds) : undefined,
-    docType ? eq(salesInvoices.docType, docType) : undefined,
+    matchesSelection(salesInvoices.docType, docType, docTypes),
     listNumberRange(salesInvoices.invoiceNumber, req.numberFrom, req.numberTo),
     fromDate ? gte(salesInvoices.invoiceDate, fromDate) : undefined,
     toDate ? lte(salesInvoices.invoiceDate, toDate) : undefined

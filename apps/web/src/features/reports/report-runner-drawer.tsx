@@ -51,6 +51,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const supportsBranch = reportSupportsBranch(engine.id, presetName);
   const payload: RunReportPayload = {
     engineId: engine.id, presetName, basis, ...values,
+    ...values.docTypes?.length === 1 ? { docType: values.docTypes[0], docTypes: undefined } : {},
     year: year && !values.fromDate && !values.toDate ? Number(year) : undefined,
     branchId: supportsBranch && branchId ? branchId : undefined,
   };
@@ -102,7 +103,8 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       bankAccountIds: target.bank ? values.bankAccountIds : undefined,
       bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
       supplierIds: target.bills ? values.supplierIds : undefined,
-      docType: (target.docType || target.saleType) && target.sales === fields.sales ? values.docType : undefined,
+      docType: target.saleType ? values.docType : undefined,
+      docTypes: target.docType && target.bills === fields.bills ? values.docTypes : undefined,
       productIds: target.product ? values.productIds : undefined,
       categoryIds: target.inventory ? values.categoryIds : undefined,
       warehouseId: target.warehouse ? values.warehouseId : undefined,

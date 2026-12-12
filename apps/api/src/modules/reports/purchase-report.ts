@@ -1,3 +1,4 @@
+import { matchesSelection } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { supplierBills as b, suppliers, type TezAccountTx } from '@tezaccount/db';
@@ -26,7 +27,8 @@ export async function runPurchaseReport(tx: TezAccountTx, req: ReportRunRequest,
     .where(and(
       eq(b.organizationId, req.organizationId), eq(b.origin, variant === 'bills_opening' ? 'opening_balance' : 'transaction'), notInArray(b.status, ['voided', 'draft', 'pending_approval']),
       req.partyId ? eq(b.supplierId, req.partyId) : undefined, req.supplierIds ? inArray(b.supplierId, req.supplierIds) : undefined,
-      masterFieldFilter(suppliers.customFields, req), req.docType ? eq(b.docType, req.docType) : undefined, fxOnly ? ne(b.currencyCode, baseCurrency) : undefined,
+      masterFieldFilter(suppliers.customFields, req), matchesSelection(b.docType, req.docType, req.docTypes),
+      fxOnly ? ne(b.currencyCode, baseCurrency) : undefined,
       reportPeriod(b.billDate, req), listNumberRange(b.billNumber, req.numberFrom, req.numberTo)
     )).orderBy(...(bySupplier ? [suppliers.businessName, suppliers.id, ...order] : order));
 

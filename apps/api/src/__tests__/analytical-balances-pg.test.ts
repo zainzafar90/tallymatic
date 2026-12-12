@@ -1,6 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { salesInvoices, supplierBills, withTenantTx } from '@tezaccount/db';
+import { analyticalPreset } from '@tezaccount/shared';
+import { runAnalyticsAndAuditEngine } from '../modules/reports/engines-analytics-audit.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
@@ -125,6 +127,42 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Analytical document quantities and b
       .where(eq(salesInvoices.id, credit.id)));
     expect(await rows('sales_pivot', { docType: 'SC', measureOne: 'amount', measureTwo: 'balance' }))
       .toMatchObject([{ annual: -200 }, { annual: -100 }]);
+  });
+
+  it('keeps untraced Sales Credit balances unknown even when the invoice records another credit', async () => {
+    const { post, customerId, line, orgId } = await setup();
+    const { invoiceId } = await post<{ invoiceId: string }>('sales/invoices', {
+      customerId, invoiceDate: today, lines: [{ ...line, qty: 2, unitPriceMajor: '100' }],
+    });
+    const issue = () => post<{ credit: { id: string } }>('sales/credits', {
+      invoiceId, creditDate: today, refundMode: 'credit_khata', restockType: 'good_stock', lines: [{ productId: line.productId, qty: 1 }],
+    });
+
+    await post('sales/tranches', { customerId, invoiceId, amountMajor: '100', ...payment });
+    await issue();
+
+    const { credit } = await issue();
+    const month = new Date(today).toLocaleString('en', { month: 'short', timeZone: 'UTC' }).toLowerCase();
+
+    await withTenantTx(db, orgId, async tx => {
+      const run = async (docTypes: ('SI' | 'SC')[]) => (await runAnalyticsAndAuditEngine(tx, {
+        engineId: 'analytical_crosstab', presetName: 'sales_pivot', basis: 'accrual', dataset: 'sales', organizationId: orgId,
+        docTypes, measureOne: 'amount', measureTwo: 'balance',
+      }, analyticalPreset('sales_pivot'), true)).rows;
+      const unknown = [{ annual: -200 }, { [month]: null, annual: null }];
+
+      expect(await run(['SC'])).toMatchObject([{ annual: -200 }, { [month]: -100, annual: -100 }]);
+      await tx.execute(sql`CREATE TEMP TABLE audit_logs ON COMMIT DROP AS
+        SELECT * FROM public.audit_logs WHERE entity_id IS DISTINCT FROM ${credit.id}::uuid`);
+      expect(await run(['SC'])).toMatchObject(unknown);
+      expect(await run(['SI', 'SC'])).toMatchObject([{ annual: 0 }, { [month]: null, annual: null }]);
+      expect(await run(['SI'])).toMatchObject([{ annual: 200 }, { [month]: 0, annual: 0 }]);
+      await tx.execute(sql`CREATE TEMP TABLE sales_invoices ON COMMIT DROP AS SELECT * FROM public.sales_invoices`);
+      await tx.execute(sql`UPDATE pg_temp.sales_invoices SET reference = NULL WHERE id = ${credit.id}`);
+      expect(await run(['SC'])).toMatchObject(unknown);
+      await tx.execute(sql`UPDATE pg_temp.sales_invoices SET credited_minor = 1 WHERE id = ${credit.id}`);
+      expect(await run(['SC'])).toMatchObject([{ annual: -200 }, { [month]: -99.99, annual: -99.99 }]);
+    });
   });
 
   it('uses the unapplied balance recorded on Supplier Credits', async () => {

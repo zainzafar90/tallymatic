@@ -1,9 +1,11 @@
 import { and, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { customers, goodsReceiptLines, journalEntries, salesInvoices, stockLots, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
+import { matchesSelection } from '../reports/report-selection.js';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 
 interface Period {
+  organizationId: string;
   fromDate?: string;
   toDate?: string;
 }
@@ -21,6 +23,7 @@ interface DocumentFilters extends Period {
   customerIds?: string[];
   supplierIds?: string[];
   docType?: string;
+  docTypes?: string[];
   numberFrom?: string;
   numberTo?: string;
 }
@@ -28,6 +31,7 @@ interface DocumentFilters extends Period {
 export async function queryTaxDocumentsTx(
   tx: TezAccountTx, side: 'sales' | 'purchases', period: DocumentFilters, mode: 'net' | 'movements' = 'net'
 ) {
+  const org = period.organizationId;
   const sales = side === 'sales';
   const doc = sales ? salesInvoices : supplierBills;
   const date = sales ? salesInvoices.invoiceDate : supplierBills.billDate;
@@ -41,14 +45,14 @@ export async function queryTaxDocumentsTx(
     taxable: sales ? sql`${salesInvoices.subtotalMinor} - ${salesInvoices.discountMinor}`.mapWith(BigInt) : supplierBills.subtotalMinor,
     tax: doc.taxMinor, total: doc.totalMinor,
   }).from(doc)
-    .innerJoin(party, eq(party.id, partyId))
-    .leftJoin(journalEntries, eq(journalEntries.id, doc.voidedByJournalId))
+    .innerJoin(party, and(eq(party.organizationId, org), eq(party.id, partyId)))
+    .leftJoin(journalEntries, and(eq(journalEntries.organizationId, org), eq(journalEntries.id, doc.voidedByJournalId)))
     .where(and(
-      inArray(doc.status, TAX_STATUSES), ne(doc.origin, 'opening_balance'),
+      eq(doc.organizationId, org), inArray(doc.status, TAX_STATUSES), ne(doc.origin, 'opening_balance'),
       inArray(doc.docType, sales ? ['SI', 'SC'] : ['VI', 'VC']),
       period.partyId ? eq(partyId, period.partyId) : undefined,
       partyIds ? inArray(partyId, partyIds) : undefined,
-      period.docType ? eq(doc.docType, period.docType) : undefined,
+      matchesSelection(doc.docType, period.docType, period.docTypes),
       listNumberRange(docNumber, period.numberFrom, period.numberTo),
       period.toDate ? lte(date, period.toDate) : undefined,
       period.fromDate ? or(gte(date, period.fromDate), gte(journalEntries.entryDate, period.fromDate)) : undefined,
@@ -84,16 +88,22 @@ export async function queryTaxDocumentsTx(
 }
 
 export async function queryPurchasedQuantitiesTx(tx: TezAccountTx, period: Required<Period>) {
+  const org = period.organizationId;
   const receiptJournal = alias(journalEntries, 'receipt_journal');
   const lots = await tx.select({
     productId: stockLots.productId, qty: stockLots.qtyReceivedBase, date: stockLots.receivedDate, voidDate: journalEntries.entryDate,
   }).from(stockLots)
-    .leftJoin(supplierBills, and(eq(stockLots.sourceDocType, 'VI'), eq(stockLots.sourceDocId, supplierBills.id)))
-    .leftJoin(goodsReceiptLines, eq(goodsReceiptLines.lotId, stockLots.id))
-    .leftJoin(receiptJournal, eq(receiptJournal.id, goodsReceiptLines.journalEntryId))
-    .leftJoin(journalEntries, or(eq(journalEntries.id, supplierBills.voidedByJournalId), eq(journalEntries.id, receiptJournal.reversedByEntryId)))
+    .leftJoin(supplierBills, and(
+      eq(supplierBills.organizationId, org), eq(stockLots.sourceDocType, 'VI'), eq(stockLots.sourceDocId, supplierBills.id)
+    ))
+    .leftJoin(goodsReceiptLines, and(eq(goodsReceiptLines.organizationId, org), eq(goodsReceiptLines.lotId, stockLots.id)))
+    .leftJoin(receiptJournal, and(eq(receiptJournal.organizationId, org), eq(receiptJournal.id, goodsReceiptLines.journalEntryId)))
+    .leftJoin(journalEntries, and(
+      eq(journalEntries.organizationId, org),
+      or(eq(journalEntries.id, supplierBills.voidedByJournalId), eq(journalEntries.id, receiptJournal.reversedByEntryId))
+    ))
     .where(and(
-      inArray(stockLots.sourceDocType, ['VI', 'GRN']), lte(stockLots.receivedDate, period.toDate),
+      eq(stockLots.organizationId, org), inArray(stockLots.sourceDocType, ['VI', 'GRN']), lte(stockLots.receivedDate, period.toDate),
       or(gte(stockLots.receivedDate, period.fromDate), gte(journalEntries.entryDate, period.fromDate)),
     ));
   const purchased = new Map<string, number>();

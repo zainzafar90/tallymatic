@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { withTenantTx } from '@tezaccount/db';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
+import { queryPurchasedQuantitiesTx, queryTaxDocumentsTx } from '../modules/tax/tax-documents.query.js';
 import { queryWithholdingTx } from '../modules/tax/withholding.query.js';
 import { reportShop } from './report-cutoff.fixture.js';
 import { db, today } from './workflow-shop.fixture.js';
@@ -43,6 +44,31 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax report scope', () => {
       expect(await rows(b.orgId, b.orgId)).toMatchObject([{ partyId: otherId, date: b.past, whtMinor: 700n }]);
       expect.soft(await rows(a.orgId, b.orgId)).toEqual([]);
       expect.soft(await rows(b.orgId, a.orgId)).toEqual([]);
+    }
+  });
+
+  it('isolates tax documents and purchased quantities even with conflicting internal Organization filters', async () => {
+    const a = await reportShop();
+    const b = await reportShop();
+    const scope = (tenant: string, organizationId: string) => withTenantTx(db, tenant, async tx => {
+      const period = { organizationId, fromDate: a.past, toDate: today };
+      const sales = await queryTaxDocumentsTx(tx, 'sales', { ...period, docTypes: ['SI', 'SC'] });
+      const bills = await queryTaxDocumentsTx(tx, 'purchases', period);
+      const lots = await queryPurchasedQuantitiesTx(tx, period);
+
+      return { sales, bills, lots: [...lots] };
+    }, { accessMode: 'read only' });
+
+    for (const shop of [a, b]) {
+      await shop.read('sales/invoices', { customerId: shop.customerId, invoiceDate: today, lines: [shop.line] });
+    }
+
+    for (const [shop, other] of [[a, b], [b, a]] as const) {
+      expect(await scope(shop.orgId, shop.orgId)).toMatchObject({
+        sales: [{ partyId: shop.customerId, total: 100000n }], bills: [{ partyId: shop.supplierId, total: 240000n }],
+        lots: [[shop.line.productId, 12]],
+      });
+      expect.soft(await scope(shop.orgId, other.orgId)).toEqual({ sales: [], bills: [], lots: [] });
     }
   });
 

@@ -6,28 +6,13 @@ import {
   salesInvoices, salesOrderLines as sl, salesOrders as so, salesReceipts, supplierBills, supplierPayments, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
 import { mulBps, toMinor, type AnalyticalPreset } from '@tezaccount/shared';
-import { creditedInvoiceId } from '../workforce/sales-credit-attribution.js';
+import { salesBalance } from '../sales/sales-document-balance.js';
 import type { AnalyticalPoint } from './analytical-crosstab.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { reportItemsTx } from './report-items.query.js';
 import { reportPeriod } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 import { querySalesLinesTx } from './sales-register.query.js';
-
-/* Legacy credits recorded consumption in posting audits. */
-const salesBalance = sql`case when ${salesInvoices.docType} = 'SC' then
-  greatest(0, ${salesInvoices.totalMinor} - coalesce(
-    nullif(${salesInvoices.creditedMinor}, 0),
-    (select (a.diff_json->>'appliedToInvoice')::numeric from audit_logs a
-      where a.organization_id = ${salesInvoices.organizationId} and a.entity_id = ${salesInvoices.id}
-        and a.entity_type = 'sales_credit' and a.event_type = 'post'
-        and a.diff_json->>'appliedToInvoice' ~ '^[0-9]+$'
-      order by a.created_at, a.id limit 1),
-    (select original.credited_minor from sales_invoices original
-      where original.id = ${creditedInvoiceId} and original.organization_id = ${salesInvoices.organizationId}
-        and original.customer_id = ${salesInvoices.customerId} and original.doc_type = 'SI'),
-    0))
-  else ${salesInvoices.balanceDueMinor} end`.mapWith(BigInt);
 
 function productGroup(pivot: AnalyticalPreset, id: string, name: string, partyId: string, party: string) {
   if (pivot.group === 'partyProduct') {
@@ -47,7 +32,7 @@ export function documentConditions(req: ReportRunRequest, sales: boolean) {
     notInArray(doc.status, ['voided', 'draft', 'pending_approval']),
     masterFieldFilter(sales ? customers.customFields : suppliers.customFields, req),
     req.partyId ? eq(id, req.partyId) : undefined, ids ? inArray(id, ids) : undefined,
-    req.docType ? eq(doc.docType, req.docType) : undefined,
+    matchesSelection(doc.docType, req.docType, req.docTypes),
     reportPeriod(sales ? salesInvoices.invoiceDate : supplierBills.billDate, req),
   );
 }
@@ -90,7 +75,7 @@ export async function documentPoints(tx: TezAccountTx, req: ReportRunRequest, pi
       return {
         date: d.date, groupKey: d.partyId, groupLabel: d.party, values: {
           amount: sign * d.total, tax: sign * d.tax, discount: sign * d.discount,
-          collected: sign > 0n ? d.paid : 0n, balance: sign * d.balance,
+          collected: sign > 0n ? d.paid : 0n, balance: d.balance === null ? null : sign * d.balance,
         },
       };
     });
