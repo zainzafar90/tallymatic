@@ -78,7 +78,7 @@ export function requireAnalyticalAccess(req: ReportRunRequest, hasAny: (keys: st
     throw new ForbiddenError('Banking reports require bank_reports:view or bank_accounts:view permission');
   }
 
-  if (['nominal', 'expenses', 'profit', 'projectProfit', 'billNominals'].includes(source) && !hasAny(['trial_balance', 'coa_nominals', 'general_reports'])) {
+  if (['nominal', 'expenses', 'profit', 'projectProfit', 'billNominals'].includes(source) && !hasAny(['trial_balance', 'general_reports'])) {
     throw new ForbiddenError('Nominal analysis requires financial report access');
   }
 
@@ -98,7 +98,8 @@ export function requireOperationsAccess(engine: string, variant: string, hasAny:
     throw new ForbiddenError('Banking reports require bank_reports:view or bank_accounts:view permission');
   }
 
-  if (engine === 'financial_statements' && !hasAny(['trial_balance', 'coa_nominals', 'general_reports'])) {
+  if (engine === 'financial_statements' && !hasAny(['trial_balance', 'general_reports'])
+    && !(variant === 'nominal_directory' && hasAny(['coa_nominals']))) {
     throw new ForbiddenError('Financial statements require trial_balance:view or general_reports:view permission');
   }
 
@@ -110,7 +111,7 @@ export function requireOperationsAccess(engine: string, variant: string, hasAny:
     }
   }
 
-  if (engine === 'ledger_activity' && !hasAny(['gl_daybook', 'coa_nominals', 'general_reports'])) {
+  if (engine === 'ledger_activity' && !hasAny(['gl_daybook', 'general_reports'])) {
     throw new ForbiddenError('Ledger activity reports require gl_daybook:view or general_reports:view permission');
   }
 

@@ -8,6 +8,20 @@ import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Cash basis ledger activity', () => {
+  it('keeps the Nominal directory separate from financial statement and Journal Day Book access', async () => {
+    const { orgId } = await shop();
+    const base = {
+      organizationId: orgId, actorRole: 'manager' as const, basis: 'accrual' as const, dataset: 'sales' as const,
+      actorPermissions: { coa_nominals: ['view'], cost_visibility: ['view'], analytical_reports: ['view'] },
+    };
+    const run = (engineId: string, presetName: string) => executeReportEngine(db, { ...base, engineId, presetName });
+
+    expect((await run('financial_statements', 'nominal_directory')).rows.length).toBeGreaterThan(0);
+    await expect(run('financial_statements', 'trial_balance')).rejects.toThrow(/Financial statements/);
+    await expect(run('ledger_activity', 'journal_day_book')).rejects.toThrow(/Ledger activity/);
+    await expect(run('analytical_crosstab', 'profit_pivot')).rejects.toThrow(/Nominal analysis/);
+  });
+
   it('uses exactly the settled portion in the Receipt period and keeps the original voucher date', async () => {
     const { request, orgId, customerId, line, past } = await shop();
     const sale = await request('sales/invoices', {
