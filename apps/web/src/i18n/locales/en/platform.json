@@ -1,4 +1,23 @@
 {
+  "website": {
+    "overview": "Shopify Overview",
+    "orders": "Website Orders",
+    "notice": "Only retained imports linked to Sales Orders are counted. Store identity is unavailable, so reused order numbers may be missing. Dates, values and statuses are local.",
+    "linked": "Linked Website Orders",
+    "noBranch": "An active Branch is required to show Website Orders.",
+    "defaultBranch": "Only the selected Branch is shown. Shopify imports normally go to the default Branch.",
+    "search": "Shopify or Sales Order number",
+    "status": "Sales Order status",
+    "all": "All statuses",
+    "minor": "minor units",
+    "received": "Imported",
+    "date": "Order date",
+    "loading": "Loading Website Orders…",
+    "empty": "No linked Website Orders match these filters.",
+    "error": "Could not load Website Orders",
+    "refresh": "Refresh",
+    "values": "Order values by status"
+  },
   "smsLog": {
     "title": "SMS Log",
     "notice": "Dates use creation time in Karachi (PKT). These stored statuses do not confirm provider delivery.",

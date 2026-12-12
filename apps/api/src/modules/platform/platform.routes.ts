@@ -19,6 +19,7 @@ import {
   submitPublicPortalPaymentProof,
 } from './integrations.service.js';
 import { createSmsLogRoutes } from './sms-log.routes.js';
+import { createShopifyOrderRoutes } from './shopify-orders.routes.js';
 import { runOctalDataImport } from './octal-importer.service.js';
 import { getPlatformOverview, toggleOrganizationAddon, updateOrganizationPlan } from './saas-plans.service.js';
 
@@ -195,8 +196,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
 
   router.openapi(
     createRoute({
-      method: 'post',
-      path: '/api/public/webhooks/shopify/{orgSlug}',
+      method: 'post', path: '/api/public/webhooks/shopify/{orgSlug}',
       tags: ['Public Portal'],
       request: { params: slugParam },
       responses: { 201: { description: 'Ingested HMAC-verified Shopify order into Sales Orders' } },
@@ -216,5 +216,5 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
 
   router.route('/', createSmsLogRoutes(db));
 
-  return router;
+  return router.route('/', createShopifyOrderRoutes(db));
 }

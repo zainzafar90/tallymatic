@@ -1,4 +1,23 @@
 {
+  "website": {
+    "overview": "Shopify Overview",
+    "orders": "Website Orders",
+    "notice": "Sirf Sales Orders se juray mehfooz imports gine jaate hain. Shopify store ki pehchaan dastiyab nahi, is liye dohraye hue order number reh sakte hain. Tareekh, raqam aur status local hain.",
+    "linked": "Linked Website Orders",
+    "noBranch": "Website Orders dekhne ke liye active Branch zaroori hai.",
+    "defaultBranch": "Sirf chuni hui Branch dikh rahi hai. Shopify imports aam tor par default Branch mein aate hain.",
+    "search": "Shopify ya Sales Order number",
+    "status": "Sales Order ka status",
+    "all": "Tamam status",
+    "minor": "chhoti ikaiyan",
+    "received": "Import hua",
+    "date": "Order ki tareekh",
+    "loading": "Website Orders load ho rahe hain…",
+    "empty": "In filters se koi linked Website Order nahi mila.",
+    "error": "Website Orders load nahi ho sake",
+    "refresh": "Dobara dekhein",
+    "values": "Status ke mutabiq order ki raqam"
+  },
   "smsLog": {
     "title": "SMS Log",
     "notice": "Tareekhein Karachi ke waqt (PKT) ke mutabiq record banne ki hain. Mehfooz status se provider ki delivery ki tasdeeq nahi hoti.",

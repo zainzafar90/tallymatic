@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { MessageSquareText, Plug, Upload } from 'lucide-react';
+import { MessageSquareText, Plug, ShoppingBag, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -13,6 +13,7 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { SmsLog } from './sms-log';
+import { ShopifyOrders } from './shopify-orders';
 import { IntegrationDrawer } from './integration-drawer';
 import { OctalImportDrawer } from './octal-import-drawer';
 import { PlatformOverviewCards } from './platform-overview-cards';
@@ -34,7 +35,9 @@ export function PlatformPage() {
   const query = usePlatformOverview();
   const { data: session } = useSessionQuery();
   const canReadSms = hasSessionPermission(session, 'whatsapp_reminders', 'view');
-  const [drawer, setDrawer] = useState<'none' | 'import' | 'integration' | 'sms'>('none');
+  const canReadOrders = (session?.actorRole === 'owner' || session?.actorRole === 'manager')
+    && hasSessionPermission(session, 'shopify_sync', 'view') && hasSessionPermission(session, 'sales_orders', 'view');
+  const [drawer, setDrawer] = useState<'none' | 'import' | 'integration' | 'sms' | 'shopify'>('none');
   const muts = usePlatformMutations(
     (msg, keepOpen) => {
       toast.success(msg);
@@ -63,6 +66,11 @@ export function PlatformPage() {
         subtitle={t('page.subtitle')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canReadOrders && (
+              <Button size="xs" variant="outline" onClick={() => setDrawer('shopify')}>
+                <ShoppingBag className="size-3.5" /> {t('website.orders')}
+              </Button>
+            )}
             {canReadSms && (
               <Button size="xs" variant="outline" onClick={() => setDrawer('sms')}>
                 <MessageSquareText className="size-3.5" /> {t('smsLog.title')}
@@ -136,7 +144,8 @@ export function PlatformPage() {
         </div>
       </div>
 
-      <PlatformOverviewCards data={d} currencyPrefix={currencyPrefix} />
+      <PlatformOverviewCards data={d} currencyPrefix={currencyPrefix} onOpenShopify={canReadOrders ? () => setDrawer('shopify') : undefined} />
+      {canReadOrders && drawer === 'shopify' && <ShopifyOrders onClose={() => setDrawer('none')} />}
       {canReadSms && drawer === 'sms' && <SmsLog onClose={() => setDrawer('none')} />}
 
       <SheetDialog isOpen={drawer === 'import'} onClose={() => setDrawer('none')} title={t('dialogs.import')}>

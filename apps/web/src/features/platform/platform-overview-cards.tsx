@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { DATASET_LABEL_KEYS } from './octal-import-datasets';
 import type { PlatformOverviewResponse } from './platform.api';
 
@@ -24,9 +25,10 @@ const STATUS_KEYS: Record<string, PlatformKey> = {
 export interface PlatformOverviewCardsProps {
   data: PlatformOverviewResponse;
   currencyPrefix: string;
+  onOpenShopify?: () => void;
 }
 
-export function PlatformOverviewCards({ data: d, currencyPrefix }: PlatformOverviewCardsProps) {
+export function PlatformOverviewCards({ data: d, currencyPrefix, onOpenShopify }: PlatformOverviewCardsProps) {
   const { t } = useTranslation('platform');
 
   function entityLabel(raw: string): string {
@@ -44,7 +46,10 @@ export function PlatformOverviewCards({ data: d, currencyPrefix }: PlatformOverv
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
       <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('integrations.title')}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('integrations.title')}</h3>
+          {onOpenShopify && <Button size="xs" variant="outline" onClick={onOpenShopify}>{t('website.overview')}</Button>}
+        </div>
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
           {d.integrations.length === 0 ? (
             <p className="py-4 text-center text-xs text-zinc-500">{t('integrations.empty')}</p>
