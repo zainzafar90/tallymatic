@@ -16,10 +16,11 @@ import {
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToNumber, type WarrantyCapPolicy } from '@tezaccount/shared';
+import { minorToNumber, toMinor, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { claimLotSearch, loadClaimLotsTx } from './claim-lots.js';
@@ -56,7 +57,8 @@ export async function getShelfWarrantyBoard(
     const hideCost = actor
       ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
       : false;
-    const [lotRows, prodRows, unitRows, supRows, layerRows, claimRows, [claimAgg], rawClearingRows, whRows] = await Promise.all([
+    const [{ baseDigits }, lotRows, prodRows, unitRows, supRows, layerRows, claimRows, [claimAgg], rawClearingRows, whRows] = await Promise.all([
+      resolveOrgBaseCurrencyTx(tx, organizationId),
       tx.select().from(stockLots).where(gt(stockLots.qtyRemainingBase, '0')),
       tx.select().from(products),
       tx.select().from(businessUnits),
@@ -67,6 +69,7 @@ export async function getShelfWarrantyBoard(
       tx.select().from(interUnitClearingEntries),
       tx.select().from(warehouses),
     ]);
+    const money = (minor: bigint) => minorToNumber(minor, baseDigits);
     const clearingRows = hideCost ? rawClearingRows.filter((c) => !isCostDerivedClearing(c)) : rawClearingRows;
     const meta = await loadShelfWarrantyMetaTx(tx, { organizationId, lotRows, layerRows, claimRows });
 
@@ -117,8 +120,8 @@ export async function getShelfWarrantyBoard(
           linkedClaimId: linkedClaim?.id ?? null, linkedClaimNumber: linkedClaim?.claimNumber ?? null,
           linkedClaimOpen: linkedClaim?.isOpen ?? false,
           receivedDate: lot.receivedDate, qtyRemaining,
-          unitCost: hideCost ? 0 : minorToNumber(unitCostMinor),
-          stockValue: hideCost ? 0 : minorToNumber(exactValMinor),
+          unitCost: hideCost ? 0 : money(unitCostMinor),
+          stockValue: hideCost ? 0 : money(exactValMinor),
           supplierWarrantyUntil: lot.supplierWarrantyUntil, shelfExpiryDate: lot.shelfExpiryDate,
           severity: risk.severity, isAtRisk: risk.isAtRisk,
           supplierDaysRemaining: risk.supplierDaysRemaining, physicalDaysRemaining: risk.physicalDaysRemaining,
@@ -132,6 +135,8 @@ export async function getShelfWarrantyBoard(
       const unit = unitById.get(claim.businessUnitId);
       const lotCode = claim.lotId ? originals.get(claim.lotId) ?? null : null;
       const supplier = claim.supplierId ? supById.get(claim.supplierId) : null;
+      const quantity = toMinor(claim.qtyBase, 4);
+      const cost = quantity > 0n ? (claim.carryingCostMinor * 10000n + quantity / 2n) / quantity : 0n;
       const claimClearings = clearingRows.filter((entry) => entry.sourceEntityType === 'claim' && entry.sourceEntityId === claim.id);
 
       return {
@@ -143,14 +148,14 @@ export async function getShelfWarrantyBoard(
         customerName: claim.customerId ? (meta.customerNameById.get(claim.customerId) ?? null) : null,
         sourceInvoiceNumber: claim.sourceInvoiceId ? (meta.docNumberById.get(claim.sourceInvoiceId) ?? null) : null,
         quarantineLotId: claim.quarantineLotId ?? null,
-        resolution: claim.resolution, approvedAmount: minorToNumber(claim.approvedAmountMinor),
-        unitCost: hideCost ? 0 : minorToNumber(product?.purchaseCostMinor ?? 0n),
+        resolution: claim.resolution, approvedAmount: money(claim.approvedAmountMinor),
+        unitCost: hideCost ? 0 : money(cost),
         eligibilityStatus: claim.warrantyStatusAtClaim, eligibilitySummary: claim.reason,
         supplierRmaStatus: resolveSupplierRmaStatus(claim), notes: claim.notes,
         interUnitClearings: claimClearings.map((entry) => ({
           fromUnitName: entry.fromUnitId ? (unitById.get(entry.fromUnitId)?.name ?? 'Division') : 'Shared Shop Till',
           toUnitName: entry.toUnitId ? (unitById.get(entry.toUnitId)?.name ?? 'Division') : 'Shared Shop Till',
-          amount: minorToNumber(entry.amountMinor),
+          amount: money(entry.amountMinor),
         })),
         reason: claim.reason,
       };
@@ -159,7 +164,7 @@ export async function getShelfWarrantyBoard(
     return {
       lots, claims: mappedClaims,
       totalClaims: claimAgg?.cnt ?? mappedClaims.length,
-      filteredApprovedTotal: minorToNumber(BigInt(claimAgg?.approved ?? '0')),
+      filteredApprovedTotal: money(BigInt(claimAgg?.approved ?? '0')),
     };
   });
 }

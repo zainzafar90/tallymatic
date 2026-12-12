@@ -123,7 +123,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sale-time stock provenance', () => {
   });
 
   it.each(['100', '300'])('values the defective unit independently of a replacement costing %s', async price => {
-    const { orgId, invoiceId, claim, replacement, readClaim, request, supplierId } = await sale();
+    const { orgId, invoiceId, claim, replacement, readClaim, request, supplierId, reclassify } = await sale();
     const response = await claim(await replacement(price));
 
     expect(response.status, await response.clone().text()).toBe(201);
@@ -148,11 +148,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sale-time stock provenance', () => {
 
     expect(credit?.totalMinor).toBe(20000n);
     expect(await journalBalance(orgId, NOMINAL_CODES.QUARANTINE_STOCK)).toBe(0n);
+    expect((await reclassify()).status).toBe(200);
     const board = await request('inventory/shelf-warranty?q=spare-01');
 
     expect(board.status, await board.clone().text()).toBe(200);
     expect(await board.json()).toMatchObject({
-      totalClaims: 1, claims: [{ id: row?.id, replacementLots: [{ lotCode: 'SPARE-01', qty: 1 }] }],
+      totalClaims: 1, claims: [{ id: row?.id, unitCost: 200, replacementLots: [{ lotCode: 'SPARE-01', qty: 1 }] }],
     });
     expect(await (await request('inventory/shelf-warranty?q=SPARE%2501')).json()).toMatchObject({ totalClaims: 0 });
     await assertTenantInvariants(db, orgId, 'after Supplier Credit');
