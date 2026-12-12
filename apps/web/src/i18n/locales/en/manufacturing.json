@@ -1,4 +1,17 @@
 {
+  "documents": {
+    "overview": "Manufacturing",
+    "title": "Shipment Documents",
+    "hint": "Find a Letter of Credit or a Landed Cost voucher by number, reference, Supplier or shipment.",
+    "type": "Document type",
+    "search": "Search documents",
+    "order": "Date order",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "empty": "No matching documents",
+    "reset": "Clear search",
+    "shipment": "Shipment"
+  },
   "page": {
     "title": "Manufacturing, Import Costs & Letters of Credit",
     "subtitle": "Build finished goods from recipes, allocate customs and freight costs, and manage import letters of credit.",

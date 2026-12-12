@@ -39,6 +39,7 @@ import { createPriceListsRoutes } from './modules/inventory/price-lists.routes.j
 import { createKhataRoutes } from './modules/khata/khata.routes.js';
 import { createAccountingRoutes } from './modules/ledger/accounting.routes.js';
 import { createVoidRefundRoutes } from './modules/ledger/void-refund.routes.js';
+import { createShipmentDocumentRoutes } from './modules/manufacturing/shipment-documents.routes.js';
 import { createManufacturingRoutes } from './modules/manufacturing/manufacturing.routes.js';
 import { createEntityCrudRoutes } from './modules/masters/entity-crud.routes.js';
 import { createMastersRoutes } from './modules/masters/masters.routes.js';
@@ -184,6 +185,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createGovernanceRoutes(options.db));
   app.route('/', createGovernanceExtRoutes(options.db, options.adminDb));
   app.route('/', createPosRoutes(options.db));
+  app.route('/', createShipmentDocumentRoutes(options.db));
   app.route('/', createManufacturingRoutes(options.db));
   app.route('/', createFixedAssetsRoutes(options.db));
   app.route('/', createProjectsBudgetsRoutes(options.db));

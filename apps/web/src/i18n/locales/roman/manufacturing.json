@@ -1,4 +1,17 @@
 {
+  "documents": {
+    "overview": "Manufacturing",
+    "title": "Shipment ke documents",
+    "hint": "Number, reference, Supplier ya shipment se Letter of Credit ya Landed Cost voucher dhoondein.",
+    "type": "Document ki qisam",
+    "search": "Documents dhoondein",
+    "order": "Tareekh ki tarteeb",
+    "newest": "Naye pehle",
+    "oldest": "Purane pehle",
+    "empty": "Koi document nahin mila",
+    "reset": "Search saaf karein",
+    "shipment": "Shipment"
+  },
   "page": {
     "title": "Manufacturing, Import Costs aur Letters of Credit",
     "subtitle": "Recipes se tayyar maal banayein, customs aur freight ka kharcha taqseem karein, aur import letters of credit sambhalein.",

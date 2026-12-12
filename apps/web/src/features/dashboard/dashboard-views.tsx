@@ -10,20 +10,22 @@ import { useViewPreference } from '../views/use-view-preference';
 import { MAX_VIEW_NAME, readViews, visibleWidgets, WIDGETS, type DashboardView, type Widget } from '../views/view-preferences';
 
 export function useDashboardViews(branchScoped: boolean) {
-  const { value, save, ready } = useViewPreference('dashboard', readViews);
+  const { value, save, ready, raw, key } = useViewPreference('dashboard', readViews);
   const active = value.views.find(view => view.id === value.active);
 
   const visible = visibleWidgets(active?.hidden ?? [], branchScoped);
   const shows = (widget: Widget) => visible.includes(widget);
 
-  return { views: value.views, active, shows, save, ready, empty: visible.length === 0 };
+  return { views: value.views, active, shows, save, ready, raw, scope: key, empty: visible.length === 0 };
 }
 
 type Views = ReturnType<typeof useDashboardViews>;
 
-export function DashboardViews({ active, views, save, ready, empty }: Views) {
+export function DashboardViews({ active, views, save, ready, empty, scope, raw }: Views) {
   const { t } = useTranslation(['dashboard', 'common', 'ui']);
-  const [draft, setDraft] = useState<DashboardView | null>(null);
+  const [editing, setEditing] = useState<{ scope: string; raw: string | null; draft: DashboardView }>();
+  const draft = editing?.scope === scope ? editing?.draft : undefined;
+  const stale = raw !== editing?.raw;
   const [deleting, setDeleting] = useState(false);
   const defaults = t('views.all');
   const name = draft?.name.trim() ?? '';
@@ -31,15 +33,26 @@ export function DashboardViews({ active, views, save, ready, empty }: Views) {
   const duplicate = names.some(other => name.toLowerCase() === other.toLowerCase());
   const noWidgets = draft?.hidden.length === WIDGETS.length;
 
+  function start(draft: DashboardView) {
+    setEditing({ scope, raw, draft });
+    setDeleting(false);
+  }
+
+  function setDraft(draft: DashboardView) {
+    if (editing) {
+      setEditing({ ...editing, draft });
+    }
+  }
+
   function close() {
     setDeleting(false);
-    setDraft(null);
+    setEditing(undefined);
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
 
-    if (!draft || !name || duplicate || noWidgets || deleting) {
+    if (stale || !draft || !name || duplicate || noWidgets || deleting) {
       return;
     }
 
@@ -52,7 +65,7 @@ export function DashboardViews({ active, views, save, ready, empty }: Views) {
   }
 
   function remove() {
-    if (draft?.id && save({ views: views.filter(v => v.id !== draft.id), active: '' })) {
+    if (!stale && draft?.id && save({ views: views.filter(v => v.id !== draft.id), active: '' })) {
       close();
     }
   }
@@ -79,11 +92,11 @@ export function DashboardViews({ active, views, save, ready, empty }: Views) {
         onChange={id => save({ views, active: id })}
       />
       {active && (
-        <Button size="xs" onClick={() => setDraft(active)}>
+        <Button size="xs" onClick={() => start(active)}>
           <SlidersHorizontal className="size-3.5" /> {t('views.edit')}
         </Button>
       )}
-      <Button size="xs" variant="ghost" disabled={!ready} onClick={() => setDraft({ id: '', name: '', hidden: active?.hidden ?? [] })}>
+      <Button size="xs" variant="ghost" disabled={!ready} onClick={() => start({ id: '', name: '', hidden: active?.hidden ?? [] })}>
         <Plus className="size-3.5" /> {t('views.add')}
       </Button>
 
@@ -91,12 +104,13 @@ export function DashboardViews({ active, views, save, ready, empty }: Views) {
 
       {draft && (
         <SheetDialog isOpen onClose={close} title={draft.id ? t('views.edit') : t('views.add')} subtitle={t('ui:views.local')} size="lg">
+          {stale && <p role="alert" className="mb-3 text-sm text-rose-700 dark:text-rose-300">{t('views.stale')}</p>}
           {deleting ? (
             <div className="space-y-5">
               <p className="break-words text-sm text-zinc-900 dark:text-white">{t('views.confirm', { name: draft.name })}</p>
               <div className="flex justify-end gap-2">
                 <Button size="sm" onClick={() => setDeleting(false)}>{t('common:actions.cancel')}</Button>
-                <Button size="sm" variant="danger" onClick={remove}>{t('views.delete')}</Button>
+                <Button size="sm" variant="danger" disabled={stale} onClick={remove}>{t('views.delete')}</Button>
               </div>
             </div>
           ) : (
@@ -127,7 +141,7 @@ export function DashboardViews({ active, views, save, ready, empty }: Views) {
                   </Button>
                 )}
                 <Button size="sm" onClick={close}>{t('common:actions.cancel')}</Button>
-                <Button size="sm" type="submit" variant="primary" disabled={!name || duplicate || noWidgets}>{t('common:actions.save')}</Button>
+                <Button size="sm" type="submit" variant="primary" disabled={stale || !name || duplicate || noWidgets}>{t('common:actions.save')}</Button>
               </div>
             </form>
           )}

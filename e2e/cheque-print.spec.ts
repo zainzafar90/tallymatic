@@ -27,6 +27,12 @@ test('saves cheque formats and rechecks a PKR Supplier cheque at print time', as
   const reason = dialog.getByLabel('Reason for reprint');
 
   await page.goto('/accounts/cheques');
+  const search = page.getByLabel('Cheque, bank or party');
+
+  await search.fill('Unmatched-' + number);
+  await expect(open).toHaveCount(0);
+  await search.fill(number.toLowerCase());
+  await expect(open).toBeVisible();
   await page.getByRole('button', { name: 'Cheque Formats' }).click();
   await expect(print).toHaveCount(0);
   await dialog.getByLabel('Format name').fill('Local bank');
@@ -34,6 +40,7 @@ test('saves cheque formats and rechecks a PKR Supplier cheque at print time', as
   await dialog.getByRole('button', { name: 'Save format' }).click();
   await expect(dialog.getByRole('button', { name: 'Update format' })).toBeVisible();
   await page.reload();
+  await expect(search).toHaveValue(number.toLowerCase());
   await open.click();
   await dialog.getByRole('button', { name: 'Open format' }).click();
   await page.getByRole('option', { name: /Local bank/ }).click();

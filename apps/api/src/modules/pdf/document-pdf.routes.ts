@@ -5,6 +5,7 @@ import { requireAnyPermission, requirePermission, type ApiEnv } from '../../infr
 import { journalPrintTx } from './journal-pdf.query.js';
 import { dispatchPrintTx } from './dispatch-pdf.query.js';
 import { renderDocumentPdf } from './document-pdf.renderer.js';
+import { assetPrintTx, landedCostPrintTx, lcPrintTx } from './operations-pdf.query.js';
 import { purchaseOrderPrintTx, salesOrderPrintTx } from './order-pdf.query.js';
 import { buildPdfHeaders } from './pdf-core.helper.js';
 import { loadPrintSettingsTx } from './pdf-letterhead.query.js';
@@ -19,6 +20,9 @@ const documents = [
   { path: '/api/sales/orders/{id}/pdf', permission: 'sales_orders', template: 'salesOrderTemplate', load: salesOrderPrintTx },
   { path: '/api/purchases/orders/{id}/pdf', permission: 'purchase_orders', template: 'purchaseOrderTemplate', load: purchaseOrderPrintTx },
   { path: '/api/sales/dispatches/{id}/pdf', permission: 'gdn', template: 'dispatchTemplate', load: dispatchPrintTx },
+  { path: '/api/fixed-assets/{id}/pdf', permission: 'asset_register', print: 'asset_reports', type: 'FA', load: assetPrintTx },
+  { path: '/api/manufacturing/lcs/{id}/pdf', permission: 'lc_register', type: 'LC', load: lcPrintTx },
+  { path: '/api/manufacturing/landed-costs/{id}/pdf', permission: 'landed_cost_vouchers', type: 'LND', load: landedCostPrintTx },
 ] as const;
 
 export function createDocumentPdfRoutes(db: TezAccountDb) {
@@ -26,12 +30,13 @@ export function createDocumentPdfRoutes(db: TezAccountDb) {
 
   router.get('/api/sales/dispatches/:id/pdf', requirePermission('sales_orders', 'view'));
 
-  for (const { path, permission, template, load } of documents) {
+  for (const entry of documents) {
+    const { path, permission, load } = entry;
     const scopes = typeof permission === 'string' ? [permission] : permission;
 
     router.openapi(createRoute({
       method: 'get', path, request, tags: ['Documents & PDF'],
-      middleware: [requireAnyPermission(scopes, 'view'), requireAnyPermission(scopes, 'print')] as const,
+      middleware: [requireAnyPermission(scopes, 'view'), requireAnyPermission('print' in entry ? [entry.print] : scopes, 'print')] as const,
       responses: { 200: { description: 'Printable document on A4 or 80mm paper' } },
     }), async c => {
       const { id } = c.req.valid('param');
@@ -40,7 +45,11 @@ export function createDocumentPdfRoutes(db: TezAccountDb) {
         const { org, preferences } = await loadPrintSettingsTx(tx, c.var.organizationId);
         const document = await load(tx, c.var, id, org);
 
-        return { org, document, paper: requested ?? preferences[template] ?? 'a4' };
+        const paper = 'template' in entry
+          ? preferences[entry.template]
+          : preferences.printTemplates?.find(item => item.type === entry.type && item.active && item.isDefault)?.style;
+
+        return { org, document, paper: requested ?? (paper === 'mini80mm' ? paper : 'a4') };
       }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
       const bytes = await renderDocumentPdf(org, document, paper);
 

@@ -1,5 +1,6 @@
 {
   "views": {
+    "stale": "Yeh view doosri tab mein badal gaya. Dobara khol kar dekhein.",
     "all": "Tamam widgets",
     "select": "Dashboard ka nazara",
     "edit": "View badlein",

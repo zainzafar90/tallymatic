@@ -1,5 +1,6 @@
 {
   "views": {
+    "stale": "This view changed in another tab. Close and reopen to review it.",
     "all": "All widgets",
     "select": "Dashboard view",
     "edit": "Edit view",

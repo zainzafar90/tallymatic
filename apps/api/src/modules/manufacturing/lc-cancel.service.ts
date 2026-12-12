@@ -2,12 +2,13 @@ import { and, eq } from 'drizzle-orm';
 import { lcMachine, transition, type LcStatus } from '@tezaccount/accounting-core';
 import { accounts, lettersOfCredit, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { CancelLcInput } from '@tezaccount/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
+import { lockLcForEventTx } from './lc-event.query.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export async function cancelLc(
@@ -23,12 +24,7 @@ export async function cancelLc(
       requestPayload: { lcId, ...payload },
       statusCode: 200,
       execute: async () => {
-        const [lc] = await tx.select().from(lettersOfCredit)
-          .where(and(eq(lettersOfCredit.id, lcId), eq(lettersOfCredit.organizationId, organizationId))).for('update');
-
-        if (!lc) {
-          throw new NotFoundError('Letter of Credit not found');
-        }
+        const lc = await lockLcForEventTx(tx, organizationId, lcId, payload.cancelDate);
 
         const nextState = transition(lcMachine, lc.status as LcStatus, 'CANCEL', {}).to;
 

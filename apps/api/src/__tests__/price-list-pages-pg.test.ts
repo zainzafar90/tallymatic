@@ -91,6 +91,25 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Price List pages', () => {
     expect((await assign([bob])).status).toBe(200);
     expect(await read('?q=dealer%20a')).toMatchObject({ total: 1, priceLists: [{ id: list, customerCount: 1 }] });
 
+    const rates = root + '/' + list + '/rates';
+    const items = [
+      { productId: first, customPriceMajor: '900' },
+      { productId: second, customPriceMajor: '970.25' },
+      { productId: first.toUpperCase(), customPriceMajor: '990.75', overrideDiscounts: true },
+    ];
+
+    expect(await (await send(rates, { items }, 'PUT')).json()).toMatchObject({ updatedCount: 2 });
+    expect((await send(rates, {
+      items: [...items.slice(0, 2), { productId: crypto.randomUUID(), customPriceMajor: '12' }],
+    }, 'PUT')).status).toBe(404);
+    expect(await read('/' + list + '/products?customOnly=1')).toMatchObject({
+      total: 2,
+      products: [
+        { id: first, customPrice: '990.75', overrideDiscounts: true },
+        { id: second, customPrice: '970.25', overrideDiscounts: false },
+      ],
+    });
+
     expect((await send(`${root}/${list}`, { status: 'inactive' }, 'PATCH')).status).toBe(200);
     expect((await assign([alice], [alice])).status).toBe(400);
     expect(await read('/options')).toEqual({ priceLists: [{ id: alternate, name: 'Dealer B', isDefault: false }] });

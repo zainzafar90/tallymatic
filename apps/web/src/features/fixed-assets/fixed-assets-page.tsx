@@ -11,6 +11,7 @@ import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { TableContainer } from '../../components/ui/table-container';
+import { useOperationPrint } from '../manufacturing/use-operation-print';
 import { FixedAssetDrawer, type FixedAssetDrawerKind } from './fixed-asset-drawer';
 import type { FixedAssetsOverviewDto } from './fixed-assets.api';
 import { useFixedAssetsMutations, useFixedAssetsOverview } from './fixed-assets.queries';
@@ -29,6 +30,7 @@ export function FixedAssetsPage() {
   const [proceedsMajor, setProceedsMajor] = useState('');
   const query = useFixedAssetsOverview();
   const { data: session } = useSessionQuery();
+  const print = useOperationPrint(query.data?.hideCostAndMargin);
   const { dispose } = useFixedAssetsMutations();
 
   if (query.isPending && !query.data) {
@@ -161,6 +163,7 @@ export function FixedAssetsPage() {
                       {a.assetCode} · {t('acquired')} {a.acquisitionDate}
                       {a.branchName ? ` · ${a.branchName}` : ''}
                     </div>
+                    {print.button('FA', a.id, a.assetCode)}
                   </td>
                   <td className="px-4 py-2.5 uppercase">
                     <div>{a.method} ({a.usefulLifeMonths}m)</div>
@@ -182,6 +185,7 @@ export function FixedAssetsPage() {
         </table>
       </TableContainer>
 
+      {print.preview}
       <FixedAssetDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
 
       <SheetDialog

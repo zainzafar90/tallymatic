@@ -35,10 +35,16 @@ test('Price Lists keep draft rates across filters and edit only the chosen Custo
     await expect(page.getByRole('heading', { name: tier, exact: true })).toBeVisible();
 
     const filter = page.getByPlaceholder(/Filter products by name or code/);
-    const rate = (code: string) => page.getByRole('row').filter({ hasText: code }).getByRole('spinbutton');
+    const rate = (code: string) => page.getByRole('spinbutton', { name: 'Custom Rate ' + code });
 
     await filter.fill(first);
+    const override = page.getByRole('checkbox', { name: 'Override Discounts ' + first });
+
+    await expect(override).toBeDisabled();
+    await expect(override).not.toBeChecked();
     await rate(first).fill('850.75');
+    await expect(override).toBeEnabled();
+    await override.uncheck();
     await filter.fill(second);
     await rate(second).fill('900.05');
     await expect(rate(first)).toHaveCount(0);

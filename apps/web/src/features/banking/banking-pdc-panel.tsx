@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUrlParam } from '../../app/url-state';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
@@ -7,6 +8,7 @@ import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { ChequeFormatDialog } from './cheques/cheque-format-dialog';
+import { PdcClearDialog } from './pdc-clear-dialog';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
@@ -49,6 +51,9 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
   const session = useSessionQuery().data;
   const modules = useSmartSettings().data?.modules;
   const [preview, setPreview] = useState<PdcDto | 'formats'>();
+  const [clearing, setClearing] = useState<PdcDto>();
+  const [search, setSearch] = useUrlParam('chequeSearch', '');
+  const term = search.trim().toLowerCase();
   const [bank, setBank] = useState('');
   const [status, setStatus] = useState('');
   const [from, setFrom] = useState('');
@@ -59,6 +64,7 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
     && hasSessionPermission(session, 'pdc_payable', 'print') && hasSessionPermission(session, 'pdc_payable', 'view');
   const banks = new Map(pdcs.map(p => [p.bankAccountCode, p.bankAccountName]));
   const filtered = pdcs.filter(p => (filter === 'all' || p.direction === filter) && (!bank || bank === p.bankAccountCode)
+    && (!term || [p.chequeNumber, p.issuingBankName, p.partyName].some(value => value.toLowerCase().includes(term)))
     && (!status || status === p.status) && (!from || from <= p.chequeDate) && (!to || to >= p.chequeDate));
 
   function statusLabel(status: string): string {
@@ -67,18 +73,14 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
     return key ? t(`banking:${key}`) : status;
   }
 
-  async function handleAction(pdcId: string, event: 'PRESENT' | 'CLEAR' | 'BOUNCE' | 'STOP' | 'VOID') {
+  async function handleAction(pdcId: string, event: 'PRESENT' | 'BOUNCE' | 'STOP' | 'VOID') {
     try {
       const res = await transitionPdc.mutateAsync({
         pdcId,
-        payload: { event, actionDate: today, allocationMode: 'pro_rata' },
+        payload: { event, allocationMode: 'pro_rata' },
       });
 
-      toast.success(
-        res.pdc.settlementVoucherNo
-          ? t('banking:pdc.clearedPosted', { voucherNo: res.pdc.settlementVoucherNo })
-          : t('banking:pdc.marked', { status: statusLabel(res.pdc.status) })
-      );
+      toast.success(t('banking:pdc.marked', { status: statusLabel(res.pdc.status) }));
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }
@@ -109,7 +111,8 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
           <Button size="xs" className="ms-auto" onClick={() => setPreview('formats')}>{t('banking:printing.formats')}</Button>
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Input label={t('banking:printing.search')} value={search} maxLength={120} onChange={e => setSearch(e.target.value)} />
         <Select label={t('banking:books.bank')} value={bank} onChange={setBank} options={[
           { value: '', label: t('banking:printing.all') }, ...Array.from(banks, ([value, label]) => ({ value, label })),
         ]} />
@@ -124,6 +127,9 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
           storageKey={['cheque-formats', session.organization.id, session.user.id].join('/')}
           cheque={preview === 'formats' ? undefined : preview} today={today} onClose={() => setPreview(undefined)}
         />
+      )}
+      {clearing && (
+        <PdcClearDialog cheque={clearing} today={today} currencyPrefix={currencyPrefix} onClose={() => setClearing(undefined)} />
       )}
       <TableContainer>
         <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
@@ -182,7 +188,7 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
                       )}
                       {pdc.status === 'presented' && (
                         <>
-                          <Button size="xs" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'CLEAR')}>
+                          <Button size="xs" disabled={transitionPdc.isPending} onClick={() => setClearing(pdc)}>
                             {t('banking:pdc.clearPost')}
                           </Button>
                           <Button size="xs" variant="outline" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'BOUNCE')}>

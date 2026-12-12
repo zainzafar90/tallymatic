@@ -27,6 +27,9 @@
     "types": {
       "CUS": "Customer ka card",
       "SUP": "Supplier ka card",
+      "FA": "Fixed Asset ka card",
+      "LC": "Letter of Credit",
+      "LND": "Landed Cost voucher",
       "PRD": "Product ka card",
       "SI": "Sales Invoice",
       "SC": "Sales Credit Note",

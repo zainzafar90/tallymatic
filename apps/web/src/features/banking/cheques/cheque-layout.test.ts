@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chequeAmount, chequeDate, defaultFormat, validLayout } from './cheque-layout';
+import { chequeAmount, chequeDate, defaultFormat, parseFormatFile, validLayout } from './cheque-layout';
 
 describe('PKR cheque layout', () => {
   it('keeps paisa and full rupees exact beyond the safe integer range', () => {
@@ -11,6 +11,15 @@ describe('PKR cheque layout', () => {
     expect(chequeAmount('9007199254740993', false).amount).toBe('90,071,992,547,409.93');
     expect(() => chequeAmount('0', true)).toThrow();
     expect(() => chequeAmount('-1', true)).toThrow();
+  });
+
+  it('imports only layout fields, rejecting malformed or unusable formats', () => {
+    const layout = { ...defaultFormat, name: 'Office' };
+
+    expect(parseFormatFile(JSON.stringify({ ...layout, cheque: 'private', scan: 'private' }))).toEqual(layout);
+    expect(parseFormatFile(JSON.stringify({ ...layout, width: 145 }))).toBeNull();
+    expect(parseFormatFile(JSON.stringify(defaultFormat))).toBeNull();
+    expect(parseFormatFile('{')).toBeNull();
   });
 
   it('formats the exact cheque date without timezone conversions', () => {

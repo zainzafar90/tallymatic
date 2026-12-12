@@ -82,17 +82,18 @@ export async function upsertPriceListRates(
       throw new NotFoundError('Price list not found');
     }
 
-    await upsertPriceListItemsTx(tx, params.organizationId, pl.id, params.items);
+    const updatedCount = await upsertPriceListItemsTx(tx, params.organizationId, pl.id, params.items);
+
     await tx.insert(auditLogs).values({
       organizationId: params.organizationId,
       actorId: params.actorId,
       eventType: 'update',
       entityType: 'price_list_rates',
       entityId: pl.id,
-      diffJson: { updatedCount: params.items.length },
+      diffJson: { updatedCount },
     });
 
-    return { id: pl.id, updatedCount: params.items.length };
+    return { id: pl.id, updatedCount };
   });
 }
 

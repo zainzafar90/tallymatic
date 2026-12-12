@@ -9,11 +9,12 @@ import {
   CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor,
   type SettleLcInput, type UtilizeLcInput,
 } from '@tezaccount/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { lockLcForEventTx } from './lc-event.query.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { reconcileLcLinkedBillTx } from './lc-bill-reconcile.helper.js';
@@ -34,12 +35,7 @@ export async function utilizeLc(
       requestPayload: { lcId, ...payload },
       statusCode: 200,
       execute: async () => {
-        const [lc] = await tx.select().from(lettersOfCredit)
-          .where(and(eq(lettersOfCredit.id, lcId), eq(lettersOfCredit.organizationId, organizationId))).for('update');
-
-        if (!lc) {
-          throw new NotFoundError('Letter of Credit not found');
-        }
+        const lc = await lockLcForEventTx(tx, organizationId, lcId, payload.date);
 
         const nextState = transition(lcMachine, lc.status as LcStatus, 'UTILIZE', {}).to;
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
@@ -115,12 +111,7 @@ export async function settleLc(
       requestPayload: { lcId, ...payload },
       statusCode: 200,
       execute: async () => {
-        const [lc] = await tx.select().from(lettersOfCredit)
-          .where(and(eq(lettersOfCredit.id, lcId), eq(lettersOfCredit.organizationId, organizationId))).for('update');
-
-        if (!lc) {
-          throw new NotFoundError('Letter of Credit not found');
-        }
+        const lc = await lockLcForEventTx(tx, organizationId, lcId, payload.settledDate);
 
         const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CURRENT_BANK;
         const [defaults, [org], [bank]] = await Promise.all([

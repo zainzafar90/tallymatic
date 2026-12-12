@@ -10,6 +10,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
+import { lockLcForEventTx } from './lc-event.query.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildLcMarginJournalLines, resolveLcOpenAmounts } from './lc-journal.helper.js';
 
@@ -27,6 +28,7 @@ export async function openLetterOfCredit(
       statusCode: 201,
       execute: async () => {
         const currencyCode = payload.currencyCode.toUpperCase();
+        const lcNumber = payload.lcNumber.toUpperCase();
         const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CURRENT_BANK;
         const [defaults, [org], [supplier], [bank]] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
@@ -85,10 +87,10 @@ export async function openLetterOfCredit(
           const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'LC');
           const journal = await postJournalInTx(tx, {
             organizationId, branchId: defaults.branchId, actorId, voucherType: 'LC', voucherNo,
-            entryDate: payload.openDate, reference: payload.lcNumber,
-            memo: `LC Open ${payload.lcNumber} (${supplier.businessName})`,
+            entryDate: payload.openDate, reference: lcNumber,
+            memo: `LC Open ${lcNumber} (${supplier.businessName})`,
             lines: buildLcMarginJournalLines({
-              lcNumber: payload.lcNumber, date: payload.openDate, supplierId: supplier.id, bankCode: bank.code,
+              lcNumber, date: payload.openDate, supplierId: supplier.id, bankCode: bank.code,
               businessUnitId: payload.businessUnitId, marginMinor, feesMinor,
             }),
           });
@@ -103,7 +105,7 @@ export async function openLetterOfCredit(
           .insert(lettersOfCredit)
           .values({
             organizationId,
-            lcNumber: payload.lcNumber.toUpperCase(),
+            lcNumber,
             supplierId: supplier.id,
             currencyCode,
             amountMinor: foreignAmountMinor,
@@ -160,12 +162,7 @@ export async function fundLcMargin(
       organizationId, scope: 'POST:/api/manufacturing/lcs/fund-margin', idempotencyKey,
       requestPayload: { lcId, ...payload }, statusCode: 200,
       execute: async () => {
-        const [lc] = await tx.select().from(lettersOfCredit)
-          .where(and(eq(lettersOfCredit.id, lcId), eq(lettersOfCredit.organizationId, organizationId))).for('update');
-
-        if (!lc) {
-          throw new NotFoundError('Letter of Credit not found');
-        }
+        const lc = await lockLcForEventTx(tx, organizationId, lcId, payload.date);
 
         const nextState = transition(lcMachine, lc.status as LcStatus, 'FUND_MARGIN', {}).to;
         const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CURRENT_BANK;

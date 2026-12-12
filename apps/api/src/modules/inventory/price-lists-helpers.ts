@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   customers,
   priceListCustomers,
@@ -31,7 +31,26 @@ export async function upsertPriceListItemsTx(
   priceListId: string,
   items: Array<{ productId: string; customPriceMajor: string | number; overrideDiscounts: boolean }>
 ) {
-  const ids = [...new Set(items.map((i) => i.productId))];
+  const byProduct = new Map<string, typeof priceListItems.$inferInsert>();
+  const updatedAt = new Date();
+
+  for (const item of items) {
+    const customPriceMinor = toMinor(item.customPriceMajor);
+
+    if (customPriceMinor <= 0n) {
+      throw new DomainError('Price list rate must be strictly greater than zero', 400, 'POSITIVE_PRICE_REQUIRED');
+    }
+
+    const productId = item.productId.toLowerCase();
+
+    byProduct.set(productId, { organizationId, priceListId, productId, customPriceMinor, overrideDiscounts: item.overrideDiscounts, updatedAt });
+  }
+
+  if (!byProduct.size) {
+    return 0;
+  }
+
+  const ids = [...byProduct.keys()];
   const validProds = await tx
     .select({ id: products.id })
     .from(products)
@@ -41,28 +60,14 @@ export async function upsertPriceListItemsTx(
     throw new NotFoundError('One or more products were not found in this organization');
   }
 
-  for (const item of items) {
-    const customPriceMinor = toMinor(item.customPriceMajor);
+  const rows = Array.from(byProduct.values()).sort((a, b) => a.productId.localeCompare(b.productId));
 
-    if (customPriceMinor <= 0n) {
-      throw new DomainError('Price list rate must be strictly greater than zero', 400, 'POSITIVE_PRICE_REQUIRED');
-    }
+  await tx.insert(priceListItems).values(rows).onConflictDoUpdate({
+    target: [priceListItems.organizationId, priceListItems.priceListId, priceListItems.productId],
+    set: { customPriceMinor: sql`excluded.custom_price_minor`, overrideDiscounts: sql`excluded.override_discounts`, updatedAt },
+  });
 
-    await tx
-      .insert(priceListItems)
-      .values({
-        organizationId,
-        priceListId,
-        productId: item.productId,
-        customPriceMinor,
-        overrideDiscounts: item.overrideDiscounts,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [priceListItems.organizationId, priceListItems.priceListId, priceListItems.productId],
-        set: { customPriceMinor, overrideDiscounts: item.overrideDiscounts, updatedAt: new Date() },
-      });
-  }
+  return rows.length;
 }
 
 export async function replacePriceListCustomersTx(

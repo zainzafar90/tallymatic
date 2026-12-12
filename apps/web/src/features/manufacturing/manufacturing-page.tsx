@@ -7,6 +7,7 @@ import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
@@ -14,6 +15,7 @@ import { TableContainer } from '../../components/ui/table-container';
 import { AssemblyRow } from './assembly-row';
 import { BomAssemblyDrawer, type BomDrawerKind } from './bom-assembly-drawer';
 import { LandedCostLcDrawer, type ImportDrawerKind } from './landed-cost-lc-drawer';
+import { ShipmentDocuments } from './shipment-documents';
 import { LandedCostsTable } from './landed-costs-table';
 import type { ManufacturingOverviewDto } from './manufacturing.api';
 import { useManufacturingMutations, useManufacturingOverview } from './manufacturing.queries';
@@ -22,6 +24,10 @@ import { apiErrorMessage } from '../../app/api-error-message';
 type LcRow = ManufacturingOverviewDto['lettersOfCredit'][number];
 
 export function ManufacturingPage() {
+  return <ShipmentDocuments><ManufacturingOverview /></ShipmentDocuments>;
+}
+
+function ManufacturingOverview() {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['manufacturing', 'common']);
   const [bomKind, setBomKind] = useState<BomDrawerKind | null>(null);
@@ -37,11 +43,7 @@ export function ManufacturingPage() {
   }
 
   if (query.isError || !query.data) {
-    return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        {t('page.loadFailed')}
-      </div>
-    );
+    return <QueryErrorState title={t('page.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />;
   }
 
   const data = query.data;
@@ -79,14 +81,12 @@ export function ManufacturingPage() {
         title={t('page.title')}
         subtitle={t('page.subtitle')}
         badge={<Badge color="emerald"><Factory className="size-3.5" /> {t('page.badge', { recipes: t('page.recipes', { count: data.summary.bomCount }), builds: t('page.builds', { count: data.summary.assemblyJobCount }) })}</Badge>}
-        actions={
-          <div className="flex flex-wrap gap-2">
+        actions={<div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setBomKind('bom')}><Plus className="size-4" /> {t('page.actions.newRecipe')}</Button>
             <Button size="sm" variant="outline" onClick={() => setBomKind('assembly')}><Factory className="size-4" /> {t('page.actions.runAssembly')}</Button>
             <Button size="sm" variant="outline" onClick={() => setImportKind('landed')}><Ship className="size-4" /> {t('page.actions.addImportCost')}</Button>
             <Button size="sm" variant="primary" onClick={() => setImportKind('lc')}><Plus className="size-4" /> {t('page.actions.openLc')}</Button>
-          </div>
-        }
+          </div>}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

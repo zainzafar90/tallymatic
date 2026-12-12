@@ -9,7 +9,7 @@ const first = { id: crypto.randomUUID(), type: 'VI', style: 'a4', name: 'Office'
 
 describe('Named print templates', () => {
   it('validates every supported document and style pairing in full Smart Settings', () => {
-    expect(Object.keys(PRINT_STYLES)).toHaveLength(15);
+    expect(Object.keys(PRINT_STYLES)).toHaveLength(18);
     expect(smartPreferencesSchema.parse({ printTemplates: templates }).printTemplates).toEqual(templates);
     expect(smartPreferencesSchema.parse({}).printTemplates).toBeUndefined();
   });

@@ -11,6 +11,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
 import { SheetDialog } from '../../../components/ui/sheet-dialog';
+import { ChequeFormatFiles } from './cheque-format-files';
 import { ChequeFormatFields } from './cheque-format-fields';
 import { defaultFormat, readFormats, validLayout, type ChequeDetails } from './cheque-layout';
 import { ChequeLeaf, prepareCheque } from './cheque-leaf';
@@ -31,7 +32,8 @@ interface Props {
 
 export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props) {
   const { t } = useTranslation('banking');
-  const [formats, setFormats] = useState(() => readFormats(storageKey));
+  const [library, setLibrary] = useState(() => readFormats(storageKey));
+  const { formats } = library;
   const [selected, setSelected] = useState('');
   const [format, setFormat] = useState(defaultFormat);
   const [background, setBackground] = useState('');
@@ -102,22 +104,34 @@ export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props
     setFormat(formats.find(f => f.name === name) ?? defaultFormat);
   }
 
-  function saveFormat() {
-    const saved = chequeFormatSchema.parse(format);
-    const next: ChequeFormat[] = [saved, ...formats.filter(f => f.name !== saved.name)];
-
+  function persist(next: ChequeFormat[], active: ChequeFormat) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      if (!library.writable || storageKey !== library.key || localStorage.getItem(storageKey) !== library.raw) {
+        toast.error(t('printing.stale'));
+
+        return;
+      }
+
+      const raw = JSON.stringify(next);
+
+      localStorage.setItem(storageKey, raw);
+      setLibrary({ ...library, raw, formats: next });
+      setSelected(active.name);
+      setFormat(active);
+      toast.success(active.name ? t('printing.saved') : t('printing.removed'));
     } catch {
       toast.error(t('printing.cannotSave'));
-
-      return;
     }
+  }
 
-    setFormats(next);
-    setSelected(saved.name);
-    setFormat(saved);
-    toast.success(t('printing.saved'));
+  function saveFormat() {
+    const saved = chequeFormatSchema.parse(format);
+
+    persist([saved, ...formats.filter(f => f.name !== saved.name)], saved);
+  }
+
+  if (storageKey !== library.key) {
+    return null;
   }
 
   return (
@@ -133,6 +147,15 @@ export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props
           <Input label={t('printing.name')} maxLength={64} value={format.name} onChange={e => setFormat({ ...format, name: e.target.value })} />
           <Input label={t('printing.bank')} maxLength={120} value={format.bank} onChange={e => setFormat({ ...format, bank: e.target.value })} />
         </div>
+        {!cheque && (
+          <ChequeFormatFiles saved={formats.find(f => f.name === selected)}
+            onDelete={name => persist(formats.filter(f => f.name !== name), defaultFormat)}
+            onImport={item => {
+              setSelected('');
+              setBackground('');
+              setFormat(formats.some(f => f.name === item.name) ? { ...item, name: '' } : item);
+            }} />
+        )}
         <div className="rounded-xl bg-zinc-100 p-3 dark:bg-black/20">
           <div className="relative mx-auto max-w-xl bg-white shadow-sm ring-1 ring-black/10" dir="ltr">
             {showScan && background && <img src={background} alt="" className="absolute inset-0 h-full w-full opacity-60" />}

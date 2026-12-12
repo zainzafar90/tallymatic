@@ -8,6 +8,7 @@ import { bankVoucherLabel } from './banking-voucher-types';
 
 export interface BankReconciliationTableProps {
   digits: number;
+  filtered: boolean;
   lines: BankReconciliationWorkspaceDto['unreconciledLines'];
   selectedIds: string[];
   statementDate: string;
@@ -17,7 +18,7 @@ export interface BankReconciliationTableProps {
 }
 
 export function BankReconciliationTable({
-  digits, lines,
+  digits, lines, filtered,
   selectedIds,
   statementDate,
   currencyPrefix,
@@ -36,6 +37,8 @@ export function BankReconciliationTable({
           <th className="w-10 px-3 py-2.5 text-center">
             <input
               type="checkbox"
+              disabled={!lines.length}
+              aria-label={t('banking:reconcile.allVisible')}
               checked={lines.length > 0 && selectedIds.length === lines.length}
               onChange={onToggleAll}
               className="size-4 accent-emerald-600"
@@ -52,7 +55,7 @@ export function BankReconciliationTable({
         {lines.length === 0 ? (
           <tr>
             <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
-              {t('banking:reconcile.allReconciled', { date: formatDisplayDate(statementDate, dateFormat) })}
+              {filtered ? t('banking:reconcile.noMatch') : t('banking:reconcile.allReconciled', { date: formatDisplayDate(statementDate, dateFormat) })}
             </td>
           </tr>
         ) : (
@@ -61,6 +64,7 @@ export function BankReconciliationTable({
               <td className="px-3 py-2 text-center">
                 <input
                   type="checkbox"
+                  aria-label={line.voucherNo}
                   checked={selectedSet.has(line.id)}
                   onChange={() => onToggleLine(line.id)}
                   className="size-4 accent-emerald-600"

@@ -107,6 +107,7 @@ export function PriceListRatesCard({
                   <td className="py-2 px-2 text-end">
                     <input
                       type="number"
+                      aria-label={t('priceLists.rates.columns.customRate') + ' ' + prod.code}
                       min={0.01}
                       disabled={locked}
                       step="0.01"
@@ -119,10 +120,11 @@ export function PriceListRatesCard({
                   <td className="py-2 text-center">
                     <input
                       type="checkbox"
-                      disabled={locked}
-                      checked={overrideVal}
+                      aria-label={t('priceLists.rates.columns.overrideDiscounts') + ' ' + prod.code}
+                      disabled={locked || !priceVal}
+                      checked={!!priceVal && overrideVal}
                       onChange={(e) =>
-                        onChangeDraft(prod.id, { price: priceVal || prod.salePrice, override: e.target.checked })
+                        onChangeDraft(prod.id, { price: priceVal, override: e.target.checked })
                       }
                       className="size-4 cursor-pointer accent-emerald-600"
                     />

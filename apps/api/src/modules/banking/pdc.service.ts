@@ -165,11 +165,19 @@ export async function transitionPdc(
 
         if (payload.event === 'CLEAR') {
           transition(pdcMachine, pdc.status as PdcStatus, 'CLEAR', { clearedSettlementId: 'pending' });
+
+          const today = todayIsoDate();
+          const clearDate = payload.actionDate ?? today;
+
+          if (clearDate < pdc.chequeDate || clearDate > today) {
+            throw new DomainError('Clearing date must be between the cheque date and today', 400, 'PDC_CLEAR_DATE');
+          }
+
           const settled = await settleClearedPdcInTx(tx, {
             organizationId,
             actorId,
             pdc,
-            clearDate: payload.actionDate ?? todayIsoDate(),
+            clearDate,
             allocationMode: payload.allocationMode,
           });
 

@@ -27,6 +27,9 @@
     "types": {
       "CUS": "Customer card",
       "SUP": "Supplier card",
+      "FA": "Fixed Asset card",
+      "LC": "Letter of Credit",
+      "LND": "Landed Cost voucher",
       "PRD": "Product card",
       "SI": "Sales Invoice",
       "SC": "Sales Credit Note",

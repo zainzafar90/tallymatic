@@ -29,6 +29,8 @@ export function BankReconciliationPanel({
 }: BankReconciliationPanelProps) {
   const { t } = useTranslation(['banking', 'common']);
   const [bankId, setBankId] = useState(initialBankId || '');
+  const [from, setFrom] = useState('');
+  const [through, setThrough] = useState('');
   const [statementDate, setStatementDate] = useState(today);
   const [statementBalance, setStatementBalance] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -40,13 +42,18 @@ export function BankReconciliationPanel({
     ws?.account.currencyCode && ws.account.currencyCode !== 'PKR' ? `${ws.account.currencyCode} ` : currencyPrefix;
 
   const selectedSet = new Set(selectedIds);
-  const selected = (ws?.unreconciledLines ?? []).filter(line => selectedSet.has(line.id));
+  const lines = (ws?.unreconciledLines ?? []).filter(line => (!from || from <= line.entryDate) && (!through || line.entryDate <= through));
+  const selected = lines.filter(line => selectedSet.has(line.id));
+  const selectedIn = selected.reduce((total, line) => total + BigInt(line.moneyInMinor), 0n);
+  const selectedOut = selected.reduce((total, line) => total + BigInt(line.moneyOutMinor), 0n);
   const digits = ws?.minorDigits ?? 2;
   const { cleared, balance, difference } = reconciliationAmounts(ws?.priorReconciledMinor ?? '0', selected, statementBalance, digits);
   const canSave = ws && !recQuery.isFetching && !saveReconciliation.isPending && balance !== null
     && selected.length > 0 && selected.length === selectedIds.length;
 
   function resetSelection() {
+    setFrom('');
+    setThrough('');
     setSelectedIds([]);
     setStatementBalance('');
   }
@@ -56,11 +63,7 @@ export function BankReconciliationPanel({
   }
 
   function toggleAll() {
-    if (!ws) {
-      return;
-    }
-
-    const allIds = ws.unreconciledLines.map((l) => l.id);
+    const allIds = lines.map((l) => l.id);
 
     setSelectedIds((prev) => (prev.length === allIds.length ? [] : allIds));
   }
@@ -141,8 +144,21 @@ export function BankReconciliationPanel({
             ))}
           </div>
 
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Input type="date" label={t('banking:reconcile.from')} value={from} max={through || statementDate} onChange={e => {
+              setFrom(e.target.value);
+              setSelectedIds([]);
+            }} />
+            <Input type="date" label={t('banking:reconcile.to')} value={through} min={from} max={statementDate} onChange={e => {
+              setThrough(e.target.value);
+              setSelectedIds([]);
+            }} />
+            <p className="text-sm">{t('banking:reconcile.selectedIn')} <b className="font-mono-num">{reconciliationMoney(selectedIn, activeCurrencyPrefix, digits)}</b></p>
+            <p className="text-sm">{t('banking:reconcile.selectedOut')} <b className="font-mono-num">{reconciliationMoney(selectedOut, activeCurrencyPrefix, digits)}</b></p>
+          </div>
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('banking:reconcile.rangeHelp', { count: selected.length })}</p>
           <BankReconciliationTable
-            digits={digits} lines={ws.unreconciledLines}
+            digits={digits} lines={lines} filtered={Boolean(from || through)}
             selectedIds={selectedIds}
             statementDate={statementDate}
             currencyPrefix={activeCurrencyPrefix}

@@ -46,7 +46,7 @@ export const SECTION_LABELS: Record<AppSection, SectionLabel> = {
   'price-lists': { groupKey: 'groups.inventory', titleKey: 'sections.price-lists', moduleKey: 'priceLists', viewResources: ['products'] },
   warranty: { groupKey: 'groups.inventory', titleKey: 'sections.warranty', moduleKey: 'warranty', viewResources: ['customer_claims', 'shelf_alerts', 'quarantine_stock', 'supplier_rma'] },
   warehouses: { groupKey: 'groups.inventory', titleKey: 'sections.warehouses', viewResources: ['warehouses', 'stock_transfers'] },
-  manufacturing: { groupKey: 'groups.inventory', titleKey: 'sections.manufacturing', moduleKey: 'manufacturing', viewResources: ['boms', 'assembly_jobs'] },
+  manufacturing: { groupKey: 'groups.inventory', titleKey: 'sections.manufacturing', moduleKey: 'manufacturing', viewResources: ['boms', 'assembly_jobs', 'lc_register', 'landed_cost_vouchers'] },
   'fixed-assets': { groupKey: 'groups.accounts', titleKey: 'sections.fixed-assets', moduleKey: 'fixedAssets', viewResources: ['asset_register', 'depreciation_runs', 'asset_disposals', 'asset_reports'] },
   'projects-budgets': { groupKey: 'groups.accounts', titleKey: 'sections.projects-budgets', moduleKey: 'projects', viewResources: ['project_master', 'project_expenses', 'budget_plans', 'budget_variance'] },
   'workforce-employees': { groupKey: 'groups.accounts', titleKey: 'sections.workforce-employees', moduleKey: 'workforce', viewResources: ['employees'] },

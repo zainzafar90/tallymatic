@@ -39,6 +39,14 @@ test.describe('Cash & Bank, Reconciliation, and Reports Center', () => {
     await expect(firstRowCheck).toBeVisible();
     await firstRowCheck.check();
 
+    await expect(page.getByText(/Selected lines · 1/)).toBeVisible();
+    await page.getByRole('button', { name: 'Entry date from' }).click();
+    await page.getByRole('button', { name: /^Today \(/ }).click();
+    await expect(page.getByText(/Selected lines · 0/)).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Select all visible lines' }).check();
+    await expect(firstRowCheck).toBeChecked();
+    await expect(page.getByText('Selected out', { exact: false })).toBeVisible();
+    await page.screenshot({ animations: 'disabled', path: test.info().outputPath('admin-reconcile-1440.png') });
     const statementDate = page.getByRole('button', { name: 'Statement Date' });
 
     await page.locator('#rec-bal').fill('1.001');

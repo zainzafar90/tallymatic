@@ -65,13 +65,24 @@ export function chequeDate(iso: string, style: ChequeFormat['dateStyle']) {
   return iso.split('-').reverse().join(joiner[style]);
 }
 
+export function parseFormatFile(text: string) {
+  try {
+    const data = chequeFormatSchema.safeParse(JSON.parse(text));
+
+    return data.success && validLayout(data.data) ? data.data : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readFormats(key: string) {
   try {
-    const parsed = chequeFormatSchema.array().safeParse(JSON.parse(localStorage.getItem(key) ?? '[]'));
+    const raw = localStorage.getItem(key);
+    const parsed = chequeFormatSchema.array().safeParse(JSON.parse(raw ?? '[]'));
 
-    return parsed.success ? parsed.data : [];
+    return { key, raw, formats: parsed.success ? parsed.data : [], writable: parsed.success };
   } catch {
-    return [];
+    return { key, raw: null, formats: [], writable: false };
   }
 }
 
