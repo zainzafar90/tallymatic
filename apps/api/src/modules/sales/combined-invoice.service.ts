@@ -12,7 +12,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveInvoiceCommissionTx } from './invoice-commission.helper.js';
-import { assertActorInvoiceGuardrailsTx, assertCustomerCreditLimitTx, type InvoicePriceActor } from './invoice-guard.helper.js';
+import { assertActorInvoiceGuardrailsTx, assertCustomerCreditLimitTx, resolveInvoiceBranchIdTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-builder.js';
 import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 
@@ -28,9 +28,10 @@ export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, '
   idempotencyKey?: string;
 }
 
-export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateInvoiceCommand) {
-  const { branchId, mainWarehouseId } = await resolveTenantDefaultsTx(tx, input.organizationId, input.branchId);
-  const warehouseId = input.warehouseId ?? mainWarehouseId;
+export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateInvoiceCommand, sourceBranchId?: string) {
+  const defaults = await resolveTenantDefaultsTx(tx, input.organizationId, sourceBranchId);
+  const branchId = await resolveInvoiceBranchIdTx(tx, input.organizationId, defaults.branchId, input.branchId);
+  const warehouseId = input.warehouseId ?? defaults.mainWarehouseId;
   const [customer] = await tx.select().from(customers)
     .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId)))
     .for('no key update');

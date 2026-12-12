@@ -93,7 +93,6 @@ export async function convertSalesOrderToInvoice(
         const preConsumedByOrderLine = await loadDispatchStockTx(tx, order, lines, openGdns);
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
-          branchId: order.branchId ?? undefined,
           warehouseId: openGdns[0]?.warehouseId ?? undefined,
           customerId: order.customerId,
           salespersonId: order.salespersonId ?? undefined,
@@ -113,7 +112,7 @@ export async function convertSalesOrderToInvoice(
             taxRatePct: l.taxBps / 100,
             preConsumed: preConsumedByOrderLine.get(l.id),
           })),
-        });
+        }, order.branchId ?? undefined);
 
         if (openGdns.length > 0) {
           for (let i = 0; i < lines.length; i++) {

@@ -89,7 +89,6 @@ export async function approveQuotationToInvoice(
 
         const { invoice } = await createCombinedInvoiceInTx(tx, {
           customerId: quote.customerId,
-          branchId: quote.branchId ?? undefined,
           invoiceDate,
           dueDate: params.dueDate ?? (quote.dueDate && quote.dueDate >= invoiceDate ? quote.dueDate : undefined),
           reference: quote.reference ?? undefined,
@@ -107,7 +106,7 @@ export async function approveQuotationToInvoice(
             discountPct: l.discountBps / 100,
             taxRatePct: l.taxBps / 100,
           })),
-        });
+        }, quote.branchId ?? undefined);
 
         const [updatedInvoice] = await tx
           .update(salesInvoices)

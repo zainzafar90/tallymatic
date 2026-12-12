@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { orgMemberPolicies, orgSmartSettings, organizations, type TezAccountTx } from '@tezaccount/db';
+import { branches, orgMemberPolicies, orgSmartSettings, organizations, type TezAccountTx } from '@tezaccount/db';
 import { toMinor } from '@tezaccount/shared';
-import { DomainError, ForbiddenError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { hasActorPermission } from '../../infra/tenant-context.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import type { CostActorContext } from '../pdf/pdf-access.helper.js';
@@ -107,6 +107,28 @@ export async function assertActorInvoiceGuardrailsTx(
   }
 
   return { allowCreditOverride: Boolean(params.overrideCreditLimit) && !policy.restrictAboveCreditLimit };
+}
+
+export async function resolveInvoiceBranchIdTx(
+  tx: TezAccountTx,
+  orgId: string,
+  defaultBranchId: string,
+  requestedBranchId?: string
+): Promise<string> {
+  if (!requestedBranchId || requestedBranchId === defaultBranchId) {
+    return defaultBranchId;
+  }
+
+  const [branchRow] = await tx
+    .select({ id: branches.id })
+    .from(branches)
+    .where(and(eq(branches.id, requestedBranchId), eq(branches.organizationId, orgId)));
+
+  if (!branchRow) {
+    throw new NotFoundError(`Branch not found: ${requestedBranchId}`);
+  }
+
+  return branchRow.id;
 }
 
 export async function assertCustomerCreditLimitTx(
