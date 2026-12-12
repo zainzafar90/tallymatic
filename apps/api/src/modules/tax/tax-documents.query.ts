@@ -20,6 +20,7 @@ function periodMovement(date: string, voidDate: string | null, period: Period) {
 }
 
 interface DocumentFilters extends Period {
+  branchId?: string;
   masterFields?: string[][];
   partyId?: string;
   customerIds?: string[];
@@ -52,6 +53,7 @@ export async function queryTaxDocumentsTx(
     .where(and(
       eq(doc.organizationId, org), inArray(doc.status, TAX_STATUSES), ne(doc.origin, 'opening_balance'),
       inArray(doc.docType, sales ? ['SI', 'SC'] : ['VI', 'VC']),
+      period.branchId ? eq(doc.branchId, period.branchId) : undefined,
       period.partyId ? eq(partyId, period.partyId) : undefined,
       partyIds ? inArray(partyId, partyIds) : undefined, masterFieldFilter(party.customFields, period),
       matchesSelection(doc.docType, period.docType, period.docTypes),

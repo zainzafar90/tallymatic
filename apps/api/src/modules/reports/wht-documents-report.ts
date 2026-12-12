@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
 import { journalEntries, receiptUnitAllocations as a, salesReceipts, supplierPayments, type TezAccountTx } from '@tezaccount/db';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { minorToNumber } from '@tezaccount/shared';
 import { queryTaxDocumentsTx } from '../tax/tax-documents.query.js';
 import { groupRows, reportTable, sumMinor } from './report-table.js';
@@ -44,6 +45,7 @@ async function withholdingAllocations(tx: TezAccountTx, req: ReportRunRequest, s
 }
 
 export async function whtDocumentsReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
   const sales = variant.startsWith('wht_sales_');
   const byDate = variant.endsWith('_date');
   const deductions = variant.includes('_deductions_');
@@ -63,18 +65,19 @@ export async function whtDocumentsReport(tx: TezAccountTx, req: ReportRunRequest
   ] as const;
   const wht = { key: 'allocatedWht', label: 'Allocated WHT', type: 'number' } as const;
   const detail = (d: typeof docs[number]) => ({
-    date: d.date, account: d.account, party: d.party, ntn: d.ntn, docType: d.docType, docNumber: d.docNumber, total: minorToNumber(d.total),
+    date: d.date, account: d.account, party: d.party, ntn: d.ntn, docType: d.docType, docNumber: d.docNumber, total: minorToNumber(d.total, baseDigits),
   });
+  const groups = [...links.values()];
+  const allocatedWht = sumMinor(groups.flat(), l => l.wht ?? 0n, baseDigits);
   const totals = {
-    count: filtered.length, total: sumMinor(filtered, d => d.total),
-    allocatedWht: sumMinor([...links.values()].flat(), l => l.wht ?? 0n),
-    unknownWht: [...links.values()].filter(group => group.some(l => l.wht === null)).length,
+    count: filtered.length, total: sumMinor(filtered, d => d.total, baseDigits),
+    allocatedWht, unknownWht: groups.filter(group => group.some(l => l.wht === null)).length,
   };
 
   if (deductions) {
     const rows = filtered.flatMap(d => (links.get(d.id) ?? []).map((l, i) => ({
-      ...detail(d), total: i === 0 ? minorToNumber(d.total) : null, voucher: l.voucher, settlementDate: l.date,
-      rateCode: l.rateCode, allocated: minorToNumber(l.allocated), allocatedWht: l.wht === null ? null : minorToNumber(l.wht),
+      ...detail(d), total: i === 0 ? minorToNumber(d.total, baseDigits) : null, voucher: l.voucher, settlementDate: l.date,
+      rateCode: l.rateCode, allocated: minorToNumber(l.allocated, baseDigits), allocatedWht: l.wht === null ? null : minorToNumber(l.wht, baseDigits),
     })));
 
     return reportTable(req, [
@@ -89,8 +92,8 @@ export async function whtDocumentsReport(tx: TezAccountTx, req: ReportRunRequest
     const group = links.get(d.id) ?? [];
 
     return {
-      ...detail(d), reference: d.reference, tax: minorToNumber(d.tax),
-      allocatedWht: group.some(l => l.wht === null) ? null : sumMinor(group, l => l.wht ?? 0n),
+      ...detail(d), reference: d.reference, tax: minorToNumber(d.tax, baseDigits),
+      allocatedWht: group.some(l => l.wht === null) ? null : sumMinor(group, l => l.wht ?? 0n, baseDigits),
     };
   }), totals);
 }

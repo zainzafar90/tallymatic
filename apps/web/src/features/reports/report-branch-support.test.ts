@@ -11,6 +11,13 @@ describe('reportSupportsBranch', () => {
     expect(reportSupportsBranch('projects_accounting', 'project_cash_flow')).toBe(true);
     expect(reportSupportsBranch('manufacturing_costing', 'assembly_nominals')).toBe(true);
     expect(reportSupportsBranch('fixed_assets', 'asset_depreciation')).toBe(true);
+    expect(reportSupportsBranch('tax_compliance', 'gst_summary')).toBe(true);
+    expect(reportSupportsBranch('tax_compliance', 'adt_annual')).toBe(true);
+    expect(reportSupportsBranch('tax_compliance', 'fed_rates')).toBe(false);
+    expect(reportSupportsBranch('tax_compliance', 'iris_h1')).toBe(false);
+    expect(reportSupportsBranch('tax_compliance', 'iris_j')).toBe(false);
+    expect(reportSupportsBranch('wht_compliance', 'wht_rates')).toBe(false);
+    expect(reportSupportsBranch('wht_compliance', 'wht_bills_date')).toBe(true);
     expect(reportSupportsBranch('sales_register', 'Summary')).toBe(false);
   });
 });

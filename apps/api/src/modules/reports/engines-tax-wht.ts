@@ -1,4 +1,5 @@
 import type { TezAccountTx } from '@tezaccount/db';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { queryIrisAnnexH1Tx, queryIrisAnnexJTx } from '../tax/iris-annex.query.js';
@@ -82,16 +83,18 @@ export async function runTaxAndWhtEngine(
       return gstReport(tx, req, variant);
     }
 
+    const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
     const [invRows, billRows] = await Promise.all([
       queryTaxDocumentsTx(tx, 'sales', req),
       queryTaxDocumentsTx(tx, 'purchases', req),
     ]);
     const rows = [...invRows, ...billRows].map(doc => ({
       stream: taxStream(doc.docType, doc.sign), docNumber: doc.docNumber, date: doc.date,
-      taxable: minorToNumber(doc.taxable), tax: minorToNumber(doc.tax), total: minorToNumber(doc.total),
+      taxable: minorToNumber(doc.taxable, baseDigits), tax: minorToNumber(doc.tax, baseDigits), total: minorToNumber(doc.total, baseDigits),
     }));
     const outputTax = invRows.reduce((a, i) => a + i.tax, 0n);
     const inputTax = billRows.reduce((a, b) => a + b.tax, 0n);
+    const netPayable = minorToNumber(outputTax - inputTax, baseDigits);
 
     return {
       engineId: req.engineId,
@@ -110,9 +113,9 @@ export async function runTaxAndWhtEngine(
       ],
       rows,
       totals: {
-        outputGst: minorToNumber(outputTax),
-        inputGst: minorToNumber(inputTax),
-        netPayable: minorToNumber(outputTax - inputTax),
+        outputGst: minorToNumber(outputTax, baseDigits),
+        inputGst: minorToNumber(inputTax, baseDigits),
+        netPayable,
       },
     };
   }
@@ -125,12 +128,13 @@ export async function runTaxAndWhtEngine(
     return whtSummaryReport(tx, req, variant);
   }
 
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
   const [payments, receipts] = await Promise.all([
     queryWithholdingTx(tx, 'supplier', req),
     queryWithholdingTx(tx, 'customer', req),
   ]);
   const register = (entries: typeof payments, side: string) => entries.map(e => ({
-    side, voucher: e.voucher, date: e.date, cash: minorToNumber(e.cashMinor), wht: minorToNumber(e.whtMinor),
+    side, voucher: e.voucher, date: e.date, cash: minorToNumber(e.cashMinor, baseDigits), wht: minorToNumber(e.whtMinor, baseDigits),
   }));
   const rows = [...register(payments, 'Supplier WHT (VPW)'), ...register(receipts, 'Customer WHT (SR)')];
 

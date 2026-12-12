@@ -1,18 +1,23 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { accounts, journalEntries, journalLines, taxRates, taxRegions, type TezAccountTx } from '@tezaccount/db';
+import { DomainError } from '../../infra/errors.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
 export async function taxRatesReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
+  if (req.branchId) {
+    throw new DomainError('Tax rate lists do not support a branch filter', 400, 'TAX_RATE_FILTER_UNSUPPORTED');
+  }
+
   const type = variant.split('_')[0]?.toUpperCase() ?? '';
   const rates = await tx.select({
     code: taxRates.code, name: taxRates.name, regionCode: taxRegions.code, region: taxRegions.name,
     bps: taxRates.rateBps, additional: taxRates.additionalRateBps, nonFiler: taxRates.appliesToNonFiler, status: taxRates.status,
   }).from(taxRates)
-    .leftJoin(taxRegions, eq(taxRegions.id, taxRates.regionId))
+    .leftJoin(taxRegions, and(eq(taxRegions.id, taxRates.regionId), eq(taxRegions.organizationId, req.organizationId)))
     .where(and(
       eq(taxRates.organizationId, req.organizationId), eq(taxRates.taxType, type),
       req.regionCode ? eq(taxRegions.code, req.regionCode.toUpperCase()) : undefined,

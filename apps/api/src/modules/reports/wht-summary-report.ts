@@ -61,14 +61,15 @@ async function withholdingEvidence(tx: TezAccountTx, req: ReportRunRequest, cust
 }
 
 async function fbrReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
   const payments = await remittances(tx, req);
-  const amount = (items: typeof payments) => sumMinor(items, p => p.amount);
+  const amount = (items: typeof payments) => sumMinor(items, p => p.amount, baseDigits);
   const totals = { count: payments.length, remitted: amount(payments) };
 
   if (variant === 'wht_remittances') {
     return reportTable(req, [
       date, { key: 'voucher', label: 'Voucher #' }, { key: 'cpr', label: 'CPR #' }, { key: 'taxPeriod', label: 'Tax Period' }, remitted,
-    ], payments.map(({ amount, ...p }) => ({ ...p, remitted: minorToNumber(amount) })), totals);
+    ], payments.map(({ amount, ...p }) => ({ ...p, remitted: minorToNumber(amount, baseDigits) })), totals);
   }
 
   if (variant === 'wht_remittances_daily') {
@@ -83,7 +84,7 @@ async function fbrReport(tx: TezAccountTx, req: ReportRunRequest, variant: strin
     ...payments.map(p => ({ month: p.date.slice(0, 7), withheld: 0n, paid: p.amount })),
   ].sort((a, b) => a.month.localeCompare(b.month));
   const amounts = (group: typeof entries) => ({
-    wht: sumMinor(group, e => e.withheld), remitted: sumMinor(group, e => e.paid), netMovement: sumMinor(group, e => e.withheld - e.paid),
+    wht: sumMinor(group, e => e.withheld, baseDigits), remitted: sumMinor(group, e => e.paid, baseDigits), netMovement: sumMinor(group, e => e.withheld - e.paid, baseDigits),
   });
 
   return reportTable(req, [
@@ -100,14 +101,15 @@ export async function whtSummaryReport(tx: TezAccountTx, req: ReportRunRequest, 
     return fbrReport(tx, req, variant);
   }
 
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
   const customer = variant.startsWith('wht_advance_');
   const items = await queryWithholdingTx(tx, customer ? 'customer' : 'supplier', req);
-  const totals = { count: items.length, wht: sumMinor(items, i => i.whtMinor) };
+  const totals = { count: items.length, wht: sumMinor(items, i => i.whtMinor, baseDigits) };
   const amounts = [
     count, { key: 'cash', label: 'Cash Paid/Recvd', type: 'number' }, { key: 'wht', label: 'WHT Withheld', type: 'number' },
   ] as const;
   const sums = (group: typeof items) => ({
-    count: group.length, cash: sumMinor(group, e => e.cashMinor), wht: sumMinor(group, e => e.whtMinor),
+    count: group.length, cash: sumMinor(group, e => e.cashMinor, baseDigits), wht: sumMinor(group, e => e.whtMinor, baseDigits),
   });
 
   if (variant.endsWith('_customer') || variant.endsWith('_supplier')) {

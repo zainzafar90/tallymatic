@@ -92,8 +92,8 @@ export async function queryIrisAnnexH1Tx(
       purchasedQty: Number((purchased.get(p.id) ?? 0).toFixed(4)),
       soldQty: Number(sold.qty.toFixed(4)),
       closingQty: Number((closing.get(p.id) ?? 0).toFixed(4)),
-      soldTaxableValue: minorToNumber(sold.taxable),
-      outputSalesTax: minorToNumber(sold.tax),
+      soldTaxableValue: minorToNumber(sold.taxable, period.baseDigits),
+      outputSalesTax: minorToNumber(sold.tax, period.baseDigits),
     };
   });
 }
@@ -145,9 +145,9 @@ export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: st
       ntn: s.ntn ?? 'UNREGISTERED',
       filerStatus: s.isTaxFiler ? 'Filer' : 'Non-Filer',
       billCount: row.bills,
-      taxablePurchases: minorToNumber(row.sub),
-      inputSalesTax: minorToNumber(row.gst),
-      whtWithheld: minorToNumber(row.wht),
+      taxablePurchases: minorToNumber(row.sub, period.baseDigits),
+      inputSalesTax: minorToNumber(row.gst, period.baseDigits),
+      whtWithheld: minorToNumber(row.wht, period.baseDigits),
     };
   });
 }
