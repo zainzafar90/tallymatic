@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { AnalyticalFilters } from './analytical-filters';
 import { ReportBudgetFilter } from './report-budget-filter';
+import { ReportPartyOptions } from './report-party-options';
 import { ReportFilters } from './report-filters';
 import { Select } from '../../components/ui/select';
 import { BranchFilterSelect } from '../../app/branch-filter-select';
@@ -63,7 +64,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const result = JSON.stringify(payload) === JSON.stringify(run.variables) ? run.data?.report : undefined;
 
   function update(patch: Partial<RunReportPayload>) {
-    if ('bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
+    if ('includePdc' in patch || 'accountRole' in patch || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
       || 'groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
       setSort(undefined);
     }
@@ -94,7 +95,10 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       groupBy: undefined, compareFromDate: undefined, compareToDate: undefined,
       masterFields: target.fieldSource === fields.fieldSource ? values.masterFields : undefined,
       partyId: target.party === fields.party && !target.bills && !target.sales ? values.partyId : undefined,
-      customerIds: target.sales ? values.customerIds : undefined,
+      accountRole: target.combined ? values.accountRole : undefined,
+      includePdc: target.includePdc && fields.party === target.party ? values.includePdc : undefined,
+      activityRows: target.partyActivity ? values.activityRows : undefined,
+      customerIds: target.sales || target.combined ? values.customerIds : undefined,
       measureOne: undefined, measureTwo: undefined, sectionIds: undefined, nominalIds: undefined,
       projectId: target.project ? values.projectId : undefined,
       movementType: target.assemblyMovement ? values.movementType : undefined,
@@ -102,7 +106,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       excludeZero: target.excludeZero ? values.excludeZero : undefined,
       bankAccountIds: target.bank ? values.bankAccountIds : undefined,
       bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
-      supplierIds: target.bills ? values.supplierIds : undefined,
+      supplierIds: target.bills || target.combined ? values.supplierIds : undefined,
       docType: target.saleType ? values.docType : undefined,
       docTypes: target.docType && target.bills === fields.bills ? values.docTypes : undefined,
       productIds: target.product ? values.productIds : undefined,
@@ -151,15 +155,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           <ReportBudgetFilter byProject={fields.project} values={values} onChange={budgetId => update({ budgetId })} />
         )}
         <ReportFilters fields={fields} values={values} invalidRange={invalidRange} onChange={update} />
-        {fields.excludeZero && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox" checked={Boolean(values.excludeZero)} className="size-4 accent-emerald-600"
-              onChange={e => update({ excludeZero: e.target.checked })}
-            />
-            {t('runner.excludeZero')}
-          </label>
-        )}
+        {fields.includePdc && <ReportPartyOptions fields={fields} values={values} onChange={update} />}
         {fields.comparative && (
           <>
             <p className="col-span-full text-xs text-zinc-600 dark:text-zinc-300">{t('runner.comparisonHint')}</p>

@@ -1,5 +1,5 @@
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
-import { REPORT_ENGINES, resolveReportVariant, sortReportRows, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tezaccount/shared';
+import { REPORT_ENGINES, resolveReportVariant, sortReportRows, statementDirections, TOTAL_REPORT_PRESETS, type ExportReportInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import { scheduleSnapshotRefresh } from '../ledger/ledger-month-snapshot-builder.helper.js';
@@ -72,6 +72,13 @@ export async function executeReportEngine(
   const reconciliation = ['bank_reconciliation', 'bank_reconciled', 'bank_unreconciled'].includes(variant);
 
   requirePartyReportAccess(variant, hasAny);
+
+  const directions = statementDirections(variant, req.accountRole);
+
+  if (req.includePdc && ((directions.incoming && !hasAny(['pdc_receivable'])) || (directions.outgoing && !hasAny(['pdc_payable'])))) {
+    throw new ForbiddenError('PDC amounts require permission to view the corresponding cheques');
+  }
+
   requireOperationsAccess(req.engineId, variant, hasAny);
 
   if (reconciliation && !hasAny(['bank_reconciliation'])) {
@@ -92,7 +99,7 @@ export async function executeReportEngine(
       analytical?.requiresCost ||
       (req.engineId === 'order_pipeline' && variant.startsWith('po_')) ||
       (req.engineId === 'cash_bank_reconciliation' && (reconciliation || ['pdc_supplier', 'bank_supplier_payments'].includes(variant))) ||
-      (req.engineId === 'party_statements' && variant.startsWith('supplier_'));
+      (req.engineId === 'party_statements' && (variant.startsWith('supplier_') || (req.includePdc && directions.outgoing)));
 
     if (hideCost && variant !== 'organization_users' && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedVariant)) {
       throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');

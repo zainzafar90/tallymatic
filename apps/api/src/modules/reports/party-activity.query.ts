@@ -28,7 +28,12 @@ export function statementParties(tx: TezAccountTx, req: ReportRunRequest, role: 
 
 type Party = Awaited<ReturnType<typeof statementParties>>[number] & { role: Side };
 
-function linkedGroups(parties: Party[], selected?: string) {
+function linkedGroups(parties: Party[], req: ReportRunRequest) {
+  const ids = new Set([
+    ...(req.customerIds ?? []).map(id => 'customer' + id.toLowerCase()),
+    ...(req.supplierIds ?? []).map(id => 'supplier' + id.toLowerCase()),
+  ]);
+  const selected = req.partyId?.toLowerCase();
   const keys = new Map(parties.map(p => [p.role + p.id, p]));
   const edges = new Map(parties.map(p => [p, new Set<Party>()]));
 
@@ -61,7 +66,7 @@ function linkedGroups(parties: Party[], selected?: string) {
 
     const group = [...members];
 
-    if (!selected || group.some(m => m.id === selected)) {
+    if ((!selected && !ids.size) || group.some(m => m.id === selected || ids.has(m.role + m.id))) {
       groups.push(group);
     }
   }
@@ -111,11 +116,11 @@ async function postings(tx: TezAccountTx, req: ReportRunRequest, role: Side, par
 export async function statementGroups(tx: TezAccountTx, req: ReportRunRequest, variant: string, hideCost = false) {
   const combined = variant.startsWith('combined_');
   const parties: Party[] = [];
-  const expand = combined && !hideCost && (variant !== 'combined_summary' || req.partyId);
-  const filters = expand ? { ...req, partyId: undefined } : req;
+  const expand = combined && (variant !== 'combined_summary' || req.partyId || req.customerIds || req.supplierIds);
+  const filters = expand ? { ...req, partyId: undefined, customerIds: undefined, supplierIds: undefined } : req;
 
   for (const role of ['customer', 'supplier'] as const) {
-    if (role === 'supplier' && hideCost) {
+    if ((role === 'supplier' && hideCost) || (req.accountRole && role !== req.accountRole)) {
       continue;
     }
 
@@ -126,7 +131,7 @@ export async function statementGroups(tx: TezAccountTx, req: ReportRunRequest, v
     }
   }
 
-  return expand ? linkedGroups(parties, req.partyId) : parties.map(p => [p]);
+  return expand ? linkedGroups(parties, req) : parties.map(p => [p]);
 }
 
 export async function partyActivity(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
@@ -148,7 +153,7 @@ export async function partyActivity(tx: TezAccountTx, req: ReportRunRequest, var
 
     return {
       account: group.map(p => p.account).join(' / '), party: [...new Set(group.map(p => p.party))].join(' / '),
-      brought, entries,
+      brought, entries, members: group,
     };
   });
 }

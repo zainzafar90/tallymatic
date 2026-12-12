@@ -84,7 +84,10 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
   const customers = data?.customers ?? [];
   const suppliers = data?.suppliers ?? [];
   const trade = fields.pivot?.source === 'trade';
-  const multiScopes = [sales || trade, bills || trade];
+  const multiScopes = [
+    sales || trade || (fields.combined && values.accountRole !== 'supplier'),
+    bills || trade || (fields.combined && values.accountRole !== 'customer'),
+  ];
   const all = t('sales:invoices.filters.all');
 
   return (
@@ -151,7 +154,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
       {(fields.docType || fields.saleType) && (
         <ReportDocumentTypeFilter bills={bills} multiple={fields.docType} values={values} onChange={onChange} />
       )}
-      {party && !sales && !bills && (
+      {party && !fields.combined && !sales && !bills && (
         <Select
           searchable label={t('runner.party')} placeholder={t('runner.searchParty')}
           value={values.partyId ?? ''} onChange={partyId => onChange({ partyId })}

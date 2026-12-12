@@ -13,6 +13,7 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 import { documentLinksReport } from './document-links-report.js';
 import { querySalesRegisterTx } from './sales-register.query.js';
 import { runSalesReport } from './sales-report.js';
+import { partyCheques } from './party-cheques.query.js';
 import { statementGroups } from './party-activity.query.js';
 import { partyStatementReport } from './party-statement-report.js';
 import { runPurchaseReport } from './purchase-report.js';
@@ -126,6 +127,7 @@ export async function runSalesAndPurchasesEngine(
   const parties = (await statementGroups(tx, req, variant, hideCost)).flat();
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
   const rows: ReportExecutionResult['rows'] = [];
+  const cheques = await partyCheques(tx, req, variant, baseDigits);
   let net = 0n;
 
   for (const role of ['customer', 'supplier'] as const) {
@@ -151,6 +153,7 @@ export async function runSalesAndPurchasesEngine(
       net += customer ? balance : -balance;
       rows.push({
         role: customer ? 'Customer' : 'Supplier', code: p.account, party: p.party,
+        ...cheques.values([p]),
         receivable: customer ? amount : 0, payable: customer ? 0 : amount, netBalance: customer ? amount : -amount,
       });
     }
@@ -164,6 +167,7 @@ export async function runSalesAndPurchasesEngine(
       { key: 'role', label: 'Role', type: 'string' }, { key: 'code', label: 'Code', type: 'string' },
       { key: 'party', label: 'Party Name', type: 'string' }, { key: 'receivable', label: 'Receivable (AR)', type: 'number' },
       { key: 'payable', label: 'Payable (AP)', type: 'number' }, { key: 'netBalance', label: 'Net Position', type: 'number' },
+      ...cheques.columns,
     ],
     rows,
     totals: variant === 'combined_summary' ? { parties: rows.length, grandTotal: minorToNumber(net, baseDigits) } : { parties: rows.length },

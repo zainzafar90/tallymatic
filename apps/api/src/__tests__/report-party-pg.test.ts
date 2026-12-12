@@ -50,7 +50,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Party and purchase reports', () => {
 
     const hidden = await executeReportEngine(db, {
       organizationId: orgId, engineId: party, presetName: 'combined_summary', partyId: customerId,
-      actorRole: 'clerk', hideCostAndMargin: true, basis: 'accrual', dataset: 'sales',
+      actorRole: 'clerk', actorPermissions: { customers: ['view'] }, hideCostAndMargin: true, basis: 'accrual', dataset: 'sales',
     });
 
     expect(hidden.rows).toMatchObject([{ role: 'Customer', netBalance: 100 }]);

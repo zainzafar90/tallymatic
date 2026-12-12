@@ -592,6 +592,12 @@ export const INVENTORY_MOVEMENTS = [
   'qty_transaction', 'stock_sales_purchases', 'stock_product_totals', 'adjustment_detail',
 ];
 
+export function statementDirections(variant: string, accountRole?: 'customer' | 'supplier') {
+  const role = accountRole ?? variant.split('_')[0];
+
+  return { incoming: role !== 'supplier', outgoing: role !== 'customer' };
+}
+
 export function reportFilters(engineId: string, presetName?: string, dataset?: Parameters<typeof analyticalPreset>[1]) {
   const pivot = engineId === 'analytical_crosstab' ? analyticalPreset(presetName, dataset) : undefined;
   const variant = pivot?.variant ?? resolveReportVariant(engineId, presetName);
@@ -705,6 +711,9 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     fieldSummary: salesAnalysis && variant.endsWith('_field'), assemblyMovement: variant.startsWith('assembly_quantities'), detailGroup, productGroup,
     saleType: ['seller_summary', 'seller_detail'].includes(variant), fieldSource: fieldSource(),
     excludeZero: balanceSummary,
+    combined: engineId === 'party_statements' && family === 'combined',
+    partyActivity: engineId === 'party_statements' && variant.endsWith('_activity'),
+    includePdc: engineId === 'party_statements' && !directory && !invoiceStatement && variant !== 'customer_outstanding',
     comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
     sales: sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
       'receipts_by_creation', 'recovery_comparative', 'commission_seller_products'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
@@ -759,13 +768,17 @@ export function sortReportRows<T extends Record<string, string | number | null>>
     }
   }
 
-  if (sort.key === 'groupLabel' || sort.key === 'groupTotal') {
+  if (['groupLabel', 'groupTotal', 'pdcIn', 'pdcOut'].includes(sort.key)) {
     return groups.sort(([a], [b]) => compare(a, b)).flat();
   }
 
   return groups.flatMap(group => {
-    const total = group[0].groupTotal;
+    const { groupTotal, pdcIn, pdcOut } = group[0];
 
-    return group.sort(compare).map((row, index) => ({ ...row, groupTotal: index === 0 ? total : null }));
+    return group.sort(compare).map((row, index) => ({
+      ...row, groupTotal: index === 0 ? groupTotal : null,
+      ...pdcIn === undefined ? {} : { pdcIn: index === 0 ? pdcIn : null },
+      ...pdcOut === undefined ? {} : { pdcOut: index === 0 ? pdcOut : null },
+    }));
   });
 }

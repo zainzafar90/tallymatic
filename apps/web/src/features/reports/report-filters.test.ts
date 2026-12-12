@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ANALYTICAL_PRESETS, exportReportSchema, reportFilters, runReportSchema, sortReportRows } from '@tezaccount/shared';
 
 describe('Report filters and sorting', () => {
+  it('keeps combined pending amounts with the group once when sorting', () => {
+    const rows = [{ groupTotal: 3, ref: 'B', pdcIn: 2, pdcOut: 1 }, { groupTotal: null, ref: 'A', pdcIn: null, pdcOut: null }];
+
+    expect(sortReportRows(rows, { key: 'ref', direction: 'asc' })).toEqual([
+      { groupTotal: 3, ref: 'A', pdcIn: 2, pdcOut: 1 }, { groupTotal: null, ref: 'B', pdcIn: null, pdcOut: null },
+    ]);
+  });
+
   it('only accepts zero exclusion for Customer, Supplier and Combined Account balances', () => {
     const engineId = 'party_statements';
 

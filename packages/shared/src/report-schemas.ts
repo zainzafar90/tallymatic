@@ -55,6 +55,9 @@ export const runReportSchema = z.object({
   numberFrom: reportNumber.optional(),
   numberTo: reportNumber.optional(),
   includeOpening: z.boolean().optional(),
+  includePdc: z.boolean().optional(),
+  accountRole: z.enum(['customer', 'supplier']).optional(),
+  activityRows: z.enum(['moving', 'nonzero']).optional(),
   excludeZero: z.boolean().optional(),
   assetCategories: z.array(z.string().trim().min(1).max(64)).min(1).max(500).optional(),
   depreciationMethods: z.array(z.enum(['slm', 'wdv'])).min(1).max(2).optional(),
@@ -102,6 +105,9 @@ export const runReportSchema = z.object({
     && (!value.masterFields || !!f.fieldSource)
     && (f.variant !== 'project_listing' || !(value.branchId || value.fromDate || value.toDate))
     && (!value.includeOpening || (f.includeOpening && value.fromDate))
+    && (value.includePdc === undefined || f.includePdc)
+    && (!value.accountRole || (f.combined && !value.partyId))
+    && (!value.activityRows || f.partyActivity)
     && (value.excludeZero === undefined || f.excludeZero)
     && (!(value.assetCategory || value.depreciationMethod || value.assetCategories || value.depreciationMethods) || f.assets)
     && !(value.assetCategory && value.assetCategories) && !(value.depreciationMethod && value.depreciationMethods)
@@ -111,7 +117,8 @@ export const runReportSchema = z.object({
     && (!(value.sectionId || value.nominalId || value.sectionIds || value.nominalIds) || nominal)
     && !(value.nominalId && value.nominalIds) && !(value.sectionId && value.sectionIds)
     && (!value.partyId || (!value.customerIds && !value.supplierIds))
-    && (!value.customerIds || f.sales || trade) && (!value.supplierIds || f.bills || trade)
+    && (!value.customerIds || f.sales || trade || (f.combined && value.accountRole !== 'supplier'))
+    && (!value.supplierIds || f.bills || trade || (f.combined && value.accountRole !== 'customer'))
     && (!value.docType || f.docType || f.saleType)
     && (!value.docTypes || (f.docType && !value.docType))
     && new Set(types).size === types.length && types.every(type => allowed.includes(type))

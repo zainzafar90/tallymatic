@@ -44,7 +44,7 @@ export function requirePartyReportAccess(variant: string, hasAny: (keys: string[
   const combined = variant === 'combined_activity' || variant.startsWith('combined_statement');
   const statement = combined || ['customer_statement', 'customer_statement_detail', 'customer_outstanding',
     'customer_activity', 'customer_invoice_statement_detail'].includes(variant);
-  const required = statement ? ['sales_invoices', 'tranche_receipts', 'combined_statements'] : resources[variant];
+  const required = statement ? ['sales_invoices', 'tranche_receipts', 'combined_statements'] : resources[variant === 'combined_summary' ? 'customer_summary' : variant];
 
   if (combined && !hasAny(['suppliers'])) {
     throw new ForbiddenError('Party report requires permission to view suppliers');

@@ -6,6 +6,7 @@ import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
+import { partyCheques } from './party-cheques.query.js';
 import { partyActivity, statementParties } from './party-activity.query.js';
 import { groupRows, reportTable } from './report-table.js';
 import { querySalesLinesTx } from './sales-register.query.js';
@@ -103,6 +104,7 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
   }
 
   const amount = (v: bigint) => minorToNumber(v, baseDigits);
+  const cheques = await partyCheques(tx, req, variant, baseDigits);
   const groups = await partyActivity(tx, req, variant);
   const detail = variant.endsWith('_detail');
   const combined = variant.startsWith('combined_');
@@ -113,12 +115,18 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
   let credit = 0n;
   let closing = 0n;
 
-  for (const { party, account, brought, entries } of groups) {
+  for (const { party, account, brought, entries, members } of groups) {
     const opening = !combined || summary || req.includeOpening ? brought : 0n;
     const dr = entries.reduce((sum, e) => sum + e.debit, 0n);
     const cr = entries.reduce((sum, e) => sum + e.credit, 0n);
     const movement = (dr - cr) * direction;
     const total = opening + movement;
+
+    if ((req.activityRows === 'moving' && !entries.length) || (req.activityRows === 'nonzero' && !total)) {
+      continue;
+    }
+
+    const pending = cheques.values(members);
 
     debit += dr;
     credit += cr;
@@ -126,7 +134,7 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
 
     if (summary) {
       rows.push({
-        account, party, brought: amount(opening), debit: amount(dr), credit: amount(cr), movement: amount(movement), balance: amount(total),
+        ...pending, account, party, brought: amount(opening), debit: amount(dr), credit: amount(cr), movement: amount(movement), balance: amount(total),
       });
       continue;
     }
@@ -136,7 +144,7 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
       ? { groupLabel: account, groupTotal: rows.length === start ? amount(total) : null } : {};
     let running = opening;
 
-    if (running) {
+    if (running || (!entries.length && Object.values(pending).some(Boolean))) {
       rows.push({
         ...group(), ...combined ? { role: null } : {},
         account, party, date: req.fromDate ?? null, brought: amount(running), balance: amount(running),
@@ -164,13 +172,17 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
         });
       });
     }
+
+    if (rows[start] && req.includePdc) {
+      Object.assign(rows[start], pending);
+    }
   }
 
   const totals = { debit: amount(debit), credit: amount(credit), grandTotal: amount(closing) };
 
   if (summary) {
     return reportTable(req, [
-      ...partyColumns, ...postingColumns, { key: 'movement', label: 'Net Movement', type: 'number' }, balance,
+      ...partyColumns, ...postingColumns, { key: 'movement', label: 'Net Movement', type: 'number' }, balance, ...cheques.columns,
     ], rows, totals);
   }
 
@@ -178,6 +190,6 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
     ...combined ? [{ key: 'groupLabel', label: 'Group' }, { key: 'groupTotal', label: 'Group Balance', type: 'number' as const },
       { key: 'role', label: 'Role' }] : [],
     ...partyColumns, date, { key: 'type', label: 'Type' }, { key: 'number', label: 'Voucher #' },
-    { key: 'reference', label: 'Reference' }, ...postingColumns, balance, ...detail ? itemColumns : [],
+    { key: 'reference', label: 'Reference' }, ...postingColumns, balance, ...detail ? itemColumns : [], ...cheques.columns,
   ], rows, totals);
 }
