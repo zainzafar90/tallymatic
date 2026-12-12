@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { minorToNumber } from '@tezaccount/shared';
+import { hasAnySessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
+import { useSmartSettings } from '../settings/smart-settings.queries';
+import { useProjectsBudgetsOverview } from '../projects-budgets/projects-budgets.queries';
+import { JournalLineFields, type DraftLine } from './journal-line-fields';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { journalDraftTotals } from './journal-draft-totals';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -11,18 +16,11 @@ import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import type { JournalRegisterDto } from './accounting.api';
 import { useManualJournalMutations } from './accounting.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
-
-interface DraftLine {
-  accountCode: string;
-  debit: string;
-  credit: string;
-}
 
 export interface ManualJournalDrawerProps {
   isOpen: boolean;
@@ -38,13 +36,19 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
     { accountCode: '', debit: '', credit: '' },
   ]);
 
-  const { t } = useTranslation(['accounting', 'common']);
+  const { t } = useTranslation(['accounting', 'common', 'projects']);
   const { currencyPrefix } = useLocale();
   const { postJournal } = useManualJournalMutations();
 
   const drafts = useDocumentDraft();
+  const session = useSessionQuery().data;
+  const enabled = useSmartSettings().data?.modules.projects && hasAnySessionPermission(session, ['project_master', 'project_expenses']);
+  const projects = useProjectsBudgetsOverview(isOpen && enabled === true);
+  const active = enabled ? projects.data?.projects.filter(p => p.status === 'active') : undefined;
+  const projectOptions = (active ?? []).map(p => ({ value: p.id, label: p.code + ' · ' + p.name }));
+  const missingProject = lines.some(line => line.projectId && !projectOptions.some(p => p.value === line.projectId));
   const { totalDr, totalCr, isBalanced } = journalDraftTotals(lines);
-  const canPost = isBalanced && !drafts.open && memo.trim().length >= 2 && lines.every(l => l.accountCode);
+  const canPost = isBalanced && !missingProject && !drafts.open && memo.trim().length >= 2 && lines.every(l => l.accountCode);
 
   const accountOptions = register.accounts.map((a) => ({
     value: a.code,
@@ -76,6 +80,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
         memo,
         lines: lines.map((line) => ({
           accountCode: line.accountCode,
+          projectId: line.projectId,
           debitMajor: line.debit ? line.debit : '0',
           creditMajor: line.credit ? line.credit : '0',
         })),
@@ -122,49 +127,23 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
           </div>
         </div>
 
-        <div className="space-y-2">
+        {enabled && projects.isLoading && <p role="status" className="text-sm">{t('projects:loading')}</p>}
+        {enabled && projects.isError && (
+          <div role="alert" className="flex items-center gap-2 text-sm">
+            {t('projects:loadFailed')}
+            <Button type="button" size="xs" onClick={() => void projects.refetch()}>{t('common:actions.retry')}</Button>
+          </div>
+        )}
+        {active?.length === 0 && !missingProject && <p className="text-sm">{t('manual.noProjects')}</p>}
+        {missingProject && !projects.isLoading && <p role="alert" className="text-sm text-rose-600">{t('manual.replaceProject')}</p>}
+
+        <div className="space-y-3">
           {lines.map((line, idx) => (
-            <div key={idx} className="grid grid-cols-12 items-end gap-2">
-              <div className="col-span-6">
-                <Select
-                  searchable
-                  label={idx === 0 ? t('common:fields.account') : undefined}
-                  placeholder={t('manual.accountSearch')}
-                  value={line.accountCode}
-                  options={accountOptions}
-                  onChange={(v) => updateLine(idx, { accountCode: v })}
-                />
-              </div>
-              <div className="col-span-2">
-                <Input
-                  label={idx === 0 ? t('common:fields.debit') : undefined}
-                  placeholder="0.00"
-                  value={line.debit}
-                  onChange={(e) => updateLine(idx, { debit: e.target.value, credit: e.target.value ? '' : line.credit })}
-                  isMono
-                />
-              </div>
-              <div className="col-span-3">
-                <Input
-                  label={idx === 0 ? t('common:fields.credit') : undefined}
-                  placeholder="0.00"
-                  value={line.credit}
-                  onChange={(e) => updateLine(idx, { credit: e.target.value, debit: e.target.value ? '' : line.debit })}
-                  isMono
-                />
-              </div>
-              <div className="col-span-1 pb-1">
-                <button
-                  type="button"
-                  onClick={() => removeLine(idx)}
-                  disabled={lines.length <= 2}
-                  aria-label={t('manual.removeLine')}
-                  className="cursor-pointer rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-rose-600 disabled:opacity-30 dark:hover:bg-white/10"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-            </div>
+            <JournalLineFields
+              key={idx} line={line} first={idx === 0} canRemove={lines.length > 2}
+              accountOptions={accountOptions} projectOptions={projectOptions}
+              onChange={patch => updateLine(idx, patch)} onRemove={() => removeLine(idx)}
+            />
           ))}
         </div>
 

@@ -1,3 +1,5 @@
+import { useDocumentPrintLabels } from './document-print-labels';
+import { ReportPrintDefaults } from '../reports/report-print-controls';
 import { Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
@@ -11,7 +13,12 @@ export interface SettingsPrintDefaultsCardProps {
 }
 
 export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }: SettingsPrintDefaultsCardProps) {
-  const { t } = useTranslation('settings');
+  const { t } = useTranslation(['settings', 'ui']);
+  const labels = useDocumentPrintLabels();
+  const papers = [
+    { value: 'a4', label: t('ui:voucher.a4') },
+    { value: 'mini80mm', label: t('ui:voucher.thermal') },
+  ];
 
   return (
     <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
@@ -43,6 +50,15 @@ export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }:
           ]}
           onChange={(val) => onSave('dateFormat', val as SmartPreferencesDto['dateFormat'])}
         />
+        {(['salesOrderTemplate', 'purchaseOrderTemplate', 'dispatchTemplate', 'journalTemplate'] as const).map(key => (
+          <Select
+            key={key}
+            label={labels[key]}
+            value={prefs[key] ?? 'a4'}
+            options={papers}
+            onChange={val => onSave(key, val === 'mini80mm' ? val : 'a4')}
+          />
+        ))}
         <div className="md:col-span-2">
           <Select
             label={t('features.defaults.zeroCreditLimit.label')}
@@ -70,6 +86,7 @@ export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }:
         </div>
       </div>
 
+      <ReportPrintDefaults prefs={prefs} onSave={onSave} />
       <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-zinc-950/10 pt-4 sm:grid-cols-2 dark:border-white/10">
         <label
           htmlFor="pref-warn-oversale"

@@ -101,8 +101,20 @@
     },
     "defaults": {
       "title": "Sales & Print Defaults",
-      "subtitle": "Default invoice layout, date format, and checkout safeguards.",
+      "subtitle": "Choose a default layout for each document. You can change the paper size in print preview.",
       "invoiceTemplate": "Default Invoice Template",
+      "salesOrderTemplate": "Sales Order",
+      "purchaseOrderTemplate": "Purchase Order",
+      "dispatchTemplate": "Goods Dispatch Note",
+      "journalTemplate": "Journal Entry",
+      "reportPaper": {
+        "title": "Report PDF defaults",
+        "label": "PDF paper size",
+        "auto": "Automatic",
+        "a4Portrait": "A4 portrait",
+        "a4Landscape": "A4 landscape",
+        "a3Landscape": "A3 landscape"
+      },
       "templates": {
         "mini": {
           "label": "Mini Slip (80mm)",

@@ -10,6 +10,9 @@ import { DateText } from '../../components/ui/date-text';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
+import { DocumentPrintButton } from '../settings/document-print-button';
 import { DispatchDialog } from './dispatch-dialog';
 import type { SalesOrderRegister } from './sales.api';
 import type { useSalesPipelineMutations } from './sales.queries';
@@ -25,10 +28,13 @@ interface Props {
 export function SalesOrderList({ data, filters, mutations, refreshing }: Props) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
+  const { data: session } = useSessionQuery();
   const [target, setTarget] = useState<SalesOrderRegister['orders'][number] | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const { dispatchOrder, invoiceOrder } = mutations;
   const busy = refreshing || dispatchOrder.isPending || invoiceOrder.isPending;
+  const canPrintOrder = hasSessionPermission(session, 'sales_orders', 'print');
+  const canPrintDispatch = hasSessionPermission(session, 'gdn', 'print');
   const today = todayPktIsoDate();
   const { page, pageSize, setPage } = filters;
 
@@ -66,6 +72,7 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
               <div className="flex flex-wrap items-center gap-1.5">
                 <bdi className="font-mono-num font-semibold">{formatMinor(BigInt(order.totalMinor), currencyPrefix)}</bdi>
                 {statusBadge(order.status)}
+                {canPrintOrder && <DocumentPrintButton template="salesOrderTemplate" id={order.id} number={order.docNumber} />}
                 {order.actions?.canDispatch && (
                   <Button size="xs" variant="outline" disabled={busy} onClick={() => setTarget(order)}>
                     <Truck className="size-3" /> {t('pipeline.dispatch')}
@@ -98,6 +105,7 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
                   {note.notes && <p>{note.notes}</p>}
                 </div>
                 <StatusBadge status={note.status} />
+                {canPrintDispatch && <DocumentPrintButton template="dispatchTemplate" id={note.id} number={note.docNumber} />}
                 {note.canVoid && (
                   <Button size="xs" variant="dangerOutline" disabled={busy} onClick={() => setVoidTarget({
                     title: t('pipeline.voidDispatch'), subtitle: t('pipeline.voidInfo', { number: note.docNumber }),

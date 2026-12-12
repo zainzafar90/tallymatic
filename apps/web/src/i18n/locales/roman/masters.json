@@ -105,6 +105,8 @@
     }
   },
   "form": {
+    "reportFields": "Report ke fields",
+    "field": "Field {{index}}",
     "name": {
       "customers": "Karobar / Customer Ka Naam",
       "suppliers": "Karobar / Supplier Ka Naam",

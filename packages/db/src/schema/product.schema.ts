@@ -74,6 +74,7 @@ export const products = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 64 }).notNull(),
+    customFields: text('custom_fields').array().notNull().default(sql`'{}'::text[]`),
     sku: varchar('sku', { length: 80 }),
     barcode: varchar('barcode', { length: 120 }),
     hsCode: varchar('hs_code', { length: 32 }),

@@ -4,12 +4,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  ACCOUNTING_BASES,
-  PAYMENT_MODES,
+  ACCOUNTING_BASES, ANALYTICAL_MEASURES, PAYMENT_MODES,
   RBAC_PERMISSION_CATALOG,
-  REPORT_ENGINES,
-  REPORT_HINT_CODES,
-  reportValueCatalogKeys,
+  REPORT_CATALOGS, REPORT_ENGINES, REPORT_HINT_CODES, REPORT_PRINT_PRESETS,
+  reportPaperSchema, reportValueCatalogKeys,
   runReportSchema,
   slugifyColumnLabel,
   TRANCHE_ALLOCATION_MODES,
@@ -48,7 +46,7 @@ function apiReportSource(): string {
 }
 
 function producedColumnSlugs(source: string): string[] {
-  const labels = [...source.matchAll(/label: '([^']+)'/g), ...source.matchAll(/measureTwoLabel = '([^']+)'/g)];
+  const labels = [...source.matchAll(/label: '([^']+)'/g)];
 
   return labels.map((match) => slugifyColumnLabel(match[1] ?? ''));
 }
@@ -98,10 +96,13 @@ const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
   'engines.': withTails(REPORT_ENGINES.map((engine) => engine.id), '.name', '.description'),
   'plans.': [...updateOrgPlanSchema.shape.planCode.options, ...REPORT_ENGINES.map((engine) => engine.planRequired)],
   'presets.': reportVariants,
+  'reports:presets.': REPORT_PRINT_PRESETS.map(preset => preset.variant),
+  'features.defaults.reportPaper.': reportPaperSchema.options,
   'titles.': reportVariants,
   'runner.': ACCOUNTING_BASES,
   'runner.datasets.': runReportSchema.shape.dataset.unwrap().options,
-  'columns.': producedColumnSlugs(reportSource),
+  'columns.': [...producedColumnSlugs(reportSource), ...ANALYTICAL_MEASURES.map(m => slugifyColumnLabel(REPORT_CATALOGS.en.measures[m]))],
+  'measures.': ANALYTICAL_MEASURES,
   'totals.': producedTotalKeys(reportSource),
   'hints.': REPORT_HINT_CODES,
   'months.': MONTHS,

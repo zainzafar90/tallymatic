@@ -62,6 +62,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
     try {
       if (entity === 'customers') {
         const common = {
+          customFields: form.customFields,
           businessName: form.name,
           phone: form.phone || undefined,
           email: form.email.trim() || undefined,
@@ -81,6 +82,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
         }
       } else if (entity === 'suppliers') {
         const common = {
+          customFields: form.customFields,
           businessName: form.name,
           phone: form.phone || undefined,
           email: form.email.trim() || undefined,
@@ -98,6 +100,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
         }
       } else if (entity === 'products') {
         const common = {
+          customFields: form.customFields,
           name: form.name,
           code: form.code || undefined,
           productType: form.productType,

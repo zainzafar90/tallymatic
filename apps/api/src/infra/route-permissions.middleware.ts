@@ -60,6 +60,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/banking/transfers$', ['bank_transfers', 'add']),
   r('POST', '^/api/banking/contra$', ['contra_payments', 'add']),
   r('POST', '^/api/banking/pdcs$', ['pdc_receivable', 'add'], ['pdc_payable', 'add']),
+  r('POST', '^/api/banking/pdcs/[^/]+/print$', ['pdc_payable', 'print']),
   r('POST', '^/api/banking/pdcs/[^/]+/transition$', ['pdc_receivable', 'modify'], ['pdc_payable', 'modify'], ['pdc_receivable', 'void'], ['pdc_payable', 'void']),
   r('POST', '^/api/banking/cheque-books$', ['cheque_books', 'add']),
   r('POST', '^/api/banking/reconciliations$', ['bank_reconciliation', 'add']),

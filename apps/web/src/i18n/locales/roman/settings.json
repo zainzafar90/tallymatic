@@ -101,8 +101,20 @@
     },
     "defaults": {
       "title": "Sales aur Print Defaults",
-      "subtitle": "Default invoice layout, date format aur checkout ke hifazati intezamat.",
+      "subtitle": "Har document ka default layout chunein. Print preview mein kaghaz ka size badal sakte hain.",
       "invoiceTemplate": "Default Invoice Template",
+      "salesOrderTemplate": "Sales Order",
+      "purchaseOrderTemplate": "Purchase Order",
+      "dispatchTemplate": "Goods Dispatch Note",
+      "journalTemplate": "Journal Entry",
+      "reportPaper": {
+        "title": "Report PDF ki default settings",
+        "label": "PDF ke kaghaz ka size",
+        "auto": "Khudkar",
+        "a4Portrait": "A4 seedha",
+        "a4Landscape": "A4 aara",
+        "a3Landscape": "A3 aara"
+      },
       "templates": {
         "mini": {
           "label": "Mini Slip (80mm)",

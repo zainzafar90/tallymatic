@@ -94,6 +94,20 @@ describe('PDF bidi: numbers and brackets', () => {
 });
 
 describe('PDF numeric cells', () => {
+  it('fits the complete voucher inside a narrow Roman Urdu cell', async () => {
+    const number = 'SI-WAREHOUSE-2627-00012345';
+    const columns = [{ key: 'number', label: 'Voucher #' }, ...Array.from({ length: 16 }, (_, i) => ({ key: 'm' + i, label: '#' }))];
+    const pdf = await renderUnicodeTabularPdfBuffer({ ...BLANK_PAGE, rtl: false, columns, rows: [{ number, m0: 'Next' }] }, 'a4Portrait');
+    const runs = drawnRuns(pdf);
+    const voucher = runs.find(run => run.text === number);
+    const next = runs.find(run => run.text === 'Next');
+
+    expect(voucher).toBeDefined();
+    expect(voucher?.size).toBeLessThan(7.5);
+    expect(voucher?.size).toBeGreaterThan(4);
+    expect(next?.x).toBeGreaterThan(90);
+  });
+
   it('shrinks a wide negative amount to fit a 12-column Roman pivot cell', async () => {
     const columns = Array.from({ length: 12 }, (_, i) => ({ key: `m${i}`, label: '#', type: 'number' as const }));
     const pdf = await renderUnicodeTabularPdfBuffer({ ...BLANK_PAGE, rtl: false, columns, rows: [{ m0: -1234567890123.45 }] });

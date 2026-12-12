@@ -31,7 +31,7 @@ const bankDraftSchema = z.object({
 });
 const journalDraftSchema = z.object({
   kind: z.literal('journal'), entryDate: field, memo: z.string().max(500),
-  lines: z.array(z.object({ accountCode: field, debit: field, credit: field })).min(2).max(500),
+  lines: z.array(z.object({ accountCode: field, debit: field, credit: field, projectId: z.string().uuid().optional() })).min(2).max(500),
 });
 
 const invoiceDraftSchema = z.object({

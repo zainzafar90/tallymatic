@@ -1,3 +1,4 @@
+import { DOCUMENT_PRINT_DEFAULTS, type DocumentPreferences, type ReportPrintPreferences } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export interface SmartModulesDto {
@@ -17,7 +18,7 @@ export interface SmartModulesDto {
   pdc: boolean;
 }
 
-export interface SmartPreferencesDto {
+export interface SmartPreferencesDto extends DocumentPreferences, ReportPrintPreferences {
   defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
   warnOnOversale: boolean;
   roundOffSales: boolean;
@@ -50,6 +51,7 @@ export const FALLBACK_SMART_SETTINGS: SmartSettingsResponse = {
     pdc: true,
   },
   preferences: {
+    ...DOCUMENT_PRINT_DEFAULTS,
     defaultInvoiceTemplate: 'mini',
     warnOnOversale: true,
     roundOffSales: false,

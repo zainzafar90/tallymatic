@@ -1,6 +1,7 @@
 import type { WarrantyCapPolicy } from '@tezaccount/shared';
 
 export interface CustomerMasterDto {
+  customFields?: string[];
   id: string;
   accountNumber: string;
   businessName: string;
@@ -23,6 +24,7 @@ export interface CustomerMasterDto {
 }
 
 export interface SupplierMasterDto {
+  customFields?: string[];
   id: string;
   accountNumber: string;
   businessName: string;
@@ -42,6 +44,7 @@ export interface SupplierMasterDto {
 }
 
 export interface ProductMasterDto {
+  customFields?: string[];
   id: string;
   code: string;
   sku: string | null;

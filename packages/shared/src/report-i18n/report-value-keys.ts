@@ -43,7 +43,11 @@ export const COLUMN_VALUE_KEYS: Record<string, ValueKeyTable> = {
   section: { Income: 'income', Expense: 'expense' },
   group: { ASSET: 'asset', LIABILITY: 'liability', EQUITY: 'equity' },
   category: { income: 'income', expense: 'expense', asset: 'asset', liability: 'liability', equity: 'equity' },
+  admin: { Yes: 'yes', No: 'no' },
+  fixedSaleRate: { Yes: 'yes', No: 'no' },
+  fixedDiscount: { Yes: 'yes', No: 'no' },
   overrideDiscounts: { Yes: 'yes', No: 'no' },
+  nonFiler: { Yes: 'yes', No: 'no' },
   stream: {
     'Output GST Reversal (SC)': 'output_gst_reversal_sc',
     'Output GST (Sales)': 'output_gst_sales',

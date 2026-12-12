@@ -13,10 +13,10 @@ import { runSalesAndPurchasesEngine } from './engines-sales-purchases.js';
 import { runTaxAndWhtEngine } from './engines-tax-wht.js';
 import { runTreasuryAndBudgetEngine } from './engines-treasury.js';
 import { buildStrictXlsxBuffer, serializeSafeCsv } from './ooxml-xlsx.js';
-import { requireEngineForRequest, requirePartyReportAccess } from './report-engine-guard.js';
+import { requireAnalyticalAccess, requireEngineForRequest, requireOperationsAccess, requirePartyReportAccess } from './report-engine-guard.js';
 import { isReportEngineEntitled, resolveOrgEntitlementsTx } from './report-entitlements.js';
 import { localizeReport } from './report-localize.helper.js';
-import { renderReportPdfBuffer } from './report-pdf.renderer.js';
+import { renderReportPdfBuffer, resolveReportPaper } from './report-pdf.renderer.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 const COST_RESTRICTED_ENGINES = new Set([
@@ -61,37 +61,21 @@ export async function executeReportEngine(
   req: ReportRunRequest & ReportActorMeta
 ): Promise<ReportExecutionResult> {
   const engine = requireEngineForRequest(req);
-
   const variant = resolveReportVariant(req.engineId, req.presetName);
-  const effectiveDataset = variant === 'bills_pivot' ? 'purchases' : req.dataset;
   const hasAny = (keys: string[]) =>
     req.actorIsOrgAdmin === true ||
     (req.actorPermissions !== undefined
       ? keys.some((k) => Boolean(req.actorPermissions?.[k]?.includes('view')))
       : req.actorRole === 'owner' || req.actorRole === 'manager');
 
+  const analytical = req.engineId === 'analytical_crosstab' ? requireAnalyticalAccess(req, hasAny) : undefined;
   const reconciliation = ['bank_reconciliation', 'bank_reconciled', 'bank_unreconciled'].includes(variant);
 
   requirePartyReportAccess(variant, hasAny);
+  requireOperationsAccess(req.engineId, variant, hasAny);
 
   if (reconciliation && !hasAny(['bank_reconciliation'])) {
     throw new ForbiddenError('Bank reconciliation reports require bank_reconciliation:view permission');
-  }
-
-  if (req.engineId === 'governance_audit' && !hasAny(['audit_log'])) {
-    throw new ForbiddenError('Audit log report requires owner, manager, or audit_log:view permission');
-  }
-
-  if ((req.engineId === 'cash_bank_reconciliation' || (req.engineId === 'analytical_crosstab' && effectiveDataset === 'bank')) && !hasAny(['bank_reports', 'bank_accounts'])) {
-    throw new ForbiddenError('Banking reports require bank_reports:view or bank_accounts:view permission');
-  }
-
-  if ((req.engineId === 'financial_statements' || (req.engineId === 'analytical_crosstab' && effectiveDataset === 'nominal')) && !hasAny(['trial_balance', 'coa_nominals', 'general_reports'])) {
-    throw new ForbiddenError('Financial statements require trial_balance:view or general_reports:view permission');
-  }
-
-  if (req.engineId === 'ledger_activity' && !hasAny(['gl_daybook', 'coa_nominals', 'general_reports'])) {
-    throw new ForbiddenError('Ledger activity reports require gl_daybook:view or general_reports:view permission');
   }
 
   const staleMonthsOut = new Set<string>();
@@ -99,13 +83,18 @@ export async function executeReportEngine(
     const hideCost = await isCostHiddenForActorTx(
       tx, req.organizationId, req.actorId, req.actorRole ?? 'owner', req.actorPermissions, req.hideCostAndMargin
     );
+
+    if (variant === 'combined_summary' && !hideCost && !hasAny(['suppliers'])) {
+      throw new ForbiddenError('Combined balances require permission to view suppliers');
+    }
+
     const isRestrictedVariant =
-      (req.engineId === 'analytical_crosstab' && (effectiveDataset === 'purchases' || effectiveDataset === 'nominal' || effectiveDataset === 'bank')) ||
+      analytical?.requiresCost ||
       (req.engineId === 'order_pipeline' && variant.startsWith('po_')) ||
       (req.engineId === 'cash_bank_reconciliation' && (reconciliation || ['pdc_supplier', 'bank_supplier_payments'].includes(variant))) ||
       (req.engineId === 'party_statements' && variant.startsWith('supplier_'));
 
-    if (hideCost && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedVariant)) {
+    if (hideCost && variant !== 'organization_users' && (COST_RESTRICTED_ENGINES.has(req.engineId) || isRestrictedVariant)) {
       throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');
     }
 
@@ -170,10 +159,10 @@ export async function executeReportEngine(
     }
 
     if (req.engineId === 'analytical_crosstab' || req.engineId === 'governance_audit') {
-      return runAnalyticsAndAuditEngine(tx, req, canViewBanks);
+      return runAnalyticsAndAuditEngine(tx, req, analytical?.pivot, canViewBanks);
     }
 
-    return runErpAndAnalyticsEngine(tx, req);
+    return runErpAndAnalyticsEngine(tx, req, canViewBanks);
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 
   scheduleSnapshotRefresh(db, req.organizationId, [...staleMonthsOut]);
@@ -204,7 +193,7 @@ export async function exportReportFile(
   }
 
   if (input.format === 'pdf') {
-    return { filename: `${safeBase}.pdf`, contentType: 'application/pdf', body: await renderReportPdfBuffer(result, locale) };
+    return { filename: `${safeBase}.pdf`, contentType: 'application/pdf', body: await renderReportPdfBuffer(result, locale, await resolveReportPaper(db, input)) };
   }
 
   return {

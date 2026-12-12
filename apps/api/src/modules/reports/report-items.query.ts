@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   accounts, journalLines, supplierBills, costLayerConsumptions as c, inventoryCostLayers as l, products as p, purchaseBillAllocations as a,
   purchaseOrderLines as po, salesInvoiceLines as s, supplierBillExpenseLines as e, type TezAccountTx,
@@ -15,7 +15,7 @@ export interface ReportItem {
   amount: bigint;
 }
 
-export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boolean, ids: string[], productId?: string) {
+export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boolean, ids: string[], match?: SQL) {
   const lines = new Map<string, ReportItem[]>();
 
   function append(id: string, line: ReportItem) {
@@ -29,7 +29,6 @@ export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boo
   }
 
   const product = { productId: p.id, code: p.code, product: p.name };
-  const match = productId ? eq(p.id, productId) : undefined;
   const stock = and(match, eq(p.organizationId, org), eq(p.id, l.productId));
 
   for (let i = 0; i < ids.length; i += 10000) {
@@ -39,7 +38,7 @@ export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boo
       const sales = await tx.select({
         id: s.invoiceId, productId: p.id, code: sql<string>`coalesce(${s.soldProductCode},${p.code})`,
         product: sql<string>`coalesce(${s.soldProductName},${p.name})`, qty: s.qtyBase, amount: s.lineTotalMinor,
-      }).from(s).innerJoin(p, and(eq(p.organizationId, org), eq(p.id, s.productId)))
+      }).from(s).innerJoin(p, and(match, eq(p.organizationId, org), eq(p.id, s.productId)))
         .where(and(eq(s.organizationId, org), inArray(s.invoiceId, chunk))).orderBy(s.invoiceId, s.lineNo);
 
       for (const row of sales) {
@@ -53,10 +52,10 @@ export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boo
       ...product, id: l.sourceId, qty: l.qtyInBase, amount: sql`round(${l.qtyInBase} * ${l.unitCostMinor})`.mapWith(BigInt),
     }).from(l).innerJoin(p, stock)
       .where(and(eq(l.organizationId, org), eq(l.sourceType, 'VI'), inArray(l.sourceId, chunk))).orderBy(l.id);
-    const received = await tx.select({ ...product, id: a.billId, qty: a.qtyBase, amount: a.amountMinor })
+    const allocations = await tx.select({ ...product, id: a.billId, qty: a.qtyBase, amount: a.amountMinor })
       .from(a).innerJoin(po, and(eq(po.organizationId, org), eq(a.orderLineId, po.id)))
       .innerJoin(p, and(match, eq(p.organizationId, org), eq(p.id, po.productId)))
-      .where(and(eq(a.organizationId, org), isNotNull(a.receiptLineId), inArray(a.billId, chunk))).orderBy(a.id);
+      .where(and(eq(a.organizationId, org), inArray(a.billId, chunk))).orderBy(a.id);
     const credits = await tx.select({ ...product, id: c.consumerId, qty: c.qtyConsumedBase, amount: c.totalCostMinor })
       .from(c).innerJoin(l, and(eq(l.organizationId, org), eq(l.id, c.costLayerId))).innerJoin(p, stock)
       .where(and(eq(c.organizationId, org), eq(c.consumerType, 'VC'), inArray(c.consumerId, chunk))).orderBy(c.id);
@@ -69,11 +68,14 @@ export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boo
       .where(and(eq(supplierBills.organizationId, org), eq(supplierBills.docType, 'VI'), inArray(supplierBills.id, chunk),
         inArray(accounts.code, [NOMINAL_CODES.STOCK, NOMINAL_CODES.ACCRUALS, NOMINAL_CODES.SUPPLIES_EXPENSE])))
       .groupBy(supplierBills.id, p.id).orderBy(p.code);
-    const expenses = productId ? [] : await tx.select({ id: e.billId, product: e.description, code: accounts.code, amount: e.amountMinor })
+    const expenses = match ? [] : await tx.select({ id: e.billId, product: e.description, code: accounts.code, amount: e.amountMinor })
       .from(e).innerJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, e.accountId)))
       .where(and(eq(e.organizationId, org), inArray(e.billId, chunk))).orderBy(e.id);
 
-    const groups = groupRows([...direct, ...received], row => row.id + row.productId);
+    /* Direct stock bills also have order allocations. */
+    const layered = new Set(direct.map(row => row.id + row.productId));
+    const withoutLayers = allocations.filter(row => !layered.has(row.id + row.productId));
+    const groups = groupRows([...direct, ...withoutLayers], row => row.id + row.productId);
     const posted = new Map(postings.map(row => [row.id + row.productId, row]));
 
     for (const group of groups) {
@@ -82,8 +84,8 @@ export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boo
 
       posted.delete(key);
 
-      /* FX rounds totals independently of unit costs. */
-      if (record && record.amount !== group.reduce((sum, r) => sum + (r.amount ?? 0n), 0n)) {
+      /* Services lack amounts. FX rounds totals independently. */
+      if (record && (group.some(r => r.amount === null) || record.amount !== group.reduce((sum, r) => sum + (r.amount ?? 0n), 0n))) {
         append(record.id, { ...record, qty: group.reduce((sum, r) => sum + toMinor(r.qty, 4), 0n) });
         continue;
       }

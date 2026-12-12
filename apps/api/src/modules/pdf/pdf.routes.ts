@@ -9,6 +9,7 @@ import { getSupplierStatement } from '../purchases/supplier-statement.query.js';
 import { getSalesInvoiceDetail } from '../sales/sales-invoice-detail.query.js';
 import { getSalesReceiptDetail } from '../sales/sales-receipt-detail.query.js';
 import { getCustomerStatement } from '../sales/sales-receipts-and-statement.query.js';
+import { createDocumentPdfRoutes } from './document-pdf.routes.js';
 import { renderSalesInvoicePdf, type InvoicePdfTemplate } from './invoice-pdf.renderer.js';
 import { isCostHiddenForActorTx } from './pdf-access.helper.js';
 import { getOrRenderCachedPdf, hashPdfCacheKey } from './pdf-cache.helper.js';
@@ -47,6 +48,8 @@ async function assertCostAccess(db: TezAccountDb, orgId: string, actor: { actorI
 
 export function createPdfRoutes(db: TezAccountDb, adminDb?: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.route('/', createDocumentPdfRoutes(db));
 
   router.get('/api/sales/invoices/:id/pdf', requireAnyPermission(['sales_invoices', 'sales_credits'], 'view'));
   router.get('/api/sales/receipts/:id/*', requirePermission('tranche_receipts', 'view'));

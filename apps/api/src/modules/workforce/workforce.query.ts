@@ -1,19 +1,17 @@
-import { asc, desc, inArray } from 'drizzle-orm';
+import { salespersonDocuments, signedTotal } from '../reports/salesperson.query.js';
+import { asc, desc } from 'drizzle-orm';
 import { computeTargetAttainmentPct } from '@tezaccount/accounting-core';
 import {
   accounts,
   businessUnits,
   commissionPayouts,
   employees,
-  salesInvoices,
   salesTargets,
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-
-const POSTED_STATUSES = ['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
 
 export async function getWorkforceOverview(db: TezAccountDb, organizationId: string) {
   return withTenantTx(
@@ -24,7 +22,7 @@ export async function getWorkforceOverview(db: TezAccountDb, organizationId: str
         tx.select().from(employees).orderBy(asc(employees.code)),
         tx.select().from(salesTargets).orderBy(desc(salesTargets.startDate)),
         tx.select().from(commissionPayouts).orderBy(desc(commissionPayouts.createdAt)).limit(50),
-        tx.select().from(salesInvoices).where(inArray(salesInvoices.status, [...POSTED_STATUSES])),
+        salespersonDocuments(tx, { organizationId }),
         tx.select().from(accounts).orderBy(asc(accounts.code)),
         tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
       ]);
@@ -32,13 +30,13 @@ export async function getWorkforceOverview(db: TezAccountDb, organizationId: str
 
       const targetSummaries = targetRows.map((t) => {
         const matching = invRows.filter(
-          (i) => i.salespersonId === t.employeeId && i.invoiceDate >= t.startDate && i.invoiceDate <= t.endDate
+          (i) => i.employeeId === t.employeeId && i.date >= t.startDate && i.date <= t.endDate
         );
         const actualRevenueMinor = matching.reduce(
-          (sum, i) => sum + (i.docType === 'SC' ? -i.totalMinor : i.totalMinor),
+          (sum, i) => sum + signedTotal(i),
           0n
         );
-        const invoiceCount = matching.filter((i) => i.docType === 'SI').length;
+        const invoiceCount = matching.filter((i) => i.type === 'SI').length;
 
         return {
           id: t.id,

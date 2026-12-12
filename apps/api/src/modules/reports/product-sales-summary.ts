@@ -14,7 +14,7 @@ function history(group: SignedSale[]) {
 }
 
 export async function productSalesSummary(
-  tx: TezAccountTx, req: ReportRunRequest, variant: string, lines: SignedSale[]
+  tx: TezAccountTx, req: ReportRunRequest, variant: string, lines: SignedSale[], baseDigits: number
 ): Promise<ReportExecutionResult> {
   const byCategory = variant === 'sales_categories';
   const byCustomer = variant === 'sales_customer_history';
@@ -71,8 +71,8 @@ export async function productSalesSummary(
       ...byBatch ? { lot: first.lot ?? 'No confirmed batch', ...!first.lotId ? { lotValueCode: 'unassigned_lot' } : {} } : {},
       soldQty: sumMinor(group, line => line.docType === 'SI' ? line.qty : 0n, 4),
       returnedQty: sumMinor(group, line => line.docType === 'SC' ? -line.qty : 0n, 4),
-      qty: sumMinor(group, line => line.qty, 4), discount: sumMinor(group, line => line.discount),
-      tax: sumMinor(group, line => line.tax), total: sumMinor(group, line => line.total),
+      qty: sumMinor(group, line => line.qty, 4), discount: sumMinor(group, line => line.discount, baseDigits),
+      tax: sumMinor(group, line => line.tax, baseDigits), total: sumMinor(group, line => line.total, baseDigits),
     };
   });
 
@@ -80,5 +80,5 @@ export async function productSalesSummary(
     ...columns, { key: 'soldQty', label: 'Sold Qty', type: 'number' }, { key: 'returnedQty', label: 'Returned Qty', type: 'number' },
     { key: 'qty', label: 'Net Qty', type: 'number' }, { key: 'discount', label: 'Discount', type: 'number' },
     { key: 'tax', label: 'Tax', type: 'number' }, { key: 'total', label: 'Total', type: 'number' },
-  ], rows, { count: rows.length, units: sumMinor(lines, line => line.qty, 4), total: sumMinor(lines, line => line.total) });
+  ], rows, { count: rows.length, units: sumMinor(lines, line => line.qty, 4), total: sumMinor(lines, line => line.total, baseDigits) });
 }

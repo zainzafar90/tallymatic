@@ -9,7 +9,8 @@ import {
 } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
-import { getJournalEntryDetail, listJournalEntriesAndAccounts } from './accounting-journals.query.js';
+import { getJournalEntryDetail } from './journal-detail.query.js';
+import { listJournalEntriesAndAccounts } from './accounting-journals.query.js';
 import { getAccountingStatements } from './accounting.query.js';
 import { listChartOfAccounts } from './accounts.query.js';
 import { createAccount, updateAccount } from './accounts.service.js';

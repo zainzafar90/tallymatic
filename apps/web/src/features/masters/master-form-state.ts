@@ -13,6 +13,7 @@ export interface MasterFormState {
   name: string;
   code: string;
   phone: string;
+  customFields: string[];
   email: string;
   billingAddress: string;
   ntn: string;
@@ -45,6 +46,8 @@ export function buildInitialMasterState(
   rec?: EditableMasterRecord
 ): MasterFormState {
   const base: MasterFormState = {
+    customFields: Array.from({ length: 4 }, (_, index) =>
+      rec && 'customFields' in rec ? rec.customFields?.[index] ?? '' : ''),
     name: '', code: '', phone: '', email: '', billingAddress: '', ntn: '', stn: '',
     defaultDiscountPct: '0', priceListId: '', termDays: '0', creditOrSale: '0', purchaseCost: '0',
     lowStockThreshold: '0', categoryId: '', productType: 'stock', barcode: '', hsCode: '',

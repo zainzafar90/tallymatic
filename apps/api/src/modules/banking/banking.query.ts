@@ -16,6 +16,7 @@ import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryAccountBalancesMapTx, queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
+import { printableCheque } from './cheque-print.query.js';
 
 export async function getBankingOverview(
   db: TezAccountDb,
@@ -114,6 +115,7 @@ export async function getBankingOverview(
 
         return {
           id: pdc.id, direction: pdc.direction, partyType: pdc.partyType, partyId: pdc.partyId, partyName,
+          printable: printableCheque(pdc, bank, baseCurrency),
           bankAccountCode: bank?.code ?? '', bankAccountName: bank?.name ?? 'Bank',
           issuingBankName: pdc.issuingBankName, chequeNumber: pdc.chequeNumber, chequeDate: pdc.chequeDate,
           depositDate: pdc.depositDate, amountMinor: pdc.amountMinor.toString(), amount: minorToNumber(pdc.amountMinor),

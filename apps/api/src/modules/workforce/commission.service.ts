@@ -1,11 +1,10 @@
-import { and, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 import { computeSalesCommission } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   commissionPayouts,
   employees,
   organizations,
-  salesInvoices,
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
@@ -21,9 +20,9 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
-export { paySalesCommission } from './commission-payout.service.js';
+import { commissionBasisTx } from './commission-basis.query.js';
 
-const POSTED_SI_STATUSES = ['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
+export { paySalesCommission } from './commission-payout.service.js';
 
 export async function accrueSalesCommission(
   db: TezAccountDb,
@@ -40,6 +39,10 @@ export async function accrueSalesCommission(
       execute: async () => {
         if (payload.periodEnd < payload.periodStart) {
           throw new DomainError('periodEnd cannot precede periodStart', 400, 'INVALID_DATE_RANGE');
+        }
+
+        if (payload.periodEnd > payload.accrualDate) {
+          throw new DomainError('Accrue only through the posting date', 400, 'INVALID_DATE_RANGE');
         }
 
         /* Lock employee row to prevent overlapping accruals */
@@ -73,48 +76,12 @@ export async function accrueSalesCommission(
           );
         }
 
-        const [defaults, [org], invRows] = await Promise.all([
-          resolveTenantDefaultsTx(tx, organizationId),
-          tx.select({ commissionTaxBasis: organizations.commissionTaxBasis }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
-          tx
-            .select()
-            .from(salesInvoices)
-            .where(
-              and(
-                eq(salesInvoices.organizationId, organizationId),
-                eq(salesInvoices.salespersonId, payload.employeeId),
-                inArray(salesInvoices.docType, ['SI', 'SC']),
-                inArray(salesInvoices.status, [...POSTED_SI_STATUSES]),
-                gte(salesInvoices.invoiceDate, payload.periodStart),
-                lte(salesInvoices.invoiceDate, payload.periodEnd)
-              )
-            ),
-        ]);
-
+        const defaults = await resolveTenantDefaultsTx(tx, organizationId);
+        const [org] = await tx.select({ commissionTaxBasis: organizations.commissionTaxBasis })
+          .from(organizations).where(eq(organizations.id, organizationId)).limit(1);
         const taxBasis = (org?.commissionTaxBasis ?? 'ex_tax') as CommissionTaxBasis;
-        let subtotalMinor = 0n;
-        let discountMinor = 0n;
-        let taxMinor = 0n;
-
-        for (const inv of invRows) {
-          const sign = inv.docType === 'SC' ? -1n : 1n;
-          const netAfterCredit = inv.totalMinor > inv.creditedMinor ? inv.totalMinor - inv.creditedMinor : 0n;
-
-          if (inv.docType === 'SI' && inv.totalMinor > 0n && inv.creditedMinor > 0n) {
-            subtotalMinor += (inv.subtotalMinor * netAfterCredit) / inv.totalMinor;
-            discountMinor += (inv.discountMinor * netAfterCredit) / inv.totalMinor;
-            taxMinor += (inv.taxMinor * netAfterCredit) / inv.totalMinor;
-          } else {
-            subtotalMinor += sign * inv.subtotalMinor;
-            discountMinor += sign * inv.discountMinor;
-            taxMinor += sign * inv.taxMinor;
-          }
-        }
-
         const calc = computeSalesCommission({
-          subtotalMinor,
-          discountMinor,
-          taxMinor,
+          ...await commissionBasisTx(tx, organizationId, payload),
           taxBasis,
           commissionRateBps: emp.commissionRateBps,
         });

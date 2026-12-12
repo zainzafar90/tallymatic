@@ -1,4 +1,18 @@
 {
+  "views": {
+    "local": "Saved in this browser for you and this Organization.",
+    "storageError": "Could not save your preferences. Check browser storage.",
+    "columns": "Columns",
+    "title": "Manage columns",
+    "reset": "Reset columns",
+    "show": "Show {{label}}",
+    "label": "Label for {{label}}",
+    "width": "Width for {{label}} in pixels",
+    "widthHint": "Width in pixels ({{min}}–{{max}}). Leave blank for automatic sizing.",
+    "auto": "Auto",
+    "minimum": "Show at least one column.",
+    "visible": "{{visible}} of {{total}}"
+  },
   "combobox": {
     "placeholder": "Type to search...",
     "toggleOptions": "Toggle options",

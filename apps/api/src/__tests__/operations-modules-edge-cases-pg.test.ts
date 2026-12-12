@@ -138,10 +138,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Operations Modules Edge-Case Regress
     /* Blocker #1: overlapping commission accrual rejected; subledger journal cannot be reversed directly */
     const { employee } = (await (await sendJson(app, 'POST', '/api/workforce/employees', { code: 'EMP-O', name: 'Overlap Rep', commissionEligible: true, commissionRatePct: 5 })).json()) as { employee: { id: string } };
     await sendJson(app, 'POST', '/api/sales/invoices', { customerId: customer.id, salespersonId: employee.id, invoiceDate: today, lines: [{ productId: product.id, qty: 2, unitPriceMajor: 5000, taxRatePct: 0 }] });
-    const accr1 = await sendJson(app, 'POST', '/api/workforce/commissions/accrue', { employeeId: employee.id, periodStart: '2026-12-01', periodEnd: '2026-12-31', accrualDate: today });
+    const accr1 = await sendJson(app, 'POST', '/api/workforce/commissions/accrue', { employeeId: employee.id, periodStart: today, periodEnd: today, accrualDate: today });
     expect(accr1.status).toBe(201);
     const { payout } = (await accr1.json()) as { payout: { accrualJournalEntryId: string } };
-    expect((await sendJson(app, 'POST', '/api/workforce/commissions/accrue', { employeeId: employee.id, periodStart: '2026-12-15', periodEnd: '2027-01-15', accrualDate: today })).status).toBe(409);
+    expect((await sendJson(app, 'POST', '/api/workforce/commissions/accrue', { employeeId: employee.id, periodStart: today.slice(0, 8) + '01', periodEnd: today, accrualDate: today })).status).toBe(409);
     expect((await sendJson(app, 'POST', `/api/accounting/journals/${payout.accrualJournalEntryId}/reverse`, { reversalDate: today, reason: 'Try bypass' })).status).toBe(409);
   });
 });

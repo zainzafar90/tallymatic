@@ -1,14 +1,17 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { reportProductFilterTx } from './report-product-filter.js';
+import { groupDetailRows } from './report-groups.js';
+import { masterFieldFilter } from './master-field-filter.js';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   customers, products, purchaseOrderLines as pl, purchaseOrders as po, salesOrderLines as sl,
   salesOrders as so, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
-import { toMinor } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, toMinor } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
-async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: string) {
+async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: string, variant: string) {
   const purchasing = type === 'PO';
   const header = purchasing ? po : so;
   const line = purchasing ? pl : sl;
@@ -18,10 +21,12 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
   const partyId = purchasing ? po.supplierId : so.customerId;
   const orderId = purchasing ? pl.purchaseOrderId : sl.orderId;
   const orgId = req.organizationId;
+  const approved = ['approved', 'partially_fulfilled', 'fulfilled'];
+  const defaultStatus = purchasing && !variant.endsWith('_by_status') ? inArray(po.status, approved) : undefined;
 
   return tx.select({
     id: header.id, date, docNumber: number, status: header.status, currency: header.currencyCode,
-    code: products.code, product: products.name, partyId, party: party.businessName,
+    code: products.code, product: products.name, account: party.accountNumber, partyId, party: party.businessName,
     ordered: purchasing ? pl.qtyOrderedBase : sl.qtyOrdered,
     fulfilled: purchasing ? pl.qtyReceivedBase : sl.qtyDispatched,
     billed: purchasing ? pl.qtyBilledBase : sl.qtyInvoiced,
@@ -32,10 +37,10 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
     .innerJoin(products, and(eq(products.id, line.productId), eq(products.organizationId, orgId)))
     .where(and(
       eq(header.organizationId, orgId), purchasing ? undefined : eq(so.docType, type),
-      reportPeriod(date, req), listNumberRange(number, req.numberFrom, req.numberTo),
-      req.status ? eq(header.status, req.status) : undefined,
+      masterFieldFilter(party.customFields, req), reportPeriod(date, req), listNumberRange(number, req.numberFrom, req.numberTo),
+      req.status ? eq(header.status, req.status) : defaultStatus,
       req.partyId ? eq(partyId, req.partyId) : undefined,
-      req.productId ? eq(products.id, req.productId) : undefined,
+      await reportProductFilterTx(tx, req),
       !purchasing && req.businessUnitId ? eq(sl.businessUnitId, req.businessUnitId) : undefined
     )).orderBy(desc(date), desc(header.createdAt), header.id, purchasing ? pl.id : sl.lineNo);
 }
@@ -43,7 +48,7 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
 export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
   const type = variant.slice(0, 2).toUpperCase();
   const quote = type === 'SQ';
-  const lines = (await loadOrderLines(tx, req, type)).map(l => {
+  const lines = (await loadOrderLines(tx, req, type, variant)).map(l => {
     const ordered = toMinor(l.ordered, 4);
     const fulfilled = toMinor(l.fulfilled, 4);
     const billed = toMinor(l.billed, 4);
@@ -60,7 +65,7 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
     }
 
     if (variant.endsWith('_closed')) {
-      return quote ? ['ordered', 'invoiced'].includes(l.status) : ['completed', 'fulfilled'].includes(l.status) && !l.open && !l.unbilled;
+      return quote ? ['ordered', 'invoiced'].includes(l.status) : ['partially_fulfilled', 'completed', 'fulfilled'].includes(l.status) && !l.open && !l.unbilled;
     }
 
     if (variant.endsWith('_overbilled')) {
@@ -80,8 +85,9 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
     ] as const,
     { key: 'total', label: 'Amount', type: 'number' },
   ] as const;
+  const scale = (currency: string) => CURRENCY_BY_CODE.get(currency.toUpperCase())?.minorDigits ?? 2;
   const metrics = (group: typeof lines) => ({
-    ordered: sumMinor(group, l => l.ordered, 4), total: sumMinor(group, l => l.total),
+    ordered: sumMinor(group, l => l.ordered, 4), total: sumMinor(group, l => l.total, scale(group[0]?.currency ?? '')),
     ...quote ? {} : {
       fulfilled: sumMinor(group, l => l.fulfilled, 4), billed: sumMinor(group, l => l.billed, 4),
       open: sumMinor(group, l => l.open, 4), unbilled: sumMinor(group, l => l.unbilled, 4),
@@ -116,7 +122,7 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
   }
 
   const header = variant.endsWith('_by_date') || variant === 'sq_rejected';
-  const groups = header ? groupRows(lines, l => l.id) : lines.map(l => [l] as const);
+  const groups = header ? groupRows(lines, l => l.id) : lines.map((l): [typeof l] => [l]);
   const rows = groups.map(group => {
     const { docNumber, date, party, code, product, currency, status } = group[0];
 
@@ -126,8 +132,16 @@ export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, va
     };
   });
 
-  return reportTable(req, [
+  return groupDetailRows(req, reportTable(req, [
     { key: 'type', label: 'Type' }, { key: 'docNumber', label: 'Document #' }, { key: 'date', label: 'Date' },
     { key: 'party', label: 'Party' }, ...header ? [] : productColumns, ...amounts, { key: 'status', label: 'Status' },
-  ], rows, totals);
+  ], rows, totals), groups, group => {
+    const first = group[0];
+    const code = req.groupBy === 'product' ? first.code : first.account;
+
+    return {
+      key: JSON.stringify([code, first.currency]), label: code + ' · ' + first.currency,
+      amount: group.reduce((sum, l) => sum + l.total, 0n), scale: scale(first.currency),
+    };
+  });
 }

@@ -1,3 +1,4 @@
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   accounts,
@@ -38,7 +39,8 @@ export async function createProject(
       }
     }
 
-    const budgetMinor = toMinor(input.budgetMajor);
+    const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, input.organizationId);
+    const budgetMinor = toMinor(input.budgetMajor, baseDigits);
     const [project] = await tx
       .insert(projects)
       .values({
@@ -68,7 +70,7 @@ export async function createProject(
     });
 
     return {
-      project: { id: project.id, code: project.code, name: project.name, budget: minorToNumber(budgetMinor), status: project.status },
+      project: { id: project.id, code: project.code, name: project.name, budget: minorToNumber(budgetMinor, baseDigits), status: project.status },
     };
   });
 }
@@ -101,6 +103,7 @@ export async function createBudget(
       throw new DomainError('Budget endDate cannot precede startDate', 400, 'INVALID_DATE_RANGE');
     }
 
+    const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, input.organizationId);
     const codes = [...new Set(input.lines.map((l) => l.accountCode))];
 
     if (codes.length !== input.lines.length) {
@@ -125,7 +128,7 @@ export async function createBudget(
 
     const linesJson = input.lines.map((l) => ({
       accountCode: l.accountCode,
-      annualBudgetMinor: toMinor(l.annualBudgetMajor).toString(),
+      annualBudgetMinor: toMinor(l.annualBudgetMajor, baseDigits).toString(),
     }));
     const [budget] = await tx
       .insert(budgets)

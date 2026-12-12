@@ -1,3 +1,4 @@
+import type { DocumentTemplate } from '@tezaccount/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './button';
@@ -10,6 +11,7 @@ export interface VoucherPdfModalProps {
   basePdfUrl: string | null;
   filename: string;
   supportsThermal?: boolean;
+  defaultTemplate?: DocumentTemplate;
   sharePhone?: string;
   shareSummary?: string;
   onClose: () => void;
@@ -19,17 +21,20 @@ function VoucherPdfBody({
   basePdfUrl,
   filename,
   supportsThermal,
+  defaultTemplate,
   sharePhone,
   shareSummary,
 }: {
   basePdfUrl: string;
   filename: string;
   supportsThermal: boolean;
+  defaultTemplate: DocumentTemplate;
   sharePhone?: string;
   shareSummary?: string;
 }) {
   const { t } = useTranslation('ui');
-  const [template, setTemplate] = useState<'a4' | 'mini80mm'>('a4');
+  const [override, setTemplate] = useState<DocumentTemplate>();
+  const template = override ?? defaultTemplate;
   const separator = basePdfUrl.includes('?') ? '&' : '?';
   const pdfUrl = supportsThermal ? `${basePdfUrl}${separator}template=${template}` : basePdfUrl;
 
@@ -37,10 +42,10 @@ function VoucherPdfBody({
     <div className="space-y-3">
       {supportsThermal && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="xs" variant={template === 'a4' ? 'dark' : 'outline'} onClick={() => setTemplate('a4')}>
+          <Button size="xs" aria-pressed={template === 'a4'} variant={template === 'a4' ? 'dark' : 'outline'} onClick={() => setTemplate('a4')}>
             {t('voucher.a4')}
           </Button>
-          <Button size="xs" variant={template === 'mini80mm' ? 'dark' : 'outline'} onClick={() => setTemplate('mini80mm')}>
+          <Button size="xs" aria-pressed={template === 'mini80mm'} variant={template === 'mini80mm' ? 'dark' : 'outline'} onClick={() => setTemplate('mini80mm')}>
             {t('voucher.thermal')}
           </Button>
         </div>
@@ -61,6 +66,7 @@ export function VoucherPdfModal({
   basePdfUrl,
   filename,
   supportsThermal = true,
+  defaultTemplate = 'a4',
   sharePhone,
   shareSummary,
   onClose,
@@ -76,6 +82,7 @@ export function VoucherPdfModal({
         basePdfUrl={basePdfUrl}
         filename={filename}
         supportsThermal={supportsThermal}
+        defaultTemplate={defaultTemplate}
         sharePhone={sharePhone}
         shareSummary={shareSummary}
       />

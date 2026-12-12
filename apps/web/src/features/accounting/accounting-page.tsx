@@ -12,6 +12,8 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import type { BusinessUnitSummary } from '../khata/khata.types';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
 import { useAccountingStatements, useJournalRegister } from './accounting.queries';
 import type { AccountingBasis } from './accounting.types';
 import { ClearingLogPanel } from './clearing-log-panel';
@@ -45,6 +47,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
   const journalList = useUrlPagedList('j', LIST_PAGE_SIZE);
   const [nominalPage, setNominalPage] = usePageParam('npage');
   const [isJvOpen, setIsJvOpen] = useState(false);
+  const canAddJournal = hasSessionPermission(useSessionQuery().data, 'manual_journals', 'add');
   const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate, {
     limit: LIST_PAGE_SIZE,
     offset: nominalPage * LIST_PAGE_SIZE,
@@ -163,7 +166,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
                 />
               </>
             )}
-            {registerQuery.data && (
+            {registerQuery.data && canAddJournal && (
               <Button size="sm" variant="primary" onClick={() => setIsJvOpen(true)}>
                 <FilePlus2 className="size-4" />
                 <span>{t('page.manualJournal')}</span>
@@ -193,7 +196,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
         </>
       )}
 
-      {registerQuery.data && (
+      {registerQuery.data && canAddJournal && (
         <ManualJournalDrawer isOpen={isJvOpen} register={registerQuery.data} onClose={() => setIsJvOpen(false)} />
       )}
     </div>

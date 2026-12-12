@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   products,
   salesInvoiceLines,
@@ -40,10 +40,15 @@ export function rowsToCsv<T extends Record<string, string | number | boolean | n
   return [headers.join(','), ...body].join('\n');
 }
 
-export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string }) {
+export async function queryIrisAnnexH1Tx(
+  tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string; productId?: string; categoryId?: string }
+) {
   const period = await assertIrisAnnexAllowedTx(tx, 'H1', opts);
   const [prodRows, invRows, lineRows, purchased, whRows, layers] = await Promise.all([
-    tx.select().from(products).orderBy(asc(products.code)),
+    tx.select().from(products).where(and(
+      opts?.productId ? eq(products.id, opts.productId) : undefined,
+      opts?.categoryId ? eq(products.categoryId, opts.categoryId) : undefined
+    )).orderBy(asc(products.code)),
     queryTaxDocumentsTx(tx, 'sales', period),
     tx.select().from(salesInvoiceLines),
     queryPurchasedQuantitiesTx(tx, period),

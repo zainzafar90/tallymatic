@@ -1,13 +1,17 @@
-import { asc, eq } from 'drizzle-orm';
-import { computeProfitAndLoss, computeTrialBalance, type LedgerAccount, type ProfitAndLossReport, type TrialBalanceReport } from '@tezaccount/accounting-core';
-import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import { and, asc, eq } from 'drizzle-orm';
+import { computeTrialBalance, type LedgerAccount, type TrialBalanceReport } from '@tezaccount/accounting-core';
+import { accounts, accountSections, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { assertOrgBranchTx } from '../../infra/request-branch.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
 import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
 import { buildLedgerActivityReport } from './engines-ledger-activity.helper.js';
+import { periodicBalanceSheet, periodicTrialBalance, sixColumnTrialBalance } from './finance-balances.js';
+import { comparativePeriods, comparativeProfit, profitStatement } from './finance-profit.js';
+import { reportTable } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runFinancialStatementsEngine(
@@ -21,35 +25,39 @@ export async function runFinancialStatementsEngine(
   }
 
   const acctRows = await tx
-    .select({ id: accounts.id, code: accounts.code, name: accounts.name, category: accounts.category, isBankOrCash: accounts.isBankOrCash })
+    .select({
+      id: accounts.id, code: accounts.code, name: accounts.name, category: accounts.category, isBankOrCash: accounts.isBankOrCash,
+      sectionId: accounts.sectionId, section: accountSections.name, status: accounts.status, currency: accounts.currencyCode,
+    })
     .from(accounts)
+    .innerJoin(accountSections, and(eq(accountSections.id, accounts.sectionId), eq(accountSections.organizationId, req.organizationId)))
     .where(eq(accounts.organizationId, req.organizationId))
     .orderBy(asc(accounts.code));
   const preset = req.presetName ?? 'Trial Balance';
   const variant = resolveReportVariant(req.engineId, preset);
 
-  if (req.branchId && variant === 'balance_sheet') {
+  if (req.branchId && ['balance_sheet', 'periodic_balance_sheet'].includes(variant)) {
     throw new DomainError('Balance sheet cannot be filtered by branch', 400, 'BRANCH_FILTER_UNSUPPORTED');
   }
 
-  const effectiveFromDate = variant === 'balance_sheet' ? undefined : req.fromDate;
+  if (variant === 'nominal_directory') {
+    const rows = acctRows.filter(a => (canViewBanks || !a.isBankOrCash) && (!req.status || a.status === req.status) &&
+      (!req.sectionId || req.sectionId === a.sectionId) && (!req.nominalId || req.nominalId === a.id))
+      .map(a => ({ section: a.section, code: a.code, account: a.name, currency: a.currency, status: a.status }));
 
-  let tb: TrialBalanceReport;
-  let pnl: ProfitAndLossReport;
+    return reportTable(req, [
+      { key: 'section', label: 'Section' }, { key: 'code', label: 'Code' }, { key: 'account', label: 'Nominal' },
+      { key: 'currency', label: 'Currency' }, { key: 'status', label: 'Status' },
+    ], rows, { count: rows.length });
+  }
+
+  let trialBalance: (fromDate?: string, toDate?: string) => Promise<TrialBalanceReport>;
 
   if (req.engineId !== 'ledger_activity' && req.basis === 'accrual') {
-    tb = await queryAccrualTrialBalanceSqlTx(tx, {
-      organizationId: req.organizationId,
-      acctRows,
-      fromDate: effectiveFromDate,
-      toDate: req.toDate,
-      businessUnitId: req.businessUnitId,
-      branchId: req.branchId,
-      projectId: req.projectId,
-      excludeBankAccounts: !canViewBanks,
-      staleMonthsOut,
+    trialBalance = (fromDate, toDate) => queryAccrualTrialBalanceSqlTx(tx, {
+      organizationId: req.organizationId, acctRows, fromDate, toDate, businessUnitId: req.businessUnitId,
+      branchId: req.branchId, projectId: req.projectId, excludeBankAccounts: !canViewBanks, staleMonthsOut,
     });
-    pnl = deriveProfitAndLossFromTb(tb, req.businessUnitId);
   } else {
     const [entryRows, rawLineRows] = await Promise.all([
       tx.select().from(journalEntries).where(eq(journalEntries.organizationId, req.organizationId)),
@@ -69,21 +77,43 @@ export async function runFinancialStatementsEngine(
       acctRows.map((a) => [a.code, { code: a.code, name: a.name, category: a.category as AccountCategory }])
     );
     const entries = assembleJournalEntries(entryRows, lineRows, codeById);
-    const cashSettlements =
-      req.basis === 'cash'
-        ? await buildCashSettlementLinksTx(tx, { fromDate: effectiveFromDate, toDate: req.toDate })
-        : undefined;
-    const filter = {
-      basis: req.basis,
-      fromDate: effectiveFromDate,
-      toDate: req.toDate,
-      businessUnitId: req.businessUnitId,
-      projectId: req.projectId,
-      cashSettlements,
-    };
 
-    tb = computeTrialBalance(entries, catalog, filter);
-    pnl = computeProfitAndLoss(entries, catalog, filter);
+    trialBalance = async (fromDate, toDate) => computeTrialBalance(entries, catalog, {
+      basis: req.basis, fromDate, toDate, businessUnitId: req.businessUnitId, projectId: req.projectId,
+      cashSettlements: await buildCashSettlementLinksTx(tx, { fromDate, toDate }),
+    });
+  }
+
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+  const amount = (minor: bigint) => minorToNumber(minor, baseDigits);
+
+  if (variant === 'profit_and_loss_comparative') {
+    const periods = comparativePeriods(req);
+    const current = await trialBalance(periods.fromDate, periods.toDate);
+    const comparison = await trialBalance(periods.compareFromDate, periods.compareToDate);
+
+    return comparativeProfit(req, current, comparison, periods, baseDigits);
+  }
+
+  const tb = await trialBalance(['balance_sheet', 'trial_balance'].includes(variant) ? undefined : req.fromDate, req.toDate);
+
+  if (variant === 'periodic_trial_balance') {
+    return periodicTrialBalance(req, tb, baseDigits);
+  }
+
+  if (variant === 'trial_balance_six_columns' || variant === 'periodic_balance_sheet') {
+    const cutoff = req.fromDate && new Date(Date.parse(req.fromDate) - 86400000).toISOString().slice(0, 10);
+    const opening = cutoff ? await trialBalance(undefined, cutoff) : undefined;
+
+    return variant === 'periodic_balance_sheet'
+      ? periodicBalanceSheet(req, tb, opening, baseDigits)
+      : sixColumnTrialBalance(req, tb, opening, baseDigits);
+  }
+
+  const pnl = deriveProfitAndLossFromTb(tb, req.businessUnitId);
+
+  if (['profit_and_loss_summary', 'profit_and_loss_detailed', 'expense_nominal_summary', 'income_statement'].includes(variant)) {
+    return profitStatement(req, variant, tb, pnl, new Map(acctRows.map(a => [a.code, a])), baseDigits);
   }
 
   if (variant === 'profit_and_loss') {
@@ -91,7 +121,7 @@ export async function runFinancialStatementsEngine(
       section: r.category === 'income' ? 'Income' : 'Expense',
       code: r.accountCode,
       account: r.accountName,
-      amount: minorToNumber(r.amountMinor),
+      amount: amount(r.amountMinor),
     }));
 
     return {
@@ -109,9 +139,9 @@ export async function runFinancialStatementsEngine(
       ],
       rows,
       totals: {
-        revenue: minorToNumber(pnl.revenueMinor),
-        expenses: minorToNumber(pnl.costOfSalesMinor + pnl.operatingExpensesMinor),
-        netProfit: minorToNumber(pnl.netProfitMinor),
+        revenue: amount(pnl.revenueMinor),
+        expenses: amount(pnl.costOfSalesMinor + pnl.operatingExpensesMinor),
+        netProfit: amount(pnl.netProfitMinor),
       },
     };
   }
@@ -122,7 +152,7 @@ export async function runFinancialStatementsEngine(
       .map((r) => {
         const bal = r.category === 'asset' ? r.netDebitMinor - r.netCreditMinor : r.netCreditMinor - r.netDebitMinor;
 
-        return { group: r.category.toUpperCase(), code: r.accountCode, account: r.accountName, balance: minorToNumber(bal) };
+        return { group: r.category.toUpperCase(), code: r.accountCode, account: r.accountName, balance: amount(bal) };
       });
     const assetsTotal = tb.rows.filter((r) => r.category === 'asset').reduce((a, r) => a + r.netDebitMinor - r.netCreditMinor, 0n);
     const liabEqTotal =
@@ -144,9 +174,9 @@ export async function runFinancialStatementsEngine(
       ],
       rows: [
         ...bsRows,
-        { group: 'EQUITY', code: 'CY-PNL', account: 'Current Period Net Profit / (Loss)', balance: minorToNumber(pnl.netProfitMinor) },
+        { group: 'EQUITY', code: 'CY-PNL', account: 'Current Period Net Profit / (Loss)', balance: amount(pnl.netProfitMinor) },
       ],
-      totals: { assets: minorToNumber(assetsTotal), liabilitiesAndEquity: minorToNumber(liabEqTotal), balanced: assetsTotal === liabEqTotal ? 'Yes' : 'No' },
+      totals: { assets: amount(assetsTotal), liabilitiesAndEquity: amount(liabEqTotal), balanced: assetsTotal === liabEqTotal ? 'Yes' : 'No' },
     };
   }
 
@@ -154,8 +184,8 @@ export async function runFinancialStatementsEngine(
     code: r.accountCode,
     account: r.accountName,
     category: r.category,
-    debit: minorToNumber(r.netDebitMinor),
-    credit: minorToNumber(r.netCreditMinor),
+    debit: amount(r.netDebitMinor),
+    credit: amount(r.netCreditMinor),
   }));
 
   return {
@@ -174,8 +204,8 @@ export async function runFinancialStatementsEngine(
     ],
     rows,
     totals: {
-      debit: minorToNumber(tb.totalClosingDebitMinor),
-      credit: minorToNumber(tb.totalClosingCreditMinor),
+      debit: amount(tb.totalClosingDebitMinor),
+      credit: amount(tb.totalClosingCreditMinor),
       balanced: tb.isBalanced ? 'Balanced' : 'Unbalanced',
     },
   };

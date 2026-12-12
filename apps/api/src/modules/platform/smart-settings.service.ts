@@ -8,7 +8,7 @@ import {
   type TezAccountDb,
   type TezAccountTx,
 } from '@tezaccount/db';
-import type { UpdateSmartSettingsInput } from '@tezaccount/shared';
+import type { ReportPrintPreferences, UpdateSmartSettingsInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import {
@@ -42,7 +42,7 @@ function normalizeFavouriteReportKeys(keys: string[]): string[] {
   return out;
 }
 
-export function normalizeSmartPreferences(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig {
+export function normalizeSmartPreferences(raw?: Partial<SmartPreferencesConfig>): SmartPreferencesConfig & ReportPrintPreferences {
   const merged = { ...DEFAULT_SMART_PREFERENCES, ...(raw ?? {}) };
   const normalizedTpl = String(merged.defaultInvoiceTemplate) === 'a4_english' ? 'a4_en' : merged.defaultInvoiceTemplate;
   const normalizedDateFmt = merged.dateFormat === 'dd/mm/yyyy' ? 'dd-mm-yyyy' : merged.dateFormat;

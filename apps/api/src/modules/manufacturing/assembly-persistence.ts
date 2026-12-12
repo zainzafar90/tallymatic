@@ -9,6 +9,7 @@ import {
 import { minorToNumber } from '@tezaccount/shared';
 
 export interface PersistAssemblyParams {
+  baseDigits: number;
   organizationId: string;
   branchId: string;
   actorId?: string;
@@ -126,9 +127,9 @@ export async function persistAssemblyOutputTx(tx: TezAccountTx, p: PersistAssemb
     id: job?.id ?? '',
     jobNumber: p.jobNumber,
     qtyProduced: p.qtyProduced,
-    totalCost: minorToNumber(p.totalFinishedCostMinor),
-    unitCost: minorToNumber(p.unitFinishedCostMinor),
-    wastageLoss: minorToNumber(p.wastageLossMinor),
+    totalCost: minorToNumber(p.totalFinishedCostMinor, p.baseDigits),
+    unitCost: minorToNumber(p.unitFinishedCostMinor, p.baseDigits),
+    wastageLoss: minorToNumber(p.wastageLossMinor, p.baseDigits),
     outputLayerId: outLayer?.id ?? null,
   };
 }

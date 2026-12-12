@@ -1,23 +1,23 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import {
-  accounts, customers, journalEntries as j, journalLines as l, salesInvoices, supplierBills, suppliers, type TezAccountTx,
-} from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
+import { masterFieldFilter } from './master-field-filter.js';
+import { and, eq } from 'drizzle-orm';
+import { customers, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { controlCodesFor, queryPartyBalancesAsOfTx } from '../ledger/party-balances.query.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
-import { reportItemsTx } from './report-items.query.js';
-import { groupRows, reportPeriod, reportTable } from './report-table.js';
+import { partyActivity, statementParties } from './party-activity.query.js';
+import { groupRows, reportTable } from './report-table.js';
+import { querySalesLinesTx } from './sales-register.query.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 const partyColumns = [{ key: 'account', label: 'Account #' }, { key: 'party', label: 'Party' }];
 const date = { key: 'date', label: 'Date' };
 const balance = { key: 'balance', label: 'Balance', type: 'number' } as const;
 
-async function outstanding(tx: TezAccountTx, req: ReportRunRequest) {
+async function outstanding(tx: TezAccountTx, req: ReportRunRequest, digits: number) {
   const docs = await loadHistoricalOpenDocsTx(tx, req.organizationId, 'customer', req.toDate ?? todayIsoDate());
   const parties = await tx.select({ id: customers.id, party: customers.businessName, account: customers.accountNumber })
-    .from(customers).where(and(eq(customers.organizationId, req.organizationId), req.partyId ? eq(customers.id, req.partyId) : undefined))
+    .from(customers).where(and(eq(customers.organizationId, req.organizationId), masterFieldFilter(customers.customFields, req), req.partyId ? eq(customers.id, req.partyId) : undefined))
     .orderBy(customers.accountNumber);
   const ordered = docs.filter(d => !req.fromDate || d.date >= req.fromDate)
     .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
@@ -31,51 +31,58 @@ async function outstanding(tx: TezAccountTx, req: ReportRunRequest) {
       grand += d.balanceMinor;
 
       return { account, party, date: d.date, number: d.number, dueDate: d.dueDate,
-        amount: minorToNumber(d.balanceMinor), balance: minorToNumber(running) };
+        amount: minorToNumber(d.balanceMinor, digits), balance: minorToNumber(running, digits) };
     });
   });
 
   return reportTable(req, [
     ...partyColumns, date, { key: 'number', label: 'Document #' }, { key: 'dueDate', label: 'Due Date' },
     { key: 'amount', label: 'Open Balance', type: 'number' }, balance,
-  ], rows, { count: rows.length, grandTotal: minorToNumber(grand) });
+  ], rows, { count: rows.length, grandTotal: minorToNumber(grand, digits) });
 }
 
-async function vouchers(tx: TezAccountTx, req: ReportRunRequest, customer: boolean) {
-  const org = req.organizationId;
-  const role = customer ? 'customer' : 'supplier';
-  const doc = customer ? salesInvoices : supplierBills;
+const itemColumns = [
+  { key: 'code', label: 'Code' }, { key: 'description', label: 'Description' },
+  { key: 'qty', label: 'Qty', type: 'number' }, { key: 'amount', label: 'Line Amount', type: 'number' },
+] as const;
+const postingColumns = [
+  { key: 'brought', label: 'Brought Forward', type: 'number' },
+  { key: 'debit', label: 'Debit', type: 'number' }, { key: 'credit', label: 'Credit', type: 'number' },
+] as const;
 
-  return tx.select({
-    partyId: l.partyId, date: j.entryDate, type: j.voucherType, number: j.voucherNo, reference: j.reference,
-    docId: doc.id, docType: doc.docType, debit: sql`sum(${l.debitBaseMinor})`.mapWith(BigInt),
-    credit: sql`sum(${l.creditBaseMinor})`.mapWith(BigInt),
-  }).from(l).innerJoin(j, and(eq(j.organizationId, org), eq(j.id, l.journalEntryId)))
-    .innerJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, l.accountId)))
-    .leftJoin(doc, and(eq(doc.organizationId, org), eq(doc.journalEntryId, j.id)))
-    .where(and(
-      eq(l.organizationId, org), eq(l.partyType, role), inArray(accounts.code, controlCodesFor(role)),
-      req.partyId ? eq(l.partyId, req.partyId) : undefined,
-      inArray(j.status, ['posted', 'reversed']), reportPeriod(j.entryDate, req)
-    )).groupBy(l.partyId, j.id, doc.id).orderBy(j.entryDate, j.createdAt, j.voucherNo, j.id);
+async function invoiceStatement(tx: TezAccountTx, req: ReportRunRequest, digits: number) {
+  const lines = await querySalesLinesTx(tx, req);
+  const groups = groupRows(lines, l => l.customerId).sort(([a], [b]) => a.account.localeCompare(b.account));
+  let grand = 0n;
+  const rows = groups.flatMap(group => {
+    const sorted = group.sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number) || a.line - b.line);
+    let running = 0n;
+
+    return sorted.map(line => {
+      const sign = line.docType === 'SC' ? -1n : 1n;
+      const amount = line.total * sign;
+
+      running += amount;
+      grand += amount;
+
+      return {
+        account: line.account, party: line.customer, date: line.date, type: line.docType, number: line.number,
+        code: line.code, description: line.product, qty: minorToNumber(toMinor(line.qty, 4) * sign, 4),
+        amount: minorToNumber(amount, digits), balance: minorToNumber(running, digits),
+      };
+    });
+  });
+
+  return reportTable(req, [
+    ...partyColumns, date, { key: 'type', label: 'Type' }, { key: 'number', label: 'Invoice #' }, ...itemColumns,
+    { key: 'balance', label: 'Net Sales', type: 'number' },
+  ], rows, { lines: rows.length, grandTotal: minorToNumber(grand, digits) });
 }
 
 export async function partyStatementReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
-  if (variant === 'customer_outstanding') {
-    return outstanding(tx, req);
-  }
-
-  const customer = variant.startsWith('customer_');
-  const role = customer ? 'customer' : 'supplier';
-  const p = customer ? customers : suppliers;
-  const org = req.organizationId;
-  const parties = await tx.select({
-    id: p.id, account: p.accountNumber, party: p.businessName, contact: p.contactName, phone: p.phone,
-    currency: p.currencyCode, days: p.termDays, status: p.status,
-  }).from(p).where(and(eq(p.organizationId, org), req.partyId ? eq(p.id, req.partyId) : undefined,
-    req.status ? eq(p.status, req.status) : undefined)).orderBy(p.accountNumber);
-
   if (variant.endsWith('_directory')) {
+    const parties = await statementParties(tx, req, variant === 'customer_directory' ? 'customer' : 'supplier');
+
     return reportTable(req, [
       ...partyColumns, { key: 'contact', label: 'Contact' }, { key: 'phone', label: 'Phone' },
       { key: 'currency', label: 'Currency' }, { key: 'days', label: 'Term Days', type: 'number' }, { key: 'status', label: 'Status' },
@@ -84,59 +91,92 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
     })), { parties: parties.length });
   }
 
-  const opening = req.fromDate ? await queryPartyBalancesAsOfTx(tx, org, role,
-    new Date(Date.parse(req.fromDate) - 86400000).toISOString().slice(0, 10), req.partyId ? [req.partyId] : undefined)
-    : new Map<string, bigint>();
-  const records = await vouchers(tx, req, customer);
-  const byParty = new Map(groupRows(records, r => r.partyId ?? '').map(g => [g[0].partyId, g]));
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+
+  if (variant === 'customer_outstanding') {
+    return outstanding(tx, req, baseDigits);
+  }
+
+  if (variant === 'customer_invoice_statement_detail') {
+    return invoiceStatement(tx, req, baseDigits);
+  }
+
+  const amount = (v: bigint) => minorToNumber(v, baseDigits);
+  const groups = await partyActivity(tx, req, variant);
   const detail = variant.endsWith('_detail');
-  const items = await reportItemsTx(tx, org, customer, detail ? records.flatMap(r => r.docId ? [r.docId] : []) : []);
+  const combined = variant.startsWith('combined_');
+  const summary = variant.endsWith('_activity');
+  const direction = variant.startsWith('supplier_') ? -1n : 1n;
   const rows: ReportExecutionResult['rows'] = [];
   let debit = 0n;
   let credit = 0n;
   let closing = 0n;
 
-  for (const { id, party, account } of parties) {
-    let running = opening.get(id) ?? 0n;
+  for (const { party, account, brought, entries } of groups) {
+    const opening = !combined || summary || req.includeOpening ? brought : 0n;
+    const dr = entries.reduce((sum, e) => sum + e.debit, 0n);
+    const cr = entries.reduce((sum, e) => sum + e.credit, 0n);
+    const movement = (dr - cr) * direction;
+    const total = opening + movement;
+
+    debit += dr;
+    credit += cr;
+    closing += total;
+
+    if (summary) {
+      rows.push({
+        account, party, brought: amount(opening), debit: amount(dr), credit: amount(cr), movement: amount(movement), balance: amount(total),
+      });
+      continue;
+    }
+
+    const start = rows.length;
+    const group = (): ReportExecutionResult['rows'][number] => combined
+      ? { groupLabel: account, groupTotal: rows.length === start ? amount(total) : null } : {};
+    let running = opening;
 
     if (running) {
       rows.push({
-        account, party, date: req.fromDate ?? null, brought: minorToNumber(running), balance: minorToNumber(running),
+        ...group(), ...combined ? { role: null } : {},
+        account, party, date: req.fromDate ?? null, brought: amount(running), balance: amount(running),
         number: null, type: null, reference: null, debit: null, credit: null,
         ...detail ? { code: null, description: null, qty: null, amount: null } : {},
       });
     }
 
-    for (const entry of byParty.get(id) ?? []) {
-      running += customer ? entry.debit - entry.credit : entry.credit - entry.debit;
-      debit += entry.debit;
-      credit += entry.credit;
+    for (const entry of entries) {
+      running += (entry.debit - entry.credit) * direction;
 
       const sign = entry.docType === 'SC' || entry.docType === 'VC' ? -1n : 1n;
-      const details = items.get(entry.docId ?? '') ?? [null];
+      const details = entry.items ?? [null];
+      const role = entry.party.role === 'customer' ? 'Customer' : 'Supplier';
 
       details.forEach((item, i) => {
         rows.push({
-          account, party, brought: null, date: entry.date, number: entry.number, type: entry.type, reference: entry.reference,
-          debit: i ? null : minorToNumber(entry.debit), credit: i ? null : minorToNumber(entry.credit),
-          balance: i ? null : minorToNumber(running),
+          ...group(), ...combined ? { role } : {}, account: entry.party.account, party: entry.party.party,
+          brought: null, date: entry.date, number: entry.number, type: entry.type, reference: entry.reference,
+          debit: i ? null : amount(entry.debit), credit: i ? null : amount(entry.credit), balance: i ? null : amount(running),
           ...detail ? {
             code: item?.code ?? null, description: item?.product ?? null,
-            qty: item?.qty == null ? null : minorToNumber(item.qty * sign, 4),
-            amount: item ? minorToNumber(item.amount * sign) : null,
+            qty: item?.qty == null ? null : minorToNumber(item.qty * sign, 4), amount: item ? amount(item.amount * sign) : null,
           } : {},
         });
       });
     }
+  }
 
-    closing += running;
+  const totals = { debit: amount(debit), credit: amount(credit), grandTotal: amount(closing) };
+
+  if (summary) {
+    return reportTable(req, [
+      ...partyColumns, ...postingColumns, { key: 'movement', label: 'Net Movement', type: 'number' }, balance,
+    ], rows, totals);
   }
 
   return reportTable(req, [
+    ...combined ? [{ key: 'groupLabel', label: 'Group' }, { key: 'groupTotal', label: 'Group Balance', type: 'number' as const },
+      { key: 'role', label: 'Role' }] : [],
     ...partyColumns, date, { key: 'type', label: 'Type' }, { key: 'number', label: 'Voucher #' },
-    { key: 'reference', label: 'Reference' }, { key: 'brought', label: 'Brought Forward', type: 'number' },
-    { key: 'debit', label: 'Debit', type: 'number' }, { key: 'credit', label: 'Credit', type: 'number' }, balance,
-    ...detail ? [{ key: 'code', label: 'Code' }, { key: 'description', label: 'Description' },
-      { key: 'qty', label: 'Qty', type: 'number' as const }, { key: 'amount', label: 'Line Amount', type: 'number' as const }] : [],
-  ], rows, { debit: minorToNumber(debit), credit: minorToNumber(credit), grandTotal: minorToNumber(closing) });
+    { key: 'reference', label: 'Reference' }, ...postingColumns, balance, ...detail ? itemColumns : [],
+  ], rows, totals);
 }

@@ -16,6 +16,7 @@ export function serializeCustomer(
   return {
     id: row.id,
     accountNumber: row.accountNumber,
+    customFields: row.customFields,
     businessName: row.businessName,
     contactName: row.contactName,
     email: row.email,
@@ -42,6 +43,7 @@ export function serializeSupplier(row: typeof suppliers.$inferSelect) {
   return {
     id: row.id,
     accountNumber: row.accountNumber,
+    customFields: row.customFields,
     businessName: row.businessName,
     contactName: row.contactName,
     email: row.email,
@@ -64,6 +66,7 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
     id: row.id,
     code: row.code,
     sku: row.sku,
+    customFields: row.customFields,
     barcode: row.barcode,
     hsCode: row.hsCode,
     name: row.name,

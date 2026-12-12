@@ -8,6 +8,7 @@ import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
+import { DocumentPrintButton } from '../settings/document-print-button';
 import { GoodsReceiptDrawer } from './goods-receipt-drawer';
 import { canBillOrderDirectly, formatPurchaseAmount } from './supplier-bill-rows';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
@@ -37,6 +38,7 @@ export function PurchaseOrdersTable({
   const { data: session } = useSessionQuery();
   const selected = orders.find(order => order.id === selectedId);
   const canView = hasSessionPermission(session, 'grn', 'view');
+  const canPrint = !hideCost && hasSessionPermission(session, 'purchase_orders', 'print');
   const canReceive = !hideCost && hasSessionPermission(session, 'grn', 'add');
   const canVoid = !hideCost && hasSessionPermission(session, 'grn', 'void');
 
@@ -108,6 +110,7 @@ export function PurchaseOrdersTable({
                     <td className="px-4 py-3"><StatusBadge status={po.status} /></td>
                     <td className="px-4 py-3 text-end">
                       <div className="flex flex-wrap justify-end gap-2">
+                        {canPrint && <DocumentPrintButton template="purchaseOrderTemplate" id={po.id} number={po.poNumber} />}
                         {goods && (
                           <Button size="xs" variant={unbilled ? 'primary' : 'outline'} onClick={() => setSelectedId(po.id)}>
                             {receivedQty ? t('goods.view') : t('goods.receive')}

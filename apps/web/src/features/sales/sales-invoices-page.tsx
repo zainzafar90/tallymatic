@@ -96,6 +96,7 @@ export function SalesInvoicesPage({
 
       <SalesInvoicesTable
         rows={rows}
+        returnsMode={returnsMode}
         sortBy={sortBy}
         sortDir={sortDir}
         onSort={handleSort}

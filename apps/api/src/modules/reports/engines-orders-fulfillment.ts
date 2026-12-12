@@ -1,65 +1,10 @@
-import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
-import {
-  customers, fulfillmentNotes as note, goodsReceiptLines as gr, products,
-  purchaseBillAllocations as alloc, purchaseOrderLines as pl, purchaseOrders, salesOrders, supplierBills, suppliers, warehouses, type TezAccountTx,
-} from '@tezaccount/db';
 import { resolveReportVariant, toMinor } from '@tezaccount/shared';
-import { listNumberRange } from '../../infra/list-range.helper.js';
+import type { TezAccountTx } from '@tezaccount/db';
+import { loadNoteLines } from './fulfillment-lines.query.js';
 import { runOrderReport } from './order-report.js';
-import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
+import { groupDetailRows } from './report-groups.js';
+import { groupRows, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
-
-async function loadNoteLines(tx: TezAccountTx, req: ReportRunRequest, receipt: boolean) {
-  const party = receipt ? suppliers : customers;
-  const org = req.organizationId;
-  const header = {
-    id: note.id, docNumber: note.docNumber, date: note.docDate, partyId: note.partyId, party: party.businessName,
-    locationId: note.warehouseId, location: warehouses.name, status: note.status, notes: note.notes,
-    code: products.code, product: products.name, productId: products.id,
-  };
-  const partyJoin = and(eq(party.organizationId, org), eq(party.id, note.partyId));
-  const locationJoin = and(eq(warehouses.organizationId, org), eq(warehouses.id, note.warehouseId));
-  const where = and(
-    eq(note.organizationId, org), eq(note.docType, receipt ? 'GRN' : 'GDN'),
-    eq(note.partyType, receipt ? 'supplier' : 'customer'), reportPeriod(note.docDate, req),
-    listNumberRange(note.docNumber, req.numberFrom, req.numberTo),
-    req.partyId ? eq(note.partyId, req.partyId) : undefined,
-    req.status ? eq(note.status, req.status) : undefined,
-    req.warehouseId ? eq(note.warehouseId, req.warehouseId) : undefined,
-    req.productId ? eq(products.id, req.productId) : undefined
-  );
-  const order = [desc(note.docDate), desc(note.createdAt), note.id];
-
-  if (!receipt) {
-    const items = sql`lateral jsonb_array_elements(case when jsonb_typeof(${note.linesJson}) = 'array'
-      then ${note.linesJson} else '[]'::jsonb end) with ordinality as item(data, seq)`;
-
-    return tx.select({
-      ...header, source: salesOrders.docNumber, qty: sql<string>`item.data->>'qty'`,
-      billed: sql<string>`case when ${note.linkedInvoiceId} is null then '0' else item.data->>'qty' end`,
-    }).from(note).innerJoin(party, partyJoin).leftJoin(warehouses, locationJoin)
-      .leftJoin(salesOrders, and(eq(salesOrders.organizationId, org), eq(salesOrders.id, note.sourceOrderId)))
-      .leftJoin(items, sql`true`)
-      .leftJoin(products, and(eq(products.organizationId, org), sql`${products.id}::text = item.data->>'productId'`))
-      .where(where).orderBy(...order, sql`item.seq`);
-  }
-
-  const billed = tx.select({
-    lineId: alloc.receiptLineId, qty: sql<string>`sum(${alloc.qtyBase})::text`.as('billed_qty'),
-  }).from(alloc).innerJoin(supplierBills, and(eq(supplierBills.organizationId, org), eq(supplierBills.id, alloc.billId)))
-    .where(and(eq(alloc.organizationId, org), notInArray(supplierBills.status, ['draft', 'pending_approval', 'voided'])))
-    .groupBy(alloc.receiptLineId).as('billed');
-
-  return tx.select({
-    ...header, source: purchaseOrders.poNumber, qty: gr.qtyBase, billed: billed.qty,
-  }).from(note).innerJoin(party, partyJoin).leftJoin(warehouses, locationJoin)
-    .leftJoin(purchaseOrders, and(eq(purchaseOrders.organizationId, org), eq(purchaseOrders.id, note.sourceOrderId)))
-    .leftJoin(gr, and(eq(gr.organizationId, org), eq(gr.receiptId, note.id)))
-    .leftJoin(pl, and(eq(pl.organizationId, org), eq(pl.id, gr.orderLineId)))
-    .leftJoin(products, and(eq(products.organizationId, org), eq(products.id, pl.productId)))
-    .leftJoin(billed, eq(billed.lineId, gr.id))
-    .where(where).orderBy(...order, gr.id);
-}
 
 export async function runOrdersAndFulfillmentEngine(
   tx: TezAccountTx,
@@ -84,10 +29,13 @@ export async function runOrdersAndFulfillmentEngine(
   const lines = source.map(l => {
     const active = !['cancelled', 'voided'].includes(l.status);
     const qty = l.qty && /^\d+(\.\d+)?$/.test(l.qty) ? toMinor(l.qty, 4) : 0n;
-    const billed = l.billed && /^\d+(\.\d+)?$/.test(l.billed) ? toMinor(l.billed, 4) : 0n;
+    const receivedBill = l.billed && /^\d+(\.\d+)?$/.test(l.billed) ? toMinor(l.billed, 4) : 0n;
+    const dispatchedBill = l.status === 'invoiced' ? qty : 0n;
+    const billed = receipt ? receivedBill : dispatchedBill;
 
     return { ...l, active, qty, billed, open: active && qty > billed ? qty - billed : 0n };
-  }).filter(l => (!pending || l.open > 0n) && (!grouped || l.active) && (!(detail || grouped) || l.productId));
+  }).filter(l => (req.status ? l.status === req.status : l.active)
+    && (!pending || l.open > 0n) && (!grouped || l.active) && (!(detail || grouped) || l.productId));
   const totals = { notes: new Set(lines.map(l => l.id)).size };
   const quantities = [
     { key: 'qty', label: 'Qty', type: 'number' }, { key: 'billed', label: 'Billed Qty', type: 'number' },
@@ -119,7 +67,7 @@ export async function runOrdersAndFulfillmentEngine(
     lines.sort((a, b) => a.party.localeCompare(b.party) || a.partyId.localeCompare(b.partyId));
   }
 
-  const groups = detail ? lines.map(l => [l] as const) : groupRows(lines, l => l.id);
+  const groups = detail ? lines.map((l): [typeof l] => [l]) : groupRows(lines, l => l.id);
   const rows = groups.map(group => {
     const l = group[0];
 
@@ -141,5 +89,11 @@ export async function runOrdersAndFulfillmentEngine(
     result.nextStepHint = 'Dispatch a Sales Order (GDN) or receive a Purchase Order (GRN).';
   }
 
-  return result;
+  return groupDetailRows(req, result, groups, group => {
+    const first = group[0];
+    const code = req.groupBy === 'product' ? first.code : first.account;
+    const amount = group.reduce((sum, l) => sum + (pending ? l.open : l.qty), 0n);
+
+    return { key: code ?? '', label: code ?? '', amount, scale: 4 };
+  }, 'quantity');
 }

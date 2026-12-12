@@ -1,3 +1,4 @@
+import { masterFieldFilter } from './master-field-filter.js';
 import { sql } from 'drizzle-orm';
 import type { TezAccountTx } from '@tezaccount/db';
 import { resolveCategorySubtreeIdsTx } from '../masters/category-tree.helper.js';
@@ -20,6 +21,7 @@ interface Movement extends Record<string, string | null> {
 export async function stockMovementsTx(tx: TezAccountTx, req: ReportRunRequest, asOfDate: string, finished = false) {
   const org = req.organizationId;
   const categories = req.categoryId ? await resolveCategorySubtreeIdsTx(tx, org, [req.categoryId]) : null;
+  const fields = masterFieldFilter(sql`p.custom_fields`, req);
   const result = await tx.execute<Movement>(sql`
     WITH layers AS (
       SELECT l.*, s.serial_number AS serial, s.lot_code AS lot, p.name AS product, p.code AS sku, w.name AS warehouse
@@ -32,6 +34,7 @@ export async function stockMovementsTx(tx: TezAccountTx, req: ReportRunRequest, 
           SELECT product_id FROM inventory_cost_layers
           WHERE organization_id = ${org} AND source_type = 'ASM' AND layer_date <= ${asOfDate}
         ))` : sql.empty()}
+        ${fields ? sql`AND ${fields}` : sql.empty()}
         ${categories ? sql`AND p.category_id IN ${categories}` : sql.empty()}
         ${req.productId ? sql`AND l.product_id = ${req.productId}` : sql.empty()}
         ${req.warehouseId ? sql`AND l.warehouse_id = ${req.warehouseId}` : sql.empty()}

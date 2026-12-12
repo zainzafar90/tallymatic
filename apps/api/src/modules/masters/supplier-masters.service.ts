@@ -48,6 +48,7 @@ export async function createSupplier(
           .values({
             organizationId,
             accountNumber,
+            customFields: payload.customFields,
             businessName: payload.businessName,
             contactName: payload.contactName ?? null,
             email: payload.email ?? null,
@@ -97,6 +98,7 @@ export async function updateSupplier(
       .update(suppliers)
       .set({
         accountNumber: input.accountNumber ?? existing.accountNumber,
+        customFields: input.customFields,
         businessName: input.businessName ?? existing.businessName,
         contactName: input.contactName !== undefined ? input.contactName : existing.contactName,
         email: input.email !== undefined ? input.email : existing.email,

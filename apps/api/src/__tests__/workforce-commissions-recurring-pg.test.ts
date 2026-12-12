@@ -96,8 +96,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Workforce Commissions/Targets & Recu
 
     const accrRes = await postJson(app, '/api/workforce/commissions/accrue', {
       employeeId: employee.id,
-      periodStart: '2026-01-01',
-      periodEnd: '2027-12-31',
+      periodStart: today.slice(0, 8) + '01',
+      periodEnd: today,
       accrualDate: today,
     });
     expect(accrRes.status).toBe(201);

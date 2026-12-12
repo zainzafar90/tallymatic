@@ -1,3 +1,4 @@
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { asc } from 'drizzle-orm';
 import {
   computeBudgetVariance,
@@ -32,6 +33,7 @@ export async function getProjectsBudgetsOverview(
     db,
     organizationId,
     async (tx) => {
+      const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
       const [projRows, budgetRows, acctRows, unitRows, entryRows, lineRows, hideCost] = await Promise.all([
         tx.select().from(projects).orderBy(asc(projects.code)),
         tx.select().from(budgets).orderBy(asc(budgets.fiscalYear), asc(budgets.name)),
@@ -70,11 +72,11 @@ export async function getProjectsBudgetsOverview(
           status: p.status,
           startDate: p.startDate,
           endDate: p.endDate,
-          budget: minorToNumber(p.budgetMinor),
-          revenue: minorToNumber(pnl.revenueMinor),
-          costOfSales: hideCost ? 0 : minorToNumber(pnl.costOfSalesMinor),
-          operatingExpenses: hideCost ? 0 : minorToNumber(pnl.operatingExpensesMinor),
-          netProfit: hideCost ? 0 : minorToNumber(pnl.netProfitMinor),
+          budget: minorToNumber(p.budgetMinor, baseDigits),
+          revenue: minorToNumber(pnl.revenueMinor, baseDigits),
+          costOfSales: hideCost ? 0 : minorToNumber(pnl.costOfSalesMinor, baseDigits),
+          operatingExpenses: hideCost ? 0 : minorToNumber(pnl.operatingExpensesMinor, baseDigits),
+          netProfit: hideCost ? 0 : minorToNumber(pnl.netProfitMinor, baseDigits),
           budgetUsedPct: hideCost ? 0 : budgetUsedPct,
         };
       });
@@ -110,12 +112,12 @@ export async function getProjectsBudgetsOverview(
           endDate: b.endDate,
           projectId: b.projectId,
           businessUnitId: b.businessUnitId,
-          totalBudgetIncome: minorToNumber(variance.totalBudgetIncomeMinor),
-          totalActualIncome: minorToNumber(variance.totalActualIncomeMinor),
-          totalBudgetExpense: minorToNumber(variance.totalBudgetExpenseMinor),
-          totalActualExpense: hideCost ? 0 : minorToNumber(variance.totalActualExpenseMinor),
-          netBudgetProfit: minorToNumber(variance.netBudgetProfitMinor),
-          netActualProfit: hideCost ? 0 : minorToNumber(variance.netActualProfitMinor),
+          totalBudgetIncome: minorToNumber(variance.totalBudgetIncomeMinor, baseDigits),
+          totalActualIncome: minorToNumber(variance.totalActualIncomeMinor, baseDigits),
+          totalBudgetExpense: minorToNumber(variance.totalBudgetExpenseMinor, baseDigits),
+          totalActualExpense: hideCost ? 0 : minorToNumber(variance.totalActualExpenseMinor, baseDigits),
+          netBudgetProfit: minorToNumber(variance.netBudgetProfitMinor, baseDigits),
+          netActualProfit: hideCost ? 0 : minorToNumber(variance.netActualProfitMinor, baseDigits),
           rows: variance.rows.map((r) => {
             const maskRow = hideCost && r.category !== 'income';
 
@@ -123,9 +125,9 @@ export async function getProjectsBudgetsOverview(
               accountCode: r.accountCode,
               accountName: r.accountName,
               category: r.category,
-              budget: minorToNumber(r.budgetMinor),
-              actual: maskRow ? 0 : minorToNumber(r.actualMinor),
-              variance: maskRow ? 0 : minorToNumber(r.varianceMinor),
+              budget: minorToNumber(r.budgetMinor, baseDigits),
+              actual: maskRow ? 0 : minorToNumber(r.actualMinor, baseDigits),
+              variance: maskRow ? 0 : minorToNumber(r.varianceMinor, baseDigits),
               utilizationPct: maskRow ? 0 : r.utilizationPct,
               favorable: maskRow ? true : r.favorable,
             };

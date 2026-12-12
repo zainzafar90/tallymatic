@@ -1,3 +1,4 @@
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   computeAssemblyCostBreakdown,
@@ -112,13 +113,14 @@ export async function runAssemblyJob(
         }
 
         const batchScale = payload.qtyProduced / Math.max(0.0001, Number(targetBom.yieldQtyBase));
+        const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
         const laborCostMinor =
           payload.laborCostMajorOverride !== undefined
-            ? toMinor(payload.laborCostMajorOverride)
+            ? toMinor(payload.laborCostMajorOverride, baseDigits)
             : mulQtyMinor(batchScale, targetBom.laborCostMinor);
         const overheadCostMinor =
           payload.overheadCostMajorOverride !== undefined
-            ? toMinor(payload.overheadCostMajorOverride)
+            ? toMinor(payload.overheadCostMajorOverride, baseDigits)
             : mulQtyMinor(batchScale, targetBom.overheadCostMinor);
         const cost = computeAssemblyCostBreakdown({
           qtyProducedBase: payload.qtyProduced,
@@ -175,6 +177,7 @@ export async function runAssemblyJob(
         });
 
         return persistAssemblyOutputTx(tx, {
+          baseDigits,
           organizationId,
           branchId: defaults.branchId,
           actorId,

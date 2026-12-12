@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/badge';
 import { useDateFormat } from '../../components/ui/date-text';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
+import { DocumentPrintButton } from '../settings/document-print-button';
 import { journalStatusLabel } from './accounting-labels';
 import { useJournalDetail } from './accounting.queries';
 
@@ -35,6 +36,7 @@ export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: Jour
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Badge color={data.entry.status === 'posted' ? 'emerald' : 'zinc'}>{journalStatusLabel(t, data.entry.status)}</Badge>
+            {data.canPrint && <DocumentPrintButton template="journalTemplate" id={data.entry.id} number={data.entry.voucherNo} />}
             {data.entry.reference && <span className="text-zinc-500">{t('journal.ref', { reference: data.entry.reference })}</span>}
           </div>
 

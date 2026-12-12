@@ -23,6 +23,7 @@ import {
 } from './infra/tenant-context.js';
 import { createBankReconciliationRoutes } from './modules/banking/bank-reconciliation.routes.js';
 import { createBankingRoutes } from './modules/banking/banking.routes.js';
+import { createChequePrintRoutes } from './modules/banking/cheque-print.routes.js';
 import { createClaimsRoutes } from './modules/claims/claims.routes.js';
 import { createDashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { createFixedAssetsRoutes } from './modules/fixed-assets/fixed-assets.routes.js';
@@ -146,6 +147,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createEntityCrudRoutes(options.db));
   app.route('/', createPurchasesRoutes(options.db));
   app.route('/', createBankingRoutes(options.db));
+  app.route('/', createChequePrintRoutes(options.db));
   app.route('/', createBankReconciliationRoutes(options.db));
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createDocumentDraftRoutes(options.db));

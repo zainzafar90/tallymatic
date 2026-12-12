@@ -1,4 +1,4 @@
-import type { ReportLocale, RunReportInput } from '@tezaccount/shared';
+import type { ReportLocale, ReportPaper, RunReportInput } from '@tezaccount/shared';
 import { ApiHttpError, fetchWithNetworkError, requestJson, serverErrorMessage } from '../../app/http-client';
 import type { ReportRunResult, ReportsCatalogResponse } from './reports.types';
 
@@ -12,7 +12,7 @@ export function runReportEngineApi(payload: RunReportPayload): Promise<{ ok: boo
   return requestJson('/api/reports/run', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function downloadReportExport(payload: RunReportPayload & { format: 'xlsx' | 'csv' | 'pdf'; locale: ReportLocale }): Promise<void> {
+export async function downloadReportExport(payload: RunReportPayload & { format: 'xlsx' | 'csv' | 'pdf'; locale: ReportLocale; paper?: ReportPaper }): Promise<void> {
   const res = await fetchWithNetworkError('/api/reports/export', {
     method: 'POST',
     credentials: 'include',

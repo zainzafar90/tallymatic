@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { receiptUnitAllocations as a, salesReceipts, supplierPayments, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -44,7 +45,8 @@ async function allocations(tx: TezAccountTx, req: ReportRunRequest, docs: Docume
   return links;
 }
 
-export async function documentLinksReport(tx: TezAccountTx, req: ReportRunRequest, variant: string, docs: Document[]) {
+export async function documentLinksReport(tx: TezAccountTx, req: ReportRunRequest, variant: string, docs: Document[], digits?: number) {
+  const baseDigits = digits ?? (await resolveOrgBaseCurrencyTx(tx, req.organizationId)).baseDigits;
   const opening = variant.endsWith('_opening');
   const byParty = variant.endsWith('_customer') || variant.endsWith('_supplier');
 
@@ -57,7 +59,7 @@ export async function documentLinksReport(tx: TezAccountTx, req: ReportRunReques
 
     return { ...doc, total: doc.totalMinor * sign, balance: doc.balanceDueMinor * sign };
   });
-  const totals = { count: signed.length, total: sumMinor(signed, doc => doc.total) };
+  const totals = { count: signed.length, total: sumMinor(signed, doc => doc.total, baseDigits) };
   const date = { key: 'date', label: 'Date' };
   const party = { key: 'party', label: 'Party' };
   const docCols = [
@@ -67,7 +69,7 @@ export async function documentLinksReport(tx: TezAccountTx, req: ReportRunReques
   ] as const;
   const details = (d: typeof signed[number], first = true) => ({
     date: d.date, party: d.party, docType: d.docType, number: d.number, dueDate: d.dueDate,
-    total: first ? minorToNumber(d.total) : null, balance: first ? minorToNumber(d.balance) : null,
+    total: first ? minorToNumber(d.total, baseDigits) : null, balance: first ? minorToNumber(d.balance, baseDigits) : null,
   });
 
   if (opening) {
@@ -78,7 +80,7 @@ export async function documentLinksReport(tx: TezAccountTx, req: ReportRunReques
   const links = await allocations(tx, req, docs);
   const rows = signed.flatMap(d => (links.get(d.id) ?? [null]).map((link, i) => ({
     ...details(d, i === 0), voucher: link?.voucher ?? null, settlementDate: link?.date ?? null,
-    allocated: link ? minorToNumber(link.amount) : null,
+    allocated: link ? minorToNumber(link.amount, baseDigits) : null,
   })));
 
   return reportTable(req, [

@@ -70,3 +70,32 @@ export type PostBankTransferInput = z.infer<typeof postBankTransferSchema>;
 export type PostCashVoucherInput = z.infer<typeof postCashVoucherSchema>;
 export type PostContraPaymentInput = z.infer<typeof postContraPaymentSchema>;
 export type CreateBankReconciliationInput = z.infer<typeof createBankReconciliationSchema>;
+
+const chequeFieldSchema = z.object({
+  x: z.number().min(0).max(260),
+  y: z.number().min(0).max(150),
+  width: z.number().min(5).max(260),
+  size: z.number().min(6).max(24),
+  align: z.enum(['start', 'middle', 'end']),
+  rotation: z.number().min(-90).max(90),
+  bold: z.boolean(),
+  enabled: z.boolean(),
+});
+
+export const chequeFormatSchema = z.object({
+  name: z.string().trim().min(1).max(64),
+  bank: z.string().trim().max(120),
+  width: z.number().min(120).max(260),
+  height: z.number().min(60).max(150),
+  offsetX: z.number().min(-40).max(40),
+  offsetY: z.number().min(-40).max(40),
+  dateStyle: z.enum(['boxed', 'slash', 'dash']),
+  pitch: z.number().min(2).max(12),
+  stars: z.boolean(),
+  fields: z.object({
+    date: chequeFieldSchema, payee: chequeFieldSchema, amount: chequeFieldSchema,
+    words: chequeFieldSchema, number: chequeFieldSchema, crossing: chequeFieldSchema,
+  }).refine(f => f.date.enabled && f.payee.enabled && f.amount.enabled && f.words.enabled),
+});
+
+export type ChequeFormat = z.infer<typeof chequeFormatSchema>;

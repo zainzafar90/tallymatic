@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reportPrintPreferences } from './report-paper.js';
 import { createCombinedInvoiceSchema, positiveMoneySchema } from './schemas.js';
 
 const smartModulesBaseShape = {
@@ -18,7 +19,28 @@ const smartModulesBaseShape = {
   pdc: z.boolean(),
 };
 
+export const documentTemplateSchema = z.enum(['a4', 'mini80mm']);
+export type DocumentTemplate = z.infer<typeof documentTemplateSchema>;
+
+const documentPreferences = {
+  salesOrderTemplate: documentTemplateSchema,
+  purchaseOrderTemplate: documentTemplateSchema,
+  dispatchTemplate: documentTemplateSchema,
+  journalTemplate: documentTemplateSchema,
+};
+
+export type DocumentPreferences = Record<keyof typeof documentPreferences, DocumentTemplate>;
+
+export const DOCUMENT_PRINT_DEFAULTS: DocumentPreferences = {
+  salesOrderTemplate: 'a4',
+  purchaseOrderTemplate: 'a4',
+  dispatchTemplate: 'a4',
+  journalTemplate: 'a4',
+};
+
 const smartPreferencesBaseShape = {
+  ...reportPrintPreferences,
+  ...documentPreferences,
   defaultInvoiceTemplate: z.enum(['mini', 'urdu', 'a4_en']),
   warnOnOversale: z.boolean(),
   roundOffSales: z.boolean(),
@@ -45,6 +67,11 @@ export const smartModulesSchema = z.object({
 });
 
 export const smartPreferencesSchema = z.object({
+  ...reportPrintPreferences,
+  salesOrderTemplate: documentTemplateSchema.default('a4'),
+  purchaseOrderTemplate: documentTemplateSchema.default('a4'),
+  dispatchTemplate: documentTemplateSchema.default('a4'),
+  journalTemplate: documentTemplateSchema.default('a4'),
   defaultInvoiceTemplate: smartPreferencesBaseShape.defaultInvoiceTemplate.default('mini'),
   warnOnOversale: smartPreferencesBaseShape.warnOnOversale.default(true),
   roundOffSales: smartPreferencesBaseShape.roundOffSales.default(false),

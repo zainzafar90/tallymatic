@@ -54,7 +54,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Report preset execution', () => {
     expect((await run({ ...order, presetName: 'po_by_supplier' })).rows).toMatchObject([{ party: 'Parts Supplier', count: 1, total: 100.1 }]);
 
     for (const report of [order, receipt]) {
-      for (const filter of [{ partyId: crypto.randomUUID() }, { productId: crypto.randomUUID() }, { fromDate: '2026-01-03' }]) {
+      for (const filter of [{ partyId: crypto.randomUUID() }, { productId: crypto.randomUUID() }, { categoryId: crypto.randomUUID() }, { fromDate: '2026-01-03' }]) {
         expect((await run(report, filter)).rows).toEqual([]);
       }
     }
@@ -65,5 +65,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Report preset execution', () => {
     expect((await run(receipt)).rows).toMatchObject([{ qty: 6, billed: 0, open: 6 }]);
     expect((await f.post('goods-receipts/' + body.sourceReceiptId + '/void', { reason: 'Correction', voidDate: '2026-01-04' })).status).toBe(200);
     expect((await run(receipt)).rows).toEqual([]);
+    expect((await run(receipt, { toDate: f.date, status: 'received' })).rows).toMatchObject([{ qty: 6, billed: 4, open: 2 }]);
+    expect((await run(receipt, { toDate: '2026-01-03' })).rows).toMatchObject([{ qty: 6, billed: 0, open: 6 }]);
+
+    const detail = { ...receipt, presetName: 'grn_detail' };
+
+    expect((await run(detail, { toDate: '2026-01-04', groupBy: 'product' })).rows).toEqual([]);
+    expect((await run(detail, { status: 'voided' })).rows).toMatchObject([{ status: 'voided', open: 0 }]);
   });
 });

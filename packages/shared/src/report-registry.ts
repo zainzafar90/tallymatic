@@ -1,3 +1,4 @@
+import { ANALYTICAL_PRESETS, analyticalPreset } from './analytical-presets.js';
 import { PDC_STATUSES } from './enums.js';
 
 export type ReportCategory =
@@ -57,6 +58,15 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Trial Balance', variant: 'trial_balance' },
       { label: 'Profit & Loss Account', variant: 'profit_and_loss' },
       { label: 'Balance Sheet', variant: 'balance_sheet' },
+      { label: 'Profit & Loss Account Summary', variant: 'profit_and_loss_summary' },
+      { label: 'Profit & Loss Account Detailed', variant: 'profit_and_loss_detailed' },
+      { label: 'Income Statement', variant: 'income_statement' },
+      { label: 'Periodic Balance Sheet', variant: 'periodic_balance_sheet' },
+      { label: 'Periodic Trial Balance', variant: 'periodic_trial_balance' },
+      { label: 'Nominal Accounts List', variant: 'nominal_directory' },
+      { label: 'Trial Balance (6 Columns)', variant: 'trial_balance_six_columns' },
+      { label: 'Expenses Nominal Summary', variant: 'expense_nominal_summary' },
+      { label: 'Profit & Loss Account Comparative Details', variant: 'profit_and_loss_comparative' },
     ],
   }),
   def({
@@ -120,6 +130,12 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Sale Invoices/Credits with Recovery Detail (By Date)', variant: 'sales_recovery_date' },
       { label: 'Sale Invoices/Credits with Recovery Detail (By Customer)', variant: 'sales_recovery_customer' },
       { label: 'Customer Opening Balance', variant: 'sales_opening' },
+      { label: 'Customer Performance', variant: 'sales_customer_performance' },
+      { label: 'Product Performance', variant: 'sales_product_performance' },
+      { label: 'Customer Field Activity Summary', variant: 'sales_customer_field' },
+      { label: 'Sale Summary by Product Field', variant: 'sales_product_field' },
+      { label: 'Customers by Last Sale', variant: 'sales_customer_recency' },
+      { label: 'Products by Last Sale', variant: 'sales_product_recency' },
     ],
   }),
   def({
@@ -137,6 +153,8 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Aged Debtors Detail (By Date)', variant: 'aged_debtors_detail' },
       { label: 'Sale Recovery Summary (By Date)', variant: 'receipts_daily' },
       { label: 'Sale Recovery Summary (By Customers)', variant: 'receipts_by_customer' },
+      { label: 'Sale Recovery (By Creation Date)', variant: 'receipts_by_creation' },
+      { label: 'Sales and Recovery Data with Comparative', variant: 'recovery_comparative' },
     ],
   }),
   def({
@@ -157,6 +175,12 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Supplier Statement', variant: 'supplier_statement' },
       { label: 'Supplier List', variant: 'supplier_directory' },
       { label: 'Supplier Statement (Invoice Detail)', variant: 'supplier_statement_detail' },
+      { label: 'Customers Activity Summary', variant: 'customer_activity' },
+      { label: 'Supplier Activity Summary', variant: 'supplier_activity' },
+      { label: 'Combined Account Activity Summary', variant: 'combined_activity' },
+      { label: 'Combined Account Statement', variant: 'combined_statement' },
+      { label: 'Combined Account Statement (Invoice Detail)', variant: 'combined_statement_detail' },
+      { label: 'Sale Invoices Statement Detail', variant: 'customer_invoice_statement_detail' },
     ],
   }),
   def({
@@ -338,9 +362,24 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     name: 'GST, ADT & FED Tax Compliance + IRIS Annexures',
     category: 'taxation',
     planRequired: 'starter',
-    description: 'Output/Input GST Return Summary and Pakistan FBR IRIS Annexure H1 & J registers.',
+    description: 'GST on Sales Invoices and Supplier Bills, ADT and FED control movements, tax rates and the IRIS H1 stock statement.',
     presets: [
       { label: 'GST Return Summary', variant: 'gst_summary' },
+      { label: 'GST Sales Invoices and Credits', variant: 'gst_sales_detail' },
+      { label: 'GST Supplier Bills and Credits', variant: 'gst_bills_detail' },
+      { label: 'GST Document Detail', variant: 'gst_detail' },
+      { label: 'GST Annual Overview by Month', variant: 'gst_annual' },
+      { label: 'Output GST by Posted Rate', variant: 'gst_sales_rate' },
+      { label: 'GST Sales by Date', variant: 'gst_sales_daily' },
+      { label: 'GST Purchases by Date', variant: 'gst_bills_daily' },
+      { label: 'GST Sales by Customer', variant: 'gst_sales_customer' },
+      { label: 'GST Purchases by Supplier', variant: 'gst_bills_supplier' },
+      { label: 'GST Rates List', variant: 'gst_rates' },
+      { label: 'GST Sales Lines by Posted Rate', variant: 'gst_sales_lines' },
+      { label: 'ADT Control Movements by Month', variant: 'adt_annual' },
+      { label: 'ADT Rates List', variant: 'adt_rates' },
+      { label: 'FED Control Movements by Month', variant: 'fed_annual' },
+      { label: 'FED Rates List', variant: 'fed_rates' },
       { label: 'Annexure H1 — All Products Stock Statement (IRIS)', variant: 'iris_h1' },
       { label: 'Supplier Purchases & Input Tax', variant: 'iris_j' },
     ],
@@ -351,7 +390,27 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     category: 'taxation',
     planRequired: 'starter',
     description: 'Withholding tax deductions on settlements and FBR WHT payment logs.',
-    presets: [{ label: 'WHT Deduction and Payment Summary', variant: 'wht_summary' }],
+    presets: [
+      { label: 'WHT Deduction and Payment Summary', variant: 'wht_summary' },
+      { label: 'Sales Invoices with WHT by Date', variant: 'wht_sales_deductions_date' },
+      { label: 'Sales Invoices with WHT by Customer', variant: 'wht_sales_deductions_customer' },
+      { label: 'Customer WHT by Date', variant: 'wht_advance_daily' },
+      { label: 'Customer WHT by Customer', variant: 'wht_advance_customer' },
+      { label: 'Customer WHT by Month', variant: 'wht_advance_monthly' },
+      { label: 'Sales Invoices and Credits with Allocated WHT by Date', variant: 'wht_sales_date' },
+      { label: 'Sales Invoices and Credits with Allocated WHT by Customer', variant: 'wht_sales_customer' },
+      { label: 'Supplier Bills with WHT by Date', variant: 'wht_bills_deductions_date' },
+      { label: 'Supplier Bills with WHT by Supplier', variant: 'wht_bills_deductions_supplier' },
+      { label: 'WHT Deductions by Date', variant: 'wht_deductions_daily' },
+      { label: 'WHT Deductions by Supplier', variant: 'wht_deductions_supplier' },
+      { label: 'FBR WHT Payments by Date', variant: 'wht_remittances' },
+      { label: 'FBR WHT Payment Summary by Date', variant: 'wht_remittances_daily' },
+      { label: 'WHT Deductions and FBR Payments by Month', variant: 'wht_monthly' },
+      { label: 'WHT Deductions by Rate Code', variant: 'wht_deductions_rate' },
+      { label: 'WHT Rates List', variant: 'wht_rates' },
+      { label: 'Supplier Bills and Credits with Allocated WHT by Date', variant: 'wht_bills_date' },
+      { label: 'Supplier Bills and Credits with Allocated WHT by Supplier', variant: 'wht_bills_supplier' },
+    ],
   }),
   def({
     id: 'workforce_commissions',
@@ -362,6 +421,17 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     presets: [
       { label: 'Sales Target vs Actual', variant: 'targets_actual' },
       { label: 'Commission Statement', variant: 'commissions' },
+      { label: 'Sales by Salesperson Summary', variant: 'seller_summary' },
+      { label: 'Sales by Salesperson Detail', variant: 'seller_detail' },
+      { label: 'Salesperson Performance', variant: 'seller_performance' },
+      { label: 'Customer Coverage by Salesperson', variant: 'seller_coverage' },
+      { label: 'Commission Payable Summary', variant: 'commission_payable' },
+      { label: 'Employee Master (Commission)', variant: 'employee_rates' },
+      { label: 'Pipeline by Salesperson', variant: 'seller_pipeline' },
+      { label: 'Top Performers', variant: 'seller_ranking' },
+      { label: 'Commission by Salesperson', variant: 'commission_by_seller' },
+      { label: 'Commission Changes After Accrual', variant: 'commission_changes' },
+      { label: 'Posted Commission Statement', variant: 'commission_accruals' },
     ],
   }),
   def({
@@ -370,7 +440,15 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     category: 'projects',
     planRequired: 'starter',
     description: 'Project-tagged revenue, expenses, and net profit summary.',
-    presets: [{ label: 'Project Profit & Loss Account', variant: 'project_pnl' }],
+    presets: [
+      { label: 'Project Profit & Loss Account', variant: 'project_pnl' },
+      { label: 'Project Listing', variant: 'project_listing' },
+      { label: 'Project Nominal Activity', variant: 'project_activity' },
+      { label: 'Project Payments', variant: 'project_payments' },
+      { label: 'Project Receipts', variant: 'project_receipts' },
+      { label: 'Project Cash Flow', variant: 'project_cash_flow' },
+      { label: 'Project Cash Flow Summary', variant: 'project_cash_summary' },
+    ],
   }),
   def({
     id: 'manufacturing_costing',
@@ -378,7 +456,15 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     category: 'manufacturing',
     planRequired: 'executive',
     description: 'Bill of Materials assembly job costs and finished goods output.',
-    presets: [{ label: 'Assembly Jobs List', variant: 'assembly_jobs' }],
+    presets: [
+      { label: 'Assembly Jobs List', variant: 'assembly_jobs' },
+      { label: 'Job Component Costs by Finished Product', variant: 'assembly_components' },
+      { label: 'Daily Job Cost Summary', variant: 'assembly_costs_daily' },
+      { label: 'Job Cost Summary by Finished Product', variant: 'assembly_costs_by_product' },
+      { label: 'Assembly Product Quantity Details', variant: 'assembly_quantities' },
+      { label: 'Assembly Nominal Activity', variant: 'assembly_nominals' },
+      { label: 'Assembly Quantities by Product', variant: 'assembly_quantities_by_product' },
+    ],
   }),
   def({
     id: 'budget_variance',
@@ -386,7 +472,12 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     category: 'management',
     planRequired: 'executive',
     description: 'Fiscal budget allocations vs posted ledger actuals and variance analysis.',
-    presets: [{ label: 'Budget Income Statement', variant: 'budget_variance' }],
+    presets: [
+      { label: 'Budget Income Statement', variant: 'budget_variance' },
+      { label: 'Budget Profit & Loss Account Detailed', variant: 'budget_profit_detail' },
+      { label: 'Profit & Loss Account with Budget Comparative Details', variant: 'budget_profit_comparative' },
+      { label: 'Project Profit & Loss Account with Budget Comparative Details', variant: 'project_budget_comparative' },
+    ],
   }),
   def({
     id: 'fixed_assets',
@@ -394,18 +485,22 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     category: 'fixed_assets',
     planRequired: 'executive',
     description: 'Fixed asset capitalization register, accumulated depreciation, and net book value.',
-    presets: [{ label: 'Fixed Asset Register', variant: 'asset_register' }],
+    presets: [
+      { label: 'Fixed Asset Register', variant: 'asset_register' },
+      { label: 'Fixed Asset Details', variant: 'asset_details' },
+      { label: 'Depreciation Details', variant: 'asset_depreciation' },
+      { label: 'Depreciation Journals', variant: 'asset_depreciation_journals' },
+      { label: 'Disposal Details', variant: 'asset_disposal' },
+      { label: 'Disposal Journals', variant: 'asset_disposal_journals' },
+    ],
   }),
   def({
     id: 'analytical_crosstab',
     name: 'Analytical 12-Month Pivots',
     category: 'analytical',
     planRequired: 'addon_analytical',
-    description: '12-month monthly cross-tab pivots for Sales and Purchase Bills.',
-    presets: [
-      { label: 'Sales Data (12-Month Pivot)', variant: 'sales_pivot' },
-      { label: 'Bills Data (12-Month Pivot)', variant: 'bills_pivot' },
-    ],
+    description: 'Monthly measures for sales, purchases, orders, settlements, banking and Nominals.',
+    presets: ANALYTICAL_PRESETS.map(({ label, variant }) => ({ label, variant })),
   }),
   def({
     id: 'governance_audit',
@@ -413,11 +508,20 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
     category: 'governance',
     planRequired: 'starter',
     description: 'Immutable append-only audit trail recording creation, posting, and voiding actors.',
-    presets: [{ label: 'Log List Report', variant: 'audit_log' }],
+    presets: [
+      { label: 'Log List Report', variant: 'audit_log' },
+      { label: 'User List', variant: 'organization_users' },
+    ],
   }),
 ];
 
 export const TOTAL_REPORT_PRESETS = REPORT_ENGINES.reduce((acc, r) => acc + r.presetCount, 0);
+
+const LEGACY_PRESETS = new Map([
+  ['inventory_valuation:inventory valuation', 'stock_valuation'],
+  ['sales_register:sales invoice list', 'sales_by_date'],
+  ['tax_compliance:annexure j — finished products stock statement (iris)', 'iris_j'],
+]);
 
 export function resolveReportVariant(engineId: string, presetName?: string): string {
   const engine = REPORT_ENGINES.find((e) => e.id === engineId);
@@ -430,19 +534,10 @@ export function resolveReportVariant(engineId: string, presetName?: string): str
     return engine.presets[0]?.variant ?? 'default';
   }
 
-  if (engineId === 'tax_compliance' && presetName.trim().toLowerCase() === 'annexure j — finished products stock statement (iris)') {
-    return 'iris_j';
-  }
+  const key = presetName.trim().toLowerCase();
+  const match = engine.presets.find(p => p.label.toLowerCase() === key || p.variant === key);
 
-  const exact = engine.presets.find((p) => p.label.toLowerCase() === presetName.trim().toLowerCase());
-
-  if (exact) {
-    return exact.variant;
-  }
-
-  const variantMatch = engine.presets.find((p) => p.variant === presetName.trim().toLowerCase());
-
-  return variantMatch?.variant ?? engine.presets[0]?.variant ?? 'default';
+  return match?.variant ?? LEGACY_PRESETS.get(engineId + ':' + key) ?? 'default';
 }
 
 const STATUS_OPTIONS: Record<string, readonly string[]> = {
@@ -452,32 +547,87 @@ const STATUS_OPTIONS: Record<string, readonly string[]> = {
   gdn: ['dispatched', 'invoiced', 'cancelled'],
   grn: ['received', 'voided'],
   pdc: PDC_STATUSES,
+  assembly: ['completed'],
 };
+
+const REPORT_STATUSES: Record<string, readonly string[]> = {
+  sq_pending: ['in_progress'], sq_closed: ['ordered', 'invoiced'],
+  sq_rejected: ['rejected'], sq_rejected_detail: ['rejected'],
+  so_pending: ['approved', 'dispatched'], so_closed: ['completed', 'fulfilled'],
+  po_pending: ['approved', 'partially_fulfilled'], po_closed: ['partially_fulfilled', 'fulfilled'],
+  po_products: ['approved', 'partially_fulfilled', 'fulfilled'],
+  po_by_supplier: ['approved', 'partially_fulfilled', 'fulfilled'],
+};
+
+function reportStatuses(family: string, variant: string) {
+  if (family === 'grn' || family === 'gdn') {
+    if (variant.includes('_pending')) {
+      return family === 'grn' ? ['received'] : ['dispatched'];
+    }
+
+    if (variant.endsWith('_products')) {
+      return family === 'grn' ? ['received'] : ['dispatched', 'invoiced'];
+    }
+  }
+
+  return REPORT_STATUSES[variant] ?? STATUS_OPTIONS[family] ?? [];
+}
 
 export const INVENTORY_MOVEMENTS = [
   'finished_stock', 'opening_stock', 'stock_movement', 'transfer_detail', 'transfer_summary',
   'qty_transaction', 'stock_sales_purchases', 'stock_product_totals', 'adjustment_detail',
 ];
 
-export function reportFilters(engineId: string, presetName?: string) {
-  const variant = resolveReportVariant(engineId, presetName);
+export function reportFilters(engineId: string, presetName?: string, dataset?: Parameters<typeof analyticalPreset>[1]) {
+  const pivot = engineId === 'analytical_crosstab' ? analyticalPreset(presetName, dataset) : undefined;
+  const variant = pivot?.variant ?? resolveReportVariant(engineId, presetName);
+  const source = pivot?.source;
+  const productPivot = pivot?.group === 'product' || pivot?.group === 'partyProduct';
   const family = variant.split('_')[0] ?? '';
-  const sales = engineId === 'sales_register';
-  const bills = engineId === 'purchase_payables' && (family === 'bills' || variant === 'fx_bills_detail');
+  const taxSales = variant.startsWith('gst_sales_') || variant.startsWith('wht_sales_');
+  const taxBills = variant.startsWith('gst_bills_') || variant.startsWith('wht_bills_');
+  const rateList = ['wht_rates', 'gst_rates', 'adt_rates', 'fed_rates'].includes(variant);
+  const taxProducts = ['gst_sales_rate', 'gst_sales_lines', 'iris_h1'].includes(variant);
+  const sales = engineId === 'sales_register' || taxSales || variant.startsWith('wht_advance_');
+  const bills = taxBills || variant.startsWith('wht_deductions_')
+    || (engineId === 'purchase_payables' && (family === 'bills' || variant === 'fx_bills_detail'));
+  const documents = (sales || bills) && (family !== 'wht' || taxSales || taxBills);
+  const assembly = engineId === 'manufacturing_costing';
+  const assets = engineId === 'fixed_assets';
+  const project = engineId === 'projects_accounting' || variant === 'project_budget_comparative';
+  const projectBank = ['project_payments', 'project_receipts', 'project_cash_flow', 'project_cash_summary'].includes(variant);
+  const nominal = variant === 'nominal_directory' || variant === 'assembly_nominals' || variant === 'project_activity';
+  const invoiceStatement = variant === 'customer_invoice_statement_detail';
+  const includeOpening = variant.startsWith('combined_statement') || (projectBank && variant !== 'project_cash_summary') || variant === 'project_activity';
   const order = engineId === 'order_pipeline';
   const note = engineId === 'fulfillment_notes';
   const serial = engineId === 'serial_trace';
   const inventory = engineId === 'inventory_valuation';
   const warehouseStock = inventory && !['products_list', 'price_list', 'multi_unit_price', 'product_rates'].includes(variant);
   const bank = engineId === 'cash_bank_reconciliation';
+  const salesAnalysis = sales && (variant.endsWith('_performance') || variant.endsWith('_field') || variant.endsWith('_recency'));
+  const workforce = engineId === 'workforce_commissions' || variant === 'sales_customer_performance';
+  const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller'].includes(variant);
   const ledger = engineId === 'financial_statements' || engineId === 'ledger_activity';
   const scope = REPORT_ENGINES.find(e => e.id === engineId)?.partyScope;
-  const asOf = (warehouseStock && !INVENTORY_MOVEMENTS.includes(variant)) || family === 'aged' || ['balance_sheet', 'stock_valuation', 'bank_balances', 'serial_stock', 'serial_reconciliation', 'stock_quantity'].includes(variant)
+  const asOf = (warehouseStock && !INVENTORY_MOVEMENTS.includes(variant)) || family === 'aged' || ['commission_payable', 'commission_changes'].includes(variant) || ['balance_sheet', 'trial_balance', 'stock_valuation', 'bank_balances', 'serial_stock', 'serial_reconciliation', 'stock_quantity'].includes(variant)
     || (engineId === 'party_statements' && variant.endsWith('_summary'));
 
   function partyScope(): ReportEngineDefinition['partyScope'] {
+    if (sales || source && ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source)) {
+      return 'customer';
+    }
+
+    if (bills || source && ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source)) {
+      return 'supplier';
+    }
+
     if (engineId === 'party_statements' && (family === 'supplier' || family === 'customer')) {
       return family;
+    }
+
+    if (sellerCustomer) {
+      return 'customer';
     }
 
     if (order || note) {
@@ -499,19 +649,58 @@ export function reportFilters(engineId: string, presetName?: string) {
     return scope;
   }
 
+  function fieldSource() {
+    if (engineId === 'party_statements' && variant.startsWith('combined_')) {
+      return 'parties' as const;
+    }
+
+    if (inventory || serial || (salesAnalysis && variant.startsWith('sales_product_'))) {
+      return 'products' as const;
+    }
+
+    if (pivot || engineId === 'sales_register' || sellerCustomer || engineId === 'receivables_aging' || engineId === 'purchase_payables' ||
+      engineId === 'party_statements' || order || note) {
+      const type = partyScope();
+
+      if (type === 'supplier' || type === 'customer') {
+        return type === 'supplier' ? 'suppliers' as const : 'customers' as const;
+      }
+    }
+
+    return undefined;
+  }
+
+  const detailGroup = ['sales_by_date', 'sales_detail', 'sales_unpaid', 'sales_partial', 'bills_unpaid', 'bills_partial',
+    'receipts_register', 'receipts_by_creation', 'receipts_allocations', 'receipts_unallocated', 'payments_register', 'payments_allocations',
+    'payments_unallocated', 'aged_debtors_detail', 'aged_creditors_detail',
+    'sq_by_date', 'sq_detail', 'so_by_date', 'so_detail', 'po_by_date', 'po_detail',
+    'grn_register', 'grn_by_date', 'gdn_register', 'grn_pending', 'gdn_pending',
+    'grn_detail', 'gdn_detail', 'grn_pending_detail', 'gdn_pending_detail'].includes(variant);
+  const productGroup = detailGroup && ((order || note) && variant.endsWith('_detail') || variant === 'sales_detail');
+  const category = salesAnalysis || invoiceStatement || assembly || productPivot || taxProducts || inventory || order || note
+    || variant.startsWith('bills_products_') || ['sales_detail', 'sales_party_lines', 'sales_customer_products', 'sales_invoice_lines',
+      'sales_products', 'sales_categories', 'sales_batches', 'sales_customer_history'].includes(variant);
   const directory = variant.endsWith('_directory');
-  const dates = warehouseStock || (engineId === 'party_statements' && !directory) || ledger || sales || bank || note || order || serial || asOf ||
-    ['purchase_payables', 'receivables_aging', 'tax_compliance', 'wht_compliance', 'projects_accounting'].includes(engineId);
+  const dates = engineId === 'budget_variance' || assembly || assets || (project && variant !== 'project_listing') || variant === 'audit_log' || (workforce && variant !== 'employee_rates') || Boolean(pivot) || warehouseStock || (engineId === 'party_statements' && !directory) || ledger || sales || bank || note || order || serial || asOf ||
+    ['purchase_payables', 'receivables_aging', 'tax_compliance', 'wht_compliance'].includes(engineId);
 
   return {
-    variant, sales, bills, bank, serial, asOf, dates,
-    party: partyScope(),
-    numbers: sales || bills || order || note || family === 'receipts' || family === 'payments',
-    inventory, product: inventory || variant.startsWith('bills_products_') || order || note || serial || ['sales_detail', 'sales_party_lines', 'sales_customer_products', 'sales_invoice_lines',
-      'sales_products', 'sales_categories', 'sales_batches', 'sales_customer_history'].includes(variant),
+    variant, pivot, serial, asOf, dates: !rateList && variant !== 'nominal_directory' && dates, workforce, assets, project, nominal, includeOpening,
+    fieldSummary: salesAnalysis && variant.endsWith('_field'), assemblyMovement: variant.startsWith('assembly_quantities'), detailGroup, productGroup,
+    saleType: ['seller_summary', 'seller_detail'].includes(variant), fieldSource: fieldSource(),
+    comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
+    sales: sales || source === 'sales' || invoiceStatement || ['customer_activity', 'customer_statement', 'customer_statement_detail',
+      'receipts_by_creation', 'recovery_comparative'].includes(variant),
+    bills: bills || source === 'purchases' || source === 'billNominals' || ['supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
+    bank: bank || projectBank || Boolean(source?.startsWith('bank')),
+    rateCode: rateList || variant === 'wht_deductions_rate' || variant.startsWith('wht_bills_deductions_'),
+    regionCode: rateList, party: partyScope(),
+    docType: invoiceStatement || (documents && !variant.endsWith('_recency') && !variant.includes('_deductions_')) || ['sales', 'purchases', 'billNominals'].includes(source ?? ''),
+    numbers: !pivot && (documents || order || note || family === 'receipts' || family === 'payments'),
+    inventory: category, product: category || serial,
     warehouse: warehouseStock || note || serial,
-    businessUnit: (sales && variant !== 'sales_opening') || ledger || family === 'sq' || family === 'so',
-    statuses: directory ? ['active', 'inactive'] : STATUS_OPTIONS[family] ?? [],
+    businessUnit: (engineId === 'sales_register' && variant !== 'sales_opening') || (ledger && variant !== 'nominal_directory') || family === 'sq' || family === 'so',
+    statuses: directory ? ['active', 'inactive'] : reportStatuses(family, variant),
   };
 }
 
@@ -526,7 +715,7 @@ export function sortReportRows<T extends Record<string, string | number | null>>
 
   const direction = sort.direction === 'asc' ? 1 : -1;
 
-  return [...rows].sort((a, b) => {
+  const compare = (a: T, b: T) => {
     const x = a[sort.key];
     const y = b[sort.key];
 
@@ -535,5 +724,31 @@ export function sortReportRows<T extends Record<string, string | number | null>>
     }
 
     return direction * compareReportText.compare(String(x ?? ''), String(y ?? ''));
+  };
+
+  if (typeof rows[0]?.groupTotal !== 'number') {
+    return [...rows].sort(compare);
+  }
+
+  const groups: [T, ...T[]][] = [];
+
+  for (const row of rows) {
+    const last = groups.at(-1);
+
+    if (last && row.groupTotal === null) {
+      last.push(row);
+    } else {
+      groups.push([row]);
+    }
+  }
+
+  if (sort.key === 'groupLabel' || sort.key === 'groupTotal') {
+    return groups.sort(([a], [b]) => compare(a, b)).flat();
+  }
+
+  return groups.flatMap(group => {
+    const total = group[0].groupTotal;
+
+    return group.sort(compare).map((row, index) => ({ ...row, groupTotal: index === 0 ? total : null }));
   });
 }

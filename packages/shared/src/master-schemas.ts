@@ -18,6 +18,7 @@ export const onboardOrganizationSchema = z.object({
 });
 
 const customerFieldsShape = {
+  customFields: z.array(z.string().trim().max(80)).length(4).optional(),
   accountNumber: z.string().trim().min(2).max(40).optional(),
   businessName: z.string().trim().min(2).max(255),
   contactName: z.string().trim().max(200).optional(),
@@ -50,6 +51,7 @@ export const updateCustomerSchema = z.object(customerFieldsShape).partial().exte
 });
 
 const supplierFieldsShape = {
+  customFields: z.array(z.string().trim().max(80)).length(4).optional(),
   accountNumber: z.string().trim().min(2).max(40).optional(),
   businessName: z.string().trim().min(2).max(255),
   contactName: z.string().trim().max(200).optional(),
@@ -77,6 +79,7 @@ export const updateSupplierSchema = z.object(supplierFieldsShape).partial().exte
 });
 
 const productFieldsShape = {
+  customFields: z.array(z.string().trim().max(80)).length(4).optional(),
   code: z.string().trim().min(2).max(64).optional(),
   sku: z.string().trim().max(80).optional(),
   barcode: z.string().trim().max(120).optional(),

@@ -105,6 +105,8 @@
     }
   },
   "form": {
+    "reportFields": "Report fields",
+    "field": "Field {{index}}",
     "name": {
       "customers": "Business / Customer Name",
       "suppliers": "Business / Supplier Name",

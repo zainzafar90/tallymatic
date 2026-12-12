@@ -1,14 +1,19 @@
+import { groupDetailRows } from './report-groups.js';
+import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq } from 'drizzle-orm';
 import { computeAgingBuckets } from '@tezaccount/accounting-core';
 import { customers, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
+import { ForbiddenError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 import { documentLinksReport } from './document-links-report.js';
 import { querySalesRegisterTx } from './sales-register.query.js';
 import { runSalesReport } from './sales-report.js';
+import { statementGroups } from './party-activity.query.js';
 import { partyStatementReport } from './party-statement-report.js';
 import { runPurchaseReport } from './purchase-report.js';
 import { runSettlementReport } from './settlement-report.js';
@@ -34,7 +39,7 @@ export async function runSalesAndPurchasesEngine(
     return runSalesReport(tx, req, variant);
   }
 
-  if (variant.startsWith('receipts_') || variant.startsWith('payments_')) {
+  if (variant === 'recovery_comparative' || variant.startsWith('receipts_') || variant.startsWith('payments_')) {
     return runSettlementReport(tx, req, variant);
   }
 
@@ -43,40 +48,40 @@ export async function runSalesAndPurchasesEngine(
   }
 
   if (req.engineId === 'party_statements' && !variant.endsWith('_summary')) {
+    if (hideCost && variant.startsWith('combined_')) {
+      throw new ForbiddenError('Cost and margin reports are restricted by role or member policy');
+    }
+
     return partyStatementReport(tx, req, variant);
   }
 
-  const cust = req.engineId !== 'purchase_payables' && variant !== 'supplier_summary';
-  const supp = !hideCost && req.engineId !== 'receivables_aging' && variant !== 'customer_summary';
-  const [custRows, suppRows] = await Promise.all([
-    cust ? tx.select({ id: customers.id, accountNumber: customers.accountNumber, businessName: customers.businessName }).from(customers)
-      .where(and(eq(customers.organizationId, req.organizationId), req.partyId ? eq(customers.id, req.partyId) : undefined))
-      .orderBy(customers.accountNumber) : [],
-    supp ? tx.select({ id: suppliers.id, accountNumber: suppliers.accountNumber, businessName: suppliers.businessName }).from(suppliers)
-      .where(and(eq(suppliers.organizationId, req.organizationId), req.partyId ? eq(suppliers.id, req.partyId) : undefined))
-      .orderBy(suppliers.accountNumber) : [],
-  ]);
-
   if (req.engineId === 'receivables_aging' || req.engineId === 'purchase_payables') {
+    const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
     const isAr = req.engineId === 'receivables_aging';
-    const parties = isAr ? custRows : suppRows;
+    const p = isAr ? customers : suppliers;
+    const parties = !isAr && hideCost ? [] : await tx.select({ id: p.id, accountNumber: p.accountNumber, businessName: p.businessName }).from(p)
+      .where(and(eq(p.organizationId, req.organizationId), masterFieldFilter(p.customFields, req), req.partyId ? eq(p.id, req.partyId) : undefined))
+      .orderBy(p.accountNumber);
     const histDocs = await loadHistoricalOpenDocsTx(tx, req.organizationId, isAr ? 'customer' : 'supplier', asOfDate);
-    const docs = req.partyId ? histDocs.filter(d => d.partyId === req.partyId) : histDocs;
-    const grandTotal = sumMinor(docs, d => d.balanceMinor);
+    const included = new Set(parties.map(p => p.id));
+    const docs = histDocs.filter(d => included.has(d.partyId));
+    const grandTotal = sumMinor(docs, d => d.balanceMinor, baseDigits);
 
     if (variant.endsWith('_detail')) {
+      const codes = new Map(parties.map(p => [p.id, p.accountNumber]));
       const names = new Map(parties.map(p => [p.id, p.businessName]));
       const rows = docs.sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number) || a.partyId.localeCompare(b.partyId))
         .map(d => ({
           date: d.date, number: d.number, party: names.get(d.partyId) ?? '', dueDate: d.dueDate,
-          days: Math.max(0, (Date.parse(asOfDate) - Date.parse(d.dueDate)) / 86400000), balance: minorToNumber(d.balanceMinor),
+          days: Math.max(0, (Date.parse(asOfDate) - Date.parse(d.dueDate)) / 86400000), balance: minorToNumber(d.balanceMinor, baseDigits),
         }));
 
-      return reportTable(req, [
+      return groupDetailRows(req, reportTable(req, [
         { key: 'date', label: 'Date' }, { key: 'number', label: 'Document #' }, { key: 'party', label: 'Party' },
         { key: 'dueDate', label: 'Due Date' }, { key: 'days', label: 'Days Overdue', type: 'number' },
         { key: 'balance', label: 'Open Balance', type: 'number' },
-      ], rows, { count: rows.length, grandTotal });
+      ], rows, { count: rows.length, grandTotal }), docs,
+      d => ({ key: d.partyId, label: codes.get(d.partyId) ?? '', amount: d.balanceMinor, scale: baseDigits }), 'balance');
     }
 
     const docsByParty = new Map<string, Array<{ dueDate: string; balanceMinor: bigint }>>();
@@ -94,9 +99,9 @@ export async function runSalesAndPurchasesEngine(
 
         return {
           account: party.accountNumber, party: party.businessName,
-          current: minorToNumber(b.currentMinor), d1To30: minorToNumber(b.d1To30Minor),
-          d31To60: minorToNumber(b.d31To60Minor), d61To90: minorToNumber(b.d61To90Minor),
-          d90Plus: minorToNumber(b.d90PlusMinor), total: minorToNumber(b.totalMinor),
+          current: minorToNumber(b.currentMinor, baseDigits), d1To30: minorToNumber(b.d1To30Minor, baseDigits),
+          d31To60: minorToNumber(b.d31To60Minor, baseDigits), d61To90: minorToNumber(b.d61To90Minor, baseDigits),
+          d90Plus: minorToNumber(b.d90PlusMinor, baseDigits), total: minorToNumber(b.totalMinor, baseDigits),
         };
       })
       .filter((r) => r.total > 0);
@@ -118,22 +123,33 @@ export async function runSalesAndPurchasesEngine(
     };
   }
 
-  /* GL-true party balances as of asOfDate */
-  const [arBalances, apBalances] = await Promise.all([
-    cust ? queryPartyBalancesAsOfTx(tx, req.organizationId, 'customer', asOfDate) : new Map<string, bigint>(),
-    supp ? queryPartyBalancesAsOfTx(tx, req.organizationId, 'supplier', asOfDate) : new Map<string, bigint>(),
-  ]);
-  const customerRowsOut = custRows.map((c) => {
-    const ar = arBalances.get(c.id) ?? 0n;
+  const parties = (await statementGroups(tx, req, variant, hideCost)).flat();
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+  const rows: ReportExecutionResult['rows'] = [];
+  let net = 0n;
 
-    return { role: 'Customer', code: c.accountNumber, party: c.businessName, receivable: minorToNumber(ar), payable: 0, netBalance: minorToNumber(ar) };
-  });
-  const supplierRowsOut = suppRows.map((s) => {
-    const ap = apBalances.get(s.id) ?? 0n;
+  for (const role of ['customer', 'supplier'] as const) {
+    const members = parties.filter(p => p.role === role);
 
-    return { role: 'Supplier', code: s.accountNumber, party: s.businessName, receivable: 0, payable: minorToNumber(ap), netBalance: -minorToNumber(ap) };
-  });
-  const rows = [...customerRowsOut, ...supplierRowsOut];
+    if (!members.length) {
+      continue;
+    }
+
+    const ids = members.length <= 10000 ? members.map(p => p.id) : undefined;
+    const balances = await queryPartyBalancesAsOfTx(tx, req.organizationId, role, asOfDate, ids);
+    const customer = role === 'customer';
+
+    for (const p of members) {
+      const balance = balances.get(p.id) ?? 0n;
+      const amount = minorToNumber(balance, baseDigits);
+
+      net += customer ? balance : -balance;
+      rows.push({
+        role: customer ? 'Customer' : 'Supplier', code: p.account, party: p.party,
+        receivable: customer ? amount : 0, payable: customer ? 0 : amount, netBalance: customer ? amount : -amount,
+      });
+    }
+  }
 
   return {
     engineId: req.engineId, title: `Party Balances Statement (As of ${asOfDate})`, titleParams: { asOf: asOfDate },
@@ -145,6 +161,6 @@ export async function runSalesAndPurchasesEngine(
       { key: 'payable', label: 'Payable (AP)', type: 'number' }, { key: 'netBalance', label: 'Net Position', type: 'number' },
     ],
     rows,
-    totals: { parties: rows.length },
+    totals: variant === 'combined_summary' ? { parties: rows.length, grandTotal: minorToNumber(net, baseDigits) } : { parties: rows.length },
   };
 }

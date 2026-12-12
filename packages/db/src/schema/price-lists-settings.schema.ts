@@ -1,3 +1,4 @@
+import type { DocumentPreferences } from '@tezaccount/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -35,7 +36,7 @@ export interface SmartModulesConfig {
   pdc: boolean;
 }
 
-export interface SmartPreferencesConfig {
+export interface SmartPreferencesConfig extends Partial<DocumentPreferences> {
   defaultInvoiceTemplate: 'mini' | 'urdu' | 'a4_en';
   warnOnOversale: boolean;
   roundOffSales: boolean;

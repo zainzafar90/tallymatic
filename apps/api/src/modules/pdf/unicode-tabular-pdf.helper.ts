@@ -1,4 +1,5 @@
-import { tabularPageSize } from './tabular-page-size.js';
+import { tabularColumns, tabularPageSize } from './tabular-page-size.js';
+import type { ReportPaper } from '@tezaccount/shared';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { SheetColumn } from '../reports/ooxml-xlsx.js';
@@ -45,7 +46,12 @@ export function assertArabicFontsBundled(): void {
   }
 }
 
-function drawText(doc: PdfDoc, raw: string, box: TextBox): void {
+export function registerArabicFonts(doc: PdfDoc) {
+  doc.registerFont('naskh', ARABIC_FONTS.regular);
+  doc.registerFont('naskh-Bold', ARABIC_FONTS.bold);
+}
+
+export function drawText(doc: PdfDoc, raw: string, box: TextBox): void {
   const pieces = toVisualPieces(cleanPdfUnicodeText(raw, '-'));
   const fontFor = (arabic: boolean) => `${arabic ? 'naskh' : 'Helvetica'}${box.bold ? '-Bold' : ''}`;
   const opts = (arabic: boolean) => (arabic ? WHOLE_RUN : {});
@@ -74,13 +80,12 @@ async function yieldToEventLoop(doc: PdfDoc): Promise<void> {
 
 async function drawTable(doc: PdfDoc, input: UnicodeTablePdfInput, pageW: number, pageH: number): Promise<void> {
   const contentW = pageW - MARGIN * 2;
-  const cols = input.columns;
-  const colW = cols.length > 0 ? contentW / cols.length : contentW;
+  const cols = tabularColumns(input.columns, contentW);
   const start = input.rtl ? 'right' : 'left';
   const end = input.rtl ? 'left' : 'right';
-  const colX = (i: number) => (input.rtl ? MARGIN + contentW - (i + 1) * colW : MARGIN + i * colW);
-  const cellBox = (i: number, top: number, h: number, col: SheetColumn, bold = false): TextBox => ({
-    x: colX(i) + 4, top, w: colW - 8, h, size: FONT_SIZE, bold, fit: bold || col.type === 'number', align: col.type === 'number' ? end : start,
+  const cellBox = (col: typeof cols[number], top: number, h: number, bold = false): TextBox => ({
+    x: MARGIN + (input.rtl ? contentW - col.offset - col.width : col.offset) + 4, top,
+    w: col.width - 8, h, size: FONT_SIZE, bold, fit: bold || col.fit, align: col.type === 'number' ? end : start,
   });
   let page = 1;
   let y = 28;
@@ -92,7 +97,7 @@ async function drawTable(doc: PdfDoc, input: UnicodeTablePdfInput, pageW: number
 
   const header = () => {
     doc.rect(MARGIN, y, contentW, HEADER_H).fill('#f4f4f5').fillColor('#27272a');
-    cols.forEach((col, i) => drawText(doc, col.label || col.key, cellBox(i, y, HEADER_H, col, true)));
+    cols.forEach(col => drawText(doc, col.label || col.key, cellBox(col, y, HEADER_H, true)));
     y += HEADER_H + 2;
   };
 
@@ -134,21 +139,20 @@ async function drawTable(doc: PdfDoc, input: UnicodeTablePdfInput, pageW: number
     }
 
     doc.fillColor('#18181b');
-    cols.forEach((col, i) => drawText(doc, String(row[col.key] ?? '-'), cellBox(i, y, ROW_H, col)));
+    cols.forEach(col => drawText(doc, String(row[col.key] ?? '-'), cellBox(col, y, ROW_H)));
     y += ROW_H;
   }
 
   footer();
 }
 
-export function renderUnicodeTabularPdfBuffer(input: UnicodeTablePdfInput): Promise<Buffer> {
+export function renderUnicodeTabularPdfBuffer(input: UnicodeTablePdfInput, paper?: ReportPaper): Promise<Buffer> {
   assertArabicFontsBundled();
 
-  const { pageW, pageH } = tabularPageSize(input.columns.length);
+  const { pageW, pageH } = tabularPageSize(input.columns.length, paper);
 
   return renderPdfBuffer({ size: [pageW, pageH], margin: 0 }, async (doc) => {
-    doc.registerFont('naskh', ARABIC_FONTS.regular);
-    doc.registerFont('naskh-Bold', ARABIC_FONTS.bold);
+    registerArabicFonts(doc);
     await drawTable(doc, input, pageW, pageH);
   });
 }

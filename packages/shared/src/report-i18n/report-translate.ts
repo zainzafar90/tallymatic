@@ -107,6 +107,10 @@ export function createReportTranslator(lookup: ReportLookup): ReportTranslator {
           return raw;
         }
 
+        if (columnKey === 'measure' && report.engineId === 'analytical_crosstab') {
+          return lookup('columns.' + slugifyColumnLabel(raw), raw);
+        }
+
         if (typeof generatedCode === 'string') {
           return value(generatedValueKey(generatedCode), raw);
         }

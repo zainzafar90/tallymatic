@@ -61,6 +61,7 @@ export const customers = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
     accountNumber: varchar('account_number', { length: 40 }).notNull(),
+    customFields: text('custom_fields').array().notNull().default(sql`'{}'::text[]`),
     businessName: varchar('business_name', { length: 255 }).notNull(),
     searchText: text('search_text').generatedAlwaysAs(
       sql`LOWER(COALESCE(account_number, '') || ' ' || COALESCE(business_name, '') || ' ' || COALESCE(phone, ''))`
@@ -100,6 +101,7 @@ export const suppliers = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
     accountNumber: varchar('account_number', { length: 40 }).notNull(),
+    customFields: text('custom_fields').array().notNull().default(sql`'{}'::text[]`),
     businessName: varchar('business_name', { length: 255 }).notNull(),
     searchText: text('search_text').generatedAlwaysAs(
       sql`LOWER(COALESCE(account_number, '') || ' ' || COALESCE(business_name, '') || ' ' || COALESCE(phone, ''))`

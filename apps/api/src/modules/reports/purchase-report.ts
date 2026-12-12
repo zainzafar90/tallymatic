@@ -1,3 +1,4 @@
+import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { supplierBills as b, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
@@ -12,11 +13,12 @@ import type { ReportExecutionResult, ReportRunRequest } from './report-types.js'
 export async function runPurchaseReport(tx: TezAccountTx, req: ReportRunRequest, variant: string): Promise<ReportExecutionResult> {
   const fxOnly = variant === 'fx_bills_detail';
   const byDate = variant === 'bills_by_date';
-  const base = fxOnly ? (await resolveOrgBaseCurrencyTx(tx, req.organizationId)).baseCurrency : undefined;
+  const { baseCurrency, baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+  const money = (minor: bigint) => minorToNumber(minor, baseDigits);
   const bySupplier = variant.endsWith('_supplier') || variant === 'bills_summary';
   const order = [desc(b.billDate), desc(b.createdAt), b.id];
   const filtered = await tx.select({
-    id: b.id, reference: b.reference, party: suppliers.businessName, partyId: suppliers.id, number: b.billNumber, date: b.billDate,
+    id: b.id, reference: b.reference, party: suppliers.businessName, account: suppliers.accountNumber, partyId: suppliers.id, number: b.billNumber, date: b.billDate,
     dueDate: b.dueDate, docType: b.docType, status: b.status,
     currencyCode: b.currencyCode, exchangeRate: b.exchangeRate, totalTxnMinor: b.totalTxnMinor, shipmentRef: b.shipmentRef,
     subtotalMinor: b.subtotalMinor, taxMinor: b.taxMinor, totalMinor: b.totalMinor, balanceDueMinor: b.balanceDueMinor,
@@ -24,24 +26,24 @@ export async function runPurchaseReport(tx: TezAccountTx, req: ReportRunRequest,
     .where(and(
       eq(b.organizationId, req.organizationId), eq(b.origin, variant === 'bills_opening' ? 'opening_balance' : 'transaction'), notInArray(b.status, ['voided', 'draft', 'pending_approval']),
       req.partyId ? eq(b.supplierId, req.partyId) : undefined, req.supplierIds ? inArray(b.supplierId, req.supplierIds) : undefined,
-      req.docType ? eq(b.docType, req.docType) : undefined, base ? ne(b.currencyCode, base) : undefined,
+      masterFieldFilter(suppliers.customFields, req), req.docType ? eq(b.docType, req.docType) : undefined, fxOnly ? ne(b.currencyCode, baseCurrency) : undefined,
       reportPeriod(b.billDate, req), listNumberRange(b.billNumber, req.numberFrom, req.numberTo)
     )).orderBy(...(bySupplier ? [suppliers.businessName, suppliers.id, ...order] : order));
 
   if (variant.startsWith('bills_detail') || variant.startsWith('bills_products_')) {
-    return billItemsReport(tx, req, variant, filtered);
+    return billItemsReport(tx, req, variant, filtered, baseDigits);
   }
 
   if (variant.startsWith('bills_payment_') || variant === 'bills_opening') {
-    return documentLinksReport(tx, req, variant, filtered);
+    return documentLinksReport(tx, req, variant, filtered, baseDigits);
   }
 
   if (variant === 'bills_daily' || variant === 'bills_summary') {
-    return documentSummary(req, filtered, bySupplier);
+    return documentSummary(req, filtered, bySupplier, baseDigits);
   }
 
   if (variant === 'bills_unpaid' || variant === 'bills_partial') {
-    return outstandingDocuments(req, filtered, variant === 'bills_partial');
+    return outstandingDocuments(req, filtered, variant === 'bills_partial', baseDigits);
   }
 
   const rows = filtered.map((b) => {
@@ -49,10 +51,10 @@ export async function runPurchaseReport(tx: TezAccountTx, req: ReportRunRequest,
 
     return {
       date: b.date, docType: b.docType, number: b.number,
-      ...byDate ? { dueDate: b.dueDate, subtotal: minorToNumber(b.subtotalMinor * sign), tax: minorToNumber(b.taxMinor * sign) } : {},
+      ...byDate ? { dueDate: b.dueDate, subtotal: money(b.subtotalMinor * sign), tax: money(b.taxMinor * sign) } : {},
       supplier: b.party, currency: b.currencyCode,
       rate: Number(b.exchangeRate), foreignTotal: minorToNumber((b.totalTxnMinor || b.totalMinor) * sign, CURRENCY_BY_CODE.get(b.currencyCode.toUpperCase())?.minorDigits ?? 2),
-      total: minorToNumber(b.totalMinor * sign), balance: minorToNumber(b.balanceDueMinor * sign),
+      total: money(b.totalMinor * sign), balance: money(b.balanceDueMinor * sign),
       shipmentRef: b.shipmentRef ?? '-', status: b.status,
     };
   });
@@ -72,6 +74,6 @@ export async function runPurchaseReport(tx: TezAccountTx, req: ReportRunRequest,
       { key: 'status', label: 'Status', type: 'string' },
     ],
     rows,
-    totals: { count: rows.length, total: sumMinor(filtered, b => b.docType === 'VC' ? -b.totalMinor : b.totalMinor) },
+    totals: { count: rows.length, total: sumMinor(filtered, b => b.docType === 'VC' ? -b.totalMinor : b.totalMinor, baseDigits) },
   };
 }

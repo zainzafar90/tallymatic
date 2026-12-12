@@ -14,12 +14,13 @@ export interface DashboardTopSectionProps {
   kpis: DashboardOverviewResponse['kpis'];
   currencyPrefix: string;
   branchScoped?: boolean;
+  showSummary: boolean;
   onNavigate: NavigateFn;
 }
 
 type OpenDrawer = 'receive' | 'expense' | null;
 
-export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavigate }: DashboardTopSectionProps) {
+export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavigate, showSummary }: DashboardTopSectionProps) {
   const { t } = useTranslation('dashboard');
   const [drawer, setDrawer] = useState<OpenDrawer>(null);
   const offlineCount = usePosOfflineCount();
@@ -27,7 +28,7 @@ export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavi
 
   return (
     <section className="space-y-3">
-      <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} branchScoped={branchScoped} onOpen={(section) => onNavigate(section)} />
+      {showSummary && <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} branchScoped={branchScoped} onOpen={(section) => onNavigate(section)} />}
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" onClick={() => onNavigate('pos')}>

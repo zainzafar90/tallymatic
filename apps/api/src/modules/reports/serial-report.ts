@@ -1,3 +1,4 @@
+import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import {
   products, salesInvoiceLines as lines, salesInvoices as invoices,
@@ -31,7 +32,7 @@ async function serialSalesTx(tx: TezAccountTx, req: ReportRunRequest, asOfDate: 
     .leftJoin(lots, and(eq(lots.organizationId, req.organizationId), eq(lots.id, lines.lotId)))
     .where(and(
       eq(lines.organizationId, req.organizationId), eq(invoices.docType, 'SI'), isNotNull(lines.serialNumber),
-      reportPeriod(invoices.invoiceDate, req), lte(invoices.invoiceDate, asOfDate),
+      masterFieldFilter(products.customFields, req), reportPeriod(invoices.invoiceDate, req), lte(invoices.invoiceDate, asOfDate),
       req.serialNumber ? sql`lower(btrim(${lines.serialNumber})) = lower(btrim(${req.serialNumber}))` : undefined,
       req.productId ? eq(lines.productId, req.productId) : undefined,
       req.warehouseId ? eq(lines.warehouseId, req.warehouseId) : undefined
@@ -48,7 +49,7 @@ async function stockSnapshotTx(tx: TezAccountTx, req: ReportRunRequest, variant:
   const [layers, items, sites, lotRows] = await Promise.all([
     reconstructHistoricalLayersTx(tx, org, asOfDate, req),
     tx.select({ id: products.id, sku: products.code, name: products.name }).from(products)
-      .where(and(eq(products.organizationId, org), req.productId ? eq(products.id, req.productId) : undefined)),
+      .where(and(eq(products.organizationId, org), masterFieldFilter(products.customFields, req), req.productId ? eq(products.id, req.productId) : undefined)),
     tx.select({ id: warehouses.id, name: warehouses.name }).from(warehouses)
       .where(and(eq(warehouses.organizationId, org), req.warehouseId ? eq(warehouses.id, req.warehouseId) : undefined)),
     tx.select({ id: lots.id, serial: lots.serialNumber, lot: lots.lotCode, received: lots.receivedDate }).from(lots)

@@ -4,8 +4,13 @@ import { useLocale } from '../../app/locale-context';
 import { Input } from '../../components/ui/input';
 import { MultiSelect } from '../../components/ui/multi-select';
 import { Select } from '../../components/ui/select';
+import { useFixedAssetsOverview } from '../fixed-assets/fixed-assets.queries';
+import { NominalFilters, ProjectFilter } from './analytical-filters';
 import { useWarehousesOverview } from '../inventory/warehouses.queries';
 import { useMastersOverview } from '../masters/masters.queries';
+import { useWorkforceOverview } from '../workforce-recurring/workforce-recurring.queries';
+import { ReportDateRange } from './report-date-range';
+import { ReportMasterFields } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
 
 type Values = Partial<RunReportPayload>;
@@ -16,6 +21,19 @@ interface FilterProps {
   values: Values;
   invalidRange: boolean;
   onChange: (patch: Values) => void;
+}
+
+function SellerFilter({ value, onChange }: { value?: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation(['reports', 'sales']);
+  const query = useWorkforceOverview();
+
+  return (
+    <Select
+      label={t('columns.salesperson')} value={value ?? ''} onChange={onChange} searchable
+      options={[{ value: '', label: t('sales:invoices.filters.all') },
+        ...(query.data?.employees ?? []).map(e => ({ value: e.id, label: e.code + ' · ' + e.name }))]}
+    />
+  );
 }
 
 function WarehouseFilter({ value, onChange }: { value?: string; onChange: (value: string) => void }) {
@@ -31,24 +49,73 @@ function WarehouseFilter({ value, onChange }: { value?: string; onChange: (value
   );
 }
 
+function AssetFilters({ values, onChange }: Pick<FilterProps, 'values' | 'onChange'>) {
+  const { t } = useTranslation(['reports', 'sales']);
+  const { data } = useFixedAssetsOverview();
+  const groups = new Set([...(data?.assets ?? []), ...(data?.depreciationRuns ?? [])].map(a => a.category));
+  const options = [...groups].flatMap(name => name ? [{ value: name, label: name }] : []);
+  const all = { value: '', label: t('sales:invoices.filters.all') };
+
+  return (
+    <>
+      <Select
+        label={t('runner.assetCategory')} value={values.assetCategory ?? ''} searchable
+        onChange={assetCategory => onChange({ assetCategory })} options={[all, ...options]}
+      />
+      <Select
+        label={t('columns.method')} value={values.depreciationMethod ?? ''}
+        onChange={v => onChange({ depreciationMethod: v as Values['depreciationMethod'] })}
+        options={[all, { value: 'slm', label: t('values.method.slm') }, { value: 'wdv', label: t('values.method.wdv') }]}
+      />
+    </>
+  );
+}
+
 export function ReportFilters({ fields, values, invalidRange, onChange }: FilterProps) {
   const { t } = useTranslation(['reports', 'common', 'sales']);
   const { locale } = useLocale();
-  const { data } = useMastersOverview(undefined, Boolean(fields.party || fields.product || fields.businessUnit || fields.bank));
+  const { data } = useMastersOverview({ status: 'all' }, Boolean(fields.fieldSource || fields.party || fields.product || fields.businessUnit || fields.bank));
   const { party, sales, bills } = fields;
   const lookup = createCatalogLookup(locale);
   const customers = data?.customers ?? [];
   const suppliers = data?.suppliers ?? [];
-  const multiLabel = sales ? t('sales:customers.title') : t('runner.suppliers');
+  const trade = fields.pivot?.source === 'trade';
+  const multiScopes = [sales || trade, bills || trade];
   const all = t('sales:invoices.filters.all');
 
   return (
     <>
+      {fields.dates && !fields.asOf && <ReportDateRange comparative={fields.comparative} fromDate={values.fromDate} toDate={values.toDate} onChange={onChange} />}
       {fields.dates && !fields.asOf && (
-        <Input type="date" label={t('common:fields.from')} value={values.fromDate ?? ''} onChange={e => onChange({ fromDate: e.target.value })} />
+        <Input type="date" label={t('common:fields.from')} value={values.fromDate ?? ''} onChange={e => onChange({ fromDate: e.target.value, includeOpening: e.target.value ? values.includeOpening : undefined })} />
       )}
       {fields.dates && (
         <Input type="date" label={fields.asOf ? t('runner.asOf') : t('common:fields.to')} value={values.toDate ?? ''} onChange={e => onChange({ toDate: e.target.value })} />
+      )}
+      {fields.regionCode && (
+        <Input label={t('columns.region_code')} maxLength={16} value={values.regionCode ?? ''} onChange={e => onChange({ regionCode: e.target.value })} />
+      )}
+      {fields.rateCode && (
+        <Input label={t('columns.rate_code')} maxLength={32} value={values.rateCode ?? ''} onChange={e => onChange({ rateCode: e.target.value })} />
+      )}
+      {fields.project && <ProjectFilter values={values} onChange={onChange} />}
+      {fields.nominal && <NominalFilters values={values} onChange={onChange} />}
+      {fields.assets && <AssetFilters values={values} onChange={onChange} />}
+      {fields.includeOpening && values.fromDate && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox" checked={Boolean(values.includeOpening)} className="size-4 accent-emerald-600"
+            onChange={e => onChange({ includeOpening: e.target.checked })}
+          />
+          {t('runner.includeOpening')}
+        </label>
+      )}
+      {fields.assemblyMovement && (
+        <Select
+          label={t('runner.transactionType')} value={values.movementType ?? ''}
+          onChange={v => onChange({ movementType: v as Values['movementType'] })}
+          options={[{ value: '', label: all }, { value: 'consumed', label: t('runner.consumed') }, { value: 'produced', label: t('runner.produced') }]}
+        />
       )}
       {fields.businessUnit && (
         <Select
@@ -56,30 +123,36 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
           options={[{ value: '', label: t('runner.allDivisions') }, ...(data?.businessUnits ?? []).map(u => ({ value: u.id, label: u.name }))]}
         />
       )}
-      {(sales || bills) && (
-        <>
-          <div className="flex min-w-0 flex-col gap-1.5">
+      {fields.workforce && <SellerFilter value={values.salespersonId} onChange={salespersonId => onChange({ salespersonId })} />}
+      {multiScopes.map((enabled, i) => {
+        const customer = i === 0;
+        const multiLabel = customer ? t('sales:customers.title') : t('runner.suppliers');
+
+        return enabled && (
+          <div key={multiLabel} className="flex min-w-0 flex-col gap-1.5">
             <span className="text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-white">{multiLabel}</span>
             <MultiSelect
-              ariaLabel={multiLabel} value={(sales ? values.customerIds : values.supplierIds) ?? []}
-              onChange={ids => onChange(sales ? { customerIds: ids } : { supplierIds: ids })}
-              options={(sales ? customers : suppliers).map(c => ({ value: c.id, label: c.businessName + ' · ' + c.accountNumber }))}
-              allLabel={sales ? t('sales:invoices.filters.allCustomers') : t('runner.allSuppliers')}
-              searchPlaceholder={sales ? t('sales:invoices.filters.customerSearch') : t('runner.searchSupplier')}
-              countLabel={count => sales ? t('sales:invoices.filters.customersCount', { count }) : t('runner.supplierCount', { count })}
+              ariaLabel={multiLabel} value={(customer ? values.customerIds : values.supplierIds) ?? []}
+              onChange={ids => onChange(customer ? { customerIds: ids } : { supplierIds: ids })}
+              options={(customer ? customers : suppliers).map(c => ({ value: c.id, label: c.businessName + ' · ' + c.accountNumber }))}
+              allLabel={customer ? t('sales:invoices.filters.allCustomers') : t('runner.allSuppliers')}
+              searchPlaceholder={customer ? t('sales:invoices.filters.customerSearch') : t('runner.searchSupplier')}
+              countLabel={count => customer ? t('sales:invoices.filters.customersCount', { count }) : t('runner.supplierCount', { count })}
               clearLabel={t('common:actions.clear')}
             />
           </div>
+        );
+      })}
+      {(fields.docType || fields.saleType) && (
           <Select
             label={t('runner.transactionType')} value={values.docType ?? 'all'}
             onChange={value => onChange({ docType: value === 'all' ? undefined : value as Values['docType'] })}
             options={[
               { value: 'all', label: all },
-              { value: sales ? 'SI' : 'VI', label: sales ? t('sales:invoices.filters.invoices') : t('runner.bills') },
-              { value: sales ? 'SC' : 'VC', label: t('sales:invoices.filters.creditNotes') },
+              { value: !bills ? 'SI' : 'VI', label: !bills ? t('sales:invoices.filters.invoices') : t('runner.bills') },
+              { value: !bills ? 'SC' : 'VC', label: t('sales:invoices.filters.creditNotes') },
             ]}
           />
-        </>
       )}
       {party && !sales && !bills && (
         <Select
@@ -118,6 +191,22 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         <Select
           label={t('columns.bank_cash_account')} searchable value={values.bankAccountId ?? ''} onChange={bankAccountId => onChange({ bankAccountId })}
           options={[{ value: '', label: t('runner.allBanks') }, ...(data?.bankAccounts ?? []).map(b => ({ value: b.id, label: b.code + ' · ' + b.name }))]}
+        />
+      )}
+      {fields.detailGroup && (
+        <Select
+          label={t('runner.groupBy')} value={values.groupBy ?? ''}
+          onChange={groupBy => onChange({ groupBy: groupBy as Values['groupBy'] })}
+          options={[
+            { value: '', label: t('runner.noGrouping') }, { value: 'party', label: t('columns.party') },
+            ...fields.productGroup ? [{ value: 'product', label: t('columns.product') }] : [],
+          ]}
+        />
+      )}
+      {fields.fieldSource && (
+        <ReportMasterFields
+          records={fields.fieldSource === 'parties' ? [...customers, ...suppliers] : data?.[fields.fieldSource] ?? []}
+          value={values.masterFields} onChange={masterFields => onChange({ masterFields })}
         />
       )}
       {fields.statuses.length > 0 && (

@@ -2,7 +2,7 @@ import { and, gte, lte, type Column } from 'drizzle-orm';
 import { minorToNumber, REPORT_ENGINES, resolveReportVariant } from '@tezaccount/shared';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
-export function reportPeriod(date: Column, req: ReportRunRequest) {
+export function reportPeriod(date: Column, req: Pick<ReportRunRequest, 'fromDate' | 'toDate'>) {
   return and(req.fromDate ? gte(date, req.fromDate) : undefined, req.toDate ? lte(date, req.toDate) : undefined);
 }
 

@@ -1,3 +1,4 @@
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { explodeBomLeafComponents, type BomGraphNode } from '@tezaccount/accounting-core';
 import { auditLogs, boms, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
@@ -63,13 +64,14 @@ export async function createBom(
     });
     explodeBomLeafComponents(tempId, bomMap, input.yieldQtyBase);
 
+    const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, input.organizationId);
     const laborCostMinor =
       input.laborCostMinor !== undefined || input.laborCostMajor !== undefined
-        ? resolveMoneyMinor(input.laborCostMinor, input.laborCostMajor, 'labor cost')
+        ? resolveMoneyMinor(input.laborCostMinor, input.laborCostMajor, 'labor cost', baseDigits)
         : 0n;
     const overheadCostMinor =
       input.overheadCostMinor !== undefined || input.overheadCostMajor !== undefined
-        ? resolveMoneyMinor(input.overheadCostMinor, input.overheadCostMajor, 'overhead cost')
+        ? resolveMoneyMinor(input.overheadCostMinor, input.overheadCostMajor, 'overhead cost', baseDigits)
         : 0n;
 
     const [created] = await tx

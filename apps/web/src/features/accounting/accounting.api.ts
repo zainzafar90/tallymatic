@@ -22,6 +22,7 @@ export interface JournalRegisterDto {
 }
 
 export interface JournalDetailDto {
+  canPrint: boolean;
   entry: {
     id: string;
     voucherType: string;

@@ -1,7 +1,7 @@
 import { resolveReportVariant } from '@tezaccount/shared';
 
-const BRANCH_ENGINES = new Set(['financial_statements', 'ledger_activity']);
+const BRANCH_ENGINES = new Set(['financial_statements', 'ledger_activity', 'projects_accounting', 'manufacturing_costing', 'fixed_assets']);
 
 export function reportSupportsBranch(engineId: string, presetName: string): boolean {
-  return BRANCH_ENGINES.has(engineId) && resolveReportVariant(engineId, presetName) !== 'balance_sheet';
+  return BRANCH_ENGINES.has(engineId) && !['balance_sheet', 'periodic_balance_sheet', 'nominal_directory', 'project_listing'].includes(resolveReportVariant(engineId, presetName));
 }

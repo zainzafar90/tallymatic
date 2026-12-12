@@ -1,4 +1,5 @@
-import { tabularPageSize } from './tabular-page-size.js';
+import { tabularColumns, tabularPageSize } from './tabular-page-size.js';
+import type { ReportPaper } from '@tezaccount/shared';
 import { deflateSync } from 'node:zlib';
 import type { ReportExecutionResult } from '../reports/report-types.js';
 import { safeText } from './pdf-core.helper.js';
@@ -37,6 +38,10 @@ function approxWidth(text: string, size: number, bold = false): number {
   }
 
   return u * size * (bold ? 1.08 : 1);
+}
+
+function fittedSize(text: string, width: number, size: number, bold = false) {
+  return size * Math.min(1, width / Math.max(1, approxWidth(text, size, bold)));
 }
 
 function fitText(raw: string, maxPts: number, size: number, bold = false): string {
@@ -105,12 +110,11 @@ function assemblePdf14(pageW: number, pageH: number, pageStreams: Buffer[]): Buf
   return Buffer.concat(chunks);
 }
 
-export async function renderFastTabularPdfBuffer(report: ReportExecutionResult): Promise<Buffer> {
-  const { pageW, pageH } = tabularPageSize(report.columns.length);
+export async function renderFastTabularPdfBuffer(report: ReportExecutionResult, paper?: ReportPaper): Promise<Buffer> {
+  const { pageW, pageH } = tabularPageSize(report.columns.length, paper);
   const margin = 32;
   const contentW = pageW - margin * 2;
-  const cols = report.columns;
-  const colW = cols.length > 0 ? contentW / cols.length : contentW;
+  const cols = tabularColumns(report.columns, contentW);
   const fs = 7.5;
   const pageStreams: Buffer[] = [];
   let parts: string[] = [];
@@ -120,18 +124,14 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
   const pushHeader = (topY: number): number => {
     parts.push(`0.957 0.957 0.961 rg ${margin} ${(topY - 20).toFixed(1)} ${contentW.toFixed(1)} 20 re f\n0.153 0.153 0.165 rg\n`);
 
-    for (let i = 0; i < cols.length; i += 1) {
-      const col = cols[i];
+    for (const col of cols) {
+      const colW = col.width;
+      const label = safeText(col.label || col.key, '-');
+      const size = fittedSize(label, colW - 8, fs, true);
+      const cellX = margin + col.offset + 2;
+      const x = col.type === 'number' ? Math.max(cellX + 2, cellX + colW - 6 - approxWidth(label, size, true)) : cellX + 2;
 
-      if (!col) {
-        continue;
-      }
-
-      const label = fitText(col.label || col.key, colW - 8, fs, true);
-      const cellX = margin + i * colW + 2;
-      const x = col.type === 'number' ? Math.max(cellX + 2, margin + (i + 1) * colW - 4 - approxWidth(label, fs, true)) : cellX + 2;
-
-      parts.push(`q ${cellX.toFixed(1)} ${(topY - 20).toFixed(1)} ${(colW - 4).toFixed(1)} 20 re W n BT /F2 7.5 Tf 1 0 0 1 ${x.toFixed(1)} ${(topY - 13).toFixed(1)} Tm (${escapePdf(label)}) Tj ET Q\n`);
+      parts.push(`q ${cellX.toFixed(1)} ${(topY - 20).toFixed(1)} ${(colW - 4).toFixed(1)} 20 re W n BT /F2 ${size.toFixed(3)} Tf 1 0 0 1 ${x.toFixed(1)} ${(topY - 13).toFixed(1)} Tm (${escapePdf(label)}) Tj ET Q\n`);
     }
 
     return topY - 22;
@@ -191,20 +191,13 @@ export async function renderFastTabularPdfBuffer(report: ReportExecutionResult):
     const row = report.rows[rIdx];
     const ty = (y - 11).toFixed(1);
 
-    for (let i = 0; i < cols.length; i += 1) {
-      const col = cols[i];
-
-      if (!col || !row) {
-        continue;
-      }
-
-      const raw = row[col.key];
-      const value = String(raw ?? '-');
-      const numeric = col.type === 'number';
-      const text = numeric ? safeText(value, '-') : fitText(value, colW - 8, fs);
-      const size = numeric ? fs * Math.min(1, (colW - 8) / Math.max(1, approxWidth(text, fs))) : fs;
-      const cellX = margin + i * colW + 2;
-      const x = numeric ? Math.max(cellX + 2, margin + (i + 1) * colW - 4 - approxWidth(text, size)) : cellX + 2;
+    for (const col of cols) {
+      const colW = col.width;
+      const value = String(row?.[col.key] ?? '-');
+      const text = col.fit ? safeText(value, '-') : fitText(value, colW - 8, fs);
+      const size = col.fit ? fittedSize(text, colW - 8, fs) : fs;
+      const cellX = margin + col.offset + 2;
+      const x = col.type === 'number' ? Math.max(cellX + 2, cellX + colW - 6 - approxWidth(text, size)) : cellX + 2;
 
       parts.push(`q ${cellX.toFixed(1)} ${(y - 16).toFixed(1)} ${(colW - 4).toFixed(1)} 16 re W n BT /F1 ${size.toFixed(3)} Tf 1 0 0 1 ${x.toFixed(1)} ${ty} Tm (${escapePdf(text)}) Tj ET Q\n`);
     }

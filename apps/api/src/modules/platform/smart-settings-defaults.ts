@@ -1,5 +1,5 @@
 import type { SmartModulesConfig, SmartPreferencesConfig } from '@tezaccount/db';
-import { REPORT_ENGINES } from '@tezaccount/shared';
+import { DOCUMENT_PRINT_DEFAULTS, REPORT_ENGINES } from '@tezaccount/shared';
 
 export const MAX_FAVOURITES = 80;
 export const VALID_REPORT_ENGINE_IDS = new Set(REPORT_ENGINES.map((e) => e.id));
@@ -35,6 +35,7 @@ export const DEFAULT_SMART_MODULES: SmartModulesConfig = {
 };
 
 export const DEFAULT_SMART_PREFERENCES: SmartPreferencesConfig = {
+  ...DOCUMENT_PRINT_DEFAULTS,
   defaultInvoiceTemplate: 'mini',
   warnOnOversale: true,
   roundOffSales: false,

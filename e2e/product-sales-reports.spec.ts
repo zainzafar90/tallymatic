@@ -18,6 +18,10 @@ test('sales summaries retain the selected Product across batch, category and Cus
 
   await enableModulesForE2e(request);
 
+  const category = 'Unused ' + suffix;
+
+  await post('masters/categories', { name: category });
+
   const { product } = await post<{ product: { id: string } }>('masters/products', {
     code, name: 'Display ' + suffix, salePriceMajor: '10.03', purchaseCostMajor: '4',
   });
@@ -52,5 +56,23 @@ test('sales summaries retain the selected Product across batch, category and Cus
     await expect(rows.first().locator('td').last()).toHaveText('30.09');
   }
 
+  const categoryFilter = dialog.getByRole('combobox', { name: 'Category', exact: true });
+
+  await categoryFilter.fill(category);
+  await page.getByRole('option', { name: category, exact: true }).click();
+
+  const response = page.waitForResponse(r => r.url().endsWith('/api/reports/run'));
+
+  await run.click();
+  expect((await (await response).json()).report.rows).toEqual([]);
+  await expect(rows).toHaveCount(0);
+
+  const header = 'Sale Invoices/Credits (By Date)';
+
+  await preset.fill(header);
+  await page.getByRole('option', { name: header, exact: true }).click();
+  await expect(categoryFilter).toHaveCount(0);
+  await run.click();
+  await expect(rows.filter({ hasText: name })).toHaveCount(1);
   guard.assertClean();
 });

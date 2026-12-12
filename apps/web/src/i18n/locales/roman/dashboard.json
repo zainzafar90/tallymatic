@@ -1,4 +1,19 @@
 {
+  "views": {
+    "all": "Tamam widgets",
+    "select": "Dashboard ka nazara",
+    "edit": "View badlein",
+    "add": "Naya view",
+    "delete": "View hataein",
+    "confirm": "“{{name}}” hata kar tamam widgets dikhayein?",
+    "name": "View ka naam",
+    "placeholder": "Misal ke taur par sales aur wasooli",
+    "duplicate": "Ye naam pehle se maujood hai. Doosra naam chunein.",
+    "branch": "Chune hue widgets dekhne ke liye tamam Branches chunein.",
+    "minimum": "Kam az kam aik widget dikhayein.",
+    "widgets": "Nazar aanay wale widgets · {{total}} mein se {{visible}}",
+    "summary": "Rozana khulasa"
+  },
   "loading": "Karobar ka jaiza load ho raha hai...",
   "loadFailed": "Dashboard load nahi ho saka",
   "overview": "Karobar ka Jaiza",

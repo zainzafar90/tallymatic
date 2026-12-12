@@ -46,7 +46,7 @@ export function useManualJournalMutations() {
 
   function refresh() {
     invalidateLedgerQueries(queryClient);
-    void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.projectsBudgetsOverview });
   }
 
   return {

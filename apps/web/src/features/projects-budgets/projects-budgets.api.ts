@@ -21,6 +21,7 @@ export interface ProjectsBudgetsOverviewDto {
     id: string;
     name: string;
     fiscalYear: string;
+    projectId: string | null;
     startDate: string;
     endDate: string;
     totalBudgetIncome: number;

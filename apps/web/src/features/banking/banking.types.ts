@@ -18,6 +18,7 @@ export interface BankBalanceDto {
 }
 
 export interface PdcDto {
+  printable: boolean;
   id: string;
   direction: 'PDCR' | 'PDCP';
   partyType: 'customer' | 'supplier';

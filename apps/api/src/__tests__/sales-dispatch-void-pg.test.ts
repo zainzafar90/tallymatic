@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { addDaysIso } from '@tezaccount/accounting-core';
 import { costLayerConsumptions, fulfillmentNotes, inventoryCostLayers, stockLots, withTenantTx } from '@tezaccount/db';
+import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { reconstructHistoricalLayersTx } from '../modules/reports/historical-stock.helper.js';
 import { assertTenantInvariants } from './tenant-invariants.oracle.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
@@ -23,6 +24,37 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Goods Dispatch Notes', () => {
 
     return { request, orgId, path, date, endpoint, reversal, noteId: dispatch.id, past };
   }
+
+  it('reconstructs dispatch, invoicing and cancellation on each report date', async () => {
+    const { request, date, path, reversal } = await issue();
+    const invoiceDate = addDaysIso(date, 1);
+    const response = await request(path + '/invoice', { invoiceDate, expectedVersion: 2 });
+
+    expect(response.status, await response.clone().text()).toBe(201);
+
+    const { invoiceId } = await response.json() as { invoiceId: string };
+    const run = async (presetName: string, toDate: string, filters = {}) => {
+      const report = await request('reports/run', { engineId: 'fulfillment_notes', presetName, toDate, ...filters });
+
+      expect(report.status, await report.clone().text()).toBe(200);
+
+      return (await report.json() as { report: ReportExecutionResult }).report.rows;
+    };
+    const beforeVoid = async () => {
+      expect(await run('gdn_pending', date, { status: 'dispatched' })).toMatchObject([{ qty: 2, billed: 0, open: 2 }]);
+      expect(await run('gdn_pending', invoiceDate)).toEqual([]);
+      expect(await run('gdn_products', invoiceDate)).toMatchObject([{ qty: 2, billed: 2, open: 0 }]);
+      expect(await run('gdn_detail', invoiceDate, { status: 'invoiced', groupBy: 'product' }))
+        .toMatchObject([{ status: 'invoiced', groupTotal: 2 }]);
+    };
+
+    await beforeVoid();
+    expect((await request('sales/invoices/' + invoiceId + '/void', reversal)).status).toBe(200);
+    await beforeVoid();
+    expect(await run('gdn_detail', today, { groupBy: 'product' })).toEqual([]);
+    expect(await run('gdn_detail', today, { status: 'cancelled' })).toMatchObject([{ status: 'cancelled', open: 0 }]);
+    expect(await run('gdn_products', today)).toEqual([]);
+  });
 
   it('reopens the order once, restores the original lot and preserves valuation through the reversal date', async () => {
     const { request, orgId, path, date, endpoint, reversal, noteId, past } = await issue();

@@ -1,4 +1,19 @@
 {
+  "views": {
+    "all": "All widgets",
+    "select": "Dashboard view",
+    "edit": "Edit view",
+    "add": "New view",
+    "delete": "Delete view",
+    "confirm": "Delete “{{name}}” and show all widgets?",
+    "name": "View name",
+    "placeholder": "e.g. Sales and collections",
+    "duplicate": "Choose another name. This view already exists.",
+    "branch": "Choose all Branches to see the selected widgets.",
+    "minimum": "Show at least one widget.",
+    "widgets": "Visible widgets · {{visible}} of {{total}}",
+    "summary": "Daily summary cards"
+  },
   "loading": "Loading business overview...",
   "loadFailed": "Failed to load dashboard",
   "overview": "Business Overview",

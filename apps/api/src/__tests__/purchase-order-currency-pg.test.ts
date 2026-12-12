@@ -15,6 +15,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Purchase Order currency', () => {
     expect(await overview.json()).toMatchObject({
       purchaseOrders: [{ currencyCode, total: major, totalMinor: minor, lines: [{ unitCost: major, unitCostMinor: minor }] }],
     });
+    const report = await f.app.request('/api/reports/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ engineId: 'order_pipeline', presetName: 'po_detail', groupBy: 'party' }),
+    });
+
+    expect(await report.json()).toMatchObject({ report: { rows: [{ total: major, groupTotal: major }] } });
+
     const bill = await receivedBill(await f.post('goods-receipts', f.receive(1)), f, 1);
 
     await f.balances(1, 1, 0, base, base, 0n);

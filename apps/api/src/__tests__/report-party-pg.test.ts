@@ -29,6 +29,52 @@ async function setup() {
 }
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Party and purchase reports', () => {
+  it('includes only the selected linked accounts in the combined balance, from either side', async () => {
+    const { customerId, orgId, line, post, run, request } = await setup();
+    const created = await post('masters/suppliers', { accountNumber: 'SUP2', businessName: 'Second Supplier', termDays: 30 });
+    const { supplier } = await created.json() as { supplier: { id: string } };
+    const linked = await request('masters/customers/' + customerId, { linkedSupplierId: supplier.id }, crypto.randomUUID(), 'PATCH');
+
+    expect(linked.status).toBe(200);
+    await post('sales/invoices', { customerId, invoiceDate: today, lines: [{ ...line, unitPriceMajor: '100' }] });
+    await post('purchases/bills', {
+      supplierId: supplier.id, billDate: today, lines: [{ productId: line.productId, qty: 1, unitCostMajor: '40' }],
+    });
+
+    for (const partyId of [customerId, supplier.id]) {
+      const summary = await run(party, 'combined_summary', { partyId });
+
+      expect(summary.rows).toMatchObject([{ role: 'Customer', netBalance: 100 }, { role: 'Supplier', netBalance: -40 }]);
+      expect(summary.totals.grandTotal).toBe(60);
+    }
+
+    const hidden = await executeReportEngine(db, {
+      organizationId: orgId, engineId: party, presetName: 'combined_summary', partyId: customerId,
+      actorRole: 'clerk', hideCostAndMargin: true, basis: 'accrual', dataset: 'sales',
+    });
+
+    expect(hidden.rows).toMatchObject([{ role: 'Customer', netBalance: 100 }]);
+    expect(hidden.totals.grandTotal).toBe(100);
+  });
+
+  it.each(['customer_statement', 'combined_statement'])('shows the credit before the cash refund on %s', async preset => {
+    const { customerId, past, line, post, run } = await setup();
+    const sale = await post('sales/invoices', {
+      customerId, invoiceDate: past, lines: [{ ...line, unitPriceMajor: '30' }],
+      inlineReceipt: { amountMajor: '30', paymentMode: 'cash' },
+    });
+    const { invoiceId } = await sale.json() as { invoiceId: string };
+
+    await post('sales/credits', {
+      invoiceId, creditDate: today, restockType: 'good_stock', refundMode: 'cash_refund', lines: [{ productId: line.productId, qty: 1 }],
+    });
+
+    const report = await run(party, preset, { partyId: customerId, fromDate: today });
+
+    expect(report.rows).toMatchObject([{ type: 'SC', credit: 30, balance: -30 }, { type: 'RSR', debit: 30, balance: 0 }]);
+    expect(report.totals.grandTotal).toBe(0);
+  });
+
   it('keeps document totals once across receipts and statement lines and ties balances to the ledger', async () => {
     const { run, customerId, past, post, line, request } = await setup();
     const sale = await post('sales/invoices', {

@@ -1,4 +1,18 @@
 {
+  "views": {
+    "local": "Is browser mein sirf aap aur is Organization ke liye mehfooz hai.",
+    "storageError": "Tabdeeliyan save nahi ho sakeen. Browser storage check karein.",
+    "columns": "Columns",
+    "title": "Columns ki tarteeb",
+    "reset": "Columns bahaal karein",
+    "show": "{{label}} dikhayein",
+    "label": "{{label}} ka naam",
+    "width": "{{label}} ki choraai pixels mein",
+    "widthHint": "Choraai pixels mein ({{min}}–{{max}}). Khudkaar size ke liye khaali chorein.",
+    "auto": "Khudkaar",
+    "minimum": "Kam az kam aik column dikhayein.",
+    "visible": "{{total}} mein se {{visible}}"
+  },
   "combobox": {
     "placeholder": "Talaash ke liye likhein...",
     "toggleOptions": "Options kholein/band karein",

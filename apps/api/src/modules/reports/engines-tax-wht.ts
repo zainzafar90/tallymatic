@@ -3,6 +3,10 @@ import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { queryIrisAnnexH1Tx, queryIrisAnnexJTx } from '../tax/iris-annex.query.js';
 import { queryTaxDocumentsTx } from '../tax/tax-documents.query.js';
 import { queryWithholdingTx } from '../tax/withholding.query.js';
+import { gstReport } from './gst-report.js';
+import { taxControlReport, taxRatesReport } from './tax-control-report.js';
+import { whtDocumentsReport } from './wht-documents-report.js';
+import { whtSummaryReport } from './wht-summary-report.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 function taxStream(type: string, sign: number) {
@@ -21,11 +25,19 @@ export async function runTaxAndWhtEngine(
   tx: TezAccountTx,
   req: ReportRunRequest
 ): Promise<ReportExecutionResult> {
+  const variant = resolveReportVariant(req.engineId, req.presetName);
+
+  if (variant.endsWith('_rates')) {
+    return taxRatesReport(tx, req, variant);
+  }
+
   if (req.engineId === 'tax_compliance') {
-    const variant = resolveReportVariant(req.engineId, req.presetName);
+    if (variant === 'adt_annual' || variant === 'fed_annual') {
+      return taxControlReport(tx, req, variant);
+    }
 
     if (variant === 'iris_h1') {
-      const rows = await queryIrisAnnexH1Tx(tx, { fromDate: req.fromDate, toDate: req.toDate });
+      const rows = await queryIrisAnnexH1Tx(tx, req);
 
       return {
         engineId: req.engineId, title: 'FBR IRIS Annexure H1 — Stock & Output Sales Tax',
@@ -60,6 +72,10 @@ export async function runTaxAndWhtEngine(
       };
     }
 
+    if (variant !== 'gst_summary') {
+      return gstReport(tx, req, variant);
+    }
+
     const [invRows, billRows] = await Promise.all([
       queryTaxDocumentsTx(tx, 'sales', req),
       queryTaxDocumentsTx(tx, 'purchases', req),
@@ -73,7 +89,7 @@ export async function runTaxAndWhtEngine(
 
     return {
       engineId: req.engineId,
-      title: 'GST / ADT / FED & IRIS Tax Return Summary',
+      title: 'GST Return Summary',
       presetName: req.presetName ?? 'GST Return Summary',
       basis: req.basis,
       generatedAt: new Date().toISOString(),
@@ -95,6 +111,14 @@ export async function runTaxAndWhtEngine(
     };
   }
 
+  if (variant.startsWith('wht_sales_') || variant.startsWith('wht_bills_')) {
+    return whtDocumentsReport(tx, req, variant);
+  }
+
+  if (variant !== 'wht_summary') {
+    return whtSummaryReport(tx, req, variant);
+  }
+
   const [payments, receipts] = await Promise.all([
     queryWithholdingTx(tx, 'supplier', req),
     queryWithholdingTx(tx, 'customer', req),
@@ -107,7 +131,7 @@ export async function runTaxAndWhtEngine(
   return {
     engineId: req.engineId,
     title: 'Withholding Tax (WHT) Compliance Register',
-    presetName: req.presetName ?? 'Bills with WHT Deductions (By Date)',
+    presetName: req.presetName ?? 'WHT Deduction and Payment Summary',
     basis: req.basis,
     generatedAt: new Date().toISOString(),
     emptyReason: rows.length === 0 ? 'empty_period' : 'ok',

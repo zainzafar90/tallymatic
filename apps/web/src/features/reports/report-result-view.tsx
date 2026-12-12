@@ -70,7 +70,7 @@ export function ReportResultView({ result, sort, onSort }: ResultProps) {
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row, idx) => (
-                <tr key={idx} className="hover:bg-zinc-50 dark:hover:bg-white/[3%]">
+                <tr key={idx} className={typeof row.groupTotal === 'number' ? 'bg-emerald-50 font-medium dark:bg-emerald-500/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[3%]'}>
                   {result.columns.map((c) => (
                     <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 ${c.type === 'number' ? 'font-mono-num text-end' : ''}`}>
                       {c.type === 'number' ? <bdi dir="ltr">{cell(c.key, row) ?? '-'}</bdi> : cell(c.key, row) ?? '-'}

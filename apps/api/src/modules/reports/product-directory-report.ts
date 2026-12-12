@@ -1,16 +1,15 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { masterFieldFilter } from './master-field-filter.js';
+import { and, eq, sql } from 'drizzle-orm';
 import { categories, products, productUoms, uoms, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { resolveCategorySubtreeIdsTx } from '../masters/category-tree.helper.js';
+import { reportProductFilterTx } from './report-product-filter.js';
 import { reportTable } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
 export async function reportProductsTx(tx: TezAccountTx, req: ReportRunRequest) {
-  const categoryIds = req.categoryId && await resolveCategorySubtreeIdsTx(tx, req.organizationId, [req.categoryId]);
-
   return and(
-    eq(products.organizationId, req.organizationId), req.productId ? eq(products.id, req.productId) : undefined,
-    categoryIds ? inArray(products.categoryId, categoryIds) : undefined
+    eq(products.organizationId, req.organizationId), await reportProductFilterTx(tx, req),
+    masterFieldFilter(products.customFields, req)
   );
 }
 

@@ -1,3 +1,4 @@
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import type { DocumentDraftRef } from '@tezaccount/shared';
 import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { eq } from 'drizzle-orm';
@@ -12,13 +13,13 @@ import { postJournalInTx } from './journal-writer.js';
 
 export { reverseJournalEntry } from './journal-reversal.service.js';
 
-function resolveSideMinor(minorStr: string | undefined, major: string | number | undefined): bigint {
+function resolveSideMinor(minorStr: string | undefined, major: string | number | undefined, scale: number): bigint {
   if (minorStr !== undefined) {
     return minorStringToBigInt(minorStr);
   }
 
   if (major !== undefined) {
-    return toMinor(major);
+    return toMinor(major, scale);
   }
 
   return 0n;
@@ -39,6 +40,7 @@ export async function postManualJournal(
       execute: async () => {
         await consumeDocumentDraftTx(tx, input, 'journal');
 
+        const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const acctRows = await tx.select().from(accounts).where(eq(accounts.organizationId, organizationId));
         const acctByCode = new Map(acctRows.map((a) => [a.code, a]));
@@ -61,8 +63,8 @@ export async function postManualJournal(
           return {
             accountCode: line.accountCode,
             description: line.description ?? payload.memo,
-            debitBaseMinor: resolveSideMinor(line.debitMinor, line.debitMajor),
-            creditBaseMinor: resolveSideMinor(line.creditMinor, line.creditMajor),
+            debitBaseMinor: resolveSideMinor(line.debitMinor, line.debitMajor, baseDigits),
+            creditBaseMinor: resolveSideMinor(line.creditMinor, line.creditMajor, baseDigits),
             businessUnitId: line.businessUnitId,
             projectId: line.projectId,
           };

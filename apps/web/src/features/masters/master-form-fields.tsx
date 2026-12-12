@@ -175,6 +175,19 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
           <Select label={t('masters:form.defaultCash')} value={form.cashAccountId} options={cashOptions} onChange={(v) => onChange('cashAccountId', v)} />
         </>
       )}
+      {entity !== 'units' && (
+        <details className="text-sm text-zinc-800 dark:text-zinc-100">
+          <summary className="cursor-pointer font-medium">{t('masters:form.reportFields')}</summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {form.customFields.map((value, index) => (
+              <Input
+                key={index} label={t('masters:form.field', { index: index + 1 })} value={value} maxLength={80}
+                onChange={event => onChange('customFields', form.customFields.map((v, i) => i === index ? event.target.value : v))}
+              />
+            ))}
+          </div>
+        </details>
+      )}
     </>
   );
 }

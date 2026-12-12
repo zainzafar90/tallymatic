@@ -1,14 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   accounts,
-  businessUnits,
   journalEntries,
   journalLines,
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { NotFoundError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { journalFilterClauses, sumFilteredDebit, type JournalListOptions } from './journal-filter.helper.js';
@@ -130,87 +128,6 @@ export async function listJournalEntriesAndAccounts(
           reversalOfEntryId: entry.reversalOfEntryId,
           totalDebit: minorToNumber(debitByEntry.get(entry.id) ?? 0n),
         })),
-      };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
-}
-
-export async function getJournalEntryDetail(
-  db: TezAccountDb,
-  organizationId: string,
-  journalId: string,
-  actor?: LedgerActorContext
-) {
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const [entry, hideCostPolicy] = await Promise.all([
-        tx
-          .select()
-          .from(journalEntries)
-          .where(and(eq(journalEntries.id, journalId), eq(journalEntries.organizationId, organizationId)))
-          .limit(1)
-          .then((r) => r[0]),
-        actor
-          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
-          : Promise.resolve(false),
-      ]);
-      const hideCost = Boolean(actor?.hideCostAndMargin || hideCostPolicy);
-      const canViewBanks = canActorViewBankDetails(actor);
-
-      if (!entry) {
-        throw new NotFoundError('Journal entry not found');
-      }
-
-      const [lines, acctRows, unitRows, origEntry] = await Promise.all([
-        tx.select().from(journalLines)
-          .where(and(eq(journalLines.journalEntryId, entry.id), eq(journalLines.organizationId, organizationId)))
-          .orderBy(asc(journalLines.lineNo)),
-        tx.select({ id: accounts.id, code: accounts.code, name: accounts.name, isBankOrCash: accounts.isBankOrCash }).from(accounts).where(eq(accounts.organizationId, organizationId)),
-        tx.select({ id: businessUnits.id, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
-        hideCost && entry.reversalOfEntryId
-          ? tx.select({ voucherType: journalEntries.voucherType }).from(journalEntries)
-              .where(and(eq(journalEntries.id, entry.reversalOfEntryId), eq(journalEntries.organizationId, organizationId)))
-              .limit(1).then((r) => r[0])
-          : Promise.resolve(undefined),
-      ]);
-      const acctById = new Map(acctRows.map((a) => [a.id, a]));
-      const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
-      const entryCodes = lines.map((l) => acctById.get(l.accountId)?.code ?? '');
-      const effectiveType = origEntry?.voucherType ?? entry.voucherType;
-      const maskWholeEntry = hideCost && isCostOnlyJournalEntry(effectiveType, entryCodes);
-
-      return {
-        hideCostAndMargin: hideCost,
-        entry: {
-          id: entry.id,
-          voucherType: entry.voucherType,
-          voucherNo: entry.voucherNo,
-          entryDate: entry.entryDate,
-          reference: entry.reference ?? '',
-          memo: entry.memo ?? '',
-          status: entry.status,
-          reversalOfEntryId: entry.reversalOfEntryId,
-          reversedByEntryId: entry.reversedByEntryId,
-        },
-        lines: maskWholeEntry
-          ? []
-          : lines
-              .filter((l) => canViewBanks || !acctById.get(l.accountId)?.isBankOrCash)
-              .map((l) => {
-                const acct = acctById.get(l.accountId);
-
-                return {
-                  id: l.id, lineNo: l.lineNo, accountCode: acct?.code ?? '',
-                  accountName: acct?.name ?? 'Account',
-                  divisionName: l.businessUnitId ? (unitById.get(l.businessUnitId) ?? 'General') : 'General',
-                  description: l.description ?? '',
-                  debit: minorToNumber(l.debitBaseMinor), credit: minorToNumber(l.creditBaseMinor),
-                };
-              })
-              .filter((l) => !hideCost || !COST_SENSITIVE_NOMINAL_CODES.has(l.accountCode)),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { goodsReceiptLines, journalEntries, salesInvoices, stockLots, supplierBills, type TezAccountTx } from '@tezaccount/db';
+import { customers, goodsReceiptLines, journalEntries, salesInvoices, stockLots, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
+import { listNumberRange } from '../../infra/list-range.helper.js';
 
 interface Period {
   fromDate?: string;
@@ -15,40 +16,70 @@ function periodMovement(date: string, voidDate: string | null, period: Period) {
   return Number(included(date)) - Number(Boolean(voidDate && included(voidDate)));
 }
 
-export async function queryTaxDocumentsTx(tx: TezAccountTx, side: 'sales' | 'purchases', period: Period) {
+interface DocumentFilters extends Period {
+  partyId?: string;
+  customerIds?: string[];
+  supplierIds?: string[];
+  docType?: string;
+  numberFrom?: string;
+  numberTo?: string;
+}
+
+export async function queryTaxDocumentsTx(
+  tx: TezAccountTx, side: 'sales' | 'purchases', period: DocumentFilters, mode: 'net' | 'movements' = 'net'
+) {
   const sales = side === 'sales';
   const doc = sales ? salesInvoices : supplierBills;
   const date = sales ? salesInvoices.invoiceDate : supplierBills.billDate;
+  const party = sales ? customers : suppliers;
+  const partyId = sales ? salesInvoices.customerId : supplierBills.supplierId;
+  const partyIds = sales ? period.customerIds : period.supplierIds;
+  const docNumber = sales ? salesInvoices.invoiceNumber : supplierBills.billNumber;
   const rows = await tx.select({
     id: doc.id, date, status: doc.status, docType: doc.docType, voidDate: journalEntries.entryDate,
-    docNumber: sales ? salesInvoices.invoiceNumber : supplierBills.billNumber,
-    partyId: sales ? salesInvoices.customerId : supplierBills.supplierId,
+    docNumber, reference: doc.reference, partyId, party: party.businessName, account: party.accountNumber, ntn: party.ntn, stn: party.stn,
     taxable: sales ? sql`${salesInvoices.subtotalMinor} - ${salesInvoices.discountMinor}`.mapWith(BigInt) : supplierBills.subtotalMinor,
     tax: doc.taxMinor, total: doc.totalMinor,
   }).from(doc)
+    .innerJoin(party, eq(party.id, partyId))
     .leftJoin(journalEntries, eq(journalEntries.id, doc.voidedByJournalId))
     .where(and(
       inArray(doc.status, TAX_STATUSES), ne(doc.origin, 'opening_balance'),
       inArray(doc.docType, sales ? ['SI', 'SC'] : ['VI', 'VC']),
+      period.partyId ? eq(partyId, period.partyId) : undefined,
+      partyIds ? inArray(partyId, partyIds) : undefined,
+      period.docType ? eq(doc.docType, period.docType) : undefined,
+      listNumberRange(docNumber, period.numberFrom, period.numberTo),
       period.toDate ? lte(date, period.toDate) : undefined,
       period.fromDate ? or(gte(date, period.fromDate), gte(journalEntries.entryDate, period.fromDate)) : undefined,
     ));
 
-  return rows.flatMap(row => {
-    const movement = periodMovement(row.date, row.voidDate, period);
-
-    if (!movement || (row.status === 'voided' && !row.voidDate)) {
+  return rows.flatMap(({ status, date, voidDate, ...row }) => {
+    if (status === 'voided' && !voidDate) {
       return [];
     }
 
-    const sign = row.docType === 'SC' || row.docType === 'VC' ? -movement : movement;
-    const multiplier = BigInt(sign);
+    function movement(effectiveDate: string, direction: number) {
+      const sign = row.docType === 'SC' || row.docType === 'VC' ? -direction : direction;
+      const multiplier = BigInt(sign);
 
-    return [{
-      id: row.id, partyId: row.partyId, docType: row.docType, docNumber: row.docNumber, sign,
-      date: movement < 0 && row.voidDate ? row.voidDate : row.date,
-      taxable: row.taxable * multiplier, tax: row.tax * multiplier, total: row.total * multiplier,
-    }];
+      return {
+        ...row, sign, date: effectiveDate,
+        taxable: row.taxable * multiplier, tax: row.tax * multiplier, total: row.total * multiplier,
+      };
+    }
+
+    const net = periodMovement(date, voidDate, period);
+
+    if (net) {
+      return [movement(net < 0 && voidDate ? voidDate : date, net)];
+    }
+
+    if (mode === 'movements' && voidDate && voidDate !== date && periodMovement(date, null, period)) {
+      return [movement(date, 1), movement(voidDate, -1)];
+    }
+
+    return [];
   });
 }
 

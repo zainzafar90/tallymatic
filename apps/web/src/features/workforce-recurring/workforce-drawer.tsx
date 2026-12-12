@@ -88,7 +88,7 @@ export function WorkforceDrawer({
             />
             <div className="grid grid-cols-2 gap-3">
               <Input label={t('drawer.periodStart')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
-              <Input label={t('drawer.periodEnd')} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+              <Input label={t('drawer.periodEnd')} type="date" min={startDate} max={kind === 'accrue' ? data.today : undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
             </div>
             {kind === 'target' && (
               <Input label={t('drawer.revenueTarget')} isMono value={targetMajor} onChange={(e) => setTargetMajor(e.target.value)} required />
