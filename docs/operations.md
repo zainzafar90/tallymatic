@@ -1,8 +1,16 @@
 # Verifying a TezAccount release
 
-Use the SHA of the branch with a successful Verification workflow. Review the
-GitHub job for PostgreSQL, schema replay and Chromium results. Keep a copy of
-the last successful deployment ID for each environment.
+Pushing a release tag such as `v1.2.3` starts **Verify TezAccount**. Ordinary
+branch pushes, pull requests and prerelease tags such as `v1.2.3-rc.1` skip
+hosted CI. Use `pnpm check` for routine local verification.
+
+Once this workflow is on the default branch, you can also open **Actions →
+Verify TezAccount → Run workflow** and select the branch to check on demand.
+Neither trigger deploys the application.
+
+Before deploying, confirm the successful run covers the exact commit you
+intend to release. Review PostgreSQL, schema replay and Chromium results.
+Keep a copy of the last successful deployment ID for each environment.
 
 ## Before each rollout
 
