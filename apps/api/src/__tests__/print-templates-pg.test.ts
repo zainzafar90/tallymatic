@@ -9,7 +9,7 @@ const first = { id: crypto.randomUUID(), type: 'VI', style: 'a4', name: 'Office'
 
 describe('Named print templates', () => {
   it('validates every supported document and style pairing in full Smart Settings', () => {
-    expect(Object.keys(PRINT_STYLES)).toHaveLength(12);
+    expect(Object.keys(PRINT_STYLES)).toHaveLength(15);
     expect(smartPreferencesSchema.parse({ printTemplates: templates }).printTemplates).toEqual(templates);
     expect(smartPreferencesSchema.parse({}).printTemplates).toBeUndefined();
   });
@@ -39,7 +39,10 @@ describe('Named print templates', () => {
       [{ ...first, type: 'GRNPO', style: 'mini80mm' }],
       [{ ...first, type: 'GRNVI', style: 'mini80mm' }],
       [{ ...first, type: 'SI', style: 'delivery_note' }],
-      [{ ...first, type: 'PRD' }],
+      [{ ...first, type: 'PRD', style: 'urdu' }],
+      [{ ...first, type: 'SUP', style: 'delivery_note' }],
+      [{ ...first, type: 'CUS', style: 'mini' }],
+      [{ ...first, type: 'unknown' }],
     ]) {
       expect((await save({ printTemplates: rows })).status).toBe(400);
     }

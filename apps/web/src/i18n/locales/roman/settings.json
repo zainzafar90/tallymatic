@@ -25,6 +25,9 @@
       "mini80mm": "80 mm thermal"
     },
     "types": {
+      "CUS": "Customer ka card",
+      "SUP": "Supplier ka card",
+      "PRD": "Product ka card",
       "SI": "Sales Invoice",
       "SC": "Sales Credit Note",
       "SO": "Sales Order",

@@ -14,6 +14,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { PartyMasterDrawer, type PartyEditorTarget } from '../masters/party-master-drawer';
+import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { useSupplierDirectory } from '../masters/party-directory.api';
 import { usePurchasesOverview } from './purchases.queries';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
@@ -37,6 +38,7 @@ export function PurchaseSuppliersPage({
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['purchases', 'common']);
   const filters = useDirectoryFilters('party');
+  const cards = useMasterCardPrint();
   const { list, sort } = filters;
   const [statementId, setStatementId] = useState<string | null>(initialSupplierId ?? null);
   const [paySupplierId, setPaySupplierId] = useState<string | null>(null);
@@ -115,7 +117,10 @@ export function PurchaseSuppliersPage({
             {pending && <tr><td colSpan={6} className="px-4 py-3" role="status">{t('suppliers.loading')}</td></tr>}
             {!pending && suppliers.map((s) => (
               <tr key={s.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                <td className="font-mono-num px-4 py-3 text-zinc-500">{s.accountNumber}</td>
+                <td className="px-4 py-3 text-zinc-500">
+                  <span className="block font-mono-num">{s.accountNumber}</span>
+                  {cards.button('suppliers', s.id, s.accountNumber)}
+                </td>
                 <td className="px-4 py-3">
                   <button
                     type="button"
@@ -151,6 +156,7 @@ export function PurchaseSuppliersPage({
       </div>
 
       <PaginationBar page={list.page} pageSize={list.pageSize} total={totalSuppliers} onPageChange={list.setPage} />
+      {cards.preview}
 
       <SupplierStatementModal supplierId={statementId} onClose={() => setStatementId(null)} />
       {paySupplierId && purchQuery.isError && <QueryErrorState title={t('suppliers.loadFailed')} error={purchQuery.error} onRetry={() => void purchQuery.refetch()} />}

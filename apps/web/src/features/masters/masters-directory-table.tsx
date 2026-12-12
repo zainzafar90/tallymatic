@@ -6,6 +6,7 @@ import { SortableHeader, type SortDir } from '../../components/ui/sortable-heade
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { DirectoryRow } from './masters-directory-rows';
+import { useMasterCardPrint } from './use-master-card-print';
 
 export interface MastersDirectoryTableProps {
   rows: DirectoryRow[];
@@ -34,6 +35,7 @@ export function MastersDirectoryTable({
   onToggleStatus,
 }: MastersDirectoryTableProps) {
   const { t } = useTranslation(['masters', 'common']);
+  const cards = useMasterCardPrint();
 
   return (
     <TableContainer>
@@ -91,7 +93,10 @@ export function MastersDirectoryTable({
           ) : (
             rows.map((row) => (
               <tr key={row.id}>
-                <td className="px-4 py-3 font-mono-num text-xs text-zinc-500">{row.code}</td>
+                <td className="px-4 py-3 text-xs text-zinc-500">
+                  <span className="block font-mono-num">{row.code}</span>
+                  {cards.button(row.entity, row.id, row.code)}
+                </td>
                 <td className="px-4 py-3 font-medium text-zinc-950 dark:text-white">{row.name}</td>
                 {isProducts ? (
                   <>
@@ -127,6 +132,7 @@ export function MastersDirectoryTable({
           )}
         </tbody>
       </table>
+      {cards.preview}
     </TableContainer>
   );
 }

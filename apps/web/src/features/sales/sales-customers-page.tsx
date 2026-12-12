@@ -14,6 +14,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { PartyMasterDrawer, type PartyEditorTarget } from '../masters/party-master-drawer';
+import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { CustomerStatementModal } from './customer-statement-modal';
 import { useSalesCustomers } from './sales-register.queries';
 
@@ -35,6 +36,7 @@ export function SalesCustomersPage({
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common']);
   const filters = useDirectoryFilters('party');
+  const cards = useMasterCardPrint();
   const { list, sort } = filters;
   const [statementId, setStatementId] = useState<string | null>(initialCustomerId ?? null);
   const [editor, setEditor] = useState<PartyEditorTarget | null>(null);
@@ -107,7 +109,10 @@ export function SalesCustomersPage({
             {pending && <tr><td colSpan={7} className="px-4 py-3" role="status">{t('customers.loading')}</td></tr>}
             {!pending && customers.map((c) => (
               <tr key={c.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                <td className="font-mono-num px-4 py-3 text-zinc-500">{c.accountNumber}</td>
+                <td className="px-4 py-3 text-zinc-500">
+                  <span className="block font-mono-num">{c.accountNumber}</span>
+                  {cards.button('customers', c.id, c.accountNumber)}
+                </td>
                 <td className="px-4 py-3">
                   <button
                     type="button"
@@ -148,6 +153,7 @@ export function SalesCustomersPage({
       <PaginationBar page={list.page} pageSize={list.pageSize} total={totalCustomers} onPageChange={list.setPage} />
 
       <CustomerStatementModal customerId={statementId} onClose={() => setStatementId(null)} />
+      {cards.preview}
       {editor && <PartyMasterDrawer entity="customers" target={editor} onClose={() => setEditor(null)} />}
     </div>
   );

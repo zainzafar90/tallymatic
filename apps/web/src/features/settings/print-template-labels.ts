@@ -25,6 +25,9 @@ export function usePrintTemplateLabels() {
       VP: t('namedPrint.types.VP'),
       GRNPO: t('namedPrint.types.GRNPO'),
       GRNVI: t('namedPrint.types.GRNVI'),
+      CUS: t('namedPrint.types.CUS'),
+      SUP: t('namedPrint.types.SUP'),
+      PRD: t('namedPrint.types.PRD'),
     },
   };
 }

@@ -8,6 +8,7 @@ const delivery = ['delivery_note'] as const;
 export const PRINT_STYLES = {
   SI: invoice, SC: invoice, SO: voucher, SR: voucher, GDNSI: delivery, GDNSO: voucher,
   VI: voucher, VC: voucher, PO: voucher, VP: voucher, GRNPO: receipt, GRNVI: receipt,
+  CUS: voucher, SUP: voucher, PRD: voucher,
 };
 
 const fields = {
@@ -20,7 +21,7 @@ const fields = {
 const templateSchema = z.union([
   z.object({ ...fields, type: z.enum(['SI', 'SC']), style: z.enum(invoice) }),
   z.object({ ...fields, type: z.literal('GDNSI'), style: z.enum(delivery) }),
-  z.object({ ...fields, type: z.enum(['SO', 'SR', 'GDNSO', 'VI', 'VC', 'PO', 'VP']), style: z.enum(voucher) }),
+  z.object({ ...fields, type: z.enum(['SO', 'SR', 'GDNSO', 'VI', 'VC', 'PO', 'VP', 'CUS', 'SUP', 'PRD']), style: z.enum(voucher) }),
   z.object({ ...fields, type: z.enum(['GRNPO', 'GRNVI']), style: z.enum(receipt) }),
 ]);
 

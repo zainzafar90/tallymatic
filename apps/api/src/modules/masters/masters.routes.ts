@@ -8,6 +8,7 @@ import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { canActorViewPublicKhata, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createBusinessUnit, updateBusinessUnit } from './business-unit-masters.service.js';
 import { createCustomer, updateCustomer } from './customer-masters.service.js';
+import { createMasterCardRoutes } from './master-card.routes.js';
 import { getMastersOverview } from './masters.query.js';
 import { createProduct, updateProduct } from './product-masters.service.js';
 import { createSupplier, updateSupplier } from './supplier-masters.service.js';
@@ -17,6 +18,7 @@ const idParamSchema = z.object({ id: z.string().uuid() });
 export function createMastersRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.route('/', createMasterCardRoutes(db));
   router.post('/api/masters/*', requireRoles('owner', 'manager'));
   router.patch('/api/masters/*', requireRoles('owner', 'manager'));
 

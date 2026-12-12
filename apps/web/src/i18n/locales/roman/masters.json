@@ -1,5 +1,6 @@
 {
   "directory": "Directory",
+  "printCard": "Card print karein",
   "tabs": {
     "customers": "Customers",
     "suppliers": "Suppliers",
