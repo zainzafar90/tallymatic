@@ -16,6 +16,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Audit report coverage', () => {
     const directory = await executeReportEngine(db, allowed);
 
     expect(directory.rows).toHaveLength(1);
+    const member = directory.rows[0];
+    const memberName = String(member?.name).toUpperCase();
+    const salePriceMode = member?.fixedSaleRate === 'Yes' ? 'fixed' : 'editable';
+
+    expect((await executeReportEngine(db, { ...allowed, memberName, salePriceMode })).rows).toEqual(directory.rows);
+    expect((await executeReportEngine(db, { ...allowed, memberName: '%_' })).rows).toEqual([]);
+    expect((await executeReportEngine(db, { ...allowed, salePriceMode: salePriceMode === 'fixed' ? 'editable' : 'fixed' })).rows).toEqual([]);
     expect(Object.keys(directory.rows[0] ?? {})).toEqual(['name', 'role', 'admin', 'fixedSaleRate', 'fixedDiscount']);
     await expect(executeReportEngine(db, { ...allowed, presetName: 'audit_log' })).rejects.toThrow(/audit_log/);
     await expect(executeReportEngine(db, { ...params, actorPermissions: { audit_log: ['view'] } })).rejects.toThrow(/user_policies/);

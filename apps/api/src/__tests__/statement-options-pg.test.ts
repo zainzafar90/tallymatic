@@ -43,7 +43,7 @@ function historicalCheque(orgId: string, id: string, past: string) {
 
     const historicalId = crypto.randomUUID();
 
-    await tx.insert(postDatedCheques).values({ ...source, id: historicalId, chequeNumber: historicalId, createdAt: stamp });
+    await tx.insert(postDatedCheques).values({ ...source, id: historicalId, chequeNumber: historicalId, chequeDate: past, createdAt: stamp });
     await tx.insert(auditLogs).values({
       organizationId: orgId, entityType: 'post_dated_cheque', entityId: historicalId, eventType: 'create',
       createdAt: stamp, diffJson: { status: 'received' },

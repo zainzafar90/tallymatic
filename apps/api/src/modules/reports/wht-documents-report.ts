@@ -21,8 +21,8 @@ async function withholdingAllocations(tx: TezAccountTx, req: ReportRunRequest, s
       rateCode: sales ? sql<null>`null` : supplierPayments.whtRateCode,
       allocated: a.allocatedAmountMinor, cash: a.cashAmountMinor, settlementId: settlement.id,
     }).from(a)
-      .innerJoin(settlement, eq(a.settlementId, settlement.id))
-      .leftJoin(journalEntries, eq(journalEntries.id, settlement.voidedByJournalId))
+      .innerJoin(settlement, and(eq(settlement.organizationId, req.organizationId), eq(a.settlementId, settlement.id)))
+      .leftJoin(journalEntries, and(eq(journalEntries.organizationId, req.organizationId), eq(journalEntries.id, settlement.voidedByJournalId)))
       .where(and(
         eq(a.organizationId, req.organizationId), eq(a.settlementType, sales ? 'SR' : 'VP'), inArray(a.documentId, ids.slice(i, i + 10000)),
         active, gt(settlement.whtAmountMinor, 0n), req.toDate ? lte(date, req.toDate) : undefined,

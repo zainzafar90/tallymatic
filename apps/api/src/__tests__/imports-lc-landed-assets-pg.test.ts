@@ -1,3 +1,4 @@
+import { importReport } from '../modules/reports/import-report.js';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
@@ -133,6 +134,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Phase 2 & 3 Imports (LC + Exact Land
       exactChargesByLayerMajor: { [layerA.id]: '100000.00', [layerB.id]: '50000.00' },
       creditAccountCode: NOMINAL_CODES.LANDED_COST_CLEARING,
     });
+
+    const detail = (filters = {}) => withTenantTx(appDb, orgId, tx => importReport(tx, {
+      organizationId: orgId, engineId: 'landed_cost_lc', basis: 'accrual', dataset: 'sales', fromDate: today, ...filters,
+    }, 'landed_cost'));
+    const report = await detail();
+
+    expect(report.totals).toEqual({ entries: 1, total: 150000 });
+    expect(report.rows).toHaveLength(2);
+    expect(report.rows.find(r => r.layer === layerA.id)).toMatchObject({ amount: 100000, capitalized: 100000, catchup: 0 });
+    expect(report.rows.find(r => r.layer === layerB.id)).toMatchObject({ amount: 50000, nominal: NOMINAL_CODES.LANDED_COST_CLEARING });
+    expect((await detail({ supplierIds: [foreignSupId] })).rows).toEqual([]);
+    expect((await detail({ nominalIds: [crypto.randomUUID()] })).rows).toEqual([]);
 
     const tbAfterLnd = await getTrialBalanceFromPg(appDb, orgId);
 

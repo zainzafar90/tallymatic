@@ -93,3 +93,44 @@ export function periodicBalanceSheet(req: ReportRunRequest, period: TrialBalance
     { key: 'movement', label: 'Net Movement', type: 'number' }, { key: 'closing', label: 'Closing Balance', type: 'number' },
   ], rows, { assets: amount(assets), liabilitiesAndEquity: amount(other), balanced: assets === other ? 'Yes' : 'No' });
 }
+
+export async function openingWindow(
+  req: ReportRunRequest, variant: string, digits: number, trial: (from?: string, to?: string) => Promise<TrialBalanceReport>
+) {
+  const initial = new Map<string, bigint>();
+  const enabled = req.fromDate && (variant === 'balance_sheet' || variant === 'trial_balance');
+
+  if (enabled && req.fromDate) {
+    const before = new Date(Date.parse(req.fromDate) - 86400000).toISOString().slice(0, 10);
+    const prior = await trial(undefined, before);
+
+    for (const row of prior.rows) {
+      const sign = variant === 'balance_sheet' && row.category !== 'asset' ? -1n : 1n;
+
+      initial.set(row.accountCode, sign * (row.netDebitMinor - row.netCreditMinor));
+    }
+
+    if (variant === 'balance_sheet') {
+      initial.set('CY-PNL', deriveProfitAndLossFromTb(prior, req.businessUnitId).netProfitMinor);
+    }
+  }
+
+  function values(code: string, closing: bigint) {
+    const result: Record<string, number> = {};
+
+    if (enabled) {
+      const opening = initial.get(code) ?? 0n;
+
+      result.opening = minorToNumber(opening, digits);
+      result.movement = minorToNumber(closing - opening, digits);
+    }
+
+    return result;
+  }
+
+  const columns = enabled ? [
+    { key: 'opening', label: 'Opening Balance', type: 'number' }, { key: 'movement', label: 'Net Movement', type: 'number' },
+  ] as const : [];
+
+  return { columns, values };
+}

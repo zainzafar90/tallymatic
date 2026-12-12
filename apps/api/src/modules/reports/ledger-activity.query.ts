@@ -14,11 +14,21 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
   const settled = links.length ? sql`${entry.id} = ANY(${sql.param([...settlements.keys()])}::uuid[])` : undefined;
   const period = reportPeriod(entry.entryDate, req);
   const cashOnly = or(isNotNull(line.cashSettledAt), inArray(entry.voucherType, [...CASH_BASIS_VOUCHER_TYPES]));
-  const match = and(matchesSelection(accounts.id, req.nominalId, req.nominalIds), matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds));
+  const match = and(
+    matchesSelection(accounts.id, req.nominalId, req.nominalIds),
+    matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds),
+    canViewBanks ? undefined : eq(accounts.isBankOrCash, false),
+    req.businessUnitId ? eq(line.businessUnitId, req.businessUnitId) : undefined,
+    req.branchId ? eq(line.branchId, req.branchId) : undefined,
+    req.projectId ? eq(line.projectId, req.projectId) : undefined,
+  );
   const rows = await tx.select({
+    accountId: line.accountId,
     selected: match ? sql<boolean>`${match}` : sql<boolean>`true`,
     businessUnitId: line.businessUnitId, projectId: line.projectId,
     journalEntryId: entry.id, entryDate: entry.entryDate, voucherNo: entry.voucherNo, voucherType: entry.voucherType,
+    currency: entry.currencyCode, rate: entry.exchangeRate, reversal: entry.reversalOfEntryId,
+    createdAt: entry.createdAt, postedAt: entry.postedAt,
     reference: entry.reference, memo: entry.memo, status: entry.status, description: line.description,
     debitBaseMinor: line.debitBaseMinor, creditBaseMinor: line.creditBaseMinor, code: accounts.code, account: accounts.name,
   }).from(line)
@@ -26,10 +36,6 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
     .innerJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, line.accountId)))
     .where(and(
       eq(line.organizationId, org), inArray(entry.status, ['posted', 'reversed']),
-      canViewBanks ? undefined : eq(accounts.isBankOrCash, false),
-      req.businessUnitId ? eq(line.businessUnitId, req.businessUnitId) : undefined,
-      req.branchId ? eq(line.branchId, req.branchId) : undefined,
-      req.projectId ? eq(line.projectId, req.projectId) : undefined,
       cash ? or(settled, and(period, match, cashOnly)) : and(period, match)
     )).orderBy(entry.entryDate, entry.createdAt, entry.id, line.lineNo);
 

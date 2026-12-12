@@ -1,3 +1,4 @@
+import { MemberReportFilters } from './member-report-filters';
 import { ReportMultiSelect } from './report-multi-select';
 import { createCatalogLookup, reportFilters } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
@@ -89,11 +90,13 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
     bills || trade || (fields.combined && values.accountRole !== 'customer'),
   ];
   const all = t('sales:invoices.filters.all');
+  const range = fields.dates && (!fields.asOf || fields.datedBalance);
 
   return (
     <>
-      {fields.dates && !fields.asOf && <ReportDateRange comparative={fields.comparative} fromDate={values.fromDate} toDate={values.toDate} onChange={onChange} />}
-      {fields.dates && !fields.asOf && (
+      {fields.variant === 'organization_users' && <MemberReportFilters values={values} onChange={onChange} />}
+      {range && <ReportDateRange comparative={fields.comparative} fromDate={values.fromDate} toDate={values.toDate} onChange={onChange} />}
+      {range && (
         <Input type="date" label={t('common:fields.from')} value={values.fromDate ?? ''} onChange={e => onChange({ fromDate: e.target.value, includeOpening: e.target.value ? values.includeOpening : undefined })} />
       )}
       {fields.dates && (

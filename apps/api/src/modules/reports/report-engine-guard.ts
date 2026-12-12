@@ -114,6 +114,11 @@ export function requireOperationsAccess(engine: string, variant: string, hasAny:
     throw new ForbiddenError('Project budget reports require project access');
   }
 
+  if (engine === 'landed_cost_lc' && !hasAny(variant === 'lc_statement'
+    ? ['lc_reports', 'lc_register'] : ['landed_cost_reports', 'landed_cost_vouchers'])) {
+    throw new ForbiddenError('Import reports require access to the corresponding import records');
+  }
+
   if (engine === 'fixed_assets') {
     let source = 'asset_register';
 

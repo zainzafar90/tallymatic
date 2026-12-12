@@ -37,5 +37,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Customer and Product performance', (
     expect((await report('sales_product_field', { groupField: 2 })).rows).toMatchObject([{ ...amounts, field: 'Local' }]);
     expect((await report('sales_product_field', { groupField: 2, masterFields: [[], ['Retail'], [], []] })).rows).toEqual([]);
     expect((await report('sales_product_field')).rows).toMatchObject([{ ...amounts, field: null }]);
+    expect((await request('sales/credits', {
+      invoiceId, creditDate: today, restockType: 'good_stock', lines: [{ productId: line.productId, qty: 1 }],
+    })).status).toBe(201);
+    expect((await report('sales_customer_field', { groupField: 2 })).rows).toMatchObject([{ field: 'Retail', total: 0 }]);
+    expect((await report('sales_customer_field', { groupField: 2, excludeZero: true })).rows).toEqual([]);
   });
 });

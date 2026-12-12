@@ -614,9 +614,10 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const documents = (sales || bills) && (family !== 'wht' || taxSales || taxBills);
   const assembly = engineId === 'manufacturing_costing';
   const assets = engineId === 'fixed_assets';
+  const imports = engineId === 'landed_cost_lc';
   const project = engineId === 'projects_accounting' || variant === 'project_budget_comparative';
   const projectBank = ['project_payments', 'project_receipts', 'project_cash_flow', 'project_cash_summary'].includes(variant);
-  const nominal = variant === 'nominal_directory' || variant === 'nominal_activities' || variant === 'assembly_nominals' || variant === 'project_activity';
+  const nominal = variant === 'landed_cost' || variant === 'nominal_directory' || variant === 'nominal_activities' || variant === 'assembly_nominals' || variant === 'project_activity';
   const invoiceStatement = variant === 'customer_invoice_statement_detail';
   const includeOpening = variant.startsWith('combined_statement') || (projectBank && variant !== 'project_cash_summary')
     || variant === 'project_activity' || variant === 'bank_grouped';
@@ -632,7 +633,9 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const ledger = engineId === 'financial_statements' || engineId === 'ledger_activity';
   const scope = REPORT_ENGINES.find(e => e.id === engineId)?.partyScope;
   const balanceSummary = engineId === 'party_statements' && variant.endsWith('_summary');
-  const asOf = (warehouseStock && !INVENTORY_MOVEMENTS.includes(variant)) || family === 'aged' || ['commission_payable', 'commission_changes'].includes(variant) || ['balance_sheet', 'trial_balance', 'stock_valuation', 'bank_balances', 'serial_stock', 'serial_reconciliation', 'stock_quantity'].includes(variant)
+  const stockRisk = ['shelf_warranty', 'fefo_expiry', 'quarantine_stock'].includes(variant);
+  const datedBalance = ['balance_sheet', 'trial_balance'].includes(variant);
+  const asOf = stockRisk || (warehouseStock && !INVENTORY_MOVEMENTS.includes(variant)) || family === 'aged' || ['commission_payable', 'commission_changes'].includes(variant) || ['balance_sheet', 'trial_balance', 'stock_valuation', 'bank_balances', 'serial_stock', 'serial_reconciliation', 'stock_quantity'].includes(variant)
     || balanceSummary;
 
   function partyScope(): ReportEngineDefinition['partyScope'] {
@@ -640,7 +643,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
       return 'customer';
     }
 
-    if (bills || source && ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source)) {
+    if (imports || bills || source && ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source)) {
       return 'supplier';
     }
 
@@ -680,7 +683,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
       return 'products' as const;
     }
 
-    if (pivot || engineId === 'sales_register' || sellerCustomer || engineId === 'receivables_aging' || engineId === 'purchase_payables' ||
+    if (imports || taxBills || taxSales || pivot || engineId === 'sales_register' || sellerCustomer || engineId === 'receivables_aging' || engineId === 'purchase_payables' ||
       engineId === 'party_statements' || order || note) {
       const type = partyScope();
 
@@ -703,21 +706,21 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     || variant.startsWith('bills_products_') || ['sales_detail', 'sales_party_lines', 'sales_customer_products', 'sales_invoice_lines',
       'sales_products', 'sales_categories', 'sales_batches', 'sales_customer_history'].includes(variant);
   const directory = variant.endsWith('_directory');
-  const dates = engineId === 'budget_variance' || assembly || assets || (project && variant !== 'project_listing') || variant === 'audit_log' || (workforce && variant !== 'employee_rates') || Boolean(pivot) || warehouseStock || (engineId === 'party_statements' && !directory) || ledger || sales || bank || note || order || serial || asOf ||
+  const dates = engineId === 'warranty_claims_rma' || imports || engineId === 'budget_variance' || assembly || assets || (project && variant !== 'project_listing') || variant === 'audit_log' || (workforce && variant !== 'employee_rates') || Boolean(pivot) || warehouseStock || (engineId === 'party_statements' && !directory) || ledger || sales || bank || note || order || serial || asOf ||
     ['purchase_payables', 'receivables_aging', 'tax_compliance', 'wht_compliance'].includes(engineId);
 
   return {
-    variant, pivot, serial, asOf, dates: !rateList && variant !== 'nominal_directory' && dates, workforce, assets, project, nominal, includeOpening,
+    variant, pivot, serial, asOf, datedBalance, dates: !rateList && variant !== 'nominal_directory' && dates, workforce, assets, project, nominal, includeOpening,
     fieldSummary: salesAnalysis && variant.endsWith('_field'), assemblyMovement: variant.startsWith('assembly_quantities'), detailGroup, productGroup,
     saleType: ['seller_summary', 'seller_detail'].includes(variant), fieldSource: fieldSource(),
-    excludeZero: balanceSummary,
+    excludeZero: balanceSummary || variant === 'sales_customer_field',
     combined: engineId === 'party_statements' && family === 'combined',
     partyActivity: engineId === 'party_statements' && variant.endsWith('_activity'),
     includePdc: engineId === 'party_statements' && !directory && !invoiceStatement && variant !== 'customer_outstanding',
     comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
     sales: sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
       'receipts_by_creation', 'recovery_comparative', 'commission_seller_products'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
-    bills: bills || ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source ?? '') || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
+    bills: imports || bills || ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source ?? '') || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
     bank: bank || projectBank || Boolean(source?.startsWith('bank')),
     rateCode: rateList || variant === 'wht_deductions_rate' || variant.startsWith('wht_bills_deductions_'),
     regionCode: rateList, party: partyScope(),

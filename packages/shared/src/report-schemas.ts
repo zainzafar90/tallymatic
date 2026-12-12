@@ -14,6 +14,8 @@ const reportDocType = z.enum(['SI', 'SC', 'VI', 'VC']);
 const reportIds = z.array(z.string().uuid()).min(1).max(500).optional();
 
 export const runReportSchema = z.object({
+  memberName: z.string().trim().min(1).max(180).optional(),
+  salePriceMode: z.enum(['fixed', 'editable']).optional(),
   auditType: z.string().trim().min(1).max(32).optional(),
   auditEntityType: z.string().trim().min(1).max(48).optional(),
   auditUserId: auditUserIdSchema.optional(),
@@ -94,6 +96,7 @@ export const runReportSchema = z.object({
     && (!(value.compareFromDate || value.compareToDate) || (f.comparative
       && value.compareFromDate && value.compareToDate && value.compareFromDate <= value.compareToDate))
     && (!(value.auditType || value.auditEntityType || value.auditUserId) || f.variant === 'audit_log')
+    && (!(value.memberName || value.salePriceMode) || f.variant === 'organization_users')
     && (f.variant !== 'organization_users' || !(value.fromDate || value.toDate || value.branchId))
     && (f.variant !== 'nominal_directory' || !(value.fromDate || value.toDate || value.branchId))
     && (f.variant !== 'periodic_balance_sheet' || !value.branchId)

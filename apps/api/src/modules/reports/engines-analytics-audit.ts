@@ -59,7 +59,11 @@ export async function runAnalyticsAndAuditEngine(
     }).from(policy)
       .innerJoin(users, eq(users.id, policy.userId))
       .innerJoin(roles, and(eq(roles.organizationId, req.organizationId), eq(roles.id, policy.roleId)))
-      .where(eq(policy.organizationId, req.organizationId)).orderBy(users.name, policy.id);
+      .where(and(
+        eq(policy.organizationId, req.organizationId),
+        req.memberName ? sql`strpos(lower(${users.name}), lower(${req.memberName})) > 0` : undefined,
+        req.salePriceMode ? eq(policy.fixedSaleRate, req.salePriceMode === 'fixed') : undefined
+      )).orderBy(users.name, policy.id);
 
     return reportTable(req, [
       { key: 'name', label: 'Name' }, { key: 'role', label: 'Role' }, { key: 'admin', label: 'Organization Admin' },

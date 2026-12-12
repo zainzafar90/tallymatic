@@ -38,7 +38,8 @@ export async function buildLedgerActivityReport(
         lines: agg.lines,
         totalDebit: minorToNumber(agg.debit, baseDigits),
         totalCredit: minorToNumber(agg.credit, baseDigits),
-        status: je.status ?? '',
+        status: je.status ?? '', currency: je.currency, rate: je.rate, reversal: je.reversal ? 'Yes' : 'No',
+        createdAt: je.createdAt.toISOString(), postedAt: je.postedAt?.toISOString() ?? null,
       };
     });
 
@@ -59,6 +60,8 @@ export async function buildLedgerActivityReport(
         { key: 'totalDebit', label: 'Total Debit', type: 'number' },
         { key: 'totalCredit', label: 'Total Credit', type: 'number' },
         { key: 'status', label: 'Status', type: 'string' },
+        { key: 'currency', label: 'Currency' }, { key: 'rate', label: 'Exchange Rate' },
+        { key: 'reversal', label: 'Reversal' }, { key: 'createdAt', label: 'Created (UTC)' }, { key: 'postedAt', label: 'Posted (UTC)' },
       ],
       rows,
       totals: { vouchers: rows.length },

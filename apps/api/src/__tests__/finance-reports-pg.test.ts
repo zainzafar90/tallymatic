@@ -52,6 +52,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Management statements', () => {
     expect(trial.rows.find(r => r.code === codes.OWNER_CAPITAL)).toMatchObject({ credit: 100.01 });
     expect(trial.rows.find(r => r.code === codes.CURRENT_BANK)).toMatchObject({ credit: 6.6 });
 
+    for (const basis of ['accrual', 'cash']) {
+      const dated = await run('balance_sheet', { basis });
+      const standard = await run('balance_sheet', { basis, fromDate: undefined });
+
+      expect(dated.totals).toEqual(standard.totals);
+      expect(dated.rows.map(r => r.balance)).toEqual(standard.rows.map(r => r.balance));
+    }
+
+    expect(trial.rows.find(r => r.code === codes.CURRENT_BANK)).toMatchObject({ opening: 123.41, movement: -130.01 });
     expect(six.columns).toHaveLength(8);
     expect(six.rows.find(r => r.code === codes.CURRENT_BANK)).toMatchObject({
       openingDebit: 123.41, openingCredit: 0, debit: 50, credit: 180.01, closingDebit: 0, closingCredit: 6.6,
@@ -138,6 +147,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Management statements', () => {
     const journalSummary = await run('journal_day_book', { engineId: 'ledger_activity' });
 
     expect(journalSummary.rows).toHaveLength(3);
+    expect(journalSummary.rows[0]).toMatchObject({ currency: 'PKR', reversal: 'No', rate: '1.00000000' });
     expect(journalSummary.rows.every(row => row.totalCredit === row.totalDebit)).toBe(true);
     expect(directory.rows).toEqual([expect.objectContaining({ code: codes.CURRENT_BANK, currency: 'PKR', status: 'active' })]);
 

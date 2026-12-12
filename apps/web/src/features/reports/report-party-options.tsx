@@ -57,10 +57,10 @@ export function ReportPartyOptions({ fields, values, onChange }: Props) {
             type="checkbox" checked={Boolean(values.excludeZero)} className="size-4 accent-emerald-600"
             onChange={e => onChange({ excludeZero: e.target.checked })}
           />
-          {t('runner.excludeZero')}
+          {fields.fieldSummary ? t('runner.excludeNetZero') : t('runner.excludeZero')}
         </label>
       )}
-      {(canShow || values.includePdc) && (
+      {fields.includePdc && (canShow || values.includePdc) && (
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox" checked={Boolean(values.includePdc)} className="size-4 accent-emerald-600"

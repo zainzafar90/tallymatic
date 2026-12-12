@@ -47,6 +47,17 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Cash basis ledger activity', () => {
 
     expect(book.rows.some(r => r.type === 'SI')).toBe(true);
     expect(book.rows.every(r => r.totalDebit === r.totalCredit)).toBe(true);
+    const final = await request('sales/tranches', {
+      customerId, invoiceId, paymentDate: today, amountMajor: '1000.18', paymentMode: 'bank_transfer', bankAccountCode: codes.CURRENT_BANK,
+    });
+
+    expect(final.status).toBe(201);
+    const before = await run('financial_statements', 'trial_balance', { toDate: past });
+    const after = await run('financial_statements', 'trial_balance', range);
+
+    expect(before.rows.some(r => r.code === codes.SALES_INCOME)).toBe(false);
+    expect(after.rows.find(r => r.code === codes.SALES_INCOME)).toMatchObject({ credit: 1120.21, opening: 0, movement: -1120.21 });
+    expect((await run('ledger_activity', 'nominal_activities', { toDate: past })).rows.some(r => r.code === codes.SALES_INCOME)).toBe(false);
     await expect(executeReportEngine(db, {
       organizationId: orgId, actorRole: 'manager', actorPermissions: { analytical_reports: ['view'], cost_visibility: ['view'] },
       engineId: 'analytical_crosstab', presetName: 'bank_pivot', basis: 'accrual', dataset: 'sales',

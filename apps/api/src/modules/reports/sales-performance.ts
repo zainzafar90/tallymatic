@@ -45,7 +45,7 @@ export async function salesPerformance(tx: TezAccountTx, req: ReportRunRequest, 
   const columns: ReportExecutionResult['columns'] = byField ? [{ key: 'field', label: 'Field Value' }] : [
     { key: 'code', label: product ? 'Code' : 'Account #' }, { key: 'name', label: product ? 'Product' : 'Customer' },
   ];
-  const records = recency ? data.filter(row => row.last !== null) : data;
+  const records = data.filter(row => (!recency || row.last !== null) && (!req.excludeZero || row.gross !== row.credits));
 
   records.sort((a, b) => {
     if (recency && a.last !== b.last) {

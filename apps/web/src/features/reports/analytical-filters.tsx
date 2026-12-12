@@ -36,6 +36,10 @@ export function NominalFilters({ pivot, values, onChange }: Props) {
       return true;
     }
 
+    if (pivot.source === 'bank') {
+      return a.isBankOrCash;
+    }
+
     if (pivot.source === 'expenses') {
       return a.category === 'expense';
     }
@@ -72,7 +76,7 @@ export function AnalyticalFilters(props: Props & { pivot: AnalyticalPreset }) {
   const options = pivot.measures.map(value => ({ value, label: t(`measures.${value}`) }));
   const other = options.filter(o => o.value !== first);
   const paired = pivot.paired;
-  const nominal = (pivot.group === 'nominal' && pivot.source !== 'bank') || pivot.group === 'partyNominal';
+  const nominal = pivot.group === 'nominal' || pivot.group === 'partyNominal';
 
   return (
     <>

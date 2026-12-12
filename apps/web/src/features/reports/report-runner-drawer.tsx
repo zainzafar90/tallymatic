@@ -64,7 +64,8 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const result = JSON.stringify(payload) === JSON.stringify(run.variables) ? run.data?.report : undefined;
 
   function update(patch: Partial<RunReportPayload>) {
-    if ('includePdc' in patch || 'accountRole' in patch || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
+    if ((fields.datedBalance && 'fromDate' in patch) || 'includePdc' in patch || 'accountRole' in patch
+      || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
       || 'groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
       setSort(undefined);
     }
@@ -84,9 +85,12 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
 
   function choosePreset(next: string) {
     const target = reportFilters(engine.id, next);
+    const keepNumbers = target.numbers && target.bills === fields.bills && target.sales === fields.sales
+      && target.variant.split('_')[0] === fields.variant.split('_')[0];
 
     setPresetName(next);
     update({
+      memberName: undefined, salePriceMode: undefined,
       status: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
       budgetId: target.project && !fields.project ? undefined : values.budgetId,
       rateCode: target.rateCode ? values.rateCode : undefined,
@@ -115,9 +119,9 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       serialNumber: target.serial ? values.serialNumber : undefined,
       toDate: target.dates ? values.toDate : undefined,
       businessUnitId: target.businessUnit ? values.businessUnitId : undefined,
-      fromDate: target.asOf || !target.dates ? undefined : values.fromDate,
-      numberFrom: target.numbers ? values.numberFrom : undefined,
-      numberTo: target.numbers ? values.numberTo : undefined,
+      fromDate: (target.asOf && !target.datedBalance) || !target.dates ? undefined : values.fromDate,
+      numberFrom: keepNumbers ? values.numberFrom : undefined,
+      numberTo: keepNumbers ? values.numberTo : undefined,
     });
   }
 
@@ -155,7 +159,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           <ReportBudgetFilter byProject={fields.project} values={values} onChange={budgetId => update({ budgetId })} />
         )}
         <ReportFilters fields={fields} values={values} invalidRange={invalidRange} onChange={update} />
-        {fields.includePdc && <ReportPartyOptions fields={fields} values={values} onChange={update} />}
+        {(fields.includePdc || fields.excludeZero) && <ReportPartyOptions fields={fields} values={values} onChange={update} />}
         {fields.comparative && (
           <>
             <p className="col-span-full text-xs text-zinc-600 dark:text-zinc-300">{t('runner.comparisonHint')}</p>

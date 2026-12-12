@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { customers, goodsReceiptLines, journalEntries, salesInvoices, stockLots, supplierBills, suppliers, type TezAccountTx } from '@tezaccount/db';
+import { masterFieldFilter } from '../reports/master-field-filter.js';
 import { matchesSelection } from '../reports/report-selection.js';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 
@@ -19,6 +20,7 @@ function periodMovement(date: string, voidDate: string | null, period: Period) {
 }
 
 interface DocumentFilters extends Period {
+  masterFields?: string[][];
   partyId?: string;
   customerIds?: string[];
   supplierIds?: string[];
@@ -51,7 +53,7 @@ export async function queryTaxDocumentsTx(
       eq(doc.organizationId, org), inArray(doc.status, TAX_STATUSES), ne(doc.origin, 'opening_balance'),
       inArray(doc.docType, sales ? ['SI', 'SC'] : ['VI', 'VC']),
       period.partyId ? eq(partyId, period.partyId) : undefined,
-      partyIds ? inArray(partyId, partyIds) : undefined,
+      partyIds ? inArray(partyId, partyIds) : undefined, masterFieldFilter(party.customFields, period),
       matchesSelection(doc.docType, period.docType, period.docTypes),
       listNumberRange(docNumber, period.numberFrom, period.numberTo),
       period.toDate ? lte(date, period.toDate) : undefined,
