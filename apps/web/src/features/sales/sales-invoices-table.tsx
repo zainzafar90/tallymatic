@@ -51,13 +51,7 @@ export function SalesInvoicesTable({
   onVoid,
 }: SalesInvoicesTableProps) {
   const { t } = useTranslation(['sales', 'common']);
-  const columns = useRegisterColumns(returnsMode ? 'sales-returns' : 'sales-invoices', [
-    { key: 'date', label: t('invoices.columns.dateNumber') },
-    { key: 'customer', label: t('common:fields.customer') },
-    { key: 'total', label: t('common:fields.total'), align: 'end' },
-    { key: 'balanceDue', label: t('invoices.columns.balanceDue'), align: 'end' },
-    { key: 'status', label: t('common:fields.status') },
-  ], { sortBy, sortDir, onSort });
+  const columns = useRegisterColumns(returnsMode ? 'sales-returns' : 'sales-invoices', { sortBy, sortDir, onSort });
 
   return (
     <>

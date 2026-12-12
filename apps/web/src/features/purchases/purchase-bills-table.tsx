@@ -39,14 +39,7 @@ export function PurchaseBillsTable({
   onOpenVoid,
 }: PurchaseBillsTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
-  const columns = useRegisterColumns('supplier-bills', [
-    { key: 'number', label: t('bills.columns.number') },
-    { key: 'supplier', label: t('common:fields.supplier') },
-    { key: 'date', label: t('common:fields.date') },
-    { key: 'total', label: t('common:fields.total'), align: 'end', sortable: !hideCost },
-    { key: 'balanceDue', label: t('bills.columns.balanceDue'), align: 'end', sortable: !hideCost },
-    { key: 'status', label: t('common:fields.status') },
-  ], { sortBy, sortDir, onSort });
+  const columns = useRegisterColumns('supplier-bills', { sortBy, sortDir, onSort, hideCost });
 
   return (
     <>
@@ -111,55 +104,63 @@ export function PurchaseBillsTable({
                     </td>
                     <td hidden={columns.hidden('supplier')} className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={bill.supplierName}>{bill.supplierName}</td>
                     <td hidden={columns.hidden('date')} className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>
-                    <td hidden={columns.hidden('total')} className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs">
-                      <div>{hideCost ? 'Hidden' : formatDisplayCurrency(displayTotal, billPrefix)}</div>
-                      {!hideCost && isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(bill.total, currencyPrefix)}</div>}
-                    </td>
-                    <td hidden={columns.hidden('balanceDue')} className={`whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs font-semibold ${!hideCost && displayDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-400 dark:text-zinc-500'}`}>
-                      <div>{hideCost ? 'Hidden' : formatDisplayCurrency(displayDue, billPrefix)}</div>
-                      {!hideCost && isForeign && bill.balanceDue > 0 && <div className="text-[10px] font-normal text-zinc-400">{formatDisplayCurrency(bill.balanceDue, currencyPrefix)}</div>}
-                    </td>
+                    {!hideCost && (
+                      <>
+                        <td hidden={columns.hidden('total')} className="whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs">
+                          <div>{formatDisplayCurrency(displayTotal, billPrefix)}</div>
+                          {isForeign && <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(bill.total, currencyPrefix)}</div>}
+                        </td>
+                        <td hidden={columns.hidden('balanceDue')} className={`whitespace-nowrap px-3 py-2.5 text-end font-mono-num text-xs font-semibold ${displayDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-400 dark:text-zinc-500'}`}>
+                          <div>{formatDisplayCurrency(displayDue, billPrefix)}</div>
+                          {isForeign && bill.balanceDue > 0 && <div className="text-[10px] font-normal text-zinc-400">{formatDisplayCurrency(bill.balanceDue, currencyPrefix)}</div>}
+                        </td>
+                      </>
+                    )}
                     <td hidden={columns.hidden('status')} className="whitespace-nowrap px-3 py-2.5"><StatusBadge status={bill.status} /></td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-end">
                       <div className="inline-flex items-center gap-1.5">
                         {columns.hidden('number') && receipt}
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() =>
-                            onOpenPdf({
-                              title: t('bills.pdfTitle', { number: bill.billNumber }),
-                              url: `/api/purchases/bills/${encodeURIComponent(bill.id)}/pdf`,
-                              filename: bill.billNumber,
-                              documentType: bill.docType === 'VC' ? 'VC' : 'VI',
-                              supportsThermal: true,
-                              sharePhone: sup?.phone ?? undefined,
-                              summary: t('bills.summary', {
-                                number: bill.billNumber,
-                                supplier: bill.supplierName,
-                                total: formatDisplayCurrency(bill.total, currencyPrefix),
-                                due: formatDisplayCurrency(bill.balanceDue, currencyPrefix),
-                              }),
-                            })
-                          }
-                        >
-                          <FileText className="size-3.5" /> {t('actions.pdf')}
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() =>
-                            onOpenPdf({
-                              title: t('bills.statementTitle', { supplier: bill.supplierName }),
-                              url: `/api/purchases/suppliers/${encodeURIComponent(bill.supplierId)}/statement/pdf`,
-                              filename: `${sup?.accountNumber ?? 'supplier'}-statement`,
-                              supportsThermal: false,
-                              sharePhone: sup?.phone ?? undefined,
-                            })
-                          }
-                        >
-                          {t('actions.statement')}
-                        </Button>
+                        {!hideCost && (
+                          <>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() =>
+                                onOpenPdf({
+                                  title: t('bills.pdfTitle', { number: bill.billNumber }),
+                                  url: `/api/purchases/bills/${encodeURIComponent(bill.id)}/pdf`,
+                                  filename: bill.billNumber,
+                                  documentType: bill.docType === 'VC' ? 'VC' : 'VI',
+                                  supportsThermal: true,
+                                  sharePhone: sup?.phone ?? undefined,
+                                  summary: t('bills.summary', {
+                                    number: bill.billNumber,
+                                    supplier: bill.supplierName,
+                                    total: formatDisplayCurrency(bill.total, currencyPrefix),
+                                    due: formatDisplayCurrency(bill.balanceDue, currencyPrefix),
+                                  }),
+                                })
+                              }
+                            >
+                              <FileText className="size-3.5" /> {t('actions.pdf')}
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() =>
+                                onOpenPdf({
+                                  title: t('bills.statementTitle', { supplier: bill.supplierName }),
+                                  url: `/api/purchases/suppliers/${encodeURIComponent(bill.supplierId)}/statement/pdf`,
+                                  filename: `${sup?.accountNumber ?? 'supplier'}-statement`,
+                                  supportsThermal: false,
+                                  sharePhone: sup?.phone ?? undefined,
+                                })
+                              }
+                            >
+                              {t('actions.statement')}
+                            </Button>
+                          </>
+                        )}
                         {canVoid && bill.docType === 'VI' && bill.status === 'approved' && bill.paid === 0 && (
                           <Button
                             size="xs"

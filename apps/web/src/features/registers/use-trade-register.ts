@@ -8,7 +8,7 @@ import { useUrlParam } from '../../app/url-state';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { useRegisterRanges } from '../../components/ui/register-ranges';
 import { nextSortState, type SortDir } from '../../components/ui/sortable-header';
-import { hasSessionPermission } from '../auth/auth.api';
+import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useMastersSearch, type SearchPartyHit } from '../masters/masters-search.api';
 
@@ -45,7 +45,7 @@ export function useTradeRegister(area: TradeArea) {
   const sales = area === 'sales';
   const entity: 'customers' | 'suppliers' = sales ? 'customers' : 'suppliers';
   const directory = hasSessionPermission(session, entity, 'view');
-  const money = sales || Boolean(session?.canViewCost);
+  const money = sales || canViewPurchaseAmounts(session);
   const resetPage = () => list.setPage(0);
   const ranges = useRegisterRanges({ amount: money, balance: money, documents: true, resetPage });
   const partyIds = directory && partyKey ? partyKey.split(',') : [];

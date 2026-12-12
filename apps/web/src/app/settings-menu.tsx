@@ -41,6 +41,7 @@ export const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
   {
     headingKey: 'settingsMenu.headings.settings',
     items: [
+      { labelKey: 'settingsMenu.items.columns', section: 'settings', params: { settingsTab: 'columns' } },
       { labelKey: 'settingsMenu.items.smartSettings', section: 'settings', params: { settingsTab: 'features' } },
       { labelKey: 'settingsMenu.items.businessInfo', section: 'settings', params: { settingsTab: 'business' } },
       { labelKey: 'settingsMenu.items.importPlan', section: 'settings', params: { settingsTab: 'import-plan' } },

@@ -1,4 +1,8 @@
-export type Register = 'sales-invoices' | 'sales-returns' | 'supplier-bills';
+export const REGISTERS = [
+  'sales-invoices', 'sales-returns', 'sales-receipts', 'sales-all', 'supplier-bills', 'purchase-payments', 'purchases-all',
+] as const;
+
+export type Register = typeof REGISTERS[number];
 
 export function viewStorageKey(organizationId: string, userId: string, surface: Register | 'dashboard') {
   return 'tezaccount_views_v1:' + [organizationId, userId, surface].map(encodeURIComponent).join(':');

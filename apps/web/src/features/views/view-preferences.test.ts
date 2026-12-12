@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { readColumns, readViews, viewStorageKey, visibleWidgets, WIDGETS } from './view-preferences';
+import { readColumns, readViews, REGISTERS, viewStorageKey, visibleWidgets, WIDGETS } from './view-preferences';
 
 describe('Browser view preferences', () => {
   it('separates Organization, user and register, including separators inside identifiers', () => {
     const invoice = viewStorageKey('o', 'u', 'sales-invoices');
+    const keys = REGISTERS.flatMap(register => [
+      viewStorageKey('o', 'u', register), viewStorageKey('o', 'v', register), viewStorageKey('p', 'u', register),
+    ]);
 
+    expect(new Set(keys).size).toBe(3 * REGISTERS.length);
     expect(viewStorageKey('o', 'v', 'sales-invoices')).not.toBe(invoice);
     expect(viewStorageKey('p', 'u', 'sales-invoices')).not.toBe(invoice);
     expect(viewStorageKey('o', 'u', 'sales-returns')).not.toBe(invoice);

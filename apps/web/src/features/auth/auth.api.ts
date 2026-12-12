@@ -48,6 +48,10 @@ export function hasSessionPermission(
   return actions.includes(action) || (action === 'create' && actions.includes('add'));
 }
 
+export function canViewPurchaseAmounts(session: SessionResponse | null | undefined) {
+  return Boolean(session?.canViewCost) && hasSessionPermission(session, 'cost_visibility', 'view');
+}
+
 export function hasAnySessionPermission(
   session: SessionResponse | null | undefined,
   resourceKeys: readonly string[],

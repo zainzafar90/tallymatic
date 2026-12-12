@@ -19,7 +19,7 @@ import { PurchasesDrawers } from './purchases-drawers';
 import { PurchasesFilterBar } from './purchases-filter-bar';
 import { PurchasesPageHeader } from './purchases-page-header';
 import { usePurchasesOverview } from './purchases.queries';
-import { hasSessionPermission } from '../auth/auth.api';
+import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 
 export type PurchasesTab = 'bills' | 'orders' | 'payments';
@@ -73,7 +73,7 @@ export function PurchasesPage({
   const { data: session } = useSessionQuery();
   const statusFilter = rawStatus === 'open' || rawStatus === 'paid' ? rawStatus : 'all';
   const paymentMode = PAYMENT_MODES.find(mode => mode === rawMode) ?? 'all';
-  const canFilterCost = Boolean(session?.canViewCost);
+  const canFilterCost = canViewPurchaseAmounts(session);
   const ranges = useRegisterRanges({
     documents: tab === 'orders' ? 'numbers' : true, amount: canFilterCost,
     balance: canFilterCost && (tab === 'payments' ? 'unallocated' : tab === 'bills'), resetPage: () => list.setPage(0),
@@ -139,7 +139,7 @@ export function PurchasesPage({
   }
 
   const data = purchasesQuery.data;
-  const hideCost = Boolean(data.hideCostAndMargin);
+  const hideCost = !canFilterCost || Boolean(data.hideCostAndMargin);
   const canAddPo = !hideCost && hasSessionPermission(session, 'purchase_orders', 'add');
   const canAddBill = !hideCost && hasSessionPermission(session, 'supplier_bills', 'add');
   const canVoidBill = !hideCost && hasSessionPermission(session, 'supplier_bills', 'void');
@@ -211,7 +211,7 @@ export function PurchasesPage({
 
       <PurchasesDrawers
         drawerData={drawerPurchQuery.data} isPoOpen={isPoOpen} isVcOpen={isVcOpen} isPayOpen={isPayOpen}
-        paySupplierId={paySupplierId} actionSeq={actionSeq} pdfTarget={pdfTarget} voidTarget={voidTarget}
+        paySupplierId={paySupplierId} actionSeq={actionSeq} pdfTarget={hideCost && pdfTarget?.documentType !== 'GRNVI' ? null : pdfTarget} voidTarget={voidTarget}
         onClosePo={() => setIsPoOpen(false)} onCloseVc={() => setIsVcOpen(false)} onClosePay={() => setIsPayOpen(false)}
         onClosePdf={() => setPdfTarget(null)} onCloseVoid={() => setVoidTarget(null)}
       />

@@ -12,7 +12,7 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import { SortableHeader } from '../../components/ui/sortable-header';
+import { useRegisterColumns } from '../views/register-columns';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
@@ -34,6 +34,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const filters = useSalesRegisterFilters('receipts');
   const { sortBy, sortDir, handleSort, page, pageSize, setPage } = filters;
   const query = useSalesReceipts(filters.params);
+  const columns = useRegisterColumns('sales-receipts', { sortBy, sortDir, onSort: handleSort });
   const [pdfReceipt, setPdfReceipt] = useState<{ id: string; voucherNo: string; customerName: string; customerPhone?: string; totalSettled: number } | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [refundTarget, setRefundTarget] = useState<ReceiptRefundTarget | null>(null);
@@ -67,24 +68,20 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
 
       <SalesRegisterFilters filters={filters} bankAccounts={query.data?.bankAccounts} />
 
+      {columns.editor}
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-        <table className="w-full text-start text-xs">
+        <table style={columns.style} className={`w-full text-start text-xs ${columns.wrap}`}>
+          {columns.widths}
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <SortableHeader label={t('receipts.columns.dateReceipt')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
-              <SortableHeader label={t('common:fields.customer')} sortKey="customer" activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
-              <SortableHeader label={t('receipts.columns.accountMethod')} sortKey="paymentMode" activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
-              <th className="px-4 py-3 text-start">{t('receipts.columns.invoicesSettled')}</th>
-              <SortableHeader label={t('receipts.columns.received')} sortKey="cashAmount" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={handleSort} />
-              <SortableHeader label={t('receipts.columns.taxWithheld')} sortKey="whtAmount" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={handleSort} />
-              <SortableHeader label={t('receipts.columns.totalSettled')} sortKey="totalSettled" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={handleSort} />
+              {columns.headers}
               <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">
+                <td colSpan={columns.span} className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">
                   {t('receipts.empty')}
                 </td>
               </tr>
@@ -97,7 +94,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
 
                 return (
                   <tr key={r.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${isVoided ? 'opacity-55' : ''}`}>
-                    <td className="px-4 py-3">
+                    <td hidden={columns.hidden('date')} className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{r.voucherNo}</span>
                         {isVoided && <StatusBadge status="voided" className="text-[10px]" />}
@@ -106,14 +103,14 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                       {r.reference && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={r.reference}>{t('invoices.columns.docNo')} {r.reference}</p>}
                       {r.notes && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={r.notes}>{r.notes}</p>}
                     </td>
-                    <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                    <td hidden={columns.hidden('customer')} className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
                       {r.customerName}
                       <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{r.customerAccountNo}</p>
                     </td>
-                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                    <td hidden={columns.hidden('paymentMode')} className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                       {r.bankName} <Badge color="zinc" className="ms-1 text-[10px]">{modeKey ? t(modeKey) : r.paymentMode.replace('_', ' ')}</Badge>
                     </td>
-                    <td title={r.allocatedInvoices.join(', ')} className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                    <td hidden={columns.hidden('invoices')} title={r.allocatedInvoices.join(', ')} className="font-mono-num px-4 py-3 text-zinc-600 dark:text-zinc-400">
                       {visibleInvs.length > 0 ? visibleInvs.join(', ') : t('receipts.advanceCredit')}
                       {extraInvCount > 0 && <Badge color="zinc" className="ms-1 text-[10px]">+{extraInvCount}</Badge>}
                       {r.unallocated > 0 && !isVoided && (
@@ -122,13 +119,13 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-end"><Money amount={r.cashAmount} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
-                    <td className="font-mono-num px-4 py-3 text-end text-zinc-500 dark:text-zinc-400">
+                    <td hidden={columns.hidden('cashAmount')} className="px-4 py-3 text-end"><Money amount={r.cashAmount} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
+                    <td hidden={columns.hidden('whtAmount')} className="font-mono-num px-4 py-3 text-end text-zinc-500 dark:text-zinc-400">
                       {r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : '—'}
                     </td>
-                    <td className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" /></td>
+                    <td hidden={columns.hidden('totalSettled')} className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" /></td>
                     <td className="px-4 py-3 text-end">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex flex-wrap justify-end gap-1">
                         <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: r.customerPhone, totalSettled: r.totalSettled })}>
                           <FileText className="size-3.5" /> {t('receipts.pdf')}
                         </Button>

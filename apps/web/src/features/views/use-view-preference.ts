@@ -52,5 +52,5 @@ export function useViewPreference<T>(surface: Register | 'dashboard', decode: (i
     }
   }
 
-  return { value, save, ready: Boolean(key) };
+  return { value, save, ready: Boolean(key), key, raw };
 }

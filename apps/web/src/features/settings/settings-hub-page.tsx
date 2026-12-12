@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { BookOpen, Building2, History, Landmark, LockKeyhole, Plug, Scale, ShieldCheck, Sliders } from 'lucide-react';
+import { BookOpen, Building2, Columns3, History, Landmark, LockKeyhole, Plug, Scale, ShieldCheck, Sliders } from 'lucide-react';
 import type { AppSection, NavigateFn } from '../../app/nav-items';
 import { cn } from '../../components/ui/cn';
 import { PlatformPage } from '../platform/platform-page';
+import { RegisterColumnsPanel } from '../views/register-columns-panel';
 import { MemberLocksPanel } from './member-locks-panel';
 import { SettingsActivityPanel } from './settings-activity-panel';
 import { SettingsBankAccountsPanel } from './settings-bank-accounts-panel';
@@ -11,7 +12,7 @@ import { SettingsBusinessPanel } from './settings-business-panel';
 import { SettingsFeaturesPanel } from './settings-features-panel';
 import { SettingsUsersRolesPanel } from './settings-users-roles-panel';
 
-export type SettingsTabId = 'features' | 'business' | 'bank-accounts' | 'users-roles' | 'import-plan' | 'activity' | 'lock-dates';
+export type SettingsTabId = 'features' | 'business' | 'bank-accounts' | 'users-roles' | 'import-plan' | 'activity' | 'columns' | 'lock-dates';
 
 type SettingsKey = ParseKeys<'settings'>;
 
@@ -26,6 +27,7 @@ const SETTINGS_GROUPS: Array<{ headingKey: SettingsKey; items: SettingsNavItem[]
     headingKey: 'hub.groups.general',
     items: [
       { id: 'features', labelKey: 'hub.tabs.features', icon: Sliders },
+      { id: 'columns', labelKey: 'hub.tabs.columns', icon: Columns3 },
       { id: 'business', labelKey: 'hub.tabs.business', icon: Building2 },
       { id: 'bank-accounts', labelKey: 'hub.tabs.bankAccounts', icon: Landmark },
       { id: 'import-plan', labelKey: 'hub.tabs.importPlan', icon: Plug },
@@ -121,6 +123,7 @@ export function SettingsHubPage({ initialTab, onNavigate }: SettingsHubPageProps
 
         <div className="min-w-0 lg:col-span-9">
           {activeTab === 'features' && <SettingsFeaturesPanel />}
+          {activeTab === 'columns' && <RegisterColumnsPanel />}
           {activeTab === 'business' && <SettingsBusinessPanel />}
           {activeTab === 'bank-accounts' && <SettingsBankAccountsPanel onNavigate={onNavigate} />}
           {activeTab === 'users-roles' && <SettingsUsersRolesPanel />}

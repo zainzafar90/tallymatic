@@ -6,7 +6,7 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import { SortableHeader } from '../../components/ui/sortable-header';
+import { useRegisterColumns } from '../views/register-columns';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TradeRegisterFilters } from './trade-register-filters';
 import { useTradeRegister } from './use-trade-register';
@@ -22,14 +22,13 @@ function amount(value: string | null) {
 
 interface TableProps {
   register: TradeRegister;
-  filters: ReturnType<typeof useTradeRegister>;
+  layout: ReturnType<typeof useRegisterColumns>;
   onNavigate: NavigateFn;
 }
 
-function TradeTable({ register, filters, onNavigate }: TableProps) {
+function TradeTable({ register, layout, onNavigate }: TableProps) {
   const { t } = useTranslation('nav');
-  const { sortBy, sortDir, handleSort } = filters;
-  const columns = filters.sortKeys.filter(key => key !== 'account' && key !== 'reference');
+  const columns = layout.keys.filter((key): key is keyof typeof cellClasses => Object.hasOwn(cellClasses, key));
 
   function content(row: TradeRow, key: typeof columns[number]) {
     switch (key) {
@@ -59,8 +58,8 @@ function TradeTable({ register, filters, onNavigate }: TableProps) {
       case 'total':
       case 'remaining':
         return (
-          <span className="font-mono-num whitespace-nowrap">
-            <span className="me-1 text-zinc-500 lg:hidden">{t(`trade.${key}`)}</span>
+          <span className="font-mono-num">
+            <span className="me-1 text-zinc-500 lg:hidden">{layout.label(key) ?? t(`trade.${key}`)}</span>
             <bdi>{row.currency !== register.currency && register.currency + ' '}{amount(key === 'total' ? row.totalMinor : row.remainingMinor)}</bdi>
           </span>
         );
@@ -71,21 +70,19 @@ function TradeTable({ register, filters, onNavigate }: TableProps) {
 
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900">
-      <table className="block w-full text-start text-sm text-zinc-800 lg:table dark:text-zinc-200">
+      <table style={layout.style} className="block w-full text-start text-sm text-zinc-800 max-lg:w-full! max-lg:min-w-0! lg:table dark:text-zinc-200">
+        {layout.widths}
         <thead className="hidden bg-zinc-50 text-xs text-zinc-500 lg:table-header-group dark:bg-white/5 dark:text-zinc-300">
-          <tr>
-            {columns.map(key => (
-              <SortableHeader key={key} sortKey={key} label={t(`trade.${key}`)} className="px-3 py-3"
-                align={key === 'total' || key === 'remaining' ? 'end' : 'start'}
-                activeSortBy={sortBy} activeSortDir={sortDir} onSort={handleSort} />
-            ))}
-          </tr>
+          <tr>{layout.headers}</tr>
         </thead>
         <tbody className="block divide-y divide-zinc-950/10 lg:table-row-group dark:divide-white/10">
           {register.rows.map(row => (
             <tr key={row.kind + row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 hover:bg-zinc-50 lg:table-row dark:hover:bg-white/5">
               {columns.map(key => (
                 <td key={key} className={cellClasses[key] + ' min-w-0 wrap-anywhere lg:table-cell lg:px-3 lg:py-3.5'}>
+                  {layout.label(key) && key !== 'total' && key !== 'remaining' && (
+                    <span className="me-1 text-xs text-zinc-500 lg:hidden">{layout.label(key)}</span>
+                  )}
                   {content(row, key)}
                 </td>
               ))}
@@ -98,7 +95,7 @@ function TradeTable({ register, filters, onNavigate }: TableProps) {
 }
 
 const cellClasses = {
-  date: 'order-1 text-xs whitespace-nowrap tabular-nums text-zinc-500 dark:text-zinc-400',
+  date: 'order-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400',
   kind: 'order-2 text-end text-xs lg:text-start',
   number: 'order-3 font-mono-num',
   party: 'order-5',
@@ -113,6 +110,10 @@ export function TradeRegisterPage({ area, onNavigate }: { area: TradeArea; onNav
   const filters = useTradeRegister(area);
   const { query, summary, page, pageSize, setPage } = filters;
   const data = query.data;
+  const layout = useRegisterColumns(area === 'sales' ? 'sales-all' : 'purchases-all', {
+    sortBy: filters.sortBy, sortDir: filters.sortDir, onSort: filters.handleSort,
+    hideCost: data?.hideCost || !filters.sortKeys.includes('total'),
+  });
   const note = data?.hideCost ? t('trade.hidden') : t('trade.notice', { currency: data?.currency });
 
   if (summary.isError && !summary.data) {
@@ -124,11 +125,12 @@ export function TradeRegisterPage({ area, onNavigate }: { area: TradeArea; onNav
       <SectionHeader title={t(`trade.${area}`)} subtitle={data ? note : t('trade.loading')}
         badge={data && <span className="text-xs text-zinc-500">{t('trade.documents', { count: data.count })}</span>} />
       <TradeRegisterFilters filters={filters} />
+      {data && layout.editor}
       {query.isError && <QueryErrorState title={t('trade.error')} error={query.error} onRetry={() => void query.refetch()} />}
       {query.isPending && <PageSkeleton variant="table" label={t('trade.loading')} />}
       {data && data.rows.length > 0 && (
         <>
-          <TradeTable register={data} filters={filters} onNavigate={onNavigate} />
+          <TradeTable register={data} layout={layout} onNavigate={onNavigate} />
           <PaginationBar page={page} pageSize={pageSize} total={data.count} onPageChange={setPage} />
         </>
       )}

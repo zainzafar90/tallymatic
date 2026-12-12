@@ -54,6 +54,7 @@
       "business": "Business Information",
       "bankAccounts": "Bank & Cash Accounts",
       "importPlan": "Import Data & Plan",
+      "columns": "Columns Management",
       "lockDates": "Lock Dates",
       "usersRoles": "Users & Roles",
       "activity": "Activity & Lock Log"
