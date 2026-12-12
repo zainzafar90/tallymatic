@@ -13,7 +13,7 @@ interface AuditFilters {
   toDate?: string;
 }
 
-async function assertAuditAccess(tx: TezAccountTx, organizationId: string, actor: CostActorContext) {
+export async function assertAuditAccess(tx: TezAccountTx, organizationId: string, actor: CostActorContext) {
   const hideCost = await isCostHiddenForActorTx(
     tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin
   );

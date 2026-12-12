@@ -12,6 +12,7 @@ import {
 } from '@tezaccount/db';
 import type { CreateMemberInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { lockAudit } from './member-locks.service.js';
 
 export { deleteCustomRole, updateRoleDetails } from './governance-role-crud.service.js';
 
@@ -141,7 +142,7 @@ export async function addOrgMember(
         eventType: 'create',
         entityType: 'org_member_policy',
         entityId: policy.id,
-        diffJson: { email: normalizedEmail, name: input.name, role: role.name },
+        diffJson: { email: normalizedEmail, name: input.name, role: role.name, ...lockAudit(policy) },
       });
 
       return {

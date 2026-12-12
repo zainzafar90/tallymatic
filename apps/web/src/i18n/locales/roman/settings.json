@@ -54,6 +54,7 @@
       "business": "Karobar ki Maloomat",
       "bankAccounts": "Bank aur Cash Accounts",
       "importPlan": "Data Import aur Plan",
+      "lockDates": "Lock ki Tareekhein",
       "usersRoles": "Users aur Roles",
       "activity": "Activity aur Lock Log"
     },
@@ -310,6 +311,29 @@
       "delete": "Delete hua"
     }
   },
+  "locks": {
+    "includesToday": "Is se aaj ki tareekh par bhi posting band ho jaye gi.",
+    "description": "Posting ki tareekhein badalne ke liye active members chunein. Roles aur doosri permissions nahi badlein gi.",
+    "history": "Lock ki Tareekhon ki History",
+    "search": "Naam, email ya role talash karein",
+    "empty": "Koi active member nahi mila.",
+    "edit": "Lock badlein ({{count}})",
+    "limit": "Aik dafa mein 250 members tak chunein.",
+    "restricted": "Sirf Organization admins tareekh ka lock badal sakte hain.",
+    "unlock": "Tareekhein kholein",
+    "apply": "Lock lagayein",
+    "rollingHelp": "Aaj ki tareekh khuli rehti hai. Pehli tamam tareekhein band karne ke liye 0 likhein. Har din had aage barhti hai.",
+    "unlockHelp": "Chune hue members ki tareekhon ka lock hat jaye ga. Posting ke doosre usool laagu rahein ge.",
+    "saved": "Tareekh ke locks badal gaye ({{count}})",
+    "unchanged": "In members par yehi usool pehle se laagu hai.",
+    "stale": "Chune hue member mein tabdeeli hui hai. Window band karke dobara chunein.",
+    "everyone": "Tamam members",
+    "historyRestricted": "Aap ko lock history dekhne ki ijazat nahi hai.",
+    "failed": "Lock history load nahi ho saki",
+    "noHistory": "Is intikhab ke liye lock history nahi mili.",
+    "unknown": "Dastiyab nahi",
+    "snapshot": "Pehle se darj policy"
+  },
   "users": {
     "loading": "Team members aur roles load ho rahe hain...",
     "restricted": "Sirf karobar ke malik aur managers team members aur role permissions manage kar sakte hain.",
@@ -328,8 +352,9 @@
     "lock": {
       "fixed": "{{date}} tak lock",
       "none": "Koi Date Lock nahi",
-      "rolling_one": "Sirf pichhla {{count}} din",
-      "rolling_other": "Sirf pichhle {{count}} din"
+      "rolling_zero": "Pichhli tareekhein band",
+      "rolling_one": "Aaj aur pichhla {{count}} din",
+      "rolling_other": "Aaj aur pichhle {{count}} din"
     },
     "controls": {
       "costsHidden": "Costs Chhupi hui",
@@ -535,15 +560,15 @@
         "description": "Kisi bhi khuli tareekh par entry post kar sakta hai"
       },
       "fixed": {
-        "label": "Muqarrar Tareekh se Pehle Lock",
+        "label": "Chuni Tareekh Tak Lock",
         "description": "Chuni hui tareekh ya usse pehle ki entries band"
       },
       "rolling": {
-        "label": "Sirf Pichhle N Din ki Ijazat",
-        "description": "Staff sirf haal ke dinon mein tabdeeli kar sakta hai"
+        "label": "Rozana Date Lock",
+        "description": "Aaj aur pehle ke chand din khule rakhein"
       },
       "dateLabel": "Is Tareekh ya Pehle ki Entries Lock karein",
-      "daysLabel": "Pichhle (Din) mein Tabdeeli ki Ijazat"
+      "daysLabel": "Pichhle kitne din khule rakhein"
     },
     "controls": {
       "title": "Billing aur Privacy Controls",

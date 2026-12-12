@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LOCK_DATE_MODES, PAYMENT_MODES, RBAC_ACTIONS } from './enums.js';
+import { memberLockSnapshot } from './member-locks.js';
 import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
 export const auditUserIdSchema = z.union([z.string().uuid(), z.literal('system')]);
@@ -42,6 +43,7 @@ export const setRolePermissionsSchema = z.object({
 });
 
 export const updateMemberPolicySchema = z.object({
+  expectedLock: memberLockSnapshot.optional(),
   roleId: z.string().uuid().optional(),
   lockMode: z.enum(LOCK_DATE_MODES).optional(),
   fixedLockDate: isoDateSchema.nullable().optional(),

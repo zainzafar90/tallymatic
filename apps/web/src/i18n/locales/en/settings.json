@@ -54,6 +54,7 @@
       "business": "Business Information",
       "bankAccounts": "Bank & Cash Accounts",
       "importPlan": "Import Data & Plan",
+      "lockDates": "Lock Dates",
       "usersRoles": "Users & Roles",
       "activity": "Activity & Lock Log"
     },
@@ -310,6 +311,29 @@
       "delete": "Deleted"
     }
   },
+  "locks": {
+    "includesToday": "This lock also blocks posting on today’s date.",
+    "description": "Select active members to change their posting dates. Roles and other permissions stay the same.",
+    "history": "Lock Date History",
+    "search": "Search by name, email or role",
+    "empty": "No matching active members.",
+    "edit": "Edit lock ({{count}})",
+    "limit": "Change up to 250 members at a time.",
+    "restricted": "Only Organization admins can change date locks.",
+    "unlock": "Unlock dates",
+    "apply": "Apply lock",
+    "rollingHelp": "Today stays open. Enter 0 to block all earlier dates. The window moves forward each day.",
+    "unlockHelp": "This removes the selected members’ date locks. Other posting rules still apply.",
+    "saved": "Date locks updated ({{count}})",
+    "unchanged": "These members already have this rule.",
+    "stale": "A selected member changed. Close this window and select the members again.",
+    "everyone": "All members",
+    "historyRestricted": "You do not have access to lock history.",
+    "failed": "Could not load lock history",
+    "noHistory": "No date lock history for this selection.",
+    "unknown": "Unavailable",
+    "snapshot": "Earlier policy on file"
+  },
   "users": {
     "loading": "Loading team members and roles...",
     "restricted": "Only business owners and managers can manage team members and role permissions.",
@@ -328,8 +352,9 @@
     "lock": {
       "fixed": "Locked up to {{date}}",
       "none": "No Date Lock",
-      "rolling_one": "Last {{count}} day only",
-      "rolling_other": "Last {{count}} days only"
+      "rolling_zero": "No backdating",
+      "rolling_one": "Today and {{count}} prior day",
+      "rolling_other": "Today and {{count}} prior days"
     },
     "controls": {
       "costsHidden": "Costs Hidden",
@@ -535,15 +560,15 @@
         "description": "Can post entries for any open date"
       },
       "fixed": {
-        "label": "Lock Before Fixed Date",
+        "label": "Lock Through Date",
         "description": "Blocks entries on or before a chosen date"
       },
       "rolling": {
-        "label": "Only Allow Last N Days",
-        "description": "Staff can only edit recent days"
+        "label": "Rolling Date Lock",
+        "description": "Allow today plus a set number of earlier days"
       },
       "dateLabel": "Lock Entries On or Before",
-      "daysLabel": "Allow Editing Last (Days)"
+      "daysLabel": "Earlier days allowed"
     },
     "controls": {
       "title": "Billing & Privacy Controls",

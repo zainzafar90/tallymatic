@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   auditLogs,
   orgMemberPolicies,
@@ -14,6 +14,7 @@ import type {
 } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { materializeBuiltInRolePermissionsTx } from './role-defaults.helper.js';
+import { lockAudit, requireCurrentLock } from './member-locks.service.js';
 
 export async function createRole(
   db: TezAccountDb,
@@ -124,12 +125,15 @@ export async function updateMemberPolicy(
       .select()
       .from(orgMemberPolicies)
       .where(eq(orgMemberPolicies.organizationId, input.organizationId))
+      .orderBy(asc(orgMemberPolicies.id))
       .for('update');
     const existing = allPolicies.find((p) => p.userId === input.targetUserId);
 
     if (!existing) {
       throw new NotFoundError('Member policy not found in organization');
     }
+
+    requireCurrentLock(existing, input.expectedLock);
 
     const nextStatus = input.status ?? existing.status;
 
@@ -173,8 +177,8 @@ export async function updateMemberPolicy(
       .set({
         roleId: input.roleId ?? existing.roleId,
         lockMode: nextLockMode,
-        fixedLockDate: nextFixedLockDate,
-        rollingUnlockDays: input.rollingUnlockDays ?? existing.rollingUnlockDays,
+        fixedLockDate: nextLockMode === 'fixed_date' ? nextFixedLockDate : null,
+        rollingUnlockDays: nextLockMode === 'rolling_days' ? (input.rollingUnlockDays ?? existing.rollingUnlockDays) : 0,
         fixedSaleRate: input.fixedSaleRate ?? existing.fixedSaleRate,
         fixedDiscount: input.fixedDiscount ?? existing.fixedDiscount,
         restrictAboveCreditLimit: input.restrictAboveCreditLimit ?? existing.restrictAboveCreditLimit,
@@ -196,9 +200,7 @@ export async function updateMemberPolicy(
       entityId: updated.id,
       diffJson: {
         targetUserId: input.targetUserId,
-        lockMode: updated.lockMode,
-        fixedLockDate: updated.fixedLockDate,
-        rollingUnlockDays: updated.rollingUnlockDays,
+        ...lockAudit(updated, existing),
         status: updated.status,
       },
     });

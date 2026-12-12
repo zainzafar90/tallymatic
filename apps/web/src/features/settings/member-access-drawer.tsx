@@ -7,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { GovernanceMemberDto, GovernanceRoleDto } from '../governance/governance.api';
 import { useGovernanceMutations } from '../governance/governance.queries';
+import { lockSnapshot } from './member-locks.api';
 import { MemberControlsSection, MemberLockSection, type MemberLockMode } from './member-access-sections';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -45,7 +46,7 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
       setRoleId(editing.roleId);
       setLockMode(editing.lockMode);
       setFixedLockDate(editing.fixedLockDate ?? today);
-      setRollingDays(String(editing.rollingUnlockDays || 7));
+      setRollingDays(String(editing.lockMode === 'rolling_days' ? editing.rollingUnlockDays : 7));
       setHideCost(editing.hideCostAndMargin);
       setLockPrice(editing.fixedSaleRate);
       setLockDiscount(editing.fixedDiscount);
@@ -75,7 +76,7 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
         roleId,
         lockMode,
         fixedLockDate: lockMode === 'fixed_date' ? fixedLockDate : null,
-        rollingUnlockDays: lockMode === 'rolling_days' ? Math.max(0, Number(rollingDays) || 0) : 0,
+        rollingUnlockDays: lockMode === 'rolling_days' ? Number(rollingDays) : 0,
         hideCostAndMargin: hideCost,
         fixedSaleRate: lockPrice,
         fixedDiscount: lockDiscount,
@@ -85,7 +86,7 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
       if (editing) {
         await updatePolicy.mutateAsync({
           userId: editing.userId,
-          payload: { ...common, status: isActive ? 'active' : 'inactive' },
+          payload: { ...common, expectedLock: lockSnapshot(editing), status: isActive ? 'active' : 'inactive' },
         });
         toast.success(t('member.updated', { name: editing.name }));
       } else {

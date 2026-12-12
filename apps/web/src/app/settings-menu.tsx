@@ -31,7 +31,8 @@ export const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
     items: [
       { labelKey: 'settingsMenu.items.usersManagement', section: 'settings', params: { settingsTab: 'users-roles' } },
       { labelKey: 'settingsMenu.items.rolesPermissions', section: 'settings', params: { settingsTab: 'users-roles' } },
-      { labelKey: 'settingsMenu.items.lockDatesActivity', section: 'settings', params: { settingsTab: 'activity' } },
+      { labelKey: 'settingsMenu.items.lockDates', section: 'settings', params: { settingsTab: 'lock-dates' } },
+      { labelKey: 'settingsMenu.items.activity', section: 'settings', params: { settingsTab: 'activity' } },
     ],
   },
   {
@@ -108,7 +109,7 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
       {isOpen && (
         <div
           role="menu"
-          className="absolute end-0 top-10 z-40 w-[min(92vw,34rem)] rounded-xl border border-zinc-950/10 bg-white p-4 shadow-xl ring-1 ring-zinc-950/5 dark:border-white/10 dark:bg-zinc-900 dark:ring-white/10"
+          className="absolute end-0 top-10 z-40 max-h-[70dvh] overflow-y-auto w-[min(92vw,34rem)] rounded-xl border border-zinc-950/10 bg-white p-4 shadow-xl ring-1 ring-zinc-950/5 dark:border-white/10 dark:bg-zinc-900 dark:ring-white/10"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {SETTINGS_COLUMNS.map((col) => (

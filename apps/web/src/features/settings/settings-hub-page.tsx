@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { BookOpen, Building2, History, Landmark, Plug, Scale, ShieldCheck, Sliders } from 'lucide-react';
+import { BookOpen, Building2, History, Landmark, LockKeyhole, Plug, Scale, ShieldCheck, Sliders } from 'lucide-react';
 import type { AppSection, NavigateFn } from '../../app/nav-items';
 import { cn } from '../../components/ui/cn';
 import { PlatformPage } from '../platform/platform-page';
+import { MemberLocksPanel } from './member-locks-panel';
 import { SettingsActivityPanel } from './settings-activity-panel';
 import { SettingsBankAccountsPanel } from './settings-bank-accounts-panel';
 import { SettingsBusinessPanel } from './settings-business-panel';
 import { SettingsFeaturesPanel } from './settings-features-panel';
 import { SettingsUsersRolesPanel } from './settings-users-roles-panel';
 
-export type SettingsTabId = 'features' | 'business' | 'bank-accounts' | 'users-roles' | 'import-plan' | 'activity';
+export type SettingsTabId = 'features' | 'business' | 'bank-accounts' | 'users-roles' | 'import-plan' | 'activity' | 'lock-dates';
 
 type SettingsKey = ParseKeys<'settings'>;
 
@@ -35,6 +35,7 @@ const SETTINGS_GROUPS: Array<{ headingKey: SettingsKey; items: SettingsNavItem[]
     headingKey: 'hub.groups.usersAccess',
     items: [
       { id: 'users-roles', labelKey: 'hub.tabs.usersRoles', icon: ShieldCheck },
+      { id: 'lock-dates', labelKey: 'hub.tabs.lockDates', icon: LockKeyhole },
       { id: 'activity', labelKey: 'hub.tabs.activity', icon: History },
     ],
   },
@@ -54,8 +55,7 @@ export interface SettingsHubPageProps {
 
 export function SettingsHubPage({ initialTab, onNavigate }: SettingsHubPageProps) {
   const { t } = useTranslation('settings');
-  const startTab: SettingsTabId = initialTab && VALID_TABS.has(initialTab) ? (initialTab as SettingsTabId) : 'features';
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(startTab);
+  const activeTab: SettingsTabId = initialTab && VALID_TABS.has(initialTab) ? (initialTab as SettingsTabId) : 'features';
 
   return (
     <div className="space-y-5">
@@ -79,7 +79,8 @@ export function SettingsHubPage({ initialTab, onNavigate }: SettingsHubPageProps
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveTab(item.id)}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => onNavigate('settings', { settingsTab: item.id })}
                       className={cn(
                         'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs font-medium transition-colors',
                         active
@@ -124,6 +125,7 @@ export function SettingsHubPage({ initialTab, onNavigate }: SettingsHubPageProps
           {activeTab === 'bank-accounts' && <SettingsBankAccountsPanel onNavigate={onNavigate} />}
           {activeTab === 'users-roles' && <SettingsUsersRolesPanel />}
           {activeTab === 'import-plan' && <PlatformPage />}
+          {activeTab === 'lock-dates' && <MemberLocksPanel />}
           {activeTab === 'activity' && <SettingsActivityPanel />}
         </div>
       </div>

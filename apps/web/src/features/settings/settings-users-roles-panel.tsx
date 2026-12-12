@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { useDateFormat } from '../../components/ui/date-text';
-import { formatDisplayDate } from '../../app/format-date';
+import { MemberLockLabel } from './member-lock-label';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { TableContainer } from '../../components/ui/table-container';
 import type { GovernanceMemberDto } from '../governance/governance.api';
@@ -40,7 +39,6 @@ function controlKeys(m: GovernanceMemberDto): SettingsKey[] {
 
 export function SettingsUsersRolesPanel() {
   const { t } = useTranslation(['settings', 'common']);
-  const dateFormat = useDateFormat();
   const { data: session } = useSessionQuery();
   const query = useGovernanceOverview();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -60,18 +58,6 @@ export function SettingsUsersRolesPanel() {
   }
 
   const data = query.data;
-
-  function lockLabel(m: GovernanceMemberDto): string {
-    if (m.lockMode === 'fixed_date' && m.fixedLockDate) {
-      return t('users.lock.fixed', { date: formatDisplayDate(m.fixedLockDate, dateFormat) });
-    }
-
-    if (m.lockMode === 'rolling_days') {
-      return t('users.lock.rolling', { count: m.rollingUnlockDays });
-    }
-
-    return t('users.lock.none');
-  }
 
   function controlsLabel(m: GovernanceMemberDto): string {
     const keys = controlKeys(m);
@@ -139,7 +125,7 @@ export function SettingsUsersRolesPanel() {
                     <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'} className="max-w-full whitespace-normal text-start leading-tight">{m.roleName}</Badge>
                   </td>
                   <td className="max-w-[108px] whitespace-normal px-1.5 py-2 font-mono-num leading-snug text-zinc-700 dark:text-zinc-300">
-                    {lockLabel(m)}
+                    <MemberLockLabel lock={m} />
                   </td>
                   <td className="max-w-[168px] whitespace-normal px-1.5 py-2 leading-snug text-zinc-600 dark:text-zinc-300">
                     {controlsLabel(m)}

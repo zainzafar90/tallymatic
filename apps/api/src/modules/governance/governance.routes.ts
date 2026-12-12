@@ -9,6 +9,7 @@ import { createApprovalRequest, createTask, decideApprovalRequest } from './gove
 import { createRole, setRolePermissions, updateMemberPolicy } from './governance-rbac.service.js';
 import { updateTask } from './governance-tasks.service.js';
 import { getGovernanceOverview } from './governance.query.js';
+import { createMemberLocksRoutes } from './member-locks.routes.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 const userIdParam = z.object({ userId: z.string().uuid() });
@@ -16,6 +17,7 @@ const userIdParam = z.object({ userId: z.string().uuid() });
 export function createGovernanceRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.route('/', createMemberLocksRoutes(db));
   router.get('/api/governance/overview', requireAnyPermission(['roles_rbac', 'user_policies'], 'view', ['owner', 'manager']));
   router.post('/api/governance/roles', requireOrgAdmin());
   router.put('/api/governance/roles/*', requireOrgAdmin());

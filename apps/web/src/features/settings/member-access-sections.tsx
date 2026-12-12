@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { todayPktIsoDate } from '../../app/format-date';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 
@@ -15,6 +16,11 @@ export interface MemberLockSectionProps {
 
 export function MemberLockSection(props: MemberLockSectionProps) {
   const { t } = useTranslation('settings');
+  const descriptions = {
+    none: t('member.lock.none.description'),
+    fixed_date: t('member.lock.fixed.description'),
+    rolling_days: t('member.lock.rolling.description'),
+  };
 
   return (
     <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-white/5">
@@ -23,17 +29,21 @@ export function MemberLockSection(props: MemberLockSectionProps) {
         label={t('member.lock.rule')}
         value={props.lockMode}
         options={[
-          { value: 'none', label: t('member.lock.none.label'), description: t('member.lock.none.description') },
-          { value: 'fixed_date', label: t('member.lock.fixed.label'), description: t('member.lock.fixed.description') },
-          { value: 'rolling_days', label: t('member.lock.rolling.label'), description: t('member.lock.rolling.description') },
+          { value: 'none', label: t('member.lock.none.label') },
+          { value: 'fixed_date', label: t('member.lock.fixed.label') },
+          { value: 'rolling_days', label: t('member.lock.rolling.label') },
         ]}
         onChange={(val) => props.onLockMode(val as MemberLockMode)}
       />
+      <p className="text-xs text-zinc-600 dark:text-zinc-300">{descriptions[props.lockMode]}</p>
       {props.lockMode === 'fixed_date' && (
         <Input id="mem-lock-date" type="date" label={t('member.lock.dateLabel')} value={props.fixedLockDate} onChange={(e) => props.onFixedLockDate(e.target.value)} required />
       )}
+      {props.lockMode === 'fixed_date' && props.fixedLockDate >= todayPktIsoDate() && (
+        <p role="status" className="text-sm font-medium text-amber-800 dark:text-amber-300">{t('locks.includesToday')}</p>
+      )}
       {props.lockMode === 'rolling_days' && (
-        <Input id="mem-lock-days" type="number" label={t('member.lock.daysLabel')} value={props.rollingDays} onChange={(e) => props.onRollingDays(e.target.value)} isMono required />
+        <Input id="mem-lock-days" type="number" min={0} max={3650} step={1} label={t('member.lock.daysLabel')} value={props.rollingDays} onChange={(e) => props.onRollingDays(e.target.value)} isMono required />
       )}
     </div>
   );
