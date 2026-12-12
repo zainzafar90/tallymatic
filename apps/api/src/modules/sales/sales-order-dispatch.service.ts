@@ -95,7 +95,7 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
   const { selected: lines, save } = orderPortion(order, original, 'dispatch', quantities);
 
   await assertOrderReopenedTx(tx, order, params.docDate);
-  const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
+  const defaults = await resolveTenantDefaultsTx(tx, params.organizationId, order.branchId ?? undefined);
   const warehouseId = params.warehouseId ?? defaults.mainWarehouseId;
   const [wh] = await tx.select().from(warehouses)
     .where(and(eq(warehouses.id, warehouseId), eq(warehouses.organizationId, params.organizationId)))

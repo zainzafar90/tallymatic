@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql } from 'drizz
 import { canVoidDispatch, salesOrderActions, salesOrderMachine } from '@tezaccount/accounting-core';
 import { customers, fulfillmentNotes, products, salesInvoices, salesOrderLines, salesOrders, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
-import { storedLines } from './sales-dispatch-stock.js';
+import { matchDispatchLine, storedLines } from './sales-dispatch-stock.js';
 import { DomainError } from '../../infra/errors.js';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder } from '../../infra/list-sort.helper.js';
@@ -89,7 +89,7 @@ export async function listSalesOrders(
       .where(and(eq(salesOrders.organizationId, organizationId), eq(salesOrders.docType, 'SQ'))) : [];
     const ids = rows.map(row => row.id);
     const lines = ids.length ? await tx.select({
-      id: salesOrderLines.id, code: products.code, name: products.name,
+      id: salesOrderLines.id, productId: products.id, code: products.code, name: products.name,
       orderId: salesOrderLines.orderId, qtyOrdered: salesOrderLines.qtyOrdered,
       qtyDispatched: salesOrderLines.qtyDispatched, qtyInvoiced: salesOrderLines.qtyInvoiced,
     }).from(salesOrderLines)
@@ -140,7 +140,7 @@ export async function listSalesOrders(
         return {
           ...note, orderNumber: source?.docNumber,
           quantities: (storedLines.safeParse(linesJson).data ?? []).flatMap(line => {
-            const item = items.find(row => row.id === line.orderLineId);
+            const item = matchDispatchLine(items, line);
 
             return item ? [{ code: item.code, name: item.name, qty: String(line.qty) }] : [];
           }),

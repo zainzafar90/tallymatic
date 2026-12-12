@@ -15,6 +15,14 @@ export const storedLines = z.array(z.object({
   splits: z.array(z.object({ layerId: z.string().uuid() })),
 }));
 
+export function matchDispatchLine<T extends { id: string; productId: string }>(
+  lines: readonly T[], item: { orderLineId?: string; productId: string }
+): T | undefined {
+  const matches = lines.filter(line => line.productId === item.productId && (!item.orderLineId || line.id === item.orderLineId));
+
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 function conflict() {
   return new StateConflictError('Sales Order and dispatch records disagree', 'ORDER_DISPATCH_CONFLICT');
 }
@@ -58,10 +66,9 @@ export async function loadDispatchStockTx(
     }
 
     for (const item of stored.data) {
-      const matches = lines.filter(line => item.orderLineId ? line.id === item.orderLineId : line.productId === item.productId);
-      const line = matches[0];
+      const line = matchDispatchLine(lines, item);
 
-      if (matches.length !== 1 || !line || line.productId !== item.productId || item.consumptionIds.length !== item.splits.length) {
+      if (!line || item.consumptionIds.length !== item.splits.length) {
         throw conflict();
       }
 

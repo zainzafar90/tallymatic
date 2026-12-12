@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { branches, warehouses, type TezAccountTx } from '@tezaccount/db';
-import { DomainError } from './errors.js';
+import { DomainError, NotFoundError } from './errors.js';
 import { currentRequestBranchId } from './request-branch.js';
 
 export interface TenantDefaults {
@@ -11,13 +11,18 @@ export interface TenantDefaults {
 
 export async function resolveTenantDefaultsTx(
   tx: TezAccountTx,
-  organizationId: string
+  organizationId: string,
+  requestBranchId = currentRequestBranchId()
 ): Promise<TenantDefaults> {
   const branchRows = await tx.select().from(branches).where(eq(branches.organizationId, organizationId));
   const whRows = await tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId));
 
-  const requestBranchId = currentRequestBranchId();
   const requestBranch = requestBranchId ? branchRows.find((row) => row.id === requestBranchId) : undefined;
+
+  if (requestBranchId && !requestBranch) {
+    throw new NotFoundError('Branch not found');
+  }
+
   const branch = requestBranch ?? branchRows.find((row) => row.isDefault) ?? branchRows[0];
   const orgMainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
   const branchWhs = requestBranch ? whRows.filter((row) => row.branchId === requestBranch.id && row.status === 'active') : [];

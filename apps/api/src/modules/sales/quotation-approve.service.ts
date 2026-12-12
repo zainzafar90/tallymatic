@@ -69,6 +69,10 @@ export async function approveQuotationToInvoice(
           throw new StateConflictError('Quotation changed before approval; reload and retry', 'STALE_VERSION');
         }
 
+        if (invoiceDate < quote.docDate) {
+          throw new StateConflictError('Invoice date cannot precede the Quotation', 'INVALID_ORDER_INVOICE_DATE');
+        }
+
         await assertBaseCurrencySalesDocTx(tx, params.organizationId, quote.currencyCode);
 
         const qLines = await tx
@@ -85,6 +89,7 @@ export async function approveQuotationToInvoice(
 
         const { invoice } = await createCombinedInvoiceInTx(tx, {
           customerId: quote.customerId,
+          branchId: quote.branchId ?? undefined,
           invoiceDate,
           dueDate: params.dueDate ?? (quote.dueDate && quote.dueDate >= invoiceDate ? quote.dueDate : undefined),
           reference: quote.reference ?? undefined,
