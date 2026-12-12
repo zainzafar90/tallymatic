@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+import { accounts, withTenantTx } from '@tezaccount/db';
 import { toMinor } from '@tezaccount/shared';
 import { describe, expect, it } from 'vitest';
 import { NOMINAL_CODES as codes } from '../modules/ledger/nominal-codes.js';
@@ -43,6 +45,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Cash basis ledger activity', () => {
     expect(income.every(r => r.date === past)).toBe(true);
     expect(income.reduce((sum, r) => sum + toMinor(String(r.credit)), 0n)).toBe(12003n);
 
+    const [sales] = await withTenantTx(db, orgId, tx => tx.select().from(accounts).where(eq(accounts.code, codes.SALES_INCOME)));
+
+    if (!sales) {
+      throw new Error('Missing income Nominal');
+    }
+
+    const filter = { ...range, nominalIds: [sales.id], sectionIds: [sales.sectionId] };
+    const selected = await run('ledger_activity', 'nominal_activities', filter);
+
+    expect(selected.rows.map(r => r.credit)).toEqual(income.map(r => r.credit));
+    expect(selected.rows.every(r => r.code === codes.SALES_INCOME)).toBe(true);
+    expect((await run('ledger_activity', 'nominal_activities', { ...filter, sectionIds: [crypto.randomUUID()] })).rows).toEqual([]);
     const book = await run('ledger_activity', 'journal_day_book', range);
 
     expect(book.rows.some(r => r.type === 'SI')).toBe(true);

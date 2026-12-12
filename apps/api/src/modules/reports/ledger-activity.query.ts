@@ -7,7 +7,25 @@ import { matchesSelection } from './report-selection.js';
 import { groupRows, reportPeriod } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
-export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunRequest, canViewBanks: boolean) {
+type Account = Pick<SqlTbAccountMeta, 'id' | 'name' | 'code' | 'isBankOrCash'>;
+
+async function activityAccounts(tx: TezAccountTx, req: ReportRunRequest, canViewBanks: boolean, catalog?: Account[]) {
+  const filter = and(
+    matchesSelection(accounts.id, req.nominalId, req.nominalIds),
+    matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds)
+  );
+  const rows = catalog && !filter ? catalog : await tx.select({
+    id: accounts.id, name: accounts.name, code: accounts.code, isBankOrCash: accounts.isBankOrCash,
+    selected: filter ? sql<boolean>`${filter}` : sql<boolean>`true`,
+  }).from(accounts).where(eq(accounts.organizationId, req.organizationId));
+  const byId = new Map(rows.map(a => [a.id, a]));
+  const visible = rows.filter(a => (canViewBanks || !a.isBankOrCash) && (!('selected' in a) || a.selected));
+  const scope = visible.length === rows.length ? undefined : sql`${line.accountId} = ANY(${sql.param(visible.map(a => a.id))}::uuid[])`;
+
+  return { byId, scope };
+}
+
+export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunRequest, canViewBanks: boolean, catalog?: Account[]) {
   const org = req.organizationId;
   const cash = req.basis === 'cash';
   const links = cash ? await buildCashSettlementLinksTx(tx, org, req) : [];
@@ -15,15 +33,14 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
   const settled = links.length ? sql`${entry.id} = ANY(${sql.param([...settlements.keys()])}::uuid[])` : undefined;
   const period = reportPeriod(entry.entryDate, req);
   const cashOnly = or(isNotNull(line.cashSettledAt), inArray(entry.voucherType, [...CASH_BASIS_VOUCHER_TYPES]));
+  const { byId, scope } = await activityAccounts(tx, req, canViewBanks, catalog);
   const match = and(
-    matchesSelection(accounts.id, req.nominalId, req.nominalIds),
-    matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds),
-    canViewBanks ? undefined : eq(accounts.isBankOrCash, false),
+    scope,
     req.businessUnitId ? eq(line.businessUnitId, req.businessUnitId) : undefined,
     req.branchId ? eq(line.branchId, req.branchId) : undefined,
     req.projectId ? eq(line.projectId, req.projectId) : undefined,
   );
-  const rows = await tx.select({
+  const activity = await tx.select({
     accountId: line.accountId,
     selected: match ? sql<boolean>`${match}` : sql<boolean>`true`,
     businessUnitId: line.businessUnitId, projectId: line.projectId,
@@ -31,14 +48,19 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
     currency: entry.currencyCode, rate: entry.exchangeRate, reversal: entry.reversalOfEntryId,
     createdAt: entry.createdAt, postedAt: entry.postedAt,
     reference: entry.reference, memo: entry.memo, status: entry.status, description: line.description,
-    debitBaseMinor: line.debitBaseMinor, creditBaseMinor: line.creditBaseMinor, code: accounts.code, account: accounts.name,
+    debitBaseMinor: line.debitBaseMinor, creditBaseMinor: line.creditBaseMinor,
   }).from(line)
     .innerJoin(entry, and(eq(entry.organizationId, org), eq(entry.id, line.journalEntryId)))
-    .innerJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, line.accountId)))
     .where(and(
       eq(line.organizationId, org), inArray(entry.status, ['posted', 'reversed']),
       cash ? or(settled, and(period, match, cashOnly)) : and(period, match)
     )).orderBy(entry.entryDate, entry.createdAt, entry.id, line.lineNo);
+
+  const rows = activity.flatMap(row => {
+    const account = byId.get(row.accountId);
+
+    return account ? [{ ...row, code: account.code, account: account.name }] : [];
+  });
 
   if (!links.length) {
     return rows;
@@ -69,7 +91,7 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
 }
 
 export async function cashTrialBalance(tx: TezAccountTx, req: ReportRunRequest, acctRows: SqlTbAccountMeta[], canViewBanks: boolean) {
-  const rows = await ledgerActivityLines(tx, req, canViewBanks);
+  const rows = await ledgerActivityLines(tx, req, canViewBanks, acctRows);
   const totals = new Map<string, { dr: bigint; cr: bigint }>();
 
   for (const row of rows) {
