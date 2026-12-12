@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ACCOUNTING_BASES, ANALYTICAL_MEASURES, PAYMENT_MODES,
-  RBAC_PERMISSION_CATALOG,
+  RBAC_PERMISSION_CATALOG, TRADE_KINDS, TRADE_SORTS,
   REPORT_CATALOGS, REPORT_ENGINES, REPORT_HINT_CODES, REPORT_PRINT_PRESETS,
   reportPaperSchema, reportValueCatalogKeys,
   runReportSchema,
@@ -64,6 +64,7 @@ const reportVariants = REPORT_ENGINES.flatMap((engine) => engine.presets.map((pr
 
 /* Every dynamic key head maps to its finite producer */
 const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
+  'trade.': [...Object.keys(TRADE_KINDS), ...Object.values(TRADE_KINDS).flat(), ...TRADE_SORTS],
   'page.': ACCOUNTING_BASES,
   'sales:paymentModes.': PAYMENT_MODES,
   'banking:': [],

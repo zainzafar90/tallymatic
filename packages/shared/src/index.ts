@@ -1,4 +1,5 @@
 export * from './money.js';
+export * from './trade-register.js';
 export * from './barcode-templates.js';
 export * from './statement-line-item.js';
 export * from './date-format.js';

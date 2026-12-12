@@ -2,16 +2,17 @@ import { useTranslation } from 'react-i18next';
 import { MultiSelect } from '../../components/ui/multi-select';
 
 interface FieldProps {
-  records: { customFields?: string[] }[];
+  records?: { customFields?: string[] }[];
+  choicesByField?: string[][];
   value?: string[][];
   onChange: (values?: string[][]) => void;
 }
 
-export function ReportMasterFields({ records, value, onChange }: FieldProps) {
+export function ReportMasterFields({ records = [], choicesByField, value, onChange }: FieldProps) {
   const { t } = useTranslation(['reports', 'common', 'masters']);
   const selected = value ?? [[], [], [], []];
   const options = selected.map((current, index) => {
-    const choices = new Set(current);
+    const choices = new Set([...current, ...(choicesByField?.[index] ?? [])]);
 
     for (const record of records) {
       const text = record.customFields?.[index];

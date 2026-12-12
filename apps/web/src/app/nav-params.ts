@@ -15,6 +15,8 @@ export interface NavParams {
   quoteDocType?: 'SQ' | 'SO';
   reportId?: string;
   q?: string;
+  numberFrom?: string;
+  numberTo?: string;
   fromDate?: string;
   toDate?: string;
   stockFilter?: StockFilterValue;
@@ -36,6 +38,8 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'quoteDocType',
   'reportId',
   'q',
+  'numberFrom',
+  'numberTo',
   'fromDate',
   'toDate',
   'stockFilter',

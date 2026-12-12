@@ -56,6 +56,7 @@ import { createSalesActivityRoutes } from './modules/sales/sales-activity.routes
 import { createInvoiceLineContextRoutes } from './modules/sales/invoice-line-context.routes.js';
 import { createSalesReturnsRoutes } from './modules/sales/sales-returns.routes.js';
 import { createSalesRoutes } from './modules/sales/sales.routes.js';
+import { createTradeRegisterRoutes } from './modules/registers/trade-register.routes.js';
 import { createShellSummaryRoutes } from './modules/shell/shell-summary.routes.js';
 import { createTaxRoutes } from './modules/tax/tax.routes.js';
 import { createSessionOrganizationRoutes } from './modules/tenant/session-organizations.routes.js';
@@ -161,6 +162,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/', createKhataRoutes(options.db, options.adminDb));
   app.route('/', createDocumentDraftRoutes(options.db));
   app.route('/', createSalesRoutes(options.db));
+  app.route('/', createTradeRegisterRoutes(options.db));
   app.route('/', createQuotationRoutes(options.db));
   app.route('/', createSalesReturnsRoutes(options.db));
   app.route('/', createSalesActivityRoutes(options.db));

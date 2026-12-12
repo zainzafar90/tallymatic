@@ -12,7 +12,7 @@ const {
   PosPage, PurchasesPage, PurchaseSuppliersPage, NewSupplierBillPage, BankingPage,
   MastersPage, PriceListsPage, AccountingPage, ShelfWarrantyPage, WarehousesPage,
   ManufacturingPage, FixedAssetsPage, ProjectsBudgetsPage, WorkforceRecurringPage,
-  TaxPage, FxPage, GovernancePage, ReportsPage, SettingsHubPage,
+  TaxPage, FxPage, GovernancePage, ReportsPage, SettingsHubPage, TradeRegisterPage,
 } = LazyPages;
 
 const BANKING_SECTION_TAB: Partial<Record<AppSection, string>> = {
@@ -117,6 +117,8 @@ export function SectionRouter({
           onNavigate={onNavigate}
         />
       )}
+      {activeSection === 'sales-all' && <TradeRegisterPage area="sales" onNavigate={onNavigate} />}
+      {activeSection === 'purchases-all' && <TradeRegisterPage area="purchases" onNavigate={onNavigate} />}
       {activeSection === 'sales-invoices' && (
         <SalesInvoicesPage key="invoices" onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}

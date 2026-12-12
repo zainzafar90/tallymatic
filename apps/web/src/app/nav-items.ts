@@ -23,6 +23,7 @@ export type AppSection =
   | 'sales-quotation-workbench'
   | 'sales-orders'
   | 'sales-invoices'
+  | 'sales-all'
   | 'sales-returns'
   | 'sales-receipts'
   | 'sales-customers'
@@ -31,6 +32,7 @@ export type AppSection =
   | 'pos'
   | 'purchase-orders'
   | 'purchases'
+  | 'purchases-all'
   | 'purchase-payments'
   | 'purchase-suppliers'
   | 'new-supplier-bill'
@@ -88,6 +90,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
       { id: 'sales-invoices', labelKey: 'items.sales-invoices' },
       { id: 'sales-receipts', labelKey: 'items.sales-receipts' },
       { id: 'sales-returns', labelKey: 'items.sales-returns' },
+      { id: 'sales-all', labelKey: 'items.sales-all' },
       { id: 'sales-quotations', labelKey: 'items.sales-quotations', moduleKey: 'quotations' },
       { id: 'sales-orders', labelKey: 'items.sales-orders', moduleKey: 'orders' },
     ],
@@ -99,6 +102,7 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
     children: [
       { id: 'purchases', labelKey: 'items.purchases' },
       { id: 'purchase-payments', labelKey: 'items.purchase-payments' },
+      { id: 'purchases-all', labelKey: 'items.purchases-all' },
       { id: 'purchase-orders', labelKey: 'items.purchase-orders', moduleKey: 'purchaseOrders' },
     ],
   },

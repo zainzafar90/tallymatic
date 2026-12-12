@@ -43,6 +43,7 @@ function lazyWithRetry<T extends LazyComponent>(loader: () => Promise<{ default:
 const loadDashboard = () => import('../features/dashboard/dashboard-page');
 const loadKhata = () => import('../features/khata/khata-page');
 const loadSalesInvoices = () => import('../features/sales/sales-invoices-page');
+const loadTradeRegister = () => import('../features/registers/trade-register-page');
 const loadSalesReceipts = () => import('../features/sales/sales-receipts-page');
 const loadSalesCustomers = () => import('../features/sales/sales-customers-page');
 const loadNewSalesInvoice = () => import('../features/sales/new-sales-invoice-page');
@@ -71,6 +72,7 @@ const loadReports = () => import('../features/reports/reports-page');
 const loadSettingsHub = () => import('../features/settings/settings-hub-page');
 
 export const LazyPages = {
+  TradeRegisterPage: lazyWithRetry(() => loadTradeRegister().then(m => ({ default: m.TradeRegisterPage }))),
   DashboardPage: lazyWithRetry(() => loadDashboard().then((m) => ({ default: m.DashboardPage }))),
   KhataPage: lazyWithRetry(() => loadKhata().then((m) => ({ default: m.KhataPage }))),
   SalesInvoicesPage: lazyWithRetry(() => loadSalesInvoices().then((m) => ({ default: m.SalesInvoicesPage }))),
@@ -109,6 +111,8 @@ const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   'sales-quotation-workbench': loadQuotationWorkbench,
   'sales-orders': loadSalesPipeline,
   'sales-invoices': loadSalesInvoices,
+  'sales-all': loadTradeRegister,
+  'purchases-all': loadTradeRegister,
   'sales-returns': loadSalesInvoices,
   'sales-receipts': loadSalesReceipts,
   'sales-customers': loadSalesCustomers,

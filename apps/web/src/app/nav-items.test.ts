@@ -61,8 +61,8 @@ describe('Typed navigation params, familiar sidebar order, and Smart Settings wi
       'Dashboard', 'POS', 'Sales', 'Purchases', 'Inventory', 'Ledger', 'Accounts', 'Reports',
     ]);
     expect(ERP_NAV_MENUS.find((m) => m.key === 'pos')?.directSection).toBe('pos');
-    expect(labels('sales')).toEqual(['Invoices', 'Receipts', 'Returns & Claims', 'Quotations', 'Orders']);
-    expect(labels('purchases')).toEqual(['Bills', 'Payments', 'Purchase Orders']);
+    expect(labels('sales')).toEqual(['Invoices', 'Receipts', 'Returns & Claims', 'All Sales', 'Quotations', 'Orders']);
+    expect(labels('purchases')).toEqual(['Bills', 'Payments', 'All Purchases', 'Purchase Orders']);
     expect(labels('inventory')).toEqual(['Products', 'Stock Transfer', 'Adjustments', 'Price Lists', 'Warranty & Claims']);
     expect(labels('khata')).toEqual(['Customers', 'Suppliers']);
     expect(tEn('sections.khata')).toBe('Customer Ledger');
@@ -75,8 +75,8 @@ describe('Typed navigation params, familiar sidebar order, and Smart Settings wi
 
     expect(ERP_NAV_MENUS.find((m) => m.key === 'khata')?.moduleKey).toBeUndefined();
     expect(gated('khata')).toEqual([undefined, undefined]);
-    expect(gated('sales')).toEqual([undefined, undefined, undefined, 'quotations', 'orders']);
-    expect(gated('purchases')).toEqual([undefined, undefined, 'purchaseOrders']);
+    expect(gated('sales')).toEqual([undefined, undefined, undefined, undefined, 'quotations', 'orders']);
+    expect(gated('purchases')).toEqual([undefined, undefined, undefined, 'purchaseOrders']);
     expect(gated('accounts')).toContain('pdc');
     expect(ERP_NAV_MENUS.find((m) => m.key === 'pos')?.moduleKey).toBe('pos');
   });

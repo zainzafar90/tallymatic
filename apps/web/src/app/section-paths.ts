@@ -5,6 +5,8 @@ export const SECTION_PATHS: Record<AppSection, string> = {
   pos: '/pos',
   khata: '/khata',
   'sales-invoices': '/sales/invoices',
+  'sales-all': '/sales/all',
+  'purchases-all': '/purchases/all',
   'new-invoice': '/sales/invoices/new',
   'sales-receipts': '/sales/receipts',
   'record-receipt': '/sales/receipts/new',
