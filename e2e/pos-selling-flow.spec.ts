@@ -79,6 +79,43 @@ test.describe('POS selling by keyboard', () => {
     });
   }
 
+  test('a pending Customer search never offers the previous results for keyboard selection', async ({ page }) => {
+    const customer = page.locator('#pos-customer-input');
+    const options = page.getByRole('option');
+    const lookup = (url: URL) => url.pathname === '/api/masters/search' && url.searchParams.get('q') === 'Bism';
+    const gate = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<void>();
+
+    await page.route(lookup, async route => {
+      pending.resolve();
+      await gate.promise;
+      await route.continue();
+    });
+    await openPos(page);
+    await customer.focus();
+    await expect(options.first()).toBeVisible();
+
+    try {
+      await customer.fill('Bism');
+      expect(await options.count()).toBe(0);
+      await pending.promise;
+      await page.keyboard.press('ArrowDown');
+      expect(await options.count()).toBe(0);
+    } finally {
+      gate.resolve();
+    }
+
+    await expect(options.first()).toContainText('Bismillah');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(customer).toHaveValue(/Bismillah/);
+    await customer.fill('zzMissingCustomer');
+    await expect(page.getByText(/No matches|No results/i)).toBeVisible();
+    await expect(options).toHaveCount(0);
+    await customer.press('Escape');
+    await expect(customer).toHaveValue(/Bismillah/);
+  });
+
   test('credit sale to a regular customer with a part payment, keyboard only', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
 

@@ -67,13 +67,16 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   const debounced = useDebouncedValue(searchText, 160);
   const query = useMastersSearch<T>(entityType, debounced, true, 40);
   const [pinned, setPinned] = useState<T | null>(null);
+  const term = searchText.trim();
+  const pending = term !== debounced.trim() || query.isPlaceholderData || query.isLoading;
+  const pinValue = term ? '' : value;
 
   const { options, itemById } = useMemo(() => {
     const items = query.data?.items ?? [];
     const byId = new Map<string, T>(items.map((it) => [it.id, it]));
 
-    return { options: buildAsyncOptions(items, value, pinned, fallbackOption, mapOption), itemById: byId };
-  }, [query.data, mapOption, value, pinned, fallbackOption]);
+    return { options: buildAsyncOptions(items, pinValue, pinned, fallbackOption, mapOption), itemById: byId };
+  }, [query.data, mapOption, pinValue, pinned, fallbackOption]);
 
   return (
     <Combobox
@@ -82,8 +85,8 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
       ariaLabel={ariaLabel}
       value={value}
       options={options}
-      totalCount={query.data?.total}
-      loading={query.isFetching && options.length === 0}
+      totalCount={pending ? undefined : query.data?.total}
+      loading={pending}
       serverFiltered
       placeholder={placeholder}
       compact={compact}
