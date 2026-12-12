@@ -610,8 +610,9 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller'].includes(variant);
   const ledger = engineId === 'financial_statements' || engineId === 'ledger_activity';
   const scope = REPORT_ENGINES.find(e => e.id === engineId)?.partyScope;
+  const balanceSummary = engineId === 'party_statements' && variant.endsWith('_summary');
   const asOf = (warehouseStock && !INVENTORY_MOVEMENTS.includes(variant)) || family === 'aged' || ['commission_payable', 'commission_changes'].includes(variant) || ['balance_sheet', 'trial_balance', 'stock_valuation', 'bank_balances', 'serial_stock', 'serial_reconciliation', 'stock_quantity'].includes(variant)
-    || (engineId === 'party_statements' && variant.endsWith('_summary'));
+    || balanceSummary;
 
   function partyScope(): ReportEngineDefinition['partyScope'] {
     if (sales || source && ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source)) {
@@ -688,10 +689,11 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     variant, pivot, serial, asOf, dates: !rateList && variant !== 'nominal_directory' && dates, workforce, assets, project, nominal, includeOpening,
     fieldSummary: salesAnalysis && variant.endsWith('_field'), assemblyMovement: variant.startsWith('assembly_quantities'), detailGroup, productGroup,
     saleType: ['seller_summary', 'seller_detail'].includes(variant), fieldSource: fieldSource(),
+    excludeZero: balanceSummary,
     comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
-    sales: sales || source === 'sales' || invoiceStatement || ['customer_activity', 'customer_statement', 'customer_statement_detail',
+    sales: sales || source === 'sales' || invoiceStatement || ['customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
       'receipts_by_creation', 'recovery_comparative'].includes(variant),
-    bills: bills || source === 'purchases' || source === 'billNominals' || ['supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
+    bills: bills || source === 'purchases' || source === 'billNominals' || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
     bank: bank || projectBank || Boolean(source?.startsWith('bank')),
     rateCode: rateList || variant === 'wht_deductions_rate' || variant.startsWith('wht_bills_deductions_'),
     regionCode: rateList, party: partyScope(),

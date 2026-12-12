@@ -141,6 +141,11 @@ export async function runSalesAndPurchasesEngine(
 
     for (const p of members) {
       const balance = balances.get(p.id) ?? 0n;
+
+      if (req.excludeZero && balance === 0n) {
+        continue;
+      }
+
       const amount = minorToNumber(balance, baseDigits);
 
       net += customer ? balance : -balance;

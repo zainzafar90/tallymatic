@@ -6,6 +6,7 @@ import type { PosQuote } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
+import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 import { reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
@@ -65,48 +66,40 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   }
 
   async function checkout() {
-    if (params.cart.length === 0 && !submittedRef.current) {
-      toast.error(t('page.toast.emptyCart'));
+    const pendingPayload = submittedRef.current?.payload;
+    const finish = beginWorkflow({ workflow: 'pos_checkout', retry: Boolean(pendingPayload) });
 
-      return;
+    function blocked(message: string) {
+      finish('blocked');
+      toast.error(message);
     }
 
-    const pendingPayload = submittedRef.current?.payload;
+    if (params.cart.length === 0 && !submittedRef.current) {
+      return blocked(t('page.toast.emptyCart'));
+    }
 
     if (!pendingPayload) {
       if (params.pricingState !== 'ready') {
-        toast.error(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
-
-        return;
+        return blocked(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
       }
 
       if (isInvalidPosTender(params.draft.tendered)) {
-        toast.error(t('cart.invalidAmountHint'));
-
-        return;
+        return blocked(t('cart.invalidAmountHint'));
       }
 
       if (params.draft.saleType === 'credit' && !params.isNamedCustomer) {
-        toast.error(t('cart.creditCustomerRequired'));
-
-        return;
+        return blocked(t('cart.creditCustomerRequired'));
       }
 
       if (params.draft.saleType === 'credit' && params.isOffline) {
-        toast.error(t('page.toast.creditOfflineBlocked'));
-
-        return;
+        return blocked(t('page.toast.creditOfflineBlocked'));
       }
 
       if (params.draft.saleType === 'credit' && params.cartTotal > 0 && parsePosTendered(params.draft.tendered) >= params.cartTotal) {
-        toast.error(t('cart.creditFullAmountHint'));
-
-        return;
+        return blocked(t('cart.creditFullAmountHint'));
       }
     } else if (pendingPayload.saleType === 'credit' && params.isOffline) {
-      toast.error(t('page.toast.creditOfflineBlocked'));
-
-      return;
+      return blocked(t('page.toast.creditOfflineBlocked'));
     }
 
     const clientOfflineId = reuseOrCreateClientOfflineId(clientOfflineIdRef.current);
@@ -135,15 +128,11 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
     if (params.isOffline) {
       if (sale.payload.saleType === 'credit') {
-        toast.error(t('page.toast.creditOfflineBlocked'));
-
-        return;
+        return blocked(t('page.toast.creditOfflineBlocked'));
       }
 
       if (!params.userId) {
-        toast.error(t('page.toast.queueUnavailable'));
-
-        return;
+        return blocked(t('page.toast.queueUnavailable'));
       }
 
       params.onEnqueueOffline({
@@ -153,6 +142,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         summaryTotal: sale.summaryTotal,
         branchId: sale.branchId,
       });
+      finish('queued');
       clearSubmission();
       params.onResetCart();
       toast.success(t('page.toast.queued'));
@@ -165,12 +155,15 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     try {
       const res = await postPosCheckout(sale.payload, sale.branchId, sale.summaryTotal);
 
+      finish('success');
       params.onReceipt(res.receipt);
       clearSubmission();
       params.onResetCart();
       invalidateLedgerQueries(qc);
       void qc.invalidateQueries({ queryKey: ['customer-statement'] });
     } catch (error) {
+      finish('failure');
+
       if (error instanceof ApiHttpError && error.status === 412) {
         void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
       }

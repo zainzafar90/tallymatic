@@ -39,3 +39,4 @@ export * from './category-tree.js';
 export * from './uom-qty.js';
 export * from './list-ranges.js';
 export * from './receipt-rows.js';
+export * from './client-event-schemas.js';

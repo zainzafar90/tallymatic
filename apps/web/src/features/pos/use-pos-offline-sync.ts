@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { ApiHttpError } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
+import { beginWorkflow, reportQueue } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
@@ -55,7 +56,20 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     [queue, refresh]
   );
 
-  const sync = useCallback(async () => {
+  useEffect(() => {
+    if (!isOnline || items.length === 0) {
+      return;
+    }
+
+    const sample = () => reportQueue(items.length, items[0]?.queuedAt);
+
+    sample();
+    const timer = window.setInterval(sample, 60_000);
+
+    return () => window.clearInterval(timer);
+  }, [items, isOnline]);
+
+  const sync = useCallback(async (reviewedId?: string) => {
     if (running.current) {
       return;
     }
@@ -64,19 +78,27 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     setIsSyncing(true);
 
     const result: PosSyncResult = { synced: 0, failed: 0, lastReceipt: null };
+    const pending = queue.list();
 
-    for (const item of queue.list()) {
+    reportQueue(pending.length, pending[0]?.queuedAt);
+
+    for (const item of pending) {
       if (item.reviewPrices) {
         continue;
       }
+
+      const retry = item.failedMessage !== undefined || item.clientOfflineId === reviewedId;
+      const finish = beginWorkflow({ workflow: 'pos_sync', retry });
 
       try {
         const res = await postPosCheckout(item.payload, item.branchId ?? null, item.summaryTotal);
 
         queue.remove(item.clientOfflineId);
+        finish('success');
         result.synced += 1;
         result.lastReceipt = res.receipt;
       } catch (error) {
+        finish('failure');
         queue.markFailed(item.clientOfflineId, apiErrorMessage(error), error instanceof ApiHttpError && error.status === 412);
         result.failed += 1;
       }
@@ -120,7 +142,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
 
       if (approved && pending) {
         enqueue(revised);
-        await sync();
+        await sync(id);
       }
     } catch (error) {
       toast.error(apiErrorMessage(error));

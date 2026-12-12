@@ -8,9 +8,11 @@ import { loadApiConfig } from './config/env.js';
 import { createPublicRateLimiter } from './infra/public-rate-limit.js';
 import { createAuth, type TezAccountAuth } from './infra/auth.js';
 import { createClientErrorRoutes } from './infra/client-error.routes.js';
+import { createClientEventRoutes } from './infra/client-event.routes.js';
 import { csrfOriginGuard } from './infra/csrf-origin.middleware.js';
 import { handleApiError } from './infra/errors.js';
 import { configureLogger } from './infra/logger.js';
+import { observePosting } from './infra/posting-observability.js';
 import { requestObservabilityMiddleware } from './infra/request-observability.middleware.js';
 import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
 import { noStoreApi, securityHeaders } from './infra/security-headers.middleware.js';
@@ -62,6 +64,7 @@ import { createTranchesRoutes } from './modules/tranches/tranches.routes.js';
 import { createWorkforceRoutes } from './modules/workforce/workforce.routes.js';
 
 export interface CreateAppOptions {
+  releaseSha?: string;
   db: TezAccountDb;
   adminDb: TezAccountDb;
   nodeEnv?: 'development' | 'test' | 'production';
@@ -80,10 +83,11 @@ export function createApp(options: CreateAppOptions) {
   const allowedOrigins = options.corsOrigins ?? ['http://127.0.0.1:4000', 'http://localhost:4000'];
   const auth = options.auth ?? (options.authConfig ? createAuth({ ...options.authConfig, trustedOrigins: options.authConfig.trustedOrigins ?? allowedOrigins, isProduction: options.authConfig.isProduction ?? isProd }) : null);
 
-  configureLogger({ env: resolvedEnv, silent: resolvedEnv === 'test' });
+  configureLogger({ env: resolvedEnv, silent: resolvedEnv === 'test', revision: options.releaseSha });
 
   app.onError(handleApiError);
   app.use('*', requestObservabilityMiddleware());
+  app.use('/api/*', observePosting);
   app.use('*', securityHeaders());
   app.use('/api/*', noStoreApi());
 
@@ -134,13 +138,18 @@ export function createApp(options: CreateAppOptions) {
       },
     }),
     async (c) => {
-      await options.adminDb.execute(sql`SELECT 1`);
+      await Promise.all([options.adminDb.execute(sql`SELECT 1`), options.db.execute(sql`SELECT 1`)]);
+
+      if (options.releaseSha) {
+        c.header('X-TezAccount-Revision', options.releaseSha);
+      }
 
       return c.json({ ok: true, db: 'up', fiscalMode: 'off' });
     }
   );
 
   app.route('/', createClientErrorRoutes());
+  app.route('/', createClientEventRoutes());
   app.route('/', createSessionRoutes({ auth, adminDb: options.adminDb, devFallbackSession: options.devFallbackSession }));
   app.route('/', createSessionOrganizationRoutes({ auth, adminDb: options.adminDb, db: options.db, devFallbackSession: options.devFallbackSession }));
   app.route('/', createMastersRoutes(options.db));

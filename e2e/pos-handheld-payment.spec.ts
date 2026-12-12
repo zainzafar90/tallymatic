@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { acceptedWorkflowEvents } from './workflow-events.js';
 
 test.use({ hasTouch: true });
 
@@ -43,6 +44,7 @@ test.describe('POS phone payment sheet', () => {
 
   test('a card sale with cash handed over is set in the sheet and lands on the receipt', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
+    const events = acceptedWorkflowEvents(page);
     const { summary, sheet, cta } = await phoneCartWithOneItem(page, { width: 390, height: 844 });
 
     await summary.tap();
@@ -61,6 +63,10 @@ test.describe('POS phone payment sheet', () => {
     const dialog = page.locator('[data-pos-receipt-dialog="true"]');
 
     await expect(dialog).toContainText('Card / POS');
+    await expect.poll(() => events).toEqual(expect.arrayContaining([
+      { workflow: 'pos_checkout', layout: 'mobile', outcome: 'started', retry: false },
+      { workflow: 'pos_checkout', layout: 'mobile', outcome: 'success', retry: false, durationMs: expect.any(Number) },
+    ]));
     await page.locator('[data-pos-new-sale="true"]').tap();
     await expect(summary).toContainText('Cash Till');
     await expect(summary).toContainText('Exact amount');

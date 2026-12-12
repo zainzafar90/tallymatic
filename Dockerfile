@@ -16,7 +16,10 @@ COPY packages ./packages
 COPY apps ./apps
 COPY ops ./ops
 
-RUN pnpm --filter @tezaccount/web build && pnpm --filter @tezaccount/api... build
+ARG RAILWAY_GIT_COMMIT_SHA
+RUN if [ ! -s ops/REVISION ]; then printf '%s' "${RAILWAY_GIT_COMMIT_SHA:-}" > ops/REVISION; fi && \
+    VITE_RELEASE_SHA="$(cat ops/REVISION)" pnpm --filter @tezaccount/web build && \
+    pnpm --filter @tezaccount/api... build
 
 FROM node:22-alpine AS runner
 RUN apk add --no-cache postgresql17-client
@@ -28,6 +31,7 @@ COPY --from=builder --chown=node:node /app/packages ./packages
 COPY --from=builder --chown=node:node /app/apps/api ./apps/api
 COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
 COPY --from=builder --chown=node:node /app/ops/railway-start.sh ./ops/railway-start.sh
+COPY --from=builder --chown=node:node /app/ops/REVISION ./ops/REVISION
 RUN chmod +x ./ops/railway-start.sh
 
 ENV NODE_ENV=production

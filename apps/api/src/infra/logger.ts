@@ -9,7 +9,7 @@ export interface LogRecord { ts: string; level: LogLevel; service: 'tezaccount-a
 export type LogSink = (record: LogRecord) => void;
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
-const loggerState: { env: string; silent: boolean; sink: LogSink | null } = { env: 'development', silent: false, sink: null };
+const loggerState: { env: string; silent: boolean; sink: LogSink | null; revision?: string } = { env: 'development', silent: false, sink: null };
 
 function truncate(value: string | undefined, maxLen: number): string | undefined {
   if (!value) {
@@ -92,7 +92,9 @@ export function normalizeRequestId(raw?: string | null): string {
   return randomUUID();
 }
 
-export function configureLogger(opts: { env?: string; silent?: boolean }): void {
+export function configureLogger(opts: { env?: string; silent?: boolean; revision?: string }): void {
+  loggerState.revision = opts.revision;
+
   if (opts.env !== undefined) {
     loggerState.env = opts.env;
   }
@@ -164,6 +166,7 @@ function emitLog(
     level,
     service: 'tezaccount-api',
     env: loggerState.env,
+    revision: loggerState.revision,
     event,
     message: truncate(redactLogText(message), 600) ?? message,
     ...cleanDefined(fields),

@@ -44,6 +44,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Hono OpenAPI + PostgreSQL 17 End-to-
     const today = todayIsoDate();
     const { orgId, ownerUserId } = await ensureDemoShopSeeded(adminDb, appDb, slug);
     const app = createApp({
+      releaseSha: 'a'.repeat(40),
       db: appDb,
       adminDb,
       resolveSession: async () => ({
@@ -56,6 +57,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Hono OpenAPI + PostgreSQL 17 End-to-
 
     const health = await app.request('/api/health');
     expect(health.status).toBe(200);
+    expect(health.headers.get('X-TezAccount-Revision')).toBe('a'.repeat(40));
     const healthBody = (await health.json()) as { ok: boolean; db: string; fiscalMode: string };
     expect(healthBody).toEqual({ ok: true, db: 'up', fiscalMode: 'off' });
 

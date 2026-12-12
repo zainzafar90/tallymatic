@@ -130,7 +130,7 @@ export function assertArSubledgerInvariants(params: {
 
   for (const inv of invoiceRows) {
     if (inv.docType === 'SC') {
-      openScMinor += inv.balanceDueMinor;
+      openScMinor += inv.totalMinor - inv.creditedMinor;
       continue;
     }
 

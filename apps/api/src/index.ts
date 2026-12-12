@@ -5,6 +5,7 @@ import { loadApiConfig } from './config/env.js';
 import { createJobQueue } from './infra/jobs.js';
 import { configureLogger, logError, logInfo, logWarn } from './infra/logger.js';
 import { registerRecurringWorker } from './modules/recurring/recurring.worker.js';
+import { registerReconciliationWorker } from './modules/reconciliation/reconciliation.worker.js';
 import { ensureDemoShopSeeded } from './modules/tenant/seed-demo-shop.js';
 
 function registerProcessErrorHandlers(): void {
@@ -22,7 +23,7 @@ function registerProcessErrorHandlers(): void {
 async function startServer() {
   const config = loadApiConfig();
 
-  configureLogger({ env: config.nodeEnv, silent: config.nodeEnv === 'test' });
+  configureLogger({ env: config.nodeEnv, silent: config.nodeEnv === 'test', revision: config.releaseSha });
   registerProcessErrorHandlers();
 
   const appDb = createDb(config.databaseUrl);
@@ -56,6 +57,7 @@ async function startServer() {
     db: appDb,
     adminDb,
     nodeEnv: config.nodeEnv,
+    releaseSha: config.releaseSha,
     corsOrigins: config.corsOrigins,
     authConfig: {
       databaseUrl: config.databaseAuthUrl,
@@ -69,9 +71,15 @@ async function startServer() {
   });
 
   createJobQueue(config.databaseAdminUrl)
-    .then((boss) => registerRecurringWorker(boss, adminDb, appDb))
+    .then(async (boss) => {
+      await Promise.all([
+        registerRecurringWorker(boss, adminDb, appDb),
+        registerReconciliationWorker(boss, adminDb, appDb),
+      ]);
+      logInfo('worker.ready', 'Recurring and reconciliation jobs registered');
+    })
     .catch((err) => {
-      logWarn('worker.bootstrap_warning', 'pg-boss recurring worker failed to start', undefined, err);
+      logWarn('worker.bootstrap_warning', 'Background worker registration failed', undefined, err);
     });
 
   serve({ fetch: app.fetch, port: config.port }, () => {

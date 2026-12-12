@@ -97,6 +97,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       projectId: target.project ? values.projectId : undefined,
       movementType: target.assemblyMovement ? values.movementType : undefined,
       includeOpening: target.includeOpening ? values.includeOpening : undefined,
+      excludeZero: target.excludeZero ? values.excludeZero : undefined,
       bankAccountId: target.bank ? values.bankAccountId : undefined,
       supplierIds: target.bills ? values.supplierIds : undefined,
       docType: (target.docType || target.saleType) && target.sales === fields.sales ? values.docType : undefined,
@@ -146,6 +147,15 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           <ReportBudgetFilter byProject={fields.project} values={values} onChange={budgetId => update({ budgetId })} />
         )}
         <ReportFilters fields={fields} values={values} invalidRange={invalidRange} onChange={update} />
+        {fields.excludeZero && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox" checked={Boolean(values.excludeZero)} className="size-4 accent-emerald-600"
+              onChange={e => update({ excludeZero: e.target.checked })}
+            />
+            {t('runner.excludeZero')}
+          </label>
+        )}
         {fields.comparative && (
           <>
             <p className="col-span-full text-xs text-zinc-600 dark:text-zinc-300">{t('runner.comparisonHint')}</p>

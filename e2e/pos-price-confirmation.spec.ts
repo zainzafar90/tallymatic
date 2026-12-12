@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { acceptedWorkflowEvents } from './workflow-events.js';
 
 const key = `Q${Date.now()}`;
 const member = `Buyer ${key}`;
@@ -71,6 +72,7 @@ test.describe('POS accepted prices', () => {
 
   test('Auto stays distinct from explicit default and F9 waits for pricing', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
+    const events = acceptedWorkflowEvents(page);
     const pay = await addDisplay(page);
 
     await page.locator('#pos-customer-input').fill(member);
@@ -106,20 +108,31 @@ test.describe('POS accepted prices', () => {
     await page.getByRole('option', { name: 'Auto' }).click();
     await expect(pay).toContainText('765.00');
 
-    const [sale] = await Promise.all([checkout(page), page.keyboard.press('F9')]);
+    const collector = '**/api/public/client-events';
+    const attempt = { workflow: 'pos_checkout', layout: 'desktop', retry: false };
 
+    await expect.poll(() => events).toContainEqual({ ...attempt, outcome: 'blocked', durationMs: expect.any(Number) });
+    await page.route(collector, route => route.fulfill({ status: 429 }), { times: 1 });
+    const throttled = page.waitForResponse(response => response.url().endsWith('/api/public/client-events') && response.status() === 429);
+    const [sale, rejected] = await Promise.all([checkout(page), throttled, page.keyboard.press('F9')]);
+
+    expect(rejected.request().postDataJSON()).toMatchObject({ ...attempt, outcome: 'started' });
     expect((await sale.json()).receipt.totalMinor).toBe('76500');
     await expect(page.locator('[data-pos-receipt-dialog="true"]')).toContainText('765.00');
-    guard.assertClean();
+    await expect.poll(() => events).toContainEqual({ ...attempt, outcome: 'success', durationMs: expect.any(Number) });
+    expect(posted).toBe(1);
+    guard.assertClean({ allowHttpStatuses: [429] });
   });
 
   test('stale offline price needs explicit confirmation and replays the revised quote once', async ({ page, request }) => {
     const guard = attachBrowserErrorGuards(page);
+    const events = acceptedWorkflowEvents(page);
 
     await addDisplay(page);
     await page.context().setOffline(true);
     await page.keyboard.press('F9');
     await expect(page.getByRole('button', { name: /Sync Queue \(1\)/ })).toBeVisible();
+    expect(events).toHaveLength(0);
 
     const price = await request.put(`/api/inventory/price-lists/${listIds[0]}/rates`, {
       data: { items: [{ productId, customPriceMajor: '1150', overrideDiscounts: true }] },
@@ -152,6 +165,12 @@ test.describe('POS accepted prices', () => {
     expect((await accepted.json()).receipt.totalMinor).toBe('115000');
     expect(accepted.request().postDataJSON().clientOfflineId).toBe(rejected.request().postDataJSON().clientOfflineId);
     await expect(page.getByRole('button', { name: /Sync Queue/ })).toHaveCount(0);
+    await expect.poll(() => events).toEqual(expect.arrayContaining([
+      { workflow: 'pos_checkout', layout: 'desktop', outcome: 'queued', retry: false, durationMs: expect.any(Number) },
+      { workflow: 'pos_queue', layout: 'desktop', outcome: 'pending', depth: 1, oldestAgeMs: expect.any(Number) },
+      { workflow: 'pos_sync', layout: 'desktop', outcome: 'failure', retry: false, durationMs: expect.any(Number) },
+      { workflow: 'pos_sync', layout: 'desktop', outcome: 'success', retry: true, durationMs: expect.any(Number) },
+    ]));
     guard.assertClean({ allowHttpStatuses: [412] });
   });
 });

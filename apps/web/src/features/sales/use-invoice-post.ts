@@ -3,6 +3,7 @@ import type { DocumentDraftRef } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { beginWorkflow } from '../../app/workflow-events';
 import type { SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import type { PostedInvoice } from './invoice-post-save';
 import { buildInvoiceLines, checkInvoicePost, type ReceiptDraft } from './invoice-post-payload';
@@ -34,12 +35,14 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
   const createMut = useCreateFullInvoiceMutation();
 
   async function post(after: 'sheet' | 'new') {
+    const finish = beginWorkflow({ workflow: 'sales_invoice' });
     const check = checkInvoicePost({
       customerId: draft.customerId, lines: draft.lines, settlement: draft.settlement,
       receipts: draft.receipts, expectedTotalMinor: draft.expectedTotalMinor,
     });
 
     if (!check.ok) {
+      finish('blocked');
       toast.error(t(check.errorKey));
 
       return;
@@ -62,6 +65,7 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
       });
       const toastKey = check.payments.length > 0 ? 'newInvoice.toast.postedWithReceipt' : 'newInvoice.toast.posted';
 
+      finish('success');
       toast.success(t(toastKey, { invoiceNumber: res.invoiceNumber }));
       idemKeyRef.current = crypto.randomUUID();
 
@@ -73,6 +77,7 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
 
       handlers.onPosted({ id: res.invoiceId, number: res.invoiceNumber, total: draft.total, partyName: draft.partyName, phone: draft.phone });
     } catch (err) {
+      finish('failure');
       toast.error(apiErrorMessage(err));
     }
   }

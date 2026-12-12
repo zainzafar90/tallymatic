@@ -128,7 +128,9 @@ describe('observability and exception tracking', () => {
       body: JSON.stringify({
         source: 'react_boundary',
         name: 'TypeError',
-        message: 'Cannot read properties of undefined',
+        message: 'Cannot read properties of person@example.test',
+        stack: 'Sensitive customer details',
+        componentStack: 'Buyer data',
         route: '/khata/bearer-token-abc123',
         apiRequestId: 'api-ref-9999',
       }),
@@ -146,6 +148,7 @@ describe('observability and exception tracking', () => {
       route: '/khata/:token',
       apiRequestId: 'api-ref-9999',
     });
-    expect(JSON.stringify(webRec)).not.toContain('bearer-token-abc123');
+    expect(webRec?.fingerprint).toMatch(/^[a-f0-9]{24}$/);
+    expect(JSON.stringify(webRec)).not.toMatch(/bearer-token-abc123|example.test|Sensitive customer|Buyer data/);
   });
 });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
+  RELEASE_SHA: z.string().regex(/^[a-f0-9]{40}$/).optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4001),
   DATABASE_URL: z.string().min(1).optional(),
@@ -18,6 +19,7 @@ const envSchema = z.object({
 });
 
 export interface ApiConfig {
+  releaseSha?: string;
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
   databaseUrl: string;
@@ -81,6 +83,7 @@ export function loadApiConfig(rawEnv: Record<string, string | undefined> = proce
 
   return {
     nodeEnv: parsed.NODE_ENV,
+    releaseSha: parsed.RELEASE_SHA,
     port: parsed.PORT,
     databaseUrl:
       parsed.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount',

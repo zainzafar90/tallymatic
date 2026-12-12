@@ -1,10 +1,23 @@
+import { createHash } from 'node:crypto';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { logWarn, redactLogPath } from './logger.js';
+import { logWarn } from './logger.js';
 import { createPublicRateLimiter } from './public-rate-limit.js';
 import type { ApiEnv } from './tenant-context.js';
 
 const MAX_GLOBAL_PER_MINUTE = 120;
 const GLOBAL_WINDOW_MS = 60_000;
+const knownErrors = new Set(['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'ApiHttpError', 'Error']);
+const sections = new Set(['sales', 'purchases', 'pos', 'banking', 'reports', 'ledger', 'settings', 'inventory', 'fx', 'dashboard']);
+
+function routeGroup(path: string) {
+  const section = path.split(/[/?#]/)[1];
+
+  if (section === 'khata') {
+    return '/khata/:token';
+  }
+
+  return section && sections.has(section) ? `/${section}` : '/other';
+}
 
 const clientErrorPayloadSchema = z.object({
   source: z.enum(['react_boundary', 'window_error', 'unhandled_rejection']),
@@ -63,19 +76,19 @@ export function createClientErrorRoutes() {
       globalCount += 1;
 
       const body = c.req.valid('json');
-      const userAgent = c.req.header('user-agent')?.slice(0, 200);
+      const errorName = knownErrors.has(body.name) ? body.name : 'Other';
+      const fingerprint = createHash('sha256')
+        .update(JSON.stringify([body.source, errorName, body.message, body.stack, body.componentStack]))
+        .digest('hex').slice(0, 24);
 
-      logWarn('web.exception', `Web ${body.source}: ${body.message}`, {
+      logWarn('web.exception', 'Client exception', {
         requestId,
         untrusted: true,
         source: body.source,
-        errorName: body.name,
-        errorMessage: body.message,
-        stack: body.stack,
-        componentStack: body.componentStack,
-        route: body.route ? redactLogPath(body.route) : undefined,
-        apiRequestId: body.apiRequestId,
-        userAgent,
+        errorName,
+        fingerprint,
+        route: body.route ? routeGroup(body.route) : undefined,
+        apiRequestId: body.apiRequestId && /^[a-zA-Z0-9._-]{8,64}$/.test(body.apiRequestId) ? body.apiRequestId : undefined,
       });
 
       return c.json({ ok: true, requestId }, 202);

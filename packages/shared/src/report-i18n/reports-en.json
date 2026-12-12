@@ -100,6 +100,7 @@
     "project": "Project",
     "assetCategory": "Asset group",
     "includeOpening": "Include brought forward",
+    "excludeZero": "Exclude zero balances",
     "produced": "Produced",
     "consumed": "Consumed",
     "compareFrom": "Compare from",

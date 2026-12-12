@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { reportFilters, runReportSchema, sortReportRows } from '@tezaccount/shared';
 
 describe('Report filters and sorting', () => {
+  it('only accepts zero exclusion for Customer, Supplier and Combined Account balances', () => {
+    const engineId = 'party_statements';
+
+    for (const presetName of ['customer_summary', 'supplier_summary', 'combined_summary']) {
+      expect(runReportSchema.parse({ engineId, presetName, excludeZero: true }).excludeZero).toBe(true);
+      expect(runReportSchema.parse({ engineId, presetName }).excludeZero).toBeUndefined();
+    }
+
+    expect(runReportSchema.safeParse({ engineId, presetName: 'customer_statement', excludeZero: true }).success).toBe(false);
+    expect(runReportSchema.safeParse({ engineId: 'receivables_aging', excludeZero: true }).success).toBe(false);
+  });
+
   it('uses a closing date on stock positions and both dates on movements', () => {
     for (const preset of ['serial_stock', 'stock_quantity', 'serial_reconciliation']) {
       expect(reportFilters('serial_trace', preset)).toMatchObject({ asOf: true, product: true, warehouse: true });

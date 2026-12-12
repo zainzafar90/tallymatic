@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+if [ -s ops/REVISION ]; then
+  RELEASE_SHA="$(cat ops/REVISION)"
+  export RELEASE_SHA
+fi
+
 extract_pg_user() {
   node -e 'try { const u = decodeURIComponent(new URL(process.argv[1]).username); if (/^[a-z_][a-z0-9_]*$/.test(u)) process.stdout.write(u); } catch {}' "$1"
 }

@@ -100,6 +100,7 @@
     "project": "Project",
     "assetCategory": "Asason ka group",
     "includeOpening": "Pichla baqaya shamil karein",
+    "excludeZero": "Zero balance walay khatay hata dein",
     "produced": "Tayyar shuda",
     "consumed": "Istemaal shuda",
     "compareFrom": "Muqabla shuru",

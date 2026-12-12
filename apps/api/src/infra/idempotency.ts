@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { idempotencyKeys, type TezAccountTx } from '@tezaccount/db';
 import { StateConflictError } from './errors.js';
+import { recordReplay } from './posting-observability.js';
 import { currentRequestBranchId } from './request-branch.js';
 
 export interface IdempotentTxOptions<T extends Record<string, unknown>> {
@@ -90,6 +91,8 @@ export async function runIdempotentTx<T extends Record<string, unknown>>(
         'IDEMPOTENCY_PAYLOAD_MISMATCH'
       );
     }
+
+    recordReplay();
 
     return {
       result: existing.responseJson as T,

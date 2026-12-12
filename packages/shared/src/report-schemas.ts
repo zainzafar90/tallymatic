@@ -40,6 +40,7 @@ export const runReportSchema = z.object({
   numberFrom: reportNumber.optional(),
   numberTo: reportNumber.optional(),
   includeOpening: z.boolean().optional(),
+  excludeZero: z.boolean().optional(),
   assetCategory: z.string().trim().min(1).max(64).optional(),
   depreciationMethod: z.enum(['slm', 'wdv']).optional(),
   movementType: z.enum(['produced', 'consumed']).optional(),
@@ -76,6 +77,7 @@ export const runReportSchema = z.object({
     && (!value.masterFields || !!f.fieldSource)
     && (f.variant !== 'project_listing' || !(value.branchId || value.fromDate || value.toDate))
     && (!value.includeOpening || (f.includeOpening && value.fromDate))
+    && (value.excludeZero === undefined || f.excludeZero)
     && (!(value.assetCategory || value.depreciationMethod) || f.assets)
     && (!value.movementType || f.assemblyMovement)
     && (!value.measureOne || pivot?.measures.includes(value.measureOne))

@@ -29,6 +29,42 @@ async function fixture() {
 }
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Party activity and combined statements', () => {
+  it('excludes only zero role balances at the cutoff in the result and export', async () => {
+    const { request, run, past } = await fixture();
+    const presetName = 'combined_summary';
+    const filters = { toDate: past, excludeZero: true };
+
+    expect((await run(presetName, { toDate: past })).totals).toEqual({ parties: 2, grandTotal: -2400 });
+    const filtered = await run(presetName, filters);
+
+    expect(filtered.rows).toMatchObject([{ role: 'Supplier', netBalance: -2400 }]);
+    expect(filtered.totals).toEqual({ parties: 1, grandTotal: -2400 });
+    expect(await run('customer_summary', filters)).toMatchObject({ emptyReason: 'empty_period', rows: [], totals: { parties: 0 } });
+    expect((await run('customer_summary', { excludeZero: true })).rows).toMatchObject([{ netBalance: 1123.45 }]);
+    expect((await run('supplier_summary', filters)).rows).toMatchObject([{ netBalance: -2400 }]);
+    expect((await request('reports/run', { engineId, presetName: 'customer_activity', ...filters })).status).toBe(400);
+
+    const file = await request('reports/export', { engineId, presetName, ...filters, format: 'csv' });
+    const csv = await file.text();
+
+    expect(file.status).toBe(200);
+    expect(csv).toContain('SUP1');
+    expect(csv).not.toContain('CUS1');
+  });
+
+  it('scopes each balance summary to selected parties and rejects mismatched filters', async () => {
+    const { request, run, customerId, supplierId } = await fixture();
+    const customerIds = [crypto.randomUUID(), customerId];
+    const supplierIds = [supplierId, crypto.randomUUID()];
+
+    expect((await run('customer_summary', { customerIds })).rows).toMatchObject([{ code: 'CUS1' }]);
+    expect((await run('supplier_summary', { supplierIds })).rows).toMatchObject([{ code: 'SUP1' }]);
+    expect((await run('customer_summary', { customerIds: [crypto.randomUUID()] })).rows).toEqual([]);
+    expect((await run('supplier_summary', { supplierIds: [crypto.randomUUID()] })).rows).toEqual([]);
+    expect((await request('reports/run', { engineId, presetName: 'supplier_summary', customerIds })).status).toBe(400);
+    expect((await request('reports/run', { engineId, presetName: 'customer_summary', supplierIds })).status).toBe(400);
+  });
+
   it('includes linked activity in either direction, respects cutoffs and counts each voucher amount once', async () => {
     const { request, customerId, supplierId, run, past, invoiceId } = await fixture();
     const range = { fromDate: today, toDate: today };

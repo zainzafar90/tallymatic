@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { acceptedWorkflowEvents } from './workflow-events.js';
 
 test('Cash invoice receives two payments and preserves row notes through the Credit toggle', async ({ page, request }) => {
   const guard = attachBrowserErrorGuards(page);
+  const events = acceptedWorkflowEvents(page);
 
   await enableModulesForE2e(request);
   await page.goto('/sales/invoices/new');
@@ -47,6 +49,10 @@ test('Cash invoice receives two payments and preserves row notes through the Cre
     ],
   });
   await expect(page.getByText(/SI-/).first()).toBeVisible();
+  await expect.poll(() => events).toEqual(expect.arrayContaining([
+    { workflow: 'sales_invoice', layout: 'desktop', outcome: 'started' },
+    { workflow: 'sales_invoice', layout: 'desktop', outcome: 'success', durationMs: expect.any(Number) },
+  ]));
   guard.assertClean();
   await assertE2eTenantInvariants(request, 'invoice-split-receipts');
 });
