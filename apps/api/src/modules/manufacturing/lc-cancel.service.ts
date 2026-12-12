@@ -7,6 +7,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export async function cancelLc(
@@ -52,6 +53,8 @@ export async function cancelLc(
               { accountCode: NOMINAL_CODES.LC_MARGIN_DEPOSIT, description: `${lc.lcNumber} release margin`, debitBaseMinor: 0n, creditBaseMinor: lc.marginDepositMinor, businessUnitId: lc.businessUnitId ?? undefined, partyType: 'supplier', partyId: lc.supplierId },
             ],
           });
+        } else {
+          await assertDateNotLockedTx(tx, organizationId, actorId, payload.cancelDate);
         }
 
         await tx.update(lettersOfCredit).set({ status: nextState, notes: payload.reason }).where(eq(lettersOfCredit.id, lc.id));

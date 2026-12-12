@@ -9,6 +9,7 @@ import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
@@ -108,6 +109,8 @@ export async function registerFixedAsset(
           });
 
           acquisitionJournalEntryId = journal.id;
+        } else {
+          await assertDateNotLockedTx(tx, organizationId, actorId, payload.acquisitionDate);
         }
 
         const initialStatus = openingAccumMinor >= costMinor - salvageMinor ? 'fully_depreciated' : 'active';

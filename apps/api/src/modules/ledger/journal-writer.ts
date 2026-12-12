@@ -49,7 +49,8 @@ export async function resolveActorLockPolicyTx(
     })
     .from(orgMemberPolicies)
     .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actorId)))
-    .limit(1);
+    .limit(1)
+    .for('share');
 
   if (!policy || policy.lockMode === 'none') {
     return undefined;

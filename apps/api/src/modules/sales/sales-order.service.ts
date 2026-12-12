@@ -20,6 +20,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
 
@@ -38,6 +39,8 @@ export async function createSalesOrder(
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
+        await assertDateNotLockedTx(tx, organizationId, actorId, payload.docDate);
+
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const [customer] = await tx
           .select()

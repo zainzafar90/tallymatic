@@ -9,6 +9,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildLcMarginJournalLines, resolveLcOpenAmounts } from './lc-journal.helper.js';
 
@@ -94,6 +95,8 @@ export async function openLetterOfCredit(
 
           journalEntryId = journal.id;
           status = marginMinor > 0n ? 'margin_funded' : 'open';
+        } else {
+          await assertDateNotLockedTx(tx, organizationId, actorId, payload.openDate);
         }
 
         const [lc] = await tx
