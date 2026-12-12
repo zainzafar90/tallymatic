@@ -199,7 +199,7 @@ export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoi
       organizationId: input.organizationId, scope: 'sales_invoice', idempotencyKey: draftPostingKey(input),
       requestPayload: {
         draft: draftFingerprint(input), branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
-        priceListId: input.priceListId === undefined ? 'auto' : input.priceListId,
+        priceListId: input.priceListId,
         invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
         notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
         expectedTotalMinor: input.expectedTotalMinor, overrideCreditLimit: Boolean(input.overrideCreditLimit),
