@@ -1,9 +1,9 @@
+import { invoiceActor } from './invoice-guard.helper.js';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   batchCreateInvoicesSchema, createCombinedInvoiceSchema, createSalesCreditSchema, documentDraftPostingSchema,
-  createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema,
-} from '@tezaccount/shared';
+  createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createCombinedInvoice } from './combined-invoice.service.js';
@@ -42,7 +42,7 @@ export function createSalesRoutes(db: TezAccountDb) {
       const body = c.req.valid('json');
 
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), body.docType === 'SQ' ? 'sales_quotations' : 'sales_orders', 'add');
-      const data = await createSalesPipelineDoc(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+      const data = await createSalesPipelineDoc(db, { ...body, ...invoiceActor(c.var), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
     }
@@ -86,7 +86,7 @@ export function createSalesRoutes(db: TezAccountDb) {
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-      const data = await convertSalesOrderToInvoice(db, { ...body, organizationId: c.get('organizationId'), orderId: id, actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+      const data = await convertSalesOrderToInvoice(db, { ...body, ...invoiceActor(c.var), orderId: id, idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, ...data }, 201);
     }
@@ -200,7 +200,7 @@ export function createSalesRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { order, replayed } = await createSalesOrder(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') });
+      const { order, replayed } = await createSalesOrder(db, { ...body, ...invoiceActor(c.var), idempotencyKey: c.req.header('Idempotency-Key') });
 
       return c.json({ ok: true, order, replayed }, 201);
     }

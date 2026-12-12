@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
   accounts, claims, inventoryCostLayers, journalLines, salesInvoiceLines, salesInvoices,
-  stockLots, supplierBills, withTenantTx,
+  stockLots, supplierBills, warehouses, withTenantTx,
 } from '@tezaccount/db';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { assertTenantInvariants } from './tenant-invariants.oracle.js';
@@ -99,6 +99,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sale-time stock provenance', () => {
     expect((await credit()).status).toBe(201);
     expect(await returnedLayers()).toMatchObject([{ qtyRemainingBase: '1.0000', remainingCostMinor: 20000n }]);
     expect(await journalBalance(orgId, NOMINAL_CODES.COGS)).toBe(0n);
+    await assertTenantInvariants(db, orgId);
+  });
+
+  it('leaves stock and journals untouched when the quarantine Warehouse is unavailable', async () => {
+    const { orgId, claim, readClaim } = await sale();
+
+    await withTenantTx(db, orgId, tx => tx.update(warehouses).set({ status: 'inactive' })
+      .where(and(eq(warehouses.organizationId, orgId), eq(warehouses.warehouseType, 'quarantine_claim'))));
+    const result = await claim();
+
+    expect(result.status).toBe(409);
+    expect(await readClaim()).toEqual([]);
     await assertTenantInvariants(db, orgId);
   });
 

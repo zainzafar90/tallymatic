@@ -1,3 +1,4 @@
+import { resolveBranchQuarantineWarehouseTx } from '../inventory/quarantine-warehouse.js';
 import { and, asc, eq } from 'drizzle-orm';
 import {
   claimMachine,
@@ -57,9 +58,8 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
       execute: async () => {
         await assertDateNotLockedTx(tx, input.organizationId, input.actorId, input.claimDate);
 
-        const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
+        const defaults = await resolveTenantDefaultsTx(tx, input.organizationId, input.branchId);
         const branchId = input.branchId ?? defaults.branchId;
-        const quarantineWhId = input.quarantineWarehouseId ?? defaults.quarantineWarehouseId;
         const target = await loadAndValidateClaimTargetTx(tx, input);
         const claimNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'CLM');
         const [claimedUnit] = await tx.select({ defaultCashAccountId: businessUnits.defaultCashAccountId })
@@ -140,7 +140,8 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
           ? await createQuarantineStockLotTx(tx, {
               organizationId: input.organizationId,
               productId: target.product.id,
-              warehouseId: quarantineWhId, serialNumber: target.line.serialNumber,
+              warehouseId: await resolveBranchQuarantineWarehouseTx(tx, input.organizationId, branchId, input.quarantineWarehouseId),
+              serialNumber: target.line.serialNumber,
               supplierId: target.actualSupplierId,
               claimNumber,
               claimDate: input.claimDate,

@@ -1,3 +1,4 @@
+import type { InvoicePriceActor } from './invoice-guard.helper.js';
 import { salesOrderActions } from '@tezaccount/accounting-core';
 import { asc, desc, eq } from 'drizzle-orm';
 import {
@@ -130,17 +131,17 @@ export async function getSalesPipelineOverview(
 
 export async function createSalesPipelineDoc(
   db: TezAccountDb,
-  input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: CreateSalesPipelineDocInput & InvoicePriceActor & { organizationId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actorId, isOrgAdmin, permissions, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: `POST:/api/sales/pipeline:${payload.docType}`,
       idempotencyKey,
       requestPayload: payload,
       statusCode: 201,
-      execute: () => createSalesPipelineDocTx(tx, { ...payload, organizationId, actorId }),
+      execute: () => createSalesPipelineDocTx(tx, { ...payload, organizationId, actorId, isOrgAdmin, permissions }),
     });
 
     return { document: result, replayed };

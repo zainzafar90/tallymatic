@@ -1,3 +1,5 @@
+import { addDaysIso } from '@tezaccount/accounting-core';
+import { reviewShop } from './document-review.fixture.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { fulfillmentNotes, salesInvoiceLines, salesInvoices, stockLots, warehouses, withTenantTx } from '@tezaccount/db';
 import { describe, expect, it } from 'vitest';
@@ -5,6 +7,38 @@ import { assertTenantInvariants } from './tenant-invariants.oracle.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Sales source trace', () => {
+  it('uses Customer terms on a Sales Order with no due date and preserves an explicit Invoice date', async () => {
+    const { orgId, request, customerId, line } = await shop();
+
+    for (const dueDate of [undefined, today]) {
+      const created = await request('sales/orders', { customerId, docDate: today, lines: [line] });
+      const { order } = await created.json() as { order: { id: string } };
+      const posted = await request('sales/orders/' + order.id + '/invoice', { invoiceDate: today, dueDate });
+
+      expect(posted.status).toBe(201);
+      const [invoice] = await withTenantTx(db, orgId, tx => tx.select().from(salesInvoices).where(eq(salesInvoices.sourceOrderId, order.id)));
+
+      expect(invoice?.dueDate).toBe(dueDate ?? addDaysIso(today, 30));
+    }
+  });
+
+  it('uses the signed-in member price policy when a Quotation rate differs from today’s catalog', async () => {
+    const { reviewer, customerId, line, request } = await reviewShop();
+    const permissions = { sales_invoices: ['add'], sales_quotations: ['approve', 'add'], sales_orders: ['add'] };
+    const restricted = reviewer(permissions);
+    const privileged = reviewer({ ...permissions, price_override: ['approve'] });
+    const terms = { customerId, docDate: today, lines: [{ ...line, unitPriceMajor: '825' }] };
+    const data = { ...terms, docType: 'SQ' };
+    const quote = await request('sales/pipeline', data);
+    const { document } = await quote.json() as { document: { id: string } };
+    const path = 'sales/quotes/' + document.id + '/approve';
+
+    expect.soft((await restricted(path, { invoiceDate: today })).status).toBe(403);
+    expect.soft((await restricted('sales/orders', terms)).status).toBe(403);
+    expect.soft((await restricted('sales/pipeline', data)).status).toBe(403);
+    expect((await privileged(path, { invoiceDate: today })).status).toBe(201);
+  });
+
   it('refuses Invoice dates before a Quotation', async () => {
     const { request, customerId, line, past } = await shop();
     const quote = await request('sales/pipeline', { customerId, docDate: today, lines: [line], docType: 'SQ' });

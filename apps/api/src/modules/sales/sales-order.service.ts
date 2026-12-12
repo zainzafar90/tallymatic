@@ -23,16 +23,16 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { requestDocumentReviewTx } from '../governance/document-review.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
-import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
+import { assertActorInvoiceGuardrailsTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 
 export { listSalesOrders } from './sales-order-list.query.js';
 
 export async function createSalesOrder(
   db: TezAccountDb,
-  input: CreateSalesOrderInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: CreateSalesOrderInput & InvoicePriceActor & { organizationId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actorId, isOrgAdmin, permissions, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/sales/orders',
@@ -118,7 +118,7 @@ export async function createSalesOrder(
           };
         });
 
-        await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, lines: guardLines });
+        await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, isOrgAdmin, permissions, lines: guardLines });
 
         const initialStatus = payload.requestApproval ? salesOrderMachine.initial : 'approved';
         const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'SO', payload.docDate);

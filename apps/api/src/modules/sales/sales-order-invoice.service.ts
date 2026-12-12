@@ -9,19 +9,18 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { lockShipmentsTx, orderPortion } from './sales-order-quantities.js';
 import { assertOrderReopenedTx } from './sales-order-progress.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
-import { assertBaseCurrencySalesDocTx, loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
+import { assertBaseCurrencySalesDocTx, loadActorInvoicePolicyTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 import { loadDispatchStockTx } from './sales-dispatch-stock.js';
 
 export async function convertSalesOrderToInvoice(
   db: TezAccountDb,
-  params: {
+  params: InvoicePriceActor & {
     organizationId: string;
     orderId: string;
     expectedVersion?: number;
     dispatchId?: string;
     invoiceDate: string;
     dueDate?: string;
-    actorId?: string;
     idempotencyKey?: string;
   }
 ) {
@@ -92,7 +91,6 @@ export async function convertSalesOrderToInvoice(
           diffValidated || (creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount)))
         );
         const preConsumedByOrderLine = await loadDispatchStockTx(tx, order, lines, openGdns);
-        const inheritedDue = order.dueDate ?? params.invoiceDate;
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
           branchId: order.branchId ?? undefined,
@@ -100,10 +98,10 @@ export async function convertSalesOrderToInvoice(
           customerId: order.customerId,
           salespersonId: order.salespersonId ?? undefined,
           invoiceDate: params.invoiceDate,
-          dueDate: params.dueDate ?? (inheritedDue >= params.invoiceDate ? inheritedDue : undefined),
+          dueDate: params.dueDate ?? (order.dueDate && order.dueDate >= params.invoiceDate ? order.dueDate : undefined),
           reference: order.reference || order.docNumber,
           notes: order.notes ?? undefined,
-          actorId: params.actorId,
+          actorId: params.actorId, isOrgAdmin: params.isOrgAdmin, permissions: params.permissions,
           skipZeroCreditLimitBlock: openGdns.length > 0,
           skipPriceDiscountGuard: orderPriceApproved,
           lines: lines.map((l) => ({

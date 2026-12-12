@@ -8,6 +8,10 @@ import type { CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export type InvoicePriceActor = Pick<CostActorContext, 'actorId' | 'permissions' | 'isOrgAdmin'>;
 
+export function invoiceActor({ actorId, isOrgAdmin, permissions, organizationId }: InvoicePriceActor & { organizationId: string }) {
+  return { actorId, isOrgAdmin, permissions, organizationId };
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function loadActorInvoicePolicyTx(

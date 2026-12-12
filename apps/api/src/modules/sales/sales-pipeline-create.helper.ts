@@ -17,13 +17,13 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { requestDocumentReviewTx } from '../governance/document-review.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
-import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
+import { assertActorInvoiceGuardrailsTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 
 export async function createSalesPipelineDocTx(
   tx: TezAccountTx,
-  input: CreateSalesPipelineDocInput & { organizationId: string; actorId?: string }
+  input: CreateSalesPipelineDocInput & InvoicePriceActor & { organizationId: string }
 ) {
-  const { organizationId, actorId, ...payload } = input;
+  const { organizationId, actorId, isOrgAdmin, permissions, ...payload } = input;
 
   await assertDateNotLockedTx(tx, organizationId, actorId, payload.docDate);
 
@@ -98,7 +98,7 @@ export async function createSalesPipelineDocTx(
 
   await assertActorInvoiceGuardrailsTx(tx, {
     organizationId,
-    actorId,
+    actorId, isOrgAdmin, permissions,
     lines: payload.lines.map((l, idx) => ({
       unitPriceMajor: l.unitPriceMajor,
       discountPct: l.itemDiscountPct,
@@ -128,7 +128,7 @@ export async function createSalesPipelineDocTx(
       customerId: customer.id,
       salespersonId: payload.salespersonId ?? null,
       docDate: payload.docDate,
-      dueDate: payload.dueDate ?? payload.docDate,
+      dueDate: payload.dueDate ?? null,
       reference: payload.reference?.trim() || null,
       totalMinor,
       status: initialStatus,

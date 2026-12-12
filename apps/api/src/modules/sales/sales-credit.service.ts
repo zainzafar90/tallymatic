@@ -1,3 +1,4 @@
+import { resolveBranchQuarantineWarehouseTx } from '../inventory/quarantine-warehouse.js';
 import { and, eq } from 'drizzle-orm';
 import { transitionInvoiceSettlement } from '@tezaccount/accounting-core';
 import {
@@ -21,7 +22,6 @@ import { prepareSalesCreditLinesTx } from './sales-credit-lines.helper.js';
 import { persistCreditRestockLotsTx } from './sales-credit-restock.helper.js';
 import {
   postSalesCreditCashRefundTx,
-  resolveBranchQuarantineWarehouseTx,
   resolveCreditRefundDecision,
 } from './sales-credit-refund.helper.js';
 
@@ -123,7 +123,7 @@ export async function createSalesCreditNote(
         const cashRefundMinor = effectiveRefundMode === 'cash_refund' ? surplusMinor : 0n;
         const branchId = invoice.branchId ?? defaults.branchId;
         const quarWhId = payload.restockType === 'quarantine_claim'
-          ? await resolveBranchQuarantineWarehouseTx(tx, organizationId, branchId, defaults.quarantineWarehouseId)
+          ? await resolveBranchQuarantineWarehouseTx(tx, organizationId, branchId)
           : defaults.quarantineWarehouseId;
         const scNumber = await nextDocumentNumberTx(tx, organizationId, branchId, 'SC', payload.creditDate);
         const [scDoc] = await tx.insert(salesInvoices).values({

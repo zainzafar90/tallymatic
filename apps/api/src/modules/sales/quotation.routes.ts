@@ -1,3 +1,4 @@
+import { invoiceActor } from './invoice-guard.helper.js';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { approveQuotationSchema, isoDateSchema, updateQuotationSchema, validListRanges } from '@tezaccount/shared';
@@ -119,7 +120,7 @@ export function createQuotationRoutes(db: TezAccountDb) {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-      const data = await updateSalesQuotation(db, { ...body, organizationId: c.get('organizationId'), quoteId: id, actorId: c.get('actorId') });
+      const data = await updateSalesQuotation(db, { ...body, ...invoiceActor(c.var), quoteId: id });
 
       return c.json({ ok: true, ...data });
     }
@@ -148,10 +149,7 @@ export function createQuotationRoutes(db: TezAccountDb) {
       }
 
       const data = await approveQuotationToInvoice(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        quoteId: id,
-        actorId: c.get('actorId'),
+        ...body, ...invoiceActor(c.var), quoteId: id,
         idempotencyKey: c.req.header('Idempotency-Key'),
       });
 

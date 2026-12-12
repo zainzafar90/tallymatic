@@ -8,12 +8,12 @@ import { minorToNumber, type ApproveQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { assertBaseCurrencySalesDocTx } from './invoice-guard.helper.js';
+import { assertBaseCurrencySalesDocTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 
 export async function approveQuotationToInvoice(
   db: TezAccountDb,
-  params: ApproveQuotationInput & { organizationId: string; quoteId: string; actorId?: string; idempotencyKey?: string }
+  params: ApproveQuotationInput & InvoicePriceActor & { organizationId: string; quoteId: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const invoiceDate = params.invoiceDate ?? todayIsoDate();
@@ -98,7 +98,7 @@ export async function approveQuotationToInvoice(
           overrideCreditLimit: params.overrideCreditLimit,
           inlineReceipt: params.inlineReceipt,
           organizationId: params.organizationId,
-          actorId: params.actorId,
+          actorId: params.actorId, isOrgAdmin: params.isOrgAdmin, permissions: params.permissions,
           lines: qLines.map((l) => ({
             productId: l.productId,
             businessUnitId: l.businessUnitId,

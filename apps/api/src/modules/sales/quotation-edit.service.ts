@@ -8,11 +8,11 @@ import { minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@te
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
-import { assertActorInvoiceGuardrailsTx } from './invoice-guard.helper.js';
+import { assertActorInvoiceGuardrailsTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 
 export async function updateSalesQuotation(
   db: TezAccountDb,
-  input: UpdateQuotationInput & { organizationId: string; quoteId: string; actorId?: string }
+  input: UpdateQuotationInput & InvoicePriceActor & { organizationId: string; quoteId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const [quote] = await tx
@@ -103,7 +103,7 @@ export async function updateSalesQuotation(
 
     await assertActorInvoiceGuardrailsTx(tx, {
       organizationId: input.organizationId,
-      actorId: input.actorId,
+      actorId: input.actorId, isOrgAdmin: input.isOrgAdmin, permissions: input.permissions,
       lines: input.lines.map((l, idx) => ({
         unitPriceMajor: l.unitPriceMajor,
         discountPct: l.discountPct,
@@ -139,7 +139,7 @@ export async function updateSalesQuotation(
         customerId: customer.id,
         salespersonId: input.salespersonId ?? null,
         docDate: input.docDate,
-        dueDate: input.dueDate ?? input.docDate,
+        dueDate: input.dueDate ?? null,
         reference,
         totalMinor,
         status: nextStatus,

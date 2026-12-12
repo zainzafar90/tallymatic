@@ -5,7 +5,6 @@ import {
   auditLogs,
   interUnitClearingEntries,
   receiptUnitAllocations,
-  warehouses,
   type TezAccountTx,
 } from '@tezaccount/db';
 import type { SalesCreditRefundMode } from '@tezaccount/shared';
@@ -13,28 +12,6 @@ import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-
-export async function resolveBranchQuarantineWarehouseTx(
-  tx: TezAccountTx,
-  organizationId: string,
-  branchId: string,
-  fallbackWarehouseId: string
-): Promise<string> {
-  const [branchQuarWh] = await tx
-    .select({ id: warehouses.id })
-    .from(warehouses)
-    .where(
-      and(
-        eq(warehouses.organizationId, organizationId),
-        eq(warehouses.branchId, branchId),
-        eq(warehouses.warehouseType, 'quarantine_claim'),
-        eq(warehouses.status, 'active')
-      )
-    )
-    .limit(1);
-
-  return branchQuarWh?.id ?? fallbackWarehouseId;
-}
 
 export function resolveCreditRefundDecision(params: {
   requestedMode?: SalesCreditRefundMode;
