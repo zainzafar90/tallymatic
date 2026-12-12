@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, customers, employees, invoiceUnitSlices,
   products, salesInvoiceLines, salesInvoices, stockLots,
@@ -14,6 +14,20 @@ import {
   buildSalesInvoicesWhere,
   type SalesInvoiceFilterOpts,
 } from './sales-register-filter.helper.js';
+
+const registerInvoice = {
+  id: salesInvoices.id, docType: salesInvoices.docType, origin: salesInvoices.origin, invoiceNumber: salesInvoices.invoiceNumber,
+  customerId: salesInvoices.customerId, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
+  reference: salesInvoices.reference, notes: salesInvoices.notes, subtotalMinor: salesInvoices.subtotalMinor,
+  discountMinor: salesInvoices.discountMinor, taxMinor: salesInvoices.taxMinor, totalMinor: salesInvoices.totalMinor,
+  paidMinor: salesInvoices.paidMinor, creditedMinor: salesInvoices.creditedMinor, balanceDueMinor: salesInvoices.balanceDueMinor,
+  status: salesInvoices.status, journalEntryId: salesInvoices.journalEntryId,
+};
+const registerCustomer = {
+  id: customers.id, accountNumber: customers.accountNumber, businessName: customers.businessName, phone: customers.phone,
+  termDays: customers.termDays, creditLimitMinor: customers.creditLimitMinor, defaultDiscountBps: customers.defaultDiscountBps,
+};
+
 export { batchCreateInvoices } from './batch-invoice.service.js';
 export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
 
@@ -55,7 +69,7 @@ export async function listSalesInvoicesRegister(
       const defaults = slim ? undefined : await resolveTenantDefaultsTx(tx, organizationId);
       const invWhere = buildSalesInvoicesWhere(organizationId, allowedDocTypes, todayIso, opts);
       const invOrder = salesDocumentOrder('invoices', opts?.sortBy, opts?.sortDir);
-      const selection = tx.select(getTableColumns(salesInvoices)).from(salesInvoices);
+      const selection = tx.select(registerInvoice).from(salesInvoices);
       const ordered = opts?.sortBy === 'customer' || opts?.sortBy === 'accountNumber'
         ? selection.innerJoin(customers, and(eq(customers.organizationId, organizationId), eq(customers.id, salesInvoices.customerId)))
         : selection;
@@ -67,9 +81,14 @@ export async function listSalesInvoicesRegister(
           open: sql<string>`COALESCE(SUM(${salesInvoices.balanceDueMinor}) FILTER (WHERE ${openInvoice}), 0)::text`,
         }).from(salesInvoices).where(invWhere),
         limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
-        tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-        tx.select().from(employees).where(eq(employees.organizationId, organizationId)).orderBy(asc(employees.name)),
-        tx.select({ code: accounts.code, name: accounts.name, isBankOrCash: accounts.isBankOrCash, status: accounts.status, allowPaymentReceipt: accounts.allowPaymentReceipt }).from(accounts).where(eq(accounts.organizationId, organizationId)).orderBy(asc(accounts.code)),
+        tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+        tx.select({ id: employees.id, name: employees.name, commissionRateBps: employees.commissionRateBps }).from(employees)
+          .where(and(eq(employees.organizationId, organizationId), eq(employees.commissionEligible, true), eq(employees.status, 'active')))
+          .orderBy(asc(employees.name)),
+        tx.select({ code: accounts.code, name: accounts.name }).from(accounts)
+          .where(and(eq(accounts.organizationId, organizationId), eq(accounts.isBankOrCash, true),
+            eq(accounts.status, 'active'), eq(accounts.allowPaymentReceipt, true)))
+          .orderBy(asc(accounts.code)),
       ]);
 
       const invIds = invRows.map((i) => i.id);
@@ -78,16 +97,18 @@ export async function listSalesInvoicesRegister(
       let custQuery;
 
       if (slim) {
-        custQuery = pageCustIds.length > 0 ? tx.select().from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, pageCustIds))) : Promise.resolve([]);
+        custQuery = pageCustIds.length > 0 ? tx.select(registerCustomer).from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, pageCustIds))) : Promise.resolve([]);
       } else {
-        custQuery = tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
+        custQuery = tx.select(registerCustomer).from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
       }
 
       const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust, scSummaryById, priceLists] = await Promise.all([
         invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`)).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
         invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
         custQuery,
-        slim ? Promise.resolve([]) : tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
+        slim ? Promise.resolve([]) : tx.select({
+          id: products.id, code: products.code, name: products.name, salePriceMinor: products.salePriceMinor, defaultBusinessUnitId: products.defaultBusinessUnitId,
+        }).from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
         !defaults ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
         slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         loadSalesCreditSummariesTx(tx, organizationId, pageScIds),
@@ -171,8 +192,8 @@ export async function listSalesInvoicesRegister(
         }),
         businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
         supportsSplitReceipts: true,
-        bankAccounts: acctRows.filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt).map((a) => ({ code: a.code, name: a.name })),
-        salespeople: empRows.filter((e) => e.commissionEligible && e.status === 'active').map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
+        bankAccounts: acctRows,
+        salespeople: empRows.map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
