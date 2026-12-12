@@ -31,20 +31,8 @@ export async function executeRecurringTemplate(
       throw new NotFoundError('Recurring template not found');
     }
 
-    if (tpl.status !== 'active') {
-      throw new StateConflictError(`Recurring template is ${tpl.status}`, 'TEMPLATE_INACTIVE');
-    }
-
-    if (tpl.remainingOccurrences !== null && tpl.remainingOccurrences <= 0) {
-      throw new StateConflictError('Recurring template has no remaining occurrences', 'TEMPLATE_EXHAUSTED');
-    }
-
-    const scheduledDate = input.scheduledDate ?? tpl.nextRunDate ?? todayIsoDate();
-
-    if (tpl.endDate && scheduledDate > tpl.endDate) {
-      throw new StateConflictError(`Scheduled date ${scheduledDate} exceeds endDate ${tpl.endDate}`, 'TEMPLATE_EXHAUSTED');
-    }
-
+    const today = todayIsoDate();
+    const scheduledDate = input.scheduledDate ?? tpl.nextRunDate ?? tpl.lastRunDate ?? today;
     const [already] = await tx
       .select()
       .from(recurringExecutions)
@@ -60,8 +48,27 @@ export async function executeRecurringTemplate(
     if (already) {
       return {
         replayed: true,
-        execution: { id: already.id, scheduledDate: already.scheduledDate, status: already.status, voucherNo: already.generatedVoucherNo },
+        execution: {
+          id: already.id, scheduledDate: already.scheduledDate, status: already.status, voucherNo: already.generatedVoucherNo,
+          nextRunDate: tpl.nextRunDate,
+        },
       };
+    }
+
+    if (tpl.status !== 'active') {
+      throw new StateConflictError(`Recurring template is ${tpl.status}`, 'TEMPLATE_INACTIVE');
+    }
+
+    if (tpl.remainingOccurrences !== null && tpl.remainingOccurrences <= 0) {
+      throw new StateConflictError('Recurring template has no remaining occurrences', 'TEMPLATE_EXHAUSTED');
+    }
+
+    if (tpl.endDate && scheduledDate > tpl.endDate) {
+      throw new StateConflictError(`Scheduled date ${scheduledDate} exceeds endDate ${tpl.endDate}`, 'TEMPLATE_EXHAUSTED');
+    }
+
+    if (scheduledDate !== tpl.nextRunDate || scheduledDate > today) {
+      throw new StateConflictError('Only the next due date can be processed', 'TEMPLATE_NOT_DUE');
     }
 
     const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
@@ -122,17 +129,14 @@ export async function executeRecurringTemplate(
       })
       .returning();
 
-    const shouldAdvance = !tpl.nextRunDate || scheduledDate >= tpl.nextRunDate;
-    const nextDate = shouldAdvance
-      ? advanceRecurrenceDate(scheduledDate, {
-          pattern: tpl.pattern as RecurrencePattern,
-          intervalCount: tpl.intervalCount,
-          ordinalWeek: tpl.ordinalWeek,
-          ordinalWeekday: tpl.ordinalWeekday,
-        })
-      : tpl.nextRunDate;
+    const nextDate = advanceRecurrenceDate(scheduledDate, {
+      pattern: tpl.pattern as RecurrencePattern,
+      intervalCount: tpl.intervalCount,
+      ordinalWeek: tpl.ordinalWeek,
+      ordinalWeekday: tpl.ordinalWeekday,
+    });
     const nextRem = tpl.remainingOccurrences !== null ? Math.max(0, tpl.remainingOccurrences - 1) : null;
-    const isCompleted = (nextRem !== null && nextRem === 0) || (tpl.endDate !== null && nextDate !== null && nextDate > tpl.endDate);
+    const isCompleted = (nextRem !== null && nextRem === 0) || (tpl.endDate !== null && nextDate > tpl.endDate);
 
     await tx
       .update(recurringTemplates)
@@ -152,6 +156,8 @@ export async function executeRecurringTemplate(
 }
 
 export async function runDueRecurringForOrg(db: TezAccountDb, organizationId: string, asOfDate = todayIsoDate(), actorId?: string) {
+  const today = todayIsoDate();
+  const cutoff = asOfDate > today ? today : asOfDate;
   const templates = await withTenantTx(db, organizationId, async (tx) =>
     tx.select().from(recurringTemplates).where(and(eq(recurringTemplates.organizationId, organizationId), eq(recurringTemplates.status, 'active')))
   );
@@ -161,7 +167,7 @@ export async function runDueRecurringForOrg(db: TezAccountDb, organizationId: st
   for (const tpl of templates) {
     const dueDates = computeMissedScheduledDates({
       nextRunDate: tpl.nextRunDate,
-      asOfDate,
+      asOfDate: cutoff,
       rule: {
         pattern: tpl.pattern as RecurrencePattern,
         intervalCount: tpl.intervalCount,

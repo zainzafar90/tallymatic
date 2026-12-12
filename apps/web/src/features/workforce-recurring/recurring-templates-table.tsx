@@ -8,13 +8,13 @@ import type { RecurringOverviewDto } from './workforce-recurring.api';
 
 type WorkforceKey = ParseKeys<'workforce'>;
 
-const TPL_TYPE_KEYS: Record<string, WorkforceKey> = {
+export const TPL_TYPE_KEYS: Record<string, WorkforceKey> = {
   EP: 'templateTypesShort.EP',
   ER: 'templateTypesShort.ER',
   SI: 'templateTypesShort.SI',
   JN: 'templateTypesShort.JN',
 };
-const PATTERN_KEYS: Record<string, WorkforceKey> = {
+export const PATTERN_KEYS: Record<string, WorkforceKey> = {
   daily: 'patterns.daily',
   weekly: 'patterns.weekly',
   monthly: 'patterns.monthly',
@@ -24,13 +24,14 @@ const PATTERN_KEYS: Record<string, WorkforceKey> = {
 
 export interface RecurringTemplatesTableProps {
   templates: RecurringOverviewDto['templates'];
+  today: string;
   runPending: boolean;
   togglePending: boolean;
-  onRun: (id: string, nextRunDate: string | null) => void;
-  onToggle: (id: string, status: string) => void;
+  onRun?: (id: string) => void;
+  onToggle?: (id: string, status: string) => void;
 }
 
-export function RecurringTemplatesTable({ templates, runPending, togglePending, onRun, onToggle }: RecurringTemplatesTableProps) {
+export function RecurringTemplatesTable({ templates, today, runPending, togglePending, onRun, onToggle }: RecurringTemplatesTableProps) {
   const { t } = useTranslation(['workforce', 'common']);
 
   function templateTypeLabel(type: string): string {
@@ -78,12 +79,12 @@ export function RecurringTemplatesTable({ templates, runPending, togglePending, 
                 <td className="px-4 py-2.5"><Badge color={tpl.status === 'active' ? 'emerald' : 'zinc'}>{statusLabel(tpl.status)}</Badge></td>
                 <td className="px-4 py-2.5 text-end">
                   <div className="inline-flex items-center gap-1">
-                    {tpl.status === 'active' && (
-                      <Button size="xs" variant="outline" disabled={runPending} onClick={() => onRun(tpl.id, tpl.nextRunDate)}>
+                    {onRun && tpl.status === 'active' && tpl.nextRunDate && tpl.nextRunDate <= today && (
+                      <Button size="xs" variant="outline" disabled={runPending} onClick={() => onRun(tpl.id)}>
                         <Play className="size-3" /> {t('recurringTable.run')}
                       </Button>
                     )}
-                    {(tpl.status === 'active' || tpl.status === 'paused') && (
+                    {onToggle && (tpl.status === 'active' || tpl.status === 'paused') && (
                       <Button size="xs" variant="ghost" disabled={togglePending} onClick={() => onToggle(tpl.id, tpl.status)}>
                         {tpl.status === 'active' ? <Pause className="size-3" /> : <Play className="size-3" />}
                         <span>{tpl.status === 'active' ? t('recurringTable.pause') : t('recurringTable.resume')}</span>

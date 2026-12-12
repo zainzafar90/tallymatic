@@ -45,7 +45,11 @@ export interface WorkforceOverviewDto {
 export interface RecurringOverviewDto {
   today: string;
   missedCount: number;
+  moreDue: boolean;
+  queueLimit: number;
   missedQueue: Array<{
+    next: boolean;
+    pattern: string;
     templateId: string;
     templateName: string;
     templateType: string;
@@ -76,7 +80,15 @@ export interface RecurringOverviewDto {
   bankAccounts: Array<{ code: string; name: string }>;
 }
 
+export type RecurringExecution = RecurringOverviewDto['executions'][number] & {
+  templateId: string;
+  templateType: string;
+  pattern: string;
+};
+
 export const workforceRecurringApi = {
+  getHistory: (query: string, signal?: AbortSignal) =>
+    requestJson<{ total: number; rows: RecurringExecution[] }>(`/api/recurring/history?${query}`, { signal }),
   getWorkforce: (signal?: AbortSignal) => requestJson<WorkforceOverviewDto>('/api/workforce/overview', { signal }),
   getRecurring: (signal?: AbortSignal) => requestJson<RecurringOverviewDto>('/api/recurring/overview', { signal }),
   createEmployee: (body: Record<string, unknown>) =>
@@ -94,10 +106,10 @@ export const workforceRecurringApi = {
   updateTemplateStatus: (id: string, status: 'active' | 'paused' | 'cancelled') =>
     requestJson<{ ok: boolean }>(`/api/recurring/templates/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   executeTemplate: (id: string, scheduledDate?: string) =>
-    requestJson<{ ok: boolean; execution: { voucherNo: string } }>(`/api/recurring/templates/${id}/execute`, {
+    requestJson<{ ok: boolean; replayed: boolean; execution: { voucherNo: string; status: string } }>(`/api/recurring/templates/${id}/execute`, {
       method: 'POST',
       body: JSON.stringify({ scheduledDate }),
     }),
   runDue: (body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean; executedCount: number }>('/api/recurring/run-due', { method: 'POST', body: JSON.stringify(body) }),
+    requestJson<{ ok: boolean; executedCount: number; failedCount: number }>('/api/recurring/run-due', { method: 'POST', body: JSON.stringify(body) }),
 };

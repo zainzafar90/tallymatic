@@ -21,8 +21,8 @@
     "employees_other": "{{count}} employees",
     "targets_one": "{{count}} target",
     "targets_other": "{{count}} targets",
-    "dueSchedules_one": "{{count}} due schedule",
-    "dueSchedules_other": "{{count}} due schedules"
+    "dueSchedules_one": "{{count}}{{suffix}} due entry",
+    "dueSchedules_other": "{{count}}{{suffix}} due entries"
   },
   "menu": {
     "more": "More",
@@ -33,12 +33,9 @@
     "runDue": "Run Due Schedules Now"
   },
   "toast": {
-    "dueRunPosted_one": "Posted {{count}} due recurring transaction",
-    "dueRunPosted_other": "Posted {{count}} due recurring transactions",
     "commissionPaid": "Paid commission {{voucherNo}}",
     "schedulePaused": "Schedule paused",
-    "scheduleResumed": "Schedule resumed",
-    "entryPosted": "Posted recurring entry {{voucherNo}}"
+    "scheduleResumed": "Schedule resumed"
   },
   "status": {
     "paused": "Paused"
@@ -137,5 +134,38 @@
     "voucher": "Voucher",
     "commission": "Commission",
     "pay": "Pay"
+  },
+  "activity": {
+    "title": "Missed Recurrence",
+    "history": "History",
+    "schedules": "Schedules",
+    "ids": "Record IDs",
+    "organization": "Organization ID",
+    "scheduleId": "Schedule ID",
+    "runId": "Execution ID",
+    "dueNote": "Scheduled through {{date}}. Each schedule runs its oldest due date first.",
+    "historyNote": "Scheduled date · Execution time in PKT · Original result and voucher",
+    "posted": "Posted",
+    "draftCreated": "Draft created",
+    "overdue": "Overdue",
+    "today": "Due today",
+    "findDue": "Search schedule or date",
+    "findHistory": "Search schedule, date or voucher",
+    "all": "All statuses",
+    "refresh": "Refresh",
+    "loading": "Loading execution history…",
+    "failed": "Could not load execution history",
+    "first": "First page",
+    "empty": "No matching occurrences",
+    "capped": "More dates are due. This list shows the first {{limit}} dates per schedule. Run the oldest to see later dates.",
+    "draft": "Create a draft",
+    "post": "Post to books",
+    "review": "Review",
+    "confirm": "Review recurring entries",
+    "proceed": "Confirm run",
+    "changed": "The schedule changed. Refresh before running.",
+    "already": "Already processed",
+    "batchNote": "Run every active schedule through {{date}} for this Organization, including those hidden by filters. Up to {{limit}} dates per schedule will post to the books or create drafts according to their settings.",
+    "batchResult": "Processed {{executed}} · Failed {{failed}}"
   }
 }

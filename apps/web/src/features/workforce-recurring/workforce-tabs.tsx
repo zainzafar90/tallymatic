@@ -4,14 +4,15 @@ export const WORKFORCE_TAB_KEYS: readonly WorkforceTabKey[] = ['employees', 'tar
 
 export interface WorkforceTabsProps {
   active: WorkforceTabKey;
+  tabs?: readonly WorkforceTabKey[];
   labels: Record<WorkforceTabKey, string>;
   onChange: (tab: WorkforceTabKey) => void;
 }
 
-export function WorkforceTabs({ active, labels, onChange }: WorkforceTabsProps) {
+export function WorkforceTabs({ active, labels, onChange, tabs = WORKFORCE_TAB_KEYS }: WorkforceTabsProps) {
   return (
     <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
-      {WORKFORCE_TAB_KEYS.map((key) => (
+      {tabs.map((key) => (
         <button
           key={key}
           type="button"

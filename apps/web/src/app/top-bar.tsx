@@ -62,6 +62,7 @@ export function TopBar({ activeSection, modules, onNavigate, onOpenCommandPalett
         />
 
         <SettingsMenu
+          workforce={modules.workforce}
           isOpen={openMenu === 'settings'}
           isSettingsActive={activeSection === 'settings' || activeSection === 'accounting-coa'}
           onToggle={() => setOpenMenu((prev) => (prev === 'settings' ? 'none' : 'settings'))}

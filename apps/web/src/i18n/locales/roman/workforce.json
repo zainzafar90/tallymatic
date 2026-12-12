@@ -21,8 +21,8 @@
     "employees_other": "{{count}} employees",
     "targets_one": "{{count}} target",
     "targets_other": "{{count}} targets",
-    "dueSchedules_one": "{{count}} schedule due hai",
-    "dueSchedules_other": "{{count}} schedules due hain"
+    "dueSchedules_one": "{{count}}{{suffix}} entry due hai",
+    "dueSchedules_other": "{{count}}{{suffix}} entries due hain"
   },
   "menu": {
     "more": "Mazeed",
@@ -33,12 +33,9 @@
     "runDue": "Due Schedules abhi chalayein"
   },
   "toast": {
-    "dueRunPosted_one": "{{count}} due recurring transaction post ho gayi",
-    "dueRunPosted_other": "{{count}} due recurring transactions post ho gayin",
     "commissionPaid": "Commission ada ho gaya {{voucherNo}}",
     "schedulePaused": "Schedule roka gaya",
-    "scheduleResumed": "Schedule dobara shuru",
-    "entryPosted": "Recurring entry post ho gayi {{voucherNo}}"
+    "scheduleResumed": "Schedule dobara shuru"
   },
   "status": {
     "paused": "Ruka hua"
@@ -137,5 +134,38 @@
     "voucher": "Voucher",
     "commission": "Commission",
     "pay": "Ada karein"
+  },
+  "activity": {
+    "title": "Reh gayi entries",
+    "history": "History",
+    "schedules": "Schedules",
+    "ids": "Record IDs",
+    "organization": "Organization ID",
+    "scheduleId": "Schedule ID",
+    "runId": "Execution ID",
+    "dueNote": "{{date}} tak due entries. Har schedule mein pehle sab se purani entry chalegi.",
+    "historyNote": "Tay shuda tareekh · Chalne ka waqt PKT mein · Asal nateeja aur voucher",
+    "posted": "Post ho gayi",
+    "draftCreated": "Draft ban gaya",
+    "overdue": "Tareekh guzar gayi",
+    "today": "Aaj due hai",
+    "findDue": "Schedule ya tareekh dhoondein",
+    "findHistory": "Schedule, tareekh ya voucher dhoondein",
+    "all": "Tamam status",
+    "refresh": "Refresh",
+    "loading": "History load ho rahi hai…",
+    "failed": "History load nahi ho saki",
+    "first": "Pehla safha",
+    "empty": "Koi entry nahi mili",
+    "capped": "Mazeed tareekhein due hain. Har schedule ki pehli {{limit}} tareekhein dikh rahi hain. Agli tareekh ke liye sab se purani entry chalayein.",
+    "draft": "Draft banayein",
+    "post": "Khata mein post karein",
+    "review": "Jaiza",
+    "confirm": "Recurring entries ka jaiza",
+    "proceed": "Chalana confirm karein",
+    "changed": "Schedule badal gaya hai. Pehle refresh karein.",
+    "already": "Pehle hi chal chuki hai",
+    "batchNote": "Is Organization ke tamam active schedules {{date}} tak chalayein, woh bhi jo filter se chhupe hain. Har schedule ki settings ke mutabiq {{limit}} tak entries post hongi ya draft banenge.",
+    "batchResult": "{{executed}} chal gayin · {{failed}} nakaam"
   }
 }

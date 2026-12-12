@@ -2,12 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
 import { workforceRecurringApi } from './workforce-recurring.api';
 
-export function useWorkforceOverview() {
-  return useQuery({ queryKey: queryKeys.workforceOverview, queryFn: ({ signal }) => workforceRecurringApi.getWorkforce(signal) });
+export function useWorkforceOverview(enabled = true) {
+  return useQuery({ enabled, queryKey: queryKeys.workforceOverview, queryFn: ({ signal }) => workforceRecurringApi.getWorkforce(signal) });
 }
 
-export function useRecurringOverview() {
-  return useQuery({ queryKey: queryKeys.recurringOverview, queryFn: ({ signal }) => workforceRecurringApi.getRecurring(signal) });
+export function useRecurringOverview(enabled = true) {
+  return useQuery({ enabled, queryKey: queryKeys.recurringOverview, queryFn: ({ signal }) => workforceRecurringApi.getRecurring(signal) });
 }
 
 export function useWorkforceRecurringMutations() {

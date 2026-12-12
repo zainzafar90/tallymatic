@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { cn } from '../components/ui/cn';
 import { useTranslation } from 'react-i18next';
+import { hasAnySessionPermission } from '../features/auth/auth.api';
+import { useSessionQuery } from '../features/auth/auth.queries';
 import type { AppSection, NavigateFn, NavKey, NavParams } from './nav-items';
 import { prefetchSection } from './section-loaders';
 
@@ -32,6 +34,7 @@ export const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
       { labelKey: 'settingsMenu.items.usersManagement', section: 'settings', params: { settingsTab: 'users-roles' } },
       { labelKey: 'settingsMenu.items.rolesPermissions', section: 'settings', params: { settingsTab: 'users-roles' } },
       { labelKey: 'settingsMenu.items.lockDates', section: 'settings', params: { settingsTab: 'lock-dates' } },
+      { labelKey: 'settingsMenu.items.missed', section: 'workforce-recurring' },
       { labelKey: 'settingsMenu.items.activity', section: 'settings', params: { settingsTab: 'activity' } },
     ],
   },
@@ -48,6 +51,7 @@ export const SETTINGS_COLUMNS: SettingsMenuColumn[] = [
 ];
 
 export interface SettingsMenuProps {
+  workforce: boolean;
   isOpen: boolean;
   isSettingsActive: boolean;
   onToggle: () => void;
@@ -55,8 +59,10 @@ export interface SettingsMenuProps {
   onNavigate: NavigateFn;
 }
 
-export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNavigate }: SettingsMenuProps) {
+export function SettingsMenu({ workforce, isOpen, isSettingsActive, onToggle, onClose, onNavigate }: SettingsMenuProps) {
   const { t } = useTranslation('nav');
+  const { data: session } = useSessionQuery();
+  const recurring = workforce && hasAnySessionPermission(session, ['missed_recurrence', 'recurring_templates']);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,7 +123,7 @@ export function SettingsMenu({ isOpen, isSettingsActive, onToggle, onClose, onNa
                 <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {t(col.headingKey)}
                 </p>
-                {col.items.map((item) => (
+                {col.items.filter(item => item.section !== 'workforce-recurring' || recurring).map((item) => (
                   <button
                     key={`${col.headingKey}-${item.labelKey}`}
                     type="button"
