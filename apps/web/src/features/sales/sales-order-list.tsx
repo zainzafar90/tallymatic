@@ -15,6 +15,7 @@ import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { DocumentPrintButton } from '../settings/document-print-button';
 import { DispatchDialog } from './dispatch-dialog';
+import { DispatchInvoiceAction } from './dispatch-invoice-action';
 import type { SalesOrderRegister } from './sales.api';
 import type { useSalesPipelineMutations } from './sales.queries';
 import type { useSalesRegisterFilters } from './use-sales-register-filters';
@@ -81,9 +82,8 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
                   </Button>
                 )}
                 {order.actions?.canInvoice && (
-                  <Button size="xs" variant="primary" disabled={busy} onClick={() => invoiceOrder.mutate({ orderId: order.id, expectedVersion: order.version, invoiceDate: today })}>
-                    {t('print.invoice')}
-                  </Button>
+                  <DispatchInvoiceAction order={order} busy={busy} mutation={invoiceOrder}
+                    notes={data.dispatches.filter(note => note.orderId === order.id && note.status === 'dispatched')} />
                 )}
               </div>
             </div>

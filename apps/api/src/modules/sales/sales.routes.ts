@@ -15,7 +15,7 @@ import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeli
 import { batchCreateInvoices, getSalesInvoiceDetail, listSalesInvoicesRegister } from './sales-register.service.js';
 
 const docIdParam = z.object({ id: z.string().uuid() });
-const invoiceOrderBody = z.object({ invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional(), expectedVersion: z.number().int().positive().optional() });
+const invoiceOrderBody = z.object({ dispatchId: z.string().uuid().optional(), invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional(), expectedVersion: z.number().int().positive().optional() });
 
 export function createSalesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();

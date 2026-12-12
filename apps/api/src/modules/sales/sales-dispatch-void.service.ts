@@ -1,4 +1,3 @@
-import { advanceSalesOrder } from '@tezaccount/accounting-core';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { auditLogs, fulfillmentNotes, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { VoidDocumentInput } from '@tezaccount/shared';
@@ -8,7 +7,7 @@ import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { restoreFifoConsumptionsTx } from '../ledger/subledger-void-clearing.helper.js';
 import { loadDispatchStockTx } from './sales-dispatch-stock.js';
-import { recordSalesOrderProgressTx } from './sales-order-progress.js';
+import { lockShipmentsTx, orderPortion } from './sales-order-quantities.js';
 
 interface VoidDispatch extends VoidDocumentInput {
   organizationId: string;
@@ -38,16 +37,15 @@ export function voidSalesDispatch(db: TezAccountDb, input: VoidDispatch) {
         const lines = await tx.select().from(salesOrderLines)
           .where(and(eq(salesOrderLines.orderId, orderId), eq(salesOrderLines.organizationId, organizationId)))
           .orderBy(asc(salesOrderLines.lineNo)).for('update');
-        const next = advanceSalesOrder(order.status, 'VOID_DISPATCH', lines);
+        const { notes, quantities } = await lockShipmentsTx(tx, order, lines);
         const pending = and(
           eq(fulfillmentNotes.organizationId, organizationId), eq(fulfillmentNotes.sourceOrderId, orderId),
           eq(fulfillmentNotes.docType, 'GDN'), eq(fulfillmentNotes.status, 'dispatched'), isNull(fulfillmentNotes.linkedInvoiceId)
         );
-        const notes = await tx.select().from(fulfillmentNotes).where(pending).orderBy(asc(fulfillmentNotes.id)).for('update');
-        const note = notes[0];
+        const note = notes.find(row => row.id === noteId.toLowerCase() && row.status === 'dispatched');
 
-        if (!note || notes.length !== 1 || note.id !== noteId) {
-          throw new StateConflictError('Expected one uninvoiced dispatch for this Sales Order');
+        if (!note) {
+          throw new StateConflictError('Expected an uninvoiced dispatch for this Sales Order');
         }
 
         if (voidDate < note.docDate || voidDate > todayIsoDate()) {
@@ -55,7 +53,9 @@ export function voidSalesDispatch(db: TezAccountDb, input: VoidDispatch) {
         }
 
         await assertDateNotLockedTx(tx, organizationId, actorId, voidDate);
-        await loadDispatchStockTx(tx, order, lines, notes);
+        const { selected, save } = orderPortion(order, lines, 'voidDispatch', quantities([note]));
+
+        await loadDispatchStockTx(tx, order, selected, [note]);
         const [removed] = await tx.update(fulfillmentNotes).set({ status: 'cancelled', dispatchVoidedOn: voidDate })
           .where(and(pending, eq(fulfillmentNotes.id, noteId))).returning({ id: fulfillmentNotes.id });
 
@@ -64,9 +64,7 @@ export function voidSalesDispatch(db: TezAccountDb, input: VoidDispatch) {
         }
 
         await restoreFifoConsumptionsTx(tx, organizationId, 'GDN', noteId);
-        await tx.update(salesOrderLines).set({ qtyDispatched: '0' })
-          .where(and(eq(salesOrderLines.orderId, orderId), eq(salesOrderLines.organizationId, organizationId)));
-        await recordSalesOrderProgressTx(tx, order, next);
+        await save(tx);
         await tx.insert(auditLogs).values({
           organizationId, actorId, entityType: 'fulfillment_note', entityId: noteId, eventType: 'void',
           diffJson: { orderId, docNumber: note.docNumber, reason, voidDate },

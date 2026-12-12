@@ -1,68 +1,52 @@
 import { and, eq } from 'drizzle-orm';
-import { approvalRequests, auditLogs, createDb, salesInvoices, salesOrders, users, withTenantTx } from '@tezaccount/db';
+import { approvalRequests, auditLogs, salesInvoices, salesOrders, withTenantTx } from '@tezaccount/db';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../app.js';
-import { loadApiConfig } from '../config/env.js';
+import { reviewShop } from './document-review.fixture.js';
+import { assertTenantInvariants } from './tenant-invariants.oracle.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
-
-async function setup() {
-  const fixture = await shop();
-  const adminDb = createDb(loadApiConfig().databaseAdminUrl);
-  const [manager] = await adminDb.insert(users).values({ email: crypto.randomUUID() + '@example.test', name: 'Reviewer' }).returning();
-  if (!manager) {
-    throw new Error('Missing manager fixture');
-  }
-
-  const reviewer = (permissions?: Record<string, string[]>) => {
-    const app = createApp({
-      db, adminDb, nodeEnv: 'test',
-      resolveSession: async () => ({
-        organizationId: fixture.orgId, actorId: manager.id, actorRole: 'manager', isOrgAdmin: !permissions,
-        permissions, canOverrideWarranty: false,
-      }),
-    });
-
-    return (path: string, data?: object, key: string = crypto.randomUUID()) =>
-      app.request('/api/' + path, {
-        method: data ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        body: data ? JSON.stringify(data) : undefined,
-      });
-  };
-  const create = async (type: string) => {
-    const purchase = type === 'PO';
-    const path = purchase ? 'purchases/orders' : 'sales/pipeline';
-    const lines = [1, 2].map(qty => ({ productId: fixture.line.productId, qty, unitCostMajor: '120.01' }));
-    const input = purchase ? { supplierId: fixture.supplierId, orderDate: today, lines }
-      : { customerId: fixture.customerId, docDate: today, docType: type, lines: [fixture.line, fixture.line] };
-    const data = { ...input, requestApproval: true };
-    const key = crypto.randomUUID();
-    const res = await fixture.request(path, data, key);
-
-    expect(res.status, await res.clone().text()).toBe(201);
-
-    const result = await res.json() as Record<string, { id: string; status: string }>;
-    const doc = result[purchase ? 'purchaseOrder' : 'document'];
-
-    if (!doc) {
-      throw new Error('Missing doc fixture');
-    }
-
-    expect(doc.status).toBe('pending_approval');
-    expect(await (await fixture.request(path, data, key)).json()).toMatchObject({ replayed: true });
-
-    return { id: doc.id, url: 'document-reviews/' + type + '/' + doc.id };
-  };
-
-  return { ...fixture, create, reviewer, review: reviewer() };
-}
 
 const approve = { action: 'approve' };
 const reject = { action: 'reject', reason: 'Unavailable this week' };
 const accept = { action: 'accept', reason: 'Customer confirmed by phone' };
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Optional document reviews', () => {
+  it('retains the independent decision after voiding a partially dispatched Invoice', async () => {
+    const { create, request, review, orgId } = await reviewShop();
+    const { id, url } = await create('SO');
+    const current = async () => {
+      const response = await request('sales/orders');
+      const result = await response.json() as { orders: { id: string; version: number; items: { id: string }[] }[] };
+
+      return result.orders.find(row => row.id === id);
+    };
+    const route = 'sales/orders/' + id;
+
+    expect((await review(url, approve)).ok).toBe(true);
+    const approved = await current();
+    const sent = await request(route + '/dispatch', {
+      docDate: today, expectedVersion: approved?.version, lines: [{ orderLineId: approved?.items[0]?.id, qty: 0.5 }],
+    });
+
+    expect(sent.status, await sent.clone().text()).toBe(201);
+    const { dispatch } = await sent.json() as { dispatch: { id: string } };
+    const posted = await request(route + '/invoice', {
+      invoiceDate: today, dispatchId: dispatch.id, expectedVersion: (await current())?.version,
+    });
+
+    expect(posted.status, await posted.clone().text()).toBe(201);
+    const { invoiceId } = await posted.json() as { invoiceId: string };
+
+    expect(await current()).toMatchObject({ status: 'partially_invoiced', invoiced: '0.5' });
+    const voided = await request('sales/invoices/' + invoiceId + '/void', { voidDate: today, reason: 'Returned delivery' });
+
+    expect(voided.ok, await voided.clone().text()).toBe(true);
+    expect(await current()).toMatchObject({ status: 'approved', invoiced: '0', dispatched: '0' });
+    expect((await review(url, reject)).status).toBe(409);
+    await assertTenantInvariants(db, orgId, 'reviewed partial Dispatch reversed');
+  });
+
   it('keeps decisions independent, atomic, tenant-scoped and protected from the generic queue', async () => {
-    const { create, request, review, reviewer, orgId } = await setup();
+    const { create, request, review, reviewer, orgId } = await reviewShop();
     const { id, url } = await create('SO');
     const other = await shop();
 
@@ -102,7 +86,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Optional document reviews', () => {
   });
 
   it('serializes opposing Purchase Order reviews and protects purchasing amounts and stock', async () => {
-    const { create, request, review, reviewer, supplierId, line } = await setup();
+    const { create, request, review, reviewer, supplierId, line } = await reviewShop();
     const { id, url } = await create('PO');
     const hidden = reviewer({ purchase_orders: ['view', 'approve'] });
     const bill = () => request('purchases/bills', {
@@ -121,7 +105,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Optional document reviews', () => {
   });
 
   it('separates internal approval from recorded Customer acceptance and restores it on void', async () => {
-    const { create, request, review } = await setup();
+    const { create, request, review } = await reviewShop();
     const { id, url } = await create('SQ');
     const invoice = () => request('sales/quotes/' + id + '/approve', { invoiceDate: today });
     const convert = () => request('sales/quotes/' + id + '/convert', {});
@@ -148,7 +132,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Optional document reviews', () => {
   });
 
   it('records a Customer refusal separately from prior internal approval', async () => {
-    const { create, review, request } = await setup();
+    const { create, review, request } = await reviewShop();
     const { url } = await create('SQ');
     const decline = { action: 'decline', reason: 'Customer declined the delivery date' };
 
@@ -185,7 +169,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Optional document reviews', () => {
   });
 
   it('reports current rejected orders and their lines, preserving reasons and document totals', async () => {
-    const { create, request, review } = await setup();
+    const { create, request, review } = await reviewShop();
 
     for (const type of ['SO', 'PO', 'SQ']) {
       const { id, url } = await create(type);

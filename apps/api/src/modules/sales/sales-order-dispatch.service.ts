@@ -1,4 +1,4 @@
-import { advanceSalesOrder } from '@tezaccount/accounting-core';
+import { toMinor } from '@tezaccount/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   auditLogs,
@@ -16,7 +16,8 @@ import type { DocumentDraftRef } from '@tezaccount/shared';
 import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { assertOrderReopenedTx, recordSalesOrderProgressTx } from './sales-order-progress.js';
+import { lockShipmentsTx, orderPortion } from './sales-order-quantities.js';
+import { assertOrderReopenedTx } from './sales-order-progress.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -24,6 +25,7 @@ import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 interface DispatchRequest {
   draft?: DocumentDraftRef;
+  lines?: Array<{ orderLineId: string; qty: number }>;
   organizationId: string;
   orderId: string;
   expectedVersion?: number;
@@ -42,7 +44,7 @@ export async function dispatchSalesOrderGdn(db: TezAccountDb, params: DispatchRe
       idempotencyKey: draftPostingKey(params),
       requestPayload: {
         orderId: params.orderId, docDate: params.docDate, warehouseId: params.warehouseId, notes: params.notes,
-        expectedVersion: params.expectedVersion, draft: draftFingerprint(params),
+        expectedVersion: params.expectedVersion, lines: params.lines, draft: draftFingerprint(params),
       },
       statusCode: 201,
       execute: () => dispatchOrderTx(tx, params),
@@ -75,10 +77,22 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
     throw new DomainError('Dispatch date cannot precede sales order date', 400, 'INVALID_DISPATCH_DATE');
   }
 
-  const lines = await tx.select().from(salesOrderLines)
+  const original = await tx.select().from(salesOrderLines)
     .where(and(eq(salesOrderLines.orderId, order.id), eq(salesOrderLines.organizationId, params.organizationId)))
     .orderBy(asc(salesOrderLines.lineNo)).for('update');
-  const next = advanceSalesOrder(order.status, 'DISPATCH', lines);
+
+  if ((params.lines || order.status !== 'approved') && params.expectedVersion === undefined) {
+    throw new StateConflictError('Refresh the order before dispatching.', 'ORDER_CHANGED');
+  }
+
+  await lockShipmentsTx(tx, order, original);
+  const quantities = new Map(params.lines?.map(line => [line.orderLineId.toLowerCase(), toMinor(line.qty, 4)]) ??
+    original.flatMap(line => {
+      const left = toMinor(line.qtyOrdered, 4) - toMinor(line.qtyDispatched, 4);
+
+      return left ? [[line.id, left] as const] : [];
+    }));
+  const { selected: lines, save } = orderPortion(order, original, 'dispatch', quantities);
 
   await assertOrderReopenedTx(tx, order, params.docDate);
   const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
@@ -185,11 +199,7 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
 
   await tx.update(fulfillmentNotes).set({ linesJson: dispatchedLines }).where(eq(fulfillmentNotes.id, gdn.id));
 
-  for (const line of lines) {
-    await tx.update(salesOrderLines).set({ qtyDispatched: line.qtyOrdered }).where(eq(salesOrderLines.id, line.id));
-  }
-
-  await recordSalesOrderProgressTx(tx, order, next);
+  await save(tx);
   await tx.insert(auditLogs).values({
     organizationId: params.organizationId, actorId: params.actorId, eventType: 'dispatch',
     entityType: 'fulfillment_note', entityId: gdn.id, diffJson: { gdnNumber, orderNumber: order.docNumber, warehouseId },

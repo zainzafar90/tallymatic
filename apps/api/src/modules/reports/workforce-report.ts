@@ -98,7 +98,7 @@ export async function workforceReport(tx: TezAccountTx, req: ReportRunRequest, v
     const entries = await tx.select({
       ...identity, type: o.docType, status: o.status, currency: o.currencyCode, total: o.totalMinor,
     }).from(o).innerJoin(employees, and(staff, eq(o.salespersonId, employees.id)))
-      .where(and(eq(o.organizationId, org), reportPeriod(o.docDate, req), inArray(o.status, ['in_progress', 'approved', 'dispatched'])))
+      .where(and(eq(o.organizationId, org), reportPeriod(o.docDate, req), inArray(o.status, ['in_progress', 'approved', 'partially_dispatched', 'dispatched', 'partially_invoiced'])))
       .orderBy(employees.code, o.docType, o.status, o.currencyCode);
     const rows = groupRows(entries, e => JSON.stringify([e.code, e.type, e.status, e.currency])).map(group => ({
       ...group[0], documents: group.length, total: sumMinor(group, e => e.total),

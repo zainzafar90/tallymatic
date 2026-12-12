@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
-test('Invoice, Customer Ledger and Direct Swap distinguish Stock Lots by serial', async ({ page, request }) => {
+test('Invoice, Customer Ledger and Direct Swap distinguish Stock Lots by serial', async ({ page, request }, info) => {
   const guard = attachBrowserErrorGuards(page);
   const suffix = crypto.randomUUID().slice(0, 8);
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
@@ -77,6 +77,25 @@ test('Invoice, Customer Ledger and Direct Swap distinguish Stock Lots by serial'
   await drawer.getByLabel('Replacement Stock Lot').click();
   await page.getByRole('option', { name: new RegExp(spare) }).click();
   await expect(drawer.getByLabel('Replacement Stock Lot')).toContainText(spare);
+  const claimed = page.waitForResponse(res => res.url().endsWith('/api/claims') && res.request().method() === 'POST');
+
+  await drawer.getByRole('button', { name: 'Post Warranty Claim' }).click();
+  const response = await claimed;
+
+  expect(response.status(), await response.text()).toBe(201);
+  const { claimNumber } = await response.json() as { claimNumber: string };
+
+  for (const serial of [sold, spare]) {
+    await page.goto('/inventory/warranty?cq=' + serial);
+    const card = page.getByRole('group', { name: claimNumber });
+
+    await expect(card).toContainText('Original sale · Tray-1 · ' + sold);
+    await expect(card).toContainText('Issued to Customer · Tray-0 · ' + spare + ' × 1');
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('dispatch-swap-' + (serial === sold ? 'wide' : 'narrow') + '.png') });
+    await page.setViewportSize({ width: 375, height: 860 });
+  }
+
   await assertE2eTenantInvariants(request, 'serial-readback');
   guard.assertClean();
 });

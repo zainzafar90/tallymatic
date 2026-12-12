@@ -1,4 +1,4 @@
-import type { MinorUnits } from '@tezaccount/shared';
+import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface BomNodeComponent {
@@ -71,6 +71,10 @@ export function explodeBomLeafComponents(
           throw new AccountingValidationError(`Sub-BOM not found: ${comp.subBomId}`, 'SUB_BOM_NOT_FOUND');
         }
 
+        if (sub.finishedProductId !== comp.productId) {
+          throw new AccountingValidationError('Sub-BOM must produce the selected component', 'SUB_BOM_PRODUCT_MISMATCH');
+        }
+
         visit(sub, neededQty, nextAncestry, depth + 1);
       } else {
         const prev = totals.get(comp.productId) ?? 0;
@@ -105,7 +109,7 @@ export interface AssemblyCostBreakdown {
 }
 
 export function computeAssemblyCostBreakdown(input: AssemblyCostInput): AssemblyCostBreakdown {
-  if (input.qtyProducedBase <= 0) {
+  if (!Number.isFinite(input.qtyProducedBase) || input.qtyProducedBase < 0.0001) {
     throw new AccountingValidationError('Produced quantity must be positive', 'INVALID_PRODUCTION_QTY');
   }
 
@@ -113,13 +117,14 @@ export function computeAssemblyCostBreakdown(input: AssemblyCostInput): Assembly
     throw new AccountingValidationError('Assembly cost inputs cannot be negative', 'NEGATIVE_ASSEMBLY_COST');
   }
 
-  const wastageQty = Math.max(0, input.actualWastageQtyBase ?? 0);
-  const totalOutQty = input.qtyProducedBase + wastageQty;
-  const expectedBps = Math.max(0, Math.min(9999, input.expectedWastageBps ?? 0));
-  const actualBps = totalOutQty > 0 ? Math.round((wastageQty / totalOutQty) * 10_000) : 0;
-  const abnormalBps = Math.max(0, actualBps - expectedBps);
+  const qtyScaled = toMinor(input.qtyProducedBase, 4);
+  const wastage = toMinor(Math.max(0, input.actualWastageQtyBase ?? 0), 4);
+  const total = qtyScaled + wastage;
+  const allowance = BigInt(Math.max(0, Math.min(9999, input.expectedWastageBps ?? 0)));
+  const excess = wastage * 10_000n - total * allowance;
+  const denominator = total * 10_000n;
   const abnormalWastageLossMinor =
-    abnormalBps > 0 ? (input.materialCostMinor * BigInt(abnormalBps) + 5000n) / 10_000n : 0n;
+    excess > 0n ? (input.materialCostMinor * excess + denominator / 2n) / denominator : 0n;
   const capitalizedMaterialMinor = input.materialCostMinor - abnormalWastageLossMinor;
   const totalFinishedCostMinor = capitalizedMaterialMinor + input.laborCostMinor + input.overheadCostMinor;
 
@@ -127,7 +132,6 @@ export function computeAssemblyCostBreakdown(input: AssemblyCostInput): Assembly
     throw new AccountingValidationError('Finished goods total cost must be positive', 'ZERO_ASSEMBLY_COST');
   }
 
-  const qtyScaled = BigInt(Math.round(input.qtyProducedBase * 10_000));
   const unitFinishedCostMinor = (totalFinishedCostMinor * 10_000n + qtyScaled / 2n) / qtyScaled;
 
   return {

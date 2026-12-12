@@ -64,6 +64,7 @@ export const salesInvoices = pgTable(
     origin: varchar('origin', { length: 24 }).notNull().default('transaction'),
     invoiceNumber: varchar('invoice_number', { length: 64 }).notNull(),
     sourceOrderId: uuid('source_order_id').references(() => salesOrders.id),
+    sourceDispatchId: uuid('source_dispatch_id'),
     customerId: uuid('customer_id')
       .notNull()
       .references(() => customers.id),

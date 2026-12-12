@@ -41,6 +41,8 @@
     "linkedClaimHint": "Claim {{claimNumber}} — neeche settle karein"
   },
   "rma": {
+    "original": "Asal sale · {{lot}}",
+    "issued": "Customer ko diya · {{lot}} × {{qty}}",
     "serial": "Badlay mein aaye unit ka serial number",
     "heading": "Customer Warranty Claims aur Supplier Recovery ({{count}})",
     "empty": "Abhi tak koi warranty claim log nahi hua. <b>Customer Ledger (Khata)</b> kholein aur kisi bhi invoice par claim log karein, kharab maal Quarantine Claim Stock (230102) mein chala jayega aur yahan queue mein nazar aayega.",

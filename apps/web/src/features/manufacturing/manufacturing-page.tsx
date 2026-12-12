@@ -11,6 +11,7 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
+import { AssemblyRow } from './assembly-row';
 import { BomAssemblyDrawer, type BomDrawerKind } from './bom-assembly-drawer';
 import { LandedCostLcDrawer, type ImportDrawerKind } from './landed-cost-lc-drawer';
 import { LandedCostsTable } from './landed-costs-table';
@@ -44,6 +45,7 @@ export function ManufacturingPage() {
   }
 
   const data = query.data;
+  const cost = (amount: number, currency: string) => data.hideCostAndMargin ? t('bom.hidden') : formatDisplayCurrency(amount, currency);
 
   function openSettleLc(lc: LcRow) {
     setSettlingLc(lc);
@@ -98,11 +100,11 @@ export function ManufacturingPage() {
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('page.kpi.landed')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{formatDisplayCurrency(data.summary.totalLandedCharges, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">{cost(data.summary.totalLandedCharges, currencyPrefix)}</div>
         </div>
         <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
           <div className="text-xs text-zinc-500">{t('page.kpi.exposure')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{formatDisplayCurrency(data.summary.openLcExposureBase, currencyPrefix)}</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">{cost(data.summary.openLcExposureBase, currencyPrefix)}</div>
         </div>
       </div>
 
@@ -127,14 +129,7 @@ export function ManufacturingPage() {
                     </td>
                   </tr>
                 ) : (
-                  data.assemblyJobs.map((j) => (
-                    <tr key={j.id}>
-                      <td className="px-3 py-2 font-mono-num font-semibold">{j.jobNumber}</td>
-                      <td className="px-3 py-2">{j.finishedProductName}</td>
-                      <td className="px-3 py-2 text-end font-mono-num">{j.qtyProduced}</td>
-                      <td className="px-3 py-2 text-end font-mono-num font-semibold">{formatDisplayCurrency(j.unitCost, currencyPrefix)}</td>
-                    </tr>
-                  ))
+                  data.assemblyJobs.map(job => <AssemblyRow key={job.id} job={job} unitCost={cost(job.unitCost, currencyPrefix)} />)
                 )}
               </tbody>
             </table>
@@ -169,8 +164,8 @@ export function ManufacturingPage() {
                       </td>
                       <td className="px-3 py-2">{lc.supplierName}</td>
                       <td className="px-3 py-2 text-end font-mono-num">
-                        <div>{formatDisplayCurrency(lc.foreignAmount, lc.currencyCode)}</div>
-                        <div className="text-[10px] text-zinc-400">{formatDisplayCurrency(lc.baseAmount, currencyPrefix)}</div>
+                        <div>{cost(lc.foreignAmount, lc.currencyCode)}</div>
+                        <div className="text-[10px] text-zinc-400">{cost(lc.baseAmount, currencyPrefix)}</div>
                       </td>
                       <td className="px-3 py-2 text-end">
                         {lc.status !== 'settled' && lc.status !== 'cancelled' ? (
@@ -188,7 +183,7 @@ export function ManufacturingPage() {
         </div>
       </div>
 
-      <LandedCostsTable rows={data.landedCosts} currencyPrefix={currencyPrefix} />
+      <LandedCostsTable rows={data.landedCosts} cost={amount => cost(amount, currencyPrefix)} />
 
       <BomAssemblyDrawer kind={bomKind} data={data} onClose={() => setBomKind(null)} />
       <LandedCostLcDrawer kind={importKind} data={data} onClose={() => setImportKind(null)} />
@@ -206,7 +201,7 @@ export function ManufacturingPage() {
           </div>
           {settlingLc && (
             <p className="rounded-lg bg-zinc-50 px-3 py-2 font-mono-num text-xs text-zinc-600 dark:bg-white/5 dark:text-zinc-300">
-              LC Amount: {formatDisplayCurrency(settlingLc.foreignAmount, settlingLc.currencyCode)} · Carrying: {formatDisplayCurrency(settlingLc.baseAmount, currencyPrefix)}
+              LC Amount: {cost(settlingLc.foreignAmount, settlingLc.currencyCode)} · Carrying: {cost(settlingLc.baseAmount, currencyPrefix)}
             </p>
           )}
           <div className="flex justify-end gap-2 pt-2">

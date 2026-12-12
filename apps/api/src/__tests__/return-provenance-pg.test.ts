@@ -148,6 +148,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sale-time stock provenance', () => {
 
     expect(credit?.totalMinor).toBe(20000n);
     expect(await journalBalance(orgId, NOMINAL_CODES.QUARANTINE_STOCK)).toBe(0n);
+    const board = await request('inventory/shelf-warranty?q=spare-01');
+
+    expect(board.status, await board.clone().text()).toBe(200);
+    expect(await board.json()).toMatchObject({
+      totalClaims: 1, claims: [{ id: row?.id, replacementLots: [{ lotCode: 'SPARE-01', qty: 1 }] }],
+    });
+    expect(await (await request('inventory/shelf-warranty?q=SPARE%2501')).json()).toMatchObject({ totalClaims: 0 });
     await assertTenantInvariants(db, orgId, 'after Supplier Credit');
   });
 });

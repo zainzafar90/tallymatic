@@ -22,6 +22,7 @@ import type { ActorRole } from '../../infra/tenant-context.js';
 import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { claimLotSearch, loadClaimLotsTx } from './claim-lots.js';
 import { loadShelfWarrantyMetaTx } from './shelf-warranty-meta.helper.js';
 
 export async function getShelfWarrantyBoard(
@@ -40,6 +41,7 @@ export async function getShelfWarrantyBoard(
     claimEsc
       ? sql`(
           LOWER(${claims.claimNumber}) LIKE ${claimEsc} ESCAPE '\\'
+          OR ${claimLotSearch(claimEsc)}
           OR LOWER(COALESCE(${claims.notes}, '')) LIKE ${claimEsc} ESCAPE '\\'
           OR LOWER(${claims.reason}) LIKE ${claimEsc} ESCAPE '\\'
           OR EXISTS (SELECT 1 FROM products p WHERE p.id = ${claims.productId} AND LOWER(p.name) LIKE ${claimEsc} ESCAPE '\\')
@@ -72,7 +74,7 @@ export async function getShelfWarrantyBoard(
     const unitById = new Map(unitRows.map((row) => [row.id, row]));
     const supById = new Map(supRows.map((row) => [row.id, row]));
     const whById = new Map(whRows.map((row) => [row.id, row]));
-    const lotById = new Map(lotRows.map((row) => [row.id, row]));
+    const { originals, replacements } = await loadClaimLotsTx(tx, organizationId, claimRows);
 
     const lots = lotRows
       .map((lot) => {
@@ -128,14 +130,15 @@ export async function getShelfWarrantyBoard(
     const mappedClaims = claimRows.map((claim) => {
       const product = prodById.get(claim.productId);
       const unit = unitById.get(claim.businessUnitId);
-      const lot = claim.lotId ? lotById.get(claim.lotId) : null;
+      const lotCode = claim.lotId ? originals.get(claim.lotId) ?? null : null;
       const supplier = claim.supplierId ? supById.get(claim.supplierId) : null;
       const claimClearings = clearingRows.filter((entry) => entry.sourceEntityType === 'claim' && entry.sourceEntityId === claim.id);
 
       return {
         id: claim.id, claimNumber: claim.claimNumber, claimDate: claim.claimDate,
         productName: product?.name ?? 'Product', businessUnitName: unit?.name ?? 'Division',
-        lotCode: lot?.lotCode ?? null, serialNumber: claim.serialNumber, qty: Number(claim.qtyBase),
+        lotCode, serialNumber: claim.serialNumber, qty: Number(claim.qtyBase),
+        replacementLots: replacements.get(claim.id) ?? [],
         supplierId: claim.supplierId ?? null, supplierName: supplier?.businessName ?? null,
         customerName: claim.customerId ? (meta.customerNameById.get(claim.customerId) ?? null) : null,
         sourceInvoiceNumber: claim.sourceInvoiceId ? (meta.docNumberById.get(claim.sourceInvoiceId) ?? null) : null,

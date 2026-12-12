@@ -15,14 +15,17 @@ import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { assemblyCostAccessTx, type AssemblyActor } from './assembly-access.js';
 import { persistAssemblyOutputTx } from './assembly-persistence.js';
 
 export async function runAssemblyJob(
   db: TezAccountDb,
-  input: RunAssemblyJobInput & { organizationId: string; actorId?: string; idempotencyKey?: string }
+  input: RunAssemblyJobInput & { organizationId: string; actor: AssemblyActor; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, ...payload } = input;
+    const { organizationId, actor, idempotencyKey, ...payload } = input;
+    const { actorId } = actor;
+    const hideCost = await assemblyCostAccessTx(tx, organizationId, actor, payload);
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId,
       scope: 'POST:/api/manufacturing/assembly-jobs',
@@ -32,9 +35,9 @@ export async function runAssemblyJob(
       execute: async () => {
         const [defaults, allBoms] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
-          tx.select().from(boms).where(eq(boms.organizationId, organizationId)),
+          tx.select().from(boms).where(and(eq(boms.organizationId, organizationId), eq(boms.status, 'active'))),
         ]);
-        const targetBom = allBoms.find((b) => b.id === payload.bomId && b.status === 'active');
+        const targetBom = allBoms.find((b) => b.id === payload.bomId);
 
         if (!targetBom) {
           throw new NotFoundError('Active BOM not found');
@@ -74,7 +77,7 @@ export async function runAssemblyJob(
         }
 
         const fgUnitId = payload.businessUnitId ?? fgProduct.defaultBusinessUnitId ?? undefined;
-        const jobNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'ASM');
+        const jobNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'ASM', payload.jobDate);
         const consumedSummary: Array<{ productId: string; qtyBase: number; totalCostMinor: string }> = [];
         const allSplits: Array<{ layerId: string; qtyConsumed: number; unitTotalCostMinor: bigint; totalCostMinor: bigint }> = [];
         const journalLines: JournalLineInput[] = [];
@@ -105,7 +108,7 @@ export async function runAssemblyJob(
               description: `${jobNumber} consume ${compProd.name}`,
               debitBaseMinor: 0n,
               creditBaseMinor: consumed.totalCostMinor,
-              businessUnitId: compProd.defaultBusinessUnitId ?? fgUnitId,
+              businessUnitId: payload.businessUnitId ?? compProd.defaultBusinessUnitId ?? fgUnitId,
               projectId: payload.projectId,
               productId: compProd.id,
             });
@@ -205,6 +208,8 @@ export async function runAssemblyJob(
       },
     });
 
-    return { assemblyJob: result, replayed };
+    const assemblyJob = hideCost ? { ...result, totalCost: 0, unitCost: 0, wastageLoss: 0 } : result;
+
+    return { assemblyJob, replayed };
   });
 }

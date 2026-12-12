@@ -21,6 +21,7 @@ export function supportsTemplate(kind: DocumentDraftKind) {
 }
 
 const dispatchDraftSchema = z.object({
+  quantities: z.array(z.object({ orderLineId: z.string().uuid(), value: field })).max(500).optional(),
   kind: z.literal('dispatch'), orderId: z.string().uuid(), orderNumber: z.string().max(64), expectedVersion: z.number().int().positive(),
   docDate: z.string().max(10), warehouseId: id, notes: z.string().max(400),
 });

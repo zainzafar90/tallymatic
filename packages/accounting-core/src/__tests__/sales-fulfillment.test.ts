@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceSalesOrder, checkStatechart, claimMachine, getAllowedEvents, InvalidTransitionError,
-  quotationMachine, salesOrderActions, salesOrderMachine, toMermaidStatechart, transition,
+  quotationMachine, salesOrderActions, salesOrderMachine, salesOrderOutcome, toMermaidStatechart, transition,
 } from '../state-machines/index.js';
 
 describe('Sales fulfillment and Customer remedies', () => {
@@ -31,6 +31,21 @@ describe('Sales fulfillment and Customer remedies', () => {
     for (const state of ['completed', 'fulfilled', 'cancelled']) {
       expect(salesOrderActions(state, [fresh])).toEqual({ canInvoice: false, canDispatch: false });
     }
+  });
+
+  it('derives partial progress exactly and rejects mismatched lines', () => {
+    const part = { ...fresh, qtyDispatched: '1.0001' };
+    const partBilled = { ...part, qtyInvoiced: '1.0001' };
+
+    expect(salesOrderOutcome('approved', 'dispatch', [fresh], [part])).toBe('partially_dispatched');
+    expect(salesOrderActions('partially_dispatched', [part])).toEqual({ canInvoice: true, canDispatch: true });
+    expect(salesOrderOutcome('partially_dispatched', 'invoice', [part], [partBilled])).toBe('partially_invoiced');
+    expect(salesOrderActions('partially_invoiced', [partBilled])).toEqual({ canInvoice: false, canDispatch: true });
+    expect(salesOrderOutcome('partially_invoiced', 'voidInvoice', [partBilled], [fresh])).toBe('approved');
+    expect(() => salesOrderOutcome('approved', 'dispatch', [part], [shipped])).toThrow(InvalidTransitionError);
+    expect(() => salesOrderOutcome('approved', 'dispatch', [fresh], [{ ...part, qtyDispatched: '2.0001' }]))
+      .toThrow(InvalidTransitionError);
+    expect(advanceSalesOrder('completed', 'FULFILL', [complete])).toBe('fulfilled');
   });
 
   it('checks all sales-order events against the permitted actions and rejects legacy Quotation edits', () => {

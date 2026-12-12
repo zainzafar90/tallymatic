@@ -1,5 +1,5 @@
 import { advanceSalesOrder } from '@tezaccount/accounting-core';
-import { auditLogs, fulfillmentNotes, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
+import { auditLogs, fulfillmentNotes, journalEntries, salesInvoices, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import { and, asc, eq, gt } from 'drizzle-orm';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -14,8 +14,16 @@ export async function assertOrderReopenedTx(
     eq(fulfillmentNotes.docType, 'GDN'), gt(fulfillmentNotes.dispatchVoidedOn, date)
   )).limit(1);
 
-  if (reversal) {
-    throw new StateConflictError('The document date cannot precede the previous dispatch reversal', 'ORDER_NOT_REOPENED');
+  const [invoiceReversal] = await tx.select({ id: salesInvoices.id }).from(salesInvoices)
+    .innerJoin(journalEntries, and(
+      eq(journalEntries.organizationId, salesInvoices.organizationId), eq(journalEntries.id, salesInvoices.voidedByJournalId)
+    )).where(and(
+      eq(salesInvoices.organizationId, order.organizationId), eq(salesInvoices.sourceOrderId, order.id),
+      eq(salesInvoices.status, 'voided'), gt(journalEntries.entryDate, date)
+    )).limit(1);
+
+  if (reversal || invoiceReversal) {
+    throw new StateConflictError('The document date cannot precede the previous dispatch or Invoice reversal', 'ORDER_NOT_REOPENED');
   }
 }
 

@@ -1,14 +1,14 @@
-import { and, eq, gte, lte, ne } from 'drizzle-orm';
-import { advanceSalesOrder, quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
+import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
+import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
   auditLogs, claims, commissionPayouts, customers, fiscalOutboxEvents, fulfillmentNotes,
   invoiceUnitSlices, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders,
   withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import type { VoidDocumentInput } from '@tezaccount/shared';
+import { toMinor, type VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { isApprovedQuotationTx } from '../governance/document-review.js';
-import { recordSalesOrderProgressTx } from './sales-order-progress.js';
+import { lockShipmentsTx, orderPortion } from './sales-order-quantities.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assertSettlementsReversedTx } from '../ledger/settlement-availability.js';
@@ -26,11 +26,14 @@ export async function voidSalesInvoice(
       organizationId: input.organizationId, scope: 'void_sales_invoice', idempotencyKey: input.idempotencyKey,
       requestPayload: { invoiceId: input.invoiceId, voidDate, reason: input.reason }, statusCode: 200,
       execute: async () => {
-        const [invMeta] = await tx.select({ customerId: salesInvoices.customerId }).from(salesInvoices).where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).limit(1);
+        const [invMeta] = await tx.select({ customerId: salesInvoices.customerId, sourceOrderId: salesInvoices.sourceOrderId }).from(salesInvoices).where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).limit(1);
 
         if (!invMeta) {
           throw new NotFoundError('Sales invoice not found');
         }
+
+        const [source] = invMeta.sourceOrderId ? await tx.select().from(salesOrders)
+          .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, invMeta.sourceOrderId))).for('update') : [];
 
         await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
         const [inv] = await tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId))).for('update');
@@ -89,38 +92,38 @@ export async function voidSalesInvoice(
           .where(and(eq(fiscalOutboxEvents.organizationId, input.organizationId), eq(fiscalOutboxEvents.invoiceId, inv.id), eq(fiscalOutboxEvents.status, 'queued')));
 
         if (inv.sourceOrderId) {
-          const gdns = await tx.update(fulfillmentNotes).set({ status: 'cancelled', linkedInvoiceId: null, dispatchVoidedOn: voidDate })
-            .where(and(
-              eq(fulfillmentNotes.organizationId, input.organizationId), eq(fulfillmentNotes.linkedInvoiceId, inv.id),
-              eq(fulfillmentNotes.docType, 'GDN'), eq(fulfillmentNotes.sourceOrderId, inv.sourceOrderId)
-            ))
-            .returning({ id: fulfillmentNotes.id });
-
-          for (const g of gdns) {
-            /* Keep journalEntryId intact so historical stock valuation knows exact void/restoration date */
-            await restoreFifoConsumptionsTx(tx, input.organizationId, 'GDN', g.id);
+          if (!source || source.id !== inv.sourceOrderId) {
+            throw new StateConflictError('The source order changed while voiding.');
           }
 
-          const [sourceDoc] = await tx
-            .select({ id: salesOrders.id, organizationId: salesOrders.organizationId, docType: salesOrders.docType, status: salesOrders.status, version: salesOrders.version })
-            .from(salesOrders)
-            .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, inv.sourceOrderId)))
-            .for('update');
+          const matching = and(eq(salesOrderLines.organizationId, input.organizationId), eq(salesOrderLines.orderId, source.id));
 
-          await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0' })
-            .where(and(eq(salesOrderLines.organizationId, input.organizationId), eq(salesOrderLines.orderId, inv.sourceOrderId)));
-
-          if (sourceDoc?.docType === 'SQ') {
-            const reviewed = await isApprovedQuotationTx(tx, input.organizationId, sourceDoc.id);
+          if (source.docType === 'SQ') {
+            const reviewed = await isApprovedQuotationTx(tx, input.organizationId, source.id);
             const event = reviewed ? 'ACCEPTED_INVOICE_VOIDED' : 'INVOICE_VOIDED';
-            const nextStatus = transition(quotationMachine, sourceDoc.status as QuotationDocStatus, event, {}).to;
+            const nextStatus = transition(quotationMachine, source.status as QuotationDocStatus, event, {}).to;
 
-            await tx.update(salesOrders).set({ status: nextStatus, version: sourceDoc.version + 1, updatedAt: new Date() })
-              .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, sourceDoc.id)));
-          } else if (sourceDoc) {
-            const next = advanceSalesOrder(sourceDoc.status, 'INVOICE_VOIDED', []);
+            await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0' }).where(matching);
+            await tx.update(salesOrders).set({ status: nextStatus, version: source.version + 1, updatedAt: new Date() })
+              .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, source.id)));
+          } else {
+            const lines = await tx.select().from(salesOrderLines).where(matching).orderBy(asc(salesOrderLines.lineNo)).for('update');
+            const { notes, quantities } = await lockShipmentsTx(tx, source, lines);
+            const linked = notes.filter(note => note.linkedInvoiceId === inv.id);
+            const units = notes.length ? quantities(linked) : new Map(lines.map(line => [line.id, toMinor(line.qtyOrdered, 4)]));
+            const { save } = orderPortion(source, lines, 'voidInvoice', units);
 
-            await recordSalesOrderProgressTx(tx, sourceDoc, next);
+            if (linked.length) {
+              await tx.update(fulfillmentNotes).set({ status: 'cancelled', dispatchVoidedOn: voidDate })
+                .where(and(eq(fulfillmentNotes.organizationId, input.organizationId),
+                  inArray(fulfillmentNotes.id, linked.map(note => note.id))));
+            }
+
+            for (const note of linked) {
+              await restoreFifoConsumptionsTx(tx, input.organizationId, 'GDN', note.id);
+            }
+
+            await save(tx);
           }
         }
 

@@ -34,6 +34,16 @@ describe('BOM, LC, Fixed Assets, Budgets, Commissions & Recurrence', () => {
       { productId: 'p-case', qtyBase: 5 },
     ]);
 
+    const mismatched = new Map(map);
+    const sub = map.get('bom-sub');
+
+    if (!sub) {
+      throw new Error('Missing sub-BOM');
+    }
+
+    mismatched.set('bom-sub', { ...sub, finishedProductId: 'p-wrong' });
+    expect(() => explodeBomLeafComponents('bom-root', mismatched, 1)).toThrow(/selected component/);
+
     const cycleMap = new Map([
       ['a', { id: 'a', finishedProductId: 'p1', yieldQtyBase: 1, components: [{ productId: 'p2', qtyPerBatch: 1, subBomId: 'b' }] }],
       ['b', { id: 'b', finishedProductId: 'p2', yieldQtyBase: 1, components: [{ productId: 'p1', qtyPerBatch: 1, subBomId: 'a' }] }],
@@ -53,6 +63,15 @@ describe('BOM, LC, Fixed Assets, Budgets, Commissions & Recurrence', () => {
     expect(cost.abnormalWastageLossMinor).toBe(5_000n);
     expect(cost.totalFinishedCostMinor).toBe(115_000n);
     expect(cost.totalFinishedCostMinor + cost.abnormalWastageLossMinor).toBe(120_000n);
+  });
+
+  it('rounds abnormal waste once and separates component waste from the output allowance', () => {
+    const batch = { qtyProducedBase: 2, actualWastageQtyBase: 1, materialCostMinor: 60000n, laborCostMinor: 0n, overheadCostMinor: 0n };
+
+    expect(computeAssemblyCostBreakdown(batch).abnormalWastageLossMinor).toBe(20000n);
+    expect(computeAssemblyCostBreakdown({ ...batch, expectedWastageBps: 1000 }).abnormalWastageLossMinor).toBe(14000n);
+    expect(computeAssemblyCostBreakdown({ ...batch, expectedWastageBps: 3334 }).abnormalWastageLossMinor).toBe(0n);
+    expect(computeAssemblyCostBreakdown({ ...batch, materialCostMinor: 2n }).abnormalWastageLossMinor).toBe(1n);
   });
 
   it('computes LC settlement FX gain/loss and margin netting and passes BFS machine checks', () => {

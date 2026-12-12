@@ -2,13 +2,14 @@ import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql } from 'drizz
 import { canVoidDispatch, salesOrderActions, salesOrderMachine } from '@tezaccount/accounting-core';
 import { customers, fulfillmentNotes, products, salesInvoices, salesOrderLines, salesOrders, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
+import { storedLines } from './sales-dispatch-stock.js';
 import { DomainError } from '../../infra/errors.js';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder } from '../../infra/list-sort.helper.js';
 import { escapeLikeToken, parseListPageQuery } from '../../infra/pagination.helper.js';
 import { hasActorPermission, type AuthenticatedContext } from '../../infra/tenant-context.js';
 
-const ORDER_STATUSES = [...salesOrderMachine.states, 'in_progress', 'cancelled', 'partially_dispatched', 'partially_invoiced'];
+const ORDER_STATUSES = [...salesOrderMachine.states, 'in_progress', 'cancelled'];
 
 function orderFilters(organizationId: string, { documentStatus, ...query }: Record<string, string | undefined>) {
   const page = parseListPageQuery(query);
@@ -110,7 +111,7 @@ export async function listSalesOrders(
       )).orderBy(asc(warehouses.name)) : [];
     const dispatches = ids.length && hasActorPermission(actor, 'gdn', 'view') ? await tx.select({
       id: fulfillmentNotes.id, docNumber: fulfillmentNotes.docNumber, docDate: fulfillmentNotes.docDate,
-      customerName: customers.businessName, status: fulfillmentNotes.status,
+      customerName: customers.businessName, status: fulfillmentNotes.status, linesJson: fulfillmentNotes.linesJson,
       orderId: fulfillmentNotes.sourceOrderId, notes: fulfillmentNotes.notes, warehouse: warehouses.name, voidDate: fulfillmentNotes.dispatchVoidedOn,
       invoiceNumber: hasActorPermission(actor, 'sales_invoices', 'view') ? salesInvoices.invoiceNumber : sql<null>`null`,
     }).from(fulfillmentNotes)
@@ -131,13 +132,18 @@ export async function listSalesOrders(
       canCreateOrder: hasActorPermission(actor, 'sales_orders', 'add'),
       canCreateQuote: hasActorPermission(actor, 'sales_quotations', 'add'),
       warehouses: options,
-      dispatches: dispatches.map(note => {
+      dispatches: dispatches.map(({ linesJson, ...note }) => {
         const orderId = note.orderId ?? '';
         const source = byId.get(orderId);
         const items = progress.get(orderId) ?? [];
 
         return {
           ...note, orderNumber: source?.docNumber,
+          quantities: (storedLines.safeParse(linesJson).data ?? []).flatMap(line => {
+            const item = items.find(row => row.id === line.orderLineId);
+
+            return item ? [{ code: item.code, name: item.name, qty: String(line.qty) }] : [];
+          }),
           canVoid: hasActorPermission(actor, 'gdn', 'void') && note.status === 'dispatched' && canVoidDispatch(source?.status ?? '', items),
         };
       }),
@@ -147,7 +153,11 @@ export async function listSalesOrders(
 
         return {
           version: order.version, branchId: order.branchId,
-          items: items.map(item => ({ id: item.id, code: item.code, name: item.name, qty: quantity([item], 'qtyOrdered') })),
+          items: items.map(item => ({
+            id: item.id, code: item.code, name: item.name, qty: quantity([item], 'qtyOrdered'),
+            remaining: minorToDecimalString(toMinor(item.qtyOrdered, 4) - toMinor(item.qtyDispatched, 4), 4)
+              .replace(/0+$/, '').replace(/\.$/, ''),
+          })),
           id: order.id, docNumber: order.docNumber, docDate: order.docDate, dueDate: order.dueDate,
           customerId: order.customerId, customerName: order.customerName, accountNumber: order.accountNumber,
           total: minorToNumber(order.totalMinor), totalMinor: order.totalMinor.toString(),

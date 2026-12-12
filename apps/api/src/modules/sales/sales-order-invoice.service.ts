@@ -1,12 +1,13 @@
-import { advanceSalesOrder } from '@tezaccount/accounting-core';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { toMinor } from '@tezaccount/shared';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   auditLogs, costLayerConsumptions, fulfillmentNotes, salesInvoices,
   salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { assertOrderReopenedTx, recordSalesOrderProgressTx } from './sales-order-progress.js';
+import { lockShipmentsTx, orderPortion } from './sales-order-quantities.js';
+import { assertOrderReopenedTx } from './sales-order-progress.js';
 import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 import { assertBaseCurrencySalesDocTx, loadActorInvoicePolicyTx } from './invoice-guard.helper.js';
 import { loadDispatchStockTx } from './sales-dispatch-stock.js';
@@ -17,6 +18,7 @@ export async function convertSalesOrderToInvoice(
     organizationId: string;
     orderId: string;
     expectedVersion?: number;
+    dispatchId?: string;
     invoiceDate: string;
     dueDate?: string;
     actorId?: string;
@@ -28,7 +30,7 @@ export async function convertSalesOrderToInvoice(
       organizationId: params.organizationId,
       scope: 'POST:/api/sales/orders/invoice',
       idempotencyKey: params.idempotencyKey,
-      requestPayload: { orderId: params.orderId, invoiceDate: params.invoiceDate, dueDate: params.dueDate, expectedVersion: params.expectedVersion },
+      requestPayload: { orderId: params.orderId, invoiceDate: params.invoiceDate, dueDate: params.dueDate, dispatchId: params.dispatchId, expectedVersion: params.expectedVersion },
       statusCode: 201,
       execute: async () => {
         const [order] = await tx.select().from(salesOrders)
@@ -45,28 +47,31 @@ export async function convertSalesOrderToInvoice(
         await assertBaseCurrencySalesDocTx(tx, params.organizationId, order.currencyCode);
         await assertOrderReopenedTx(tx, order, params.invoiceDate);
 
-        const [lines, openGdns] = await Promise.all([
-          tx.select().from(salesOrderLines)
-            .where(and(eq(salesOrderLines.orderId, order.id), eq(salesOrderLines.organizationId, params.organizationId)))
-            .orderBy(asc(salesOrderLines.lineNo)).for('update'),
-          tx.select().from(fulfillmentNotes)
-            .where(and(
-              eq(fulfillmentNotes.sourceOrderId, order.id),
-              eq(fulfillmentNotes.organizationId, params.organizationId),
-              eq(fulfillmentNotes.docType, 'GDN'),
-              eq(fulfillmentNotes.status, 'dispatched'),
-              isNull(fulfillmentNotes.linkedInvoiceId)
-            )).orderBy(asc(fulfillmentNotes.id)).for('update'),
-        ]);
+        const original = await tx.select().from(salesOrderLines)
+          .where(and(eq(salesOrderLines.orderId, order.id), eq(salesOrderLines.organizationId, params.organizationId)))
+          .orderBy(asc(salesOrderLines.lineNo)).for('update');
+        const { notes, quantities, priorBills } = await lockShipmentsTx(tx, order, original);
+        const pending = notes.filter(note => note.status === 'dispatched');
+        const openGdns = pending.filter(note => !params.dispatchId || note.id === params.dispatchId.toLowerCase());
 
-        const next = advanceSalesOrder(order.status, 'INVOICE', lines);
-
-        if ((order.status === 'dispatched') !== (openGdns.length > 0)) {
-          throw new StateConflictError('Sales Order and dispatch records disagree', 'ORDER_DISPATCH_CONFLICT');
+        if (!openGdns.length && (order.status !== 'approved' || params.dispatchId)) {
+          throw new StateConflictError('No matching uninvoiced dispatch', 'ORDER_DISPATCH_CONFLICT');
         }
 
-        if (params.invoiceDate < order.docDate || openGdns.some(note => note.docDate > params.invoiceDate)) {
-          throw new StateConflictError('The invoice date cannot precede the order or dispatch date', 'INVALID_ORDER_INVOICE_DATE');
+        if (params.expectedVersion === undefined && (params.dispatchId || pending.length > 1 ||
+          order.status === 'partially_dispatched' || order.status === 'partially_invoiced')) {
+          throw new StateConflictError('Refresh the Sales Order before invoicing.', 'ORDER_CHANGED');
+        }
+
+        if (openGdns.some(note => note.warehouseId !== openGdns[0]?.warehouseId)) {
+          throw new StateConflictError('Invoice Goods Dispatch Notes from different warehouses separately.', 'GDN_WAREHOUSE_MISMATCH');
+        }
+
+        const units = openGdns.length ? quantities(openGdns) : new Map(original.map(line => [line.id, toMinor(line.qtyOrdered, 4)]));
+        const { selected: lines, save } = orderPortion(order, original, 'invoice', units, priorBills);
+
+        if ((params.dueDate && params.dueDate < params.invoiceDate) || params.invoiceDate < order.docDate || openGdns.some(note => note.docDate > params.invoiceDate)) {
+          throw new StateConflictError('Check the order, dispatch, invoice and due dates.', 'INVALID_ORDER_INVOICE_DATE');
         }
 
         const auditEntityType = order.sourceQuoteId ? 'sales_quotation' : 'sales_order';
@@ -87,6 +92,7 @@ export async function convertSalesOrderToInvoice(
           diffValidated || (creatorPolicy && (creatorPolicy.isOrgAdmin || (!creatorPolicy.fixedSaleRate && !creatorPolicy.fixedDiscount)))
         );
         const preConsumedByOrderLine = await loadDispatchStockTx(tx, order, lines, openGdns);
+        const inheritedDue = order.dueDate ?? params.invoiceDate;
         const { invoice: inv, insertedLines, preparedLines } = await createCombinedInvoiceInTx(tx, {
           organizationId: params.organizationId,
           branchId: order.branchId ?? undefined,
@@ -94,7 +100,7 @@ export async function convertSalesOrderToInvoice(
           customerId: order.customerId,
           salespersonId: order.salespersonId ?? undefined,
           invoiceDate: params.invoiceDate,
-          dueDate: params.dueDate ?? order.dueDate ?? params.invoiceDate,
+          dueDate: params.dueDate ?? (inheritedDue >= params.invoiceDate ? inheritedDue : undefined),
           reference: order.reference || order.docNumber,
           notes: order.notes ?? undefined,
           actorId: params.actorId,
@@ -142,19 +148,15 @@ export async function convertSalesOrderToInvoice(
           }
         }
 
-        await tx.update(salesInvoices).set({ sourceOrderId: order.id }).where(eq(salesInvoices.id, inv.id));
-
-        for (const line of lines) {
-          await tx.update(salesOrderLines).set({ qtyInvoiced: line.qtyOrdered, qtyDispatched: line.qtyOrdered })
-            .where(eq(salesOrderLines.id, line.id));
-        }
-
-        await recordSalesOrderProgressTx(tx, order, next);
+        await save(tx);
 
         if (openGdns.length > 0) {
           await tx.update(fulfillmentNotes).set({ status: 'invoiced', linkedInvoiceId: inv.id })
             .where(and(eq(fulfillmentNotes.organizationId, params.organizationId), inArray(fulfillmentNotes.id, openGdns.map((g) => g.id))));
         }
+
+        await tx.update(salesInvoices).set({ sourceOrderId: order.id, sourceDispatchId: openGdns[0]?.id })
+          .where(and(eq(salesInvoices.organizationId, params.organizationId), eq(salesInvoices.id, inv.id)));
 
         return { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, orderNumber: order.docNumber };
       },

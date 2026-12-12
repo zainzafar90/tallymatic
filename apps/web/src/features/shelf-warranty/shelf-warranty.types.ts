@@ -38,6 +38,7 @@ export interface ShelfWarrantyClaimItem {
   businessUnitName: string;
   serialNumber?: string | null;
   lotCode: string | null;
+  replacementLots?: Array<{ lotId: string; lotCode: string; serialNumber: string | null; qty: number }>;
   qty: number;
   supplierId?: string | null;
   supplierName?: string | null;

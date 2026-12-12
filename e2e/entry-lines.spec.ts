@@ -32,6 +32,7 @@ test('a BOM saves distinct component quantities and wastage and rejects the fini
   await dialog.getByLabel('Recipe Name').fill('Travel kit');
   await choose(page, 'Finished Good', 'KIT-' + suffix);
   await dialog.getByLabel('Output per batch').fill('3');
+  await dialog.getByLabel('Expected output wastage (%)').fill('2.5');
   await choose(page, 'Component SKU 1', 'KIT-' + suffix);
   await expect(save).toBeDisabled();
   await expect(dialog.getByRole('alert')).toContainText('finished good');
@@ -59,7 +60,7 @@ test('a BOM saves distinct component quantities and wastage and rejects the fini
   };
 
   expect(overview.boms.find(row => row.code === ('BOM-' + suffix).toUpperCase())).toMatchObject({
-    componentCount: 2, yieldQtyBase: 3, components: [
+    componentCount: 2, expectedWastagePct: 2.5, yieldQtyBase: 3, components: [
       { productName: 'PLUG part', qtyPerBatch: 3, wastageBps: 0 },
       { productName: 'CABLE part', qtyPerBatch: 4.2501, wastageBps: 125 },
     ],

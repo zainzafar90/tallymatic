@@ -52,7 +52,7 @@ export interface SalesOrderRegister {
   orders: Array<Omit<SalesPipelineDoc, 'lines' | 'docType'> & {
     version: number;
     branchId: string | null;
-    items: Array<{ id: string; code: string; name: string; qty: string }>;
+    items: Array<{ id: string; code: string; name: string; qty: string; remaining: string }>;
     accountNumber: string;
     reference: string | null;
     totalMinor: string;
@@ -62,6 +62,7 @@ export interface SalesOrderRegister {
   }>;
   dispatches: Array<SalesPipelineOverview['dispatches'][number] & {
     canVoid: boolean;
+    quantities: Array<{ code: string; name: string; qty: string }>;
     orderId: string;
     orderNumber: string;
     warehouse: string | null;
@@ -88,6 +89,7 @@ export function convertQuoteToOrderApi(quoteId: string) {
 
 export function dispatchSalesOrderApi({ orderId, idempotencyKey, ...payload }: {
   draft?: DocumentDraftRef;
+  lines: Array<{ orderLineId: string; qty: number }>;
   orderId: string; expectedVersion: number; idempotencyKey: string; docDate: string; warehouseId?: string; notes?: string;
 }) {
   return requestJson(`/api/sales/orders/${orderId}/dispatch`, {
@@ -95,7 +97,7 @@ export function dispatchSalesOrderApi({ orderId, idempotencyKey, ...payload }: {
   });
 }
 
-export function convertOrderToInvoiceApi({ orderId, ...payload }: { orderId: string; expectedVersion: number; invoiceDate: string; dueDate?: string }) {
+export function convertOrderToInvoiceApi({ orderId, ...payload }: { orderId: string; dispatchId?: string; expectedVersion: number; invoiceDate: string; dueDate?: string }) {
   return requestJson(`/api/sales/orders/${orderId}/invoice`, {
     method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
   });

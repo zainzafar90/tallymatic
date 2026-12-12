@@ -1,4 +1,4 @@
-import { asc, desc, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, isNull, notInArray, sum } from 'drizzle-orm';
 import {
   accounts,
   assemblyJobs,
@@ -33,8 +33,13 @@ export async function getManufacturingOverview(
     async (tx) => {
       const today = todayIsoDate();
       const [
+        [jobs], [landed], [exposure],
         bomRows, jobRows, lndRows, lcRows, layerRows, lotRows, billRows, prodRows, whRows, supRows, acctRows, unitRows, projRows, orgRows, hideCost,
       ] = await Promise.all([
+        tx.select({ total: count() }).from(assemblyJobs).where(eq(assemblyJobs.organizationId, organizationId)),
+        tx.select({ total: sum(landedCosts.totalChargesMinor) }).from(landedCosts).where(eq(landedCosts.organizationId, organizationId)),
+        tx.select({ total: sum(lettersOfCredit.baseAmountMinor) }).from(lettersOfCredit)
+          .where(and(eq(lettersOfCredit.organizationId, organizationId), notInArray(lettersOfCredit.status, ['settled', 'cancelled']))),
         tx.select().from(boms).orderBy(asc(boms.code)),
         tx.select().from(assemblyJobs).orderBy(desc(assemblyJobs.jobDate), desc(assemblyJobs.createdAt)).limit(40),
         tx.select({ ...getTableColumns(landedCosts), lcNumber: lettersOfCredit.lcNumber }).from(landedCosts)
@@ -63,6 +68,7 @@ export async function getManufacturingOverview(
       const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
       const lotCodeById = new Map(lotRows.map((l) => [l.id, l.lotCode]));
       const billById = new Map(billRows.map((b) => [b.id, b]));
+      const activeBoms = bomRows.filter(bom => bom.status === 'active');
       const bomCodeById = new Map(bomRows.map((b) => [b.id, b.code]));
 
       const m = (val: bigint, digits = baseDigits) => (hideCost ? 0 : minorToNumber(val, digits));
@@ -71,16 +77,12 @@ export async function getManufacturingOverview(
         today,
         hideCostAndMargin: hideCost,
         summary: {
-          bomCount: bomRows.length,
-          assemblyJobCount: jobRows.length,
-          totalLandedCharges: m(lndRows.reduce((s, r) => s + r.totalChargesMinor, 0n)),
-          openLcExposureBase: m(
-            lcRows
-              .filter((lc) => lc.status !== 'settled' && lc.status !== 'cancelled')
-              .reduce((s, r) => s + r.baseAmountMinor, 0n)
-          ),
+          bomCount: activeBoms.length,
+          assemblyJobCount: jobs?.total ?? 0,
+          totalLandedCharges: m(BigInt(landed?.total ?? '0')),
+          openLcExposureBase: m(BigInt(exposure?.total ?? '0')),
         },
-        boms: bomRows.map((b) => ({
+        boms: activeBoms.map((b) => ({
           id: b.id,
           code: b.code,
           name: b.name || b.code,
@@ -104,6 +106,9 @@ export async function getManufacturingOverview(
           finishedProductName: prodNameById.get(j.finishedProductId) ?? 'Product',
           warehouseName: whById.get(j.warehouseId)?.name ?? 'Warehouse',
           qtyProduced: Number(j.qtyProducedBase),
+          actualWastageQty: Number(j.actualWastageQtyBase),
+          lotCode: j.outputLotId ? lotCodeById.get(j.outputLotId) ?? null : null,
+          notes: j.notes,
           materialCost: m(j.materialCostMinor),
           wastageLoss: m(j.wastageLossMinor),
           laborCost: m(j.laborCostMinor),

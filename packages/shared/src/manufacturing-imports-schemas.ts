@@ -25,17 +25,19 @@ export const createBomSchema = z.object({
     .min(1),
 });
 
+const isStockQuantity = (qty: number) => Number(qty.toFixed(4)) === qty && Number.isSafeInteger(Math.round(qty * 10000));
+
 export const runAssemblyJobSchema = z.object({
   bomId: z.string().uuid(),
   jobDate: isoDateSchema,
-  qtyProduced: minQtySchema,
-  actualWastageQty: z.number().min(0).default(0),
+  qtyProduced: minQtySchema.refine(isStockQuantity),
+  actualWastageQty: z.number().min(0).refine(isStockQuantity).default(0),
   warehouseId: z.string().uuid().optional(),
   businessUnitId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
   laborCostMajorOverride: decimalMoneySchema.optional(),
   overheadCostMajorOverride: decimalMoneySchema.optional(),
-  lotCode: z.string().trim().max(80).optional(),
+  lotCode: z.string().trim().min(1).max(80).optional(),
   notes: z.string().trim().max(500).optional(),
 });
 

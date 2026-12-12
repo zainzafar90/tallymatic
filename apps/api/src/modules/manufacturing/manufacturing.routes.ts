@@ -78,7 +78,13 @@ export function createManufacturingRoutes(db: TezAccountDb) {
       const res = await runAssemblyJob(db, {
         ...c.req.valid('json'),
         organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        actor: {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          isOrgAdmin: c.get('isOrgAdmin'),
+          permissions: c.get('permissions'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+        },
         idempotencyKey: c.req.header('Idempotency-Key'),
       });
 

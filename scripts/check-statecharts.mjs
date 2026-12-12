@@ -1,3 +1,5 @@
+import process from 'node:process';
+import { URL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const api = createRequire(new URL('../apps/api/package.json', import.meta.url));
@@ -27,7 +29,7 @@ const contexts = {
   ],
   salesOrderMachine: [
     { lines: [] },
-    ...[['0', '0'], ['1', '0'], ['2', '0'], ['2', '2']].map(([qtyDispatched, qtyInvoiced]) => ({
+    ...[['0', '0'], ['1', '0'], ['2', '0'], ['1', '1'], ['2', '1'], ['2', '2']].map(([qtyDispatched, qtyInvoiced]) => ({
       lines: [{ qtyOrdered: '2', qtyDispatched, qtyInvoiced }],
     })),
   ],

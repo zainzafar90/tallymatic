@@ -1,16 +1,16 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import {
-  costLayerConsumptions, fulfillmentNotes, inventoryCostLayers, products, salesOrderLines, salesOrders, type TezAccountTx,
+  costLayerConsumptions, fulfillmentNotes, inventoryCostLayers, products, salesOrderLines, salesOrders, stockLots, type TezAccountTx,
 } from '@tezaccount/db';
 import { toMinor } from '@tezaccount/shared';
 import { StateConflictError } from '../../infra/errors.js';
 import type { PreConsumedStockLine } from './invoice-line-builder.js';
 
-const storedLines = z.array(z.object({
+export const storedLines = z.array(z.object({
   orderLineId: z.string().uuid().optional(),
   productId: z.string().uuid(),
-  qty: z.number().positive(),
+  qty: z.number().positive().max(900_000_000_000).refine(qty => Number(qty.toFixed(4)) === qty),
   consumptionIds: z.array(z.string().uuid()),
   splits: z.array(z.object({ layerId: z.string().uuid() })),
 }));
@@ -36,12 +36,13 @@ export async function loadDispatchStockTx(
     .where(and(eq(products.organizationId, organizationId), inArray(products.id, lines.map(line => line.productId))));
   const serviceIds = new Set(kinds.filter(row => row.type === 'service').map(row => row.id));
   const rows = await tx.select({
-    consumption: costLayerConsumptions,
+    consumption: costLayerConsumptions, serial: stockLots.serialNumber,
     warehouseId: inventoryCostLayers.warehouseId, productId: inventoryCostLayers.productId, lotId: inventoryCostLayers.lotId,
   }).from(costLayerConsumptions)
     .innerJoin(inventoryCostLayers, and(
       eq(inventoryCostLayers.id, costLayerConsumptions.costLayerId), eq(inventoryCostLayers.organizationId, organizationId)
-    )).where(and(
+    )).leftJoin(stockLots, and(eq(stockLots.id, inventoryCostLayers.lotId), eq(stockLots.organizationId, organizationId)))
+    .where(and(
       eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, 'GDN'),
       inArray(costLayerConsumptions.consumerId, notes.map(note => note.id))
     )).orderBy(asc(costLayerConsumptions.id)).for('update', { of: costLayerConsumptions });
@@ -76,6 +77,10 @@ export async function loadDispatchStockTx(
           throw conflict();
         }
 
+        if (row.serial && toMinor(line.qtyOrdered, 4) !== 10_000n) {
+          throw new StateConflictError('Invoice serialized Goods Dispatch Notes separately.', 'GDN_SERIAL_MISMATCH');
+        }
+
         available.delete(id);
         result.consumptionIds?.push(id);
         result.lotId ??= row.lotId;
@@ -98,7 +103,7 @@ export async function loadDispatchStockTx(
     }
   }
 
-  if (available.size || lines.some(line => quantities.get(line.id) !== toMinor(line.qtyDispatched, 4))) {
+  if (available.size || lines.some(line => quantities.get(line.id) !== toMinor(line.qtyOrdered, 4))) {
     throw conflict();
   }
 

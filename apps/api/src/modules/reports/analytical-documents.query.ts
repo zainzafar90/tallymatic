@@ -146,7 +146,7 @@ export async function orderPoints(tx: TezAccountTx, req: ReportRunRequest, pivot
     .where(and(
       masterFieldFilter(party.customFields, req),
       eq(header.organizationId, org), purchase ? undefined : eq(so.docType, 'SO'), reportPeriod(date, req),
-      inArray(header.status, ['approved', 'partially_fulfilled', 'dispatched', 'completed', 'fulfilled']),
+      inArray(header.status, ['approved', 'partially_fulfilled', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled']),
       matchesSelection(partyId, req.partyId, purchase ? req.supplierIds : req.customerIds), await reportProductFilterTx(tx, req)
     ));
 

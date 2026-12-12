@@ -25,6 +25,11 @@ export const createSalesPipelineDocSchema = z.object({
 });
 
 export const dispatchSalesOrderSchema = z.object({
+  lines: z.array(z.object({
+    orderLineId: z.string().uuid(),
+    qty: minQtySchema.max(900_000_000_000).refine(qty => Number(qty.toFixed(4)) === qty),
+  }).strict()).min(1).max(500).refine(rows =>
+    new Set(rows.map(row => row.orderLineId.toLowerCase())).size === rows.length).optional(),
   expectedVersion: z.number().int().positive().optional(),
   docDate: isoDateSchema,
   warehouseId: z.string().uuid().optional(),

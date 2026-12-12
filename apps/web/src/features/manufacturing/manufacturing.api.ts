@@ -1,8 +1,9 @@
-import type { PostLandedCostInput } from '@tezaccount/shared';
+import type { PostLandedCostInput, RunAssemblyJobInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 
 export interface ManufacturingOverviewDto {
   today: string;
+  hideCostAndMargin: boolean;
   summary: {
     bomCount: number;
     assemblyJobCount: number;
@@ -29,6 +30,9 @@ export interface ManufacturingOverviewDto {
     finishedProductName: string;
     warehouseName: string;
     qtyProduced: number;
+    actualWastageQty: number;
+    lotCode: string | null;
+    notes: string | null;
     materialCost: number;
     wastageLoss: number;
     totalCost: number;
@@ -90,10 +94,10 @@ export const manufacturingApi = {
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(body),
     }),
-  runAssembly: (body: Record<string, unknown>) =>
+  runAssembly: ({ body, key }: { body: RunAssemblyJobInput; key: string }) =>
     requestJson<{ ok: boolean; assemblyJob: { jobNumber: string } }>('/api/manufacturing/assembly-jobs', {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'Idempotency-Key': key },
       body: JSON.stringify(body),
     }),
   postLandedCost: ({ body, key }: { body: PostLandedCostInput; key: string }) =>

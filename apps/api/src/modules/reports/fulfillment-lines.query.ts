@@ -42,15 +42,23 @@ function dispatchStatus(tx: TezAccountTx, { organizationId, toDate }: ReportRunR
   }
 
   const i = salesInvoices;
-  const invoiced = tx.select({ id: i.sourceOrderId }).from(i)
+  const invoiced = tx.select({ id: i.id }).from(i)
     .where(and(eq(i.organizationId, organizationId), eq(i.docType, 'SI'), isNotNull(i.sourceOrderId),
       lte(i.invoiceDate, toDate), notInArray(i.status, ['draft', 'pending_approval']),
       or(ne(i.status, 'voided'), inArray(i.voidedByJournalId, laterReversals(tx, organizationId, toDate)))));
 
-  /* Voids clear the direct invoice link. */
+  /* Legacy reversals cleared the invoice link. */
+  const prior = tx.select({ orderId: i.sourceOrderId }).from(i)
+    .innerJoin(journalEntries, and(eq(journalEntries.organizationId, organizationId), eq(journalEntries.id, i.voidedByJournalId)))
+    .where(and(eq(i.organizationId, organizationId), eq(i.docType, 'SI'), eq(i.status, 'voided'),
+      eq(journalEntries.entryDate, note.dispatchVoidedOn), lte(i.invoiceDate, toDate),
+      sql`not exists (select 1 from fulfillment_notes f where f.organization_id = ${organizationId}
+        and f.doc_type = 'GDN' and f.linked_invoice_id = ${i.id})`));
+
   return sql<string>`case
     when ${note.status} = 'cancelled' and coalesce(${note.dispatchVoidedOn}, '') <= ${toDate} then 'cancelled'
-    when ${inArray(note.sourceOrderId, invoiced)} then 'invoiced'
+    when ${inArray(note.linkedInvoiceId, invoiced)} then 'invoiced'
+    when ${note.status} = 'cancelled' and ${note.linkedInvoiceId} is null and ${inArray(note.sourceOrderId, prior)} then 'invoiced'
     else 'dispatched' end`;
 }
 

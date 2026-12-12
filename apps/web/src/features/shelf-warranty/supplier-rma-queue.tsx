@@ -13,6 +13,7 @@ import { Input } from '../../components/ui/input';
 import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import type { SearchPartyHit } from '../masters/masters-search.api';
+import { stockLotLabel } from '../sales/stock-lot-label';
 import type { SettleRmaPayload } from './shelf-warranty.api';
 import type { ShelfWarrantyClaimItem } from './shelf-warranty.types';
 
@@ -92,7 +93,7 @@ export function SupplierRmaQueue({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
-                      {claim.claimNumber}{claim.serialNumber && ' · ' + claim.serialNumber}
+                      {claim.claimNumber}
                     </span>
                     <Badge color="zinc">
                       {claim.productName} ({claim.businessUnitName})
@@ -109,6 +110,16 @@ export function SupplierRmaQueue({
                     {claim.sourceInvoiceNumber && <> · {t('rma.invoiceMeta', { invoice: claim.sourceInvoiceNumber })}</>}
                     {claim.eligibilitySummary && <> · {claim.eligibilitySummary}</>}
                   </p>
+                  {(claim.lotCode || claim.serialNumber) && (
+                    <p className="break-words text-xs font-medium">
+                      {t('rma.original', { lot: stockLotLabel({ lotCode: claim.lotCode ?? '', serialNumber: claim.serialNumber }) })}
+                    </p>
+                  )}
+                  {claim.replacementLots?.map(lot => (
+                    <p key={lot.lotId} className="break-words text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                      {t('rma.issued', { lot: stockLotLabel(lot), qty: lot.qty })}
+                    </p>
+                  ))}
                   {claim.notes && claim.notes !== claim.reason && <p className="text-xs text-zinc-600 dark:text-zinc-300">{claim.notes}</p>}
                 </div>
 

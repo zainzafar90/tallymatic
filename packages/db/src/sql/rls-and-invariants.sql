@@ -337,7 +337,9 @@ BEGIN
     RETURN OLD;
   END IF;
   IF NEW.dispatch_voided_on IS NOT NULL AND
-      (NEW.doc_type <> 'GDN' OR NEW.status <> 'cancelled' OR NEW.linked_invoice_id IS NOT NULL
+      (NEW.doc_type <> 'GDN' OR NEW.status <> 'cancelled'
+       OR (NEW.linked_invoice_id IS NOT NULL AND (TG_OP <> 'UPDATE' OR OLD.status <> 'invoiced'
+           OR NEW.linked_invoice_id IS DISTINCT FROM OLD.linked_invoice_id))
        OR NEW.dispatch_voided_on::date < NEW.doc_date::date) THEN
     RAISE EXCEPTION 'Invalid Goods Dispatch Note reversal';
   END IF;
@@ -350,11 +352,25 @@ CREATE TRIGGER trg_dispatch_reversal
 BEFORE INSERT OR UPDATE OR DELETE ON fulfillment_notes
 FOR EACH ROW EXECUTE FUNCTION enforce_dispatch_reversal();
 
+CREATE INDEX IF NOT EXISTS idx_gdn_order ON fulfillment_notes (organization_id, source_order_id)
+WHERE doc_type = 'GDN';
+
 CREATE OR REPLACE FUNCTION enforce_sales_order_progress()
 RETURNS TRIGGER AS $$
 BEGIN
   IF OLD.status IN ('fulfilled', 'cancelled') THEN
     RAISE EXCEPTION 'Cannot leave terminal Sales Order status %', OLD.status USING ERRCODE = '23514';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.doc_type = 'SO' AND NEW.status IN ('partially_dispatched', 'partially_invoiced') AND NOT EXISTS (
+    SELECT FROM sales_order_lines WHERE organization_id = NEW.organization_id AND order_id = NEW.id
+      HAVING bool_and(qty_invoiced <= qty_dispatched) AND
+        CASE WHEN NEW.status = 'partially_dispatched'
+          THEN max(qty_invoiced) = 0 AND max(qty_dispatched) > 0 AND bool_or(qty_dispatched < qty_ordered)
+          ELSE max(qty_invoiced) > 0 AND bool_or(qty_invoiced < qty_ordered)
+        END
+  ) THEN
+    RAISE EXCEPTION 'Invalid partial Sales Order quantities' USING ERRCODE = '23514';
   END IF;
 
   IF TG_OP = 'UPDATE' AND NEW.doc_type = 'SO' AND NEW.status = 'fulfilled' AND (
@@ -1708,9 +1724,27 @@ CREATE INDEX IF NOT EXISTS idx_jl_org_entry_cov
   ON journal_lines (organization_id, journal_entry_id)
   INCLUDE (account_id, debit_base_minor, credit_base_minor, business_unit_id, project_id);
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_si_active_source_order
+CREATE UNIQUE INDEX IF NOT EXISTS uq_si_direct_order
   ON sales_invoices (organization_id, source_order_id)
-  WHERE source_order_id IS NOT NULL AND status <> 'voided';
+  WHERE source_order_id IS NOT NULL AND source_dispatch_id IS NULL AND status <> 'voided';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_fulfillment_order_invoice
+  ON fulfillment_notes (organization_id, id, source_order_id, linked_invoice_id);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_si_order_dispatch') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT fk_si_order_dispatch
+      FOREIGN KEY (organization_id, source_dispatch_id, source_order_id, id)
+      REFERENCES fulfillment_notes (organization_id, id, source_order_id, linked_invoice_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_si_order_dispatch') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT chk_si_order_dispatch
+      CHECK (source_dispatch_id IS NULL OR (source_order_id IS NOT NULL AND doc_type = 'SI'));
+  END IF;
+END $$;
+
+DROP INDEX IF EXISTS uq_si_active_source_order;
 
 CREATE INDEX IF NOT EXISTS idx_si_org_doc_status
   ON sales_invoices (organization_id, doc_type, status);
