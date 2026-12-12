@@ -194,7 +194,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Better Auth, WHT Cashbox, Per-Unit C
 
     for (let step = 0; step < 4; step += 1) {
       const res = await withTenantTx(appDb, tenant.org.id, (tx) =>
-        consumeInventoryTx(tx, { productId: prodId, warehouseId: tenant.mainWarehouse.id, qty: 0.25, method: 'fifo' })
+        consumeInventoryTx(tx, { productId: prodId, warehouseId: tenant.mainWarehouse.id, qty: 0.25, method: 'fifo', issueDate: today })
       );
       totalCost += res.consumed.totalCostMinor;
     }

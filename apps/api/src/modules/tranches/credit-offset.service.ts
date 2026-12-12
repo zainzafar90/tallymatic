@@ -14,6 +14,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import {
   resolveAuthoritativeNonReceiptCreditTx,
   resolveEffectiveCreditConsumedTx,
@@ -163,6 +164,7 @@ export async function offsetSalesCreditNote(
           }
         }
 
+        await assertSettlementAvailableTx(tx, 'SI', [target.id], params.offsetDate);
         await persistCreditOffsetLinksTx(tx, {
           organizationId: params.organizationId,
           offsetDate: params.offsetDate,

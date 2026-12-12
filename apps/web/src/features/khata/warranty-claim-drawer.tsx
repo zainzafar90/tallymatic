@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { useDateFormat } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import type { LogClaimPayload } from './khata.api';
 import type { ClaimResolutionKind, ClaimSurplusMode, InvoiceView } from './khata.types';
 
@@ -37,6 +38,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   const [isOverrideExpired, setIsOverrideExpired] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
 
+  const { formProps, postButtonProps } = usePostingForm(handleConfirm);
   const targetInvoice = invoiceId ? invoices.find((inv) => inv.id === invoiceId) : undefined;
   const targetLine = targetInvoice && lineId ? targetInvoice.lines.find((line) => line.id === lineId) : undefined;
 
@@ -71,11 +73,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   }
 
   function handleSurplusModeChange(value: string) {
-    if (
-      value === 'cross_offset_with_clearing' ||
-      value === 'unit_customer_credit' ||
-      value === 'cash_refund'
-    ) {
+    if (value === 'cross_offset_with_clearing' || value === 'unit_customer_credit' || value === 'cash_refund') {
       setSurplusMode(value);
       setIdempotencyKey(crypto.randomUUID());
     }
@@ -131,7 +129,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   ];
 
   return (
-    <div className="space-y-4">
+    <form {...formProps} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
           searchable
@@ -154,7 +152,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
           <>
             <Input
               label={t('claim.approvedCredit', { currency: currencyPrefix })}
-              type="number"
+              type="number" required min="0.01" step="0.01" max={targetLine?.claimUnitCredit ?? targetLine?.unitPrice}
               isMono
               value={amountInput}
               onChange={(e) => {
@@ -211,10 +209,10 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
         <Button variant="outline" onClick={onCancel}>
           {t('common:actions.cancel')}
         </Button>
-        <Button variant="danger" disabled={isSubmitting || !targetInvoice || !targetLine} onClick={handleConfirm}>
+        <Button {...postButtonProps} variant="danger" disabled={isSubmitting || !targetInvoice || !targetLine}>
           {isSubmitting ? t('common:states.posting') : t('claim.post')}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

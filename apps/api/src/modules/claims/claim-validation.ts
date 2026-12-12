@@ -1,11 +1,9 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   evaluateClaimEligibility,
-  prorateReturnMinor,
   type ClaimEligibilityCheck,
 } from '@tezaccount/accounting-core';
 import {
-  claims,
   customers,
   products,
   salesInvoiceLines,
@@ -14,6 +12,7 @@ import {
 } from '@tezaccount/db';
 import { minorStringToBigInt, toMinor, type LogWarrantyClaimInput, type MinorUnits } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
+import { loadReturnHistoryTx, returnQuantity, validateReturn } from '../sales/return-limits.js';
 import { resolveClaimedStockProvenanceTx } from './claim-provenance.helper.js';
 
 export function toScaledQty(qty: string | number): bigint {
@@ -27,11 +26,8 @@ export interface ValidatedClaimTarget {
   actualSupplierId: string | null;
   eligibility: ClaimEligibilityCheck;
   overrideAuthorized: boolean;
-  creditedSoFar: MinorUnits;
-  priorQtyScaled: bigint;
-  qtyScaled: bigint;
-  lineQtyScaled: bigint;
-  baseCarryingCostMinor: MinorUnits;
+  approvedAmountMinor: MinorUnits;
+  carryingCostMinor: MinorUnits;
   warrantyStatusAtClaim: 'valid' | 'supplier_expired' | 'expired_override';
 }
 
@@ -49,29 +45,16 @@ export function resolveWarrantyStatusAtClaim(
   return 'supplier_expired';
 }
 
-export function resolveApprovedClaimAmountMinor(
-  input: LogWarrantyClaimInput,
-  line: typeof salesInvoiceLines.$inferSelect,
-  qtyScaled: bigint,
-  lineQtyScaled: bigint,
-  creditedSoFar: MinorUnits,
-  priorQtyScaled: bigint
-): MinorUnits {
-  let approvedAmountMinor: MinorUnits;
+function requestedAmount(input: LogWarrantyClaimInput) {
+  if (input.resolution === 'direct_swap') {
+    return 0n;
+  }
 
   if (input.approvedAmountMinor !== undefined) {
-    approvedAmountMinor = minorStringToBigInt(input.approvedAmountMinor);
-  } else if (input.approvedAmountMajor !== undefined) {
-    approvedAmountMinor = toMinor(input.approvedAmountMajor);
-  } else {
-    approvedAmountMinor = prorateReturnMinor(line.lineTotalMinor, lineQtyScaled, qtyScaled, priorQtyScaled);
+    return minorStringToBigInt(input.approvedAmountMinor);
   }
 
-  if (creditedSoFar + approvedAmountMinor > line.lineTotalMinor) {
-    throw new DomainError('Cumulative claim credit exceeds original invoice line value', 400, 'CLAIM_AMOUNT_EXCEEDED');
-  }
-
-  return approvedAmountMinor;
+  return input.approvedAmountMajor === undefined ? undefined : toMinor(input.approvedAmountMajor);
 }
 
 export async function loadAndValidateClaimTargetTx(
@@ -115,26 +98,21 @@ export async function loadAndValidateClaimTargetTx(
     throw new NotFoundError(`Product not found: ${line.productId}`);
   }
 
-  const priorClaims = await tx.select().from(claims)
-    .where(and(eq(claims.sourceInvoiceLineId, line.id), ne(claims.claimStatus, 'rejected')));
-  const claimedScaled = priorClaims.reduce((sum, item) => sum + toScaledQty(item.qtyBase), 0n);
-  const creditedQtyScaled = toScaledQty(line.creditedQtyBase);
-  const creditedSoFar = priorClaims.reduce((sum, item) => sum + item.approvedAmountMinor, 0n);
-  const qtyScaled = toScaledQty(input.qty);
-  const lineQtyScaled = toScaledQty(line.qtyBase);
+  const qtyScaled = returnQuantity(line, input.qty);
+  const history = await loadReturnHistoryTx(tx, input.organizationId, invoice.invoiceNumber, [line]);
+  const { prior, amount } = validateReturn(line, history.get(line.id), qtyScaled, 'claim', requestedAmount(input));
 
-  if (qtyScaled <= 0n || claimedScaled + creditedQtyScaled + qtyScaled > lineQtyScaled) {
-    throw new DomainError('Claim quantity exceeds remaining claimable quantity on invoice line', 400, 'CLAIM_QTY_EXCEEDED');
-  }
-
-  /* Resolve exact FIFO consumed split first for accurate lot cost, supplier, and warranty */
   const provenance = await resolveClaimedStockProvenanceTx(tx, {
-    invoiceDate: invoice.invoiceDate,
     line,
     product,
-    skipScaled: claimedScaled + creditedQtyScaled,
+    claimDate: input.claimDate,
+    skipScaled: prior,
     needScaled: qtyScaled,
   });
+
+  if (input.resolution === 'direct_swap' && !provenance.isStockItem) {
+    throw new DomainError('A Direct Swap requires a sale of stock', 400, 'SWAP_REQUIRES_STOCK');
+  }
 
   const eligibility = evaluateClaimEligibility(input.claimDate, provenance.claimExpiresAt, provenance.lotSupplierWarrantyUntil);
   const overrideAuthorized = Boolean(input.managerOverrideExpired && input.actorCanOverrideWarranty);
@@ -156,8 +134,8 @@ export async function loadAndValidateClaimTargetTx(
 
   return {
     invoice, line: effectiveLine, product, actualSupplierId: provenance.coveredSupplierId,
-    eligibility, overrideAuthorized, creditedSoFar, qtyScaled, lineQtyScaled, priorQtyScaled: claimedScaled + creditedQtyScaled,
-    baseCarryingCostMinor: provenance.carryingCostMinor,
+    eligibility, overrideAuthorized, approvedAmountMinor: amount,
+    carryingCostMinor: provenance.carryingCostMinor,
     warrantyStatusAtClaim: resolveWarrantyStatusAtClaim(eligibility),
   };
 }

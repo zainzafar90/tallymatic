@@ -9,6 +9,7 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { StateConflictError } from '../../infra/errors.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import type { PlannedBillAllocation } from '../purchases/supplier-payment-plan.js';
 import type { PlannedInvoiceAllocation } from '../tranches/tranche-plan.js';
 import type { ContraClearingPair } from './contra-helpers.js';
@@ -132,6 +133,9 @@ export async function applyContraDocumentUpdatesTx(
       }
     }
   }
+
+  await assertSettlementAvailableTx(tx, 'SI', params.arPlans.map(plan => plan.invoice.id), params.contraDate);
+  await assertSettlementAvailableTx(tx, 'VI', params.apPlans.map(plan => plan.bill.id), params.contraDate);
 
   for (const pair of params.clearingPairs) {
     await tx.insert(interUnitClearingEntries).values({

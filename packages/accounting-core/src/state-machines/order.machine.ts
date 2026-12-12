@@ -55,7 +55,7 @@ throw new Error(err);
 }
 
   const allFulfilled = ctx.lines.every(
-    (line) => line.qtyReceived >= line.qtyOrdered && line.qtyBilled >= line.qtyOrdered
+    (line) => line.qtyReceived >= line.qtyOrdered && line.qtyBilled === line.qtyReceived
   );
 
   if (allFulfilled) {

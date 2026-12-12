@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDaysIso } from '@tezaccount/accounting-core';
 import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { todayIsoDate } from '../infra/tenant-context.js';
@@ -111,15 +112,20 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Server Invoice Preview, Credit Limit
     /* Interrogation guards: cannot claim on SC, cannot void receipt or SI with SC, POS cash checkout succeeds over credit limit */
     const scClaim = await sendJson(app, 'POST', '/api/claims', {
       customerId: cust.customer.id, invoiceId: sc.credit.id, invoiceLineId: scDetail.lines[0]?.id ?? '',
-      claimDate: '2026-07-08', qty: 1, resolution: 'invoice_credit', managerOverrideExpired: true, reason: 'Blocked SC claim',
+      claimDate: today, qty: 1, resolution: 'invoice_credit', managerOverrideExpired: true, reason: 'Blocked SC claim',
     });
     expect(scClaim.status).toBe(404);
     const voidInvAfterSc = await sendJson(app, 'POST', `/api/sales/invoices/${inv.invoiceId}/void`, { reason: 'Should fail' });
     expect(voidInvAfterSc.status).toBe(400);
-    const posRes = await sendJson(app, 'POST', '/api/pos/checkout', {
-      saleDate: '2026-07-08', customerId: cust.customer.id, paymentMode: 'cash',
+    const checkout = (saleDate: string) => sendJson(app, 'POST', '/api/pos/checkout', {
+      saleDate, customerId: cust.customer.id, paymentMode: 'cash',
       lines: [{ productId: prod.product.id, qty: 2, taxRatePct: 0 }],
-    }, `f5-pos-${suffix}`);
+    }, `f5-pos-${suffix}-${saleDate}`);
+    const tooEarly = await checkout(addDaysIso(today, -1));
+
+    expect(tooEarly.status).toBe(400);
+    expect(await tooEarly.json()).toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+    const posRes = await checkout(today);
     expect(posRes.status, await posRes.clone().text()).toBe(201);
 
     /* 5. Branches, Warehouses PATCH, Tax Rate PATCH, Cheque Books CRUD, Salesperson PATCH */

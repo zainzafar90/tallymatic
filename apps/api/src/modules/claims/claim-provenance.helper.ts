@@ -7,19 +7,14 @@ import {
   type salesInvoiceLines,
   type TezAccountTx,
 } from '@tezaccount/db';
-import type { MinorUnits } from '@tezaccount/shared';
+import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
+import { returnCostsTx } from '../inventory/return-cost.js';
 import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
-
-const QTY_SCALE = 10000n;
-
-function toScaled(qty: string | number): bigint {
-  const numeric = typeof qty === 'string' ? Number(qty) : qty;
-
-  return BigInt(Math.round(numeric * Number(QTY_SCALE)));
-}
+import { isStockSale } from '../sales/return-limits.js';
 
 export interface ClaimedStockProvenance {
+  isStockItem: boolean;
   coveredLotId: string | null;
   coveredSupplierId: string | null;
   carryingCostMinor: MinorUnits;
@@ -30,14 +25,14 @@ export interface ClaimedStockProvenance {
 export async function resolveClaimedStockProvenanceTx(
   tx: TezAccountTx,
   params: {
-    invoiceDate: string;
     line: typeof salesInvoiceLines.$inferSelect;
     product: typeof products.$inferSelect;
+    claimDate: string;
     skipScaled: bigint;
     needScaled: bigint;
   }
 ): Promise<ClaimedStockProvenance> {
-  const lineConsumptions = await tx
+  const issues = await tx
     .select({
       id: costLayerConsumptions.id,
       costLayerId: costLayerConsumptions.costLayerId,
@@ -53,7 +48,14 @@ export async function resolveClaimedStockProvenanceTx(
     .where(eq(costLayerConsumptions.invoiceLineId, params.line.id))
     .orderBy(asc(costLayerConsumptions.allocationSeq), asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id));
 
-  const layerIds = [...new Set(lineConsumptions.map((c) => c.costLayerId))];
+  if (!isStockSale(params.line, issues)) {
+    return {
+      isStockItem: false, coveredLotId: null, coveredSupplierId: null, carryingCostMinor: 0n,
+      claimExpiresAt: params.line.claimExpiresAt, lotSupplierWarrantyUntil: null,
+    };
+  }
+
+  const layerIds = [...new Set(issues.map((c) => c.costLayerId))];
   const layerRows = layerIds.length > 0
     ? await tx.select({
         id: inventoryCostLayers.id,
@@ -61,7 +63,9 @@ export async function resolveClaimedStockProvenanceTx(
         layerDate: inventoryCostLayers.layerDate,
         createdAt: inventoryCostLayers.createdAt,
       }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
+        .orderBy(asc(inventoryCostLayers.id)).for('no key update')
     : [];
+  const lineConsumptions = await returnCostsTx(tx, issues, params.claimDate);
   const layerById = new Map(layerRows.map((l) => [l.id, l]));
 
   const lotIds = [...new Set([params.line.lotId, ...layerRows.map((l) => l.lotId)].filter((id): id is string => Boolean(id)))];
@@ -76,7 +80,6 @@ export async function resolveClaimedStockProvenanceTx(
   let skipScaled = params.skipScaled;
   let needScaled = params.needScaled;
   let exactCostMinor = 0n;
-  let matchedAnyLayer = false;
   const coveredSuppliers = new Set<string>();
   const coveredTerms = new Set<string>();
   let coveredLotId: string | null = null;
@@ -88,7 +91,7 @@ export async function resolveClaimedStockProvenanceTx(
       break;
     }
 
-    const cScaled = toScaled(c.qtyConsumedBase);
+    const cScaled = toMinor(c.qtyConsumedBase, 4);
 
     if (cScaled <= 0n || skipScaled >= cScaled) {
       skipScaled -= cScaled;
@@ -103,7 +106,6 @@ export async function resolveClaimedStockProvenanceTx(
 
     skipScaled = 0n;
     needScaled -= take;
-    matchedAnyLayer = true;
     exactCostMinor += endCost - startCost;
 
     const lid = layerById.get(c.costLayerId)?.lotId ?? null;
@@ -137,16 +139,14 @@ export async function resolveClaimedStockProvenanceTx(
     );
   }
 
-  const fallbackCost = (params.product.purchaseCostMinor * params.needScaled + QTY_SCALE / 2n) / QTY_SCALE;
-  const carryingCostMinor = matchedAnyLayer ? exactCostMinor : fallbackCost;
   const effectiveLotId = coveredLotId ?? params.line.lotId;
   const effectiveLot = effectiveLotId ? lotById.get(effectiveLotId) : undefined;
   const coveredSupplierId = [...coveredSuppliers][0] ?? effectiveLot?.supplierId ?? params.product.preferredSupplierId ?? null;
 
   return {
-    coveredLotId: effectiveLotId,
+    isStockItem: true, coveredLotId: effectiveLotId,
     coveredSupplierId,
-    carryingCostMinor,
+    carryingCostMinor: exactCostMinor,
     claimExpiresAt: resolvedClaimExpiresAt !== undefined ? resolvedClaimExpiresAt : params.line.claimExpiresAt,
     lotSupplierWarrantyUntil: resolvedSupplierWarrantyUntil !== undefined ? resolvedSupplierWarrantyUntil : params.line.lotSupplierWarrantyUntil,
   };

@@ -96,6 +96,7 @@ export async function transferStockBetweenWarehouses(
         const method =
           product.trackShelfExpiry || product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
         const { consumed } = await consumeInventoryTx(tx, {
+          issueDate: payload.transferDate,
           productId: product.id,
           warehouseId: fromWh.id,
           qty: qtyBase,

@@ -8,6 +8,7 @@ import {
   receiptUnitAllocations, supplierBills, type TezAccountTx,
 } from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 
 export interface PlannedBillCredit {
   bill: typeof supplierBills.$inferSelect;
@@ -19,7 +20,7 @@ export interface PlannedBillCredit {
 
 export async function planCreditAgainstSupplierBillTx(
   tx: TezAccountTx,
-  params: { billId: string; supplierId: string; unitId: string; totalMinor: bigint; baseCurrency?: string }
+  params: { billId: string; supplierId: string; unitId: string; totalMinor: bigint; creditDate: string; baseCurrency?: string }
 ): Promise<PlannedBillCredit> {
   const [bill] = await tx
     .select()
@@ -29,6 +30,10 @@ export async function planCreditAgainstSupplierBillTx(
 
   if (!bill || bill.docType !== 'VI') {
     throw new NotFoundError('Referenced supplier bill not found');
+  }
+
+  if (params.creditDate < bill.billDate) {
+    throw new DomainError('Supplier Credit cannot precede its Supplier Bill', 400, 'CREDIT_BEFORE_BILL');
   }
 
   const baseCcy = (params.baseCurrency ?? 'PKR').toUpperCase();
@@ -110,6 +115,8 @@ export async function persistSupplierBillCreditTx(
       }
     }
   }
+
+  await assertSettlementAvailableTx(tx, 'VI', [plan.bill.id], meta.creditDate);
 
   const appliedEffective = plan.applyMinor - plan.adjusted.customerCreditLeftoverMinor;
   const nextBal = plan.bill.balanceDueMinor - appliedEffective;

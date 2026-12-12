@@ -179,6 +179,7 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
         }
 
         const { consumed } = await consumeInventoryTx(tx, {
+          issueDate: input.date,
           productId: product.id, warehouseId: targetWh.id, qty: input.qty, method: 'fifo',
           serialNumber: input.serialNumber, allowQuarantine: isQuarantineOut, excludeLotIds,
         });

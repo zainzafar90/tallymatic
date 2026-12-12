@@ -4,6 +4,7 @@ import { businessUnits, products, type TezAccountTx } from '@tezaccount/db';
 import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
+import { stockCostByUnitTx } from '../purchases/receipt-lot-units.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
 import { consumeInvoiceLineStockTx } from './invoice-line-stock.helper.js';
 import { computeSplitWarrantiesTx, type SplitWarrantySnapshot } from './split-warranty.helper.js';
@@ -181,6 +182,7 @@ export async function prepareInvoiceLinesTx(
       invoiceNumber: params.invoiceNumber, customerId: params.customerId, productId: product.id,
       productName: product.name, businessUnitId: unitId, netTotalMinor: pricing.netTotalMinor,
       taxableMinor: pricing.taxableMinor, taxMinor: pricing.taxMinor, cogsMinor,
+      stockCostByUnit: await stockCostByUnitTx(tx, splits, unitId),
     }));
 
     preparedLines.push({

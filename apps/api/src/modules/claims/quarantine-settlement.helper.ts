@@ -84,7 +84,7 @@ export interface QuarantineRelief {
 
 export async function relieveQuarantineLotTx(
   tx: TezAccountTx,
-  params: { organizationId: string; lotId: string; qtyScaled?: bigint; fallbackUnitCostMinor: bigint }
+  params: { organizationId: string; lotId: string; settledDate: string; qtyScaled?: bigint; fallbackUnitCostMinor: bigint }
 ): Promise<QuarantineRelief> {
   const [qLot] = await tx.select().from(stockLots)
     .where(and(eq(stockLots.organizationId, params.organizationId), eq(stockLots.id, params.lotId)))
@@ -92,6 +92,10 @@ export async function relieveQuarantineLotTx(
 
   if (!qLot) {
     throw new DomainError('Quarantine lot not found or depleted', 409, 'QUARANTINE_DEPLETED');
+  }
+
+  if (params.settledDate < qLot.receivedDate) {
+    throw new DomainError('Supplier RMA cannot precede entry into Quarantine Stock', 400, 'RMA_BEFORE_QUARANTINE');
   }
 
   const availScaled = toScaledQty(qLot.qtyRemainingBase);

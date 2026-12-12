@@ -1,14 +1,14 @@
 import {
   AccountingValidationError,
-  allocateLumpSumAcrossInvoices,
   allocateTranche,
   splitForeignSlicesToBase,
   type DivisionSlice,
   type JournalLineInput,
 } from '@tezaccount/accounting-core';
-import type { businessUnits, invoiceUnitSlices, supplierBills } from '@tezaccount/db';
+import type { businessUnits, invoiceUnitSlices, supplierBills, TezAccountTx } from '@tezaccount/db';
 import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
+import { allocateAvailableTx } from '../ledger/settlement-availability.js';
 import { computeStrictCarryingRelief } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -20,7 +20,7 @@ export interface ForeignBillSettlementUpdate {
   sliceCarryByUnit: Map<string, { txn: bigint; base: bigint }>;
 }
 
-export function buildForeignSupplierPaymentPlan(params: {
+export async function buildForeignSupplierPaymentPlan(tx: TezAccountTx, params: {
   voucherNo: string;
   paymentDate: string;
   supplierId: string;
@@ -39,13 +39,13 @@ export function buildForeignSupplierPaymentPlan(params: {
   targetBills: Array<typeof supplierBills.$inferSelect>;
   slicesByBill: Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>;
   unitById: Map<string, typeof businessUnits.$inferSelect>;
-}): {
+}): Promise<{
   journalLines: JournalLineInput[];
   billUpdates: ForeignBillSettlementUpdate[];
   unallocatedTxnMinor: bigint;
   unallocatedBaseMinor: bigint;
   totalSignedFx: bigint;
-} {
+}> {
   const { payload, targetBills, slicesByBill, unitById, foreignDigits } = params;
   const openDocs: Array<{ invoiceId: string; invoiceDate: string; slices: DivisionSlice[] }> = targetBills.map((bill) => ({
     invoiceId: bill.id,
@@ -76,7 +76,7 @@ export function buildForeignSupplierPaymentPlan(params: {
       throw new DomainError('Manual splits require an explicit billId', 400, 'MANUAL_REQUIRES_BILL');
     }
 
-    const lump = allocateLumpSumAcrossInvoices(openDocs, params.totalSettledTxnMinor, payload.allocationMode);
+    const lump = await allocateAvailableTx(tx, 'VI', params.paymentDate, openDocs, params.totalSettledTxnMinor, payload.allocationMode, true);
 
     unallocatedTxnMinor = lump.unallocatedCustomerAdvanceMinor;
 

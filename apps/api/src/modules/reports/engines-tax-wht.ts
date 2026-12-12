@@ -1,18 +1,20 @@
-import { salesInvoices, salesReceipts, supplierBills, supplierPayments, type TezAccountTx } from '@tezaccount/db';
+import type { TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { queryIrisAnnexH1Tx, queryIrisAnnexJTx } from '../tax/iris-annex.query.js';
+import { queryTaxDocumentsTx } from '../tax/tax-documents.query.js';
+import { queryWithholdingTx } from '../tax/withholding.query.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
-function inDateRange(date: string, fromDate?: string, toDate?: string): boolean {
-  if (fromDate && date < fromDate) {
-    return false;
+function taxStream(type: string, sign: number) {
+  if (type === 'SC' || type === 'VC') {
+    return type === 'SC' ? 'Output GST Reversal (SC)' : 'Input GST Reversal (VC)';
   }
 
-  if (toDate && date > toDate) {
-    return false;
+  if (type === 'SI') {
+    return sign < 0 ? 'Output GST Reversal (Void)' : 'Output GST (Sales)';
   }
 
-  return true;
+  return sign < 0 ? 'Input GST Reversal (Void)' : 'Input GST (Purchases)';
 }
 
 export async function runTaxAndWhtEngine(
@@ -58,37 +60,16 @@ export async function runTaxAndWhtEngine(
       };
     }
 
-    const [rawInvs, rawBills] = await Promise.all([tx.select().from(salesInvoices), tx.select().from(supplierBills)]);
-    const invRows = rawInvs.filter((i) => i.status !== 'voided' && i.origin !== 'opening_balance' && inDateRange(i.invoiceDate, req.fromDate, req.toDate));
-    const billRows = rawBills.filter((b) => b.status !== 'voided' && b.origin !== 'opening_balance' && inDateRange(b.billDate, req.fromDate, req.toDate));
-    const rows = [
-      ...invRows.map((i) => {
-        const sign = i.docType === 'SC' ? -1n : 1n;
-
-        return {
-          stream: i.docType === 'SC' ? 'Output GST Reversal (SC)' : 'Output GST (Sales)',
-          docNumber: i.invoiceNumber,
-          date: i.invoiceDate,
-          taxable: minorToNumber((i.subtotalMinor - i.discountMinor) * sign),
-          tax: minorToNumber(i.taxMinor * sign),
-          total: minorToNumber(i.totalMinor * sign),
-        };
-      }),
-      ...billRows.map((b) => {
-        const sign = b.docType === 'VC' ? -1n : 1n;
-
-        return {
-          stream: b.docType === 'VC' ? 'Input GST Reversal (VC)' : 'Input GST (Purchases)',
-          docNumber: b.billNumber,
-          date: b.billDate,
-          taxable: minorToNumber(b.subtotalMinor * sign),
-          tax: minorToNumber(b.taxMinor * sign),
-          total: minorToNumber(b.totalMinor * sign),
-        };
-      }),
-    ];
-    const outputTax = invRows.reduce((a, i) => a + i.taxMinor * (i.docType === 'SC' ? -1n : 1n), 0n);
-    const inputTax = billRows.reduce((a, b) => a + b.taxMinor * (b.docType === 'VC' ? -1n : 1n), 0n);
+    const [invRows, billRows] = await Promise.all([
+      queryTaxDocumentsTx(tx, 'sales', req),
+      queryTaxDocumentsTx(tx, 'purchases', req),
+    ]);
+    const rows = [...invRows, ...billRows].map(doc => ({
+      stream: taxStream(doc.docType, doc.sign), docNumber: doc.docNumber, date: doc.date,
+      taxable: minorToNumber(doc.taxable), tax: minorToNumber(doc.tax), total: minorToNumber(doc.total),
+    }));
+    const outputTax = invRows.reduce((a, i) => a + i.tax, 0n);
+    const inputTax = billRows.reduce((a, b) => a + b.tax, 0n);
 
     return {
       engineId: req.engineId,
@@ -114,27 +95,14 @@ export async function runTaxAndWhtEngine(
     };
   }
 
-  const [spRows, srRows] = await Promise.all([tx.select().from(supplierPayments), tx.select().from(salesReceipts)]);
-  const rows = [
-    ...spRows
-      .filter((p) => p.whtAmountMinor > 0n && inDateRange(p.paymentDate, req.fromDate, req.toDate))
-      .map((p) => ({
-        side: 'Supplier WHT (VPW)',
-        voucher: p.voucherNo,
-        date: p.paymentDate,
-        cash: minorToNumber(p.cashAmountMinor),
-        wht: minorToNumber(p.whtAmountMinor),
-      })),
-    ...srRows
-      .filter((r) => r.whtAmountMinor > 0n && inDateRange(r.receiptDate, req.fromDate, req.toDate))
-      .map((r) => ({
-        side: 'Customer WHT (SR)',
-        voucher: r.voucherNo,
-        date: r.receiptDate,
-        cash: minorToNumber(r.cashAmountMinor),
-        wht: minorToNumber(r.whtAmountMinor),
-      })),
-  ];
+  const [payments, receipts] = await Promise.all([
+    queryWithholdingTx(tx, 'supplier', req),
+    queryWithholdingTx(tx, 'customer', req),
+  ]);
+  const register = (entries: typeof payments, side: string) => entries.map(e => ({
+    side, voucher: e.voucher, date: e.date, cash: minorToNumber(e.cashMinor), wht: minorToNumber(e.whtMinor),
+  }));
+  const rows = [...register(payments, 'Supplier WHT (VPW)'), ...register(receipts, 'Customer WHT (SR)')];
 
   return {
     engineId: req.engineId,

@@ -12,6 +12,7 @@ export interface InvoiceLineJournalParams {
   taxableMinor: MinorUnits;
   taxMinor: MinorUnits;
   cogsMinor: MinorUnits;
+  stockCostByUnit: ReadonlyMap<string, MinorUnits>;
 }
 
 export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): JournalLineInput[] {
@@ -54,24 +55,25 @@ export function buildInvoiceLineJournalLines(params: InvoiceLineJournalParams): 
   }
 
   if (params.cogsMinor > 0n) {
-    lines.push(
-      {
-        accountCode: NOMINAL_CODES.COGS,
-        description: `${params.invoiceNumber} COGS ${params.productName}`,
-        debitBaseMinor: params.cogsMinor,
-        creditBaseMinor: 0n,
-        businessUnitId: params.businessUnitId,
-        productId: params.productId,
-      },
-      {
+    lines.push({
+      accountCode: NOMINAL_CODES.COGS,
+      description: `${params.invoiceNumber} COGS ${params.productName}`,
+      debitBaseMinor: params.cogsMinor,
+      creditBaseMinor: 0n,
+      businessUnitId: params.businessUnitId,
+      productId: params.productId,
+    });
+
+    for (const [businessUnitId, creditBaseMinor] of params.stockCostByUnit) {
+      lines.push({
         accountCode: NOMINAL_CODES.STOCK,
         description: `${params.invoiceNumber} Stock ${params.productName}`,
         debitBaseMinor: 0n,
-        creditBaseMinor: params.cogsMinor,
-        businessUnitId: params.businessUnitId,
+        creditBaseMinor,
+        businessUnitId,
         productId: params.productId,
-      }
-    );
+      });
+    }
   }
 
   return lines;

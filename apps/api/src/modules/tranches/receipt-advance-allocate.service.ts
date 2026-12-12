@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import {
   auditLogs,
   businessUnits,
@@ -97,7 +97,7 @@ export async function allocateReceiptAdvance(
                 eq(salesInvoices.docType, 'SI'),
                 inArray(salesInvoices.status, ['approved', 'partially_paid']),
                 gt(salesInvoices.balanceDueMinor, 0n),
-                requestedIds.length > 0 ? inArray(salesInvoices.id, requestedIds) : undefined
+                requestedIds.length > 0 ? inArray(salesInvoices.id, requestedIds) : lte(salesInvoices.invoiceDate, params.allocationDate)
               )
             )
             .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
@@ -106,6 +106,10 @@ export async function allocateReceiptAdvance(
 
         if (targetInvoices.length === 0) {
           throw new DomainError('No open customer invoices available to settle', 400, 'NO_OPEN_INVOICES');
+        }
+
+        if (targetInvoices.some(invoice => invoice.invoiceDate > params.allocationDate)) {
+          throw new DomainError('Allocation date cannot precede invoice date', 400, 'INVALID_ALLOCATION_DATE');
         }
 
         const unitById = new Map(unitRows.map((u) => [u.id, u]));
@@ -124,7 +128,7 @@ export async function allocateReceiptAdvance(
           sliceMap.set(sl.documentId, list);
         }
 
-        const { plans, unallocatedMinor } = buildTranchePlan({
+        const { plans, unallocatedMinor } = await buildTranchePlan(tx, params.allocationDate, {
           targetInvoices,
           invoiceSlicesMap: sliceMap,
           unitById,
@@ -179,6 +183,7 @@ export async function allocateReceiptAdvance(
           bankAccountId: receipt.bankAccountId,
           preserveBankAccount: true,
           whtMinor: thisRunWhtMinor,
+          unallocatedMinor: 0n, /* computeAdvanceRunWht already excluded the remaining advance. */
           receiptId: receipt.id,
           voucherNo: receipt.voucherNo,
           journalId: journal.id,

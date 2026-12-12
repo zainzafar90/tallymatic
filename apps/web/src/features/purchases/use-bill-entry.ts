@@ -35,6 +35,7 @@ export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId
       poPrefilledRef.current = true;
       setSupplierId(po.supplierId);
       setSourcePoId(po.id);
+      setFxFields(prev => ({ ...prev, currencyCode: po.currencyCode, exchangeRate: po.exchangeRate }));
       setProdRows(buildRowsFromPo(po));
     }
   }, [initialPoId, data]);
@@ -68,6 +69,7 @@ export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId
     }
 
     setProdRows((rows) => rows.map((r) => (r.unitCost ? { ...r, unitCost: '' } : r)));
+    setPay(prev => ({ ...prev, amount: '' }));
     setExpRows((rows) => rows.map((r) => (r.amount ? { ...r, amount: '' } : r)));
     setFxFields((f) => ({ ...f, currencyCode: next, exchangeRate: '' }));
   }
@@ -84,7 +86,9 @@ export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId
     const po = openPos.find((o) => o.id === nextPoId);
 
     if (po) {
-      setProdRows(buildRowsFromPo(po, fxFields.currencyCode !== 'PKR'));
+      handleCurrencyChange(po.currencyCode);
+      setFxFields(prev => ({ ...prev, exchangeRate: po.exchangeRate }));
+      setProdRows(buildRowsFromPo(po));
     }
   }
 

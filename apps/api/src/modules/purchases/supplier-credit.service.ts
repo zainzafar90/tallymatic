@@ -21,6 +21,8 @@ import {
   persistSupplierBillCreditTx,
   planCreditAgainstSupplierBillTx,
 } from './supplier-bill-reconcile.js';
+import { stockCostByUnitTx } from './receipt-lot-units.js';
+import { requireSupplierCostTx, returnableLotsTx } from './supplier-credit-stock.js';
 import { buildSupplierCreditJournalLines } from './supplier-payment-journal.js';
 
 export interface CreateSupplierCreditCommand extends CreateSupplierCreditInput {
@@ -72,14 +74,20 @@ export async function createSupplierCredit(db: TezAccountDb, input: CreateSuppli
           throw new DomainError('No business unit configured', 400, 'NO_BUSINESS_UNIT');
         }
 
+        const lotLimits = payload.billId ? await returnableLotsTx(tx, payload.billId, product.id) : undefined;
         const { consumed } = await consumeInventoryTx(tx, {
+          issueDate: payload.creditDate,
           productId: product.id,
           warehouseId: defaults.mainWarehouseId,
           qty: payload.qty,
           method: 'fifo',
           pinnedLotId: payload.lotId,
+          lotLimits,
           supplierId: supplier.id,
         });
+
+        await requireSupplierCostTx(tx, consumed.splits.map(split => split.layerId));
+        const stockByUnit = await stockCostByUnitTx(tx, consumed.splits, unitId);
         const subtotalMinor = consumed.totalCostMinor;
         const taxMinor = payload.taxRatePct > 0 ? mulBps(subtotalMinor, pctToBps(payload.taxRatePct)) : 0n;
         const totalMinor = subtotalMinor + taxMinor;
@@ -90,6 +98,7 @@ export async function createSupplierCredit(db: TezAccountDb, input: CreateSuppli
 
         const billPlan = payload.billId
           ? await planCreditAgainstSupplierBillTx(tx, {
+              creditDate: payload.creditDate,
               billId: payload.billId,
               supplierId: supplier.id,
               unitId,
@@ -115,7 +124,7 @@ export async function createSupplierCredit(db: TezAccountDb, input: CreateSuppli
             productId: product.id,
             productName: product.name,
             unitId,
-            subtotalMinor,
+            stockByUnit,
             taxMinor,
             totalMinor,
             billPlan,

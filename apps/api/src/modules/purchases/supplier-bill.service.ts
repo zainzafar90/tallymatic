@@ -146,9 +146,12 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
           sourceId: bill.id, receivedDate: payload.billDate, lines: prepared,
         });
 
+        const stockLines = prepared.filter(row => row.isStock);
+        const lotBusinessUnits = Object.fromEntries(lots.map((id, index) => [id, stockLines[index]?.businessUnitId]));
+
         await tx.insert(auditLogs).values({
           organizationId, actorId, eventType: 'post', entityType: 'supplier_bill', entityId: bill.id,
-          diffJson: { billNumber, receiptId: payload.sourceReceiptId, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr, totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(), lotsCreated: lots.length, expenseLines: expRes.preparedExpenses.length, assetsCreated },
+          diffJson: { billNumber, lotBusinessUnits, receiptId: payload.sourceReceiptId, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr, totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(), lotsCreated: lots.length, expenseLines: expRes.preparedExpenses.length, assetsCreated },
         });
 
         if (payload.inlinePayment) {

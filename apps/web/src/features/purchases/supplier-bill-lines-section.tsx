@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Combobox } from '../../components/ui/combobox';
 import type { PurchasesOverviewDto } from './purchases.types';
+import { formatPurchaseAmount } from './supplier-bill-rows';
 import { SupplierBillExpenseRows } from './supplier-bill-expense-rows';
 
 export interface BillProdRow {
@@ -46,6 +47,7 @@ export interface SupplierBillLinesProps {
   expRows: BillExpRow[];
   prodTotal: number;
   expTotal: number;
+  total: number;
   currencyPrefix: string;
   showTax: boolean;
   showExpenses: boolean;
@@ -70,6 +72,7 @@ export function SupplierBillLinesSection({
   expRows,
   prodTotal,
   expTotal,
+  total,
   currencyPrefix,
   showTax,
   showExpenses,
@@ -82,7 +85,7 @@ export function SupplierBillLinesSection({
   onRemoveExp,
 }: SupplierBillLinesProps) {
   const { t } = useTranslation(['purchases', 'common']);
-  const displayPrefix = billCurrency && billCurrency !== 'PKR' ? billCurrency : currencyPrefix;
+  const display = (amount: number) => formatPurchaseAmount(amount, billCurrency ?? 'PKR', currencyPrefix);
 
   return (
     <>
@@ -145,9 +148,9 @@ export function SupplierBillLinesSection({
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-white px-4 py-3 text-sm dark:border-white/10 dark:bg-zinc-900/60">
-        <span className="text-xs text-zinc-500">{t('lines.totals', { products: formatDisplayCurrency(prodTotal, displayPrefix), expenses: formatDisplayCurrency(expTotal, displayPrefix) })}</span>
+        <span className="text-xs text-zinc-500">{t('lines.totals', { products: display(prodTotal), expenses: display(expTotal) })}</span>
         <div className="text-end">
-          <span className="font-mono-num font-bold text-zinc-950 dark:text-white">{t('lines.billTotal', { total: formatDisplayCurrency(prodTotal + expTotal, displayPrefix) })}</span>
+          <span className="font-mono-num font-bold text-zinc-950 dark:text-white">{t('lines.billTotal', { total: display(total) })}</span>
           {basePreviewTotal !== null && basePreviewTotal !== undefined && (
             <p className="font-mono-num text-[11px] text-zinc-500">≈ {formatDisplayCurrency(basePreviewTotal, currencyPrefix)}</p>
           )}

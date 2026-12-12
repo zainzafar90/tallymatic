@@ -48,6 +48,7 @@
       "contraCrossUnitOffset": "Contra cross-unit offset",
       "sharedTillCollection": "Shared till ki wasooli",
       "creditOffsetReclass": "Credit offset reclass",
+      "claimRefundClearing": "Claim ki naqd wapasi ki clearing",
       "lateClaimCrossOffset": "Late claim cross-offset"
     }
   },

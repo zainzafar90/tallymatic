@@ -48,7 +48,7 @@ export function QuickReturnForm({
 }: QuickReturnFormProps) {
   const { t } = useTranslation('sales');
   const qtyNum = Math.min(Math.max(Number(qtyStr) || 0, 0), line.returnableQty);
-  const { projected, amountMinor, surplusCredit, isWalkIn, isDirectSwap, isPartialAllowance } = previewQuickReturn({
+  const { projected, amountMinor, maxAllowance, surplusCredit, isWalkIn, isDirectSwap, isPartialAllowance } = previewQuickReturn({
     line, qtyNum, mode, resolution, approvedAmount, surplusMode, refundMode,
   });
   const money = (minor: bigint) => isolateLtr(formatDisplayCurrency(minorToNumber(minor), currencyPrefix));
@@ -127,7 +127,8 @@ export function QuickReturnForm({
           </div>
           <Input
             type="number"
-            min="0.0001" max={line.returnableQty} step="0.0001"
+            readOnly={Boolean(line.serialNumber)}
+            min={line.serialNumber ? 1 : 0.0001} max={line.returnableQty} step={line.serialNumber ? 1 : 0.0001}
             aria-label={t('lines.columns.qty')} inputMode="decimal"
             value={qtyStr}
             onChange={(e) => onChangeQty(e.target.value)}
@@ -141,7 +142,7 @@ export function QuickReturnForm({
         {isPartialAllowance && (
           <Input
             type="number"
-            min={0.01}
+            min={0.01} max={maxAllowance}
             step="0.01"
             label={t('quickReturn.allowanceAmount')}
             value={approvedAmount}

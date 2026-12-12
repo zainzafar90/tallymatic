@@ -7,6 +7,7 @@ import type { VoidDocumentInput } from '@tezaccount/shared';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { requireRestoredStockTx } from '../inventory/stock-restoration.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import { lockReceiptTx, receiptFacts, receiptLinesTx } from './goods-receipt.query.js';
 import { applyOrderChangesTx, lockOrderTx } from './purchase-order-progress.js';
@@ -39,6 +40,7 @@ export async function voidGoodsReceipt(
           throw new StateConflictError('Check the receipt and linked Supplier Bill reversal dates');
         }
 
+        await requireRestoredStockTx(tx, rows.map(row => row.layer.id), voidDate);
         const reversal = await reverseSubledgerJournalTx(tx, {
           organizationId, actorId, journalEntryId, reversalDate: voidDate, reason: input.reason,
         });

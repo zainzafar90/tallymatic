@@ -16,6 +16,12 @@ describe('supplier bill totals', () => {
     expect(billProductsTotalMinor([prod({ productId: '', unitCost: '5' }), prod({ unitCost: 'abc' }), prod({ qty: '0', unitCost: '5' })])).toBe(0n);
   });
 
+  it('uses the document currency for both products and expenses', () => {
+    expect(billProductsTotalMinor([prod({ unitCost: '100' })], 0)).toBe(100n);
+    expect(billProductsTotalMinor([prod({ unitCost: '1.235' })], 3)).toBe(1235n);
+    expect(billExpensesTotalMinor([exp({ amount: '0.005' })], 3)).toBe(5n);
+  });
+
   it('adds expense lines with tax', () => {
     expect(billExpensesTotalMinor([exp({ amount: '1000', taxRatePct: '10' }), exp({ amount: '' })])).toBe(110000n);
   });

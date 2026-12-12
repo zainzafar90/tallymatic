@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { minorToNumber } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, minorToDecimalString, minorToNumber } from '@tezaccount/shared';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
@@ -49,16 +49,20 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const [newSupplierName, setNewSupplierName] = useState<string | null>(null);
   const [newProductTarget, setNewProductTarget] = useState<{ idx: number; name: string } | null>(null);
 
-  const prodMinor = billProductsTotalMinor(prodRows);
-  const expMinor = billExpensesTotalMinor(expRows);
-  const prodTotal = minorToNumber(prodMinor);
-  const expTotal = minorToNumber(expMinor);
-  const basePreviewTotal = previewForeignBaseAmount(prodMinor + expMinor, fxFields.currencyCode, fxFields.exchangeRate);
+  const digits = CURRENCY_BY_CODE.get(fxFields.currencyCode)?.minorDigits ?? 2;
+  const prodMinor = billProductsTotalMinor(prodRows, digits);
+  const expMinor = billExpensesTotalMinor(expRows, digits);
+  const totalMinor = prodMinor + expMinor;
+  const totalMajor = digits ? minorToDecimalString(totalMinor, digits) : totalMinor.toString();
+  const total = minorToNumber(totalMinor, digits);
+  const prodTotal = minorToNumber(prodMinor, digits);
+  const expTotal = minorToNumber(expMinor, digits);
+  const basePreviewTotal = previewForeignBaseAmount(totalMinor, fxFields.currencyCode, fxFields.exchangeRate);
   const suppliers = [...(ovQuery.data?.suppliers ?? []), ...extraSuppliers];
   const { post, isPending } = useBillPost(
     {
       supplierId, sourcePoId, allowOverbilling, draft: draft.source, ...hdr, ...fxFields,
-      prodRows, expRows, settlement, payment: pay, total: prodTotal + expTotal, suppliers,
+      prodRows, expRows, settlement, payment: { ...pay, amount: pay.amount.trim() || totalMajor }, total, suppliers,
     },
     idemKeyRef,
     { onSaveAndNew: () => resetForm(true), onPosted: setPosted }
@@ -129,7 +133,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
           products={products} expAccounts={data.expenseAccounts ?? []} fixedAssetAccounts={data.fixedAssetAccounts}
           clearingAccountCode={data.clearingAccountCode} allowLineRoles={allowLineRoles}
           billCurrency={fxFields.currencyCode} basePreviewTotal={basePreviewTotal}
-          prodRows={prodRows} expRows={expRows} prodTotal={prodTotal} expTotal={expTotal}
+          prodRows={prodRows} expRows={expRows} prodTotal={prodTotal} expTotal={expTotal} total={total}
           currencyPrefix={currencyPrefix} showTax={hasTaxId} showExpenses={moreOpen || expRows.length > 0 || allowLineRoles}
           onCreateProduct={(idx, name) => setNewProductTarget({ idx, name })}
           onAddProd={() => setProdRows((p) => [...p, emptyBillProdRow(`p-${Date.now()}`)])}
@@ -144,7 +148,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
           <InlineReceiptPanel
             alwaysOpen isOpen onToggle={() => undefined} bankAccounts={data.bankAccounts}
             activeBank={pay.bank} cashAccountCode={CASH_ACCOUNT_CODE} mode={pay.mode} amount={pay.amount}
-            estimatedTotal={prodTotal + expTotal} currencyPrefix={docPrefix}
+            estimatedTotal={totalMajor} currencyPrefix={docPrefix}
             title={t('settlement.paidFrom')} direction="pay"
             onChangeBank={(bank) => setPay((p) => ({ ...p, bank }))} onChangeMode={(mode) => setPay((p) => ({ ...p, mode }))}
             onChangeAmount={(amount) => setPay((p) => ({ ...p, amount }))}

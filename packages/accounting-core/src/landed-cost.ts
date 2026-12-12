@@ -1,4 +1,4 @@
-import type { MinorUnits } from '@tezaccount/shared';
+import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 import type { CostLayer } from './fifo.js';
 
@@ -9,7 +9,7 @@ function toScaledQty(qty: number): bigint {
     throw new AccountingValidationError(`Invalid quantity: ${qty}`, 'INVALID_QUANTITY');
   }
 
-  return BigInt(Math.round(qty * Number(QTY_SCALE)));
+  return toMinor(qty, 4);
 }
 
 function exactLayerCost(qty: number, unitCostMinor: MinorUnits): MinorUnits {
@@ -33,7 +33,7 @@ export interface LandedCostResult {
 }
 
 export function applyLandedCostAllocation(
-  targetLayers: CostLayer[],
+  targetLayers: Array<CostLayer & { originalCostMinor?: MinorUnits }>,
   totalChargesMinor: MinorUnits,
   method: LandedCostMethod = 'by_value',
   exactByLayerId?: Readonly<Record<string, MinorUnits>>
@@ -76,7 +76,7 @@ export function applyLandedCostAllocation(
   } else {
     const weights = targetLayers.map((layer) =>
       method === 'by_value'
-        ? exactLayerCost(layer.qtyIn, layer.unitCostMinor)
+        ? layer.originalCostMinor ?? exactLayerCost(layer.qtyIn, layer.unitCostMinor)
         : toScaledQty(layer.qtyIn)
     );
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0n);

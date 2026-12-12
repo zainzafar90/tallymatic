@@ -56,6 +56,12 @@ export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchas
           .from(products)
           .where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds)));
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
+        const fx = await resolveEffectiveExchangeRateTx(tx, {
+          organizationId,
+          currencyCode: payload.currencyCode,
+          asOfDate: payload.orderDate,
+          explicitRate: payload.exchangeRate,
+        });
 
         let totalMinor = 0n;
         const resolvedLines = payload.lines.map((line, index) => {
@@ -70,7 +76,9 @@ export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchas
           if (line.unitCostMinor !== undefined) {
             unitCostMinor = minorStringToBigInt(line.unitCostMinor);
           } else if (line.unitCostMajor !== undefined) {
-            unitCostMinor = toMinor(line.unitCostMajor);
+            unitCostMinor = toMinor(line.unitCostMajor, fx.foreignDigits);
+          } else if (fx.isForeign) {
+            throw new DomainError(`Enter the ${fx.currencyCode} unit cost for ${product.name}`, 400, 'MISSING_FOREIGN_COST');
           }
 
           if (unitCostMinor <= 0n) {
@@ -91,12 +99,6 @@ export async function createPurchaseOrder(db: TezAccountDb, input: CreatePurchas
           })),
         }).to;
 
-        const fx = await resolveEffectiveExchangeRateTx(tx, {
-          organizationId,
-          currencyCode: payload.currencyCode,
-          asOfDate: payload.orderDate,
-          explicitRate: payload.exchangeRate,
-        });
         const poNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'PO');
         const [po] = await tx
           .insert(purchaseOrders)

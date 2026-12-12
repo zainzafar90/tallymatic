@@ -13,7 +13,7 @@ const SHELF_RISKS = ['expired', 'critical_7d', 'warning_15d', 'watch_30d', 'heal
 const CLEARING_REASONS = [
   'void_reversal', 'shared_till_supplier_payout', 'supplier_credit_cross_offset', 'receipt_refund_clearing',
   'sales_credit_refund_clearing', 'contra_cross_unit_offset', 'shared_till_collection', 'credit_offset_reclass',
-  'late_claim_cross_offset',
+  'late_claim_cross_offset', 'claim_refund_clearing',
 ];
 const AUDIT_EVENTS = [
   'post', 'create', 'update', 'void', 'refund', 'delete', 'transfer', 'settle', 'reverse', 'request_approval', 'refund_consume',

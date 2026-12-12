@@ -89,6 +89,7 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
         );
         const qtyScaled = toScaledQty(claim.qtyBase);
         const relieved = await relieveQuarantineLotTx(tx, {
+          settledDate: input.settledDate,
           organizationId: input.organizationId,
           lotId: claim.quarantineLotId,
           qtyScaled,

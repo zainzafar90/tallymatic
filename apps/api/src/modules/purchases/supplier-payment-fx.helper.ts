@@ -12,6 +12,7 @@ import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { resolveEffectiveExchangeRateTx, resolveForeignBankOutflowTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { buildForeignSupplierPaymentPlan } from './supplier-payment-fx-plan.helper.js';
 
@@ -90,7 +91,7 @@ export async function recordForeignSupplierPaymentTx(
   const totalSettledBaseMinor = cashBaseMinor + whtBaseMinor;
   const docType = whtTxnMinor > 0n ? 'VPW' : 'VP';
   const voucherNo = await nextDocumentNumberTx(tx, organizationId, branchId, docType, payload.paymentDate);
-  const plan = buildForeignSupplierPaymentPlan({
+  const plan = await buildForeignSupplierPaymentPlan(tx, {
     voucherNo, paymentDate: payload.paymentDate, supplierId: payload.supplierId,
     baseCurrency, paymentCurrency, foreignDigits, bankCode: bankAccount.code, bankIsForeign,
     settlementRateStr, cashTxnMinor, cashBaseMinor, whtBaseMinor, totalSettledTxnMinor, totalSettledBaseMinor,
@@ -160,6 +161,7 @@ export async function recordForeignSupplierPaymentTx(
     }
   }
 
+  await assertSettlementAvailableTx(tx, 'VI', plan.billUpdates.map(update => update.bill.id), payload.paymentDate);
   await tx.insert(auditLogs).values({
     organizationId, actorId, eventType: 'post', entityType: 'supplier_payment', entityId: payment.id,
     diffJson: { voucherNo, currencyCode: paymentCurrency, cashTxnMinor: cashTxnMinor.toString(), cashBaseMinor: cashBaseMinor.toString(), realizedFxGainLossMinor: plan.totalSignedFx.toString() },

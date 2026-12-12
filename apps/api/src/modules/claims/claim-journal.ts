@@ -2,21 +2,17 @@ import type {
   ClaimSliceAdjustmentResult,
   JournalLineInput,
 } from '@tezaccount/accounting-core';
-import type { ClaimResolution, MinorUnits } from '@tezaccount/shared';
+import type { MinorUnits } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export interface CreditClaimJournalParams {
   claimNumber: string;
   claimDate: string;
-  resolution: ClaimResolution;
-  productId: string;
   productName: string;
   customerId: string;
   businessUnitId: string;
   directCashAccountCode?: string;
   approvedAmountMinor: MinorUnits;
-  totalCostMinor: MinorUnits;
-  isSupplierRecoverable: boolean;
   sliceAdjustment: ClaimSliceAdjustmentResult;
 }
 
@@ -155,62 +151,46 @@ export function buildCreditClaimJournalLines(params: CreditClaimJournalParams): 
     }
   }
 
-  if (params.resolution === 'invoice_credit' && params.totalCostMinor > 0n) {
+  return lines;
+}
+
+export function buildClaimStockJournalLines(params: {
+  claimNumber: string;
+  productId: string;
+  businessUnitId: string;
+  carryingCostMinor: MinorUnits;
+  replacementCostMinor: MinorUnits;
+  isSupplierRecoverable: boolean;
+}): JournalLineInput[] {
+  const { claimNumber, productId, businessUnitId, carryingCostMinor, replacementCostMinor } = params;
+  const lines: JournalLineInput[] = [];
+
+  if (carryingCostMinor > 0n) {
     lines.push(
       {
-        accountCode: params.isSupplierRecoverable
-          ? NOMINAL_CODES.QUARANTINE_STOCK
-          : NOMINAL_CODES.WARRANTY_EXPENSE,
-        description: `${params.claimNumber} defective return to quarantine`,
-        debitBaseMinor: params.totalCostMinor,
-        creditBaseMinor: 0n,
-        businessUnitId: params.businessUnitId,
-        productId: params.productId,
+        accountCode: params.isSupplierRecoverable ? NOMINAL_CODES.QUARANTINE_STOCK : NOMINAL_CODES.WARRANTY_EXPENSE,
+        description: `${claimNumber} defective unit returned`, businessUnitId, productId,
+        debitBaseMinor: carryingCostMinor, creditBaseMinor: 0n,
       },
       {
-        accountCode: NOMINAL_CODES.COGS,
-        description: `${params.claimNumber} COGS reversal`,
-        debitBaseMinor: 0n,
-        creditBaseMinor: params.totalCostMinor,
-        businessUnitId: params.businessUnitId,
-        productId: params.productId,
+        accountCode: NOMINAL_CODES.COGS, description: `${claimNumber} original COGS reversal`, businessUnitId, productId,
+        debitBaseMinor: 0n, creditBaseMinor: carryingCostMinor,
+      }
+    );
+  }
+
+  if (replacementCostMinor > 0n) {
+    lines.push(
+      {
+        accountCode: NOMINAL_CODES.COGS, description: `${claimNumber} replacement cost`, businessUnitId, productId,
+        debitBaseMinor: replacementCostMinor, creditBaseMinor: 0n,
+      },
+      {
+        accountCode: NOMINAL_CODES.STOCK, description: `${claimNumber} replacement stock issued`, businessUnitId, productId,
+        debitBaseMinor: 0n, creditBaseMinor: replacementCostMinor,
       }
     );
   }
 
   return lines;
-}
-
-export function buildSwapClaimJournalLines(params: {
-  claimNumber: string;
-  productId: string;
-  productName: string;
-  businessUnitId: string;
-  totalCostMinor: MinorUnits;
-  isSupplierRecoverable: boolean;
-}): JournalLineInput[] {
-  if (params.totalCostMinor <= 0n) {
-    return [];
-  }
-
-  return [
-    {
-      accountCode: params.isSupplierRecoverable
-        ? NOMINAL_CODES.QUARANTINE_STOCK
-        : NOMINAL_CODES.WARRANTY_EXPENSE,
-      description: `${params.claimNumber} swap ${params.productName}`,
-      debitBaseMinor: params.totalCostMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: params.businessUnitId,
-      productId: params.productId,
-    },
-    {
-      accountCode: NOMINAL_CODES.STOCK,
-      description: `${params.claimNumber} replacement stock issued`,
-      debitBaseMinor: 0n,
-      creditBaseMinor: params.totalCostMinor,
-      businessUnitId: params.businessUnitId,
-      productId: params.productId,
-    },
-  ];
 }

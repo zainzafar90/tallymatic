@@ -48,6 +48,7 @@
       "contraCrossUnitOffset": "Contra cross-unit offset",
       "sharedTillCollection": "Shared till collection",
       "creditOffsetReclass": "Credit offset reclass",
+      "claimRefundClearing": "Claim cash refund clearing",
       "lateClaimCrossOffset": "Late claim cross-offset"
     }
   },

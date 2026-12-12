@@ -892,6 +892,7 @@
       "contra_cross_unit_offset": "Contra cross-unit offset",
       "shared_till_collection": "Shared till collection",
       "credit_offset_reclass": "Credit offset reclass",
+      "claim_refund_clearing": "Claim cash refund clearing",
       "late_claim_cross_offset": "Late claim cross-offset"
     },
     "role": {

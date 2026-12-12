@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { inventoryCostLayers, products, stockLots, type TezAccountTx } from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
+import { requireAvailableSerialsTx } from './purchase-serial-history.js';
 import type { PreparedBillLotLine } from './supplier-bill-helpers.js';
 
 export async function createDualClockLotsAndLayersTx(
@@ -16,6 +17,7 @@ export async function createDualClockLotsAndLayersTx(
   }
 ) {
   const lotIds: string[] = [];
+  const serialLotIds: string[] = [];
 
   for (const item of params.lines) {
     if (!item.isStock) {
@@ -46,6 +48,10 @@ export async function createDualClockLotsAndLayersTx(
       throw new DomainError('Failed to create dual-clock stock lot', 500, 'LOT_INSERT_FAILED');
     }
 
+    if (lot.serialNumber) {
+      serialLotIds.push(lot.id);
+    }
+
     lotIds.push(lot.id);
     await tx.insert(inventoryCostLayers).values({
       organizationId: params.organizationId,
@@ -63,6 +69,9 @@ export async function createDualClockLotsAndLayersTx(
     });
     await tx.update(products).set({ purchaseCostMinor: item.unitCostMinor }).where(eq(products.id, item.productId));
   }
+
+  /* Acquire active serial uniqueness before checking history. */
+  await requireAvailableSerialsTx(tx, serialLotIds, params.receivedDate);
 
   return lotIds;
 }

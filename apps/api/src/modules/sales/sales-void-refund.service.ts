@@ -10,6 +10,7 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { recordSalesOrderProgressTx } from './sales-order-progress.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertSettlementsReversedTx } from '../ledger/settlement-availability.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import { restoreFifoConsumptionsTx } from '../ledger/subledger-void-clearing.helper.js';
 export { voidSalesReceipt } from './sales-receipt-void.service.js';
@@ -52,6 +53,8 @@ export async function voidSalesInvoice(
         if (inv.paidMinor > 0n || inv.creditedMinor > 0n) {
           throw new DomainError('Void linked receipts or credit notes before voiding this invoice', 400, 'INVOICE_HAS_SETTLEMENTS');
         }
+
+        await assertSettlementsReversedTx(tx, 'SI', inv.id, voidDate);
 
         const invLines = await tx.select({ creditedQtyBase: salesInvoiceLines.creditedQtyBase }).from(salesInvoiceLines)
           .where(and(eq(salesInvoiceLines.organizationId, input.organizationId), eq(salesInvoiceLines.invoiceId, inv.id)));

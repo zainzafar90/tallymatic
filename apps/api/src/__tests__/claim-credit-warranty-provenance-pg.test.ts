@@ -66,11 +66,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Cost Privacy, Durable Claim/Cred
 
     /* 2. Claim -> SC with inverted consumption UUIDs */
     expect((await send(app, 'POST', '/api/purchases/bills', {
-      supplierId: supA.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-01',
+      supplierId: supA.supplier.id, billDate: '2026-10-31', dueDate: '2026-12-01',
       lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '1000', lotCode: `A1-${suffix}`, supplierWarrantyUntil: '2027-03-01' }],
     }, `cw-va1-${suffix}`)).status).toBe(201);
     expect((await send(app, 'POST', '/api/purchases/bills', {
-      supplierId: supB.supplier.id, billDate: '2026-11-02', dueDate: '2026-12-02',
+      supplierId: supB.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-02',
       lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '9000', lotCode: `B1-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
     }, `cw-vb1-${suffix}`)).status).toBe(201);
 
@@ -125,11 +125,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Cost Privacy, Durable Claim/Cred
 
     /* 3. Shortened 30d override rejects Lot B on Dec 15 */
     expect((await send(app, 'POST', '/api/purchases/bills', {
-      supplierId: supA.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-01',
+      supplierId: supA.supplier.id, billDate: '2026-10-31', dueDate: '2026-12-01',
       lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '1000', lotCode: `A2-${suffix}`, supplierWarrantyUntil: '2027-03-01' }],
     }, `cw-va2-${suffix}`)).status).toBe(201);
     expect((await send(app, 'POST', '/api/purchases/bills', {
-      supplierId: supB.supplier.id, billDate: '2026-11-02', dueDate: '2026-12-02',
+      supplierId: supB.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-02',
       lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '9000', lotCode: `B2-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
     }, `cw-vb2-${suffix}`)).status).toBe(201);
 
@@ -178,11 +178,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Tax Cost Privacy, Durable Claim/Cred
 
     /* 4. Extended 120d override survives product default shrink */
     expect((await send(app, 'POST', '/api/purchases/bills', {
-      supplierId: supA.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-01',
+      supplierId: supA.supplier.id, billDate: '2026-10-31', dueDate: '2026-12-01',
       lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '1000', lotCode: `A3-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
     }, `cw-va3-${suffix}`)).status).toBe(201);
     expect((await send(app, 'POST', '/api/purchases/bills', {
-      supplierId: supB.supplier.id, billDate: '2026-11-02', dueDate: '2026-12-02',
+      supplierId: supB.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-02',
       lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '9000', lotCode: `B3-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
     }, `cw-vb3-${suffix}`)).status).toBe(201);
 

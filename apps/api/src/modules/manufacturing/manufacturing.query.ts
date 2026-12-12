@@ -1,4 +1,4 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, isNull } from 'drizzle-orm';
 import {
   accounts,
   assemblyJobs,
@@ -20,6 +20,7 @@ import {
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
+import { landedCostBlocker } from './landed-cost-sources.js';
 
 export async function getManufacturingOverview(
   db: TezAccountDb,
@@ -30,6 +31,7 @@ export async function getManufacturingOverview(
     db,
     organizationId,
     async (tx) => {
+      const today = todayIsoDate();
       const [
         bomRows, jobRows, lndRows, lcRows, layerRows, lotRows, billRows, prodRows, whRows, supRows, acctRows, unitRows, projRows, orgRows, hideCost,
       ] = await Promise.all([
@@ -37,7 +39,8 @@ export async function getManufacturingOverview(
         tx.select().from(assemblyJobs).orderBy(desc(assemblyJobs.jobDate), desc(assemblyJobs.createdAt)).limit(40),
         tx.select().from(landedCosts).orderBy(desc(landedCosts.date), desc(landedCosts.createdAt)).limit(40),
         tx.select().from(lettersOfCredit).orderBy(desc(lettersOfCredit.openDate), desc(lettersOfCredit.createdAt)).limit(40),
-        tx.select().from(inventoryCostLayers).orderBy(desc(inventoryCostLayers.layerDate), asc(inventoryCostLayers.createdAt)).limit(60),
+        tx.select().from(inventoryCostLayers).where(isNull(landedCostBlocker(tx, today)))
+          .orderBy(desc(inventoryCostLayers.layerDate), asc(inventoryCostLayers.createdAt)).limit(60),
         tx.select().from(stockLots),
         tx.select({ id: supplierBills.id, billNumber: supplierBills.billNumber, shipmentRef: supplierBills.shipmentRef }).from(supplierBills),
         tx.select().from(products).orderBy(asc(products.name)),
@@ -60,10 +63,10 @@ export async function getManufacturingOverview(
       const billById = new Map(billRows.map((b) => [b.id, b]));
       const bomCodeById = new Map(bomRows.map((b) => [b.id, b.code]));
 
-      const m = (val: bigint, digits?: number) => (hideCost ? 0 : minorToNumber(val, digits));
+      const m = (val: bigint, digits = baseDigits) => (hideCost ? 0 : minorToNumber(val, digits));
 
       return {
-        today: todayIsoDate(),
+        today,
         hideCostAndMargin: hideCost,
         summary: {
           bomCount: bomRows.length,

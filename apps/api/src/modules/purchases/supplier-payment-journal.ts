@@ -1,6 +1,6 @@
 import type { JournalLineInput } from '@tezaccount/accounting-core';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { allocateWhtShares } from '../tranches/tranche-journal.js';
+import { allocateSettlementWht } from '../tranches/tranche-journal.js';
 import type { PlannedBillCredit } from './supplier-bill-reconcile.js';
 import type { PlannedBillAllocation } from './supplier-payment-plan.js';
 
@@ -11,7 +11,7 @@ export function buildSupplierCreditJournalLines(params: {
   productId: string;
   productName: string;
   unitId: string;
-  subtotalMinor: bigint;
+  stockByUnit: ReadonlyMap<string, bigint>;
   taxMinor: bigint;
   totalMinor: bigint;
   billPlan: PlannedBillCredit | null;
@@ -61,14 +61,16 @@ export function buildSupplierCreditJournalLines(params: {
     );
   }
 
-  lines.push({
-    accountCode: NOMINAL_CODES.STOCK,
-    description: `${params.voucherNo} returned ${params.productName}`,
-    debitBaseMinor: 0n,
-    creditBaseMinor: params.subtotalMinor,
-    businessUnitId: params.unitId,
-    productId: params.productId,
-  });
+  for (const [businessUnitId, amount] of params.stockByUnit) {
+    lines.push({
+      accountCode: NOMINAL_CODES.STOCK,
+      description: `${params.voucherNo} returned ${params.productName}`,
+      debitBaseMinor: 0n,
+      creditBaseMinor: amount,
+      businessUnitId,
+      productId: params.productId,
+    });
+  }
 
   if (params.taxMinor > 0n) {
     lines.push({
@@ -100,9 +102,10 @@ export function buildSupplierPaymentJournalLines(params: {
       .filter((alloc) => alloc.allocatedMinor > 0n)
       .map((alloc) => ({ billNumber: plan.bill.billNumber, alloc }))
   );
-  const whtShares = allocateWhtShares(
+  const whtShares = allocateSettlementWht(
     flatAllocs.map((item) => item.alloc.allocatedMinor),
-    params.whtMinor
+    params.whtMinor,
+    params.unallocatedMinor
   );
   const distributedWht = whtShares.reduce((sum, share) => sum + share, 0n);
   const unallocatedWht = params.whtMinor - distributedWht;

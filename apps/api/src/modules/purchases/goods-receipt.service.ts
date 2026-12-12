@@ -12,6 +12,7 @@ import { resolveEffectiveExchangeRateTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { requireOpenOrderQuantityTx } from './order-receipt-dates.js';
 import { applyOrderChangesTx, lockOrderTx } from './purchase-order-progress.js';
 import { createDualClockLotsAndLayersTx } from './purchase-stock.js';
 import { prepareSupplierBillLines } from './supplier-bill-helpers.js';
@@ -76,7 +77,10 @@ export async function createGoodsReceipt(
           throw new DomainError('No Business Unit configured');
         }
 
-        await applyOrderChangesTx(tx, order, lines.map(l => ({ orderLineId: l.orderLineId, received: l.qty, billed: 0 })));
+        const changes = lines.map(l => ({ orderLineId: l.orderLineId, received: l.qty, billed: 0 }));
+
+        await requireOpenOrderQuantityTx(tx, order, changes, input.receiptDate);
+        await applyOrderChangesTx(tx, order, changes);
         const fx = await resolveEffectiveExchangeRateTx(tx, {
           organizationId, currencyCode: po.currencyCode, explicitRate: po.exchangeRate, asOfDate: input.receiptDate,
         });

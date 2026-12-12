@@ -32,5 +32,5 @@ export function previewQuickReturn(input: {
   });
   const surplusCredit = minorToNumber(projected.surplus);
 
-  return { projected, amountMinor, surplusCredit, isWalkIn, isDirectSwap, isPartialAllowance };
+  return { projected, amountMinor, maxAllowance: lineEst.estCredit, surplusCredit, isWalkIn, isDirectSwap, isPartialAllowance };
 }

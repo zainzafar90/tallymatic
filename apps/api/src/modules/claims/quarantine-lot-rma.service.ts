@@ -1,6 +1,6 @@
 import { and, eq, notInArray } from 'drizzle-orm';
 import {
-  auditLogs, claims, products, salesInvoiceLines, stockLots, warehouses,
+  auditLogs, claims, products, stockLots, warehouses,
   withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
 import type { SettleQuarantineLotInput } from '@tezaccount/shared';
@@ -11,6 +11,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { loadCreditLotUnitsTx } from '../sales/credit-lot-units.js';
 import { recordRmaCreditTx, recordQuarantineUsageTx } from './rma-credit-document.js';
 import { toScaledQty } from './claim-validation.js';
 import {
@@ -28,29 +29,22 @@ async function resolveQuarantineLotUnitIdTx(
   tx: TezAccountTx,
   params: { organizationId: string; lot: typeof stockLots.$inferSelect; productDefaultUnitId: string | null; requestedUnitId?: string }
 ): Promise<string | undefined> {
-  if (params.lot.sourceDocType === 'SC' && params.lot.sourceDocId) {
-    const scLines = await tx.select({ businessUnitId: salesInvoiceLines.businessUnitId }).from(salesInvoiceLines)
-      .where(and(
-        eq(salesInvoiceLines.organizationId, params.organizationId),
-        eq(salesInvoiceLines.invoiceId, params.lot.sourceDocId),
-        eq(salesInvoiceLines.productId, params.lot.productId)
-      ));
-    const distinctUnits = [...new Set(scLines.map((l) => l.businessUnitId))];
-
-    if (distinctUnits.length === 1 && distinctUnits[0]) {
-      return distinctUnits[0];
-    }
-
-    if (distinctUnits.length > 1) {
-      if (params.requestedUnitId && distinctUnits.includes(params.requestedUnitId)) {
-        return params.requestedUnitId;
-      }
-
-      throw new DomainError('Quarantine lot came from a multi-division credit note; pass explicit businessUnitId', 400, 'AMBIGUOUS_QUARANTINE_UNIT');
-    }
+  if (params.lot.sourceDocType !== 'SC') {
+    return params.requestedUnitId ?? params.productDefaultUnitId ?? undefined;
   }
 
-  return params.requestedUnitId ?? params.productDefaultUnitId ?? undefined;
+  const units = await loadCreditLotUnitsTx(tx, params.organizationId, [params.lot]);
+  const unitId = units.get(params.lot.id);
+
+  if (!unitId) {
+    throw new StateConflictError('Cannot identify the Business Unit for this Sales Credit lot', 'AMBIGUOUS_QUARANTINE_UNIT');
+  }
+
+  if (params.requestedUnitId && params.requestedUnitId !== unitId) {
+    throw new DomainError('Business Unit does not match the Sales Credit lot', 400, 'QUARANTINE_UNIT_MISMATCH');
+  }
+
+  return unitId;
 }
 
 export async function settleQuarantineLot(db: TezAccountDb, input: SettleQuarantineLotCommand) {
@@ -109,6 +103,7 @@ export async function settleQuarantineLot(db: TezAccountDb, input: SettleQuarant
           requestedUnitId: input.businessUnitId,
         });
         const relieved = await relieveQuarantineLotTx(tx, {
+          settledDate: input.settledDate,
           organizationId: input.organizationId, lotId: lotMeta.id,
           qtyScaled: input.qty !== undefined ? toScaledQty(input.qty) : undefined,
           fallbackUnitCostMinor: product.purchaseCostMinor,

@@ -1,12 +1,7 @@
-import { and, asc, gte, inArray, lte, ne } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import {
-  fulfillmentNotes,
   products,
   salesInvoiceLines,
-  salesInvoices,
-  stockLots,
-  supplierBills,
-  supplierPayments,
   suppliers,
   warehouses,
   withTenantTx,
@@ -14,16 +9,18 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
+import { reconstructHistoricalLayersTx } from '../reports/historical-stock.helper.js';
+import { queryPurchasedQuantitiesTx, queryTaxDocumentsTx } from './tax-documents.query.js';
+import { queryWithholdingTx } from './withholding.query.js';
 import { assertIrisAnnexAllowedTx } from './iris-annex-guard.js';
 
 export const HS_CODE_MISSING = 'MISSING';
 
-const POSTED_DOC_STATUSES =['approved', 'partially_fulfilled', 'fulfilled', 'partially_paid', 'paid'] as const;
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
 
 function escapeCsv(val: string | number | boolean | null): string {
   const raw = val === null ? '' : String(val);
-  const safe = FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
+  const safe = typeof val === 'string' && FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
 
   if (safe.includes(',') || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
     return `"${safe.replace(/"/g, '""')}"`;
@@ -44,33 +41,16 @@ export function rowsToCsv<T extends Record<string, string | number | boolean | n
 }
 
 export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string }) {
-  await assertIrisAnnexAllowedTx(tx, 'H1', opts);
-
-  const invFilters = [
-    inArray(salesInvoices.docType, ['SI', 'SC']),
-    inArray(salesInvoices.status, [...POSTED_DOC_STATUSES]),
-    ne(salesInvoices.origin, 'opening_balance'),
-  ];
-
-  if (opts?.fromDate) {
-    invFilters.push(gte(salesInvoices.invoiceDate, opts.fromDate));
-  }
-
-  if (opts?.toDate) {
-    invFilters.push(lte(salesInvoices.invoiceDate, opts.toDate));
-  }
-
-  const [prodRows, invRows, lineRows, lotRows, whRows, voidNotes, voidBills] = await Promise.all([
+  const period = await assertIrisAnnexAllowedTx(tx, 'H1', opts);
+  const [prodRows, invRows, lineRows, purchased, whRows, layers] = await Promise.all([
     tx.select().from(products).orderBy(asc(products.code)),
-    tx.select().from(salesInvoices).where(and(...invFilters)),
+    queryTaxDocumentsTx(tx, 'sales', period),
     tx.select().from(salesInvoiceLines),
-    tx.select().from(stockLots),
+    queryPurchasedQuantitiesTx(tx, period),
     tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses),
-    tx.select({ id: fulfillmentNotes.id }).from(fulfillmentNotes).where(inArray(fulfillmentNotes.status, ['voided'])),
-    tx.select({ id: supplierBills.id }).from(supplierBills).where(inArray(supplierBills.status, ['voided'])),
+    reconstructHistoricalLayersTx(tx, period.organizationId, period.toDate),
   ]);
-  const voided = new Set([...voidNotes, ...voidBills].map(row => row.id));
-  const invSignById = new Map(invRows.map((i) => [i.id, i.docType === 'SC' ? -1 : 1]));
+  const invSignById = new Map(invRows.map(i => [i.id, i.sign]));
   const quarantineWhIds = new Set(whRows.filter((w) => w.warehouseType === 'quarantine_claim').map((w) => w.id));
   const salesByProd = new Map<string, { qty: number; taxable: bigint; tax: bigint }>();
 
@@ -91,33 +71,24 @@ export async function queryIrisAnnexH1Tx(tx: TezAccountTx, opts?: { fromDate?: s
     });
   }
 
-  const lotsByProd = new Map<string, { receivedQty: number; remainingQty: number }>();
+  const closing = new Map<string, number>();
 
-  for (const lot of lotRows) {
-    const prev = lotsByProd.get(lot.productId) ?? { receivedQty: 0, remainingQty: 0 };
-    const isPurchase = (lot.sourceDocType === 'VI' || lot.sourceDocType === 'GRN') && !voided.has(lot.sourceDocId ?? '');
-    const inFrom = !opts?.fromDate || lot.receivedDate >= opts.fromDate;
-    const inTo = !opts?.toDate || lot.receivedDate <= opts.toDate;
-    const addPurchased = isPurchase && inFrom && inTo ? Number(lot.qtyReceivedBase) : 0;
-    const addClosing = quarantineWhIds.has(lot.warehouseId) ? 0 : Number(lot.qtyRemainingBase);
-
-    lotsByProd.set(lot.productId, {
-      receivedQty: prev.receivedQty + addPurchased,
-      remainingQty: prev.remainingQty + addClosing,
-    });
+  for (const layer of layers) {
+    if (!quarantineWhIds.has(layer.warehouseId)) {
+      closing.set(layer.productId, (closing.get(layer.productId) ?? 0) + layer.qtyAsOf);
+    }
   }
 
   return prodRows.map((p) => {
     const sold = salesByProd.get(p.id) ?? { qty: 0, taxable: 0n, tax: 0n };
-    const stock = lotsByProd.get(p.id) ?? { receivedQty: 0, remainingQty: 0 };
 
     return {
       hsCode: p.hsCode ?? HS_CODE_MISSING,
       productCode: p.code,
       productName: p.name,
-      purchasedQty: Number(stock.receivedQty.toFixed(4)),
+      purchasedQty: Number((purchased.get(p.id) ?? 0).toFixed(4)),
       soldQty: Number(sold.qty.toFixed(4)),
-      closingQty: Number(stock.remainingQty.toFixed(4)),
+      closingQty: Number((closing.get(p.id) ?? 0).toFixed(4)),
       soldTaxableValue: minorToNumber(sold.taxable),
       outputSalesTax: minorToNumber(sold.tax),
     };
@@ -136,50 +107,30 @@ export async function getIrisAnnexH1(
 }
 
 export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: string; toDate?: string }) {
-  await assertIrisAnnexAllowedTx(tx, 'J', opts);
-
-  const billFilters = [
-    inArray(supplierBills.docType, ['VI', 'VC']),
-    inArray(supplierBills.status, [...POSTED_DOC_STATUSES]),
-    ne(supplierBills.origin, 'opening_balance'),
-  ];
-  const payFilters = [];
-
-  if (opts?.fromDate) {
-    billFilters.push(gte(supplierBills.billDate, opts.fromDate));
-    payFilters.push(gte(supplierPayments.paymentDate, opts.fromDate));
-  }
-
-  if (opts?.toDate) {
-    billFilters.push(lte(supplierBills.billDate, opts.toDate));
-    payFilters.push(lte(supplierPayments.paymentDate, opts.toDate));
-  }
+  const period = await assertIrisAnnexAllowedTx(tx, 'J', opts);
 
   const [supRows, billRows, payRows] = await Promise.all([
     tx.select().from(suppliers).orderBy(asc(suppliers.accountNumber)),
-    tx.select().from(supplierBills).where(and(...billFilters)),
-    payFilters.length > 0
-      ? tx.select().from(supplierPayments).where(and(...payFilters))
-      : tx.select().from(supplierPayments),
+    queryTaxDocumentsTx(tx, 'purchases', period),
+    queryWithholdingTx(tx, 'supplier', period),
   ]);
   const agg = new Map<string, { bills: number; sub: bigint; gst: bigint; wht: bigint }>();
 
   for (const b of billRows) {
-    const prev = agg.get(b.supplierId) ?? { bills: 0, sub: 0n, gst: 0n, wht: 0n };
-    const sign = b.docType === 'VC' ? -1n : 1n;
+    const prev = agg.get(b.partyId) ?? { bills: 0, sub: 0n, gst: 0n, wht: 0n };
 
-    agg.set(b.supplierId, {
-      bills: b.docType === 'VI' ? prev.bills + 1 : prev.bills,
-      sub: prev.sub + sign * b.subtotalMinor,
-      gst: prev.gst + sign * b.taxMinor,
+    agg.set(b.partyId, {
+      bills: b.docType === 'VI' && b.sign > 0 ? prev.bills + 1 : prev.bills,
+      sub: prev.sub + b.taxable,
+      gst: prev.gst + b.tax,
       wht: prev.wht,
     });
   }
 
   for (const p of payRows) {
-    const prev = agg.get(p.supplierId) ?? { bills: 0, sub: 0n, gst: 0n, wht: 0n };
+    const prev = agg.get(p.partyId) ?? { bills: 0, sub: 0n, gst: 0n, wht: 0n };
 
-    agg.set(p.supplierId, { ...prev, wht: prev.wht + p.whtAmountMinor });
+    agg.set(p.partyId, { ...prev, wht: prev.wht + p.whtMinor });
   }
 
   return supRows.map((s) => {

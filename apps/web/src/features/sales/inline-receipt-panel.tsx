@@ -1,4 +1,4 @@
-import { minorToDecimalString, toMinor } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -15,7 +15,7 @@ export interface InlineReceiptPanelProps {
   cashAccountCode?: string;
   mode: string;
   amount: string;
-  estimatedTotal: number;
+  estimatedTotal: number | string;
   currencyPrefix: string;
   title?: string;
   direction?: 'receive' | 'pay';
@@ -43,6 +43,8 @@ export function InlineReceiptPanel({
   onChangeAmount,
 }: InlineReceiptPanelProps) {
   const { t } = useTranslation(['sales', 'common']);
+  const digits = CURRENCY_BY_CODE.get(currencyPrefix)?.minorDigits ?? 2;
+  const fullAmount = typeof estimatedTotal === 'string' ? estimatedTotal : minorToDecimalString(toMinor(estimatedTotal));
   const isPay = direction === 'pay';
   const expanded = isOpen || alwaysOpen;
   const isFixedCash = Boolean(cashAccountCode) && mode === 'cash';
@@ -61,7 +63,7 @@ export function InlineReceiptPanel({
           {title ?? t('inlineReceipt.title')}
         </span>
         {expanded && Number(amount) > 0 && (
-          <Badge color="emerald">{isPay ? t('inlineReceipt.paying') : t('inlineReceipt.receiving')} <span dir="ltr">{formatDisplayCurrency(Number(amount), currencyPrefix)}</span></Badge>
+          <Badge color="emerald">{isPay ? t('inlineReceipt.paying') : t('inlineReceipt.receiving')} <span dir="ltr">{formatDisplayCurrency(Number(amount), currencyPrefix, digits)}</span></Badge>
         )}
       </button>
       {expanded && (
@@ -91,7 +93,7 @@ export function InlineReceiptPanel({
             <div className="flex-1">
               <Input
                 label={isPay ? t('inlineReceipt.amountPaidNow') : t('inlineReceipt.amountReceivedNow')}
-                placeholder={estimatedTotal ? minorToDecimalString(toMinor(estimatedTotal)) : ''}
+                placeholder={Number(estimatedTotal) > 0 ? fullAmount : ''}
                 value={amount}
                 onChange={(e) => onChangeAmount(e.target.value)}
                 isMono
@@ -101,8 +103,8 @@ export function InlineReceiptPanel({
               type="button"
               size="sm"
               variant="outline"
-              disabled={estimatedTotal <= 0}
-              onClick={() => onChangeAmount(minorToDecimalString(toMinor(estimatedTotal)))}
+              disabled={Number(estimatedTotal) <= 0}
+              onClick={() => onChangeAmount(fullAmount)}
             >
               {t('inlineReceipt.payFull')}
             </Button>

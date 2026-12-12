@@ -3,12 +3,12 @@ const LRI = '\u2066';
 const PDI = '\u2069';
 const BIDI_CONTROLS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
-export function formatSignedNumber(amount: number): string {
+export function formatSignedNumber(amount: number, digits = 2): string {
   const safeAmount = Number.isFinite(amount) && amount !== 0 ? amount : 0;
 
   return safeAmount.toLocaleString('en-PK', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   });
 }
 
@@ -18,8 +18,8 @@ export function formatCurrency(amount: number, prefix = 'PKR'): string {
   return prefix ? `${prefix} ${formatted}` : formatted;
 }
 
-export function formatDisplayCurrency(amount: number, prefix = 'PKR'): string {
-  const formatted = formatSignedNumber(amount);
+export function formatDisplayCurrency(amount: number, prefix = 'PKR', digits = 2): string {
+  const formatted = formatSignedNumber(amount, digits);
 
   if (!prefix) {
     return formatted;

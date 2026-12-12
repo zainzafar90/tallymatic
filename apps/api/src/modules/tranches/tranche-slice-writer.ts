@@ -9,8 +9,9 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { StateConflictError } from '../../infra/errors.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import type { PlannedInvoiceAllocation } from './tranche-plan.js';
-import { allocateWhtShares } from './tranche-journal.js';
+import { allocateSettlementWht } from './tranche-journal.js';
 
 export interface ApplyTrancheSlicesParams {
   organizationId: string;
@@ -20,6 +21,7 @@ export interface ApplyTrancheSlicesParams {
   bankAccountId: string;
   preserveBankAccount?: boolean;
   whtMinor: bigint;
+  unallocatedMinor: bigint;
   receiptId: string;
   voucherNo: string;
   journalId: string;
@@ -37,9 +39,10 @@ export async function applyPlannedSlicesTx(
       .filter((alloc) => alloc.allocatedMinor > 0n)
       .map((alloc) => ({ invoiceId: plan.invoice.id, invoiceNumber: plan.invoice.invoiceNumber, alloc }))
   );
-  const whtShares = allocateWhtShares(
+  const whtShares = allocateSettlementWht(
     flatAllocs.map((item) => item.alloc.allocatedMinor),
-    params.whtMinor
+    params.whtMinor,
+    params.unallocatedMinor
   );
   let allocCursor = 0;
 
@@ -58,6 +61,8 @@ export async function applyPlannedSlicesTx(
         .set({
           paidAmountMinor: updated.paidAmountMinor,
           remainingAmountMinor: updated.remainingAmountMinor,
+          paidTxnMinor: dbSlice.originalTxnMinor > 0n ? updated.paidAmountMinor : undefined,
+          remainingTxnMinor: dbSlice.originalTxnMinor > 0n ? updated.remainingAmountMinor : undefined,
           updatedAt: new Date(),
         })
         .where(eq(invoiceUnitSlices.id, dbSlice.id));
@@ -126,4 +131,6 @@ export async function applyPlannedSlicesTx(
       }
     }
   }
+
+  await assertSettlementAvailableTx(tx, 'SI', params.plans.map(plan => plan.invoice.id), params.paymentDate);
 }

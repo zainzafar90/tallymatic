@@ -1,6 +1,5 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  allocateLumpSumAcrossInvoices,
   allocateTranche,
   transitionInvoiceSettlement,
   type DivisionSlice,
@@ -15,7 +14,8 @@ import {
 } from '@tezaccount/db';
 import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
-import { allocateWhtShares } from '../tranches/tranche-journal.js';
+import { allocateAvailableTx, assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
+import { allocateSettlementWht } from '../tranches/tranche-journal.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
 export { buildSupplierPaymentJournalLines } from './supplier-payment-journal.js';
@@ -25,7 +25,7 @@ export interface PlannedBillAllocation {
   allocation: ReturnType<typeof allocateTranche>;
 }
 
-export function buildSupplierPaymentPlan(params: {
+export async function buildSupplierPaymentPlan(tx: TezAccountTx, date: string, params: {
   targetBills: Array<typeof supplierBills.$inferSelect>;
   slicesByBill: Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>;
   unitById: Map<string, typeof businessUnits.$inferSelect>;
@@ -33,7 +33,7 @@ export function buildSupplierPaymentPlan(params: {
   allocationMode: RecordSupplierPaymentInput['allocationMode'];
   explicitBillId?: string;
   manualSplits?: RecordSupplierPaymentInput['manualSplits'];
-}): { planned: PlannedBillAllocation[]; unallocatedMinor: bigint } {
+}): Promise<{ planned: PlannedBillAllocation[]; unallocatedMinor: bigint }> {
   const openDocs: Array<{ invoiceId: string; invoiceDate: string; slices: DivisionSlice[] }> =
     params.targetBills.map((bill) => ({
       invoiceId: bill.id,
@@ -71,7 +71,7 @@ export function buildSupplierPaymentPlan(params: {
     throw new DomainError('Manual splits require an explicit billId', 400, 'MANUAL_REQUIRES_BILL');
   }
 
-  const lump = allocateLumpSumAcrossInvoices(openDocs, params.totalSettledMinor, params.allocationMode);
+  const lump = await allocateAvailableTx(tx, 'VI', date, openDocs, params.totalSettledMinor, params.allocationMode);
   const planned: PlannedBillAllocation[] = [];
 
   for (const item of lump.perInvoice) {
@@ -95,6 +95,7 @@ export async function applySupplierPaymentPlansTx(
     paymentId: string;
     bankAccountId: string;
     whtMinor: bigint;
+    unallocatedMinor: bigint;
     allocationMode: string;
     planned: PlannedBillAllocation[];
     slicesByBill: Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>;
@@ -105,9 +106,10 @@ export async function applySupplierPaymentPlansTx(
       .filter((alloc) => alloc.allocatedMinor > 0n)
       .map((alloc) => ({ billNumber: plan.bill.billNumber, alloc }))
   );
-  const whtShares = allocateWhtShares(
+  const whtShares = allocateSettlementWht(
     flatAllocs.map((item) => item.alloc.allocatedMinor),
-    params.whtMinor
+    params.whtMinor,
+    params.unallocatedMinor
   );
   let cursor = 0;
 
@@ -167,6 +169,7 @@ export async function applySupplierPaymentPlansTx(
         allocationMode: params.allocationMode,
         allocatedTxnMinor: alloc.allocatedMinor,
         allocatedAmountMinor: alloc.allocatedMinor,
+        cashAmountMinor: unitNetCash,
         cashAccountId: params.bankAccountId,
       });
 
@@ -186,4 +189,6 @@ export async function applySupplierPaymentPlansTx(
       }
     }
   }
+
+  await assertSettlementAvailableTx(tx, 'VI', params.planned.map(plan => plan.bill.id), params.paymentDate);
 }

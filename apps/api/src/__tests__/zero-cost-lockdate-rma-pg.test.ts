@@ -52,10 +52,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Zero-Cost Claim & RMA Lock-Date Enfo
       warrantyCapPolicy: 'capped_by_supplier', defaultCustomerWarrantyDays: 90, defaultSupplierWarrantyDays: 180, preferredSupplierId: sup.supplier.id,
     })).json()) as { product: { id: string } };
 
-    /* Buy 1 @ 0.02, sell 1, file 2 fractional claims -> 2nd is 0-cost */
+    /* First and third fractions carry zero cost. */
     expect((await send(app, 'POST', '/api/purchases/bills', {
       supplierId: sup.supplier.id, billDate: '2026-11-01', dueDate: '2026-12-01',
-      lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '0.02', lotCode: `L1-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
+      lines: [{ productId: prod.product.id, qty: 1, unitCostMajor: '0.01', lotCode: `L1-${suffix}`, supplierWarrantyUntil: '2027-06-01' }],
     }, `zl-v1-${suffix}`)).status).toBe(201);
     const si = (await (await send(app, 'POST', '/api/sales/invoices', {
       customerId: cust.customer.id, invoiceDate: '2026-11-02',

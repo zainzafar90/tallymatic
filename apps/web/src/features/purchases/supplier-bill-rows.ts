@@ -1,5 +1,6 @@
 import { convertTxnToBaseMinor } from '@tezaccount/accounting-core';
-import { CURRENCY_BY_CODE, minorToNumber, normalizeExchangeRateString, toMinor } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, minorToDecimalString, minorToNumber, normalizeExchangeRateString, toMinor } from '@tezaccount/shared';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 import type { BillProdRow } from './supplier-bill-lines-section';
 
@@ -17,14 +18,21 @@ export function canBillOrderDirectly(po: PurchaseOrderDto) {
     && po.lines.some(l => l.qtyOrdered > l.qtyReceived);
 }
 
-export function buildRowsFromPo(po: PurchaseOrderDto, clearCosts = false): BillProdRow[] {
+export function formatPurchaseAmount(amount: number, currency: string, prefix: string) {
+  const digits = CURRENCY_BY_CODE.get(currency)?.minorDigits ?? 2;
+
+  return formatDisplayCurrency(amount, currency === 'PKR' ? prefix : currency, digits);
+}
+
+export function buildRowsFromPo(po: PurchaseOrderDto): BillProdRow[] {
+  const digits = CURRENCY_BY_CODE.get(po.currencyCode)?.minorDigits ?? 2;
   const src = po.lines.filter(l => l.qtyOrdered > l.qtyReceived && l.qtyReceived === l.qtyBilled);
 
   return src.map((l, idx) => ({
     key: `po-${po.id}-${idx}`,
     productId: l.productId,
     qty: String(Number((l.qtyOrdered - l.qtyReceived).toFixed(4))),
-    unitCost: clearCosts ? '' : String(l.unitCost),
+    unitCost: digits ? minorToDecimalString(BigInt(l.unitCostMinor), digits) : l.unitCostMinor,
     taxRatePct: '0',
     lotCode: '',
     warrantyDays: '90',

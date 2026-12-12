@@ -1,7 +1,6 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { prorateReturnMinor, type JournalLineInput } from '@tezaccount/accounting-core';
 import {
-  claims,
   costLayerConsumptions,
   inventoryCostLayers,
   products,
@@ -10,9 +9,11 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
+import { returnCostsTx } from '../inventory/return-cost.js';
 import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { buildRestockBuckets, toScaledQty, type CreditRestockBucket } from './sales-credit-restock.helper.js';
+import { isStockSale, loadReturnHistoryTx, returnQuantity, validateReturn } from './return-limits.js';
+import { buildRestockBuckets, type CreditRestockBucket } from './sales-credit-restock.helper.js';
 
 export type { CreditRestockBucket };
 
@@ -34,8 +35,6 @@ export interface PreparedCreditLine {
   nextCreditedQtyBase: string;
   lineCreditMinor: bigint;
   lineTaxMinor: bigint;
-  cogsRestoreMinor: bigint;
-  isStockItem: boolean;
   restockBuckets: CreditRestockBucket[];
 }
 
@@ -43,6 +42,7 @@ export async function prepareSalesCreditLinesTx(
   tx: TezAccountTx,
   params: {
     organizationId: string; invoiceId: string; invoiceNumber: string;
+    creditDate: string;
     restockType: 'good_stock' | 'quarantine_claim';
     reqLines: Array<{ invoiceLineId?: string; productId: string; qty: number }>;
   }
@@ -75,18 +75,15 @@ export async function prepareSalesCreditLinesTx(
       throw new DomainError('Returned product does not belong to target invoice line', 400, 'PRODUCT_NOT_ON_INVOICE');
     }
 
-    aggregated.set(target.id, (aggregated.get(target.id) ?? 0n) + toScaledQty(item.qty));
+    aggregated.set(target.id, (aggregated.get(target.id) ?? 0n) + returnQuantity(target, item.qty));
   }
 
   const targetIds = [...aggregated.keys()];
-  const [claimRows, consumptionRows] = await Promise.all([
-    tx.select({ lineId: claims.sourceInvoiceLineId, qtyBase: claims.qtyBase }).from(claims)
-      .where(and(inArray(claims.sourceInvoiceLineId, targetIds), ne(claims.claimStatus, 'rejected'))),
-    tx.select().from(costLayerConsumptions)
-      .where(inArray(costLayerConsumptions.invoiceLineId, targetIds))
-      .orderBy(asc(costLayerConsumptions.allocationSeq), asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id)),
-  ]);
-  const layerIds = [...new Set(consumptionRows.map((c) => c.costLayerId))];
+  const history = await loadReturnHistoryTx(tx, params.organizationId, params.invoiceNumber, invLines.filter(line => aggregated.has(line.id)));
+  const issues = await tx.select().from(costLayerConsumptions)
+    .where(inArray(costLayerConsumptions.invoiceLineId, targetIds))
+    .orderBy(asc(costLayerConsumptions.allocationSeq), asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id));
+  const layerIds = [...new Set(issues.map((c) => c.costLayerId))];
   const layerRows = layerIds.length > 0
     ? await tx.select({
         id: inventoryCostLayers.id,
@@ -94,7 +91,9 @@ export async function prepareSalesCreditLinesTx(
         layerDate: inventoryCostLayers.layerDate,
         createdAt: inventoryCostLayers.createdAt,
       }).from(inventoryCostLayers).where(inArray(inventoryCostLayers.id, layerIds))
+        .orderBy(asc(inventoryCostLayers.id)).for('no key update')
     : [];
+  const consumptionRows = await returnCostsTx(tx, issues, params.creditDate);
   const layerById = new Map(layerRows.map((l) => [l.id, l]));
   const layerLotById = new Map(layerRows.map((l) => [l.id, l.lotId]));
   const allLotIds = [...new Set([...invLines.map((l) => l.lotId), ...layerRows.map((l) => l.lotId)].filter((id): id is string => Boolean(id)))];
@@ -117,17 +116,9 @@ export async function prepareSalesCreditLinesTx(
       continue;
     }
 
-    const origQtyScaled = toScaledQty(orig.qtyBase);
-    const priorCredited = toScaledQty(orig.creditedQtyBase);
-    const priorClaimed = claimRows.filter((c) => c.lineId === lineId).reduce((s, c) => s + toScaledQty(c.qtyBase), 0n);
-
-    if (reqQtyScaled <= 0n || priorCredited + priorClaimed + reqQtyScaled > origQtyScaled) {
-      throw new DomainError('Return quantity exceeds remaining returnable quantity on invoice line', 400, 'EXCESS_RETURN_QTY');
-    }
-
-    const cumQty = priorCredited + reqQtyScaled;
-    const lineCreditMinor = prorateReturnMinor(orig.lineTotalMinor, origQtyScaled, reqQtyScaled, priorCredited + priorClaimed);
-    const lineTaxMinor = prorateReturnMinor(orig.taxMinor, origQtyScaled, reqQtyScaled, priorCredited + priorClaimed);
+    const { sold, credited, prior, amount: lineCreditMinor } = validateReturn(orig, history.get(lineId), reqQtyScaled, 'credit');
+    const cumQty = credited + reqQtyScaled;
+    const lineTaxMinor = prorateReturnMinor(orig.taxMinor, sold, reqQtyScaled, prior);
 
     if (lineCreditMinor <= 0n) {
       throw new DomainError('Computed credit note line amount must be strictly positive', 400, 'ZERO_CREDIT_LINE');
@@ -147,45 +138,41 @@ export async function prepareSalesCreditLinesTx(
     }
 
     const prod = prodById.get(orig.productId);
-    const isStockItem = prod !== undefined && prod.productType !== 'service';
+    const lineCons = consumptionRows.filter(c => c.invoiceLineId === lineId);
+    const productCode = orig.soldProductCode ?? prod?.code ?? 'ITEM';
     let restockBuckets: CreditRestockBucket[] = [];
-    let cogsRestoreMinor = 0n;
 
-    if (isStockItem) {
-      const isFefo = prod.trackShelfExpiry || prod.warrantyCapPolicy === 'capped_by_supplier';
-      const orderedLineCons = orderLineConsumptions(
-        consumptionRows.filter((c) => c.invoiceLineId === lineId),
-        layerById,
-        lotById,
-        isFefo
-      );
+    if (isStockSale(orig, lineCons)) {
+      const isFefo = prod?.trackShelfExpiry || prod?.warrantyCapPolicy === 'capped_by_supplier';
+      const orderedLineCons = orderLineConsumptions(lineCons, layerById, lotById, isFefo);
       const built = buildRestockBuckets({
         lineCons: orderedLineCons,
-        layerLotById, lotById, orig, prodPurchaseCostMinor: prod.purchaseCostMinor,
-        skipScaled: priorCredited + priorClaimed, needScaled: reqQtyScaled,
+        layerLotById, lotById, orig,
+        skipScaled: prior, needScaled: reqQtyScaled,
       });
 
+      const { cogsRestoreMinor } = built;
+
       restockBuckets = built.restockBuckets;
-      cogsRestoreMinor = built.cogsRestoreMinor;
 
       if (cogsRestoreMinor > 0n) {
         const stockAcct = params.restockType === 'quarantine_claim' ? NOMINAL_CODES.QUARANTINE_STOCK : NOMINAL_CODES.STOCK;
 
         glLines.push(
-          { accountCode: stockAcct, description: `Restock ${prod.code}`, debitBaseMinor: cogsRestoreMinor, creditBaseMinor: 0n, businessUnitId: orig.businessUnitId, productId: orig.productId },
-          { accountCode: NOMINAL_CODES.COGS, description: `Reverse COGS ${prod.code}`, debitBaseMinor: 0n, creditBaseMinor: cogsRestoreMinor, businessUnitId: orig.businessUnitId, productId: orig.productId }
+          { accountCode: stockAcct, description: `Restock ${productCode}`, debitBaseMinor: cogsRestoreMinor, creditBaseMinor: 0n, businessUnitId: orig.businessUnitId, productId: orig.productId },
+          { accountCode: NOMINAL_CODES.COGS, description: `Reverse COGS ${productCode}`, debitBaseMinor: 0n, creditBaseMinor: cogsRestoreMinor, businessUnitId: orig.businessUnitId, productId: orig.productId }
         );
       }
     }
 
     prepared.push({
-      serialNumber: orig.serialNumber, priorQtyScaled: priorCredited + priorClaimed,
-      origLineId: orig.id, productId: orig.productId, productCode: prod?.code ?? 'ITEM',
+      serialNumber: orig.serialNumber, priorQtyScaled: prior,
+      origLineId: orig.id, productId: orig.productId, productCode,
       soldProductCode: orig.soldProductCode, soldProductName: orig.soldProductName,
       businessUnitId: orig.businessUnitId, warehouseId: orig.warehouseId, uomId: orig.uomId,
       unitPriceMinor: orig.unitPriceMinor, discountBps: orig.discountBps, taxBps: orig.taxBps,
       reqQtyScaled, nextCreditedQtyBase: (Number(cumQty) / 10_000).toFixed(4),
-      lineCreditMinor, lineTaxMinor, cogsRestoreMinor, isStockItem, restockBuckets,
+      lineCreditMinor, lineTaxMinor, restockBuckets,
     });
   }
 

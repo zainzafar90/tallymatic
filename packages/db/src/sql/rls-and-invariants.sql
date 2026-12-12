@@ -1691,6 +1691,15 @@ CREATE INDEX IF NOT EXISTS idx_inv_slices_org_doc
 CREATE INDEX IF NOT EXISTS idx_rcp_alloc_org_type
   ON receipt_unit_allocations (organization_id, settlement_type, settlement_id);
 
+CREATE INDEX IF NOT EXISTS idx_rcp_alloc_org_document
+  ON receipt_unit_allocations (organization_id, document_id, settlement_type);
+
+CREATE INDEX IF NOT EXISTS idx_audit_org_entity
+  ON audit_logs (organization_id, entity_id, entity_type, event_type);
+
+CREATE INDEX IF NOT EXISTS idx_cost_layers_org_source
+  ON inventory_cost_layers (organization_id, source_id, source_type);
+
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 ALTER TABLE products

@@ -130,7 +130,7 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
       qty: openQty,
       singleSerialLine: true,
       method,
-      excludeExpiredAsOf: params.docDate,
+      issueDate: params.docDate, excludeExpired: true,
     });
 
     dispatchedLines.push({

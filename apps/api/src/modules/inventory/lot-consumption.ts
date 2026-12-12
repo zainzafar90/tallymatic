@@ -6,7 +6,11 @@ import {
   warehouses,
   type TezAccountTx,
 } from '@tezaccount/db';
+import { toMinor } from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
+import { landedCostLayersTx } from './landed-cost-availability.js';
+import { reservedStockTx } from './stock-restoration.js';
+import { availableByDate } from './stock-availability.js';
 
 export interface ConsumeInventoryParams {
   productId: string;
@@ -17,7 +21,9 @@ export interface ConsumeInventoryParams {
   serialNumber?: string;
   singleSerialLine?: boolean;
   supplierId?: string;
-  excludeExpiredAsOf?: string;
+  lotLimits?: ReadonlyMap<string, bigint>;
+  issueDate: string;
+  excludeExpired?: boolean;
   allowQuarantine?: boolean;
   excludeLotIds?: Set<string>;
 }
@@ -63,6 +69,7 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
         eq(inventoryCostLayers.productId, params.productId),
         eq(inventoryCostLayers.warehouseId, params.warehouseId),
         gt(inventoryCostLayers.qtyRemainingBase, '0'),
+        availableByDate(tx, params.issueDate),
         pinnedLotId ? eq(inventoryCostLayers.lotId, pinnedLotId) : undefined
       )
     )
@@ -76,7 +83,18 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
       gt(stockLots.qtyRemainingBase, '0'), pinnedLotId ? eq(stockLots.id, pinnedLotId) : undefined));
   const lotById = new Map(lotRows.map((lot) => [lot.id, lot]));
 
+  const ids = layerRows.map(row => row.id);
+  const reserved = await reservedStockTx(tx, ids, params.issueDate);
+  const laterCharges = await landedCostLayersTx(tx, ids, params.issueDate);
   const scopedLayers = layerRows.filter((layer) => {
+    if (params.lotLimits && (!layer.lotId || (params.lotLimits.get(layer.lotId) ?? 0n) <= 0n)) {
+      return false;
+    }
+
+    if (laterCharges.has(layer.id)) {
+      return false;
+    }
+
     if (params.excludeLotIds && layer.lotId && params.excludeLotIds.has(layer.lotId)) {
       return false;
     }
@@ -94,6 +112,10 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     scopedLayers.map((layer) => {
       const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
 
+      const held = reserved.get(layer.id) ?? 0n;
+      const limit = layer.lotId ? params.lotLimits?.get(layer.lotId) : undefined;
+      const excess = params.lotLimits ? toMinor(layer.qtyRemainingBase, 4) - (limit ?? 0n) : 0n;
+
       return {
         id: layer.id,
         productId: layer.productId,
@@ -104,6 +126,7 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
         supplierWarrantyUntil: lot?.supplierWarrantyUntil ?? null,
         qtyIn: Number(layer.qtyInBase),
         qtyRemaining: Number(layer.qtyRemainingBase),
+        reservedQtyScaled: excess > held ? excess : held,
         unitCostMinor: layer.unitCostMinor,
         landedCostPerUnitMinor: layer.landedCostPerUnitMinor,
         remainingCostMinor: layer.remainingCostMinor ?? undefined,
@@ -112,7 +135,7 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     params.qty,
     params.method,
     pinnedLotId,
-    params.excludeExpiredAsOf
+    params.excludeExpired ? params.issueDate : undefined
   );
 
   const updatedById = new Map(consumed.updatedLayers.map((layer) => [layer.id, layer]));
@@ -127,10 +150,7 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     await tx
       .update(inventoryCostLayers)
       .set({
-        qtyRemainingBase:
-          nextLayer !== undefined
-            ? nextLayer.qtyRemaining.toFixed(4)
-            : sql`${inventoryCostLayers.qtyRemainingBase} - ${split.qtyConsumed}::numeric`,
+        qtyRemainingBase: sql`${inventoryCostLayers.qtyRemainingBase} - ${split.qtyConsumed}::numeric`,
         remainingCostMinor: nextLayer?.remainingCostMinor ?? null,
       })
       .where(eq(inventoryCostLayers.id, split.layerId));

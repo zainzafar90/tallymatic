@@ -21,6 +21,7 @@ const REASON_KEYS: Record<string, AccountingKey> = {
   contra_cross_unit_offset: 'clearing.reasons.contraCrossUnitOffset',
   shared_till_collection: 'clearing.reasons.sharedTillCollection',
   credit_offset_reclass: 'clearing.reasons.creditOffsetReclass',
+  claim_refund_clearing: 'clearing.reasons.claimRefundClearing',
   late_claim_cross_offset: 'clearing.reasons.lateClaimCrossOffset',
 };
 

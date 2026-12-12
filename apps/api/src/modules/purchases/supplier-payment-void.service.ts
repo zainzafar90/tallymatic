@@ -7,6 +7,7 @@ import type { VoidDocumentInput } from '@tezaccount/shared';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertNotClearedPdcSettlementTx } from '../banking/pdc-settlement.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import { restoreAllocatedSlicesTx, reverseInterUnitClearingsTx } from '../ledger/subledger-void-clearing.helper.js';
 
@@ -43,6 +44,8 @@ export async function voidSupplierPayment(
         if (pay.status === 'voided') {
           throw new StateConflictError(`Supplier payment ${pay.voucherNo} is already voided`);
         }
+
+        await assertNotClearedPdcSettlementTx(tx, input.organizationId, 'PDCP', pay.id);
 
         const allocs = await tx.select().from(receiptUnitAllocations)
           .where(and(eq(receiptUnitAllocations.organizationId, input.organizationId), eq(receiptUnitAllocations.settlementType, 'VP'), eq(receiptUnitAllocations.settlementId, pay.id)))

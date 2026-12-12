@@ -107,7 +107,7 @@ export function mulQtyMinor(qty: number, unitMinor: MinorUnits): MinorUnits {
     throw new Error(`Invalid quantity: ${qty}`);
   }
 
-  const scaledQty = BigInt(Math.round(qty * 10000));
+  const scaledQty = toMinor(qty, 4);
 
   return (scaledQty * unitMinor + 5000n) / 10000n;
 }

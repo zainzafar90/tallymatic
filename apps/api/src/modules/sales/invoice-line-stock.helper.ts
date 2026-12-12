@@ -71,7 +71,7 @@ export async function consumeInvoiceLineStockTx(
     qty: params.consumeQtyBase, singleSerialLine: true,
     method,
     pinnedLotId: params.pinnedLotId, serialNumber: params.serialNumber,
-    excludeExpiredAsOf: params.invoiceDate,
+    issueDate: params.invoiceDate, excludeExpired: true,
   });
 
   return {

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import {
   accounts, auditLogs, businessUnits, invoiceUnitSlices, supplierBills, supplierPayments,
   suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
@@ -87,17 +87,21 @@ export async function recordSupplierPaymentInTx(
 
   const unitRows = await tx.select().from(businessUnits);
   const unitById = new Map(unitRows.map((u) => [u.id, u]));
-  const targetBills = payload.billId
-    ? await tx.select().from(supplierBills)
-        .where(and(eq(supplierBills.id, payload.billId), eq(supplierBills.supplierId, payload.supplierId), eq(supplierBills.docType, 'VI'), inArray(supplierBills.status, ['approved', 'partially_paid'])))
-        .for('update')
-    : await tx.select().from(supplierBills)
-        .where(and(eq(supplierBills.supplierId, payload.supplierId), eq(supplierBills.docType, 'VI'), eq(supplierBills.currencyCode, requestedCurrency), inArray(supplierBills.status, ['approved', 'partially_paid']), gt(supplierBills.balanceDueMinor, 0n)))
-        .orderBy(asc(supplierBills.billDate), asc(supplierBills.id))
-        .for('update');
+  const targetBills = await tx.select().from(supplierBills).where(and(
+    eq(supplierBills.supplierId, payload.supplierId), eq(supplierBills.docType, 'VI'),
+    inArray(supplierBills.status, ['approved', 'partially_paid']),
+    payload.billId ? eq(supplierBills.id, payload.billId) : and(
+      eq(supplierBills.currencyCode, requestedCurrency), gt(supplierBills.balanceDueMinor, 0n),
+      lte(supplierBills.billDate, payload.paymentDate)
+    )
+  )).orderBy(asc(supplierBills.billDate), asc(supplierBills.id)).for('update');
 
   if (payload.billId && targetBills.length === 0) {
     throw new NotFoundError('Open supplier bill not found for payment');
+  }
+
+  if (targetBills.some(bill => bill.billDate > payload.paymentDate)) {
+    throw new DomainError('Payment date cannot precede supplier bill date', 400, 'PAYMENT_DATE_BEFORE_BILL');
   }
 
   const billIds = targetBills.map((b) => b.id);
@@ -150,7 +154,7 @@ export async function recordSupplierPaymentInTx(
   }
 
   const { planned, unallocatedMinor } = targetBills.length > 0
-    ? buildSupplierPaymentPlan({
+    ? await buildSupplierPaymentPlan(tx, payload.paymentDate, {
         targetBills, slicesByBill, unitById, totalSettledMinor,
         allocationMode: payload.allocationMode, explicitBillId: payload.billId, manualSplits: payload.manualSplits,
       })
@@ -181,7 +185,7 @@ export async function recordSupplierPaymentInTx(
 
   await applySupplierPaymentPlansTx(tx, {
     organizationId, paymentDate: payload.paymentDate, voucherNo, journalId: journal.id, paymentId: payment.id,
-    bankAccountId: bankAccount.id, whtMinor, allocationMode: payload.allocationMode, planned, slicesByBill,
+    bankAccountId: bankAccount.id, whtMinor, unallocatedMinor, allocationMode: payload.allocationMode, planned, slicesByBill,
   });
   await tx.insert(auditLogs).values({
     organizationId, actorId, eventType: 'post', entityType: 'supplier_payment', entityId: payment.id,
@@ -189,10 +193,7 @@ export async function recordSupplierPaymentInTx(
   });
 
   return {
-    id: payment.id,
-    voucherNo,
-    docType,
-    currencyCode: baseCurrency,
+    id: payment.id, voucherNo, docType, currencyCode: baseCurrency,
     totalSettledTxnMinor: totalSettledMinor.toString(),
     totalSettledMinor: totalSettledMinor.toString(),
     realizedFxGainLossMinor: '0',

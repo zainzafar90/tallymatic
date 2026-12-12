@@ -60,7 +60,19 @@ test('Invoice, Customer Ledger and Direct Swap distinguish Stock Lots by serial'
   const drawer = page.getByRole('dialog', { name: /Quick Return/ });
 
   await expect(drawer).toContainText(sold);
+  const quantity = drawer.getByRole('spinbutton', { name: 'Qty' });
+
+  await expect(quantity).toHaveValue('1');
+  await expect(quantity).not.toBeEditable();
   await drawer.getByRole('button', { name: /Warranty Claim \(Defective\)/ }).click();
+  await drawer.getByRole('button', { name: 'Partial Allowance' }).click();
+  await expect(quantity).not.toBeEditable();
+  const amount = drawer.getByLabel('Allowance Amount');
+
+  await amount.fill('500.01');
+  await expect(amount).not.toHaveJSProperty('validationMessage', '');
+  await amount.fill('10');
+  await expect(amount).toHaveJSProperty('validationMessage', '');
   await drawer.getByRole('button', { name: '1-for-1 Swap' }).click();
   await drawer.getByLabel('Replacement Stock Lot').click();
   await page.getByRole('option', { name: new RegExp(spare) }).click();

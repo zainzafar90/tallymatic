@@ -63,6 +63,17 @@ export function allocateWhtShares(amounts: MinorUnits[], totalWht: MinorUnits): 
   return out;
 }
 
+export function allocateSettlementWht(amounts: bigint[], totalWht: bigint, advance: bigint) {
+  if (advance <= 0n || totalWht <= 0n) {
+    return allocateWhtShares(amounts, totalWht);
+  }
+
+  const applied = amounts.reduce((sum, amount) => sum + amount, 0n);
+  const [allocatedWht] = allocateWhtShares([applied, advance], totalWht);
+
+  return allocateWhtShares(amounts, allocatedWht ?? 0n);
+}
+
 export function buildTrancheJournalLines(params: BuildTrancheJournalParams): JournalLineInput[] {
   const settledIso = `${params.paymentDate}T00:00:00.000Z`;
   const flatAllocs = params.plans.flatMap((plan) =>
@@ -71,9 +82,10 @@ export function buildTrancheJournalLines(params: BuildTrancheJournalParams): Jou
       .map((alloc) => ({ invoiceNumber: plan.invoice.invoiceNumber, alloc }))
   );
 
-  const whtShares = allocateWhtShares(
+  const whtShares = allocateSettlementWht(
     flatAllocs.map((item) => item.alloc.allocatedMinor),
-    params.whtMinor
+    params.whtMinor,
+    params.unallocatedMinor
   );
   const distributedWht = whtShares.reduce((sum, share) => sum + share, 0n);
   const unallocatedWht = params.whtMinor - distributedWht;

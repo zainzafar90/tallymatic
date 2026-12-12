@@ -2,7 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { applyLandedCostAllocation, type JournalLineInput } from '@tezaccount/accounting-core';
 import { accounts, auditLogs, inventoryCostLayers, landedCosts, products, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToNumber, toMinor, type PostLandedCostInput } from '@tezaccount/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
@@ -10,7 +10,11 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { receivingUnitsTx } from '../purchases/receipt-lot-units.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { originalCostByLayerTx } from './landed-cost-basis.js';
+import { allocateSoldCostTx } from './landed-cost-cogs.js';
+import { lockLandedCostLayersTx } from './landed-cost-sources.js';
 
 export async function postLandedCost(
   db: TezAccountDb,
@@ -25,7 +29,8 @@ export async function postLandedCost(
       requestPayload: payload,
       statusCode: 201,
       execute: async () => {
-        const totalChargesMinor = resolveMoneyMinor(payload.totalChargesMinor, payload.totalChargesMajor, 'landed cost charges');
+        const { baseCurrency, baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
+        const totalChargesMinor = resolveMoneyMinor(payload.totalChargesMinor, payload.totalChargesMajor, 'landed cost charges', baseDigits);
 
         if (totalChargesMinor <= 0n) {
           throw new DomainError('Landed cost charges must be positive', 400, 'INVALID_CHARGES');
@@ -35,17 +40,12 @@ export async function postLandedCost(
         const creditCode = payload.creditAccountCode ?? NOMINAL_CODES.LANDED_COST_CLEARING;
 
         await ensureDefaultCoaAccountsTx(tx, organizationId, [creditCode, NOMINAL_CODES.LANDED_COST_CLEARING]);
-        const [defaults, { baseCurrency }, layerRows, whRows, [creditAcct]] = await Promise.all([
+        const layerRows = await lockLandedCostLayersTx(tx, organizationId, uniqueIds, payload.date);
+        const [defaults, whRows, [creditAcct]] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
-          resolveOrgBaseCurrencyTx(tx, organizationId),
-          tx.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.organizationId, organizationId), inArray(inventoryCostLayers.id, uniqueIds))).for('update'),
           tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId)),
           tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, creditCode))).limit(1),
         ]);
-
-        if (layerRows.length !== uniqueIds.length) {
-          throw new NotFoundError('One or more target cost layers were not found');
-        }
 
         if (!creditAcct || creditAcct.status !== 'active' || creditAcct.isControlAccount) {
           throw new DomainError(
@@ -77,8 +77,9 @@ export async function postLandedCost(
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
         const layerById = new Map(layerRows.map((l) => [l.id, l]));
         const exactMap = payload.exactChargesByLayerMajor
-          ? Object.fromEntries(Object.entries(payload.exactChargesByLayerMajor).map(([id, val]) => [id, toMinor(val)]))
+          ? Object.fromEntries(Object.entries(payload.exactChargesByLayerMajor).map(([id, val]) => [id, toMinor(val, baseDigits)]))
           : undefined;
+        const basis = payload.allocationMethod === 'by_value' ? await originalCostByLayerTx(tx, layerRows) : undefined;
         const allocated = applyLandedCostAllocation(
           layerRows.map((l) => ({
             id: l.id,
@@ -89,6 +90,7 @@ export async function postLandedCost(
             qtyIn: Number(l.qtyInBase),
             qtyRemaining: Number(l.qtyRemainingBase),
             unitCostMinor: l.unitCostMinor,
+            originalCostMinor: basis?.get(l.id),
             landedCostPerUnitMinor: l.landedCostPerUnitMinor,
             remainingCostMinor: l.remainingCostMinor ?? undefined,
           })),
@@ -97,6 +99,9 @@ export async function postLandedCost(
           exactMap
         );
 
+        const soldCosts = await allocateSoldCostTx(tx, allocated);
+        const capitalized = allocated.allocations.filter(a => a.inventoryCapitalizedMinor > 0n).map(a => a.layerId);
+        const units = await receivingUnitsTx(tx, capitalized);
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'LND');
         const journalLines: JournalLineInput[] = [];
         const storedAllocations = [];
@@ -109,7 +114,7 @@ export async function postLandedCost(
           }
 
           const prod = prodById.get(layer.productId);
-          const unitId = prod?.defaultBusinessUnitId ?? undefined;
+          const unitId = units.get(layer.id) ?? prod?.defaultBusinessUnitId ?? undefined;
           const nextLanded = layer.landedCostPerUnitMinor + alloc.addedPerUnitMinor;
           const baseRem =
             layer.remainingCostMinor ??
@@ -124,8 +129,10 @@ export async function postLandedCost(
             journalLines.push({ accountCode: NOMINAL_CODES.STOCK, description: `${voucherNo} landed cost (${prod?.name ?? 'SKU'})`, debitBaseMinor: alloc.inventoryCapitalizedMinor, creditBaseMinor: 0n, businessUnitId: unitId, productId: layer.productId });
           }
 
-          if (alloc.cogsCatchupMinor > 0n) {
-            journalLines.push({ accountCode: NOMINAL_CODES.COGS, description: `${voucherNo} COGS catch-up (${prod?.name ?? 'SKU'})`, debitBaseMinor: alloc.cogsCatchupMinor, creditBaseMinor: 0n, businessUnitId: unitId, productId: layer.productId });
+          const sold = soldCosts.get(layer.id);
+
+          for (const [businessUnitId, amount] of sold?.byUnit ?? []) {
+            journalLines.push({ accountCode: NOMINAL_CODES.COGS, description: `${voucherNo} COGS catch-up (${prod?.name ?? 'SKU'})`, debitBaseMinor: amount, creditBaseMinor: 0n, businessUnitId, productId: layer.productId });
           }
 
           storedAllocations.push({
@@ -135,6 +142,7 @@ export async function postLandedCost(
             addedPerUnitMinor: alloc.addedPerUnitMinor.toString(),
             inventoryCapitalizedMinor: alloc.inventoryCapitalizedMinor.toString(),
             cogsCatchupMinor: alloc.cogsCatchupMinor.toString(),
+            cogsByConsumption: sold?.shares,
           });
         }
 
@@ -165,9 +173,7 @@ export async function postLandedCost(
         const [record] = await tx
           .insert(landedCosts)
           .values({
-            organizationId,
-            voucherNo,
-            reference: payload.reference,
+            organizationId, voucherNo, reference: payload.reference,
             shipmentRef: payload.shipmentRef?.trim() || null,
             date: payload.date,
             allocationMethod: payload.allocationMethod,
@@ -198,9 +204,9 @@ export async function postLandedCost(
         return {
           id: record?.id ?? '',
           voucherNo,
-          totalCharges: minorToNumber(totalChargesMinor),
-          capitalized: minorToNumber(allocated.totalCapitalizedMinor),
-          cogsCatchup: minorToNumber(allocated.totalCogsCatchupMinor),
+          totalCharges: minorToNumber(totalChargesMinor, baseDigits),
+          capitalized: minorToNumber(allocated.totalCapitalizedMinor, baseDigits),
+          cogsCatchup: minorToNumber(allocated.totalCogsCatchupMinor, baseDigits),
           allocationCount: storedAllocations.length,
         };
       },

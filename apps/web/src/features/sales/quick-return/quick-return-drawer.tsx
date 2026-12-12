@@ -80,7 +80,8 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
     lines.find((l) => l.lineId === selectedLineId) ?? (invoiceFilterId && lines.length === 1 ? lines[0] : undefined);
   const selectedLineKey = selectedLine?.lineId ?? '';
   const selectedLineMax = selectedLine?.returnableQty ?? 1;
-  const selectedLineRate = selectedLine?.unitNetRate ?? 0;
+  const selectedLineRate = selectedLine
+    ? estimateSingleLineReturnSurplus({ ...selectedLine, qty: Math.min(1, selectedLineMax), unitRemaining: 0 }).estCredit : 0;
 
   useEffect(() => {
     if (selectedLineKey) {

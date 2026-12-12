@@ -99,7 +99,14 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     const dialog = page.getByRole('dialog');
 
     await expect(dialog.getByRole('combobox', { name: 'Invoice & Item' })).toHaveValue(new RegExp(productName));
-    await expect(dialog.getByRole('spinbutton')).toHaveValue('3150.00');
+    const amount = dialog.getByRole('spinbutton');
+
+    await expect(amount).toHaveValue('3150.00');
+    await amount.fill('3150.01');
+    await dialog.getByRole('button', { name: 'Post Claim' }).click();
+    await expect(amount).toBeFocused();
+    await expect(amount).not.toHaveJSProperty('validationMessage', '');
+    await amount.fill('3150.00');
     await dialog.getByRole('textbox', { name: 'Notes', exact: true }).fill('Keep original receipt');
     await dialog.getByRole('button', { name: 'Post Claim' }).click();
     await expect(page.getByText(/Logged warranty claim:/i)).toBeVisible({ timeout: 15_000 });

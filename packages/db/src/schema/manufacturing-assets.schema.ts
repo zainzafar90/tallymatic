@@ -40,6 +40,7 @@ export interface LandedCostAllocationJson {
   addedPerUnitMinor: string;
   inventoryCapitalizedMinor: string;
   cogsCatchupMinor: string;
+  cogsByConsumption?: Record<string, string>;
 }
 
 export const projects = pgTable(

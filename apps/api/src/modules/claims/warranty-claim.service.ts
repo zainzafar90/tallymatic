@@ -21,16 +21,14 @@ import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import {
   buildCreditClaimJournalLines,
-  buildSwapClaimJournalLines,
+  buildClaimStockJournalLines,
 } from './claim-journal.js';
 import { applyClaimCreditSlicesTx, persistClaimAndClearingsTx } from './claim-persistence.js';
 import { createQuarantineStockLotTx } from './claim-quarantine.js';
-import {
-  loadAndValidateClaimTargetTx,
-  resolveApprovedClaimAmountMinor,
-} from './claim-validation.js';
+import { loadAndValidateClaimTargetTx } from './claim-validation.js';
 
 export interface LogClaimCommand extends LogWarrantyClaimInput {
   organizationId: string;
@@ -78,9 +76,11 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
           .orderBy(asc(invoiceUnitSlices.id))
           .for('update');
 
-        let carryingCostMinor = target.baseCarryingCostMinor;
-        let journalLinesToPost: JournalLineInput[];
-        let approvedAmountMinor = 0n;
+        const { approvedAmountMinor, carryingCostMinor } = target;
+        const physicalReturn = input.resolution === 'direct_swap' || input.resolution === 'invoice_credit';
+        const needsSupplierRma = physicalReturn && target.eligibility.supplierRmaRecoverable;
+        let replacementCostMinor = 0n;
+        let journalLinesToPost: JournalLineInput[] = [];
         let sliceAdjustment: ClaimSliceAdjustmentResult | null = null;
         let swapSplits: LayerConsumptionSplit[] = [];
 
@@ -89,27 +89,12 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
             target.product.trackShelfExpiry || target.product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
           const { consumed } = await consumeInventoryTx(tx, {
             productId: target.product.id, warehouseId: defaults.mainWarehouseId, qty: input.qty,
-            method: swapMethod, pinnedLotId: input.replacementLotId, excludeExpiredAsOf: input.claimDate,
+            method: swapMethod, pinnedLotId: input.replacementLotId, issueDate: input.claimDate, excludeExpired: true,
           });
 
           swapSplits = consumed.splits;
-          carryingCostMinor = consumed.totalCostMinor;
-          journalLinesToPost = buildSwapClaimJournalLines({
-            claimNumber,
-            productId: target.product.id,
-            productName: target.product.name,
-            businessUnitId: target.line.businessUnitId,
-            totalCostMinor: consumed.totalCostMinor,
-            isSupplierRecoverable: target.eligibility.supplierRmaRecoverable,
-          });
+          replacementCostMinor = consumed.totalCostMinor;
         } else {
-          approvedAmountMinor = resolveApprovedClaimAmountMinor(
-            input,
-            target.line,
-            target.qtyScaled,
-            target.lineQtyScaled,
-            target.creditedSoFar, target.priorQtyScaled
-          );
           sliceAdjustment = await applyClaimCreditSlicesTx(tx, {
             invoice: target.invoice,
             lockedSlices,
@@ -117,20 +102,24 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
             approvedAmountMinor,
             surplusMode: input.surplusMode,
           });
+          await assertSettlementAvailableTx(tx, 'SI', [target.invoice.id], input.claimDate);
           journalLinesToPost = buildCreditClaimJournalLines({
             claimNumber,
             claimDate: input.claimDate,
-            resolution: input.resolution,
-            productId: target.product.id,
             productName: target.product.name,
             customerId: input.customerId,
             businessUnitId: target.line.businessUnitId,
             directCashAccountCode,
             approvedAmountMinor,
-            totalCostMinor: carryingCostMinor,
-            isSupplierRecoverable: target.eligibility.supplierRmaRecoverable,
             sliceAdjustment,
           });
+        }
+
+        if (physicalReturn) {
+          journalLinesToPost.push(...buildClaimStockJournalLines({
+            claimNumber, productId: target.product.id, businessUnitId: target.line.businessUnitId,
+            carryingCostMinor, replacementCostMinor, isSupplierRecoverable: needsSupplierRma,
+          }));
         }
 
         const journal = journalLinesToPost.length > 0
@@ -147,11 +136,6 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
             })
           : null;
 
-        /* Create quarantine lot for supplier-recoverable physical stock */
-        const needsSupplierRma =
-          target.eligibility.supplierRmaRecoverable &&
-          (input.resolution === 'direct_swap' || input.resolution === 'invoice_credit') &&
-          target.product.productType !== 'service';
         const quarantineLotId = needsSupplierRma
           ? await createQuarantineStockLotTx(tx, {
               organizationId: input.organizationId,
@@ -184,6 +168,7 @@ export async function logWarrantyClaim(db: TezAccountDb, input: LogClaimCommand)
           businessUnitId: target.line.businessUnitId, productId: target.product.id,
           lotId: target.line.lotId, serialNumber: target.line.serialNumber, quarantineLotId, carryingCostMinor, claimDate: input.claimDate,
           qty: input.qty, resolution: input.resolution, surplusMode: input.surplusMode,
+          sharedTillRefundMinor: directCashAccountCode ? 0n : (sliceAdjustment?.cashRefundMinor ?? 0n),
           approvedAmountMinor, claimStatus: nextClaimStatus, warrantyStatusAtClaim: target.warrantyStatusAtClaim,
           warrantyOverrideBy: target.overrideAuthorized ? input.actorId : undefined,
           journalEntryId: journal?.id ?? null, reason: input.reason, notes: input.notes?.trim() || null, actorId: input.actorId, sliceAdjustment,

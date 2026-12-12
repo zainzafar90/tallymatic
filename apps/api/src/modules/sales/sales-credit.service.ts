@@ -16,6 +16,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { prepareSalesCreditLinesTx } from './sales-credit-lines.helper.js';
 import { persistCreditRestockLotsTx } from './sales-credit-restock.helper.js';
 import {
@@ -75,7 +76,8 @@ export async function createSalesCreditNote(
           .for('update');
         const sliceByUnit = new Map(slices.map((s) => [s.businessUnitId, s]));
         const built = await prepareSalesCreditLinesTx(tx, {
-          organizationId, invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, restockType: payload.restockType, reqLines: payload.lines,
+          organizationId, invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, creditDate: payload.creditDate,
+          restockType: payload.restockType, reqLines: payload.lines,
         });
 
         let appliedToInvoice = 0n;
@@ -108,6 +110,8 @@ export async function createSalesCreditNote(
             unappliedByUnit[unitId] = unitSurplus.toString();
           }
         }
+
+        await assertSettlementAvailableTx(tx, 'SI', [invoice.id], payload.creditDate);
 
         const isWalkIn = isWalkInCustomerName(custRow?.businessName ?? '');
         const effectiveRefundMode = resolveCreditRefundDecision({
@@ -159,7 +163,7 @@ export async function createSalesCreditNote(
           })
         );
 
-        await persistCreditRestockLotsTx(tx, {
+        const lotIdsByLine = await persistCreditRestockLotsTx(tx, {
           organizationId, scDocId: scDoc.id, scNumber, creditDate: payload.creditDate,
           restockType: payload.restockType, quarantineWarehouseId: quarWhId,
           defaultMainWarehouseId: defaults.mainWarehouseId, prepared: built.prepared,
@@ -182,6 +186,7 @@ export async function createSalesCreditNote(
             scNumber, against: invoice.invoiceNumber, creditMinor: built.totalCreditMinor.toString(),
             appliedToInvoice: appliedToInvoice.toString(), unappliedByUnit,
             sourceLines: built.prepared.map((line, index) => ({
+              restockLotIds: lotIdsByLine.get(line.origLineId) ?? [],
               lineNo: index + 1, sourceLineId: line.origLineId, priorQtyScaled: line.priorQtyScaled.toString(),
             })),
           },

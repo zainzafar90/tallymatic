@@ -141,7 +141,7 @@ export async function postContraPayment(
         const siSliceMap = groupSlicesByDocument(siSlices);
         const viSliceMap = groupSlicesByDocument(viSlices);
 
-        const arPlan = buildTranchePlan({
+        const arPlan = await buildTranchePlan(tx, payload.contraDate, {
           targetInvoices: openInvoices,
           invoiceSlicesMap: siSliceMap,
           unitById,
@@ -149,7 +149,7 @@ export async function postContraPayment(
           allocationMode: 'pro_rata',
           explicitInvoiceId: payload.invoiceId,
         });
-        const apPlan = buildSupplierPaymentPlan({
+        const apPlan = await buildSupplierPaymentPlan(tx, payload.contraDate, {
           targetBills: openBills,
           slicesByBill: viSliceMap,
           unitById,

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import {
   accounts,
   businessUnits,
@@ -6,11 +6,11 @@ import {
   invoiceUnitSlices,
   salesInvoices,
   salesReceipts,
-  type postDatedCheques,
+  postDatedCheques,
   type TezAccountTx,
 } from '@tezaccount/db';
-import type { TrancheAllocationMode } from '@tezaccount/shared';
-import { DomainError } from '../../infra/errors.js';
+import type { CreatePdcInput, TrancheAllocationMode } from '@tezaccount/shared';
+import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -18,6 +18,24 @@ import { buildTrancheJournalLines } from '../tranches/tranche-journal.js';
 import { buildTranchePlan, type PlannedInvoiceAllocation } from '../tranches/tranche-plan.js';
 import { applyPlannedSlicesTx } from '../tranches/tranche-slice-writer.js';
 import { groupSlicesByDocument, settleClearedPdcpInTx } from './pdc-settlement-ap.js';
+
+export async function assertNotClearedPdcSettlementTx(
+  tx: TezAccountTx,
+  organizationId: string,
+  direction: CreatePdcInput['direction'],
+  settlementId: string
+) {
+  const [linked] = await tx.select({ id: postDatedCheques.id }).from(postDatedCheques).where(and(
+    eq(postDatedCheques.organizationId, organizationId),
+    eq(postDatedCheques.direction, direction),
+    eq(postDatedCheques.status, 'cleared'),
+    eq(postDatedCheques.clearedSettlementId, settlementId),
+  )).limit(1);
+
+  if (linked) {
+    throw new StateConflictError('Cannot void the settlement of a cleared Post-Dated Cheque', 'CLEARED_PDC_SETTLEMENT');
+  }
+}
 
 export async function settleClearedPdcInTx(
   tx: TezAccountTx,
@@ -65,7 +83,11 @@ export async function settleClearedPdcInTx(
   const openInvoices = await tx
     .select()
     .from(salesInvoices)
-    .where(and(eq(salesInvoices.customerId, params.pdc.partyId), gt(salesInvoices.balanceDueMinor, 0n)))
+    .where(and(
+      eq(salesInvoices.customerId, params.pdc.partyId),
+      lte(salesInvoices.invoiceDate, params.clearDate),
+      gt(salesInvoices.balanceDueMinor, 0n)
+    ))
     .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
     .for('update');
   const mode = params.allocationMode === 'manual' ? 'pro_rata' : params.allocationMode;
@@ -87,7 +109,7 @@ export async function settleClearedPdcInTx(
       .for('update');
 
     invoiceSlicesMap = groupSlicesByDocument(slices);
-    const plannedRes = buildTranchePlan({
+    const plannedRes = await buildTranchePlan(tx, params.clearDate, {
       targetInvoices: openInvoices,
       invoiceSlicesMap,
       unitById,
@@ -157,6 +179,7 @@ export async function settleClearedPdcInTx(
       allocationMode: mode,
       bankAccountId: bankAccount.id,
       whtMinor: 0n,
+      unallocatedMinor,
       receiptId: receipt.id,
       voucherNo,
       journalId: journal.id,

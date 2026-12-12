@@ -1,9 +1,8 @@
 import {
-  allocateLumpSumAcrossInvoices,
   allocateTranche,
   type DivisionSlice,
 } from '@tezaccount/accounting-core';
-import type { accounts, businessUnits, invoiceUnitSlices, salesInvoices } from '@tezaccount/db';
+import type { accounts, businessUnits, invoiceUnitSlices, salesInvoices, TezAccountTx } from '@tezaccount/db';
 import {
   minorStringToBigInt,
   toMinor,
@@ -11,6 +10,7 @@ import {
   type TrancheAllocationMode,
 } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
+import { allocateAvailableTx } from '../ledger/settlement-availability.js';
 
 export function assertActiveUnitCashboxes(
   unitRows: Array<typeof businessUnits.$inferSelect>,
@@ -105,10 +105,10 @@ function resolveSplitMinor(split: { amountMajor?: string | number; amountMinor?:
   throw new DomainError('Manual split requires amountMinor or amountMajor', 400, 'INVALID_MANUAL_SPLIT');
 }
 
-export function buildTranchePlan(input: TranchePlanInput): {
+export async function buildTranchePlan(tx: TezAccountTx, date: string, input: TranchePlanInput): Promise<{
   plans: PlannedInvoiceAllocation[];
   unallocatedMinor: MinorUnits;
-} {
+}> {
   if (input.invoiceAllocations && input.invoiceAllocations.length > 0) {
     if (input.allocationMode === 'manual') {
       throw new DomainError('Manual division splits cannot be combined with multi-invoice allocations', 400, 'INVALID_ALLOCATION_MODE');
@@ -190,7 +190,7 @@ export function buildTranchePlan(input: TranchePlanInput): {
     );
   }
 
-  const multi = allocateLumpSumAcrossInvoices(
+  const multi = await allocateAvailableTx(tx, 'SI', date,
     input.targetInvoices.map((invoice) => ({
       invoiceId: invoice.id,
       invoiceDate: invoice.invoiceDate,

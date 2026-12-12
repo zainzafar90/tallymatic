@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   costLayerConsumptions,
   interUnitClearingEntries,
@@ -7,6 +7,7 @@ import {
   stockLots,
   type TezAccountTx,
 } from '@tezaccount/db';
+import { returnCostsTx } from '../inventory/return-cost.js';
 
 export async function restoreFifoConsumptionsTx(
   tx: TezAccountTx,
@@ -26,31 +27,31 @@ export async function restoreFifoConsumptionsTx(
     )
     .orderBy(asc(costLayerConsumptions.costLayerId));
 
+  if (!consumptions.length) {
+    return;
+  }
+
+  const layers = await tx.select({ id: inventoryCostLayers.id, lotId: inventoryCostLayers.lotId })
+    .from(inventoryCostLayers).where(and(
+      eq(inventoryCostLayers.organizationId, organizationId),
+      inArray(inventoryCostLayers.id, consumptions.map(row => row.costLayerId))
+    )).orderBy(asc(inventoryCostLayers.id)).for('update');
+  const lotByLayer = new Map(layers.map(row => [row.id, row.lotId]));
+
+  await returnCostsTx(tx, consumptions);
+
   for (const c of consumptions) {
-    const [layer] = await tx
-      .select()
-      .from(inventoryCostLayers)
-      .where(and(eq(inventoryCostLayers.id, c.costLayerId), eq(inventoryCostLayers.organizationId, organizationId)))
-      .for('update');
+    const lotId = lotByLayer.get(c.costLayerId);
 
-    if (layer) {
-      const nextQty = (Number(layer.qtyRemainingBase) + Number(c.qtyConsumedBase)).toFixed(4);
-      const nextCost = (layer.remainingCostMinor ?? 0n) + c.totalCostMinor;
+    await tx.update(inventoryCostLayers).set({
+      qtyRemainingBase: sql`${inventoryCostLayers.qtyRemainingBase} + ${c.qtyConsumedBase}::numeric`,
+      remainingCostMinor: sql`coalesce(${inventoryCostLayers.remainingCostMinor}, 0) + ${c.totalCostMinor}::bigint`,
+    }).where(eq(inventoryCostLayers.id, c.costLayerId));
 
-      await tx
-        .update(inventoryCostLayers)
-        .set({ qtyRemainingBase: nextQty, remainingCostMinor: nextCost })
-        .where(eq(inventoryCostLayers.id, layer.id));
-
-      if (layer.lotId) {
-        const [lot] = await tx.select().from(stockLots).where(eq(stockLots.id, layer.lotId)).for('update');
-
-        if (lot) {
-          const lotNext = (Number(lot.qtyRemainingBase) + Number(c.qtyConsumedBase)).toFixed(4);
-
-          await tx.update(stockLots).set({ qtyRemainingBase: lotNext }).where(eq(stockLots.id, lot.id));
-        }
-      }
+    if (lotId) {
+      await tx.update(stockLots)
+        .set({ qtyRemainingBase: sql`${stockLots.qtyRemainingBase} + ${c.qtyConsumedBase}::numeric` })
+        .where(eq(stockLots.id, lotId));
     }
   }
 }
@@ -76,6 +77,8 @@ export async function restoreAllocatedSlicesTx(
 
     if (sl && restored.base > 0n) {
       const nextPaid = sl.paidAmountMinor > restored.base ? sl.paidAmountMinor - restored.base : 0n;
+      const remaining = sl.remainingAmountMinor + restored.base;
+      const openingInvoice = sl.documentType === 'SI' && sl.originalTxnMinor > 0n;
       const nextPaidTxn = sl.paidTxnMinor > restored.txn ? sl.paidTxnMinor - restored.txn : 0n;
       const nextRemTxn = sl.originalTxnMinor > 0n ? sl.remainingTxnMinor + restored.txn : 0n;
 
@@ -83,9 +86,9 @@ export async function restoreAllocatedSlicesTx(
         .update(invoiceUnitSlices)
         .set({
           paidAmountMinor: nextPaid,
-          remainingAmountMinor: sl.remainingAmountMinor + restored.base,
-          paidTxnMinor: nextPaidTxn,
-          remainingTxnMinor: nextRemTxn,
+          remainingAmountMinor: remaining,
+          paidTxnMinor: openingInvoice ? nextPaid : nextPaidTxn,
+          remainingTxnMinor: openingInvoice ? remaining : nextRemTxn,
           updatedAt: new Date(),
         })
         .where(eq(invoiceUnitSlices.id, sl.id));

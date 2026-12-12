@@ -3,6 +3,7 @@ import { deriveThreeWayOrderStatus, orderMachine, transition, type OrderDocStatu
 import {
   purchaseBillAllocations, purchaseOrderLines, purchaseOrders, type TezAccountTx,
 } from '@tezaccount/db';
+import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 
 export interface OrderChange {
@@ -54,7 +55,7 @@ export async function applyOrderChangesTx(
       throw new StateConflictError('Purchase Order quantities disagree with the source documents');
     }
 
-    if (action === 'post' && change && qtyReceived > qtyOrdered) {
+    if (action === 'post' && change && change.received > 0 && qtyReceived > qtyOrdered) {
       throw new DomainError('Cannot receive more than the ordered quantity', 400, 'PO_OVERBILLING_REJECTED');
     }
 
@@ -86,13 +87,15 @@ export async function applyOrderChangesTx(
 }
 
 export function directOrderAllocations(
-  order: LockedOrder, incoming: Array<{ productId: string; qty: number }>, allowOverbilling: boolean
+  order: LockedOrder, incoming: Array<{ productId: string; qty: number }>, allowOverbilling: boolean,
+  reserved: ReadonlyMap<string, bigint>
 ) {
   if (!incoming.length) {
     throw new DomainError('Purchase Order linkage requires at least one product line', 400, 'PO_REQUIRES_PRODUCT_LINES');
   }
 
-  const pending = new Map<string, number>();
+  const pending = new Map<string, bigint>();
+  const restricted = new Set(order.lines.filter(l => reserved.has(l.id)).map(l => l.productId));
   const last = new Map(order.lines.map(l => [l.productId, l.id]));
 
   for (const item of incoming) {
@@ -100,7 +103,7 @@ export function directOrderAllocations(
       throw new DomainError('Product is not on the linked Purchase Order', 400, 'PO_UNORDERED_PRODUCT_REJECTED');
     }
 
-    pending.set(item.productId, (pending.get(item.productId) ?? 0) + item.qty);
+    pending.set(item.productId, (pending.get(item.productId) ?? 0n) + toMinor(item.qty, 4));
   }
 
   const allocations: OrderChange[] = [];
@@ -110,14 +113,31 @@ export function directOrderAllocations(
       throw new StateConflictError('Bill the outstanding Goods Receipt Note before adding more stock');
     }
 
-    const qty = pending.get(line.productId) ?? 0;
-    const open = Math.max(0, Number(line.qtyOrderedBase) - Number(line.qtyReceivedBase));
-    const allocated = last.get(line.productId) === line.id ? qty : Math.min(qty, open);
+    const qty = pending.get(line.productId);
 
-    if (allocated > 0) {
-      allocations.push({ orderLineId: line.id, received: allocated, billed: allocated });
-      pending.set(line.productId, Number((qty - allocated).toFixed(4)));
+    if (!qty) {
+      continue;
     }
+
+    const open = toMinor(line.qtyOrderedBase, 4) - toMinor(line.qtyReceivedBase, 4) - (reserved.get(line.id) ?? 0n);
+    const final = last.get(line.productId) === line.id;
+
+    if (final && qty > open && !allowOverbilling && restricted.has(line.productId)) {
+      throw new StateConflictError('Purchase Order quantity was still received on the requested date');
+    }
+
+    const allocated = final || qty <= open ? qty : open;
+
+    if (allocated > 0n) {
+      const received = minorToNumber(allocated, 4);
+
+      allocations.push({ orderLineId: line.id, received, billed: received });
+      pending.set(line.productId, qty - allocated);
+    }
+  }
+
+  if (!allocations.length) {
+    throw new DomainError('Include at least one Product from the linked Purchase Order', 400, 'PO_UNORDERED_PRODUCT_REJECTED');
   }
 
   return allocations;
@@ -153,5 +173,7 @@ export async function reverseBillOrderTx(
     }
   }
 
-  await applyOrderChangesTx(tx, order, changes, 'reverse');
+  if (changes.some(change => change.billed !== 0)) {
+    await applyOrderChangesTx(tx, order, changes, 'reverse');
+  }
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import {
   invoiceUnitSlices,
   supplierBills,
@@ -65,6 +65,7 @@ export async function settleClearedPdcpInTx(
         eq(supplierBills.supplierId, params.pdc.partyId),
         eq(supplierBills.docType, 'VI'),
         eq(supplierBills.currencyCode, baseCurrency),
+        lte(supplierBills.billDate, params.clearDate),
         gt(supplierBills.balanceDueMinor, 0n)
       )
     )
@@ -89,7 +90,7 @@ export async function settleClearedPdcpInTx(
       .for('update');
 
     slicesByBill = groupSlicesByDocument(billSlices);
-    const planRes = buildSupplierPaymentPlan({
+    const planRes = await buildSupplierPaymentPlan(tx, params.clearDate, {
       targetBills: openBills,
       slicesByBill,
       unitById: params.unitById,
@@ -159,6 +160,7 @@ export async function settleClearedPdcpInTx(
       paymentId: payment.id,
       bankAccountId: params.bankAccount.id,
       whtMinor: 0n,
+      unallocatedMinor,
       allocationMode: mode,
       planned,
       slicesByBill,

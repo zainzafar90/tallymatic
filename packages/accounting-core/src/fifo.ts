@@ -1,10 +1,10 @@
-import type { MinorUnits } from '@tezaccount/shared';
+import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 const QTY_SCALE = 10000n;
 
 function toScaledQty(qty: number): bigint {
-  return BigInt(Math.round(qty * Number(QTY_SCALE)));
+  return toMinor(qty, 4);
 }
 
 function exactLayerCost(qty: number, unitTotalMinor: MinorUnits): MinorUnits {
@@ -21,6 +21,7 @@ export interface CostLayer {
   supplierWarrantyUntil?: string | null;
   qtyIn: number;
   qtyRemaining: number;
+  reservedQtyScaled?: bigint;
   unitCostMinor: MinorUnits;
   landedCostPerUnitMinor: MinorUnits;
   remainingCostMinor?: MinorUnits;
@@ -40,6 +41,10 @@ export interface ConsumeCostLayersResult {
   updatedLayers: CostLayer[];
 }
 
+function availableQty(layer: CostLayer) {
+  return toScaledQty(layer.qtyRemaining) - (layer.reservedQtyScaled ?? 0n);
+}
+
 export function consumeCostLayers(
   layers: CostLayer[],
   qtyToConsume: number,
@@ -53,7 +58,7 @@ export function consumeCostLayers(
 
   const cloned = layers.map((layer) => ({ ...layer }));
   const eligible = cloned.filter((layer) => {
-    if (layer.qtyRemaining <= 0) {
+    if (availableQty(layer) <= 0n) {
       return false;
     }
 
@@ -82,7 +87,7 @@ export function consumeCostLayers(
   });
 
   const requestedScaled = toScaledQty(qtyToConsume);
-  const availableScaled = eligible.reduce((sum, layer) => sum + toScaledQty(layer.qtyRemaining), 0n);
+  const availableScaled = eligible.reduce((sum, layer) => sum + availableQty(layer), 0n);
 
   if (availableScaled < requestedScaled) {
     const available = Number(availableScaled) / Number(QTY_SCALE);
@@ -103,7 +108,8 @@ export function consumeCostLayers(
     }
 
     const remScaled = toScaledQty(layer.qtyRemaining);
-    const takeScaled = leftScaled < remScaled ? leftScaled : remScaled;
+    const freeScaled = availableQty(layer);
+    const takeScaled = leftScaled < freeScaled ? leftScaled : freeScaled;
     const unitTotal = layer.unitCostMinor + layer.landedCostPerUnitMinor;
     const carryingBefore = layer.remainingCostMinor ?? exactLayerCost(layer.qtyRemaining, unitTotal);
 

@@ -122,7 +122,7 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
   }
 
   const { plans, unallocatedMinor } = !input.holdAsAdvance && (targetInvoices.length > 0 || requestedIds.length > 0)
-    ? buildTranchePlan({
+    ? await buildTranchePlan(tx, input.paymentDate, {
         targetInvoices,
         invoiceSlicesMap,
         unitById,
@@ -172,7 +172,7 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
 
   await applyPlannedSlicesTx(tx, {
     organizationId: input.organizationId, paymentDate: input.paymentDate, paymentMode: input.paymentMode,
-    allocationMode: input.allocationMode, bankAccountId: bankAccount.id, whtMinor,
+    allocationMode: input.allocationMode, bankAccountId: bankAccount.id, whtMinor, unallocatedMinor,
     receiptId: receipt.id, voucherNo, journalId: journal.id, plans, invoiceSlicesMap, unitById,
   });
 

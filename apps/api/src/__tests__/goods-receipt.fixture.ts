@@ -15,7 +15,9 @@ const adminDb = createDb(process.env.DATABASE_ADMIN_URL ?? 'postgresql://tezacco
 const db = createDb(process.env.DATABASE_URL ?? 'postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5435/tezaccount');
 const date = '2026-01-02';
 
-export async function goodsReceiptFixture(qty = 10, unitCostMinor = '1001') {
+type ForeignPrice = { currencyCode: string; exchangeRate: string; unitCostMajor: string };
+
+export async function goodsReceiptFixture(qty = 10, price: string | ForeignPrice = '1001') {
   const slug = `grn-${randomUUID()}`;
   const { org } = await bootstrapTenantOrg(adminDb, { name: 'Goods Receipt Note test', slug });
   const organizationId = org.id;
@@ -34,8 +36,11 @@ export async function goodsReceiptFixture(qty = 10, unitCostMinor = '1001') {
 
     return { supplierId: sup.id, productId: product.id };
   });
+  const { currencyCode, exchangeRate, ...cost } = typeof price === 'string'
+    ? { currencyCode: undefined, exchangeRate: undefined, unitCostMinor: price }
+    : price;
   const { purchaseOrder } = await createPurchaseOrder(db, {
-    organizationId, actorId, orderDate: date, supplierId, lines: [{ productId, qty, unitCostMinor }],
+    organizationId, actorId, orderDate: date, supplierId, currencyCode, exchangeRate, lines: [{ productId, qty, ...cost }],
   });
   const sourcePoId = purchaseOrder.id;
   const [line] = await withTenantTx(db, organizationId, tx => tx.select().from(purchaseOrderLines));

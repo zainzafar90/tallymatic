@@ -4,6 +4,7 @@ import { minorStringToBigInt, toMinor, type CreateSupplierBillInput } from '@tez
 import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { computeStrictCarryingRelief, type ResolvedDocumentFx } from '../fx/fx-context.helper.js';
 import { lockReceiptTx, receiptFacts, receiptLinesTx } from './goods-receipt.query.js';
+import { reservedOrderQuantitiesTx } from './order-receipt-dates.js';
 import { applyOrderChangesTx, directOrderAllocations, lockOrderTx } from './purchase-order-progress.js';
 
 type Allocation = Omit<typeof purchaseBillAllocations.$inferInsert, 'billId' | 'organizationId'>;
@@ -23,8 +24,15 @@ export async function prepareOrderBillTx(
 
   const order = await lockOrderTx(tx, input.sourcePoId, input.supplierId);
 
+  if (input.billDate < order.po.orderDate) {
+    throw new DomainError('Bill date cannot precede the Purchase Order date');
+  }
+
   if (!input.sourceReceiptId) {
-    const changes = directOrderAllocations(order, input.lines, input.allowOverbilling);
+    const products = new Set(input.lines.map(line => line.productId));
+    const ids = order.lines.filter(line => products.has(line.productId)).map(line => line.id);
+    const reserved = await reservedOrderQuantitiesTx(tx, order, ids, input.billDate);
+    const changes = directOrderAllocations(order, input.lines, input.allowOverbilling, reserved);
 
     await applyOrderChangesTx(tx, order, changes, input.allowOverbilling ? 'override' : 'post');
 

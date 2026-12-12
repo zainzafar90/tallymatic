@@ -9,9 +9,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { purchaseSuppliersTx } from './purchase-suppliers.query.js';
 import {
-  buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere,
-  buildPurchasesOrders,
-  type PurchasesFilterOpts,
+  buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere, buildPurchasesOrders, type PurchasesFilterOpts,
 } from './purchases-query-filters.helper.js';
 
 export async function getPurchasesOverview(
@@ -132,6 +130,7 @@ export async function getPurchasesOverview(
       const totalPaidMinor = BigInt(paySummary?.totalPaid ?? '0');
       const m = (v: bigint, d = 2) => (hideCost ? 0 : minorToNumber(v, d));
       const ms = (v: bigint) => (hideCost ? '0' : v.toString());
+      const digits = (currency: string) => CURRENCY_BY_CODE.get(currency.toUpperCase())?.minorDigits ?? 2;
 
       return {
         today: todayIsoDate(), hideCostAndMargin: hideCost,
@@ -158,16 +157,16 @@ export async function getPurchasesOverview(
           supplierName: supNameById.get(po.supplierId) ?? 'Supplier',
           currencyCode: po.currencyCode, exchangeRate: po.exchangeRate,
           orderDate: po.orderDate, expectedDate: po.expectedDate, notes: po.notes ?? '',
-          total: m(po.totalMinor), totalMinor: ms(po.totalMinor), status: po.status,
+          total: m(po.totalMinor, digits(po.currencyCode)), totalMinor: ms(po.totalMinor), status: po.status,
           lines: (linesByPo.get(po.id) ?? []).map((l) => ({
             id: l.id, productId: l.productId, productName: prodById.get(l.productId)?.name ?? 'Product',
             isStock: prodById.get(l.productId)?.productType !== 'service',
             qtyOrdered: Number(l.qtyOrderedBase), qtyReceived: Number(l.qtyReceivedBase), qtyBilled: Number(l.qtyBilledBase),
-            unitCost: m(l.unitCostMinor), unitCostMinor: ms(l.unitCostMinor),
+            unitCost: m(l.unitCostMinor, digits(po.currencyCode)), unitCostMinor: ms(l.unitCostMinor),
           })),
         })),
         bills: billRows.map((bill) => {
-          const ccyDigits = CURRENCY_BY_CODE.get(bill.currencyCode.toUpperCase())?.minorDigits ?? 2;
+          const ccyDigits = digits(bill.currencyCode);
 
           return {
             id: bill.id, docType: bill.docType, origin: bill.origin, billNumber: bill.billNumber, sourcePoId: bill.sourcePoId,
@@ -191,7 +190,7 @@ export async function getPurchasesOverview(
           };
         }),
         payments: payRows.map((p) => {
-          const ccyDigits = CURRENCY_BY_CODE.get(p.currencyCode.toUpperCase())?.minorDigits ?? 2;
+          const ccyDigits = digits(p.currencyCode);
 
           return {
             id: p.id, docType: p.docType, status: p.status, voucherNo: p.voucherNo, supplierId: p.supplierId,

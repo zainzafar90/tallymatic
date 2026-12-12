@@ -102,6 +102,7 @@ export async function persistClaimAndClearingsTx(
     resolution: string;
     surplusMode: string;
     approvedAmountMinor: MinorUnits;
+    sharedTillRefundMinor: MinorUnits;
     claimStatus: ClaimStatus;
     warrantyStatusAtClaim: string;
     warrantyOverrideBy?: string;
@@ -162,6 +163,15 @@ export async function persistClaimAndClearingsTx(
         notes: `${params.claimNumber} on ${params.invoiceNumber}`,
       }))
     );
+  }
+
+  if (params.sharedTillRefundMinor > 0n) {
+    await tx.insert(interUnitClearingEntries).values({
+      organizationId: params.organizationId, entryDate: params.claimDate, reason: 'claim_refund_clearing',
+      fromUnitId: params.businessUnitId, toUnitId: null, amountMinor: params.sharedTillRefundMinor,
+      sourceEntityType: 'claim', sourceEntityId: claim.id, journalEntryId: params.journalEntryId,
+      notes: `${params.claimNumber} on ${params.invoiceNumber}`,
+    });
   }
 
   await tx.insert(auditLogs).values({

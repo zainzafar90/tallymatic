@@ -4,16 +4,16 @@ import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
 
 const MONEY_PATTERN = /^\d+(\.\d+)?$/;
 
-function safeMinor(raw: string): bigint {
+function safeMinor(raw: string, digits: number): bigint {
   const trimmed = raw.trim();
 
-  return MONEY_PATTERN.test(trimmed) ? toMinor(trimmed) : 0n;
+  return MONEY_PATTERN.test(trimmed) ? toMinor(trimmed, digits) : 0n;
 }
 
-export function billProductsTotalMinor(rows: readonly BillProdRow[]): bigint {
+export function billProductsTotalMinor(rows: readonly BillProdRow[], digits = 2): bigint {
   return rows.reduce((sum, row) => {
     const qty = Number(row.qty);
-    const unitPriceMinor = safeMinor(row.unitCost);
+    const unitPriceMinor = safeMinor(row.unitCost, digits);
 
     if (!row.productId || !(qty > 0) || unitPriceMinor <= 0n) {
       return sum;
@@ -31,9 +31,9 @@ export function billProductsTotalMinor(rows: readonly BillProdRow[]): bigint {
   }, 0n);
 }
 
-export function billExpensesTotalMinor(rows: readonly BillExpRow[]): bigint {
+export function billExpensesTotalMinor(rows: readonly BillExpRow[], digits = 2): bigint {
   return rows.reduce((sum, row) => {
-    const amountMinor = safeMinor(row.amount);
+    const amountMinor = safeMinor(row.amount, digits);
 
     if (!row.accountCode || amountMinor <= 0n) {
       return sum;

@@ -139,6 +139,16 @@ describe('Deterministic Statechart Machines — BFS Model Checker & Exhaustive M
     ).toThrow(InvalidTransitionError);
   });
 
+  it('requires every received unit to be billed after an approved overdelivery', () => {
+    const context = (qtyBilled: number) => ({
+      lines: [{ lineNo: 1, qtyOrdered: 10, qtyReceived: 12, qtyBilled }], allowOverbilling: true,
+    });
+
+    expect(deriveThreeWayOrderStatus(context(10))).toBe('partially_fulfilled');
+    expect(getAllowedEvents(orderMachine, 'partially_fulfilled', context(11))).toEqual(['RECORD_PARTIAL']);
+    expect(getAllowedEvents(orderMachine, 'partially_fulfilled', context(12))).toEqual(['COMPLETE']);
+  });
+
   it('fuzz-tests 200 deterministic invoice settlement sequences preserving balance/status invariant', () => {
     for (let trial = 1; trial <= 200; trial += 1) {
       const total = BigInt(trial * 5000);

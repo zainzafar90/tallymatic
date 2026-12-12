@@ -1,17 +1,9 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
-  accounts,
-  claims,
-  journalEntries,
-  journalLines,
-  receiptUnitAllocations,
-  salesInvoices,
-  salesReceipts,
-  supplierBills,
-  supplierPayments,
+  auditLogs, claims, journalEntries, receiptUnitAllocations,
+  salesInvoiceLines, salesInvoices, salesReceipts, supplierBills, supplierPayments,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { tryFastCurrentOpenDocsTx } from './historical-fastpath.helper.js';
 
 export interface HistoricalOpenDoc {
@@ -62,21 +54,18 @@ export async function loadHistoricalOpenDocsTx(
       .filter((j) => j.sourceEntityType === 'sales_credit_offset' && j.entryDate <= asOfDate && !isVoidedAsOf(j.status, j.reversedByEntryId))
       .map((j) => j.id)
   );
-  const scIdByOffsetJe = new Map<string, string>();
-
-  for (const j of jeRows) {
-    if (j.sourceEntityType === 'sales_credit_offset' && j.sourceEntityId && activeScOffsetJeIds.has(j.id)) {
-      scIdByOffsetJe.set(j.id, j.sourceEntityId);
-    }
-  }
 
   if (partyType === 'customer') {
-    const [invRows, rcpRows, claimRows, [debtorsAcct]] = await Promise.all([
+    const [invRows, rcpRows, claimRows, creditPosts] = await Promise.all([
       tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, orgId)),
       tx.select().from(salesReceipts).where(eq(salesReceipts.organizationId, orgId)),
       tx.select().from(claims).where(eq(claims.organizationId, orgId)),
-      tx.select({ id: accounts.id }).from(accounts)
-        .where(and(eq(accounts.organizationId, orgId), eq(accounts.code, NOMINAL_CODES.DEBTORS))).limit(1),
+      tx.select({
+        id: auditLogs.entityId, invoiceId: salesInvoiceLines.invoiceId,
+        applied: sql<string | null>`${auditLogs.diffJson}->>'appliedToInvoice'`,
+      }).from(auditLogs)
+        .leftJoin(salesInvoiceLines, sql`${salesInvoiceLines.id}::text = ${auditLogs.diffJson}->'sourceLines'->0->>'sourceLineId'`)
+        .where(and(eq(auditLogs.organizationId, orgId), eq(auditLogs.entityType, 'sales_credit'), eq(auditLogs.eventType, 'post'))),
     ]);
 
     const activeSrIds = new Set(
@@ -85,7 +74,9 @@ export async function loadHistoricalOpenDocsTx(
         .map((r) => r.id)
     );
     const paidByInv = new Map<string, bigint>();
-    const offsetUsedBySc = new Map<string, bigint>();
+    const postBySc = new Map(creditPosts.map(p => [p.id, p]));
+    const scIdByOffsetJe = new Map(jeRows.filter(j => j.sourceEntityType === 'sales_credit_offset').map(j => [j.id, j.sourceEntityId]));
+    const otherUsesBySc = new Map<string, bigint>();
 
     for (const a of allocRows) {
       if (a.settlementType === 'SR' && activeSrIds.has(a.settlementId)) {
@@ -95,52 +86,47 @@ export async function loadHistoricalOpenDocsTx(
         if (!allocDate || allocDate <= asOfDate) {
           paidByInv.set(a.documentId, (paidByInv.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
         }
-      } else if (a.settlementType === 'CN_AR' && activeCnIds.has(a.settlementId)) {
+      } else if ((a.settlementType === 'CN_AR' && activeCnIds.has(a.settlementId)) ||
+        (a.settlementType === 'SC_OFFSET' && activeScOffsetJeIds.has(a.settlementId))) {
         paidByInv.set(a.documentId, (paidByInv.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
-      } else if (a.settlementType === 'SC_OFFSET' && activeScOffsetJeIds.has(a.settlementId)) {
-        paidByInv.set(a.documentId, (paidByInv.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
-        const scId = scIdByOffsetJe.get(a.settlementId);
+      }
 
-        if (scId) {
-          offsetUsedBySc.set(scId, (offsetUsedBySc.get(scId) ?? 0n) + a.allocatedAmountMinor);
+      /* Lifetime consumption includes later offsets and refunds. */
+      const scId = a.settlementType === 'RSR_SC' ? a.documentId : scIdByOffsetJe.get(a.settlementId);
+
+      if (scId) {
+        otherUsesBySc.set(scId, (otherUsesBySc.get(scId) ?? 0n) + a.allocatedAmountMinor);
+      }
+    }
+
+    const invoiceByRef = new Map(invRows.filter(i => i.docType === 'SI')
+      .map(i => [`${i.branchId ?? ''}::${i.customerId}::${i.invoiceNumber}`, i.id]));
+
+    for (const sc of invRows) {
+      if (sc.docType === 'SC' && sc.invoiceDate <= asOfDate && !isVoidedAsOf(sc.status, sc.voidedByJournalId) && sc.reference) {
+        const post = postBySc.get(sc.id);
+        const applied = post?.applied;
+        const fallback = sc.creditedMinor - (otherUsesBySc.get(sc.id) ?? 0n);
+        const sourcePortion = applied && /^\d+$/.test(applied) ? BigInt(applied) : fallback;
+        const sourceId = post?.invoiceId ?? invoiceByRef.get(`${sc.branchId ?? ''}::${sc.customerId}::${sc.reference}`);
+
+        if (sourceId && sourcePortion > 0n) {
+          paidByInv.set(sourceId, (paidByInv.get(sourceId) ?? 0n) + sourcePortion);
         }
       }
     }
 
-    const scByKey = new Map<string, bigint>();
+    for (const claim of claimRows) {
+      const { sourceInvoiceId, journalEntryId, claimDate, claimStatus, resolution } = claim;
 
-    for (const sc of invRows) {
-      if (sc.docType === 'SC' && sc.invoiceDate <= asOfDate && !isVoidedAsOf(sc.status, sc.voidedByJournalId) && sc.reference) {
-        const offsetElsewhere = offsetUsedBySc.get(sc.id) ?? 0n;
-        const sourcePortion = sc.totalMinor > offsetElsewhere ? sc.totalMinor - offsetElsewhere : 0n;
-        const key = `${sc.branchId ?? ''}::${sc.customerId}::${sc.reference}`;
-
-        scByKey.set(key, (scByKey.get(key) ?? 0n) + sourcePortion);
+      if (!sourceInvoiceId || !journalEntryId || claimDate > asOfDate || claimStatus === 'rejected' || resolution === 'direct_swap') {
+        continue;
       }
-    }
 
-      const activeClaims = claimRows.filter(
-      (cl) => cl.sourceInvoiceId && cl.journalEntryId && cl.claimDate <= asOfDate && cl.claimStatus !== 'rejected' && cl.resolution !== 'direct_swap'
-    );
-    const claimJeIds = [...new Set(activeClaims.map((c) => c.journalEntryId).filter((id): id is string => Boolean(id)))];
-    const arClaimLines = debtorsAcct && claimJeIds.length > 0
-      ? await tx.select({ journalEntryId: journalLines.journalEntryId, creditBaseMinor: journalLines.creditBaseMinor })
-          .from(journalLines)
-          .where(and(eq(journalLines.organizationId, orgId), eq(journalLines.accountId, debtorsAcct.id), inArray(journalLines.journalEntryId, claimJeIds)))
-      : [];
-    const arCreditByJe = new Map<string, bigint>();
+      const applied = claim.approvedAmountMinor - (claim.cashRefundMinor ?? 0n) - (claim.customerCreditLeftoverMinor ?? 0n);
 
-    for (const jl of arClaimLines) {
-      arCreditByJe.set(jl.journalEntryId, (arCreditByJe.get(jl.journalEntryId) ?? 0n) + jl.creditBaseMinor);
-    }
-
-    const claimByInv = new Map<string, bigint>();
-
-    for (const cl of activeClaims) {
-      const arReduced = cl.journalEntryId ? (arCreditByJe.get(cl.journalEntryId) ?? 0n) : 0n;
-
-      if (cl.sourceInvoiceId && arReduced > 0n) {
-        claimByInv.set(cl.sourceInvoiceId, (claimByInv.get(cl.sourceInvoiceId) ?? 0n) + arReduced);
+      if (applied > 0n) {
+        paidByInv.set(sourceInvoiceId, (paidByInv.get(sourceInvoiceId) ?? 0n) + applied);
       }
     }
 
@@ -157,8 +143,7 @@ export async function loadHistoricalOpenDocsTx(
         continue;
       }
 
-      const scKey = `${inv.branchId ?? ''}::${inv.customerId}::${inv.invoiceNumber}`;
-      const settled = (paidByInv.get(inv.id) ?? 0n) + (scByKey.get(scKey) ?? 0n) + (claimByInv.get(inv.id) ?? 0n);
+      const settled = paidByInv.get(inv.id) ?? 0n;
       const balanceMinor = inv.totalMinor > settled ? inv.totalMinor - settled : 0n;
 
       if (balanceMinor > 0n) {

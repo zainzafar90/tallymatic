@@ -87,7 +87,9 @@ export async function runAssemblyJob(
           }
 
           const method = compProd.trackShelfExpiry || compProd.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
-          const { consumed } = await consumeInventoryTx(tx, { productId: compProd.id, warehouseId: wh.id, qty: req.qtyBase, method });
+          const { consumed } = await consumeInventoryTx(tx, {
+            productId: compProd.id, warehouseId: wh.id, qty: req.qtyBase, method, issueDate: payload.jobDate,
+          });
 
           materialCostMinor += consumed.totalCostMinor;
           consumedSummary.push({ productId: compProd.id, qtyBase: req.qtyBase, totalCostMinor: consumed.totalCostMinor.toString() });

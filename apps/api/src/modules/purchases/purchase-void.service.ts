@@ -7,6 +7,9 @@ import type { VoidDocumentInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { landedCostLayersTx } from '../inventory/landed-cost-availability.js';
+import { requireRestoredStockTx } from '../inventory/stock-restoration.js';
+import { assertSettlementsReversedTx } from '../ledger/settlement-availability.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import { lockOrderTx, reverseBillOrderTx } from './purchase-order-progress.js';
 
@@ -51,6 +54,8 @@ export async function voidSupplierBill(
           throw new DomainError('Void linked supplier payments or credit notes before voiding this bill', 400, 'BILL_HAS_SETTLEMENTS');
         }
 
+        await assertSettlementsReversedTx(tx, 'VI', bill.id, voidDate);
+
         const [linkedLc] = await tx.select({ id: lettersOfCredit.id }).from(lettersOfCredit)
           .where(and(eq(lettersOfCredit.organizationId, input.organizationId), eq(lettersOfCredit.linkedBillId, bill.id), ne(lettersOfCredit.status, 'cancelled'))).limit(1);
 
@@ -82,10 +87,15 @@ export async function voidSupplierBill(
           if (Number(layer.qtyRemainingBase) < Number(layer.qtyInBase)) {
             throw new DomainError('Cannot void supplier bill because received stock has already been sold or consumed', 400, 'STOCK_ALREADY_CONSUMED');
           }
+        }
 
-          if (layer.landedCostPerUnitMinor > 0n) {
-            throw new DomainError('Cannot void supplier bill with allocated Landed Costs (LND)', 400, 'BILL_HAS_LANDED_COSTS');
-          }
+        const layerIds = layers.map(layer => layer.id);
+
+        await requireRestoredStockTx(tx, layerIds, voidDate);
+        const charged = await landedCostLayersTx(tx, layerIds);
+
+        if (layers.some(layer => layer.landedCostPerUnitMinor > 0n) || charged.size) {
+          throw new DomainError('Cannot void supplier bill with allocated Landed Costs (LND)', 400, 'BILL_HAS_LANDED_COSTS');
         }
 
         for (const layer of layers) {

@@ -7,6 +7,7 @@ import {
   type costLayerConsumptions,
   type TezAccountTx,
 } from '@tezaccount/db';
+import { StateConflictError } from '../../infra/errors.js';
 
 const QTY_SCALE = 10_000n;
 
@@ -30,7 +31,6 @@ export function buildRestockBuckets(params: {
   layerLotById: Map<string, string | null>;
   lotById: Map<string, typeof stockLots.$inferSelect>;
   orig: typeof salesInvoiceLines.$inferSelect;
-  prodPurchaseCostMinor: bigint;
   skipScaled: bigint;
   needScaled: bigint;
 }): { restockBuckets: CreditRestockBucket[]; cogsRestoreMinor: bigint } {
@@ -73,23 +73,6 @@ export function buildRestockBuckets(params: {
     });
   }
 
-  if (needScaled > 0n) {
-    const costMinor = params.prodPurchaseCostMinor > 0n
-      ? (params.prodPurchaseCostMinor * needScaled + QTY_SCALE / 2n) / QTY_SCALE
-      : 0n;
-    const origLot = params.orig.lotId ? params.lotById.get(params.orig.lotId) : undefined;
-    const fallbackSupWarr = origLot ? origLot.supplierWarrantyUntil : params.orig.lotSupplierWarrantyUntil;
-
-    cogsRestoreMinor += costMinor;
-    restockBuckets.push({
-      qtyScaled: needScaled, costMinor, unitCostMinor: params.prodPurchaseCostMinor,
-      serialNumber: origLot?.serialNumber ?? null,
-      supplierId: origLot?.supplierId ?? null, mfgDate: origLot?.mfgDate ?? null,
-      shelfExpiryDate: origLot?.shelfExpiryDate ?? null,
-      supplierWarrantyUntil: fallbackSupWarr ?? null,
-    });
-  }
-
   return { restockBuckets, cogsRestoreMinor };
 }
 
@@ -109,11 +92,11 @@ export async function persistCreditRestockLotsTx(
       productCode: string;
       warehouseId: string | null;
       nextCreditedQtyBase: string;
-      isStockItem: boolean;
       restockBuckets: CreditRestockBucket[];
     }>;
   }
-): Promise<void> {
+) {
+  const lotIdsByLine = new Map<string, string[]>();
   const prodCount = new Map<string, number>();
 
   for (const item of params.prepared) {
@@ -132,10 +115,13 @@ export async function persistCreditRestockLotsTx(
       .set({ creditedQtyBase: item.nextCreditedQtyBase })
       .where(and(eq(salesInvoiceLines.id, item.origLineId), eq(salesInvoiceLines.organizationId, params.organizationId)));
 
-    if (!item.isStockItem || item.restockBuckets.length === 0) {
+    if (item.restockBuckets.length === 0) {
       continue;
     }
 
+    const lotIds: string[] = [];
+
+    lotIdsByLine.set(item.origLineId, lotIds);
     const whId =
       params.restockType === 'quarantine_claim'
         ? params.quarantineWarehouseId
@@ -170,11 +156,16 @@ export async function persistCreditRestockLotsTx(
         })
         .returning();
 
+      if (!lot) {
+        throw new StateConflictError('Sales Credit Stock Lot could not be recorded');
+      }
+
+      lotIds.push(lot.id);
       await tx.insert(inventoryCostLayers).values({
         organizationId: params.organizationId,
         warehouseId: whId,
         productId: item.productId,
-        lotId: lot?.id ?? null,
+        lotId: lot.id,
         sourceType: 'SC',
         sourceId: params.scDocId,
         layerDate: params.creditDate,
@@ -185,4 +176,6 @@ export async function persistCreditRestockLotsTx(
       });
     }
   }
+
+  return lotIdsByLine;
 }

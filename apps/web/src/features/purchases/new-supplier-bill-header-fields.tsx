@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { CURRENCIES_148 } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatPurchaseAmount } from './supplier-bill-rows';
 import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
@@ -93,7 +93,7 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
             label={t('newBill.linkedPo')}
             placeholder={t('newBill.searchPo')}
             value={props.sourcePoId}
-            options={[{ value: '', label: t('newBill.directBill') }, ...props.openPos.map((po) => ({ value: po.id, label: `${po.poNumber} · ${formatDisplayCurrency(po.total, props.currencyPrefix)}` }))]}
+            options={[{ value: '', label: t('newBill.directBill') }, ...props.openPos.map((po) => ({ value: po.id, label: `${po.poNumber} · ${formatPurchaseAmount(po.total, po.currencyCode, props.currencyPrefix)}` }))]}
             onChange={props.onSelectPo}
           />
           <Input type="date" label={t('newBill.dueDate')} value={props.dueDate} onChange={(e) => props.onDueDateChange(e.target.value)} />

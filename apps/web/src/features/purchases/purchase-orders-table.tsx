@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
@@ -10,7 +9,7 @@ import { TableContainer } from '../../components/ui/table-container';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { GoodsReceiptDrawer } from './goods-receipt-drawer';
-import { canBillOrderDirectly } from './supplier-bill-rows';
+import { canBillOrderDirectly, formatPurchaseAmount } from './supplier-bill-rows';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchaseOrdersTableProps {
@@ -105,7 +104,7 @@ export function PurchaseOrdersTable({
                     <td className="px-4 py-3 text-end font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
                       <span dir="ltr">{Number(orderedQty.toFixed(4))} / {Number(receivedQty.toFixed(4))} / {Number(billedQty.toFixed(4))}</span>
                     </td>
-                    <td className="px-4 py-3 text-end font-mono-num font-semibold">{hideCost ? 'Hidden' : formatDisplayCurrency(po.total, currencyPrefix)}</td>
+                    <td className="px-4 py-3 text-end font-mono-num font-semibold">{hideCost ? 'Hidden' : formatPurchaseAmount(po.total, po.currencyCode, currencyPrefix)}</td>
                     <td className="px-4 py-3"><StatusBadge status={po.status} /></td>
                     <td className="px-4 py-3 text-end">
                       <div className="flex flex-wrap justify-end gap-2">

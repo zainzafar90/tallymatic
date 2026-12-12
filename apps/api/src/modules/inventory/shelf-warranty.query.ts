@@ -77,7 +77,9 @@ export async function getShelfWarrantyBoard(
     const lots = lotRows
       .map((lot) => {
         const product = prodById.get(lot.productId);
-        const unit = product?.defaultBusinessUnitId ? unitById.get(product.defaultBusinessUnitId) : null;
+        const defaultUnit = lot.sourceDocType === 'SC' ? null : product?.defaultBusinessUnitId;
+        const unitId = meta.unitByLotId.get(lot.id) ?? defaultUnit;
+        const unit = unitId ? unitById.get(unitId) : null;
         const supplier = lot.supplierId ? supById.get(lot.supplierId) : null;
         const wh = whById.get(lot.warehouseId);
         const whType = wh?.warehouseType ?? 'standard';
@@ -107,7 +109,7 @@ export async function getShelfWarrantyBoard(
           id: lot.id, lotCode: lot.lotCode, serialNumber: lot.serialNumber, warehouseId: lot.warehouseId,
           warehouseName: wh?.name ?? 'Warehouse', warehouseType: whType,
           productId: lot.productId, productName: product?.name ?? 'Unknown Product',
-          businessUnitName: unit?.name ?? 'General',
+          businessUnitName: unit?.name ?? (lot.sourceDocType === 'SC' ? 'Unassigned' : 'General'),
           supplierId: lot.supplierId ?? null, supplierName: supplier?.businessName ?? 'Direct Stock',
           sourceDocType: lot.sourceDocType ?? null, sourceDocNumber,
           linkedClaimId: linkedClaim?.id ?? null, linkedClaimNumber: linkedClaim?.claimNumber ?? null,

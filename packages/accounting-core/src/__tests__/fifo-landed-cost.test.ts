@@ -1,8 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { minorToDecimalString, toMinor } from '@tezaccount/shared';
+import { minorToDecimalString, mulQtyMinor, toMinor } from '@tezaccount/shared';
 import { applyLandedCostAllocation, consumeCostLayers, type CostLayer } from '../fifo.js';
 
 describe('FIFO / FEFO Cost-Layer Valuation & Landed Cost Allocation', () => {
+  it('keeps the same fractional unit in purchase amounts and FIFO', () => {
+    const qty = 300000000000.0004;
+    const remainingCostMinor = mulQtyMinor(qty, 10000n);
+    const layer = {
+      id: 'large', productId: 'P', warehouseId: 'W', layerDate: '2026-01-01',
+      qtyIn: qty, qtyRemaining: qty, remainingCostMinor, unitCostMinor: 10000n, landedCostPerUnitMinor: 0n,
+    };
+
+    expect(remainingCostMinor).toBe(3000000000000004n);
+    expect(consumeCostLayers([layer], 0.0001).totalCostMinor).toBe(1n);
+  });
+
+  it('allocates freight using original extended costs when unit prices were rounded', () => {
+    const layer = {
+      productId: 'P', warehouseId: 'W', layerDate: '2026-01-01', originalCostMinor: 38500n, landedCostPerUnitMinor: 0n,
+    };
+    const result = applyLandedCostAllocation([
+      { ...layer, id: 'A', qtyIn: 1000, qtyRemaining: 0, unitCostMinor: 39n },
+      { ...layer, id: 'B', qtyIn: 10, qtyRemaining: 10, unitCostMinor: 3850n },
+    ], 15500n);
+
+    expect(result.totalCapitalizedMinor).toBe(7750n);
+    expect(result.totalCogsCatchupMinor).toBe(7750n);
+  });
+
+  it('keeps reserved units and their exact share of carrying cost in the original layer', () => {
+    const source = {
+      id: 'L1', productId: 'P', warehouseId: 'W', layerDate: '2026-01-01', qtyIn: 3, qtyRemaining: 3,
+      unitCostMinor: 3n, remainingCostMinor: 10n, landedCostPerUnitMinor: 0n, reservedQtyScaled: 20000n,
+    };
+
+    expect(() => consumeCostLayers([source], 1.0001)).toThrow(/Insufficient stock/);
+    const sale = consumeCostLayers([source, { ...source, id: 'L2', reservedQtyScaled: 0n }], 2);
+
+    expect(sale.splits.map(split => split.qtyConsumed)).toEqual([1, 1]);
+    expect(sale.updatedLayers[0]).toMatchObject({ qtyRemaining: 2, remainingCostMinor: 7n });
+  });
+
   it('reproduces Codex live Octal ADO 5 exact 5-layer FIFO split (140 + 100 + 40 + 20 + 40 = 340)', () => {
     /* Reconstruct 5 receipt layers right before ADO 5 */
     const layers: CostLayer[] = [

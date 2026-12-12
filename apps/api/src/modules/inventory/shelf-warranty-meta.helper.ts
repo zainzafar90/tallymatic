@@ -7,6 +7,7 @@ import {
   stockLots,
   type TezAccountTx,
 } from '@tezaccount/db';
+import { loadCreditLotUnitsTx } from '../sales/credit-lot-units.js';
 
 const QTY_SCALE = 10000n;
 
@@ -15,6 +16,7 @@ function toScaled(raw: string): bigint {
 }
 
 export interface QuarantineBoardMeta {
+  unitByLotId: Map<string, string>;
   costValueByLotId: Map<string, bigint>;
   unitCostByLotId: Map<string, bigint>;
   docNumberById: Map<string, string>;
@@ -62,7 +64,7 @@ export async function loadShelfWarrantyMetaTx(
   const custIds = [...new Set(params.claimRows.map((c) => c.customerId).filter((id): id is string => Boolean(id)))];
   const lotIds = params.lotRows.map((l) => l.id);
 
-  const [invRows, custRows, linkedClaims] = await Promise.all([
+  const [invRows, custRows, linkedClaims, unitByLotId] = await Promise.all([
     allInvIds.length > 0
       ? tx
           .select({ id: salesInvoices.id, invoiceNumber: salesInvoices.invoiceNumber })
@@ -79,7 +81,7 @@ export async function loadShelfWarrantyMetaTx(
       ? tx
           .select({
             id: claims.id,
-            claimNumber: claims.claimNumber,
+            claimNumber: claims.claimNumber, businessUnitId: claims.businessUnitId,
             claimStatus: claims.claimStatus,
             quarantineLotId: claims.quarantineLotId,
             journalEntryId: claims.journalEntryId,
@@ -93,6 +95,7 @@ export async function loadShelfWarrantyMetaTx(
             )
           )
       : Promise.resolve([]),
+    loadCreditLotUnitsTx(tx, params.organizationId, params.lotRows),
   ]);
 
   const docNumberById = new Map(invRows.map((r) => [r.id, r.invoiceNumber]));
@@ -102,6 +105,7 @@ export async function loadShelfWarrantyMetaTx(
 
   for (const cl of linkedClaims) {
     if (cl.quarantineLotId) {
+      unitByLotId.set(cl.quarantineLotId, cl.businessUnitId);
       claimByQuarantineLotId.set(cl.quarantineLotId, {
         id: cl.id,
         claimNumber: cl.claimNumber,
@@ -115,7 +119,7 @@ export async function loadShelfWarrantyMetaTx(
   }
 
   return {
-    costValueByLotId,
+    unitByLotId, costValueByLotId,
     unitCostByLotId,
     docNumberById,
     customerNameById,

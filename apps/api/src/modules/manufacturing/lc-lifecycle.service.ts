@@ -15,6 +15,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { reconcileLcLinkedBillTx } from './lc-bill-reconcile.helper.js';
 import { buildLcSettlementJournalLines } from './lc-journal.helper.js';
 
@@ -59,6 +60,7 @@ export async function utilizeLc(
             lcNumber: lc.lcNumber, lcCurrencyCode: lc.currencyCode, lcAmountMinor: lc.amountMinor,
           });
 
+          await assertSettlementAvailableTx(tx, 'VI', [linkedBillId], payload.date);
           reclassBaseMinor = reconciled.reclassBaseMinor;
           reclassRate = reconciled.reclassRate;
           apDebitLines = reconciled.apDebitLines;

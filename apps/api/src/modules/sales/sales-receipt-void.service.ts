@@ -7,6 +7,7 @@ import type { VoidDocumentInput } from '@tezaccount/shared';
 import { NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertNotClearedPdcSettlementTx } from '../banking/pdc-settlement.js';
 import { reverseLinkedJournalsTx, reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
 import { restoreAllocatedSlicesTx, reverseInterUnitClearingsTx } from '../ledger/subledger-void-clearing.helper.js';
 import { salesInvoiceLines } from '@tezaccount/db';
@@ -41,6 +42,8 @@ export async function voidSalesReceipt(
         if (rcp.status === 'voided') {
           throw new StateConflictError(`Receipt ${rcp.voucherNo} is already voided`);
         }
+
+        await assertNotClearedPdcSettlementTx(tx, input.organizationId, 'PDCR', rcp.id);
 
         const [[priorRsr], [consumedByRefund]] = await Promise.all([
           tx.select({ id: journalEntries.id }).from(journalEntries).where(and(eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.voucherType, 'RSR'), eq(journalEntries.status, 'posted'), eq(journalEntries.sourceEntityId, rcp.id))).limit(1),
